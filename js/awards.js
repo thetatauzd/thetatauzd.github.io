@@ -12,7 +12,7 @@
     { year: '2025', award: 'Outstanding DEI Program' },
     { year: '2025', award: 'Outstanding Professional Development Program' },
     { year: '2025', award: 'Outstanding Philanthropy Program' },
-    { year: '2025', award: 'Outstanding Chapter Officer ([removed])' },
+    { year: '2025', award: 'Outstanding Chapter Officer' },
     { year: '2024', award: 'Outstanding Video' },
     { year: '2023', award: '700 Club (biennium points)' },
     { year: '2022', award: 'Outstanding Philanthropy Event' },

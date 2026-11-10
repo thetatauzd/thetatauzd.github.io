@@ -48,10 +48,7 @@
     @media (min-width: 600px) {
         .award-row { grid-template-columns: var(--space-10) 1fr; gap: var(--space-4) var(--space-5); }
     }
-    /* Awards photo (2025 National Convention, 4:3): full width of the list column, above the list. */
     .awards-layout { display: grid; gap: var(--space-7); max-width: var(--container-narrow); margin: 0 auto; }
-    .awards-figure { margin: 0; }
-    .awards-figure img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius-lg); box-shadow: var(--shadow-1); }
     .awards-layout .awards-list { width: 100%; }
     </style>
     <link rel="stylesheet" href="./css/design.css?v=2">
@@ -316,14 +313,8 @@
                         <p class="awards-intro lead">Theta Tau national chapter awards.</p>
                     </div>
                     <div class="awards-layout">
-                        <figure class="awards-figure">
-                            <picture>
-                                <source type="image/webp" sizes="(max-width: 791px) calc(100vw - 32px), 760px" srcset="/Images/photos/national-convention-awards-480.webp 480w, /Images/photos/national-convention-awards-768.webp 768w, /Images/photos/national-convention-awards-1080.webp 1080w, /Images/photos/national-convention-awards-1440.webp 1440w">
-                                <img src="/Images/photos/national-convention-awards-768.jpg" width="1440" height="1080" alt="Three brothers in formal wear holding the chapter's award certificates under the Theta Tau National Convention and Grand Chapter banner in Milwaukee, July 2025" loading="lazy" decoding="async">
-                            </picture>
-                        </figure>
                         <div class="awards-list" id="awards-list">
-                            <noscript><p>2026: Outstanding DEI Program, Outstanding Philanthropy Event. 2025: Outstanding DEI Program, Outstanding Professional Development Program, Outstanding Philanthropy Program, Outstanding Chapter Officer ([removed]). 2024: Outstanding Video. 2023: 700 Club. 2022: Outstanding Philanthropy Event. 2014-16: Schrader Award.</p></noscript>
+                            <noscript><p>2026: Outstanding DEI Program, Outstanding Philanthropy Event. 2025: Outstanding DEI Program, Outstanding Professional Development Program, Outstanding Philanthropy Program, Outstanding Chapter Officer. 2024: Outstanding Video. 2023: 700 Club. 2022: Outstanding Philanthropy Event. 2014-16: Schrader Award.</p></noscript>
                         </div>
                     </div>
                 </div>
