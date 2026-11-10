@@ -421,7 +421,36 @@
       largest: fams.reduce(function (a, f) { return !a || f.size > a.size ? f : a; }, null) };
   }
 
+  /**
+   * How much one wheel event zooms the tree: a factor for the page's zoomAt (above 1 zooms in).
+   * The step follows how far the wheel or the fingers moved. A trackpad sends dozens of tiny
+   * events a second, so a fixed step per event (it was 15%) made it fly.
+   * Distances are counted in pixels: a line is 33 (Chrome's own 100 px a 3-line notch) and a page
+   * 800. Firefox rarely reports lines here: the page reads deltaY before deltaMode, which makes
+   * Firefox convert lines to pixels itself.
+   *   Scrolling: 0.2% a pixel, at most 50 px an event, so one wheel notch (100 px in Chrome on
+   *   Windows) is about 10% and a trackpad swipe of 600 px about 3x.
+   *   A plain notched mouse on a Mac: Chrome and Safari report a slow notch as 4.000244140625 px
+   *   (0.1 line x 40) and faster spins as whole multiples of it. Those count 12 times over, so a
+   *   slow click is also about 10% instead of 0.8% (Mapbox spots Mac wheels by the same number).
+   *   Trackpads and smooth-scrolling mice never send those exact values.
+   *   Pinch: browsers send a trackpad pinch as wheel events with ctrlKey. Chrome's deltaY is
+   *   -100 x ln(pinch scale), so exp(-deltaY / 100) follows the fingers. At most 10% an event,
+   *   which also keeps Ctrl + wheel at one notch's 10%.
+   */
+  var WHEEL = { linePx: 33, pagePx: 800, macNotchPx: 4.000244140625, macNotchTimes: 12, scrollPerPx: 0.002, scrollMaxPx: 50,
+    pinchPerPx: 0.01, pinchMax: 0.1 };
+  function wheelZoom(deltaY, deltaMode, ctrlKey) {
+    var d = Number(deltaY) || 0;
+    if (deltaMode === 1) d *= WHEEL.linePx; else if (deltaMode === 2) d *= WHEEL.pagePx;
+    else if (!ctrlKey && d % WHEEL.macNotchPx === 0) d *= WHEEL.macNotchTimes;
+    var k = ctrlKey ? Math.max(-WHEEL.pinchMax, Math.min(WHEEL.pinchMax, -d * WHEEL.pinchPerPx))
+      : -Math.max(-WHEEL.scrollMaxPx, Math.min(WHEEL.scrollMaxPx, d)) * WHEEL.scrollPerPx;
+    return k ? Math.exp(k) : 1;
+  }
+
   global.FamilyTreeCore = {
+    WHEEL: WHEEL, wheelZoom: wheelZoom,
     GREEK: GREEK, DEFAULT_CLASSES: DEFAULT_CLASSES, LIMITS: LIMITS, OFFICES: OFFICES, OFFICE_LEVELS: OFFICE_LEVELS, STATUSES: STATUSES,
     classList: classList, nextClass: nextClass, classIndex: classIndex, signs: signs, signText: signText, parseSigns: parseSigns,
     index: index, descendants: descendants, rootOf: rootOf, wouldCycle: wouldCycle, families: families, relations: relations,

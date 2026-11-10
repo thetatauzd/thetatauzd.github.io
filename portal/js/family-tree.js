@@ -284,8 +284,11 @@
     st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
     st.addEventListener('wheel', function (e) {
       e.preventDefault();
+      // The step follows the distance moved (FamilyTreeCore.wheelZoom); a sideways swipe does nothing.
+      var f = T.wheelZoom(e.deltaY, e.deltaMode, e.ctrlKey);
+      if (f === 1) return;
       var r = st.getBoundingClientRect();
-      zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top);
+      zoomAt(f, e.clientX - r.left, e.clientY - r.top);
     }, { passive: false });
     $('ft-zoom-in').addEventListener('click', function () { var s = stageSize(); zoomAt(1.3, s.w / 2, s.h / 2); });
     $('ft-zoom-out').addEventListener('click', function () { var s = stageSize(); zoomAt(1 / 1.3, s.w / 2, s.h / 2); });
