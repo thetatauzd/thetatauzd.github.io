@@ -6,7 +6,7 @@
   <title>Chapter Results | Brother Portal</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=36">
+  <link rel="stylesheet" href="css/portal.css?v=37">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -117,9 +117,9 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=36"></script>
-  <script src="js/auth.js?v=36"></script>
-  <script src="js/db.js?v=36"></script>
+  <script src="js/firebase-config.js?v=37"></script>
+  <script src="js/auth.js?v=37"></script>
+  <script src="js/db.js?v=37"></script>
   <script>
   (function() {
     'use strict';
@@ -265,7 +265,22 @@
         h4.textContent = poll.name || '(unnamed)';
         card.appendChild(h4);
 
-        if (agg.candidateOptions) {
+        if (poll.election) {
+          // Election: who got a majority, then each name's votes (names decoded from their safe keys).
+          var et = PortalDb.electionTally(poll.options, agg);
+          var verdict = document.createElement('p');
+          verdict.style.cssText = 'font-weight:600; margin:0.25rem 0;';
+          verdict.textContent = !et.cast ? 'No votes' : et.winner ? 'Elected: ' + et.winner : 'No majority (' + et.needed + ' of ' + et.cast + ' needed)';
+          card.appendChild(verdict);
+          var etRow = document.createElement('div');
+          etRow.className = 'option-counts-row';
+          et.rows.forEach(function(r) {
+            var span = document.createElement('span');
+            span.textContent = r.name + ': ' + r.votes;
+            etRow.appendChild(span);
+          });
+          card.appendChild(etRow);
+        } else if (agg.candidateOptions) {
           var tableWrap = document.createElement('div');
           tableWrap.style.cssText = 'overflow-x:auto; margin:0.5rem 0;';
           tableWrap.innerHTML = PortalDb.candidateOptionTableHtml(agg, poll.candidates, poll.options, 'leaderboard-table');

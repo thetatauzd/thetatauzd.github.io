@@ -6,7 +6,7 @@
   <title>Session History | Brother Portal</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=36">
+  <link rel="stylesheet" href="css/portal.css?v=37">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -52,6 +52,8 @@
     .rd-type { color: #999; font-size: 0.85rem; }
     .rd-line { margin: 0 0 0.5rem; font-weight: 600; color: #444; font-size: 0.95rem; }
     .rd-muted { color: #999; font-size: 0.9rem; margin: 0; }
+    .rd .results-table { border-collapse: collapse; margin: 0 0 0.5rem; font-size: 0.9rem; }
+    .rd .results-table th, .rd .results-table td { padding: 0.25rem 1rem 0.25rem 0; text-align: left; border-bottom: 1px solid #eee; }
     .dist { display: grid; gap: 0.25rem; max-width: 420px; margin-bottom: 0.6rem; }
     .dist-row { display: grid; grid-template-columns: 3.2rem 1fr 3rem; align-items: center; gap: 0.5rem; font-size: 0.85rem; }
     .dist-k { font-family: monospace; font-weight: 700; text-align: right; }
@@ -127,9 +129,9 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
-  <script src="js/firebase-config.js?v=36"></script>
-  <script src="js/auth.js?v=36"></script>
-  <script src="js/db.js?v=36"></script>
+  <script src="js/firebase-config.js?v=37"></script>
+  <script src="js/auth.js?v=37"></script>
+  <script src="js/db.js?v=37"></script>
   <script>
   (function() {
     'use strict';
@@ -143,7 +145,8 @@
       pnm_vote:     'PNM Vote',
       pnm_depledge: 'PNM De-pledge',
       ranked:       'Ranked Scorecard',
-      regular:      'Regular Vote'
+      regular:      'Regular Vote',
+      election:     'Election'
     };
     function typeLabel(t) { return TYPE_LABELS[t] || t || ''; }
     function esc(s) {
@@ -324,6 +327,11 @@
 
     function otherPollResult(p) {
       var agg = p.aggregation || {};
+      if (p.election) {
+        var t = PortalDb.electionTally(p.options, agg);
+        if (!t.cast) return 'No votes';
+        return (t.winner ? 'Elected: ' + esc(t.winner) : 'No majority (needed ' + t.needed + ' of ' + t.cast + ')');
+      }
       if (p.type === 'rush_bid' || p.type === 'motion' || p.type === 'pnm_vote' || p.type === 'pnm_depledge') {
         var yes = agg.yes || 0, no = agg.no || 0, pct = (yes + no) ? Math.round(100 * yes / (yes + no)) : 0;
         return pct + '% yes · ' + yes + ' yes / ' + no + ' no' + (agg.abstain ? ' / ' + agg.abstain + ' abstain' : '');
@@ -334,8 +342,21 @@
       return Object.keys(oc).map(function(k) { return esc(k) + ': ' + oc[k]; }).join(' · ') || (p.result ? esc(p.result) : 'No votes');
     }
 
+    /** An election poll: totals only. History never kept who voted for whom (secret ballot). */
+    function renderElectionPoll(p) {
+      var t = PortalDb.electionTally(p.options, p.aggregation || {});
+      var rows = t.rows.map(function(r) {
+        return '<tr><td>' + esc(r.name) + (r.name === t.winner ? ' (elected)' : '') + '</td><td>' + r.votes + '</td><td>' + r.pct + '%</td></tr>';
+      }).join('');
+      return '<details class="other-poll"><summary><span class="op-name">' + esc(p.name || '(unnamed)') +
+        ' <span class="rd-type">Election</span></span><span class="op-result">' + otherPollResult(p) + '</span></summary>' +
+        '<div class="rd"><table class="results-table"><thead><tr><th>Name</th><th>Votes</th><th>Share</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+        '<p class="rd-muted">Secret ballot: ' + t.cast + ' ballots, a majority is ' + t.needed + '. Who voted for whom was never saved.</p></div></details>';
+    }
+
     function renderOtherPoll(item) {
       var p = item.p, voters = p.voters || {};
+      if (p.election) return renderElectionPoll(p);
       var list = Object.keys(voters).map(function(uid) {
         var v = voters[uid].vote;
         return { name: voters[uid].name || 'Unknown', vote: typeof v === 'object' ? JSON.stringify(v) : String(v) };
@@ -434,7 +455,8 @@
         });
       });
       a.others.forEach(function(item) {
-        overview.push(['(other) ' + (item.p.name || ''), '', item.p.name || '', typeLabel(item.p.type), otherPollResult(item.p).replace(/&amp;/g, '&'), Object.keys(item.p.voters || {}).length]);
+        var n = item.p.election ? (item.p.ballots || 0) : Object.keys(item.p.voters || {}).length;
+        overview.push(['(other) ' + (item.p.name || ''), '', item.p.name || '', item.p.election ? 'Election' : typeLabel(item.p.type), otherPollResult(item.p).replace(/&amp;/g, '&'), n]);
       });
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(overview), 'Overview');
 
@@ -452,6 +474,16 @@
       });
       a.others.forEach(function(item) {
         var p = item.p, voters = p.voters || {};
+        if (p.election) {
+          // Secret ballot: totals only (history never kept who voted for whom).
+          var t = PortalDb.electionTally(p.options, p.aggregation || {});
+          var erows = [[p.name || 'Vote'], [otherPollResult(p).replace(/&amp;/g, '&')], [], ['Name', 'Votes', 'Share']];
+          t.rows.forEach(function(r) { erows.push([r.name, r.votes, r.pct + '%']); });
+          erows.push([]);
+          erows.push(['Secret ballot: ' + t.cast + ' ballots, a majority is ' + t.needed + '.']);
+          XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(erows), sheetName(p.name || 'Vote'));
+          return;
+        }
         var rows = [[p.name || 'Vote'], [otherPollResult(p).replace(/&amp;/g, '&')], [], ['Brother', 'Vote']];
         Object.keys(voters).forEach(function(uid) {
           var v = voters[uid].vote;

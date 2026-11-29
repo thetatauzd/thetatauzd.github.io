@@ -16,6 +16,7 @@
   var pollsMeta = {};
   var currentIndex = 0;
   var voterDebounce = null;
+  var runoffFor = null;     // election poll whose names fill the runoff box (filled once per poll)
   var nameCache = {};
   var connectedCount = 0;      // everyone who joined (participants)
   var onlineCount = 0;         // of those, connected right now
@@ -66,6 +67,7 @@
     return {
       ranked: 'Ranked Scorecard',
       regular: 'Regular Vote',
+      election: 'Election',
       rush_prelim: 'Rush Prelim',
       rush_bid: 'Rush Bid',
       motion: 'Motion',
@@ -98,13 +100,9 @@
     }).catch(function() {});
 
     // Show correct add-poll form
-    if (sessionType === 'ranked') {
-      $('add-ranked-form').classList.remove('hidden');
-      $('add-regular-form').classList.add('hidden');
-    } else {
-      $('add-ranked-form').classList.add('hidden');
-      $('add-regular-form').classList.remove('hidden');
-    }
+    $('add-ranked-form').classList.toggle('hidden', sessionType !== 'ranked');
+    $('add-election-form').classList.toggle('hidden', sessionType !== 'election');
+    $('add-regular-form').classList.toggle('hidden', sessionType === 'ranked' || sessionType === 'election');
   }
 
   function hideSessionPanels() {
@@ -116,6 +114,9 @@
     $('btn-create-session').disabled = false;
     $('add-ranked-form').classList.add('hidden');
     $('add-regular-form').classList.add('hidden');
+    $('add-election-form').classList.add('hidden');
+    $('election-runoff').classList.add('hidden');
+    runoffFor = null;
 
     $('panel-setup').classList.remove('hidden');
     resetSetup();
@@ -148,6 +149,145 @@
       });
     });
     $('custom-options-text').addEventListener('input', refreshSetupSteps);
+    $('election-slate').addEventListener('input', refreshSetupSteps);
+    $('election-abstain').addEventListener('change', refreshSetupSteps);
+  }
+
+  // ── Elections ──
+
+  function electionSlate() {
+    return PortalDb.parseSlate($('election-slate').value, $('election-abstain').checked);
+  }
+
+  function electionReady() {
+    var s = electionSlate();
+    return s.positions.length > 0 && s.errors.length === 0;
+  }
+
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function renderElectionPreview() {
+    var box = $('election-preview');
+    if (!box) return;
+    var s = electionSlate();
+    var html = s.errors.map(function(e) { return '<p class="ep-error">' + esc(e) + '</p>'; }).join('');
+    s.positions.forEach(function(p) {
+      html += '<p class="ep-pos"><strong>' + esc(p.name) + '</strong>: ' + esc(p.options.join(' / ')) + '</p>';
+    });
+    box.innerHTML = html;
+  }
+
+  /** One poll per position: a regular poll with that position's names as its own options. */
+  function electionPollData(name, options, position, electionRound) {
+    return {
+      name: name,
+      type: 'regular',
+      status: 'upcoming',
+      options: options,
+      election: true,
+      position: position || name,
+      electionRound: electionRound || 1
+    };
+  }
+
+  /** Adds the positions to the session's queue, at insertAt (default: the end). */
+  function addElectionPolls(sid, positions, insertAt) {
+    var order = sid === sessionId ? pollOrder.slice() : [];
+    var updates = {}, ids = [];
+    positions.forEach(function(p) {
+      var pid = db.ref('sessions/' + sid + '/polls').push().key;
+      updates['sessions/' + sid + '/polls/' + pid] = electionPollData(p.name, p.options, p.position, p.electionRound);
+      ids.push(pid);
+    });
+    if (insertAt == null || insertAt > order.length) insertAt = order.length;
+    updates['sessions/' + sid + '/pollOrder'] = order.slice(0, insertAt).concat(ids, order.slice(insertAt));
+    return db.ref().update(updates);
+  }
+
+  function addElectionFromForm() {
+    if (!sessionId) { alert('Create a session first.'); return; }
+    var s = PortalDb.parseSlate($('election-add-slate').value, $('election-add-abstain').checked);
+    if (s.errors.length) { alert(s.errors.join('\n')); return; }
+    if (!s.positions.length) { alert('Type a position, a colon, then the names. For example: Treasurer vote: Avery Brooks, Jamie Fox'); return; }
+    addElectionPolls(sessionId, s.positions).then(function() {
+      $('election-add-slate').value = '';
+    }).catch(function(err) {
+      alert('Failed to add: ' + err.message);
+    });
+  }
+
+  function renderElectionResults(pollId, p, agg, summaryEl, boardEl) {
+    var t = PortalDb.electionTally(p.options, agg);
+    var closed = p.status === 'closed';
+    var box = $('election-runoff');
+    if (!closed) {
+      // Secret ballot: no per-name totals while ballots are still coming in. Next to the live
+      // "waiting on" list they would show who voted for whom (one name drops off, one count goes up).
+      summaryEl.innerHTML = t.cast + ' ballot' + (t.cast === 1 ? '' : 's') + ' cast. ' +
+        '<span style="font-weight:400;color:#666;">The names and totals show when you close the poll.</span>';
+      runoffFor = null;   // refill the runoff names from the final count after a reopen
+      box.classList.add('hidden');
+      return;
+    }
+    var verdict;
+    if (!t.cast) verdict = 'No ballots.';
+    else if (t.winner) verdict = '<span style="color:#2e7d32">' + esc(t.winner) + ' has a majority.</span>';
+    else verdict = '<span style="color:#c62828">No one has a majority.</span> Hold a runoff below.';
+    summaryEl.innerHTML = t.cast + ' ballot' + (t.cast === 1 ? '' : 's') + ' &middot; a majority is ' + t.needed + ' &middot; ' + verdict;
+
+    var html = '<table class="leaderboard-table"><thead><tr><th>Name</th><th>Votes</th><th>Share</th></tr></thead><tbody>';
+    t.rows.forEach(function(r) {
+      html += '<tr' + (r.name === t.winner ? ' class="election-winner"' : '') + '><td>' + esc(r.name) + '</td><td>' + r.votes + '</td><td>' + r.pct + '%</td></tr>';
+    });
+    html += '</tbody></table><p class="step-hint">Secret ballot: the portal shows totals only, never who voted for whom.</p>';
+    boardEl.innerHTML = html;
+    boardEl.classList.remove('hidden');
+
+    // Fill the names once per poll, so live updates never wipe what Standards typed.
+    if (runoffFor !== pollId) {
+      runoffFor = pollId;
+      $('runoff-names').value = PortalDb.runoffChoices(t).join('\n');
+    }
+    $('runoff-hint').textContent = t.winner
+      ? 'Not needed: ' + t.winner + ' won. You can still revote with different names.'
+      : 'The top two, and anyone tied for second, are filled in. Change the names if the chapter decides otherwise.';
+    box.classList.remove('hidden');
+  }
+
+  /** A new ballot for the current poll's position, right after it in the queue. */
+  function addRunoff() {
+    var pollId = getCurrentPollId();
+    var p = getCurrentPollData();
+    if (!sessionId || !pollId || !p || !p.election) return;
+    var seen = {}, names = [];
+    ($('runoff-names').value || '').split(/[\r\n,;]+/).forEach(function(n) {
+      n = n.replace(/\s+/g, ' ').trim().slice(0, 80);
+      var k = n.toLowerCase();
+      if (!n || k === PortalDb.ABSTAIN.toLowerCase() || seen[k]) return;
+      seen[k] = true;
+      names.push(n);
+    });
+    if (!names.length) { alert('Put at least one name on the new ballot.'); return; }
+    var withAbstain = (p.options || []).indexOf(PortalDb.ABSTAIN) !== -1;
+    var position = p.position || p.name;
+    var round = 1;
+    Object.keys(pollsMeta).forEach(function(pid) {
+      var q = pollsMeta[pid];
+      if (q && q.election && (q.position || q.name) === position) round = Math.max(round, q.electionRound || 1);
+    });
+    round++;
+    var name = position + ' (round ' + round + ')';
+    if (!confirm('Add "' + name + '" with ' + names.join(', ') + (withAbstain ? ' and Abstain' : '') + ' right after this poll?')) return;
+    addElectionPolls(sessionId, [{ name: name, options: withAbstain ? names.concat([PortalDb.ABSTAIN]) : names, position: position, electionRound: round }], currentIndex + 1)
+      .then(function() {
+        alert('"' + name + '" is next in the queue. Press Next poll, then Open, when the chapter is ready.');
+      }).catch(function(err) {
+        alert('Failed to add: ' + err.message);
+      });
   }
 
   // ── Setup flow: each step appears once the one before it is answered ──
@@ -182,6 +322,10 @@
   }
 
   function setupSummary() {
+    if (selectedSessionType === 'election') {
+      var count = electionSlate().positions.length;
+      return 'Opening: Election · ' + count + ' position' + (count === 1 ? '' : 's') + ' in the queue';
+    }
     var bits = [typeLabel(selectedSessionType)];
     if (selectedSessionType === 'regular') bits.push(getVoteOptionsFromUI().join(' / '));
     if (ballotSource === 'slides') {
@@ -196,12 +340,15 @@
   function refreshSetupSteps() {
     var type = selectedSessionType;
     var isRegular = type === 'regular';
+    var isElection = type === 'election';
     var n = 1;
 
     $('regular-options-setup').classList.toggle('hidden', !isRegular);
     if (isRegular) n++;
+    $('election-setup').classList.toggle('hidden', !isElection);
+    if (isElection) { n++; renderElectionPreview(); }
 
-    var showBallot = !!type && optionsChosen();
+    var showBallot = !!type && !isElection && optionsChosen();
     $('step-ballot').classList.toggle('hidden', !showBallot);
     if (showBallot) $('step-ballot-num').textContent = ++n;
 
@@ -210,11 +357,12 @@
     $('slides-pacing').classList.toggle('hidden', !showPacing);
     if (showPacing) $('step-pacing-num').textContent = ++n;
 
-    var showLaunch = showBallot && (ballotSource === 'manual' || slidesReady);
+    var showLaunch = isElection ? electionReady() : (showBallot && (ballotSource === 'manual' || slidesReady));
     $('step-launch').classList.toggle('hidden', !showLaunch);
     if (showLaunch) {
       $('step-launch-num').textContent = ++n;
-      $('slides-title-group').classList.toggle('hidden', ballotSource !== 'slides');
+      $('slides-title-group').classList.toggle('hidden', ballotSource !== 'slides' && !isElection);
+      $('slides-title').placeholder = isElection ? 'e.g. Fall 2026 Officer Elections' : 'e.g. Fall 2026 Rush Prelim';
       $('setup-summary').textContent = setupSummary();
     }
   }
@@ -229,6 +377,8 @@
     });
     $('custom-options-group').classList.add('hidden');
     $('custom-options-text').value = '';
+    $('election-slate').value = '';
+    $('election-abstain').checked = true;
     $('slides-setup').classList.add('hidden');
     $('slides-file').value = '';
     $('slides-title').value = '';
@@ -540,8 +690,14 @@
       var opts = getVoteOptionsFromUI();
       if (opts.length < 2) { alert('Regular vote needs at least 2 options.'); return; }
     }
-    if (!ballotSource) { alert('Choose whether the ballot comes from slides or is added by hand.'); return; }
-    if (ballotSource === 'slides' && !parsedRoster.length) { alert('Upload the slide deck first, or switch to adding polls by hand.'); return; }
+    if (selectedSessionType === 'election') {
+      var slate = electionSlate();
+      if (slate.errors.length) { alert(slate.errors.join('\n')); return; }
+      if (!slate.positions.length) { alert('Add at least one position with its names.'); return; }
+    } else {
+      if (!ballotSource) { alert('Choose whether the ballot comes from slides or is added by hand.'); return; }
+      if (ballotSource === 'slides' && !parsedRoster.length) { alert('Upload the slide deck first, or switch to adding polls by hand.'); return; }
+    }
 
     var uid = firebase.auth().currentUser && firebase.auth().currentUser.uid;
     if (!uid) return;
@@ -581,6 +737,8 @@
       sessionType: type
     };
     if (opts) meta.voteOptions = opts;
+    var electionTitle = type === 'election' ? ($('slides-title').value || '').trim() : '';
+    if (electionTitle) meta.sessionTitle = electionTitle.slice(0, 60);
 
     var updates = {};
     updates['sessionByCode/' + code] = sid;
@@ -589,6 +747,7 @@
     updates['sessions/' + sid + '/pollOrder'] = [];
 
     return db.ref().update(updates).then(function() {
+      if (type === 'election') return addElectionPolls(sid, electionSlate().positions);
       return ballotSource === 'slides' ? attachRosterToSession(sid, type, opts) : null;
     }).then(function() {
       rejoinSession(sid, code, type, opts);
@@ -639,6 +798,13 @@
             };
 
             var uids = Object.keys(votes);
+            if (p.election) {
+              // Secret ballot: history keeps the totals and the count, never who voted for whom.
+              pollSnap.election = true;
+              pollSnap.position = p.position || p.name || null;
+              pollSnap.ballots = uids.length;
+              uids = [];
+            }
             if (uids.length === 0) {
               snapshot.polls[pid] = pollSnap;
             } else {
@@ -674,6 +840,13 @@
       return 'See leaderboard';
     }
 
+    if (type === 'regular' && poll.election) {
+      var t = PortalDb.electionTally(poll.options, agg);
+      if (!t.cast) return 'No votes';
+      var counts = t.rows.map(function(r) { return r.name + ': ' + r.votes; }).join(' | ');
+      return (t.winner ? 'Elected: ' + t.winner : 'No majority (needed ' + t.needed + ')') + ' | ' + counts;
+    }
+
     if (type === 'regular') {
       if (agg.candidateOptions) return 'See results table';
       var oc = agg.optionCounts || {};
@@ -701,7 +874,29 @@
   function endSession() {
     if (!sessionId) return;
     if (!confirm('End this session? Brothers will be disconnected and voting will stop.')) return;
+    var checkSid = sessionId;
+    // Ended already (another tab, another officer): its history is saved, and ending it again
+    // would save a second copy without the ballots (election ballots are deleted at the end).
+    db.ref('sessions/' + checkSid + '/meta/status').once('value').then(function(snap) {
+      if (snap.val() !== 'ended') { endSessionNow(); return; }
+      alert('This session was already ended, maybe in another tab. Its history is saved; nothing was changed.');
+      detachActivePollListeners();
+      detachSessionListeners();
+      sessionId = null;
+      accessCode = null;
+      sessionType = null;
+      voteOptions = [];
+      pollOrder = [];
+      pollsMeta = {};
+      currentIndex = 0;
+      clearSavedSession();
+      hideSessionPanels();
+    }).catch(function(err) {
+      alert('Could not check the session: ' + err.message);
+    });
+  }
 
+  function endSessionNow() {
     $('btn-end-session').disabled = true;
     $('btn-end-session').textContent = 'Ending...';
 
@@ -743,6 +938,20 @@
       buildSessionSnapshot(savingSid, savingCode, function(snapshot) {
         var clean = JSON.parse(JSON.stringify(snapshot));
         db.ref('sessionHistory/' + savingSid).set(clean).then(function() {
+          // Secret ballot: once the totals are in history, each election ballot is deleted.
+          var drop = {};
+          Object.keys(clean.polls || {}).forEach(function(pid) {
+            var ep = clean.polls[pid];
+            if (!ep || !ep.election) return;
+            var base = 'sessions/' + savingSid + '/polls/' + pid;
+            drop[base + '/votes'] = null;
+            drop[base + '/aggregation'] = ep.aggregation || null;   // the totals stay with the poll
+            drop[base + '/status'] = 'closed';
+          });
+          return Object.keys(drop).length ? db.ref().update(drop).catch(function(err) {
+            console.error('Could not delete the election ballots', err);
+          }) : null;
+        }).then(function() {
           var ov = $('ending-overlay');
           if (ov) ov.remove();
           window.location.href = 'history';
@@ -1407,7 +1616,9 @@
   function openPoll() {
     var pollId = getCurrentPollId();
     if (!pollId) { alert('No poll selected.'); return; }
-    db.ref('sessions/' + sessionId + '/polls/' + pollId + '/status').set('open').catch(function(err) {
+    // A reopened poll drops its saved totals: they are counted again from the ballots, and
+    // saved again when it closes, so history never keeps the first close's stale count.
+    db.ref('sessions/' + sessionId + '/polls/' + pollId).update({ status: 'open', aggregation: null }).catch(function(err) {
       alert('Failed to open: ' + err.message);
     });
   }
@@ -1479,6 +1690,14 @@
       var voterTable = $('voters-details');
       leaderboard.classList.add('hidden');
       leaderboard.innerHTML = '';
+
+      // Elections are a secret ballot: totals only, never the "Who voted what" table.
+      if (p.election) {
+        renderElectionResults(pollId, p, agg, summary, leaderboard);
+        voterTable.classList.add('hidden');
+        return;
+      }
+      $('election-runoff').classList.add('hidden');
 
       if (p.type === 'ranked' || p.type === 'rush_prelim') {
         renderRankedResults(p, agg, summary, leaderboard);
@@ -1578,7 +1797,17 @@
 
         // ── Overview row ──
         var isCandidateQuiz = p.type === 'regular' && !!agg.candidateOptions;
-        if (isRanked) {
+        if (p.election) {
+          var et = PortalDb.electionTally(p.options, agg);
+          overviewRows.push([p.name || '', 'Election', et.winner ? 'Elected: ' + et.winner : 'No majority', '', '', et.cast + ' ballots']);
+          var electionRows = [['Poll: ' + (p.name || '')], ['Type: Election (secret ballot: totals only)'], [],
+            ['Name', 'Votes', 'Share']];
+          et.rows.forEach(function(r) { electionRows.push([r.name, r.votes, r.pct + '%']); });
+          electionRows.push([]);
+          electionRows.push([et.winner ? 'Elected: ' + et.winner + ' (a majority is ' + et.needed + ' of ' + et.cast + ')' : 'No majority: ' + et.needed + ' of ' + et.cast + ' needed']);
+          pollSheets.push({ name: (i + 1) + '. ' + (p.name || 'Poll').substring(0, 25), rows: electionRows });
+          return;
+        } else if (isRanked) {
           overviewRows.push([p.name || '', typeLabel(p.type), '—', '—', '—', 'Ranked (see tab)']);
         } else if (isCandidateQuiz) {
           overviewRows.push([p.name || '', typeLabel(p.type), '—', '—', '—', 'Per candidate (see tab)']);
@@ -1751,8 +1980,14 @@
       });
       $('btn-batch-add').addEventListener('click', batchAddRegularPolls);
 
+      // Election forms
+      $('btn-add-election').addEventListener('click', addElectionFromForm);
+      $('btn-add-runoff').addEventListener('click', addRunoff);
+
       $('btn-open-poll').addEventListener('click', openPoll);
-      $('btn-close-poll').addEventListener('click', function() { closePoll(true); });
+      // An election poll stays on screen when closed: Standards reads who has a majority and
+      // adds a runoff if needed, then presses Next poll.
+      $('btn-close-poll').addEventListener('click', function() { closePoll(!(getCurrentPollData() || {}).election); });
       $('btn-next-poll').addEventListener('click', nextPoll);
       $('btn-prev-poll').addEventListener('click', prevPoll);
       $('btn-save-threshold').addEventListener('click', saveThreshold);

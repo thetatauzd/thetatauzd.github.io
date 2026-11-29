@@ -356,7 +356,12 @@
   function buildChoiceButtons(name, onPick) {
     var group = document.createElement('div');
     group.className = 'quiz-scores' + (quizKind === 'option' ? ' quiz-options' : '');
-    if (quizKind === 'option') group.style.gridTemplateColumns = 'repeat(' + quizChoices.length + ', 1fr)';
+    if (quizKind === 'option') {
+      // Many choices or long names (an election ballot) stack as a full-width list on a phone.
+      var long = quizChoices.length > 3 || quizChoices.some(function(c) { return String(c).length > 14; });
+      group.style.gridTemplateColumns = long ? '1fr' : 'repeat(' + quizChoices.length + ', 1fr)';
+      if (long) group.classList.add('quiz-options-list');
+    }
     quizChoices.forEach(function(s) {
       var btn = document.createElement('button');
       btn.type = 'button';

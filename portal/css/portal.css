@@ -546,7 +546,10 @@ body {
   padding: 0.75rem 0.4rem;
   white-space: normal;
   line-height: 1.2;
+  overflow-wrap: anywhere;
 }
+/* An election ballot: one full-width button per name. */
+.quiz-scores.quiz-options-list .quiz-score { min-height: 52px; padding: 0.75rem 1rem; }
 
 .quiz-nav {
   display: flex;

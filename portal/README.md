@@ -207,6 +207,7 @@ sheet or the family tree poster file. Test fixtures use invented names.
 | **PNM De-pledge** (`pnm_depledge`) | Yes / No | >50% to de-pledge. No abstain. Triggered automatically when Standards confirms a flagged PNM. |
 | **Regular Vote** (`regular`) | Custom options | Options defined at session creation (Yes/No, Yes/No/IDK, or custom text list). |
 | **Ranked Scorecard** (`ranked`) | +2 / +1 / 0 / -1 / -2 per candidate | Older session type, same mechanics as Rush Prelim. |
+| **Election** (session type `election`; each poll is `regular` with `election: true`) | That position's names, plus Abstain | One poll per position, each with its own names (`options`). A name is elected with more than half of all ballots cast, Abstain included (bylaws Art. III Sec. 2); otherwise **Runoff or revote** adds "<position> (round N)" after it, prefilled with the top two plus ties. Secret ballot: no per-name totals while the poll is open, no "Who voted what" table, history and exports keep totals only, and each ballot is deleted when the session ends. Helpers: `PortalDb.parseSlate`, `electionTally`, `runoffChoices` (tests: `node scripts/election-tests.js`). |
 
 ### Thresholds
 
@@ -221,10 +222,11 @@ Thresholds are **not adjustable during an active vote**. They are fixed at poll 
 1. Go to **Standards** and choose a session type:
    - **Ranked Scorecard**, for Rush Prelim (add candidate list).
    - **Regular Vote**, choose Yes/No, Yes/No/IDK, or custom options.
+   - **Election**, paste the slate, one position per line: `Regent vote: Alex Smith, Jordan Lee`. Each line becomes its own poll. More positions can be added once the session is open.
 2. Enter an access code (e.g. `CHAPTER26`) and click **Create session**.
 3. Add polls to the queue (name + type). Hit **Enter** or the Add button.
 4. Click **Open poll** to start voting. Brothers see the poll live.
-5. Click **Close poll**, votes are locked, aggregation is saved, next poll auto-advances.
+5. Click **Close poll**, votes are locked, aggregation is saved, next poll auto-advances (an election poll stays on screen to show who has a majority and offer a runoff; press **Next poll** to move on).
 6. Click **End session**, all brothers are disconnected, session data is saved to history.
 
 If the page is accidentally refreshed, the session auto-reconnects using the same code.

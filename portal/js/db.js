@@ -23,6 +23,9 @@
  *       (keys are ballotKey(name) so they are legal Firebase keys; use
  *       decodeAggregation() before displaying)
  *     - yes/no types: { yes, no, abstain, totalVoters }
+ *   Election sessions (meta.sessionType 'election'): one 'regular' poll per position with
+ *     { options: [names..., 'Abstain'], election: true, position, electionRound }. optionCounts are
+ *     keyed by ballotKey(name); read them with electionTally(). Ballots are deleted at session end.
  *   sessions/{sessionId}/connectedBrothers/{uid} = timestamp (presence)
  *   sessionHistory/{sessionId} = snapshot saved when session ends
  *   timers/active = { startedAt, duration, status, ... }
@@ -454,7 +457,11 @@
       uids.forEach(function(uid) {
         var v = votes[uid].vote;
         if (typeof v === 'string') {
-          optionCounts[v] = (optionCounts[v] || 0) + 1;
+          // Keyed by ballotKey: closePoll() writes this object into Firebase, and an
+          // election choice like "Sam Rivera Jr." is not a legal key. Yes, No and
+          // the other plain options are their own key, so nothing else changes.
+          var ok = ballotKey(v);
+          optionCounts[ok] = (optionCounts[ok] || 0) + 1;
         } else if (v && typeof v === 'object') {
           if (!candidateOptions) candidateOptions = {};
           Object.keys(v).forEach(function(rawKey) {
@@ -486,7 +493,101 @@
     return { yes: yes, no: no, abstain: abstain };
   }
 
+  // ── Elections ──
+  // An election session (Standards → Election) holds one 'regular' poll per position, with
+  // election: true and that position's names as its options. Abstain is the last option when
+  // the Standards Chair keeps it on.
+
+  var ABSTAIN = 'Abstain';
+  var SLATE_NAME_MAX = 80;
+  var SLATE_CHOICES_MAX = 20;
+
+  function cleanSlateText(s) {
+    return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, SLATE_NAME_MAX);
+  }
+
+  /**
+   * The ballot list as typed: one position per line, "Regent vote: Alex Smith, Jordan Lee".
+   * Names are split by commas or semicolons, repeats and blank names dropped, and a typed
+   * "Abstain" is left out because withAbstain adds it at the end.
+   * Returns { positions: [{ name, options }], errors: ['Line 2: ...'] }.
+   */
+  function parseSlate(text, withAbstain) {
+    var positions = [], errors = [];
+    String(text == null ? '' : text).split(/\r?\n/).forEach(function (line, i) {
+      line = line.trim();
+      if (!line) return;
+      var at = line.indexOf(':');
+      if (at < 1) {
+        errors.push('Line ' + (i + 1) + ': put a colon after the position, like "Regent vote: Alex Smith, Jordan Lee".');
+        return;
+      }
+      var name = cleanSlateText(line.slice(0, at));
+      var seen = {}, names = [];
+      line.slice(at + 1).split(/[,;]/).forEach(function (n) {
+        n = cleanSlateText(n);
+        var k = n.toLowerCase();
+        if (!n || k === ABSTAIN.toLowerCase() || seen[k]) return;
+        seen[k] = true;
+        names.push(n);
+      });
+      if (!names.length) {
+        errors.push('Line ' + (i + 1) + ': no names after "' + name + ':".');
+        return;
+      }
+      if (names.length > SLATE_CHOICES_MAX) {
+        errors.push('Line ' + (i + 1) + ': at most ' + SLATE_CHOICES_MAX + ' names per position.');
+        return;
+      }
+      positions.push({ name: name, options: withAbstain ? names.concat([ABSTAIN]) : names });
+    });
+    return { positions: positions, errors: errors };
+  }
+
+  /**
+   * An election poll's count. Bylaws, Article III Section 2: an officer is elected by an
+   * absolute majority secret vote of the members present, so a name needs MORE than half of
+   * all ballots cast, Abstain ballots included. If nobody has that, the chapter holds a runoff.
+   * Returns { rows: [{ name, votes, pct, abstain }], cast, needed, winner (name or null) },
+   * rows sorted by votes, Abstain last.
+   */
+  function electionTally(options, agg) {
+    var oc = (agg && agg.optionCounts) || {};
+    var left = {};
+    Object.keys(oc).forEach(function (k) { left[k] = Number(oc[k]) || 0; });
+    var rows = [];
+    (options || []).forEach(function (o) {
+      var k = ballotKey(o);
+      rows.push({ name: o, votes: left[k] || 0, abstain: o === ABSTAIN });
+      delete left[k];
+    });
+    // A ballot for a name no longer on the list still counts toward the total.
+    Object.keys(left).forEach(function (k) { rows.push({ name: k, votes: left[k], abstain: false }); });
+    var cast = rows.reduce(function (t, r) { return t + r.votes; }, 0);
+    rows.forEach(function (r) { r.pct = cast ? Math.round(100 * r.votes / cast) : 0; });
+    rows.sort(function (a, b) {
+      if (a.abstain !== b.abstain) return a.abstain ? 1 : -1;
+      return b.votes - a.votes;
+    });
+    var needed = Math.floor(cast / 2) + 1;
+    var winner = null;
+    rows.forEach(function (r) { if (!r.abstain && cast > 0 && r.votes >= needed) winner = r.name; });
+    return { rows: rows, cast: cast, needed: needed, winner: winner };
+  }
+
+  /** Who goes on a runoff: the top two names, plus anyone tied with second place. */
+  function runoffChoices(tally) {
+    var names = (tally && tally.rows || []).filter(function (r) { return !r.abstain; });
+    if (names.length <= 2) return names.map(function (r) { return r.name; });
+    var cut = names[1].votes;
+    return names.filter(function (r, i) { return i < 2 || r.votes === cut; }).map(function (r) { return r.name; });
+  }
+
   global.PortalDb = {
+    ABSTAIN: ABSTAIN,
+    parseSlate: parseSlate,
+    electionTally: electionTally,
+    runoffChoices: runoffChoices,
     POLL_TYPES: POLL_TYPES,
     getDb: getDb,
     sessionByCodeRef: sessionByCodeRef,
