@@ -132,6 +132,7 @@ function makeJwt(payload) {
 
 function makeWorld() {
   var clock = { now: Date.UTC(2026, 10, 3, 15, 0, 0) };
+  var pauses = [];   // Utilities.sleep calls
   var sheets = {};
   var ss = {
     broken: false,
@@ -245,6 +246,7 @@ function makeWorld() {
     UrlFetchApp: urlFetch,
     Utilities: {
       getUuid: function () { return crypto.randomUUID(); },
+      sleep: function (ms) { pauses.push(ms); },
       base64DecodeWebSafe: function (s) {
         return Array.prototype.slice.call(Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'base64'));
       },
@@ -277,7 +279,7 @@ function makeWorld() {
   }
   return {
     ctx: ctx, clock: clock, sheets: sheets, ss: ss, mail: mail, cacheStore: cacheStore, propStore: propStore, lockState: lockState,
-    users: users, fetches: fetches, logs: logs, admin: admin, post: post, get: get
+    users: users, fetches: fetches, logs: logs, admin: admin, post: post, get: get, pauses: pauses
   };
 }
 
@@ -382,21 +384,23 @@ ok(!G.isValidToken('0123456789abcdef0123456789abcdeg'), 'non-hex is not valid');
 ok(!G.isValidToken(null) && !G.isValidToken(123), 'non-strings are not valid');
 eq(G.normalizeToken({}), '', 'object token is empty');
 
-section('Links in notify');
-['https://drive.google.com/file/d/1AbC_dEf-123/view?usp=sharing', 'https://DRIVE.google.com/file/d/x/view',
- 'https://www.thetatauzd.org/newsletter', 'https://thetatauzd.org/newsletter#latest', 'https://drive.google.com:443/x',
- 'https://drive.google.com'].forEach(function (u) {
-  ok(G.isAllowedLink(u), 'allowed: ' + u);
+section('Issue links, photos, months and descriptions');
+eq(G.issueLink('-OAbc123_def-XYZ'), 'https://www.thetatauzd.org/newsletter#issue--OAbc123_def-XYZ', 'the button goes to the issue on the website');
+eq(G.issueLink('a/b'), 'https://www.thetatauzd.org/newsletter', 'a bad id links to the Newsletters page itself');
+eq(G.issueLink(''), 'https://www.thetatauzd.org/newsletter', 'no id: the Newsletters page');
+eq(G.emailPhoto('mountain-weekend'), { key: 'mountain-weekend', src: 'https://www.thetatauzd.org/Images/email/mountain-weekend.jpg',
+  alt: 'The chapter on the cabin balconies at Mountain Weekend', width: 600, height: 400 }, 'a photo key gives its file, alt text and 600 px size');
+eq(G.emailPhoto('profession-suits').height, 500, 'a taller photo keeps its shape (1200x1000 shows at 600x500)');
+['', 'nope', '../x', 'toString', 'hasOwnProperty', null, 42, {}].forEach(function (k) {
+  eq(G.emailPhoto(k).key, 'chapter-group', 'an unknown photo key gets the chapter photo: ' + JSON.stringify(k));
 });
-['http://drive.google.com/file/d/x', 'javascript:alert(1)', 'https://drive.google.com.evil.example/x',
- 'https://evil.example/drive.google.com', 'https://drive.google.com@evil.example/x', 'https://user:pw@drive.google.com/x',
- 'https://docs.google.com/document/d/x', 'https://drive.google.com:8443/x', 'https://drive.google.com/x y',
- 'https://drive.google.com/x"onmouseover="a', "https://drive.google.com/x'", 'https://drive.google.com/<x>',
- '//drive.google.com/x', 'https:/drive.google.com/x', '', 'https://thetatauzd.org.evil.example/',
- 'https://drive.google.com/' + new Array(2001).join('x')].forEach(function (u) {
-  ok(!G.isAllowedLink(u), 'refused: ' + JSON.stringify(u.length > 60 ? u.slice(0, 40) + '...' : u));
-});
-ok(!G.isAllowedLink(null) && !G.isAllowedLink({}), 'non-strings refused');
+eq([G.issueMonth('2026-11'), G.issueMonth('2027-01-15'), G.issueMonth(' 2026-04 ')], ['November 2026', 'January 2027', 'April 2026'], 'issue dates read as month and year');
+eq([G.issueMonth('2026-13'), G.issueMonth('2026-00'), G.issueMonth('Nov 2026'), G.issueMonth(null), G.issueMonth(202611)], ['', '', '', '', ''], 'anything else shows no month');
+eq(G.cleanDescription('  First   line\r\nsame paragraph\n\n\n\nSecond\tparagraph  '), 'First line\nsame paragraph\n\nSecond paragraph', 'descriptions keep paragraphs, squeeze spaces, drop extra blank lines');
+eq(G.cleanDescription('a\u0000b\u202ec\u2028d'), 'a b c d', 'control and direction characters become spaces');
+eq([G.cleanDescription(null), G.cleanDescription(42), G.cleanDescription({})], ['', '', ''], 'non-strings are empty');
+var longDesc = G.cleanDescription(new Array(400).join('word '));
+ok(longDesc.length <= G.DESCRIPTION_MAX + 3 && /word\.\.\.$/.test(longDesc), 'a long description is cut at a word, with ...');
 ok(G.isValidNewsletterId('-OAbc123_def-XYZ'), 'Firebase push key is a valid newsletterId');
 ok(!G.isValidNewsletterId(''), 'empty newsletterId refused');
 ok(!G.isValidNewsletterId('a/b') && !G.isValidNewsletterId('a.b') && !G.isValidNewsletterId('a b'), 'path characters refused');
@@ -511,20 +515,80 @@ ok(!G.isQuotaError(new Error('Gmail operation not allowed.')) && !G.isQuotaError
 eq(G.MAX_REFUSALS_IN_A_ROW, 5, 'a press stops after 5 refusals in a row');
 
 section('The email');
-var url = 'https://drive.google.com/file/d/AbC/view?usp=sharing&x=1';
-var mailOut = G.renderEmail({ title: 'Fall <script>alert(1)</script> & "News"\nBcc: eve@example.com', url: url, token: T1 });
-eq(mailOut.subject, 'New from Theta Tau Zeta Delta: Fall <script>alert(1)</script> & "News" Bcc: eve@example.com', 'subject is one line with the prefix');
+var mailOut = G.renderEmail({ title: 'Fall <script>alert(1)</script> & "News"\nBcc: eve@example.com', description: 'Line one <b>bold</b> & more\nline two\n\nSecond "paragraph"',
+  date: '2026-11', photo: 'big-little', newsletterId: '-OAbc123', token: T1 });
+var issueUrl = 'https://www.thetatauzd.org/newsletter#issue--OAbc123';
+eq(mailOut.subject, 'Zeta Delta Newsletter: Fall <script>alert(1)</script> & "News" Bcc: eve@example.com', 'subject is one line with the prefix');
+eq(G.renderEmail({ title: 'Fall 2026 Chapter Newsletter', token: T1 }).subject, 'Fall 2026 Chapter Newsletter', 'a title that says newsletter is the whole subject');
 ok(mailOut.subject.indexOf('\n') === -1 && mailOut.subject.indexOf('\r') === -1, 'no line breaks in the subject');
-ok(mailOut.body.indexOf('Read it here: ' + url) !== -1, 'plain body has the link');
+ok(mailOut.body.indexOf('Read it here: ' + issueUrl) !== -1, 'plain body links to the issue on the website');
+ok(mailOut.htmlBody.indexOf('href="' + issueUrl + '"') !== -1, 'html button links to the issue on the website');
+ok(!/drive\.google|docs\.google|script\.google/.test(mailOut.body + mailOut.htmlBody), 'no Google Drive or Apps Script links anywhere (they look like phishing)');
 ok(mailOut.body.indexOf('https://www.thetatauzd.org/newsletter?unsubscribe=' + T1) !== -1, 'plain body has the unsubscribe link');
 ok(mailOut.htmlBody.indexOf('https://www.thetatauzd.org/newsletter?unsubscribe=' + T1) !== -1, 'html has the unsubscribe link');
 ok(/because you signed up/.test(mailOut.body) && /because you signed up/.test(mailOut.htmlBody), 'both say why they get it');
+ok(/Reply to this email/.test(mailOut.body) && /Reply to this email/.test(mailOut.htmlBody), 'both say replies are read');
+ok(mailOut.body.indexOf('add thetatauusc@gmail.com to your contacts') !== -1 && mailOut.htmlBody.indexOf('add thetatauusc@gmail.com to your contacts') !== -1, 'both ask readers to save the sender as a contact');
+ok(/<meta name="color-scheme" content="light only">/.test(mailOut.htmlBody) && /:root\{color-scheme:light only;/.test(mailOut.htmlBody), 'light only: mail apps are asked not to recolor it');
+ok(/<!--\[if mso\]><table role="presentation" width="600"/.test(mailOut.htmlBody), 'an Outlook-only table holds the 600 px width');
+ok(/<style>[^<]*<\/style>/.test(mailOut.htmlBody) && !/var\(--|prefers-color-scheme|:is\(|:where\(/.test((mailOut.htmlBody.match(/<style>[^<]*<\/style>/g) || []).join('')), 'the style blocks use only CSS Gmail keeps');
 ok(!/one click|one-click/i.test(mailOut.body + mailOut.htmlBody), 'the email does not promise one click (the page asks to confirm)');
 ok(mailOut.htmlBody.indexOf('<script>') === -1 && mailOut.htmlBody.indexOf('&lt;script&gt;') !== -1, 'title escaped in html');
-ok(mailOut.htmlBody.indexOf('href="' + url.replace(/&/g, '&amp;') + '"') !== -1, 'link escaped in the href');
+ok(mailOut.htmlBody.indexOf('<b>') === -1 && mailOut.htmlBody.indexOf('Line one &lt;b&gt;bold&lt;/b&gt; &amp; more<br>line two</p>') !== -1, 'description escaped, its line break kept');
+ok(mailOut.htmlBody.indexOf('Second &quot;paragraph&quot;</p>') !== -1, 'a blank line in the description starts a new paragraph');
+ok(mailOut.body.indexOf('Line one <b>bold</b> & more\nline two\n\nSecond "paragraph"') !== -1, 'the plain body has the description as typed (after cleaning)');
+ok(mailOut.htmlBody.indexOf('src="https://www.thetatauzd.org/Images/email/big-little.jpg" width="600" height="400" alt="Brothers in costumes at a big-little reveal"') !== -1, 'the chosen photo, with its size and alt text');
+ok(mailOut.htmlBody.indexOf('src="https://www.thetatauzd.org/Images/email/palmetto-on-maroon.png" width="34" height="48"') !== -1, 'the palmetto logo in the header');
+ok(mailOut.htmlBody.indexOf('Images/email/coat-of-arms.png" width="35" height="60" alt="Theta Tau coat of arms"') !== -1, 'the coat of arms in the footer');
+ok((mailOut.htmlBody.match(/<img /g) || []).length === 3, 'three pictures: logo, photo, coat of arms');
+ok(/>Theta Tau<\/span><br><span[^>]*>ZETA DELTA<\/span>/.test(mailOut.htmlBody), 'a real line break between Theta Tau and ZETA DELTA (Outlook ignores display:block on a span)');
+ok((mailOut.htmlBody.match(/<img [^>]*>/g) || []).every(function (t) { return /\swidth="\d+"/.test(t) && /\sheight="\d+"/.test(t) && /\salt="/.test(t); }), 'every picture has width, height and alt');
+ok(!/\.webp/i.test(mailOut.htmlBody), 'no WebP pictures (Outlook cannot show them)');
+ok(/Newsletter \u00b7 November 2026/.test(mailOut.body) && mailOut.htmlBody.indexOf('Newsletter \u00b7 November 2026') !== -1, 'the issue month shows under the title');
+ok(/display:none[^>]*>Line one <b>bold<\/b> &amp; more line two Second &quot;paragraph&quot;<\/div>/.test(mailOut.htmlBody.replace('&lt;b&gt;', '<b>').replace('&lt;/b&gt;', '</b>')),
+  'a hidden preview line (preheader) from the description');
+ok(mailOut.htmlBody.indexOf('https://www.instagram.com/thetatauzd/') !== -1 && mailOut.body.indexOf('https://www.instagram.com/thetatauzd/') !== -1, 'Instagram in the footer');
+ok(/^<!DOCTYPE html><html lang="en"/.test(mailOut.htmlBody) && /<\/html>$/.test(mailOut.htmlBody), 'a whole HTML document with a language');
+ok(mailOut.htmlBody.length < 20000, 'well under the size where Gmail clips an email (about 100 KB): ' + mailOut.htmlBody.length);
 ok(!/[\u2013\u2014]/.test(mailOut.subject + mailOut.body + mailOut.htmlBody), 'no em or en dashes in the email');
 ok(!/Ann|Hi |Dear /.test(mailOut.body), 'the email never uses a sign-up name');
+var plainOut = G.renderEmail({ title: 'Spring', description: '', date: '', photo: '', newsletterId: 'x/y', token: T1 });
+ok(plainOut.body.indexOf(G.DEFAULT_INTRO) !== -1 && plainOut.htmlBody.indexOf(G.escapeHtml(G.DEFAULT_INTRO)) !== -1, 'no description: the standard sentence');
+ok(plainOut.htmlBody.indexOf('Images/email/chapter-group.jpg') !== -1, 'no photo: the chapter photo');
+ok(/\nNewsletter\n/.test(plainOut.body) && plainOut.htmlBody.indexOf('>Newsletter</p>') !== -1, 'no date: no month');
+ok(plainOut.body.indexOf('Read it here: https://www.thetatauzd.org/newsletter\n') !== -1, 'a bad id: the button goes to the Newsletters page');
 eq(G.escapeHtml('<a href="x">\'&</a>'), '&lt;a href=&quot;x&quot;&gt;&#39;&amp;&lt;/a&gt;', 'escapeHtml');
+
+section('Email photos: the script, the portal page and the files agree');
+var portalJs = fs.readFileSync(path.join(root, 'portal/js/newsletters.js'), 'utf8');
+var portalKeys = [];
+portalJs.replace(/\{ key: '([a-z0-9-]+)', label: '[^']+' \}/g, function (m, k) { portalKeys.push(k); return m; });
+eq(portalKeys, Object.keys(G.EMAIL_PHOTOS), 'the portal lists the same photos, in the same order');
+ok(portalJs.indexOf("var DEFAULT_PHOTO = '" + G.DEFAULT_EMAIL_PHOTO + "';") !== -1, 'the same default photo');
+function jpegSize(buf) {
+  var i = 2;
+  while (i < buf.length) {
+    if (buf[i] !== 0xFF) return null;
+    var marker = buf[i + 1], len = buf.readUInt16BE(i + 2);
+    if (marker >= 0xC0 && marker <= 0xCF && marker !== 0xC4 && marker !== 0xC8 && marker !== 0xCC) {
+      return { h: buf.readUInt16BE(i + 5), w: buf.readUInt16BE(i + 7) };
+    }
+    i += 2 + len;
+  }
+  return null;
+}
+Object.keys(G.EMAIL_PHOTOS).forEach(function (k) {
+  var file = path.join(root, 'Images/email', k + '.jpg');
+  var p = G.EMAIL_PHOTOS[k];
+  if (!fs.existsSync(file)) { ok(false, 'Images/email/' + k + '.jpg exists'); return; }
+  var buf = fs.readFileSync(file);
+  eq(jpegSize(buf), { h: p.h, w: p.w }, 'Images/email/' + k + '.jpg is ' + p.w + 'x' + p.h);
+  ok(buf.length <= 160 * 1024, 'Images/email/' + k + '.jpg is small enough for email (' + Math.round(buf.length / 1024) + ' KB)');
+  ok(p.alt && p.alt.length <= 120 && !/[\u2013\u2014]/.test(p.alt), k + ' has short alt text');
+});
+['palmetto-on-maroon.png', 'coat-of-arms.png'].forEach(function (f) {
+  ok(fs.existsSync(path.join(root, 'Images/email', f)), 'Images/email/' + f + ' exists');
+});
 
 section('Requests');
 var e1; try { G.parseBody(''); } catch (e) { e1 = e.code; } eq(e1, 'bad-request', 'empty body');
@@ -540,14 +604,14 @@ eq(G.uidFromIdToken('garbage'), null, 'garbage token has no uid');
 
 section('Web app: GET');
 var w = makeWorld();
-eq(w.get({ action: 'ping' }), { ok: true, version: 2 }, 'GET ?action=ping');
-eq(w.get({}), { ok: true, version: 2 }, 'GET with no action is a ping');
+eq(w.get({ action: 'ping' }), { ok: true, version: 3 }, 'GET ?action=ping');
+eq(w.get({}), { ok: true, version: 3 }, 'GET with no action is a ping');
 eq(w.get({ action: 'subscribe', email: 'x@example.com' }).code, 'use-post', 'GET cannot subscribe');
 eq(w.get({ action: 'notify' }).code, 'use-post', 'GET cannot notify');
 eq(Object.keys(w.sheets).length, 0, 'ping touches no Sheet');
 
 section('Web app: POST basics');
-eq(w.post({ action: 'ping' }), { ok: true, version: 2 }, 'POST ping');
+eq(w.post({ action: 'ping' }), { ok: true, version: 3 }, 'POST ping');
 eq(w.post('').code, 'bad-request', 'empty POST');
 eq(w.post('not json').code, 'bad-request', 'non-JSON POST');
 eq(w.post({ action: 'drop-table' }).code, 'bad-request', 'unknown action');
@@ -696,9 +760,6 @@ eq(JSON.parse(JSON.stringify(r)), { ok: true, active: 0, unsubscribed: 0, newSin
 eq(wa.sheets.Sends.rows[0], ['newsletterId', 'email', 'sentAt'], 'Sends tab made with headers');
 
 section('Web app: notify bad input');
-eq(wa.post(withTok({ action: 'notify', newsletterId: '-OTest123', title: 'X', url: 'http://drive.google.com/x' }, adminTok)).code, 'bad-url', 'http link: bad-url');
-eq(wa.post(withTok({ action: 'notify', newsletterId: '-OTest123', title: 'X', url: 'https://evil.example/x' }, adminTok)).code, 'bad-url', 'other host: bad-url');
-eq(wa.post(withTok({ action: 'notify', newsletterId: '-OTest123', title: 'X' }, adminTok)).code, 'bad-url', 'no link: bad-url');
 eq(wa.post(withTok({ action: 'notify', newsletterId: 'a/b', title: 'X', url: good.url }, adminTok)).code, 'bad-request', 'bad newsletterId: bad-request');
 eq(wa.post(withTok({ action: 'notify', newsletterId: '-OTest123', title: '  ', url: good.url }, adminTok)).code, 'bad-request', 'no title: bad-request');
 
@@ -723,13 +784,16 @@ var handTok = WS.records().filter(function (x) { return /hand\.typed/i.test(x.em
 ok(G.isValidToken(handTok), 'the typed-in row got a token before sending');
 var first = wa.mail.sent[0];
 eq(Object.keys(first).sort(), ['body', 'htmlBody', 'name', 'replyTo', 'subject', 'to'], 'message fields: no cc or bcc');
-eq([first.name, first.replyTo, first.subject], ['Theta Tau Zeta Delta', 'sotheta@mailbox.sc.edu', 'New from Theta Tau Zeta Delta: Fall 2026 Newsletter'], 'from name, reply-to and subject');
+eq([first.name, first.replyTo, first.subject], ['Theta Tau Zeta Delta', 'sotheta@mailbox.sc.edu', 'Fall 2026 Newsletter'], 'from name, reply-to and subject');
 ok(wa.mail.sent.every(function (msg) { return G.isValidEmail(msg.to); }), 'one recipient per message');
+eq([wa.pauses.length, wa.pauses.every(function (ms) { return ms === G.SEND_PAUSE_MS; }), G.SEND_PAUSE_MS], [wa.mail.sent.length - 1, true, 1000],
+  'a one-second pause between two sends, none before the first, so a press is not one burst');
 ok(wa.mail.sent.every(function (msg) {
   var t = tokenOf(wa, msg.to);
   return t && msg.body.indexOf('?unsubscribe=' + t) !== -1 && msg.htmlBody.indexOf('?unsubscribe=' + t) !== -1;
 }), 'each email carries that person\'s own unsubscribe link');
-ok(wa.mail.sent.every(function (msg) { return msg.body.indexOf(good.url) !== -1; }), 'each email links the issue');
+ok(wa.mail.sent.every(function (msg) { return msg.body.indexOf('https://www.thetatauzd.org/newsletter#issue--OTest123') !== -1 && msg.body.indexOf(good.url) === -1; }),
+  'each email links the issue on the website, not the Drive file');
 var SD = wa.sheets.Sends;
 eq(SD.records().map(function (x) { return x.newsletterId; }), ['-OTest123', '-OTest123', '-OTest123'], 'Sends rows keep the - in the newsletterId (no formula)');
 ok(SD.records().every(function (x) { return isDate(x.sentAt); }), 'sentAt is a date');
@@ -949,6 +1013,45 @@ eq(r.code, 'server-error', 'notify with a broken Sheet: server-error');
 ok(!we.propStore[G.NOTIFY_FLAG_KEY] && !we.propStore['nl:notify:running'], 'the sending flag is cleared after an error');
 eq(we.lockState.held, 0, 'lock released');
 
+section('Web app: send me a test');
+var wt = makeWorld();
+var wtAdmin = wt.admin('uidAdmin10', 'admin');
+var wtBrother = wt.admin('uidBrother10', 'brother');
+sub(wt, 'reader@example.com');
+var testReq = { action: 'test', newsletterId: '-OTestIssue', title: 'Fall 2026', description: 'What is inside.', date: '2026-11', photo: 'soda-city' };
+eq(wt.post(withTok(testReq, wtBrother)).code, 'not-admin', 'a brother cannot send a test');
+r = wt.post(withTok(testReq, wtAdmin));
+eq([r.ok, r.to], [true, 'uidadmin10@example.com'], 'the test goes to the admin\'s own portal address');
+eq(wt.mail.sent.length, 1, 'one email');
+var tmsg = wt.mail.sent[0];
+eq(tmsg.to, 'uidadmin10@example.com', 'never to a subscriber');
+ok(tmsg.subject.indexOf('[Test] Zeta Delta Newsletter: Fall 2026') === 0, 'the subject says it is a test');
+ok(tmsg.htmlBody.indexOf('Images/email/soda-city.jpg') !== -1 && tmsg.htmlBody.indexOf('What is inside.') !== -1, 'it is the issue\'s real email (photo, description)');
+ok(tmsg.body.indexOf('?unsubscribe=' + G.SAMPLE_TOKEN) !== -1, 'its unsubscribe link carries the sample token, so it changes nothing');
+eq([tmsg.name, tmsg.replyTo], ['Theta Tau Zeta Delta', 'sotheta@mailbox.sc.edu'], 'same sender name and reply-to as the real emails');
+eq(wt.sheets.Sends ? wt.sheets.Sends.records().length : 0, 0, 'a test is not written to the Sends tab');
+eq(wt.post(withTok({ action: 'test', title: 'No id yet' }, wtAdmin)).ok, true, 'a test needs no newsletterId');
+eq(wt.post(withTok({ action: 'test', newsletterId: 'a/b', title: 'X' }, wtAdmin)).code, 'bad-request', 'a bad newsletterId is refused');
+eq(wt.post(withTok({ action: 'test', title: '  ' }, wtAdmin)).code, 'bad-request', 'no title: refused');
+for (var ti = 0; ti < 8; ti++) wt.post(withTok(testReq, wtAdmin));
+eq(wt.mail.sent.length, 10, 'ten tests a day');
+eq(wt.post(withTok(testReq, wtAdmin)).code, 'rate-limited', 'the eleventh is refused');
+eq(wt.mail.sent.length, 10, 'and not sent');
+later(wt, 86400);
+eq(wt.post(withTok(testReq, wtAdmin)).ok, true, 'the next day it works again');
+wt.users.uidAdmin10.record.email = '';
+eq(wt.post(withTok(testReq, wtAdmin)).code, 'no-email', 'an admin with no email on their portal account: no-email');
+wt.users.uidAdmin10.record.email = 'uidAdmin10@example.com';
+wt.mail.quota = 0;
+var sentBefore = wt.mail.sent.length;
+eq([wt.post(withTok(testReq, wtAdmin)).code, wt.mail.sent.length], ['quota', sentBefore], 'no quota left: quota, nothing sent');
+wt.mail.quota = 50;
+wt.mail.failFor['uidadmin10@example.com'] = true;
+r = wt.post(withTok(testReq, wtAdmin));
+eq(r.code, 'send-failed', 'Gmail refusing the test: send-failed');
+ok(r.error.indexOf('@') === -1, 'the error does not repeat the address');
+locksClean(wt, 'test sends');
+
 section('Editor helpers');
 var ws = makeWorld();
 ok(/Ready\. Tabs: Subscribers and Sends\. Emails left today: 100\./.test(ws.ctx.setup()), 'setup makes both tabs and reports the quota');
@@ -966,7 +1069,7 @@ var readme = fs.readFileSync(path.join(root, 'portal/apps-script/README.md'), 'u
 var at = readme.indexOf('# Newsletter sign-up gateway');
 ok(at !== -1, 'README has the Newsletter sign-up gateway section');
 var readmeSection = at === -1 ? '' : readme.slice(at);
-eq(G.NEWSLETTER_GATEWAY_VERSION, 2, 'gateway version 2 (raise it with every change, so a ping shows the live copy is current)');
+eq(G.NEWSLETTER_GATEWAY_VERSION, 3, 'gateway version 3 (raise it with every change, so a ping shows the live copy is current)');
 ok(readmeSection.indexOf('{"ok":true,"version":' + G.NEWSLETTER_GATEWAY_VERSION + '}') !== -1, 'the README shows the ping reply for the current version');
 ok(readmeSection.indexOf('`version: ' + G.NEWSLETTER_GATEWAY_VERSION + '`') !== -1, 'the README actions table shows the current version');
 var intro = at === -1 ? readme : readme.slice(0, at);

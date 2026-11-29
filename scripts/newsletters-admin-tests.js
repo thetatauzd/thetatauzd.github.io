@@ -56,6 +56,7 @@ FakeEl.prototype.dispatch = function (type, evt) {
 };
 /** Like a person clicking: a disabled button does nothing. */
 FakeEl.prototype.click = function () { if (!this.disabled) this.dispatch('click', {}); };
+FakeEl.prototype.focus = function () { this.focused = true; if (FakeEl.doc) FakeEl.doc.activeElement = this; };
 
 function findAll(node, pred, out) {
   out = out || [];
@@ -90,28 +91,35 @@ function sampleIssues() {
  */
 function load(opts) {
   opts = opts || {};
-  var env = { fetchCalls: [], confirms: [], alerts: [], pushes: [], removes: [], tokens: 0, resets: 0 };
+  var env = { fetchCalls: [], confirms: [], alerts: [], pushes: [], removes: [], sets: [], tokens: 0, resets: 0 };
   var data = { newsletters: opts.issues || sampleIssues() };
   var valueListeners = [];
   var pushN = 0;
 
   var byId = {};
   ['nl-status', 'newsletters-admin-tbody', 'nl-title', 'nl-date', 'nl-description', 'nl-link', 'nl-submit',
-    'nl-subscribers-summary', 'nl-notify-offer', 'newsletter-form'].forEach(function (id) {
+    'nl-subscribers-summary', 'nl-notify-offer', 'newsletter-form', 'nl-photo-slot', 'nl-photo-preview'].forEach(function (id) {
     byId[id] = new FakeEl(id === 'newsletters-admin-tbody' ? 'tbody' : 'div');
   });
   byId['nl-notify-offer'].className = 'nl-notify-offer hidden';
   byId['newsletter-form'].reset = function () {
     env.resets++;
     ['nl-title', 'nl-date', 'nl-description', 'nl-link'].forEach(function (id) { byId[id].value = ''; });
+    if (byId['nl-photo']) byId['nl-photo'].value = 'chapter-group';   // the option marked selected
   };
   var document = {
     readyState: 'complete',
-    getElementById: function (id) { return byId[id] || null; },
+    getElementById: function (id) {
+      if (byId[id]) return byId[id];
+      // Elements the script made and gave an id (the publish form's photo list).
+      return findAll(byId['nl-photo-slot'], function (n) { return n.id === id; })[0] || null;
+    },
     createElement: function (tag) { return new FakeEl(tag); },
     createTextNode: function (t) { return { nodeType: 3, textContent: String(t), children: [] }; },
-    addEventListener: function () {}
+    addEventListener: function () {},
+    activeElement: null
   };
+  FakeEl.doc = document;
 
   function snap() { var v = JSON.parse(JSON.stringify(data.newsletters)); return { val: function () { return v; } }; }
   function fireValue() { valueListeners.forEach(function (cb) { cb(snap()); }); }
@@ -131,6 +139,13 @@ function load(opts) {
               fireValue(); // Firebase fires local listeners before the write is confirmed
               var done = Promise.resolve();
               return { key: key, then: function (a, b) { return done.then(a, b); } };
+            },
+            set: function (v) {
+              env.sets.push({ path: p, value: v });
+              var parts = p.split('/');
+              if (data.newsletters[parts[1]]) data.newsletters[parts[1]][parts[2]] = v;
+              fireValue();
+              return Promise.resolve();
             },
             remove: function () {
               env.removes.push(p);
@@ -189,7 +204,9 @@ function load(opts) {
     var tr = btn && btn.parentNode && btn.parentNode.parentNode;
     var note = tr && findAll(tr, function (n) { return hasClass(n, 'nl-mail-note'); })[0];
     var del = tr && findAll(tr, function (n) { return hasClass(n, 'btn-delete-newsletter'); })[0];
-    return { btn: btn, note: note, del: del, tr: tr };
+    var test = tr && findAll(tr, function (n) { return n.getAttribute && n.getAttribute('data-test-id') === id; })[0];
+    var photo = tr && findAll(tr, function (n) { return n.getAttribute && n.getAttribute('data-photo-id') === id; })[0];
+    return { btn: btn, note: note, del: del, tr: tr, test: test, photo: photo };
   };
   env.calls = function (action) { return env.fetchCalls.filter(function (c) { return c.body.action === action; }); };
   return env;
@@ -221,9 +238,10 @@ test('page loads the config before newsletters.js, both with a cache number, and
   ok(!!jsM, 'loads js/newsletters.js?v=N');
   ok(cfgM && jsM && cfgM.index < jsM.index, 'config loads first');
   ['nl-status', 'newsletters-admin-tbody', 'nl-title', 'nl-date', 'nl-description', 'nl-link', 'nl-submit',
-    'nl-subscribers-summary', 'nl-notify-offer', 'newsletter-form'].forEach(function (id) {
+    'nl-subscribers-summary', 'nl-notify-offer', 'newsletter-form', 'nl-photo-slot', 'nl-photo-preview'].forEach(function (id) {
     ok(html.indexOf('id="' + id + '"') !== -1, 'has #' + id);
   });
+  ok(html.indexOf('src="../Images/email/chapter-group.jpg"') !== -1, 'the photo preview starts on the default photo');
   var main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
   ok(!/—/.test(main), 'no em dashes in the page copy');
   ok(!/one-click|one click/i.test(main), 'the page does not promise a one-click unsubscribe (the page asks to confirm)');
@@ -243,17 +261,16 @@ test('the real js/newsletter-config.js sets an empty URL or an Apps Script /exec
   });
 });
 
-test('links the script will email: https Drive or thetatauzd.org only', function () {
-  var env = load({ url: '' });
-  var f = env.sb.PortalNewsletters.emailableLink;
-  eq(f('https://drive.google.com/file/d/X/view'), true, 'drive');
-  eq(f('https://www.thetatauzd.org/newsletters/fall.pdf'), true, 'www site');
-  eq(f('https://thetatauzd.org/x'), true, 'site');
-  eq(f('http://drive.google.com/file/d/X/view'), false, 'http');
-  eq(f('https://drive.google.com.example.com/x'), false, 'look-alike host');
-  eq(f('https://thetatauzd.org.example.com/x'), false, 'look-alike site');
-  eq(f('https://example.com/issue.pdf'), false, 'other host');
-  eq(f(''), false, 'empty');
+test('email photos: known keys pass, anything else is the chapter photo; notify and test send the same fields', function () {
+  var P = load({ url: '' }).sb.PortalNewsletters;
+  eq(P.photoKey('soda-city'), 'soda-city', 'a known key');
+  eq(P.photoKey(undefined), 'chapter-group', 'an older issue with no photo');
+  eq(P.photoKey('../evil'), 'chapter-group', 'an unknown key');
+  eq(P.DEFAULT_PHOTO, 'chapter-group', 'default');
+  eq(P.EMAIL_PHOTOS.length, 15, 'fifteen photos to pick from');
+  var f = P.emailFields('-b', { title: 'T', date: '2026-04', description: 'D', fileURL: 'https://drive.google.com/x', photo: 'big-little', uploadedBy: 'a@example.com' });
+  eq(JSON.stringify(f), JSON.stringify({ newsletterId: '-b', title: 'T', description: 'D', date: '2026-04', photo: 'big-little' }),
+    'only what the email needs: no Drive link and no uploader');
 });
 
 // ── Not deployed ──
@@ -366,7 +383,8 @@ test('success: disabled while sending, sends id/title/url with the token, then "
         eq(n[0].body.idToken, 'test-id-token', 'token');
         eq(n[0].body.newsletterId, '-b', 'newsletterId is the database key');
         eq(n[0].body.title, 'Spring 2026 Newsletter', 'title');
-        eq(n[0].body.url, 'https://drive.google.com/file/d/BBB/view', 'url is the fileURL');
+        eq(n[0].body.url, undefined, 'the Drive link is not sent: the email links the website');
+        eq([n[0].body.date, n[0].body.description, n[0].body.photo].join('|'), '2026-04||chapter-group', 'date, description and photo (the default for an older issue)');
         quota = 92;
         notify.resolve({ ok: true, sent: 5, total: 5, alreadySent: 0, remaining: 0, quotaLeft: 92, done: true });
         return settle().then(function () {
@@ -579,16 +597,130 @@ test('errors: the script says no, the network fails, or the reply is not JSON; t
   });
 });
 
-test('a link the script would refuse is caught before asking', function () {
-  var env = load({ script: function () { return statusReply(); } });
+test('an issue on any host can be emailed (the email links the website), but one with no title cannot', function () {
+  var issues = sampleIssues();
+  issues['-d'] = { title: '', date: '2025-01', description: '', fileURL: 'https://drive.google.com/file/d/DDD/view' };
+  var env = load({ issues: issues, confirm: [false], script: function () { return statusReply(); } });
   return settle().then(function () {
     env.rowFor('-c').btn.click();
     return settle();
   }).then(function () {
-    var row = env.rowFor('-c');
-    ok(/cannot be emailed/.test(row.note.textContent), 'note: ' + row.note.textContent);
-    eq(env.fetchCalls.length, 1, 'only the load-time status');
+    eq(env.confirms.length, 1, 'the non-Drive issue gets the confirm');
+    env.rowFor('-d').btn.click();
+    return settle();
+  }).then(function () {
+    ok(/no title/.test(env.rowFor('-d').note.textContent), 'note: ' + env.rowFor('-d').note.textContent);
+    eq(env.confirms.length, 1, 'no confirm for the untitled issue');
+  });
+});
+
+test('an issue whose link the public page cannot show (http://) is refused for email and test, and cannot be published', function () {
+  var issues = sampleIssues();
+  issues['-h'] = { title: 'Typed by hand', date: '2025-02', description: '', fileURL: 'http://drive.google.com/file/d/HHH/view' };
+  var env = load({ issues: issues, confirm: [true], script: function () { return statusReply(); } });
+  return settle().then(function () {
+    env.rowFor('-h').btn.click();
+    return settle();
+  }).then(function () {
+    ok(/must start with https:\/\//.test(env.rowFor('-h').note.textContent), 'email refused: ' + env.rowFor('-h').note.textContent);
+    env.rowFor('-h').test.click();
+    return settle();
+  }).then(function () {
+    ok(/must start with https:\/\//.test(env.rowFor('-h').note.textContent), 'test refused too');
+    eq(env.calls('notify').length + env.calls('test').length, 0, 'nothing reached the script');
     eq(env.confirms.length, 0, 'no confirm');
+    env.byId['nl-title'].value = 'X';
+    env.byId['nl-date'].value = '2026-12';
+    env.byId['nl-link'].value = 'http://drive.google.com/file/d/NEW/view';
+    env.byId['newsletter-form'].dispatch('submit', { preventDefault: function () {} });
+    return settle();
+  }).then(function () {
+    eq(env.pushes.length, 0, 'an http link is not published');
+    ok(/https:\/\//.test(env.byId['nl-status'].textContent), 'status: ' + env.byId['nl-status'].textContent);
+  });
+});
+
+test('a very long description is cut before it goes to the script (its request limit is 5000 characters)', function () {
+  var P = load({ url: '' }).sb.PortalNewsletters;
+  var long = new Array(4001).join('x');
+  eq(P.emailFields('-a', { title: 'T', description: long }).description.length, 1200, 'cut to 1200 (the script uses 1000)');
+  eq(P.emailFields('-a', { title: 'T', description: 'short' }).description, 'short', 'a normal one is unchanged');
+});
+
+test('Send me a test: sends the issue to the admin only, says where it went, and shows errors', function () {
+  var testCall = deferred();
+  var env = load({
+    script: function (body) {
+      if (body.action === 'test') return testCall.promise;
+      return statusReply({ quotaLeft: 96 });
+    }
+  });
+  return settle().then(function () {
+    var row = env.rowFor('-a');
+    ok(row.test, 'every row has a Send me a test button');
+    eq(row.test.textContent, 'Send me a test', 'label');
+    row.test.click();
+    return settle();
+  }).then(function () {
+    var row = env.rowFor('-a');
+    eq(row.test.disabled, true, 'disabled while sending');
+    eq(row.test.textContent, 'Sending test...', 'sending label');
+    var t = env.calls('test');
+    eq(t.length, 1, 'one test call');
+    eq(JSON.stringify([t[0].body.newsletterId, t[0].body.title, t[0].body.date, t[0].body.photo, t[0].body.idToken]),
+      JSON.stringify(['-a', 'Fall 2026 Newsletter', '2026-10', 'chapter-group', 'test-id-token']), 'the issue\'s fields with the token');
+    eq(env.confirms.length, 0, 'a test needs no confirm');
+    testCall.resolve({ ok: true, to: 'admin@example.com' });
+    return settle();
+  }).then(function () {
+    var row = env.rowFor('-a');
+    eq(row.note.textContent, 'Test sent to admin@example.com. Check your inbox, and your spam folder in case it landed there.', 'result');
+    eq(row.note.className, 'nl-mail-note success', 'success class');
+    eq(row.test.disabled, false, 'enabled again');
+    eq(row.test.textContent, 'Send me a test', 'label back');
+    eq(env.calls('notify').length, 0, 'nobody on the list was emailed');
+    var env2 = load({ script: function (body) { return body.action === 'test' ? { ok: false, code: 'rate-limited', error: 'That is 10 test emails today. Try again tomorrow.' } : statusReply(); } });
+    return settle().then(function () {
+      env2.rowFor('-b').test.click();
+      return settle();
+    }).then(function () {
+      eq(env2.rowFor('-b').note.textContent, 'Could not send the test. That is 10 test emails today. Try again tomorrow.', 'error note');
+      eq(env2.rowFor('-b').note.className, 'nl-mail-note error', 'error class');
+    });
+  });
+});
+
+test('each row picks its email photo, saved straight to newsletters/{id}/photo', function () {
+  var issues = sampleIssues();
+  issues['-a'].photo = 'big-little';
+  var env = load({ issues: issues, script: function () { return statusReply(); } });
+  return settle().then(function () {
+    eq(env.rowFor('-a').photo.value, 'big-little', 'shows the saved photo');
+    eq(env.rowFor('-b').photo.value, 'chapter-group', 'an older issue shows the default');
+    eq(env.rowFor('-b').photo.children.length, 15, 'all fifteen photos listed');
+    var sel = env.rowFor('-b').photo;
+    sel.value = 'soda-city';
+    sel.dispatch('change');
+    return settle();
+  }).then(function () {
+    eq(JSON.stringify(env.sets), JSON.stringify([{ path: 'newsletters/-b/photo', value: 'soda-city' }]), 'saved');
+    eq(env.rowFor('-b').photo.focused, undefined, 'nothing had focus, so nothing is focused');
+    eq(env.rowFor('-b').photo.value, 'soda-city', 'the new row shows it');
+    var sel = env.rowFor('-b').photo;
+    sel.value = 'not-a-photo';
+    sel.dispatch('change');
+    return settle();
+  }).then(function () {
+    eq(env.sets[1].value, 'chapter-group', 'an unknown value saves the default');
+    var sel = env.rowFor('-a').photo;
+    sel.focus();
+    sel.value = 'rush-service';
+    sel.dispatch('change');
+    return settle();
+  }).then(function () {
+    var fresh = env.rowFor('-a').photo;
+    eq(fresh.value, 'rush-service', 'saved and redrawn');
+    eq(fresh.focused, true, 'the redrawn list gets the focus back, so keyboard users keep their place');
   });
 });
 
@@ -598,6 +730,8 @@ function fillForm(env, link) {
   env.byId['nl-date'].value = '2026-12';
   env.byId['nl-description'].value = ' What we did this fall. ';
   env.byId['nl-link'].value = link;
+  var photo = env.sb.document.getElementById('nl-photo');
+  if (photo) photo.value = 'soda-city';
 }
 
 test('publish works as before, then offers Email subscribers for the new issue', function () {
@@ -624,7 +758,8 @@ test('publish works as before, then offers Email subscribers for the new issue',
       eq(p.rec.fileURL, 'https://drive.google.com/file/d/NEW/view', 'fileURL');
       eq(p.rec.uploadedBy, 'admin@example.com', 'uploadedBy');
       ok(/^\d{4}-\d\d-\d\dT/.test(p.rec.uploadedAt), 'uploadedAt');
-      eq(Object.keys(p.rec).sort().join(','), 'date,description,fileURL,title,uploadedAt,uploadedBy', 'same fields as before');
+      eq(Object.keys(p.rec).sort().join(','), 'date,description,fileURL,photo,title,uploadedAt,uploadedBy', 'the fields, plus the email photo');
+      eq(p.rec.photo, 'soda-city', 'the photo picked in the form');
       eq(env.byId['nl-status'].textContent, 'Newsletter published.', 'status');
       eq(env.byId['nl-status'].className, 'newsletter-form-status success', 'status class');
       eq(env.resets, 1, 'form reset');
@@ -642,7 +777,8 @@ test('publish works as before, then offers Email subscribers for the new issue',
         var n = env.calls('notify');
         eq(n.length, 1, 'notify');
         eq(n[0].body.newsletterId, p.key, 'newsletterId');
-        eq(n[0].body.url, 'https://drive.google.com/file/d/NEW/view', 'url');
+        eq(n[0].body.photo, 'soda-city', 'the new issue\'s photo');
+        eq(n[0].body.description, 'What we did this fall.', 'its description');
         var note = findAll(box, function (x) { return hasClass(x, 'nl-mail-note'); })[0];
         eq(note.textContent, 'Sent 5. Everyone has it.', 'offer note');
         eq(env.rowFor(p.key).note.textContent, 'Sent 5. Everyone has it.', 'row note matches');

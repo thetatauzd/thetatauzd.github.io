@@ -259,7 +259,9 @@ It runs two buttons:
 - **Subscribe** on the public Newsletters page (`newsletter.html`). A visitor types
   their email and it goes into the Sheet.
 - **Email subscribers** on the portal's Newsletters admin page. After an admin posts
-  an issue, they press it. Everyone on the list gets one email with the link.
+  an issue, they press it. Everyone on the list gets one email about the issue (see
+  [The email](#the-email)). **Send me a test** next to it sends the same email to the
+  admin alone first.
 
 Every email has an unsubscribe link. It opens the Newsletters page, which asks the
 person to press **Unsubscribe**. Nothing happens on page load, because mail
@@ -296,9 +298,10 @@ wrong account.
    for a script you made yourself.
    The log should say `Ready. Tabs: Subscribers and Sends. Emails left today: 100.`
    (the number can differ). You can delete the empty `Sheet1` tab.
-5. Optional: run **sendTestEmail**. It sends one sample to thetatauusc@gmail.com so
-   you can see how it looks. Its unsubscribe link is a sample and says it is not
-   valid.
+5. Optional: run **sendTestEmail**. It sends one sample (sample text, the chapter
+   photo) to thetatauusc@gmail.com so you can see how it looks. Its unsubscribe link
+   is a sample and changes nothing. Once the site is set up, **Send me a test** on
+   the portal does the same for a real issue, to your own address.
 6. **Deploy → New deployment**. Press the gear and pick **Web app**.
    - Execute as: **Me**
    - Who has access: **Anyone**
@@ -307,7 +310,7 @@ wrong account.
    check inside the script is what protects sending, not this setting.
 7. Copy the **Web app URL**. It ends in `/exec`.
 8. Open that URL with `?action=ping` on the end. You should see
-   `{"ok":true,"version":2}`. If you get a Google sign-in page or an error, the
+   `{"ok":true,"version":3}`. If you get a Google sign-in page or an error, the
    access is probably not set to **Anyone**.
 9. Paste the URL into `js/newsletter-config.js` as `NEWSLETTER_GATEWAY_URL`. Bump
    the `?v=` wherever that file is loaded (`newsletter.html` and
@@ -322,7 +325,9 @@ Deploy → Manage deployments → pencil (**Edit**) → Version: **New version**
 a new URL the site does not know, and the old version keeps serving. Then check
 `?action=ping` again.
 
-The ping shows the version (`NEWSLETTER_GATEWAY_VERSION` at the top of the script, now `{"ok":true,"version":2}`), so if it shows an older number, the live copy is not the one in this repository yet. Raise that number with every change.
+The ping shows the version (`NEWSLETTER_GATEWAY_VERSION` at the top of the script, now `{"ok":true,"version":3}`), so if it shows an older number, the live copy is not the one in this repository yet. Raise that number with every change. Version 3 (2026-11) is the branded email with a photo, the description and the button to the website, plus the `test` action. It needs no new permissions.
+
+**Order for version 3: push the site first, then redeploy.** The email's pictures (`Images/email/`) and the issue links (`newsletter#issue-<id>`) must be live before any version 3 email goes out. In between, the old script answers the new portal page with an error ("The link must start with https://", or "Unknown action" for Send me a test), so nothing is sent. After redeploying, the ping must show version 3.
 
 Before pasting a changed file, run `node scripts/newsletter-tests.js`. Every line
 must say OK.
@@ -351,31 +356,63 @@ and someone presses Email subscribers on it again, everyone gets it again.
 
 ## Sending an issue
 
-1. Post the issue on the Newsletters admin page as usual.
-2. Press **Email subscribers** on that issue.
-3. The script emails each active subscriber who does not have that issue yet. Each
+1. Post the issue on the Newsletters admin page as usual. Write a description (a few
+   real sentences help the email stay out of spam folders) and pick the photo.
+2. Press **Send me a test**. The email goes to your own portal address only. Check how
+   it looks and whether it reached your inbox. If it landed in spam, mark it **Not
+   spam** and add thetatauusc@gmail.com to your contacts.
+3. Press **Email subscribers** on that issue.
+4. The script emails each active subscriber who does not have that issue yet. Each
    person gets their own email, so nobody sees the list.
-4. If it says some are still to go, press it again. Wait for the next day only if it
+5. If it says some are still to go, press it again. Wait for the next day only if it
    says Gmail's daily limit is used up. It picks up where it stopped. Nobody gets the
    same issue twice.
-5. If it says Gmail turned down some addresses, find those rows: sign in as
+6. If it says Gmail turned down some addresses, find those rows: sign in as
    thetatauusc@gmail.com, open the script (Extensions → Apps Script from the Sheet),
    then **Executions** on the left. The latest `doPost` run's log names each refused
    row by number. Fix a typo in the `email` cell, or set the row's `status` to
    `removed` if the address is junk. If it says Gmail is not taking emails right now,
    the rows are fine: try again later.
 
-The link in the email must start with `https://` and go to drive.google.com or
-thetatauzd.org.
+## The email
+
+Built by `renderEmail` in the script, as plain text and HTML together. The subject is
+the issue's title (with "Zeta Delta Newsletter: " in front when the title does not
+say newsletter), from "Theta Tau Zeta Delta" <thetatauusc@gmail.com>.
+
+- the maroon header with the palmetto and "Theta Tau / Zeta Delta", as on the website;
+- the issue's photo, picked on the Newsletters admin page (each row has an **Email
+  photo** list; older issues get the chapter group photo);
+- "Newsletter · <month year>", the title, and the issue's description (or a standard
+  sentence when it has none). A blank line in the description starts a paragraph;
+- a **Read the newsletter** button to the issue on the public Newsletters page
+  (`/newsletter#issue-<id>`, which scrolls to that issue and outlines it);
+- the footer: the coat of arms, the chapter, the website and Instagram, why they get
+  it, and the unsubscribe link.
+
+It never links to the Drive file or to Apps Script. A short email whose button goes
+straight to a Google Drive file is what phishing looks like, and the first version
+of this email (one sentence and a Drive button) went to spam.
+
+The pictures are files on the website, in `Images/email/`: JPEG photos 1200 px wide
+(shown at 600) and the two PNG logos, which have their background color baked in so
+dark mode cannot make them vanish. Emails already sent keep pointing at them, so
+**never rename or delete a file there**. To add a photo: put a 1200 px wide JPEG of
+at most about 150 KB in `Images/email/`, then add its key to `EMAIL_PHOTOS` in both
+`NewsletterGateway.gs` (with its size and alt text) and `portal/js/newsletters.js`
+(with its label). `node scripts/newsletter-tests.js` checks the two lists and the
+files agree.
 
 ## Quota
 
 - A free Gmail account can email about **100 people a day** from Apps Script. The
   count refreshes once a day, not always at midnight. The script asks Gmail how
   many are left and never sends more.
-- `sendTestEmail` uses the same quota. Mail you send by hand in Gmail does not.
+- `sendTestEmail` and **Send me a test** use the same quota (Send me a test at most
+  10 a day). Mail you send by hand in Gmail does not.
 - One press sends at most 150 and stops after 4.5 minutes, because Apps Script stops
-  any run at 6 minutes.
+  any run at 6 minutes. Sends go out about one a second (`SEND_PAUSE_MS`), not in
+  one burst, so 100 take about 2 to 3 minutes.
 - So 300 subscribers means an issue takes 3 days. If the list grows well past that,
   the options are a Google Workspace account (about 1,500 a day) or a mailing
   service.
@@ -431,15 +468,16 @@ answers only `?action=ping`. Replies are `{ "ok": true, ... }` or
 
 | Action | Who | Sends | Gets back |
 |---|---|---|---|
-| `ping` | anyone | nothing | `version: 2` |
+| `ping` | anyone | nothing | `version: 3` |
 | `subscribe` | anyone | `email`, `name` (optional), `website` (honeypot, must be empty), `source` | `status`: `subscribed`, `already`, `resubscribed` or `held` (an admin set another status; nothing written). Errors: `invalid-email`, `rate-limited`, `bot` |
 | `unsubscribe` | anyone with the link | `token` | `status`: `unsubscribed` or `already`. Only active rows become `unsubscribed`; a `removed` or `paused` row keeps its status and gets `unsubscribedAt`, and with no active row the answer is `already`. Error: `unknown-token` |
-| `notify` | admins | `idToken`, `newsletterId`, `title`, `url` | `sent`, `total`, `alreadySent`, `remaining`, `quotaLeft`, `done`, `failed`, `badAddresses` |
+| `notify` | admins | `idToken`, `newsletterId`, `title`, `description`, `date`, `photo` | `sent`, `total`, `alreadySent`, `remaining`, `quotaLeft`, `done`, `failed`, `badAddresses` |
+| `test` | admins | the same as notify (`newsletterId` optional) | `to`: the admin's own portal address, the only place it goes. Errors: `no-email`, `rate-limited` (10 a day), `quota`, `send-failed` |
 | `status` | admins | `idToken` | `active`, `unsubscribed`, `newSinceLastSend`, `quotaLeft`, `issues: { <newsletterId>: { sent, total } }` |
 
 A filled honeypot gets `subscribed` and nothing is written. Any action can also
 return `bad-request`, `busy` or `server-error`. The admin actions can also return
-`not-signed-in`, `not-admin` and (notify) `bad-url`.
+`not-signed-in` and `not-admin`. A `url` from an older portal page is ignored.
 
 For notify: `total` is everyone active now. `alreadySent` is how many of them had
 the issue before this press. `sent` is this press. `remaining` is still to go.
@@ -470,7 +508,10 @@ Admins are checked the same way as the Tracker gateway: the script reads
 - Names never start with `=`, `+`, `-` or `@` (the script drops those), so a CSV
   export opened in Excel cannot run a formula someone typed into the form.
 - The answer `already` tells a visitor that an address is on the list.
-- The first emails may land in spam. Ask readers to add thetatauusc@gmail.com to
-  their contacts.
+- A new sender's first emails may still land in spam, or in Gmail's Promotions tab
+  (still the inbox). What helps most: readers adding thetatauusc@gmail.com to their
+  contacts (the sign-up message asks them to), marking a stray copy **Not spam**,
+  and replying. A description of a few real sentences helps too. Send yourself a
+  test before every issue.
 - Apps Script cannot add the `List-Unsubscribe` header, so Gmail's own unsubscribe
   button will not show. The link at the bottom of each email is the way out.

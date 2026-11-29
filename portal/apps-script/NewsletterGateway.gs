@@ -53,15 +53,59 @@
 
 // -- Config -------------------------------------------------------------------
 
-var NEWSLETTER_GATEWAY_VERSION = 2;
+var NEWSLETTER_GATEWAY_VERSION = 3;
 
 // From portal/js/firebase-config.js (databaseURL).
 var FIREBASE_DB_URL = 'https://thetatauzd-2ab25-default-rtdb.firebaseio.com';
 
-var SITE_NEWSLETTER_URL = 'https://www.thetatauzd.org/newsletter';
+var SITE_URL = 'https://www.thetatauzd.org';
+var SITE_NEWSLETTER_URL = SITE_URL + '/newsletter';
+var INSTAGRAM_URL = 'https://www.instagram.com/thetatauzd/';
 var FROM_NAME = 'Theta Tau Zeta Delta';
 var REPLY_TO = 'sotheta@mailbox.sc.edu';
-var SUBJECT_PREFIX = 'New from Theta Tau Zeta Delta: ';
+// The subject is the issue's title. A title without the word newsletter gets this in front.
+var SUBJECT_PREFIX = 'Zeta Delta Newsletter: ';
+
+// The email's pictures are files on the website: Images/email/<key>.jpg, 1200 px wide, shown
+// at 600. Sent emails keep pointing at these files, so never rename or delete one; add new ones.
+// An admin picks the photo for each issue on the portal's Newsletters page, which lists the
+// same keys (EMAIL_PHOTOS in portal/js/newsletters.js; scripts/newsletter-tests.js checks
+// that both lists and the files match). w and h are the file's size in pixels.
+var EMAIL_IMAGES_URL = SITE_URL + '/Images/email/';
+var EMAIL_PHOTOS = {
+  'chapter-group': { w: 1200, h: 799, alt: 'Theta Tau Zeta Delta brothers in black polos standing together on outdoor steps' },
+  'mountain-weekend': { w: 1200, h: 800, alt: 'The chapter on the cabin balconies at Mountain Weekend' },
+  'everyday-brotherhood': { w: 1200, h: 800, alt: 'Brothers playing Spikeball outside the Swearingen Engineering Center' },
+  'big-little': { w: 1200, h: 800, alt: 'Brothers in costumes at a big-little reveal' },
+  'rush-why-pickleball': { w: 1200, h: 900, alt: 'Brothers together on the intramural pickleball courts' },
+  'home-profession': { w: 1200, h: 800, alt: 'Brothers at the chapter\'s Professional Development Workshop' },
+  'profession-suits': { w: 1200, h: 1000, alt: 'Brothers in suits standing together in a lobby' },
+  'ey-case-competition': { w: 1200, h: 800, alt: 'Four brothers in suits beside an EY banner at a case competition' },
+  'resume-review': { w: 1080, h: 720, alt: 'A brother marking up a printed resume at the chapter\'s resume review' },
+  'stoles-group-steps': { w: 1080, h: 720, alt: 'Graduating brothers in gold Theta Tau stoles on a set of steps' },
+  'service-build': { w: 1200, h: 800, alt: 'Brothers building a house with Habitat for Humanity' },
+  'living-science-chapter': { w: 1200, h: 800, alt: 'The chapter with the Living Science Museum banner' },
+  'soda-city': { w: 1000, h: 666, alt: 'The Theta Tau table at Soda City Market' },
+  'rush-service': { w: 1200, h: 799, alt: 'A brother with the Theta Tau flag at the Clemson Car Smash' },
+  'home-hero-campus': { w: 1200, h: 800, alt: 'Students outside the Swearingen Engineering Center' }
+};
+var DEFAULT_EMAIL_PHOTO = 'chapter-group';
+var EMAIL_WIDTH = 600;
+// The email's text when the admin left the issue's description empty.
+var DEFAULT_INTRO = 'Our newest newsletter is out. Catch up on what the Zeta Delta chapter of Theta Tau ' +
+  'at the University of South Carolina has been up to in brotherhood, service and professional development. ' +
+  'The full issue is on our website.';
+// A new sender's first emails often land in spam. Saving the address as a contact helps most.
+var CONTACTS_TIP = 'To make sure these emails reach your inbox, add thetatauusc@gmail.com to your contacts.';
+// Pause between two sends, so a press goes out at a steady pace instead of in one burst.
+var SEND_PAUSE_MS = 1000;
+var DESCRIPTION_MAX = 1000;
+
+// "Send me a test": one preview to the admin's own portal address, at most this many a day.
+var TEST_SENDS_PER_DAY = 10;
+var TEST_COUNT_KEY = 'nl:test:day';
+// Test emails carry this sample token, so their unsubscribe link changes nothing.
+var SAMPLE_TOKEN = '0123456789abcdef0123456789abcdef';
 
 var SUBSCRIBERS_TAB = 'Subscribers';
 var SENDS_TAB = 'Sends';
@@ -95,8 +139,6 @@ var LOCK_WAIT_MS = 10000;
 var MAX_BODY_CHARS = 5000;
 var NAME_MAX = 80;
 var TITLE_MAX = 150;
-var LINK_MAX = 2000;
-var ALLOWED_LINK_HOSTS = ['drive.google.com', 'thetatauzd.org', 'www.thetatauzd.org'];
 
 // -- Entry points -------------------------------------------------------------
 
@@ -125,6 +167,7 @@ function handlePost(raw) {
     if (action === 'subscribe') return subscribe(req);
     if (action === 'unsubscribe') return unsubscribe(req);
     if (action === 'notify') return notifySubscribers(req);
+    if (action === 'test') return sendTest(req);
     if (action === 'status') return getStatus(req);
     return fail('bad-request', 'Unknown action.');
   } catch (err) {
@@ -263,8 +306,13 @@ function unsubscribe(req) {
 }
 
 /**
- * Admin only. { action:'notify', idToken, newsletterId, title, url }
+ * Admin only. { action:'notify', idToken, newsletterId, title, description, date, photo }
  * -> { ok:true, sent, total, alreadySent, remaining, quotaLeft, done, failed, badAddresses }
+ *
+ * The email links to the issue on the website (newsletter#issue-<newsletterId>), never to the
+ * Drive file: a short email whose button goes straight to a Drive file looks like phishing to
+ * spam filters. description (optional), date ('YYYY-MM') and photo (a key of EMAIL_PHOTOS) are
+ * the issue's fields from newsletters/{id}. A url field from an older portal page is ignored.
  *
  * total: active subscribers now. alreadySent: of those, how many had this issue
  * before this press. sent: emailed by this press. remaining: still to go.
@@ -278,12 +326,8 @@ function notifySubscribers(req) {
 
   var newsletterId = String(req.newsletterId === null || req.newsletterId === undefined ? '' : req.newsletterId).trim();
   if (!isValidNewsletterId(newsletterId)) return fail('bad-request', 'Missing or bad newsletterId.');
-  var title = cleanTitle(req.title);
-  if (!title) return fail('bad-request', 'The newsletter needs a title.');
-  var url = typeof req.url === 'string' ? req.url.trim() : '';
-  if (!isAllowedLink(url)) {
-    return fail('bad-url', 'The link must start with https:// and go to drive.google.com or thetatauzd.org.');
-  }
+  var issue = issueFrom(req, newsletterId);
+  if (!issue.title) return fail('bad-request', 'The newsletter needs a title.');
 
   // The "already sending" flag is a Script Property, not a cache entry: the cache may drop
   // an entry early, and then two presses could email the same people.
@@ -326,7 +370,8 @@ function notifySubscribers(req) {
       var t = nowMs();
       if (t - start > SEND_TIME_BUDGET_MS) break;
       var sub = plan.pending[i];
-      var mail = renderEmail({ title: title, url: url, token: sub.token });
+      if (i > 0) Utilities.sleep(SEND_PAUSE_MS);
+      var mail = issueEmail(issue, sub.token);
       try {
         // One recipient per message, so nobody sees the list.
         MailApp.sendEmail({
@@ -387,6 +432,57 @@ function notifySubscribers(req) {
 }
 
 /**
+ * Admin only. { action:'test', idToken, newsletterId, title, description, date, photo }
+ * -> { ok:true, to } | { ok:false, code:'no-email'|'rate-limited'|'quota'|'send-failed'|..., error }
+ * Sends one preview of an issue's email to the admin's own portal address (users/{uid}/email),
+ * never to anyone else, so they can see it, and see where their inbox files it, before
+ * emailing the list. At most TEST_SENDS_PER_DAY a day. The unsubscribe link carries
+ * SAMPLE_TOKEN, so pressing it changes nothing. Nothing is written to the Sends tab.
+ */
+function sendTest(req) {
+  var who = verifyAdmin(req.idToken);
+  var to = normalizeEmail(who.email);
+  if (!isValidEmail(to)) return fail('no-email', 'Your portal account has no email address to send the test to.');
+  var newsletterId = String(req.newsletterId === null || req.newsletterId === undefined ? '' : req.newsletterId).trim();
+  if (newsletterId && !isValidNewsletterId(newsletterId)) return fail('bad-request', 'Bad newsletterId.');
+  var issue = issueFrom(req, newsletterId);
+  if (!issue.title) return fail('bad-request', 'The newsletter needs a title.');
+
+  var props = PropertiesService.getScriptProperties();
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(LOCK_WAIT_MS)) return fail('busy', 'The list is busy. Try again in a minute.');
+  try {
+    var day = dayKey(nowMs());
+    var today = dayCount(props.getProperty(TEST_COUNT_KEY), day);
+    if (today >= TEST_SENDS_PER_DAY) {
+      return fail('rate-limited', 'That is ' + TEST_SENDS_PER_DAY + ' test emails today. Try again tomorrow.');
+    }
+    if (MailApp.getRemainingDailyQuota() < 1) return fail('quota', 'Today\'s Gmail limit is used up. Try again tomorrow.');
+    props.setProperty(TEST_COUNT_KEY, day + ':' + (today + 1));
+  } finally {
+    lock.releaseLock();
+  }
+
+  var mail = issueEmail(issue, SAMPLE_TOKEN);
+  try {
+    MailApp.sendEmail({
+      to: to,
+      subject: '[Test] ' + mail.subject,
+      body: mail.body,
+      htmlBody: mail.htmlBody,
+      name: FROM_NAME,
+      replyTo: REPLY_TO
+    });
+  } catch (err) {
+    var said = withoutAddresses(String((err && err.message) || err));
+    if (isQuotaError(err)) return fail('quota', 'Today\'s Gmail limit is used up. Try again tomorrow.');
+    console.warn('Newsletter: the test email was not sent: ' + said);
+    return fail('send-failed', 'Gmail did not send the test: ' + said);
+  }
+  return { ok: true, to: to };
+}
+
+/**
  * Admin only. { action:'status', idToken }
  * -> { ok:true, active, unsubscribed, newSinceLastSend, quotaLeft, issues:{ <newsletterId>: { sent, total } } }
  * issues[id].sent counts active subscribers who have that issue; total is all active subscribers.
@@ -441,7 +537,15 @@ function setup() {
  */
 function sendTestEmail() {
   var me = Session.getEffectiveUser().getEmail();
-  var mail = renderEmail({ title: 'Sample issue', url: SITE_NEWSLETTER_URL, token: '0123456789abcdef0123456789abcdef' });
+  var mail = renderEmail({
+    title: 'Sample issue',
+    description: 'This is where the issue\'s description goes: a few sentences about what is inside.\n\n' +
+      'A blank line starts a new paragraph.',
+    date: '2026-11',
+    photo: DEFAULT_EMAIL_PHOTO,
+    newsletterId: '',
+    token: SAMPLE_TOKEN
+  });
   MailApp.sendEmail({
     to: me,
     subject: '[Test] ' + mail.subject,
@@ -475,7 +579,7 @@ function verifyAdmin(idToken) {
   var rec = null;
   try { rec = JSON.parse(res.getContentText() || 'null'); } catch (ignored) {}
   if (!rec || rec.role !== 'admin') throw codedError('not-admin', 'Only portal admins can do this.');
-  return { uid: uid };
+  return { uid: uid, email: typeof rec.email === 'string' ? rec.email : '' };
 }
 
 /** The uid from the token body. The database read above is what verifies the token. */
@@ -664,20 +768,67 @@ function isValidNewsletterId(id) {
   return typeof id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(id);
 }
 
-/** https only, and the host must be exactly one on ALLOWED_LINK_HOSTS. No user@ part, no other port. */
-function isAllowedLink(url) {
-  if (typeof url !== 'string' || !url || url.length > LINK_MAX) return false;
-  if (/[\s"'<>\\`\u0000-\u001f\u007f]/.test(url)) return false;
-  var m = /^https:\/\/([^\/?#]+)(?:[\/?#]|$)/i.exec(url);
-  if (!m) return false;
-  var authority = m[1];
-  if (authority.indexOf('@') !== -1) return false;
-  var host = authority.toLowerCase().replace(/:443$/, '');
-  return ALLOWED_LINK_HOSTS.indexOf(host) !== -1;
-}
-
 function unsubscribeLink(token) {
   return SITE_NEWSLETTER_URL + '?unsubscribe=' + encodeURIComponent(token);
+}
+
+/** The issue on the website's Newsletters page (each issue there has id="issue-<id>"). */
+function issueLink(newsletterId) {
+  return SITE_NEWSLETTER_URL + (isValidNewsletterId(newsletterId) ? '#issue-' + newsletterId : '');
+}
+
+/** The photo for an issue's email. An unknown or missing key gets DEFAULT_EMAIL_PHOTO. */
+function emailPhoto(key) {
+  var k = typeof key === 'string' && Object.prototype.hasOwnProperty.call(EMAIL_PHOTOS, key) ? key : DEFAULT_EMAIL_PHOTO;
+  var p = EMAIL_PHOTOS[k];
+  return { key: k, src: EMAIL_IMAGES_URL + k + '.jpg', alt: p.alt, width: EMAIL_WIDTH, height: Math.round(EMAIL_WIDTH * p.h / p.w) };
+}
+
+var MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
+  'September', 'October', 'November', 'December'];
+
+/** An issue date ('YYYY-MM', as the portal saves it, or 'YYYY-MM-DD') -> 'November 2026'. Else ''. */
+function issueMonth(date) {
+  var m = /^(\d{4})-(\d{2})(?:-\d{2})?$/.exec(typeof date === 'string' ? date.trim() : '');
+  if (!m) return '';
+  var month = parseInt(m[2], 10);
+  return month >= 1 && month <= 12 ? MONTH_NAMES[month - 1] + ' ' + m[1] : '';
+}
+
+/**
+ * The admin's description as plain text for the email: control characters out, spaces in each
+ * line squeezed, at most one blank line between paragraphs, at most DESCRIPTION_MAX characters.
+ */
+function cleanDescription(v) {
+  if (typeof v !== 'string') return '';
+  var s = v.replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ');
+  s = s.split('\n').map(function (line) { return line.replace(/\s+/g, ' ').trim(); }).join('\n');
+  s = s.replace(/\n{3,}/g, '\n\n').trim();
+  if (s.length > DESCRIPTION_MAX) s = s.slice(0, DESCRIPTION_MAX).replace(/\s+\S*$/, '') + '...';
+  return s;
+}
+
+/** The parts of a notify or test request that make the email. */
+function issueFrom(req, newsletterId) {
+  return {
+    newsletterId: newsletterId,
+    title: cleanTitle(req.title),
+    description: cleanDescription(req.description),
+    date: typeof req.date === 'string' ? req.date : '',
+    photo: typeof req.photo === 'string' ? req.photo : ''
+  };
+}
+
+function issueEmail(issue, token) {
+  return renderEmail({
+    title: issue.title,
+    description: issue.description,
+    date: issue.date,
+    photo: issue.photo,
+    newsletterId: issue.newsletterId,
+    token: token
+  });
 }
 
 /**
@@ -937,44 +1088,145 @@ function escapeHtml(s) {
 }
 
 /**
- * The email for one subscriber. It never uses the name from the sign-up form,
- * because anyone can type a name next to someone else's address.
+ * The email for one subscriber: { subject, body (plain text), htmlBody }. It never uses the name
+ * from the sign-up form, because anyone can type a name next to someone else's address.
+ *   opts = { title, description, date ('YYYY-MM'), photo (EMAIL_PHOTOS key), newsletterId, token }
+ *
+ * The HTML follows the usual email rules, because mail apps are not browsers: tables for layout,
+ * every style inline, a fixed 600 px column, real text (never text in a picture), JPEG and PNG
+ * only, width and height on every image, and alt text that still reads well when pictures are
+ * blocked. Every background color is set, so dark mode keeps the chapter colors readable.
+ * Links go to the website only (and Instagram), never to Google Drive or Apps Script.
  */
 function renderEmail(opts) {
   var title = cleanTitle(opts.title);
-  var url = String(opts.url || '');
+  var description = cleanDescription(opts.description);
+  var month = issueMonth(opts.date);
+  var photo = emailPhoto(opts.photo);
+  var link = issueLink(opts.newsletterId);
   var unsub = unsubscribeLink(opts.token);
-  var subject = SUBJECT_PREFIX + title;
+  var subject = /newsletter/i.test(title) ? title : SUBJECT_PREFIX + title;
+  var intro = description || DEFAULT_INTRO;
+  var paragraphs = intro.split('\n\n');
+  var kicker = 'Newsletter' + (month ? ' \u00b7 ' + month : '');
+  // The inbox shows this after the subject. Without it, the inbox shows the first words it finds.
+  var preheader = intro.replace(/\s+/g, ' ');
+  if (preheader.length > 140) preheader = preheader.slice(0, 140).replace(/\s+\S*$/, '') + '...';
 
   var body = [
-    'A new Theta Tau Zeta Delta newsletter is out.',
-    '',
     title,
-    'Read it here: ' + url,
+    kicker,
     '',
-    'See every issue: ' + SITE_NEWSLETTER_URL,
+    paragraphs.join('\n\n'),
+    '',
+    'Read it here: ' + link,
+    '',
+    '--',
+    'Theta Tau, Zeta Delta Chapter',
+    'University of South Carolina, Columbia, South Carolina',
+    'Website: ' + SITE_URL,
+    'Instagram: ' + INSTAGRAM_URL,
     '',
     'You get this email because you signed up for newsletter emails on thetatauzd.org.',
-    'Unsubscribe: ' + unsub,
+    CONTACTS_TIP,
     'Questions? Reply to this email.',
-    '',
-    'Theta Tau, Zeta Delta chapter',
-    'University of South Carolina'
+    'Unsubscribe: ' + unsub
   ].join('\n');
 
-  var maroon = '#8B0000';
+  var MAROON = '#8B0000', GOLD = '#FFCC33', INK = '#1A1A1A', TEXT = '#333333', MUTED = '#595959';
+  var PAGE = '#F7F5F0', CARD = '#FFFFFF', LINE = '#E4E1DA';
+  // Single quotes inside style values: a double quote would end the style attribute.
+  var FONT = 'font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;mso-line-height-rule:exactly;';
+  var TABLE = ' role="presentation" cellpadding="0" cellspacing="0" border="0"';
+  function img(src, w, h, alt, style) {
+    return '<img src="' + escapeHtml(src) + '" width="' + w + '" height="' + h + '" alt="' + escapeHtml(alt) + '"' +
+      ' style="display:block;border:0;outline:none;text-decoration:none;' + (style || '') + '">';
+  }
+  function para(text, last) {
+    return '<p style="margin:0 0 ' + (last ? '0' : '16px') + ';' + FONT + 'font-size:16px;line-height:26px;color:' + TEXT + ';">' +
+      escapeHtml(text).replace(/\n/g, '<br>') + '</p>';
+  }
+
   var htmlBody =
-    '<div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#1a1a1a;max-width:560px;margin:0 auto;padding:24px;">' +
-      '<p style="margin:0 0 4px;font-size:13px;font-weight:bold;letter-spacing:0.08em;text-transform:uppercase;color:' + maroon + ';">Theta Tau Zeta Delta</p>' +
-      '<h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;color:#1a1a1a;">A new newsletter is out</h1>' +
-      '<p style="margin:0 0 20px;">' + escapeHtml(title) + '</p>' +
-      '<p style="margin:0 0 24px;"><a href="' + escapeHtml(url) + '" style="display:inline-block;background:' + maroon + ';color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:6px;">Read the newsletter</a></p>' +
-      '<p style="margin:0 0 24px;">See every issue at <a href="' + escapeHtml(SITE_NEWSLETTER_URL) + '" style="color:' + maroon + ';">thetatauzd.org/newsletter</a>.</p>' +
-      '<hr style="border:none;border-top:1px solid #e5e5e5;margin:24px 0;">' +
-      '<p style="margin:0 0 8px;font-size:13px;color:#555555;">You get this email because you signed up for newsletter emails on thetatauzd.org. ' +
-        '<a href="' + escapeHtml(unsub) + '" style="color:#555555;">Unsubscribe</a> any time. Questions? Reply to this email.</p>' +
-      '<p style="margin:0;font-size:13px;color:#555555;">Theta Tau, Zeta Delta chapter. University of South Carolina.</p>' +
-    '</div>';
+    '<!DOCTYPE html>' +
+    '<html lang="en" dir="ltr" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"><head>' +
+      '<meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+      '<meta name="x-apple-disable-message-reformatting" content="true">' +
+      '<meta name="format-detection" content="telephone=no, date=no, address=no, email=no, url=no">' +
+      // Light only: no mail app recolors it. Apps that recolor anyway (Gmail on iPhone) still get
+      // readable text, and both logos have their background color baked in, so they never vanish.
+      '<meta name="color-scheme" content="light only">' +
+      '<meta name="supported-color-schemes" content="light only">' +
+      '<title>' + escapeHtml(title) + '</title>' +
+      '<!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript>' +
+        '<style>body,table,td,p,a,h1,span{font-family:Arial,Helvetica,sans-serif !important;}</style><![endif]-->' +
+      // Plain CSS only: one unsupported rule makes Gmail drop the whole block.
+      '<style>:root{color-scheme:light only;supported-color-schemes:light only;}' +
+        '@media screen and (max-width:620px){.px{padding-left:20px !important;padding-right:20px !important;}}</style>' +
+    '</head>' +
+    '<body style="margin:0;padding:0;background-color:' + PAGE + ';">' +
+      '<div role="article" aria-roledescription="email" aria-label="' + escapeHtml(title) + '" lang="en" dir="ltr">' +
+      '<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">' +
+        escapeHtml(preheader) + '</div>' +
+      '<table' + TABLE + ' width="100%" bgcolor="' + PAGE + '" style="background-color:' + PAGE + ';">' +
+      '<tr><td align="center" style="padding:24px 12px;">' +
+        // Classic Outlook ignores max-width: this table, which only Outlook sees, holds it to 600.
+        '<!--[if mso]><table role="presentation" width="' + EMAIL_WIDTH + '" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->' +
+        '<table' + TABLE + ' align="center" width="100%" bgcolor="' + CARD + '" style="width:100%;max-width:' + EMAIL_WIDTH + 'px;background-color:' + CARD + ';border:1px solid ' + LINE + ';">' +
+
+          // Header: the palmetto and the chapter name, as on the website.
+          '<tr><td class="px" bgcolor="' + MAROON + '" style="background-color:' + MAROON + ';padding:18px 28px;">' +
+            '<a href="' + SITE_URL + '" style="text-decoration:none;">' +
+            '<table' + TABLE + '><tr>' +
+              '<td valign="middle" style="padding-right:14px;">' + img(EMAIL_IMAGES_URL + 'palmetto-on-maroon.png', 34, 48, '') + '</td>' +
+              '<td valign="middle" style="' + FONT + '">' +
+                // A <br>, not display:block: classic Outlook ignores display on a span.
+                '<span style="font-size:20px;line-height:24px;font-weight:bold;color:#FFFFFF;">Theta Tau</span><br>' +
+                '<span style="font-size:12px;line-height:16px;font-weight:bold;letter-spacing:2px;color:' + GOLD + ';">ZETA DELTA</span>' +
+              '</td>' +
+            '</tr></table></a>' +
+          '</td></tr>' +
+
+          // The issue's photo.
+          '<tr><td style="padding:0;line-height:0;font-size:0;">' +
+            '<a href="' + escapeHtml(link) + '">' + img(photo.src, photo.width, photo.height, photo.alt, 'width:100%;max-width:' + EMAIL_WIDTH + 'px;height:auto;') + '</a>' +
+          '</td></tr>' +
+
+          // Title, description, button.
+          '<tr><td class="px" style="padding:32px 32px 8px;">' +
+            '<p style="margin:0 0 8px;' + FONT + 'font-size:13px;line-height:18px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:' + MAROON + ';">' + escapeHtml(kicker) + '</p>' +
+            '<h1 style="margin:0 0 16px;' + FONT + 'font-size:26px;line-height:32px;font-weight:bold;color:' + INK + ';">' + escapeHtml(title) + '</h1>' +
+            paragraphs.map(function (p, i) { return para(p, i === paragraphs.length - 1); }).join('') +
+          '</td></tr>' +
+          '<tr><td class="px" style="padding:24px 32px 36px;">' +
+            '<table' + TABLE + '><tr><td bgcolor="' + MAROON + '" style="background-color:' + MAROON + ';border-radius:6px;mso-padding-alt:14px 28px;">' +
+              '<a href="' + escapeHtml(link) + '" style="display:inline-block;padding:14px 28px;mso-padding-alt:0;' + FONT + 'font-size:16px;line-height:20px;font-weight:bold;color:#FFFFFF;text-decoration:none;border-radius:6px;">Read the newsletter</a>' +
+            '</td></tr></table>' +
+          '</td></tr>' +
+
+          // Footer: who we are, why you got this, how to stop.
+          '<tr><td class="px" bgcolor="' + PAGE + '" align="center" style="background-color:' + PAGE + ';border-top:1px solid ' + LINE + ';padding:28px 32px;">' +
+            '<table' + TABLE + ' align="center"><tr><td>' + img(EMAIL_IMAGES_URL + 'coat-of-arms.png', 35, 60, 'Theta Tau coat of arms') + '</td></tr></table>' +
+            '<p style="margin:14px 0 4px;' + FONT + 'font-size:14px;line-height:20px;font-weight:bold;color:' + INK + ';">Theta Tau, Zeta Delta Chapter</p>' +
+            '<p style="margin:0 0 14px;' + FONT + 'font-size:13px;line-height:20px;color:' + MUTED + ';">University of South Carolina, Columbia, South Carolina</p>' +
+            '<p style="margin:0 0 14px;' + FONT + 'font-size:13px;line-height:20px;color:' + MUTED + ';">' +
+              '<a href="' + SITE_URL + '" style="color:' + MAROON + ';text-decoration:underline;">thetatauzd.org</a>' +
+              '&nbsp;&nbsp;\u00b7&nbsp;&nbsp;' +
+              '<a href="' + INSTAGRAM_URL + '" style="color:' + MAROON + ';text-decoration:underline;">Instagram</a>' +
+            '</p>' +
+            '<p style="margin:0;' + FONT + 'font-size:12px;line-height:18px;color:' + MUTED + ';">' +
+              'You get this email because you signed up for newsletter emails on thetatauzd.org. ' +
+              escapeHtml(CONTACTS_TIP) + ' Questions? Reply to this email. ' +
+              '<a href="' + escapeHtml(unsub) + '" style="color:' + MUTED + ';text-decoration:underline;">Unsubscribe</a>' +
+            '</p>' +
+          '</td></tr>' +
+
+        '</table>' +
+        '<!--[if mso]></td></tr></table><![endif]-->' +
+      '</td></tr></table>' +
+      '</div>' +
+    '</body></html>';
 
   return { subject: subject, body: body, htmlBody: htmlBody };
 }

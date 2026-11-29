@@ -82,18 +82,20 @@
   // confirm: the label of a button that does the action (retry: a 'Try again' button that repeats it).
   var MAIL_JOIN = { before: 'Or email ', after: ' to get on the list.' };
   var MAIL_LEAVE = { before: 'Or email ', after: " and we'll take you off the list." };
+  // A new sender's first emails often land in spam. Saving the address as a contact helps most.
+  var CONTACTS_TIP = 'The emails come from thetatauusc@gmail.com: add it to your contacts so they reach your inbox.';
 
   function subscribeMessage(reply) {
     if (reply && reply.ok === true) {
       if (reply.status === 'already') return { kind: 'ok', text: "You're already on the list." };
       if (reply.status === 'resubscribed') {
-        return { kind: 'ok', text: "You're back on the list. We'll email you when the next issue is posted." };
+        return { kind: 'ok', text: "You're back on the list. We'll email you when the next issue is posted. " + CONTACTS_TIP };
       }
       if (reply.status === 'held') {
         // An officer took this address off the list, so the form cannot put it back.
         return { kind: 'error', text: "That address can't be added from this page.", mailto: { before: 'Email ', after: ' to get back on the list.' } };
       }
-      return { kind: 'ok', text: "You're on the list. We'll email you when the next issue is posted." };
+      return { kind: 'ok', text: "You're on the list. We'll email you when the next issue is posted. " + CONTACTS_TIP };
     }
     var code = reply && reply.code;
     if (code === 'invalid-email') {

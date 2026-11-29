@@ -52,6 +52,11 @@
         margin-top: 0;
     }
 
+    /* The issue a newsletter email linked to (#issue-<id>): marked once the list has loaded. */
+    .newsletter-card.is-linked {
+        box-shadow: 0 0 0 3px var(--maroon);
+    }
+
     .newsletter-empty, .newsletter-loading, .newsletter-error {
         text-align: center;
         color: var(--text-muted);
@@ -296,7 +301,7 @@
 
       <!-- Newsletter email list: sign-up form and ?unsubscribe= links. No Firebase involved. -->
       <script src="/js/newsletter-config.js?v=2"></script>
-      <script src="/js/newsletter-signup.js?v=1"></script>
+      <script src="/js/newsletter-signup.js?v=2"></script>
 
       <!-- Firebase (public read-only: newsletter list) -->
       <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
@@ -341,14 +346,27 @@
             gridEl.innerHTML = list.map(function (item) {
               // Only a plain https link is used; quotes, spaces and < > can never reach the href.
               var url = /^https:\/\/[^\s"'<>]+$/.test(item.fileURL || '') ? item.fileURL : '';
+              // id="issue-<id>": a newsletter email's button links here (NewsletterGateway.gs issueLink).
+              var anchor = /^[A-Za-z0-9_-]{1,64}$/.test(item.id || '') ? ' id="issue-' + item.id + '"' : '';
               return '' +
-                '<article class="newsletter-card">' +
+                '<article class="newsletter-card"' + anchor + '>' +
                   '<div class="newsletter-card-date">' + formatDate(item.date) + '</div>' +
                   '<h3>' + escapeHtml(item.title) + '</h3>' +
                   (item.description ? '<p>' + escapeHtml(item.description) + '</p>' : '<p></p>') +
                   (url ? '<a class="btn-view" href="' + escapeHtml(url) + '" target="_blank" rel="noopener">View / Download PDF</a>' : '') +
                 '</article>';
             }).join('');
+            showLinkedIssue();
+          }
+
+          // The list loads after the page, so the browser cannot jump to #issue-<id> by itself.
+          // Scroll to that issue once it is drawn, and mark it.
+          function showLinkedIssue() {
+            var m = /^#issue-([A-Za-z0-9_-]{1,64})$/.exec(window.location.hash || '');
+            var card = m && document.getElementById('issue-' + m[1]);
+            if (!card) return;
+            card.className += ' is-linked';
+            if (card.scrollIntoView) card.scrollIntoView({ block: 'center' });
           }
 
           if (typeof firebase === 'undefined' || !firebase.apps || !firebase.apps.length) {

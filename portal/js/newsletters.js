@@ -10,9 +10,15 @@
  * js/newsletter-config.js (empty until the script is deployed). This page asks the script:
  *   status -> { active, unsubscribed, newSinceLastSend, quotaLeft, issues: { <newsletterId>: { sent, total } } }
  *   notify -> { sent, total, alreadySent, remaining, quotaLeft, done, failed }
+ *   test   -> { to }: one preview of the issue's email to the admin's own portal address
  * with the admin's Firebase ID token; the script checks the role is admin. Gmail lets the
  * chapter account send about 100 emails a day, so notify sends what it can and remembers who
  * has the issue. Pressing the button again carries on where it stopped.
+ *
+ * The email shows the issue's title, month, description and one photo from the website
+ * (newsletters/{id}/photo, a key of EMAIL_PHOTOS below), and its button goes to the issue on
+ * the public Newsletters page, never straight to the Drive file (that looks like phishing to
+ * spam filters).
  */
 (function (global) {
   'use strict';
@@ -27,8 +33,34 @@
   var NOT_DEPLOYED = 'The newsletter email script is not deployed yet, so there is no list to email. ' +
     'Once it is, its address goes in js/newsletter-config.js.';
 
+  // The photos an issue's email can show: Images/email/<key>.jpg on the website. The same keys,
+  // with their sizes and alt text, are EMAIL_PHOTOS in portal/apps-script/NewsletterGateway.gs
+  // (scripts/newsletter-tests.js checks the two lists and the files match). Sent emails keep
+  // pointing at these files: never rename or delete one, only add new ones.
+  var EMAIL_PHOTOS = [
+    { key: 'chapter-group', label: 'Chapter group photo on the steps' },
+    { key: 'mountain-weekend', label: 'Mountain Weekend cabin balconies' },
+    { key: 'everyday-brotherhood', label: 'Spikeball outside Swearingen' },
+    { key: 'big-little', label: 'Big-little reveal' },
+    { key: 'rush-why-pickleball', label: 'Group on the pickleball courts' },
+    { key: 'home-profession', label: 'Professional Development Workshop' },
+    { key: 'profession-suits', label: 'Brothers in suits in a lobby' },
+    { key: 'ey-case-competition', label: 'EY case competition' },
+    { key: 'resume-review', label: 'Resume review' },
+    { key: 'stoles-group-steps', label: 'Graduates in their stoles' },
+    { key: 'service-build', label: 'Habitat for Humanity build' },
+    { key: 'living-science-chapter', label: 'Living Science Museum' },
+    { key: 'soda-city', label: 'Soda City Market table' },
+    { key: 'rush-service', label: 'Clemson Car Smash' },
+    { key: 'home-hero-campus', label: 'Swearingen Engineering Center' }
+  ];
+  var DEFAULT_PHOTO = 'chapter-group';
+  var DESCRIPTION_SEND_MAX = 1200;
+  var TEST_LABEL = 'Send me a test';
+
   var issues = {};        // the latest newsletters snapshot, by id
   var busy = {};          // id -> button label while checking or sending
+  var testBusy = {};      // id -> true while a test email is on its way
   var notes = {};         // id -> { text, type }: the last result for that issue
   var lastStatus = null;  // the last status reply from the script
   var rowControls = {};   // id -> { btn, note } in the table
@@ -63,9 +95,53 @@
     return String(global.NEWSLETTER_GATEWAY_URL || '').trim();
   }
 
-  /** The script only emails https links to Google Drive or this site. Same check here, before asking. */
-  function emailableLink(url) {
-    return /^https:\/\/(drive\.google\.com|(www\.)?thetatauzd\.org)(\/|\?|#|$)/i.test(String(url || '').trim());
+  /**
+   * True when the public Newsletters page shows this link (the same test as newsletter.html). The
+   * email's button opens the issue on that page, so an issue without one would be a dead end.
+   */
+  function publicLink(url) {
+    return /^https:\/\/[^\s"'<>]+$/.test(String(url || ''));
+  }
+
+  var NO_PUBLIC_LINK = 'The Newsletters page cannot show this issue\'s link (it must start with https://), ' +
+    'so readers would have no way to open it. Delete the issue and publish it again with the Drive link.';
+
+  /** A photo key from EMAIL_PHOTOS. Anything else (an older issue has none) is DEFAULT_PHOTO. */
+  function photoKey(v) {
+    for (var i = 0; i < EMAIL_PHOTOS.length; i++) {
+      if (EMAIL_PHOTOS[i].key === v) return v;
+    }
+    return DEFAULT_PHOTO;
+  }
+
+  function photoUrl(key) {
+    return '../Images/email/' + photoKey(key) + '.jpg';
+  }
+
+  /** What the script needs to build an issue's email (notify and test send the same). */
+  function emailFields(id, item) {
+    return {
+      newsletterId: id,
+      title: String(item.title || ''),
+      // The script uses the first 1000 characters and refuses requests over 5000 (with the token).
+      description: String(item.description || '').slice(0, DESCRIPTION_SEND_MAX),
+      date: String(item.date || ''),
+      photo: photoKey(item.photo)
+    };
+  }
+
+  /** A select listing EMAIL_PHOTOS, with key selected. */
+  function photoSelect(key, id) {
+    var select = el('select', 'nl-photo-select');
+    if (id) select.id = id;
+    EMAIL_PHOTOS.forEach(function (p) {
+      var opt = el('option', '', p.label);
+      opt.value = p.key;
+      if (p.key === photoKey(key)) opt.selected = true;
+      select.appendChild(opt);
+    });
+    select.value = photoKey(key);
+    return select;
   }
 
   function gatewayError(message, code) {
@@ -187,6 +263,10 @@
     controlsFor(id).forEach(function (c) {
       c.btn.disabled = !!label;
       c.btn.textContent = label || BUTTON_LABEL;
+      if (c.testBtn) {
+        c.testBtn.disabled = !!label || !!testBusy[id];
+        c.testBtn.textContent = testBusy[id] ? 'Sending test...' : TEST_LABEL;
+      }
       c.note.textContent = note ? note.text : '';
       c.note.className = 'nl-mail-note' + (note && note.type ? ' ' + note.type : '');
     });
@@ -250,7 +330,8 @@
 
   /**
    * Check the list, confirm with the admin, then ask the script to email this issue.
-   * item is { title, fileURL } for newsletters/{id}. Resolves when the button is free again.
+   * item is newsletters/{id}: { title, date, description, photo, ... }. Resolves when the
+   * button is free again.
    */
   function emailSubscribers(id, item) {
     if (busy[id]) return Promise.resolve();
@@ -258,9 +339,12 @@
       setNote(id, NOT_DEPLOYED, 'error');
       return Promise.resolve();
     }
-    if (!item || !emailableLink(item.fileURL)) {
-      setNote(id, 'This issue\'s link is not an https Google Drive or thetatauzd.org link, so it cannot be emailed. ' +
-        'Delete it and publish it again with a Google Drive link.', 'error');
+    if (!item || !String(item.title || '').trim()) {
+      setNote(id, 'This issue has no title, so it cannot be emailed. Delete it and publish it again.', 'error');
+      return Promise.resolve();
+    }
+    if (!publicLink(item.fileURL)) {
+      setNote(id, NO_PUBLIC_LINK, 'error');
       return Promise.resolve();
     }
     var title = String(item.title || 'this newsletter');
@@ -289,12 +373,9 @@
       }
       if (!global.confirm(question)) return;
       setBusy(id, 'Sending...');
-      return callGateway({
-        action: 'notify',
-        newsletterId: id,
-        title: String(item.title || ''),
-        url: String(item.fileURL || '').trim()
-      }).then(function (r) {
+      var payload = emailFields(id, item);
+      payload.action = 'notify';
+      return callGateway(payload).then(function (r) {
         setNote(id, resultText(r), r.done ? 'success' : '');
         return loadStatus();
       });
@@ -305,12 +386,55 @@
     });
   }
 
+  /**
+   * Email one preview of this issue to the admin's own portal address, so they can see it (and
+   * where their inbox files it) before emailing the list. Resolves when the button is free again.
+   */
+  function sendTest(id, item) {
+    if (testBusy[id] || busy[id]) return Promise.resolve();
+    if (!gatewayUrl()) {
+      setNote(id, NOT_DEPLOYED, 'error');
+      return Promise.resolve();
+    }
+    if (!item || !String(item.title || '').trim()) {
+      setNote(id, 'This issue has no title, so there is nothing to test.', 'error');
+      return Promise.resolve();
+    }
+    if (!publicLink(item.fileURL)) {
+      setNote(id, NO_PUBLIC_LINK, 'error');
+      return Promise.resolve();
+    }
+    var payload = emailFields(id, item);
+    payload.action = 'test';
+    testBusy[id] = true;
+    setNote(id, null);
+    return callGateway(payload).then(function (r) {
+      setNote(id, 'Test sent to ' + (r.to || 'your portal email') + '. Check your inbox, and your spam folder in case it landed there.', 'success');
+      return loadStatus();
+    }, function (err) {
+      setNote(id, 'Could not send the test. ' + err.message, 'error');
+    }).then(function () {
+      delete testBusy[id];
+      paintIssue(id);
+    });
+  }
+
   function makeEmailButton(id, getItem) {
     var btn = el('button', 'btn-email-subscribers', BUTTON_LABEL);
     btn.type = 'button';
     btn.setAttribute('data-email-id', id);
     btn.addEventListener('click', function () {
       emailSubscribers(id, getItem());
+    });
+    return btn;
+  }
+
+  function makeTestButton(id, getItem) {
+    var btn = el('button', 'btn-email-test', TEST_LABEL);
+    btn.type = 'button';
+    btn.setAttribute('data-test-id', id);
+    btn.addEventListener('click', function () {
+      sendTest(id, getItem());
     });
     return btn;
   }
@@ -330,12 +454,15 @@
     if (!box || !id) return;
     box.innerHTML = '';
     box.className = 'nl-notify-offer';
-    var btn = makeEmailButton(id, function () { return issues[id] || item; });
+    var getItem = function () { return issues[id] || item; };
+    var btn = makeEmailButton(id, getItem);
+    var testBtn = makeTestButton(id, getItem);
     var note = el('div', 'nl-mail-note');
-    box.appendChild(el('p', 'nl-offer-text', 'Let the email list know about this issue.'));
+    box.appendChild(el('p', 'nl-offer-text', 'Let the email list know about this issue. Send yourself a test first to see the email.'));
+    box.appendChild(testBtn);
     box.appendChild(btn);
     box.appendChild(note);
-    offer = { id: id, item: item, btn: btn, note: note };
+    offer = { id: id, item: item, btn: btn, testBtn: testBtn, note: note };
     paintIssue(id);
   }
 
@@ -346,6 +473,11 @@
     issues = newsletters || {};
     rowControls = {};
     if (!tbody) return;
+    // Saving a row's photo redraws the table. Put focus back on that row's list afterwards, so
+    // someone choosing with the keyboard keeps their place.
+    var active = document.activeElement;
+    var focusPhoto = active && active.getAttribute ? active.getAttribute('data-photo-id') : null;
+    var refocus = null;
     tbody.innerHTML = '';
     var ids = Object.keys(issues).sort(function (a, b) {
       return new Date(issues[b].date || 0) - new Date(issues[a].date || 0);
@@ -357,6 +489,18 @@
 
       var titleTd = el('td');
       titleTd.appendChild(document.createTextNode(item.title || ''));
+      // The photo this issue's email shows. Changing it saves straight away.
+      var photoRow = el('label', 'nl-row-photo', 'Email photo: ');
+      var select = photoSelect(item.photo);
+      select.setAttribute('data-photo-id', id);
+      select.addEventListener('change', function () {
+        var key = photoKey(this.value);
+        db.ref('newsletters/' + id + '/photo').set(key).catch(function (err) {
+          alert(err.message || 'Could not save the photo.');
+        });
+      });
+      photoRow.appendChild(select);
+      titleTd.appendChild(photoRow);
       var note = el('div', 'nl-mail-note');
       titleTd.appendChild(note);
       tr.appendChild(titleTd);
@@ -371,6 +515,8 @@
       view.style.marginRight = '0.5rem';
       actions.appendChild(view);
 
+      var testBtn = makeTestButton(id, function () { return issues[id]; });
+      actions.appendChild(testBtn);
       var btn = makeEmailButton(id, function () { return issues[id]; });
       actions.appendChild(btn);
 
@@ -389,9 +535,11 @@
       tr.appendChild(actions);
       tbody.appendChild(tr);
 
-      rowControls[id] = { btn: btn, note: note };
+      rowControls[id] = { btn: btn, testBtn: testBtn, note: note };
+      if (focusPhoto === id) refocus = select;
       paintIssue(id);
     });
+    if (refocus && refocus.focus) refocus.focus();
   }
 
   // ── Publish ────────────────────────────────────────────────────────────────
@@ -402,18 +550,20 @@
     var dateEl = document.getElementById('nl-date');
     var descEl = document.getElementById('nl-description');
     var linkEl = document.getElementById('nl-link');
+    var photoEl = document.getElementById('nl-photo');
     var submitBtn = document.getElementById('nl-submit');
 
     var title = titleEl.value.trim();
     var date = dateEl.value;
     var description = descEl.value.trim();
     var fileURL = linkEl.value.trim();
+    var photo = photoKey(photoEl ? photoEl.value : '');
 
     if (!title || !date || !fileURL) {
       setStatus('Title, issue date, and a Drive link are all required.', 'error');
       return;
     }
-    if (!/^https?:\/\//i.test(fileURL)) {
+    if (!publicLink(fileURL)) {
       setStatus('That doesn\'t look like a valid link. It should start with https://', 'error');
       return;
     }
@@ -432,6 +582,7 @@
       date: date,
       description: description,
       fileURL: fileURL,
+      photo: photo,
       uploadedBy: (profile && profile.email) || '',
       uploadedAt: new Date().toISOString()
     };
@@ -440,6 +591,7 @@
       .then(function () {
         setStatus('Newsletter published.', 'success');
         document.getElementById('newsletter-form').reset();
+        showPhotoPreview();
         showOffer(newRef.key, record);
       })
       .catch(function (err) {
@@ -451,6 +603,27 @@
       });
   }
 
+  /** The publish form's photo list and the picture under it. */
+  function setUpPhotoPicker() {
+    var slot = document.getElementById('nl-photo-slot');
+    if (!slot) return;
+    var select = photoSelect(DEFAULT_PHOTO, 'nl-photo');
+    slot.appendChild(select);
+    select.addEventListener('change', showPhotoPreview);
+    showPhotoPreview();
+  }
+
+  function showPhotoPreview() {
+    var select = document.getElementById('nl-photo');
+    var img = document.getElementById('nl-photo-preview');
+    if (!select || !img) return;
+    var key = photoKey(select.value);
+    img.src = photoUrl(key);
+    for (var i = 0; i < EMAIL_PHOTOS.length; i++) {
+      if (EMAIL_PHOTOS[i].key === key) img.alt = EMAIL_PHOTOS[i].label;
+    }
+  }
+
   function init() {
     PortalAuth.requireAdmin().then(function (profile) {
       if (!profile) return;
@@ -460,6 +633,7 @@
         renderNewsletters(snap.val());
       });
 
+      setUpPhotoPicker();
       var form = document.getElementById('newsletter-form');
       if (form) form.addEventListener('submit', handlePublish);
 
@@ -470,8 +644,12 @@
   // For scripts/newsletters-admin-tests.js.
   global.PortalNewsletters = {
     emailSubscribers: emailSubscribers,
+    sendTest: sendTest,
     loadStatus: loadStatus,
-    emailableLink: emailableLink,
+    photoKey: photoKey,
+    emailFields: emailFields,
+    EMAIL_PHOTOS: EMAIL_PHOTOS,
+    DEFAULT_PHOTO: DEFAULT_PHOTO,
     resultText: resultText,
     summaryText: summaryText
   };

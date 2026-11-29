@@ -6,7 +6,7 @@
   <title>Newsletters: Upload and manage</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=35">
+  <link rel="stylesheet" href="css/portal.css?v=36">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -84,6 +84,56 @@
       opacity: 0.6;
       cursor: not-allowed;
     }
+    .btn-email-test {
+      background: #fff;
+      color: var(--color-maroon);
+      border: 1px solid var(--color-maroon);
+      border-radius: 4px;
+      padding: 0.25rem 0.55rem;
+      margin-right: 0.5rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .btn-email-test:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    /* The photo the issue's email shows */
+    .newsletter-form .nl-photo-select {
+      width: 100%;
+      padding: 0.65rem 0.85rem;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-family: inherit;
+      background: #fff;
+    }
+    .nl-photo-preview {
+      display: block;
+      width: 100%;
+      max-width: 300px;
+      height: auto;
+      margin: 0.5rem 0 1rem;
+      border-radius: 6px;
+    }
+    .nl-form-hint {
+      margin: -0.75rem 0 1rem;
+      font-size: 0.85rem;
+      color: #666;
+    }
+    .nl-row-photo {
+      display: block;
+      margin-top: 0.35rem;
+      font-size: 0.85rem;
+      color: #555;
+    }
+    .nl-row-photo .nl-photo-select {
+      font-size: 0.85rem;
+      font-family: inherit;
+      max-width: 15rem;
+    }
     .nl-subscribers-summary {
       margin: 0;
       font-weight: 500;
@@ -107,7 +157,8 @@
       border-top: 1px solid #eee;
     }
     .nl-notify-offer .nl-offer-text { margin: 0 0 0.5rem; }
-    .nl-notify-offer .btn-email-subscribers {
+    .nl-notify-offer .btn-email-subscribers,
+    .nl-notify-offer .btn-email-test {
       padding: 0.6rem 1.1rem;
       font-size: 0.95rem;
     }
@@ -160,7 +211,7 @@
   <main class="portal-container">
     <div class="portal-card">
       <h2>Email list</h2>
-      <p>People sign up on the public <a href="/newsletter" target="_blank" rel="noopener">Newsletters page</a>. After you publish an issue, press <strong>Email subscribers</strong> next to it. Every email has an unsubscribe link: it opens the Newsletters page, where the person presses Unsubscribe.</p>
+      <p>People sign up on the public <a href="/newsletter" target="_blank" rel="noopener">Newsletters page</a>. After you publish an issue, press <strong>Send me a test</strong> to get the email yourself first, then <strong>Email subscribers</strong>. The email shows the issue's title, month, description and photo, and its button opens the issue on the Newsletters page. Every email has an unsubscribe link: it opens the Newsletters page, where the person presses Unsubscribe.</p>
       <p class="nl-subscribers-summary muted" id="nl-subscribers-summary">Loading the subscriber list...</p>
     </div>
 
@@ -179,7 +230,12 @@
         <input type="month" id="nl-date" required>
 
         <label for="nl-description">Short description (optional)</label>
-        <textarea id="nl-description" placeholder="One or two sentences about what's inside."></textarea>
+        <textarea id="nl-description" maxlength="1000" placeholder="One or two sentences about what's inside."></textarea>
+        <p class="nl-form-hint">Shown on the Newsletters page and in the email. A few real sentences help the email stay out of spam folders. A blank line starts a new paragraph.</p>
+
+        <label for="nl-photo">Photo for the email</label>
+        <div id="nl-photo-slot"></div>
+        <img class="nl-photo-preview" id="nl-photo-preview" src="../Images/email/chapter-group.jpg" width="300" height="200" alt="Chapter group photo on the steps">
 
         <label for="nl-link">Google Drive link (shared, "anyone with the link")</label>
         <input type="text" id="nl-link" required placeholder="https://drive.google.com/file/d/....../view">
@@ -209,9 +265,9 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=35"></script>
-  <script src="js/auth.js?v=35"></script>
-  <script src="../js/newsletter-config.js?v=35"></script>
-  <script src="js/newsletters.js?v=35"></script>
+  <script src="js/firebase-config.js?v=36"></script>
+  <script src="js/auth.js?v=36"></script>
+  <script src="../js/newsletter-config.js?v=36"></script>
+  <script src="js/newsletters.js?v=36"></script>
 </body>
 </html>
