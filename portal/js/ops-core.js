@@ -178,6 +178,42 @@
     return 'brother';
   }
 
+  /**
+   * Positions that make the holder a portal admin (owner's call, 2026-11-30): the Regent, the
+   * Vice-Regent and the Standards Chair see and run everything, excuse reasons included. Fixed
+   * here, not in Chapter Settings, so an officer with the settings capability cannot hand out
+   * admin by editing what a position may do. Only admins can assign positions (database rules).
+   */
+  var ADMIN_POSITIONS = ['regent', 'vice_regent', 'standards_chair'];
+  var NO_ADMIN_STATUSES = { pending: 1, pnm: 1, inactive: 1, alumnus: 1, graduated: 1 };
+
+  /** True while the user holds an ADMIN_POSITIONS position and is a current member. */
+  function adminByPosition(user) {
+    if (!user) return false;
+    var st = user.status || (user.role === 'pending' ? 'pending' : 'active');
+    if (NO_ADMIN_STATUSES[st]) return false;
+    var p = user.positions || {};
+    for (var i = 0; i < ADMIN_POSITIONS.length; i++) if (p[ADMIN_POSITIONS[i]]) return true;
+    return false;
+  }
+
+  /**
+   * The role to store when an admin saves a user: { role, adminVia }.
+   *  - A hand-made admin (role 'admin' without adminVia 'position', set in the Firebase console)
+   *    stays admin whatever their positions; removing one is a console step (semester-checklist).
+   *  - Anyone else is admin, with adminVia 'position', exactly while adminByPosition is true, so
+   *    the next Regent gets it when the position is assigned and the last one loses it when it goes.
+   *  - Otherwise the legacy role from status and positions, and adminVia null.
+   */
+  function roleFor(cur, next) {
+    if (cur && cur.role === 'admin' && cur.adminVia !== 'position') return { role: 'admin', adminVia: null };
+    if (adminByPosition(next)) return { role: 'admin', adminVia: 'position' };
+    var plain = {};
+    Object.keys(next || {}).forEach(function (k) { plain[k] = next[k]; });
+    if (plain.role === 'admin') delete plain.role;   // a position admin who lost the position
+    return { role: legacyRole(plain), adminVia: null };
+  }
+
   function isActiveStatus(status, settings) {
     var s = withDefaults(settings);
     var def = s.statuses[status || 'active'];
@@ -612,6 +648,9 @@
     daysBetween: daysBetween,
     permsFor: permsFor,
     legacyRole: legacyRole,
+    ADMIN_POSITIONS: ADMIN_POSITIONS,
+    adminByPosition: adminByPosition,
+    roleFor: roleFor,
     isActiveStatus: isActiveStatus,
     isChargedStatus: isChargedStatus,
     upgradeUser: upgradeUser,

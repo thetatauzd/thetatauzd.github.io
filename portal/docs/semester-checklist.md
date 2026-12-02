@@ -65,9 +65,11 @@ the next refresh then replaces whatever officers typed on the site.
 
 ## Admin succession (do this BEFORE the Technology Chair graduates)
 1. The incoming Technology Chair signs in to the portal once (creates their account) and is approved.
-2. Firebase console → Realtime Database → Data → `users` → their uid → `role` → `"admin"`. Keep exactly TWO admins:
-   the Technology Chair and the Standards Chair. Admin can read every excuse reason and photo. Never make the Regent,
-   the Treasurer or a friend admin "just in case".
+2. Firebase console → Realtime Database → Data → `users` → their uid → `role` → `"admin"`. The Technology Chair is
+   the only admin set by hand. The Regent, the Vice-Regent and the Standards Chair are admins through their
+   positions: after each election, assign the new officers' positions on User Management and remove the old ones,
+   and admin moves with them. Admin can read every excuse reason and photo, so never make anyone else (the Treasurer,
+   a friend) admin "just in case".
 3. Firebase console → Project settings → Users and permissions: add the incoming Technology Chair and the Standards
    Chair as Owner, and remove Owners who left. An Owner can read the whole database in the console, so the same
    two-person limit applies. When the Standards Chair changes, swap the admin role and the Owner seat the same week.

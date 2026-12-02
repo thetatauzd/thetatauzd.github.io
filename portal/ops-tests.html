@@ -185,6 +185,31 @@
     eq('legacyRole: plain active → brother', C.legacyRole({ status: 'active', positions: {} }), 'brother');
     eq('legacyRole: pnm', C.legacyRole({ status: 'pnm' }), 'pnm');
     eq('legacyRole: admin stays admin', C.legacyRole({ role: 'admin', status: 'active' }), 'admin');
+
+    // ── Admin by position: the Regent, Vice-Regent and Standards Chair are admins (owner's call, 2026-11-30) ──
+    eq('admin positions are the Regent, Vice-Regent and Standards Chair', C.ADMIN_POSITIONS, ['regent', 'vice_regent', 'standards_chair']);
+    eq('roleFor: a new Regent becomes admin through the position',
+      C.roleFor({ role: 'brother', status: 'active' }, { status: 'active', positions: { regent: true } }), { role: 'admin', adminVia: 'position' });
+    eq('roleFor: Vice-Regent and Standards Chair too',
+      [C.roleFor({}, { status: 'active', positions: { vice_regent: true } }).role, C.roleFor({}, { status: 'active', positions: { standards_chair: true } }).role], ['admin', 'admin']);
+    eq('roleFor: the Regent role (Regent View only) is gone once admin', C.roleFor({ role: 'regent', status: 'active', positions: { regent: true } },
+      { role: 'regent', status: 'active', positions: { regent: true } }).role, 'admin');
+    eq('roleFor: other officers are not admin', C.roleFor({}, { status: 'active', positions: { treasurer: true, scribe: true } }), { role: 'brother', adminVia: null });
+    eq('roleFor: a position admin loses admin when the position is removed',
+      C.roleFor({ role: 'admin', adminVia: 'position', status: 'active', positions: { regent: true } }, { role: 'admin', adminVia: 'position', status: 'active', positions: {} }),
+      { role: 'brother', adminVia: null });
+    eq('roleFor: ... and keeps the role their other position gives (recruitment chair)',
+      C.roleFor({ role: 'admin', adminVia: 'position' }, { role: 'admin', adminVia: 'position', status: 'active', positions: { recruitment_chair: true } }).role, 'rush_chair');
+    eq('roleFor: a hand-made admin (console) stays admin with no position',
+      C.roleFor({ role: 'admin', status: 'active' }, { role: 'admin', status: 'active', positions: {} }), { role: 'admin', adminVia: null });
+    eq('roleFor: a hand-made admin who becomes Regent stays a hand-made admin',
+      C.roleFor({ role: 'admin', status: 'active' }, { role: 'admin', status: 'active', positions: { regent: true } }), { role: 'admin', adminVia: null });
+    eq('roleFor: a Regent who goes alumnus, graduated, inactive, pending or pnm is not admin',
+      ['alumnus', 'graduated', 'inactive', 'pending', 'pnm'].map(function (st) { return C.roleFor({ role: 'admin', adminVia: 'position' }, { status: st, positions: { regent: true } }).role === 'admin'; }),
+      [false, false, false, false, false]);
+    eq('roleFor: co-op and abroad officers keep admin', ['coop', 'abroad'].map(function (st) { return C.roleFor({}, { status: st, positions: { vice_regent: true } }).role; }), ['admin', 'admin']);
+    eq('adminByPosition: a false or missing position does not count',
+      [C.adminByPosition({ status: 'active', positions: { regent: false } }), C.adminByPosition({ status: 'active' }), C.adminByPosition(null)], [false, false, false]);
     eq('perms: a stored false beats a default true', C.permsFor({ treasurer: true }, { positions: { treasurer: { perms: { finance: true, settings: false } } } }), { finance: true, tree: true });
     var up = C.upgradeUser({ role: 'regent', name: 'X' }, S);
     eq('upgradeUser: regent → active + regent position + settings perm', [up.status, up.positions.regent, up.perms.settings, up.role], ['active', true, true, 'regent']);

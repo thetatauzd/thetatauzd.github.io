@@ -228,8 +228,9 @@ After the switch:
   Then open Family Tree and press **Restore from a backup file**, and pick the private copy of the poster file from
   the officers-only Drive folder. Standing and notes go to the officers-only part. Never put that file, or any file
   with brothers' personal data, in the repository: it is public.
-- **Admins can read every excuse reason and photo** (deaths, family emergencies). Keep exactly two admins: the
-  Technology Chair and the Standards Chair.
+- **Admins can read every excuse reason and photo** (deaths, family emergencies). The Regent, the Vice-Regent and
+  the Standards Chair are admins through their positions (assign the position on User Management; removing it
+  removes admin). The only other admin should be the Technology Chair, set by hand in the Firebase console.
 - **The switch to This site** (planned for Spring 2027): follow "Switching the record to the site" in
   `semester-checklist.md`.
 - Follow `semester-checklist.md` each semester, and its admin-succession section before you graduate.

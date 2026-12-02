@@ -33,7 +33,7 @@
   function accessCell(u) {
     var perms = Object.keys(u.perms || {}).filter(function(k) { return u.perms[k]; });
     var out = '';
-    if (u.role === 'admin') out += '<span class="perm admin">admin</span>';
+    if (u.role === 'admin') out += '<span class="perm admin"' + (u.adminVia === 'position' ? ' title="Admin because of their position: removing the position removes it">admin (position)' : '>admin') + '</span>';
     perms.filter(function(p) { return p !== 'admin'; }).forEach(function(p) { out += '<span class="perm">' + esc(p) + '</span>'; });
     if (!out) out = '<span class="perm">member</span>';
     return out;

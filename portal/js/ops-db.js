@@ -372,8 +372,12 @@
       if (!next.positions) next.positions = {};
       if (!next.status) next.status = cur.role === 'pending' ? 'pending' : 'active';
       next.perms = C.permsFor(next.positions, settings);
-      if (cur.role === 'admin' || next.role === 'admin') { next.role = 'admin'; next.perms.admin = true; }
-      else next.role = C.legacyRole(next);
+      // Admin: hand-made admins stay admin; the Regent, Vice-Regent and Standards Chair are admin
+      // while they hold the position (OpsCore.roleFor).
+      var r = C.roleFor(cur, next);
+      next.role = r.role;
+      if (r.role === 'admin') next.perms.admin = true;
+      if (r.adminVia) next.adminVia = r.adminVia; else delete next.adminVia;
       next.updatedBy = profile.uid;
       next.updatedAt = new Date().toISOString();
       var updates = {};
