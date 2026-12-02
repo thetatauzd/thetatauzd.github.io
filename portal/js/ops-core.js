@@ -199,14 +199,18 @@
 
   /**
    * The role to store when an admin saves a user: { role, adminVia }.
-   *  - A hand-made admin (role 'admin' without adminVia 'position', set in the Firebase console)
-   *    stays admin whatever their positions; removing one is a console step (semester-checklist).
+   *  - grant true: an admin made them admin by hand on User Management (a current member only).
+   *  - A hand-made admin (role 'admin' without adminVia 'position') stays admin whatever their
+   *    positions, until grant false (an admin removed it on User Management).
    *  - Anyone else is admin, with adminVia 'position', exactly while adminByPosition is true, so
    *    the next Regent gets it when the position is assigned and the last one loses it when it goes.
+   *    grant false cannot take that away: removing the position does.
    *  - Otherwise the legacy role from status and positions, and adminVia null.
    */
-  function roleFor(cur, next) {
-    if (cur && cur.role === 'admin' && cur.adminVia !== 'position') return { role: 'admin', adminVia: null };
+  function roleFor(cur, next, grant) {
+    var st = (next && next.status) || (cur && cur.status) || 'active';
+    if (grant === true && !NO_ADMIN_STATUSES[st]) return { role: 'admin', adminVia: null };
+    if (grant !== false && cur && cur.role === 'admin' && cur.adminVia !== 'position') return { role: 'admin', adminVia: null };
     if (adminByPosition(next)) return { role: 'admin', adminVia: 'position' };
     var plain = {};
     Object.keys(next || {}).forEach(function (k) { plain[k] = next[k]; });

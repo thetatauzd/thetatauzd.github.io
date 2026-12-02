@@ -208,6 +208,15 @@
       ['alumnus', 'graduated', 'inactive', 'pending', 'pnm'].map(function (st) { return C.roleFor({ role: 'admin', adminVia: 'position' }, { status: st, positions: { regent: true } }).role === 'admin'; }),
       [false, false, false, false, false]);
     eq('roleFor: co-op and abroad officers keep admin', ['coop', 'abroad'].map(function (st) { return C.roleFor({}, { status: st, positions: { vice_regent: true } }).role; }), ['admin', 'admin']);
+    eq('roleFor: an admin can make a current member admin by hand', C.roleFor({ role: 'brother', status: 'active' }, { status: 'active', positions: {} }, true), { role: 'admin', adminVia: null });
+    eq('roleFor: ... but not a pending account, a PNM or an alumnus',
+      ['pending', 'pnm', 'alumnus'].map(function (st) { return C.roleFor({ status: st }, { status: st }, true).role === 'admin'; }), [false, false, false]);
+    eq('roleFor: removing a hand-made admin gives them the role their positions give',
+      [C.roleFor({ role: 'admin', status: 'active' }, { role: 'admin', status: 'active', positions: {} }, false),
+       C.roleFor({ role: 'admin', status: 'active' }, { role: 'admin', status: 'active', positions: { recruitment_chair: true } }, false).role],
+      [{ role: 'brother', adminVia: null }, 'rush_chair']);
+    eq('roleFor: removing admin from a Regent leaves them admin through the position',
+      C.roleFor({ role: 'admin', status: 'active' }, { role: 'admin', status: 'active', positions: { regent: true } }, false), { role: 'admin', adminVia: 'position' });
     eq('adminByPosition: a false or missing position does not count',
       [C.adminByPosition({ status: 'active', positions: { regent: false } }), C.adminByPosition({ status: 'active' }), C.adminByPosition(null)], [false, false, false]);
     eq('perms: a stored false beats a default true', C.permsFor({ treasurer: true }, { positions: { treasurer: { perms: { finance: true, settings: false } } } }), { finance: true, tree: true });

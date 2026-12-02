@@ -369,12 +369,16 @@
       var next = Object.assign({}, cur, patch || {});
       var effective = next.statusEffective || C.ymd(new Date());
       delete next.statusEffective;
+      // patch.setAdmin true / false: an admin made them admin, or removed the admin they were given
+      // by hand (OpsCore.roleFor). It is an instruction, not a stored field.
+      var grant = typeof next.setAdmin === 'boolean' ? next.setAdmin : undefined;
+      delete next.setAdmin;
       if (!next.positions) next.positions = {};
       if (!next.status) next.status = cur.role === 'pending' ? 'pending' : 'active';
       next.perms = C.permsFor(next.positions, settings);
       // Admin: hand-made admins stay admin; the Regent, Vice-Regent and Standards Chair are admin
       // while they hold the position (OpsCore.roleFor).
-      var r = C.roleFor(cur, next);
+      var r = C.roleFor(cur, next, grant);
       next.role = r.role;
       if (r.role === 'admin') next.perms.admin = true;
       if (r.adminVia) next.adminVia = r.adminVia; else delete next.adminVia;

@@ -65,8 +65,8 @@ the next refresh then replaces whatever officers typed on the site.
 
 ## Admin succession (do this BEFORE the Technology Chair graduates)
 1. The incoming Technology Chair signs in to the portal once (creates their account) and is approved.
-2. Firebase console → Realtime Database → Data → `users` → their uid → `role` → `"admin"`. The Technology Chair is
-   the only admin set by hand. The Regent, the Vice-Regent and the Standards Chair are admins through their
+2. User Management → their **Edit** → **Make admin** (any admin can do this). The Technology Chair is the only admin
+   made by hand. The Regent, the Vice-Regent and the Standards Chair are admins through their
    positions: after each election, assign the new officers' positions on User Management and remove the old ones,
    and admin moves with them. Admin can read every excuse reason and photo, so never make anyone else (the Treasurer,
    a friend) admin "just in case".
@@ -78,7 +78,7 @@ the next refresh then replaces whatever officers typed on the site.
 5. Google Drive: transfer ownership of the old Tracker archive, the Budget sheet, the Forms and the Apps Script
    projects (Gateway, RosterGateway) to a chapter-owned account. Apps Script web apps run as their owner and stop if
    that account is deleted.
-6. The NEW admin (not the outgoing one) sets the outgoing admin's status to Alumni and removes the Technology Chair
-   position on User Management. Then in the console, `users` → outgoing uid: set `role` to `"brother"` and delete
-   `perms/admin` (the site keeps admin sticky on purpose). Check: the outgoing account opening `/portal/admin` is sent
-   to the portal home.
+6. The NEW admin (not the outgoing one) sets the outgoing admin's status to Alumni, removes the Technology Chair
+   position, and presses **Remove admin** in their Edit panel on User Management (admin given by hand stays until
+   someone removes it; nobody can remove their own). Check: the outgoing account opening `/portal/admin` is sent to
+   the portal home.

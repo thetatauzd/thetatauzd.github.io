@@ -196,6 +196,7 @@
       });
     });
     html += '<div style="margin-top:0.5rem; display:flex; gap:0.5rem;"><button type="button" class="btn btn-primary btn-small" id="pos-save" style="margin:0;">Save</button><button type="button" class="btn secondary btn-small" id="pos-cancel" style="margin:0;">Cancel</button></div>';
+    html += '<h5>Admin</h5>' + adminControls(uid, u);
     panel.innerHTML = html;
     var rect = anchor.getBoundingClientRect();
     panel.style.top = (window.scrollY + rect.bottom + 4) + 'px';
@@ -203,11 +204,45 @@
     document.body.appendChild(panel);
     openPanel = panel;
     panel.querySelector('#pos-cancel').addEventListener('click', closePanel);
+    var grantBtn = panel.querySelector('#admin-grant'), removeBtn = panel.querySelector('#admin-remove');
+    if (grantBtn) grantBtn.addEventListener('click', function() { setAdmin(uid, true); });
+    if (removeBtn) removeBtn.addEventListener('click', function() { setAdmin(uid, false); });
     panel.querySelector('#pos-save').addEventListener('click', function() {
       var positions = {};
       panel.querySelectorAll('input[type=checkbox]').forEach(function(cb) { if (cb.checked) positions[cb.value] = true; });
       PortalOps.saveUser(uid, { positions: positions }, me).then(closePanel).catch(function(err) { alert(err.message || 'Failed to save positions.'); });
     });
+  }
+
+  // ── Admins ──
+  // Any admin can make a current member admin, or take away admin that was given by hand. The Regent,
+  // Vice-Regent and Standards Chair are admins through their positions (OpsCore.roleFor): that admin
+  // follows the position. Nobody can remove their own admin here, so the last admin cannot lock everyone out.
+
+  function adminControls(uid, u) {
+    var name = esc(u.name || 'this person');
+    if (u.role === 'admin' && u.adminVia === 'position') {
+      return '<p class="admin-note">' + name + ' is an admin through their position. Remove the Regent, Vice-Regent or Standards Chair position to remove it.</p>';
+    }
+    if (u.role === 'admin') {
+      if (me && uid === me.uid) return '<p class="admin-note">You are an admin. Another admin can remove it.</p>';
+      return '<p class="admin-note">' + name + ' was made an admin by hand.</p>' +
+        '<button type="button" class="btn secondary btn-small" id="admin-remove" style="margin:0;">Remove admin</button>';
+    }
+    if (!C.adminByPosition({ status: u.status, positions: { regent: true } })) {
+      return '<p class="admin-note">Only a current member can be made an admin (this account is ' + esc(u.status || 'pending') + ').</p>';
+    }
+    return '<p class="admin-note">Admins see and change everything in the portal, including every excuse reason and photo, and can make other admins.</p>' +
+      '<button type="button" class="btn secondary btn-small" id="admin-grant" style="margin:0;">Make admin</button>';
+  }
+
+  function setAdmin(uid, on) {
+    var u = users[uid] || {}, name = u.name || 'this person';
+    var question = on
+      ? 'Make ' + name + ' an admin?\n\nThey will see and change everything in the portal, including every excuse reason and photo, and can make other admins.'
+      : 'Remove admin from ' + name + '?\n\nThey keep whatever their positions give them.';
+    if (!confirm(question)) return;
+    PortalOps.saveUser(uid, { setAdmin: on }, me).then(closePanel).catch(function(err) { alert(err.message || 'Could not change admin.'); });
   }
 
   // ── Init ──
