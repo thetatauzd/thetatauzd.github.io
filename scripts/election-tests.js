@@ -91,7 +91,7 @@ var dbSrc = fs.readFileSync(path.join(root, 'portal/js/db.js'), 'utf8');
 var dbElection = dbSrc.slice(dbSrc.indexOf('// ── Elections ──'), dbSrc.indexOf('global.PortalDb'));
 ok(!/=>|`|^\s*(let|const|class)\s/m.test(dbElection), 'the db.js election helpers are plain ES5');
 ok(std.indexOf("if (p.election) {\n        renderElectionResults") !== -1, 'election results never show the "Who voted what" table');
-ok(/pollSnap\.ballots = uids\.length;\s*uids = \[\];/.test(std), 'history keeps no per-person ballots for election polls');
+ok(std.indexOf('pollSnap.voters') === -1 && std.indexOf('secret: true') !== -1 && /ballots: useSaved/.test(std), 'history keeps no per-person ballots (election polls or any other), only the count');
 ok(std.indexOf("drop[base + '/votes'] = null;") !== -1 && std.indexOf("drop[base + '/aggregation'] = ep.aggregation || null;") !== -1,
   'election ballots are deleted when the session ends, and the poll keeps its totals');
 var rer = std.slice(std.indexOf('function renderElectionResults'), std.indexOf('function addRunoff'));

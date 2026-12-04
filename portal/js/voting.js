@@ -380,7 +380,8 @@
 
   // Ratings live only in memory until submit. On a phone, a backgrounded tab
   // can be killed mid-quiz — with 170+ candidates that is a lot to lose — so
-  // progress is mirrored to sessionStorage per poll and restored on reload.
+  // progress is mirrored to localStorage per poll and restored on reload
+  // (PortalAuth.signOut removes it, so the next person on a shared phone never sees it).
   function quizStorageKey() {
     return (sessionId && currentPoll) ? 'quiz_' + sessionId + '_' + currentPoll.pollId : null;
   }

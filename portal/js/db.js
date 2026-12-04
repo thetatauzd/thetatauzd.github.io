@@ -19,7 +19,7 @@
  *     - all others vote is a string ('yes'/'no'/'abstain')
  *   sessions/{sessionId}/polls/{pollId}/hasVoted/{uid} = true
  *   sessions/{sessionId}/polls/{pollId}/aggregation
- *     - rush_prelim: { candidateScores: { safeKey: { name, total, count } }, totalVoters }
+ *     - rush_prelim: { candidateScores: { safeKey: { name, total, count, dist: { s2, s1, s0, 's-1', 's-2' } } }, totalVoters }
  *       (keys are ballotKey(name) so they are legal Firebase keys; use
  *       decodeAggregation() before displaying)
  *     - yes/no types: { yes, no, abstain, totalVoters }
@@ -27,7 +27,11 @@
  *     { options: [names..., 'Abstain'], election: true, position, electionRound }. optionCounts are
  *     keyed by ballotKey(name); read them with electionTally(). Ballots are deleted at session end.
  *   sessions/{sessionId}/connectedBrothers/{uid} = timestamp (presence)
- *   sessionHistory/{sessionId} = snapshot saved when session ends
+ *   sessionHistory/{sessionId} = snapshot saved when session ends: { sessionTitle?, label?, polls: {
+ *     pollId: { name, type, aggregation, result, ballots, secret: true, ... } } }
+ *   Secret ballot (every vote): ballots are deleted when the session ends, and history keeps the
+ *     totals and the ballot count, never who voted what. Read saved results with savedTotals(),
+ *     ballotCount() and candidateTotals().
  *   timers/active = { startedAt, duration, status, ... }
  */
 (function(global) {
@@ -364,8 +368,19 @@
     var decoded = decodeAggregation(agg, candidates);
     var co = (decoded && decoded.candidateOptions) || {};
     var opts = (options || []).slice();
+    var optByKey = {};
+    opts.forEach(function(o) { optByKey[ballotKey(o)] = o; });
+    // Counts are keyed by ballotKey(option) (older totals by the option itself): read them by option.
+    function countsByOption(raw) {
+      var out = {};
+      Object.keys(raw || {}).forEach(function(k) {
+        var o = Object.prototype.hasOwnProperty.call(optByKey, k) ? optByKey[k] : k;
+        out[o] = (out[o] || 0) + (Number(raw[k]) || 0);
+      });
+      return out;
+    }
     Object.keys(co).forEach(function(name) {
-      Object.keys(co[name].counts || {}).forEach(function(o) {
+      Object.keys(countsByOption(co[name].counts)).forEach(function(o) {
         if (opts.indexOf(o) === -1) opts.push(o);
       });
     });
@@ -377,7 +392,7 @@
     Object.keys(co).forEach(function(n) { if (order.indexOf(n) === -1) order.push(n); });
 
     var rows = order.map(function(name, i) {
-      var counts = (co[name] && co[name].counts) || {};
+      var counts = countsByOption(co[name] && co[name].counts);
       var voters = 0;
       opts.forEach(function(o) { voters += counts[o] || 0; });
       var yesPct = null;
@@ -425,18 +440,28 @@
       // must be keyed by the storage-safe key (a name like "Sam Rivera Jr."
       // contains a "." and is an illegal key). The real name rides along in
       // each entry; decodeAggregation() restores name-keyed data for display.
+      // dist counts how many ballots gave each score (scoreKey: 's2' ... 's-2'), so a
+      // secret-ballot history can still show the spread after the ballots are deleted.
       var candidateScores = {};
       (candidates || []).forEach(function(c) {
-        candidateScores[ballotKey(c)] = { name: c, total: 0, count: 0 };
+        candidateScores[ballotKey(c)] = { name: c, total: 0, count: 0, dist: {} };
       });
       uids.forEach(function(uid) {
         var ballot = votes[uid].vote;
         if (typeof ballot === 'object' && ballot !== null) {
           Object.keys(ballot).forEach(function(rawKey) {
             var key = ballotKey(rawKey);
-            if (!candidateScores[key]) candidateScores[key] = { name: rawKey, total: 0, count: 0 };
-            candidateScores[key].total += Number(ballot[rawKey]) || 0;
+            if (!candidateScores[key]) candidateScores[key] = { name: rawKey, total: 0, count: 0, dist: {} };
+            var score = Number(ballot[rawKey]) || 0;
+            if (!isFinite(score)) score = 0;
+            candidateScores[key].total += score;
             candidateScores[key].count++;
+            // Only a real scorecard step gets a spread key: 's1.5' would be an illegal Firebase key
+            // and would stop the poll from closing (ballots are not validated by the rules).
+            if (SCORE_STEPS.indexOf(score) !== -1) {
+              var sk = scoreKey(score);
+              candidateScores[key].dist[sk] = (candidateScores[key].dist[sk] || 0) + 1;
+            }
           });
         }
       });
@@ -467,7 +492,8 @@
           Object.keys(v).forEach(function(rawKey) {
             var key = ballotKey(rawKey);
             if (!candidateOptions[key]) candidateOptions[key] = { name: rawKey, counts: {} };
-            var choice = String(v[rawKey]);
+            // Keyed by ballotKey too: a custom option like "N/A" is not a legal Firebase key.
+            var choice = ballotKey(String(v[rawKey]));
             candidateOptions[key].counts[choice] = (candidateOptions[key].counts[choice] || 0) + 1;
           });
         }
@@ -583,7 +609,113 @@
     return names.filter(function (r, i) { return i < 2 || r.votes === cut; }).map(function (r) { return r.name; });
   }
 
+  // ── Secret ballot ──
+  // Every vote is a secret ballot: the portal keeps totals, never who voted what. Each ballot is
+  // deleted when the session ends; history keeps the poll's totals (aggregation) and its ballot
+  // count. These read a saved poll's results from its totals alone.
+
+  var SCORE_STEPS = [2, 1, 0, -1, -2];
+
+  /** Key for one scorecard score in a ranked aggregation's dist ('s2' ... 's-2'). */
+  function scoreKey(n) {
+    return 's' + (Number(n) || 0);
+  }
+
+  function hasOwn(o, k) {
+    return Object.prototype.hasOwnProperty.call(o, k);
+  }
+
+  /**
+   * A saved poll's totals. History saved before the secret ballot still has per-voter records
+   * (p.voters); they are only counted here, never shown.
+   */
+  function savedTotals(p) {
+    var voters = (p && p.voters) || {};
+    if (Object.keys(voters).length) return computeAggregation(p.type, voters, p.candidates);
+    return (p && p.aggregation) || {};
+  }
+
+  /** How many ballots a poll got (live votes, a saved count, or from its totals). */
+  function ballotCount(p, agg) {
+    if (p && typeof p.ballots === 'number') return p.ballots;
+    var n = Object.keys((p && (p.voters || p.votes)) || {}).length;
+    if (n) return n;
+    agg = agg || {};
+    if (typeof agg.totalVoters === 'number') return agg.totalVoters;
+    var oc = agg.optionCounts;
+    if (oc) return Object.keys(oc).reduce(function (t, k) { return t + (Number(oc[k]) || 0); }, 0);
+    return (Number(agg.yes) || 0) + (Number(agg.no) || 0) + (Number(agg.abstain) || 0);
+  }
+
+  /**
+   * Each option's share of the ballots, in the poll's option order, then any other choice:
+   * { total, rows: [{ option, votes, pct }] }. Counts may be keyed by ballotKey(option).
+   */
+  function optionShares(counts, options) {
+    counts = counts || {};
+    var byKey = {}, merged = {}, order = [];
+    (options || []).forEach(function (o) {
+      byKey[ballotKey(o)] = o;
+      if (!hasOwn(merged, o)) { merged[o] = 0; order.push(o); }
+    });
+    Object.keys(counts).forEach(function (k) {
+      var name = hasOwn(byKey, k) ? byKey[k] : k;
+      if (!hasOwn(merged, name)) { merged[name] = 0; order.push(name); }
+      merged[name] += Number(counts[k]) || 0;
+    });
+    var total = order.reduce(function (t, o) { return t + merged[o]; }, 0);
+    return {
+      total: total,
+      rows: order.map(function (o) {
+        return { option: o, votes: merged[o], pct: total ? Math.round(100 * merged[o] / total) : 0 };
+      })
+    };
+  }
+
+  /**
+   * One candidate's result in a saved poll, from its totals only:
+   *   scorecard (ranked / rush_prelim): { kind: 'score', total, count, avg, dist: { '2': n, ..., '-2': n } | null }
+   *   any other poll:                   { kind: 'options', counts: { option: n }, options: [...] }
+   * Works for a poll about one candidate and for a self-paced quiz with every candidate in one poll.
+   */
+  function candidateTotals(p, agg, name) {
+    p = p || {};
+    agg = agg || {};
+    if (p.type === POLL_TYPES.RANKED || p.type === POLL_TYPES.RUSH_PRELIM) {
+      var cs = (decodeAggregation(agg, p.candidates).candidateScores || {})[name] || {};
+      var count = Number(cs.count) || 0, total = Number(cs.total) || 0, dist = null;
+      if (cs.dist) {
+        dist = {};
+        SCORE_STEPS.forEach(function (s) { dist[String(s)] = Number(cs.dist[scoreKey(s)]) || 0; });
+      }
+      return { kind: 'score', total: total, count: count, avg: count ? total / count : 0, dist: dist };
+    }
+    // A poll with a candidate list carries candidateOptions even when its ballots were plain
+    // options (counted in optionCounts), so take whichever one actually holds this candidate's votes.
+    var co = agg.candidateOptions ? (decodeAggregation(agg, p.candidates).candidateOptions || {})[name] : null;
+    var coCounts = (co && co.counts) || {}, oc = agg.optionCounts || {};
+    var counts;
+    if (Object.keys(coCounts).length) {
+      counts = coCounts;
+    } else if (Object.keys(oc).length || agg.candidateOptions || agg.optionCounts) {
+      counts = oc;
+    } else {
+      counts = {};
+      ['yes', 'no', 'abstain'].forEach(function (k) { if (Number(agg[k])) counts[k] = Number(agg[k]); });
+    }
+    var sh = optionShares(counts, p.options);
+    var named = {};
+    sh.rows.forEach(function (r) { named[r.option] = r.votes; });
+    return { kind: 'options', counts: named, options: sh.rows.map(function (r) { return r.option; }) };
+  }
+
   global.PortalDb = {
+    SCORE_STEPS: SCORE_STEPS,
+    scoreKey: scoreKey,
+    savedTotals: savedTotals,
+    ballotCount: ballotCount,
+    optionShares: optionShares,
+    candidateTotals: candidateTotals,
     ABSTAIN: ABSTAIN,
     parseSlate: parseSlate,
     electionTally: electionTally,

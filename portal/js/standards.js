@@ -15,7 +15,6 @@
   var pollOrder = [];
   var pollsMeta = {};
   var currentIndex = 0;
-  var voterDebounce = null;
   var runoffFor = null;     // election poll whose names fill the runoff box (filled once per poll)
   var nameCache = {};
   var connectedCount = 0;      // everyone who joined (participants)
@@ -784,8 +783,16 @@
         db.ref('sessions/' + sid + '/polls/' + pid).once('value').then(function(pSnap) {
           var p = pSnap.val();
           if (p) {
+            // Secret ballot (every vote): history keeps the totals and the ballot count, never
+            // who voted what. A closed poll keeps the totals saved when it closed (what Standards
+            // saw), so a ballot that lands after the close never changes the record; any other
+            // poll is counted from its ballots.
             var votes = p.votes || {};
-            var agg = p.aggregation || PortalDb.computeAggregation(p.type, votes, p.candidates);
+            var uids = Object.keys(votes);
+            var useSaved = p.status === 'closed' && !!p.aggregation;
+            var agg = useSaved ? p.aggregation
+              : (uids.length ? PortalDb.computeAggregation(p.type, votes, p.candidates)
+                : (p.aggregation || PortalDb.computeAggregation(p.type, {}, p.candidates)));
             var pollSnap = {
               name: p.name || null, type: p.type || null,
               threshold: p.threshold != null ? p.threshold : null,
@@ -794,34 +801,15 @@
               options: p.options || null,
               rosterIndex: (typeof p.rosterIndex === 'number') ? p.rosterIndex : null,
               round: p.round || 1,
-              aggregation: agg, result: computeResult(p, agg), voters: {}
+              aggregation: agg, result: computeResult(p, agg),
+              ballots: useSaved ? PortalDb.ballotCount({}, agg) : (uids.length || PortalDb.ballotCount({}, agg)),
+              secret: true
             };
-
-            var uids = Object.keys(votes);
             if (p.election) {
-              // Secret ballot: history keeps the totals and the count, never who voted for whom.
               pollSnap.election = true;
               pollSnap.position = p.position || p.name || null;
-              pollSnap.ballots = uids.length;
-              uids = [];
             }
-            if (uids.length === 0) {
-              snapshot.polls[pid] = pollSnap;
-            } else {
-              var namesDone = 0;
-              uids.forEach(function(uid) {
-                getName(uid, function(n) {
-                  // Store the ballot exactly as cast (storage-safe keys); the
-                  // history page decodes it to real names when displaying.
-                  pollSnap.voters[uid] = { name: n, vote: votes[uid].vote };
-                  if (++namesDone === uids.length) {
-                    snapshot.polls[pid] = pollSnap;
-                    if (--remaining === 0) cb(snapshot);
-                  }
-                });
-              });
-              return;
-            }
+            snapshot.polls[pid] = pollSnap;
           }
           if (--remaining === 0) cb(snapshot);
         }).catch(function() {
@@ -849,15 +837,15 @@
 
     if (type === 'regular') {
       if (agg.candidateOptions) return 'See results table';
-      var oc = agg.optionCounts || {};
-      var parts = Object.keys(oc).map(function(k) { return k + ': ' + oc[k]; });
-      return parts.join(' | ') || 'No votes';
+      var sh = PortalDb.optionShares(agg.optionCounts, poll.options);
+      if (!sh.total) return 'No votes';
+      return sh.rows.map(function(r) { return r.option + ' ' + r.pct + '%'; }).join(' | ') + ' (' + sh.total + ' ballots)';
     }
 
     if (type === 'rush_bid' || type === 'motion' || type === 'pnm_vote') {
       var total = (agg.yes || 0) + (agg.no || 0);
       var pct = total ? Math.round(100 * agg.yes / total) : 0;
-      return pct + '% yes (' + (agg.yes || 0) + '/' + (agg.no || 0) + '/' + (agg.abstain || 0) + ')';
+      return pct + '% yes (' + PortalDb.ballotCount({}, agg) + ' ballots)';
     }
 
     if (type === 'pnm_depledge') {
@@ -876,10 +864,11 @@
     if (!confirm('End this session? Brothers will be disconnected and voting will stop.')) return;
     var checkSid = sessionId;
     // Ended already (another tab, another officer): its history is saved, and ending it again
-    // would save a second copy without the ballots (election ballots are deleted at the end).
+    // would save a second copy without the ballots (every ballot is deleted at the end).
     db.ref('sessions/' + checkSid + '/meta/status').once('value').then(function(snap) {
       if (snap.val() !== 'ended') { endSessionNow(); return; }
-      alert('This session was already ended, maybe in another tab. Its history is saved; nothing was changed.');
+      alert('This session was already ended, maybe in another tab. Its history is saved; nothing else was changed.');
+      dropLeftoverBallots(checkSid);
       detachActivePollListeners();
       detachSessionListeners();
       sessionId = null;
@@ -893,6 +882,21 @@
       hideSessionPanels();
     }).catch(function(err) {
       alert('Could not check the session: ' + err.message);
+    });
+  }
+
+  // Secret ballot: if deleting the ballots failed when the session ended, ending it again finishes
+  // the job. Only once its history is saved (so the totals are kept), and only the ballots.
+  function dropLeftoverBallots(sid) {
+    db.ref('sessionHistory/' + sid + '/endedAt').once('value').then(function(h) {
+      if (!h.exists()) return null;
+      return db.ref('sessions/' + sid + '/pollOrder').once('value').then(function(o) {
+        var drop = {};
+        (o.val() || []).forEach(function(pid) { drop['sessions/' + sid + '/polls/' + pid + '/votes'] = null; });
+        return Object.keys(drop).length ? db.ref().update(drop) : null;
+      });
+    }).catch(function(err) {
+      console.error('Could not delete the leftover ballots', err);
     });
   }
 
@@ -938,18 +942,19 @@
       buildSessionSnapshot(savingSid, savingCode, function(snapshot) {
         var clean = JSON.parse(JSON.stringify(snapshot));
         db.ref('sessionHistory/' + savingSid).set(clean).then(function() {
-          // Secret ballot: once the totals are in history, each election ballot is deleted.
+          // Secret ballot: once the totals are in history, every ballot is deleted.
           var drop = {};
           Object.keys(clean.polls || {}).forEach(function(pid) {
             var ep = clean.polls[pid];
-            if (!ep || !ep.election) return;
+            if (!ep) return;
             var base = 'sessions/' + savingSid + '/polls/' + pid;
             drop[base + '/votes'] = null;
             drop[base + '/aggregation'] = ep.aggregation || null;   // the totals stay with the poll
             drop[base + '/status'] = 'closed';
           });
           return Object.keys(drop).length ? db.ref().update(drop).catch(function(err) {
-            console.error('Could not delete the election ballots', err);
+            alert('History is saved, but the ballots could not be deleted (' + err.message + '). ' +
+              'Rejoin this session with its code and press End session again to delete them.');
           }) : null;
         }).then(function() {
           var ov = $('ending-overlay');
@@ -1449,8 +1454,8 @@
       show(openBtn, false); show(closeBtn, false); show(nextBtn, false);
       $('ap-threshold-row').classList.add('hidden');
       $('results-summary').innerHTML = '';
-      var tb = $('results-voters').querySelector('tbody');
-      if (tb) tb.innerHTML = '';
+      $('results-leaderboard').innerHTML = '';
+      $('results-leaderboard').classList.add('hidden');
       detachActivePollListeners();
       return;
     }
@@ -1687,71 +1692,59 @@
       var agg = p.aggregation || PortalDb.computeAggregation(p.type, votes, p.candidates);
       var summary = $('results-summary');
       var leaderboard = $('results-leaderboard');
-      var voterTable = $('voters-details');
       leaderboard.classList.add('hidden');
       leaderboard.innerHTML = '';
 
-      // Elections are a secret ballot: totals only, never the "Who voted what" table.
+      // Every vote is a secret ballot: totals only, never who voted what.
       if (p.election) {
         renderElectionResults(pollId, p, agg, summary, leaderboard);
-        voterTable.classList.add('hidden');
         return;
       }
       $('election-runoff').classList.add('hidden');
 
-      if (p.type === 'ranked' || p.type === 'rush_prelim') {
-        renderRankedResults(p, agg, summary, leaderboard);
-        voterTable.classList.add('hidden');
+      if (p.status !== 'closed') {
+        // Only the count while ballots come in. Next to the live "waiting on" list, moving
+        // totals would show how each brother voted (one name drops off, one count goes up).
+        var cast = Object.keys(votes).length;
+        summary.innerHTML = cast + ' ballot' + (cast === 1 ? '' : 's') + ' cast. ' +
+          '<span style="font-weight:400;color:#666;">The results show when you close the poll.</span>';
         return;
       }
-      voterTable.classList.remove('hidden');
 
+      if (p.type === 'ranked' || p.type === 'rush_prelim') {
+        renderRankedResults(p, agg, summary, leaderboard);
+        return;
+      }
+
+      var ballots = PortalDb.ballotCount({}, agg);   // from the totals saved at close
+      var ballotsText = ballots + ' ballot' + (ballots === 1 ? '' : 's');
       if (p.type === 'regular' && agg.candidateOptions) {
         var optRows = PortalDb.candidateOptionRows(agg, p.candidates, p.options);
-        summary.innerHTML = optRows.rows.length + ' candidates &middot; ' + (agg.totalVoters || 0) + ' voters';
+        summary.innerHTML = optRows.rows.length + ' candidates &middot; ' + ballotsText;
         leaderboard.innerHTML = PortalDb.candidateOptionTableHtml(agg, p.candidates, p.options, 'leaderboard-table');
         leaderboard.classList.remove('hidden');
       } else if (p.type === 'regular') {
-        var oc = agg.optionCounts || {};
-        var totalVoters = agg.totalVoters || 0;
-        var parts = Object.keys(oc).map(function(k) {
-          return '<span style="margin-right:1rem;">' + k + ': <strong>' + oc[k] + '</strong></span>';
+        var sh = PortalDb.optionShares(agg.optionCounts, p.options);
+        var parts = sh.rows.map(function(r) {
+          return '<span style="margin-right:1rem;">' + esc(r.option) + ': <strong>' + r.pct + '%</strong></span>';
         });
-        summary.innerHTML = parts.join('') + '<span style="color:#888; margin-left:0.5rem;">(' + totalVoters + ' voters)</span>';
+        summary.innerHTML = parts.join('') + '<span style="color:#888; margin-left:0.5rem;">(' + ballotsText + ')</span>';
       } else if (p.type === 'rush_bid' || p.type === 'motion' || p.type === 'pnm_vote') {
         var total = (agg.yes || 0) + (agg.no || 0);
         var pct = total ? Math.round(100 * agg.yes / total) : 0;
         var thresh = p.threshold != null ? p.threshold : 75;
         var pass = pct >= thresh;
         summary.innerHTML = '<span style="color:' + (pass ? '#2e7d32' : '#c62828') + '">' +
-          'Yes: ' + agg.yes + ' &middot; No: ' + agg.no + ' &middot; Abstain: ' + (agg.abstain || 0) +
-          ' &middot; ' + pct + '% yes (need ' + thresh + '%) &middot; <strong>' + (pass ? 'PASS' : 'FAIL') + '</strong></span>';
+          pct + '% yes (need ' + thresh + '%) &middot; ' + ballotsText + ' &middot; <strong>' + (pass ? 'PASS' : 'FAIL') + '</strong></span>';
       } else if (p.type === 'pnm_depledge') {
         var dt = (agg.yes || 0) + (agg.no || 0);
         var dp = dt ? Math.round(100 * agg.yes / dt) : 0;
         var depledge = dp > 50;
         summary.innerHTML = '<span style="color:' + (depledge ? '#c62828' : '#2e7d32') + '">' +
-          'Yes (de-pledge): ' + agg.yes + ' &middot; No (stay): ' + agg.no +
-          ' &middot; ' + dp + '% for de-pledge (over 50% needed) &middot; <strong>' + (depledge ? 'DE-PLEDGE' : 'REMAIN') + '</strong></span>';
+          dp + '% for de-pledge (over 50% needed) &middot; ' + ballotsText + ' &middot; <strong>' + (depledge ? 'DE-PLEDGE' : 'REMAIN') + '</strong></span>';
       } else {
         summary.innerHTML = '';
       }
-
-      var tbody = voterTable.querySelector('tbody');
-      if (!tbody) return;
-      var uids = Object.keys(votes);
-      if (voterDebounce) clearTimeout(voterDebounce);
-      voterDebounce = setTimeout(function() {
-        tbody.innerHTML = '';
-        uids.forEach(function(uid) {
-          var row = tbody.insertRow();
-          var nc = row.insertCell(0);
-          var vc = row.insertCell(1);
-          var v = PortalDb.decodeBallot(votes[uid].vote, (getCurrentPollData() || {}).candidates);
-          vc.textContent = typeof v === 'object' ? JSON.stringify(v) : v;
-          getName(uid, function(n) { nc.textContent = n; });
-        });
-      }, 500);
     });
   }
 
@@ -1784,22 +1777,30 @@
 
     buildSessionSnapshot(sessionId, accessCode, function(snapshot) {
       var wb = XLSX.utils.book_new();
-      var overviewRows = [['Poll', 'Type', 'Yes', 'No', 'Abstain', 'Yes %']];
+      // Secret ballot: totals and percentages only, never who voted what.
+      var overviewRows = [['Poll', 'Type', 'Result', 'Yes %', 'Ballots']];
       var pollSheets = [];
 
       pollOrder.forEach(function(pid, i) {
         var p = snapshot.polls[pid];
         if (!p) return;
         var agg = p.aggregation || {};
-        var voters = p.voters || {};
-        var voterKeys = Object.keys(voters);
+        var ballots = PortalDb.ballotCount(p, agg);
         var isRanked = p.type === 'ranked' || p.type === 'rush_prelim';
+
+        // Same rule as the results panel: no totals for a poll that has not closed yet.
+        var liveStatus = (pollsMeta[pid] || {}).status;
+        if (liveStatus !== 'closed') {
+          overviewRows.push([p.name || '', p.election ? 'Election' : typeLabel(p.type),
+            liveStatus === 'open' ? 'Open: the results show when it closes' : 'Not run yet', '', liveStatus === 'open' ? ballots : '']);
+          return;
+        }
 
         // ── Overview row ──
         var isCandidateQuiz = p.type === 'regular' && !!agg.candidateOptions;
         if (p.election) {
           var et = PortalDb.electionTally(p.options, agg);
-          overviewRows.push([p.name || '', 'Election', et.winner ? 'Elected: ' + et.winner : 'No majority', '', '', et.cast + ' ballots']);
+          overviewRows.push([p.name || '', 'Election', et.winner ? 'Elected: ' + et.winner : 'No majority', '', et.cast]);
           var electionRows = [['Poll: ' + (p.name || '')], ['Type: Election (secret ballot: totals only)'], [],
             ['Name', 'Votes', 'Share']];
           et.rows.forEach(function(r) { electionRows.push([r.name, r.votes, r.pct + '%']); });
@@ -1808,34 +1809,23 @@
           pollSheets.push({ name: (i + 1) + '. ' + (p.name || 'Poll').substring(0, 25), rows: electionRows });
           return;
         } else if (isRanked) {
-          overviewRows.push([p.name || '', typeLabel(p.type), '—', '—', '—', 'Ranked (see tab)']);
+          overviewRows.push([p.name || '', typeLabel(p.type), 'Ranked (see tab)', '', ballots]);
         } else if (isCandidateQuiz) {
-          overviewRows.push([p.name || '', typeLabel(p.type), '—', '—', '—', 'Per candidate (see tab)']);
+          overviewRows.push([p.name || '', typeLabel(p.type), 'Per candidate (see tab)', '', ballots]);
         } else if (p.type === 'regular') {
-          var oc = agg.optionCounts || {};
-          var ocKeys = Object.keys(oc).map(function(k) { return k.toLowerCase(); });
-          var isYN = ocKeys.indexOf('yes') !== -1 && ocKeys.indexOf('no') !== -1;
-          if (isYN) {
-            var yes = 0, no = 0, abstain = 0;
-            Object.keys(oc).forEach(function(k) {
-              var l = k.toLowerCase();
-              if (l === 'yes') yes = oc[k];
-              else if (l === 'no') no = oc[k];
-              else abstain += oc[k];
-            });
-            var total = yes + no;
-            var pct = total ? Math.round(100 * yes / total) : 0;
-            overviewRows.push([p.name || '', typeLabel(p.type), yes, no, abstain, pct + '%']);
-          } else {
-            var breakdown = Object.keys(oc).map(function(k) { return k + ': ' + oc[k]; }).join(', ');
-            overviewRows.push([p.name || '', typeLabel(p.type), breakdown, '', '', '—']);
-          }
+          var sh = PortalDb.optionShares(agg.optionCounts, p.options);
+          var yes = 0, no = 0;
+          sh.rows.forEach(function(r) {
+            var l = String(r.option).toLowerCase();
+            if (l === 'yes') yes = r.votes; else if (l === 'no') no = r.votes;
+          });
+          var ynPct = (yes + no) ? Math.round(100 * yes / (yes + no)) + '%' : '';
+          overviewRows.push([p.name || '', typeLabel(p.type),
+            sh.rows.map(function(r) { return r.option + ' ' + r.pct + '%'; }).join(', '), ynPct, ballots]);
         } else {
-          var yes = agg.yes || 0, no = agg.no || 0, abstain = agg.abstain || 0;
-          var total = yes + no;
-          var pct = total ? Math.round(100 * yes / total) : 0;
-          var abstainCell = p.type === 'pnm_depledge' ? '—' : abstain;
-          overviewRows.push([p.name || '', typeLabel(p.type), yes, no, abstainCell, pct + '%']);
+          var total = (agg.yes || 0) + (agg.no || 0);
+          var pct = total ? Math.round(100 * (agg.yes || 0) / total) : 0;
+          overviewRows.push([p.name || '', typeLabel(p.type), computeResult(p, agg), pct + '%', ballots]);
         }
 
         // ── Individual poll sheet ──
@@ -1851,18 +1841,20 @@
         } else if (isCandidateQuiz) {
           var cq = PortalDb.candidateOptionRows(agg, p.candidates, p.options);
           pollRows = [['Poll: ' + (p.name || '')], ['Type: ' + typeLabel(p.type)], [],
-            ['Rank', 'Candidate'].concat(cq.options).concat(cq.hasYesNo ? ['% Yes'] : [])];
+            ['Rank', 'Candidate'].concat(cq.options.map(function(o) { return o + ' %'; })).concat(cq.hasYesNo ? ['% Yes'] : [])];
           cq.rows.forEach(function(r, idx) {
-            pollRows.push([idx + 1, r.name].concat(cq.options.map(function(o) { return r.counts[o] || 0; }))
-              .concat(cq.hasYesNo ? [r.yesPct + '%'] : []));
+            pollRows.push([idx + 1, r.name].concat(cq.options.map(function(o) {
+              return r.voters ? Math.round(100 * (r.counts[o] || 0) / r.voters) + '%' : '';
+            })).concat(cq.hasYesNo ? [r.yesPct + '%'] : []));
           });
         } else {
-          pollRows = [['Poll: ' + (p.name || '')], ['Type: ' + typeLabel(p.type)], [],
-            ['Brother', 'Vote']];
-          voterKeys.forEach(function(uid) {
-            var v = voters[uid].vote;
-            pollRows.push([voters[uid].name, typeof v === 'object' ? JSON.stringify(v) : v]);
-          });
+          var counts = p.type === 'regular' ? agg.optionCounts
+            : { yes: agg.yes || 0, no: agg.no || 0, abstain: p.type === 'pnm_depledge' ? 0 : (agg.abstain || 0) };
+          var shares = PortalDb.optionShares(counts, p.type === 'regular' ? p.options : ['yes', 'no', 'abstain']);
+          pollRows = [['Poll: ' + (p.name || '')], ['Type: ' + typeLabel(p.type)], [], ['Choice', 'Share']];
+          shares.rows.forEach(function(r) { pollRows.push([r.option, r.pct + '%']); });
+          pollRows.push([]);
+          pollRows.push(['Secret ballot: ' + ballots + ' ballots. Who voted what is never shown or saved.']);
         }
         pollSheets.push({
           name: (i + 1) + '. ' + (p.name || 'Poll').substring(0, 25),

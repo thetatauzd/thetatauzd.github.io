@@ -250,9 +250,26 @@
    * Sign out.
    */
   function signOut() {
+    clearSavedVotes();
     return auth.signOut().then(function() {
       currentUserProfile = null;
     });
+  }
+
+  /**
+   * Secret ballot on a shared phone: the Voting page keeps unsent picks and scorecard progress
+   * on the phone (pending_*, quiz_*) and the joined session (voting_session). Sign-out removes
+   * them so the next person who signs in never sees them.
+   */
+  function clearSavedVotes() {
+    try {
+      var ls = window.localStorage, drop = [];
+      for (var i = 0; i < ls.length; i++) {
+        var k = ls.key(i);
+        if (k && (k.indexOf('pending_') === 0 || k.indexOf('quiz_') === 0 || k === 'voting_session')) drop.push(k);
+      }
+      drop.forEach(function(k) { ls.removeItem(k); });
+    } catch (e) {}
   }
 
   /**
@@ -415,7 +432,7 @@
     if (opsModeScript) return opsModeScript;
     opsModeScript = new Promise(function(resolve) {
       var s = document.createElement('script');
-      s.src = 'js/ops-mode.js?v=39';
+      s.src = 'js/ops-mode.js?v=40';
       s.onload = function() { resolve(global.OpsMode || null); };
       s.onerror = function() { resolve(null); };
       document.head.appendChild(s);

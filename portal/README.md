@@ -209,6 +209,20 @@ sheet or the family tree poster file. Test fixtures use invented names.
 | **Ranked Scorecard** (`ranked`) | +2 / +1 / 0 / -1 / -2 per candidate | Older session type, same mechanics as Rush Prelim. |
 | **Election** (session type `election`; each poll is `regular` with `election: true`) | That position's names, plus Abstain | One poll per position, each with its own names (`options`). A name is elected with more than half of all ballots cast, Abstain included (bylaws Art. III Sec. 2); otherwise **Runoff or revote** adds "<position> (round N)" after it, prefilled with the top two plus ties. Secret ballot: no per-name totals while the poll is open, no "Who voted what" table, history and exports keep totals only, and each ballot is deleted when the session ends. Helpers: `PortalDb.parseSlate`, `electionTally`, `runoffChoices` (tests: `node scripts/election-tests.js`). |
 
+### Secret ballot (every vote)
+
+Every vote is a secret ballot, not only elections. The portal never shows or saves who voted what:
+- While a poll is open, Standards sees only how many ballots are in. The results show when the poll closes
+  (next to the live "waiting on" list, moving totals would show how each brother voted).
+- There is no "Who voted what" table, and the exports hold totals and percentages only.
+- When Standards ends the session, the totals go to history (`aggregation`, `ballots`) and every ballot under
+  `sessions/{id}/polls/{pid}/votes` is deleted. History saved before December 2026 had a `voters` list; those
+  were turned into totals and deleted with `node scripts/secret-ballot-cleanup.js --history --apply` (dry run
+  without `--apply`).
+- Helpers in `portal/js/db.js`: `savedTotals`, `ballotCount`, `optionShares`, `candidateTotals`. A ranked
+  aggregation keeps each candidate's score spread (`dist`, keys `s2` ... `s-2`) so history can still show it.
+  Tests: `node scripts/secret-ballot-tests.js`.
+
 ### Thresholds
 
 Thresholds are **not adjustable during an active vote**. They are fixed at poll creation. In **Session History**, a what-if threshold slider lets you retroactively recalculate pass/fail for any session.
@@ -226,8 +240,8 @@ Thresholds are **not adjustable during an active vote**. They are fixed at poll 
 2. Enter an access code (e.g. `CHAPTER26`) and click **Create session**.
 3. Add polls to the queue (name + type). Hit **Enter** or the Add button.
 4. Click **Open poll** to start voting. Brothers see the poll live.
-5. Click **Close poll**, votes are locked, aggregation is saved, next poll auto-advances (an election poll stays on screen to show who has a majority and offer a runoff; press **Next poll** to move on).
-6. Click **End session**, all brothers are disconnected, session data is saved to history.
+5. Click **Close poll**, votes are locked, aggregation is saved and the results show, next poll auto-advances (an election poll stays on screen to show who has a majority and offer a runoff; press **Next poll** to move on).
+6. Click **End session**, all brothers are disconnected, the totals are saved to history and every ballot is deleted.
 
 If the page is accidentally refreshed, the session auto-reconnects using the same code.
 
@@ -276,16 +290,18 @@ sessions/
           {uid} = true          # Lightweight node for Regent display
         aggregation/
           # yes/no types: { yes, no, abstain }
-          # ranked types: { candidateScores: { name: { total, count } }, totalVoters }
+          # ranked types: { candidateScores: { name: { total, count, dist: { s2, s1, s0, s-1, s-2 } } }, totalVoters }
+          # (votes are deleted when the session ends; the aggregation stays)
     connectedBrothers/
       {uid} = timestamp         # Presence. Removed on disconnect/kick.
 
 sessionHistory/
-  {sessionId}/                  # Full snapshot saved when Standards ends session
+  {sessionId}/                  # Totals saved when Standards ends session (secret ballot)
     accessCode, endedAt, createdAt, createdBy
+    sessionTitle, label         # Editable later on the history page (Edit)
     polls/
-      {pollId}/ name, type, threshold, minimumScore, candidates, aggregation, result
-        voters/ {uid}/ name, vote
+      {pollId}/ name, type, threshold, minimumScore, candidates, options, aggregation, result, ballots, secret
+                # never who voted what
 
 timers/
   active/
@@ -303,13 +319,14 @@ with their rules in [`docs/ops-schema.md`](docs/ops-schema.md).
 Session history is saved automatically when Standards clicks **End session**. It is accessible from the dropdown menu (admin only).
 
 **History page features:**
-- Click any session card to expand it.
-- **Yes/No Vote Summary** card at the top: all yes/no polls in one table, sorted by yes%.
-- Individual poll cards show vote counts and yes percentage (no pass/fail judgment, just the numbers).
-- **What-if min score**: for ranked/prelim polls, adjust the cutoff score and recalculate the leaderboard live.
-- **What-if threshold**: in the summary card, change the threshold for all yes/no polls at once.
+- Sessions are grouped by year: one dropdown per year, newest first, and the newest year starts open.
+- Click any session card to expand it. Candidates show each round's yes % (or score total and spread), other votes
+  show each choice's share of the ballots. Secret ballot: totals and percentages only, never who voted what.
+- **Edit**: rename a past session and give it a label (for example "Bid vote" or "Motion"). Saved as
+  `sessionTitle` and `label`; clearing a field removes it.
 - **Show Chapter**: opens `chapter-results.html`, alphabetical pass/fail list without percentages, suitable for chapter display.
-- **Export Excel**: downloads `.xlsx` with an **Overview** tab first (poll name, yes, no, abstain, yes%), then one tab per poll with individual votes.
+- **Export Excel**: downloads `.xlsx` with an **Overview** tab first (candidate or vote, round, result, ballots), then one
+  tab per candidate and per other vote with each choice's share.
 - **Delete**: permanently removes the session from history.
 
 ---

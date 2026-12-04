@@ -6,7 +6,7 @@
   <title>Session History | Brother Portal</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=39">
+  <link rel="stylesheet" href="css/portal.css?v=40">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -55,7 +55,7 @@
     .rd .results-table { border-collapse: collapse; margin: 0 0 0.5rem; font-size: 0.9rem; }
     .rd .results-table th, .rd .results-table td { padding: 0.25rem 1rem 0.25rem 0; text-align: left; border-bottom: 1px solid #eee; }
     .dist { display: grid; gap: 0.25rem; max-width: 420px; margin-bottom: 0.6rem; }
-    .dist-row { display: grid; grid-template-columns: 3.2rem 1fr 3rem; align-items: center; gap: 0.5rem; font-size: 0.85rem; }
+    .dist-row { display: grid; grid-template-columns: 4.5rem 1fr 3rem; align-items: center; gap: 0.5rem; font-size: 0.85rem; }
     .dist-k { font-family: monospace; font-weight: 700; text-align: right; }
     .dist-n { color: #666; }
     .hbar { display: block; height: 10px; background: #eee; border-radius: 5px; overflow: hidden; }
@@ -65,6 +65,21 @@
     .vg-label { font-weight: 700; flex: 0 0 7.5rem; font-family: monospace; }
     .vg-names { color: #444; line-height: 1.45; }
 
+    .secret-note { color: #777; font-size: 0.9rem; margin: 0 0 1rem; }
+    .year-group { margin-bottom: 1.25rem; }
+    .year-group > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.75rem; padding: 0.4rem 0; margin-bottom: 0.5rem; }
+    .year-group > summary::-webkit-details-marker { display: none; }
+    .year-group > summary::before { content: '▸'; color: #999; font-size: 0.95rem; transition: transform 0.15s; }
+    .year-group[open] > summary::before { transform: rotate(90deg); }
+    .yg-year { font-size: 1.35rem; font-weight: 700; color: #8B0000; }
+    .count-pill { display: inline-block; background: #eee; color: #555; border-radius: 10px; padding: 0.05rem 0.55rem; font-size: 0.78rem; font-weight: 600; }
+    .session-label { display: inline-block; vertical-align: middle; margin-left: 0.5rem; background: #fff8e1; color: #7a5d00; border: 1px solid #FFCC33; border-radius: 10px; padding: 0.05rem 0.6rem; font-size: 0.78rem; font-weight: 600; }
+    .session-edit { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: flex-end; margin-top: 0.75rem; padding: 0.75rem; background: #fafafa; border: 1px solid #eee; border-radius: 8px; }
+    .session-edit.hidden { display: none; }
+    .session-edit label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.8rem; color: #666; flex: 1 1 12rem; min-width: 0; }
+    .session-edit input { border: 1px solid #ccc; border-radius: 6px; padding: 0.45rem 0.6rem; font: inherit; font-size: 0.95rem; width: 100%; box-sizing: border-box; }
+    .se-buttons { display: flex; gap: 0.4rem; }
+    .se-buttons .btn { font-size: 0.85rem; padding: 0.4rem 0.85rem; }
     .other-poll { border: 1px solid #eee; border-radius: 8px; margin-bottom: 0.4rem; }
     .other-poll > summary { list-style: none; cursor: pointer; display: flex; gap: 0.75rem; align-items: center; padding: 0.55rem 0.8rem; }
     .other-poll > summary::-webkit-details-marker { display: none; }
@@ -122,6 +137,8 @@
   </header>
 
   <main class="portal-container">
+    <p class="secret-note">Every vote is a secret ballot: history keeps the totals only, never who voted what.</p>
+    <datalist id="label-suggestions"></datalist>
     <div id="history-list"></div>
     <div id="loading" class="portal-card" style="text-align:center; color:#999;">Loading sessions...</div>
   </main>
@@ -129,9 +146,9 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
-  <script src="js/firebase-config.js?v=39"></script>
-  <script src="js/auth.js?v=39"></script>
-  <script src="js/db.js?v=39"></script>
+  <script src="js/firebase-config.js?v=40"></script>
+  <script src="js/auth.js?v=40"></script>
+  <script src="js/db.js?v=40"></script>
   <script>
   (function() {
     'use strict';
@@ -167,6 +184,9 @@
     // Every poll about a person ends up under that person, one entry per
     // round, whether it came from a Standards-paced poll (one candidate each)
     // or a self-paced quiz (every candidate in one poll).
+    // Secret ballot: every result comes from the poll's saved totals, never from who voted what.
+    // History saved before the secret ballot may still carry per-voter records:
+    // PortalDb.savedTotals() only counts them, and nothing here shows a name next to a vote.
 
     function isCandidatePoll(p) {
       return !!((p.candidates && p.candidates.length) || typeof p.rosterIndex === 'number' || /^#\d+\s/.test(p.name || ''));
@@ -179,27 +199,30 @@
       var m = String(p.name || '').match(/^#(\d+)/);
       return m ? m[1] : null;
     }
+    // hasYN only when someone actually voted Yes or No: a poll nobody answered (or only Abstain)
+    // gets a neutral chip, not a red 0%.
     function yesNoStats(counts) {
-      var yes = 0, no = 0, other = 0, total = 0, hasYN = false;
+      var yes = 0, no = 0, other = 0, total = 0;
       Object.keys(counts).forEach(function(k) {
         var l = lower(k); total += counts[k];
-        if (l === 'yes') { yes += counts[k]; hasYN = true; }
-        else if (l === 'no') { no += counts[k]; hasYN = true; }
+        if (l === 'yes') yes += counts[k];
+        else if (l === 'no') no += counts[k];
         else other += counts[k];
       });
-      return { yes: yes, no: no, other: other, total: total, hasYN: hasYN, pct: (yes + no) ? Math.round(100 * yes / (yes + no)) : 0 };
+      return { yes: yes, no: no, other: other, total: total, hasYN: (yes + no) > 0, pct: (yes + no) ? Math.round(100 * yes / (yes + no)) : 0 };
     }
+    function pctOf(n, total) { return total ? Math.round(100 * n / total) : 0; }
+    function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
 
     function analyzeSession(s) {
       var polls = s.polls || {};
-      var byName = {}, others = [], maxVoters = 0;
+      var byName = {}, others = [], maxBallots = 0;
       Object.keys(polls).forEach(function(pid) {
-        var p = polls[pid];
-        var voters = p.voters || {};
-        maxVoters = Math.max(maxVoters, Object.keys(voters).length);
-        if (!isCandidatePoll(p)) { others.push({ pid: pid, p: p }); return; }
+        var p = polls[pid] || {};
+        var agg = PortalDb.savedTotals(p);
+        maxBallots = Math.max(maxBallots, PortalDb.ballotCount(p, agg));
+        if (!isCandidatePoll(p)) { others.push({ pid: pid, p: p, agg: agg }); return; }
         var round = p.round || 1;
-        var isRanked = p.type === 'ranked' || p.type === 'rush_prelim';
         var isQuiz = !!(p.candidates && p.candidates.length > 1);
         var names = isQuiz ? p.candidates.slice() : [candidateNameOf(p)];
 
@@ -207,30 +230,16 @@
           var entry = byName[name] || (byName[name] = { name: name, number: null, rounds: [] });
           if (!entry.number && !isQuiz) entry.number = candidateNumberOf(p);
 
-          var perVoter = [];
-          Object.keys(voters).forEach(function(uid) {
-            var v = PortalDb.decodeBallot(voters[uid].vote, p.candidates);
-            var val = (v && typeof v === 'object') ? v[name] : v;
-            if (val === undefined || val === null) return;
-            perVoter.push({ name: voters[uid].name || 'Unknown', vote: val });
-          });
-
-          var r = { round: round, pollName: p.name, type: p.type, kind: isRanked ? 'score' : 'options', voters: perVoter };
-          if (isRanked) {
-            var total = 0, dist = { '-2': 0, '-1': 0, '0': 0, '1': 0, '2': 0 };
-            perVoter.forEach(function(x) { var n = Number(x.vote) || 0; total += n; dist[String(n)] = (dist[String(n)] || 0) + 1; });
-            r.total = total; r.count = perVoter.length;
-            r.avg = perVoter.length ? total / perVoter.length : 0;
-            r.dist = dist;
+          var t = PortalDb.candidateTotals(p, agg, name);
+          var r = { round: round, pollName: p.name, type: p.type, kind: t.kind };
+          if (t.kind === 'score') {
+            r.total = t.total; r.count = t.count; r.avg = t.avg; r.dist = t.dist;
             r.minScore = p.minimumScore != null ? p.minimumScore : 0;
-            r.passes = total >= r.minScore;
+            r.passes = r.total >= r.minScore;
           } else {
-            var counts = {};
-            perVoter.forEach(function(x) { counts[x.vote] = (counts[x.vote] || 0) + 1; });
-            r.counts = counts;
-            r.stats = yesNoStats(counts);
-            r.options = (p.options && p.options.length) ? p.options.slice() : [];
-            Object.keys(counts).forEach(function(o) { if (r.options.indexOf(o) === -1) r.options.push(o); });
+            r.counts = t.counts;
+            r.options = t.options;
+            r.stats = yesNoStats(t.counts);
           }
           entry.rounds.push(r);
         });
@@ -247,7 +256,7 @@
       // Furthest round first, then best result, then name.
       candidates.sort(function(a, b) { return (b.maxRound - a.maxRound) || (b.sortKey - a.sortKey) || a.name.localeCompare(b.name); });
       var roundCount = candidates.reduce(function(m, c) { return Math.max(m, c.maxRound); }, candidates.length ? 1 : 0);
-      return { candidates: candidates, others: others, roundCount: roundCount, maxVoters: maxVoters };
+      return { candidates: candidates, others: others, roundCount: roundCount, maxBallots: maxBallots };
     }
 
     // ── Rendering ──
@@ -265,30 +274,46 @@
     }
     function roundSummaryText(r) {
       if (r.kind === 'score') {
-        return signed(r.total) + ' total · avg ' + signed(Number(r.avg.toFixed(2))) + ' · ' + r.count + ' vote' + (r.count === 1 ? '' : 's') +
+        return signed(r.total) + ' total · avg ' + signed(Number(r.avg.toFixed(2))) + ' · ' + plural(r.count, 'ballot') +
           (r.minScore ? ' · cutoff ' + r.minScore : '');
       }
-      if (r.stats.hasYN) {
-        return r.stats.pct + '% yes · ' + r.stats.yes + ' yes / ' + r.stats.no + ' no' + (r.stats.other ? ' / ' + r.stats.other + ' other' : '');
-      }
-      return Object.keys(r.counts).map(function(k) { return esc(k) + ': ' + r.counts[k]; }).join(' · ') || 'No votes';
+      if (!r.stats.total) return 'No votes';
+      if (r.stats.hasYN) return r.stats.pct + '% yes · ' + plural(r.stats.total, 'ballot');
+      return r.options.map(function(o) { return esc(o) + ' ' + pctOf(r.counts[o] || 0, r.stats.total) + '%'; }).join(' · ') +
+        ' · ' + plural(r.stats.total, 'ballot');
+    }
+    function optionColor(o) {
+      var l = lower(o);
+      return l === 'yes' ? '#2e7d32' : (l === 'no' ? '#c62828' : '#999');
+    }
+    /** One bar per choice with its share of the ballots. rows: [{ label, pct, color }] */
+    function shareBars(rows) {
+      if (!rows.length) return '<p class="rd-muted">No votes recorded.</p>';
+      return '<div class="dist">' + rows.map(function(x) {
+        return '<div class="dist-row"><span class="dist-k">' + esc(x.label) + '</span>' + bar(x.pct, x.color) +
+          '<span class="dist-n">' + x.pct + '%</span></div>';
+      }).join('') + '</div>';
     }
 
-    function votersByGroup(voters, keys, keyOf, labelOf) {
-      if (!voters.length) return '<p class="rd-muted">No votes recorded.</p>';
-      var groups = {};
-      voters.forEach(function(v) { var k = keyOf(v.vote); (groups[k] = groups[k] || []).push(v.name); });
-      var html = '<div class="vgroups">';
-      function row(k) {
-        var names = groups[k]; if (!names) return;
-        names.sort();
-        html += '<div class="vgroup"><span class="vg-label">' + esc(labelOf(k)) + ' (' + names.length + ')</span>' +
-          '<span class="vg-names">' + names.map(esc).join(', ') + '</span></div>';
-        delete groups[k];
+    function cap(o) { o = String(o); return o.charAt(0).toUpperCase() + o.slice(1); }
+
+    /** Bars for a vote's choices. With Yes/No the bars are shares of Yes + No, the same as the
+     *  "% yes" headline, and any other choice (Abstain) is listed as not counted. */
+    function choiceBars(options, counts) {
+      var st = yesNoStats(counts);
+      if (!st.total) return '<p class="rd-muted">No votes recorded.</p>';
+      if (!st.hasYN) {
+        return shareBars(options.map(function(o) {
+          return { label: cap(o), pct: pctOf(counts[o] || 0, st.total), color: optionColor(o) };
+        }));
       }
-      keys.forEach(row);
-      Object.keys(groups).forEach(row);
-      return html + '</div>';
+      var rows = [], rest = [];
+      options.forEach(function(o) {
+        var l = lower(o), n = counts[o] || 0;
+        if (l === 'yes' || l === 'no') rows.push({ label: cap(o), pct: pctOf(n, st.yes + st.no), color: optionColor(o) });
+        else if (n) rest.push(esc(cap(o)) + ' ' + plural(n, 'ballot'));
+      });
+      return shareBars(rows) + (rest.length ? '<p class="rd-muted">Not counted in the yes %: ' + rest.join(', ') + '.</p>' : '');
     }
 
     function renderRoundDetail(r) {
@@ -296,21 +321,13 @@
         '<span class="rd-name">' + esc(r.pollName) + '</span><span class="rd-type">' + typeLabel(r.type) + '</span></div>';
       html += '<p class="rd-line">' + roundSummaryText(r) + '</p>';
       if (r.kind === 'score') {
-        html += '<div class="dist">';
-        ['2', '1', '0', '-1', '-2'].forEach(function(k) {
-          var n = r.dist[k] || 0, pct = r.count ? Math.round(100 * n / r.count) : 0;
-          html += '<div class="dist-row"><span class="dist-k">' + signed(Number(k)) + '</span>' +
-            bar(pct, Number(k) > 0 ? '#2e7d32' : (Number(k) < 0 ? '#c62828' : '#999')) + '<span class="dist-n">' + n + '</span></div>';
-        });
-        html += '</div>';
-        html += votersByGroup(r.voters, ['2', '1', '0', '-1', '-2'],
-          function(v) { return String(Number(v) || 0); }, function(k) { return signed(Number(k)); });
-      } else {
-        if (r.stats.hasYN) {
-          html += '<div class="dist"><div class="dist-row"><span class="dist-k">Yes</span>' + bar(r.stats.pct, '#2e7d32') +
-            '<span class="dist-n">' + r.stats.pct + '%</span></div></div>';
+        if (r.dist) {
+          html += shareBars(PortalDb.SCORE_STEPS.map(function(k) {
+            return { label: signed(k), pct: pctOf(r.dist[String(k)] || 0, r.count), color: k > 0 ? '#2e7d32' : (k < 0 ? '#c62828' : '#999') };
+          }));
         }
-        html += votersByGroup(r.voters, r.options, function(v) { return String(v); }, function(k) { return k; });
+      } else if (r.stats.total) {
+        html += choiceBars(r.options, r.counts);
       }
       return html + '</div>';
     }
@@ -325,21 +342,32 @@
         c.rounds.map(renderRoundDetail).join('') + '</details>';
     }
 
-    function otherPollResult(p) {
-      var agg = p.aggregation || {};
+    /** A vote that is not about one candidate: each choice's share of the ballots. */
+    function otherPollShares(p, agg) {
+      agg = agg || {};
+      if (p.type === 'rush_bid' || p.type === 'motion' || p.type === 'pnm_vote' || p.type === 'pnm_depledge') {
+        var keys = p.type === 'pnm_depledge' ? ['yes', 'no'] : ['yes', 'no', 'abstain'];
+        var c = {};
+        keys.forEach(function(k) { c[k] = Number(agg[k]) || 0; });
+        return PortalDb.optionShares(c, keys);
+      }
+      return PortalDb.optionShares(agg.optionCounts, p.options);
+    }
+
+    function otherPollResult(p, agg) {
+      agg = agg || p.aggregation || {};
       if (p.election) {
         var t = PortalDb.electionTally(p.options, agg);
         if (!t.cast) return 'No votes';
         return (t.winner ? 'Elected: ' + esc(t.winner) : 'No majority (needed ' + t.needed + ' of ' + t.cast + ')');
       }
-      if (p.type === 'rush_bid' || p.type === 'motion' || p.type === 'pnm_vote' || p.type === 'pnm_depledge') {
-        var yes = agg.yes || 0, no = agg.no || 0, pct = (yes + no) ? Math.round(100 * yes / (yes + no)) : 0;
-        return pct + '% yes · ' + yes + ' yes / ' + no + ' no' + (agg.abstain ? ' / ' + agg.abstain + ' abstain' : '');
-      }
-      var oc = agg.optionCounts || {};
-      var st = yesNoStats(oc);
-      if (st.hasYN) return st.pct + '% yes · ' + st.yes + ' yes / ' + st.no + ' no' + (st.other ? ' / ' + st.other + ' other' : '');
-      return Object.keys(oc).map(function(k) { return esc(k) + ': ' + oc[k]; }).join(' · ') || (p.result ? esc(p.result) : 'No votes');
+      var sh = otherPollShares(p, agg);
+      if (!sh.total) return p.result ? esc(p.result) : 'No votes';
+      var counts = {};
+      sh.rows.forEach(function(r) { counts[r.option] = r.votes; });
+      var st = yesNoStats(counts);
+      if (st.hasYN) return st.pct + '% yes · ' + plural(sh.total, 'ballot');
+      return sh.rows.map(function(r) { return esc(r.option) + ' ' + r.pct + '%'; }).join(' · ') + ' · ' + plural(sh.total, 'ballot');
     }
 
     /** An election poll: totals only. History never kept who voted for whom (secret ballot). */
@@ -355,21 +383,24 @@
     }
 
     function renderOtherPoll(item) {
-      var p = item.p, voters = p.voters || {};
+      var p = item.p;
       if (p.election) return renderElectionPoll(p);
-      var list = Object.keys(voters).map(function(uid) {
-        var v = voters[uid].vote;
-        return { name: voters[uid].name || 'Unknown', vote: typeof v === 'object' ? JSON.stringify(v) : String(v) };
-      });
-      var keys = (p.options && p.options.length) ? p.options.slice() : [];
-      if (p.type === 'rush_bid' || p.type === 'motion' || p.type === 'pnm_vote') keys = ['yes', 'no', 'abstain'];
-      if (p.type === 'pnm_depledge') keys = ['yes', 'no'];
+      var sh = otherPollShares(p, item.agg);
+      var counts = {};
+      sh.rows.forEach(function(r) { counts[r.option] = r.votes; });
       return '<details class="other-poll"><summary><span class="op-name">' + esc(p.name || '(unnamed)') +
-        ' <span class="rd-type">' + typeLabel(p.type) + '</span></span><span class="op-result">' + otherPollResult(p) + '</span></summary>' +
-        '<div class="rd">' + votersByGroup(list, keys, function(v) { return v; }, function(k) { return k.charAt(0).toUpperCase() + k.slice(1); }) + '</div></details>';
+        ' <span class="rd-type">' + typeLabel(p.type) + '</span></span><span class="op-result">' + otherPollResult(p, item.agg) + '</span></summary>' +
+        '<div class="rd">' + choiceBars(sh.rows.map(function(r) { return r.option; }), counts) + '</div></details>';
     }
 
     var sessionDataCache = {};
+
+    function cleanText(v, max) {
+      return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
+    }
+    function sessionDisplayTitle(s) {
+      return s.sessionTitle || typeLabel(s.sessionType) || 'Session';
+    }
 
     function renderSession(sid, s) {
       sessionDataCache[sid] = s;
@@ -381,19 +412,26 @@
 
       var html = '<div class="session-head">';
       html += '<div class="session-head-row">';
-      html += '<h3><span class="session-title">' + esc(s.sessionTitle || (typeLabel(s.sessionType) || 'Session')) + '</span>' +
+      html += '<h3><span class="session-title">' + esc(sessionDisplayTitle(s)) + '</span>' +
+        (s.label ? '<span class="session-label">' + esc(s.label) + '</span>' : '') +
         '<span class="session-code">' + esc(s.accessCode || sid.substring(0, 8)) + '</span></h3>';
       html += '<div class="session-actions">' +
+        '<button type="button" class="btn secondary edit-btn">Edit</button>' +
         '<button type="button" class="btn btn-primary chapter-view-btn">Show Chapter</button>' +
         '<button type="button" class="btn btn-primary export-btn">Export Excel</button>' +
         '<button type="button" class="delete-btn">Delete</button></div>';
       html += '</div>';
+      html += '<div class="session-edit hidden">' +
+        '<label>Name<input type="text" class="se-title" maxlength="80" placeholder="' + esc(typeLabel(s.sessionType) || 'Session') + '"></label>' +
+        '<label>Label<input type="text" class="se-label" maxlength="40" list="label-suggestions" placeholder="For example: Bid vote"></label>' +
+        '<div class="se-buttons"><button type="button" class="btn btn-primary se-save">Save</button>' +
+        '<button type="button" class="btn secondary se-cancel">Cancel</button></div></div>';
       html += '<div class="session-meta"><span>Ended ' + formatDate(s.endedAt) + '</span>';
-      if (a.candidates.length) html += '<span>' + a.candidates.length + ' candidate' + (a.candidates.length === 1 ? '' : 's') + '</span>' +
-        '<span>' + a.roundCount + ' round' + (a.roundCount === 1 ? '' : 's') + '</span>';
-      if (a.others.length) html += '<span>' + a.others.length + ' other vote' + (a.others.length === 1 ? '' : 's') + '</span>';
-      html += '<span>' + pollCount + ' poll' + (pollCount === 1 ? '' : 's') + '</span>';
-      if (a.maxVoters) html += '<span>up to ' + a.maxVoters + ' voters</span>';
+      if (a.candidates.length) html += '<span>' + plural(a.candidates.length, 'candidate') + '</span>' +
+        '<span>' + plural(a.roundCount, 'round') + '</span>';
+      if (a.others.length) html += '<span>' + plural(a.others.length, 'other vote') + '</span>';
+      html += '<span>' + plural(pollCount, 'poll') + '</span>';
+      if (a.maxBallots) html += '<span>up to ' + plural(a.maxBallots, 'ballot') + '</span>';
       html += '</div><p class="expand-hint">Click to expand</p></div>';
 
       html += '<div class="session-body">';
@@ -411,7 +449,7 @@
 
       card.innerHTML = html;
       card.querySelector('.session-head').addEventListener('click', function(e) {
-        if (e.target.closest('button')) return;
+        if (e.target.closest('button, input, label, .session-edit')) return;
         card.classList.toggle('expanded');
       });
       var search = card.querySelector('.cand-search');
@@ -423,6 +461,25 @@
           });
         });
       }
+
+      var edit = card.querySelector('.session-edit');
+      var titleIn = card.querySelector('.se-title'), labelIn = card.querySelector('.se-label');
+      card.querySelector('.edit-btn').addEventListener('click', function() {
+        titleIn.value = s.sessionTitle || '';
+        labelIn.value = s.label || '';
+        edit.classList.toggle('hidden');
+        if (!edit.classList.contains('hidden')) titleIn.focus();
+      });
+      card.querySelector('.se-cancel').addEventListener('click', function() { edit.classList.add('hidden'); });
+      function save() { saveSessionNames(sid, s, card, cleanText(titleIn.value, 80), cleanText(labelIn.value, 40)); }
+      card.querySelector('.se-save').addEventListener('click', save);
+      [titleIn, labelIn].forEach(function(inp) {
+        inp.addEventListener('keydown', function(e) {
+          if (e.key === 'Enter') { e.preventDefault(); save(); }
+          if (e.key === 'Escape') edit.classList.add('hidden');
+        });
+      });
+
       card.querySelector('.chapter-view-btn').addEventListener('click', function() {
         window.open('chapter-results?sid=' + encodeURIComponent(sid), '_blank');
       });
@@ -431,7 +488,39 @@
       return card;
     }
 
-    // ── Excel export: overview, one tab per candidate breakdown, one per other vote ──
+    /** Rename a past session and set its label. Both are optional; empty clears them. */
+    function saveSessionNames(sid, s, card, title, label) {
+      var btn = card.querySelector('.se-save');
+      if (btn.disabled) return;   // a save is already on its way (Enter pressed twice)
+      btn.disabled = true;
+      db.ref('sessionHistory/' + sid).update({ sessionTitle: title || null, label: label || null }).then(function() {
+        if (title) s.sessionTitle = title; else delete s.sessionTitle;
+        if (label) s.label = label; else delete s.label;
+        var fresh = renderSession(sid, s);
+        if (card.classList.contains('expanded')) fresh.classList.add('expanded');
+        if (card.parentNode) card.parentNode.replaceChild(fresh, card);
+        refreshLabelSuggestions();
+      }).catch(function(err) {
+        btn.disabled = false;
+        alert('Could not save: ' + err.message);
+      });
+    }
+
+    var DEFAULT_LABELS = ['Bid vote', 'PNM vote', 'Pledge vote', 'De-pledge vote', 'Rush prelim', 'Motion', 'Election'];
+    function refreshLabelSuggestions() {
+      var list = document.getElementById('label-suggestions');
+      if (!list) return;
+      var seen = {}, labels = [];
+      DEFAULT_LABELS.concat(Object.keys(sessionDataCache).map(function(k) { return sessionDataCache[k].label; }))
+        .forEach(function(l) {
+          if (!l || seen[lower(l)]) return;
+          seen[lower(l)] = true;
+          labels.push(l);
+        });
+      list.innerHTML = labels.map(function(l) { return '<option value="' + esc(l) + '">'; }).join('');
+    }
+
+    // ── Excel export: overview, one tab per candidate, one per other vote. Totals only. ──
 
     function exportSessionExcel(s, sid) {
       if (typeof XLSX === 'undefined') { alert('SheetJS not loaded.'); return; }
@@ -445,18 +534,33 @@
         usedNames[out] = true;
         return out;
       }
+      function plainText(h) { return String(h).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"'); }
+      function ballotsOf(r) { return r.kind === 'score' ? r.count : r.stats.total; }
+      // Same math as the page: with Yes/No, shares of Yes + No and other choices as not counted.
+      function choiceRows(options, counts) {
+        var st = yesNoStats(counts), out = [['Choice', 'Share']];
+        options.forEach(function(o) {
+          var l = lower(o), n = counts[o] || 0;
+          if (!st.hasYN) out.push([cap(o), pctOf(n, st.total) + '%']);
+          else if (l === 'yes' || l === 'no') out.push([cap(o), pctOf(n, st.yes + st.no) + '%']);
+          else if (n) out.push([cap(o), plural(n, 'ballot') + ', not counted in the yes %']);
+        });
+        return out;
+      }
 
-      var overview = [['Candidate', 'Round', 'Poll', 'Type', 'Result', 'Votes']];
+      var overview = [[sessionDisplayTitle(s) + (s.label ? ' (' + s.label + ')' : '')],
+        ['Secret ballot: totals only. Who voted what is never shown or saved.'], [],
+        ['Candidate', 'Round', 'Poll', 'Type', 'Result', 'Ballots']];
       a.candidates.forEach(function(c) {
         c.rounds.forEach(function(r) {
           overview.push([(c.number ? '#' + c.number + ' ' : '') + c.name, r.round, r.pollName || '', typeLabel(r.type),
-            r.kind === 'score' ? signed(r.total) + ' (avg ' + signed(Number(r.avg.toFixed(2))) + ')' : (r.stats.hasYN ? r.stats.pct + '% yes' : roundSummaryText(r)),
-            r.voters.length]);
+            r.kind === 'score' ? signed(r.total) + ' (avg ' + signed(Number(r.avg.toFixed(2))) + ')' : plainText(roundSummaryText(r)),
+            ballotsOf(r)]);
         });
       });
       a.others.forEach(function(item) {
-        var n = item.p.election ? (item.p.ballots || 0) : Object.keys(item.p.voters || {}).length;
-        overview.push(['(other) ' + (item.p.name || ''), '', item.p.name || '', item.p.election ? 'Election' : typeLabel(item.p.type), otherPollResult(item.p).replace(/&amp;/g, '&'), n]);
+        overview.push(['(other) ' + (item.p.name || ''), '', item.p.name || '', item.p.election ? 'Election' : typeLabel(item.p.type),
+          plainText(otherPollResult(item.p, item.agg)), PortalDb.ballotCount(item.p, item.agg)]);
       });
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(overview), 'Overview');
 
@@ -464,34 +568,55 @@
         var rows = [[(c.number ? '#' + c.number + ' ' : '') + c.name], []];
         c.rounds.forEach(function(r) {
           rows.push(['Round ' + r.round + ': ' + (r.pollName || '') + ' (' + typeLabel(r.type) + ')']);
-          rows.push([roundSummaryText(r).replace(/&amp;/g, '&')]);
-          rows.push(['Brother', 'Vote']);
-          r.voters.slice().sort(function(x, y) { return x.name.localeCompare(y.name); })
-            .forEach(function(v) { rows.push([v.name, r.kind === 'score' ? Number(v.vote) : v.vote]); });
+          rows.push([plainText(roundSummaryText(r))]);
+          if (r.kind === 'score' && r.dist) {
+            rows.push(['Score', 'Share']);
+            PortalDb.SCORE_STEPS.forEach(function(k) { rows.push([signed(k), pctOf(r.dist[String(k)] || 0, r.count) + '%']); });
+          } else if (r.kind !== 'score' && r.stats.total) {
+            choiceRows(r.options, r.counts).forEach(function(x) { rows.push(x); });
+          }
           rows.push([]);
         });
         XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), sheetName(c.name));
       });
       a.others.forEach(function(item) {
-        var p = item.p, voters = p.voters || {};
+        var p = item.p;
         if (p.election) {
           // Secret ballot: totals only (history never kept who voted for whom).
           var t = PortalDb.electionTally(p.options, p.aggregation || {});
-          var erows = [[p.name || 'Vote'], [otherPollResult(p).replace(/&amp;/g, '&')], [], ['Name', 'Votes', 'Share']];
+          var erows = [[p.name || 'Vote'], [plainText(otherPollResult(p))], [], ['Name', 'Votes', 'Share']];
           t.rows.forEach(function(r) { erows.push([r.name, r.votes, r.pct + '%']); });
           erows.push([]);
           erows.push(['Secret ballot: ' + t.cast + ' ballots, a majority is ' + t.needed + '.']);
           XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(erows), sheetName(p.name || 'Vote'));
           return;
         }
-        var rows = [[p.name || 'Vote'], [otherPollResult(p).replace(/&amp;/g, '&')], [], ['Brother', 'Vote']];
-        Object.keys(voters).forEach(function(uid) {
-          var v = voters[uid].vote;
-          rows.push([voters[uid].name || 'Unknown', typeof v === 'object' ? JSON.stringify(v) : v]);
-        });
+        var sh = otherPollShares(p, item.agg);
+        var oc = {};
+        sh.rows.forEach(function(r) { oc[r.option] = r.votes; });
+        var rows = [[p.name || 'Vote'], [plainText(otherPollResult(p, item.agg))], []]
+          .concat(choiceRows(sh.rows.map(function(r) { return r.option; }), oc));
         XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), sheetName(p.name || 'Vote'));
       });
       XLSX.writeFile(wb, 'session_' + (s.accessCode || sid.substring(0, 8)) + '.xlsx');
+    }
+
+    // ── Year groups: one dropdown per year, newest first and open ──
+
+    function sessionYear(s) {
+      var d = s.endedAt || s.createdAt;
+      var y = d ? new Date(d).getFullYear() : NaN;
+      return isNaN(y) ? 'Undated' : String(y);
+    }
+    function updateYearCount(group) {
+      var n = group.querySelectorAll('.session-card').length;
+      var pill = group.querySelector('.yg-count');
+      if (pill) pill.textContent = plural(n, 'session');
+      return n;
+    }
+    function showEmpty() {
+      document.getElementById('history-list').innerHTML =
+        '<div class="no-history portal-card">No session history yet. Sessions are saved here when Standards ends them.</div>';
     }
 
     function deleteSession(sid, code, cardEl) {
@@ -500,12 +625,11 @@
       updates['sessionHistory/' + sid] = null;
       updates['sessions/' + sid] = null;
       db.ref().update(updates).then(function() {
+        var group = cardEl.closest('.year-group');
         cardEl.remove();
         delete sessionDataCache[sid];
-        var container = document.getElementById('history-list');
-        if (!container.children.length) {
-          container.innerHTML = '<div class="no-history portal-card">No session history yet. Sessions are saved here when Standards ends them.</div>';
-        }
+        if (group && !updateYearCount(group)) group.remove();
+        if (!document.querySelector('#history-list .session-card')) showEmpty();
       }).catch(function(err) { alert('Failed to delete: ' + err.message); });
     }
 
@@ -517,15 +641,29 @@
         db.ref('sessionHistory').orderByChild('endedAt').once('value', function(snap) {
           document.getElementById('loading').classList.add('hidden');
           var data = snap.val();
-          if (!data) {
-            document.getElementById('history-list').innerHTML =
-              '<div class="no-history portal-card">No session history yet. Sessions are saved here when Standards ends them.</div>';
-            return;
-          }
+          if (!data) { showEmpty(); return; }
           var container = document.getElementById('history-list');
-          Object.keys(data).map(function(sid) { return { sid: sid, s: data[sid] }; })
+          var groups = {}, years = [];
+          Object.keys(data).map(function(sid) { return { sid: sid, s: data[sid] || {} }; })
             .sort(function(x, y) { return String(y.s.endedAt || '').localeCompare(String(x.s.endedAt || '')); })
-            .forEach(function(item) { container.appendChild(renderSession(item.sid, item.s)); });
+            .forEach(function(item) {
+              var y = sessionYear(item.s);
+              if (!groups[y]) { groups[y] = []; years.push(y); }
+              groups[y].push(item);
+            });
+          years.forEach(function(y, i) {
+            var group = document.createElement('details');
+            group.className = 'year-group';
+            if (i === 0) group.open = true;
+            group.innerHTML = '<summary><span class="yg-year">' + esc(y) + '</span><span class="count-pill yg-count"></span></summary>';
+            var body = document.createElement('div');
+            body.className = 'year-body';
+            groups[y].forEach(function(item) { body.appendChild(renderSession(item.sid, item.s)); });
+            group.appendChild(body);
+            container.appendChild(group);
+            updateYearCount(group);
+          });
+          refreshLabelSuggestions();
         }, function(err) {
           document.getElementById('loading').textContent = 'Could not load history: ' + err.message;
         });
