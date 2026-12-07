@@ -20,3 +20,14 @@ exclude:
   - CLAUDE.md
   - AGENTS.md
   - portal/docs
+  # Tools, tests and setup notes. They also stay in the repository only. dev-server.py ignores this file,
+  # so the test pages still open locally.
+  - README.md
+  - portal/README.md
+  - portal/apps-script
+  - scripts
+  - dev-server.py
+  - firebase.json
+  - firebase-database.rules.json
+  - portal/ops-tests.html
+  - portal/sync-tests.html

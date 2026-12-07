@@ -126,18 +126,11 @@
         "title": "Resources",
         "order": 3,
         "links": {
-            "textbooks": {
-                "label": "Textbook Bank",
-                "url": "https://drive.google.com/drive/folders/1PBIxFjb9p-EDtErJXusBblbV75rcgqRO?usp=sharing",
-                "icon": "book",
-                "order": 1,
-                "audience": "all"
-            },
             "bylaws": {
                 "label": "Chapter Bylaws",
                 "url": "https://drive.google.com/drive/folders/1fj4oobTumOEYza9B6S82-hEgVXkeb-q7?usp=sharing",
                 "icon": "gavel",
-                "order": 2,
+                "order": 1,
                 "audience": "all"
             }
         }

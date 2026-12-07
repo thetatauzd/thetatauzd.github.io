@@ -55,8 +55,8 @@ python3 dev-server.py 8080
 ├── portal/                  # Brother Portal (Firebase-backed)
 │   └── (see portal/README.md)
 │
-├── firebase-database.rules.json   # Firebase Realtime Database security rules
-└── package.json
+├── dev-server.py                  # Local server: python3 dev-server.py 8080
+└── firebase-database.rules.json   # Firebase Realtime Database security rules
 ```
 
 ---

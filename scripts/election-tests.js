@@ -46,17 +46,17 @@ eq(D.parseSlate(null, true), { positions: [], errors: [] }, 'missing slate: noth
 
 // ── Counting: names with a period are legal Firebase keys ──
 var agg = D.computeAggregation('regular', {
-  u1: { vote: 'Jorge Rivera Jr.' }, u2: { vote: 'Jorge Rivera Jr.' }, u3: { vote: 'Abstain' }, u4: { vote: 'Sam Patel' }
+  u1: { vote: 'Sam Rivera Jr.' }, u2: { vote: 'Sam Rivera Jr.' }, u3: { vote: 'Abstain' }, u4: { vote: 'Sam Patel' }
 });
-eq(agg.optionCounts, { 'Jorge Rivera Jr_': 2, 'Abstain': 1, 'Sam Patel': 1 }, 'counts are stored under storage-safe keys (no period in a key)');
+eq(agg.optionCounts, { 'Sam Rivera Jr_': 2, 'Abstain': 1, 'Sam Patel': 1 }, 'counts are stored under storage-safe keys (no period in a key)');
 ok(Object.keys(agg.optionCounts).every(function (k) { return !/[.#$\[\]\/]/.test(k); }), 'no illegal key characters');
 eq(D.computeAggregation('regular', { a: { vote: 'Yes' }, b: { vote: 'No' }, c: { vote: 'Yes' } }).optionCounts, { Yes: 2, No: 1 },
   'Yes / No polls are counted exactly as before');
 
 // ── The bylaws' majority: more than half of all ballots, Abstain included ──
-var t = D.electionTally(['Jorge Rivera Jr.', 'Sam Patel', 'Abstain'], agg);
+var t = D.electionTally(['Sam Rivera Jr.', 'Sam Patel', 'Abstain'], agg);
 eq([t.cast, t.needed, t.winner], [4, 3, null], '2 of 4 is not more than half: no winner');
-eq(t.rows.map(function (r) { return r.name + ':' + r.votes; }), ['Jorge Rivera Jr.:2', 'Sam Patel:1', 'Abstain:1'], 'rows decode names and sort by votes, Abstain last');
+eq(t.rows.map(function (r) { return r.name + ':' + r.votes; }), ['Sam Rivera Jr.:2', 'Sam Patel:1', 'Abstain:1'], 'rows decode names and sort by votes, Abstain last');
 var t2 = D.electionTally(['Alex Smith', 'Jordan Lee', 'Abstain'], { optionCounts: { 'Alex Smith': 5, 'Jordan Lee': 3, Abstain: 1 } });
 eq([t2.cast, t2.needed, t2.winner], [9, 5, 'Alex Smith'], '5 of 9 is a majority');
 eq(t2.rows.map(function (r) { return r.pct; }), [56, 33, 11], 'shares are whole percents');

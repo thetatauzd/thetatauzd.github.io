@@ -41,11 +41,6 @@
 
 var FIREBASE_DB = 'https://thetatauzd-2ab25-default-rtdb.firebaseio.com';
 
-// Optional: the separate chapter-roll spreadsheet used for sign-up autofill.
-// Leave blank to fall back to this workbook's own "Roster" tab.
-var ROLL_SPREADSHEET_ID = '';
-var ROLL_SHEET_NAME = '';
-
 // Version of the exportAll payload. js/sheet-sync-core.js refuses anything older,
 // because version 1 asked for tabs the live sheet does not have (Config, Service_Log).
 var EXPORT_VERSION = 2;
@@ -78,7 +73,6 @@ function handle(e) {
     var action = req.action || 'me';
 
     if (action === 'me') return json(getMyRecord(req.idToken));
-    if (action === 'lookupRoll') return json(lookupRoll(req.idToken, req.rollNumber));
     if (action === 'ping') return json({ ok: true, sheets: listTabs(), version: EXPORT_VERSION });
     if (action === 'exportAll') return json(exportAll(req.idToken));
 
@@ -408,42 +402,6 @@ function getServiceHours(roll, sheetName) {
 
   return { available: true, confirmed: total, entries: entries };
 }
-
-/**
- * Sign-up autofill. Given a roll number, return just the matching name — never
- * phone or email. Requires a valid sign-in token, so this is not an open roster
- * dump, but it is deliberately limited to one lookup at a time.
- */
-function lookupRoll(idToken, rollNumber) {
-  if (!idToken || !uidFromToken(idToken)) throw new Error('Sign in first.');
-
-  var roll = normalizeRoll(rollNumber);
-  if (!roll) return { ok: true, found: false };
-
-  var name = rosterIndex().byRoll[roll] || '';
-
-  if (!name && ROLL_SPREADSHEET_ID) {
-    var ss = SpreadsheetApp.openById(ROLL_SPREADSHEET_ID);
-    var sheet = ROLL_SHEET_NAME ? ss.getSheetByName(ROLL_SHEET_NAME) : ss.getSheets()[0];
-    if (sheet) {
-      var values = sheet.getDataRange().getValues();
-      var headers = values[0].map(function (h) { return String(h || '').trim().toLowerCase(); });
-      var rollCol = headers.indexOf('roll number');
-      var nameCol = headers.indexOf('name');
-      if (rollCol !== -1 && nameCol !== -1) {
-        for (var i = 1; i < values.length; i++) {
-          if (normalizeRoll(values[i][rollCol]) === roll) {
-            name = String(values[i][nameCol] || '').trim();
-            break;
-          }
-        }
-      }
-    }
-  }
-
-  return { ok: true, found: !!name, name: name, rollNumber: roll };
-}
-
 
 // ── Full export for the portal's "Refresh from sheet" (admin only) ───────────
 //

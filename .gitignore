@@ -1,7 +1,4 @@
 # Development files
-dev.js
-open-browser.sh
-server.js
 node_modules/
 
 # OS generated files
@@ -32,8 +29,6 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Pages to exclude from production
-brothers.html
 # Local Claude Code permission settings
 .claude/settings.local.json
 
@@ -43,6 +38,22 @@ brothers.html
 # Firebase CLI (firepit) debug log
 firepit-log.txt
 
-# Family tree data holds members' personal data and must never be committed (the repo is public).
-portal/data/*-seed.json
-portal/data/*backup*.json
+# Members' personal data must never be committed (the repo is public): database exports, rosters,
+# family tree files, spreadsheets, resumes and secrets.
+portal/data/
+*export*.json
+*restore*.json
+*backup*.json
+*family-tree*.json
+*roster*.json
+*.csv
+*.xlsx
+*.xls
+*.pdf
+.env*
+# Files the portal itself downloads: term export (demerits, standing), semester photo zip, family tree picture.
+chapter-ops-*.json
+*.zip
+theta-tau-family-tree-*.png
+# A public PDF for the site (a flyer, say) can go under Images/.
+!Images/**/*.pdf

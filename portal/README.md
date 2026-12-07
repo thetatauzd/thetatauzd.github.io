@@ -43,13 +43,13 @@ The Brother Portal is a Firebase-backed private member portal for active brother
 
 6. **Add config to the portal**
    - Open `portal/js/firebase-config.js` and replace the placeholder values with your Firebase project's config.
-   - The `apiKey` in Firebase is safe to include in a public repo as long as you restrict it by domain, see step 8.
+   - The Firebase web `apiKey` is public by design: it names the project, and the database rules protect the data. See step 8.
 
 7. **Authorize your domain**
    - Authentication → Settings → Authorized domains. Add your GitHub Pages domain (e.g. `thetatauzd.github.io`) and any custom domain (e.g. `thetatauzd.org`).
 
 8. **Restrict the API key** *(recommended)*
-   - [Google Cloud Console](https://console.cloud.google.com) → APIs & Services → Credentials → your API key → Restrict to HTTP referrers (your domain).
+   - [Google Cloud Console](https://console.cloud.google.com) → APIs & Services → Credentials → your API key → **API restrictions**: allow only Identity Toolkit API and Token Service API (what Google sign-in uses), then check that signing in to the portal still works. Do not use a website (HTTP referrer) restriction: `RosterGateway.gs` checks sign-in tokens with this key from Apps Script, which sends no referrer, so sign-up autofill would stop working.
 
 ---
 
@@ -188,7 +188,8 @@ node scripts/sync-runner-tests.js   # Refresh from sheet against an in-memory da
 ```
 
 **This repository is public**, and GitHub Pages serves every file on `main` except what `_config.yml` excludes
-(`CLAUDE.md`, `AGENTS.md`, `portal/docs/`). Never commit personal data: no brothers' names next to demerits,
+(`CLAUDE.md`, `AGENTS.md`, `portal/docs/`, and the tooling: READMEs, `portal/apps-script/`, `scripts/`, the test
+pages, `dev-server.py` and the Firebase files). Excluded files are still public on GitHub. Never commit personal data: no brothers' names next to demerits,
 standing, money or notes, no phone numbers, private emails or student IDs, no export of the database, the Tracker
 sheet or the family tree poster file. Test fixtures use invented names.
 
@@ -228,8 +229,8 @@ Every vote is a secret ballot, not only elections. The portal never shows or sav
 - Picks kept on a phone (`pending_{sid}_{pid}`, `quiz_{sid}_{pid}` in localStorage) are removed when the Voting
   page sees the session end or the brother removed (while open, or on the next visit), and every saved pick is
   removed at sign-out.
-- History saved before December 2026 had a `voters` list; those were turned into totals and deleted with
-  `node scripts/secret-ballot-cleanup.js --history --apply` (dry run without `--apply`).
+- History saved before December 2026 had a `voters` list. On 2026-12-06 those were turned into totals and
+  deleted by a one-time script, `scripts/secret-ballot-cleanup.js`, since removed (it is in git history).
 - Helpers in `portal/js/db.js`: `savedTotals`, `ballotCount`, `optionShares`, `candidateTotals`. A ranked
   aggregation keeps each candidate's score spread (`dist`, keys `s2` ... `s-2`) so history can still show it.
   Tests: `node scripts/secret-ballot-tests.js`.
