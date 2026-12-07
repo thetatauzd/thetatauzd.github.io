@@ -28,6 +28,7 @@
   var familyFilter = '', selectedId = null, editing = null;
   var view = { tx: 0, ty: 0, s: 1 };
   var G = { unit: 168, nodeW: 150, nodeH: 46, rowH: 112, photoR: 25, padX: 60, padY: 30, labelW: 96 };
+  var SINGLES_LABEL = 'No big or littles listed';
   var COLORS = { gold: { fill: '#E6B800', text: '#3a2a00', sub: '#5a4400' }, maroon: { fill: '#8B0000', text: '#fff', sub: '#f3d9d9' }, gone: { fill: '#2b2b2b', text: '#cfcfcf', sub: '#9a9a9a' } };
 
   function $(id) { return document.getElementById(id); }
@@ -101,10 +102,11 @@
   function summary() {
     var st = T.stats(fullIdx, classes);
     var txt = st.members + ' brothers · ' + st.families + ' families · ' + st.classes + ' pledge classes';
+    if (st.singles) txt += ' · ' + st.singles + ' with no big or littles listed (right side)';
     if (st.photos) txt += ' · ' + st.photos + ' photos';
     if (privState === 'ok' && fullIdx.list.some(function (m) { return m.status; })) txt += ' · black = resigned or removed (officers only)';
     if (familyFilter && fullIdx.byId[familyFilter]) {
-      var f = T.families(fullIdx).filter(function (x) { return x.rootId === familyFilter; })[0];
+      var f = T.families(fullIdx, { withSingles: true }).filter(function (x) { return x.rootId === familyFilter; })[0];
       if (f) txt = f.name + ': ' + f.size + ' brothers · ' + txt;
     }
     if (canEdit) txt += ' · you can edit';
@@ -146,6 +148,11 @@
       var p = pt(f.rootId);
       parts.push('<text class="ft-famname" x="' + (p.x + G.nodeW / 2) + '" y="' + (p.y - (idx.byId[f.rootId].hasPhoto ? G.photoR * 2 + 14 : 14)) + '" text-anchor="middle">' + esc(f.name) + '</text>');
     });
+    // One heading over the column of brothers with no big or littles listed
+    if (lay.singles) {
+      var sp = pt(lay.singles.topId);
+      parts.push('<text class="ft-famname" x="' + (G.padX + G.labelW + lay.singles.x * G.unit) + '" y="' + (sp.y - (idx.byId[lay.singles.topId].hasPhoto ? G.photoR * 2 + 14 : 14)) + '" text-anchor="middle">' + esc(SINGLES_LABEL) + '</text>');
+    }
     // Lines big → little (elbows), co-big dashed
     idx.list.forEach(function (m) {
       if (m.bigId && idx.byId[m.bigId]) parts.push(line(m.bigId, m.id, false));
@@ -319,7 +326,7 @@
     editing = null;
     var m = fullIdx.byId[id]; if (!m) return;
     var rel = T.relations(fullIdx, id), ph = photos[id], col = colorOf(id);
-    var fam = T.families(fullIdx).filter(function (f) { return f.rootId === rel.rootId; })[0];
+    var fam = T.isSingle(fullIdx, rel.rootId) ? null : T.families(fullIdx).filter(function (f) { return f.rootId === rel.rootId; })[0];
     var html = '<div class="ft-card-head">' +
       (ph && ph.data ? '<img class="ft-card-photo" src="' + ph.data + '" alt="">' : '<div class="ft-card-photo ft-card-initials" style="background:' + col.fill + ';color:' + col.text + '">' + esc(initials(m.name)) + '</div>') +
       '<div><h2>' + esc(m.name) + (m.status ? ' <span class="ft-status-chip" title="Only officers see this">' + esc(T.STATUSES[m.status] || m.status) + '</span>' : '') + '</h2>' +
@@ -336,7 +343,8 @@
       '<dt>Littles</dt><dd>' + list(rel.littles) + '</dd>' +
       (rel.grandLittles.length ? '<dt>Grand-littles</dt><dd>' + list(rel.grandLittles) + '</dd>' : '') +
       (rel.twins.length ? '<dt>Twins</dt><dd>' + list(rel.twins) + '</dd>' : '') +
-      '<dt>Family</dt><dd><button type="button" class="ft-link" data-family="' + esc(rel.rootId) + '">' + esc(fam ? fam.name : '') + '</button>' + (fam ? ' <span class="ft-muted">(' + fam.size + ')</span>' : '') + '</dd>' +
+      '<dt>Family</dt><dd>' + (fam ? '<button type="button" class="ft-link" data-family="' + esc(rel.rootId) + '">' + esc(fam.name) + '</button> <span class="ft-muted">(' + fam.size + ')</span>'
+        : '<span class="ft-muted">none yet (no big or littles listed)</span>') + '</dd>' +
       '</dl>';
     if (canEdit) {
       html += '<div class="req-actions"><button type="button" class="btn btn-small" id="ft-edit">Edit</button>' +
@@ -562,7 +570,8 @@
   // ── Export (PNG) ──
 
   function showExport() {
-    var famName = familyFilter && fullIdx.byId[familyFilter] ? T.families(fullIdx).filter(function (f) { return f.rootId === familyFilter; })[0].name : '';
+    var famRec = familyFilter && fullIdx.byId[familyFilter] ? T.families(fullIdx, { withSingles: true }).filter(function (f) { return f.rootId === familyFilter; })[0] : null;
+    var famName = famRec ? famRec.name : '';
     var html = '<h2>Export a picture</h2>' +
       '<label class="field-label" for="fx-title">Title</label><input class="field" id="fx-title" value="' + esc(meta.title || 'Theta Tau Zeta Delta Family Tree') + '">' +
       '<label class="field-label" for="fx-scope">What</label><select class="field" id="fx-scope"><option value="all">Whole chapter</option>' + (famName ? '<option value="family" selected>' + esc(famName) + ' only</option>' : '') + '</select>' +
@@ -630,6 +639,10 @@
           });
         });
         ctx.setLineDash([]);
+        if (scopeLay.singles) {
+          var sp = P(scopeLay.singles.topId); ctx.fillStyle = dark ? '#ffd966' : '#8B0000'; ctx.font = '700 13px Poppins, Arial, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(SINGLES_LABEL, G.padX + G.labelW + scopeLay.singles.x * G.unit, sp.y - (img[scopeLay.singles.topId] ? G.photoR * 2 + 14 : 14));
+        }
         scopeLay.families.forEach(function (f) {
           var p = P(f.rootId); ctx.fillStyle = dark ? '#ffd966' : '#8B0000'; ctx.font = '700 13px Poppins, Arial, sans-serif'; ctx.textAlign = 'center';
           ctx.fillText(f.name, p.x + G.nodeW / 2, p.y - (img[f.rootId] ? G.photoR * 2 + 14 : 14));

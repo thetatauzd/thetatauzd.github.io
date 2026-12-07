@@ -152,9 +152,27 @@
     return false;
   }
 
-  /** Families: one per root, with a name (the root's familyName or "<root> family") and a colour. */
-  function families(idx) {
-    return idx.roots.map(function (rid) {
+  /**
+   * True for a one-person "family": no big in the tree, no littles, and no co-big link either
+   * way. They are not drawn as a family of their own but in a column to the right of the tree.
+   */
+  function isSingle(idx, id) {
+    var m = idx.byId[id];
+    if (!m || m.bigId || m.big2Id || (idx.children[id] || []).length) return false;
+    return !idx.list.some(function (o) { return o.big2Id === id; });
+  }
+  /** The singles, in tree order (class, then roll, then name). */
+  function singles(idx) {
+    return idx.roots.filter(function (rid) { return isSingle(idx, rid); });
+  }
+
+  /**
+   * Families: one per root, with a name (the root's familyName or "<root> family") and a colour.
+   * One-person families are left out unless opts.withSingles (the person card still needs theirs).
+   */
+  function families(idx, opts) {
+    var all = opts && opts.withSingles;
+    return idx.roots.filter(function (rid) { return all || !isSingle(idx, rid); }).map(function (rid) {
       var r = idx.byId[rid];
       var ids = [rid].concat(descendants(idx, rid));
       return { rootId: rid, name: r.familyName || ((r.name || 'Unnamed') + ' family'), color: r.color || 'gold', ids: ids, size: ids.length };
@@ -179,6 +197,8 @@
   // Rows are pledge classes (fixed y). Each family is a tidy tree packed left to
   // right with a per-row contour, so a big in Alpha whose little joined in Omega
   // stays in one column and nothing overlaps. Units: 1 = one node width.
+  // One-person families (isSingle) go in a column right of every family, each on
+  // their pledge class's row; two in the same class sit side by side.
 
   function layout(idx, classes, opts) {
     opts = opts || {};
@@ -203,9 +223,21 @@
       bounds.push({ rootId: f.rootId, name: f.name, color: f.color, minX: minX, maxX: maxX, size: f.size });
       cursor = maxX + 1;
     });
+    var lone = singles(idx).sort(memberSorter(idx.byId, classes)), loneX = 0, perRow = {};   // the page may hand in unsorted roots
+    if (lone.length) {
+      var right = -Infinity;
+      Object.keys(totalCont).forEach(function (row) { right = Math.max(right, totalCont[row][1]); });
+      loneX = right === -Infinity ? 0 : right + familyGap + 0.5;
+      lone.forEach(function (id) {
+        var row = rowOf(id), n = perRow[row] || 0;
+        pos[id] = { x: loneX + n * (1 + gap), row: row };
+        perRow[row] = n + 1;
+      });
+    }
     var width = 0, maxRow = 0;
     Object.keys(pos).forEach(function (id) { width = Math.max(width, pos[id].x + 0.5); maxRow = Math.max(maxRow, pos[id].row); });
-    return { pos: pos, families: bounds, width: width, rows: maxRow + 1 };
+    return { pos: pos, families: bounds, singles: lone.length ? { ids: lone, x: loneX, topId: lone[0] } : null,
+      width: width, rows: maxRow + 1 };
 
     function rowOf(id) { return classIndex(idx.byId[id].pledgeClass, classes); }
 
@@ -417,7 +449,7 @@
   function stats(idx, classes) {
     var fams = families(idx), photos = 0, cls = {};
     idx.list.forEach(function (m) { if (m.hasPhoto) photos++; if (m.pledgeClass) cls[m.pledgeClass] = true; });
-    return { members: idx.list.length, families: fams.length, classes: Object.keys(cls).length, photos: photos,
+    return { members: idx.list.length, families: fams.length, singles: singles(idx).length, classes: Object.keys(cls).length, photos: photos,
       largest: fams.reduce(function (a, f) { return !a || f.size > a.size ? f : a; }, null) };
   }
 
@@ -453,7 +485,7 @@
     WHEEL: WHEEL, wheelZoom: wheelZoom,
     GREEK: GREEK, DEFAULT_CLASSES: DEFAULT_CLASSES, LIMITS: LIMITS, OFFICES: OFFICES, OFFICE_LEVELS: OFFICE_LEVELS, STATUSES: STATUSES,
     classList: classList, nextClass: nextClass, classIndex: classIndex, signs: signs, signText: signText, parseSigns: parseSigns,
-    index: index, descendants: descendants, rootOf: rootOf, wouldCycle: wouldCycle, families: families, relations: relations,
+    index: index, descendants: descendants, rootOf: rootOf, wouldCycle: wouldCycle, families: families, isSingle: isSingle, singles: singles, relations: relations,
     layout: layout, search: search, validate: validate, cleanRecord: cleanRecord, stats: stats,
     PRIVATE_FIELDS: PRIVATE_FIELDS, splitMember: splitMember, mergeMember: mergeMember, splitAll: splitAll, mergeAll: mergeAll,
     viewMembers: viewMembers, isOfficer: isOfficer, restorePlan: restorePlan, backupFile: backupFile

@@ -245,7 +245,11 @@
     eq('tree: roots are those with no big or a missing big', ti.roots, ['a', 'e', 'f']);
     eq('tree: littles sorted by class then roll', ti.children.b, ['c', 'd']);
     eq('tree: a missing big is cleared', ti.byId.f.bigId, '');
-    eq('tree: families carry the root colour and size', T.families(ti).map(function (f) { return [f.name, f.color, f.size]; }), [['Ava Lindqvist family', 'maroon', 4], ['Erin Castillo family', 'gold', 1], ['Ghost family', 'gold', 1]]);
+    eq('tree: families carry the root colour and size', T.families(ti).map(function (f) { return [f.name, f.color, f.size]; }), [['Ava Lindqvist family', 'maroon', 4]]);
+    eq('tree: one-person families are left out unless asked for', T.families(ti, { withSingles: true }).map(function (f) { return [f.name, f.size]; }), [['Ava Lindqvist family', 4], ['Erin Castillo family', 1], ['Ghost family', 1]]);
+    eq('tree: singles have no big, no littles and no co-big link', [T.singles(ti), T.isSingle(ti, 'a'), T.isSingle(ti, 'c')], [['e', 'f'], false, false]);
+    var cob = T.index({ a: { name: 'A', pledgeClass: 'Alpha' }, b: { name: 'B', pledgeClass: 'Beta', bigId: 'a' }, z: { name: 'Z', pledgeClass: 'Alpha' }, y: { name: 'Y', pledgeClass: 'Beta', big2Id: 'a' } });
+    eq('tree: a co-big or a co-little is not a single', [T.isSingle(cob, 'z'), T.isSingle(cob, 'y')], [true, false]);
     eq('tree: descendants', T.descendants(ti, 'a').sort(), ['b', 'c', 'd']);
     eq('tree: rootOf', T.rootOf(ti, 'd'), 'a');
     eq('tree: relations', (function () { var r = T.relations(ti, 'c'); return [r.big.id, r.grandBig.id, r.twins.map(function (t) { return t.id; }), r.littles.length]; })(), ['b', 'a', ['d'], 0]);
@@ -258,7 +262,11 @@
     var lo = T.layout(ti);
     eq('tree: rows come from the pledge class', [lo.pos.a.row, lo.pos.b.row, lo.pos.c.row, lo.pos.d.row], [0, 1, 2, 4]);
     eq('tree: a big sits centred over the littles', lo.pos.b.x, (lo.pos.c.x + lo.pos.d.x) / 2);
-    eq('tree: families do not overlap', lo.pos.e.x > lo.pos.d.x && lo.pos.f.x > lo.pos.e.x, true);
+    eq('tree: singles sit in one column right of every family', [lo.pos.e.x > lo.pos.d.x, lo.pos.f.x === lo.pos.e.x, lo.singles.ids, lo.singles.topId, lo.families.length], [true, true, ['e', 'f'], 'e', 1]);
+    eq('tree: singles keep their pledge class row', [lo.pos.e.row, lo.pos.f.row], [0, 5]);
+    var two = T.layout(T.index({ a: { name: 'A', pledgeClass: 'Alpha' }, b: { name: 'B', pledgeClass: 'Beta', bigId: 'a' }, s1: { name: 'S1', pledgeClass: 'Gamma', roll: 9 }, s2: { name: 'S2', pledgeClass: 'Gamma', roll: 3 } }));
+    eq('tree: two singles in one class sit side by side, lower roll first', [two.pos.s2.row, two.pos.s1.row, two.pos.s1.x > two.pos.s2.x, two.pos.s2.x === two.singles.x], [2, 2, true, true]);
+    eq('tree: no singles means no column', T.layout(T.index({ a: { name: 'A', pledgeClass: 'Alpha' }, b: { name: 'B', pledgeClass: 'Beta', bigId: 'a' } })).singles, null);
     var same = T.index({ a: { name: 'A', pledgeClass: 'Alpha' }, b: { name: 'B', pledgeClass: 'Alpha', bigId: 'a' } });
     eq('tree: a little in the same class sits beside the big', T.layout(same).pos.b.x < T.layout(same).pos.a.x, true);
     eq('tree: search by part of a name', T.search(ti, 'dimit').map(function (m) { return m.id; }), ['c']);
@@ -274,7 +282,7 @@
     eq('tree: parseSigns single letter = current, triple = grand', T.parseSigns('Y VVV'), { vice_regent: 'current', scribe: 'grand' });
     eq('tree: cleanRecord keeps a known status and drops an unknown one', [T.cleanRecord({ name: 'A', status: 'removed' }).status, T.cleanRecord({ name: 'A', status: 'ghost' }).status], ['removed', undefined]);
     eq('tree: cleanRecord keeps offices and the Brother List fields', T.cleanRecord({ name: 'Jo', offices: { regent: 'past', bogus: 'past', scribe: 'maybe' }, fullName: ' Jo Ann Smith ', grad: 'May 2024' }), { name: 'Jo', fullName: 'Jo Ann Smith', grad: 'May 2024', offices: { regent: 'past' } });
-    eq('tree: stats', (function () { var s = T.stats(ti); return [s.members, s.families, s.classes, s.largest.name]; })(), [6, 3, 5, 'Ava Lindqvist family']);
+    eq('tree: stats', (function () { var s = T.stats(ti); return [s.members, s.families, s.singles, s.classes, s.largest.name]; })(), [6, 1, 2, 5, 'Ava Lindqvist family']);
 
     // Standing and notes are officers-only: they live in familyTree/private/{id}, never in familyTree/members.
     var gone = { name: 'Brother #900', pledgeClass: 'Omega', roll: 900, bigId: 'a', status: 'removed', note: 'Name withheld' };
