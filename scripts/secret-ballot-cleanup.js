@@ -5,16 +5,20 @@
 // Ran once on 2026-12-03 for the live sessions; the history step runs after the secret-ballot
 // pages are live (the old history page read the voter records). Sessions never ended are skipped:
 // End session saves their totals and deletes their ballots.
+// --who-voted deletes the who-voted lists (hasVoted, progress) of ended sessions, as End session
+// does since December 2026: nothing reads them after the end, and with one voter in a poll they
+// show that brother's choice next to the totals.
 // Needs the Firebase CLI logged in as a project Owner.
-// Usage: node scripts/secret-ballot-cleanup.js [--sessions] [--history] [--apply]
+// Usage: node scripts/secret-ballot-cleanup.js [--sessions] [--history] [--who-voted] [--apply]
 // Without --apply it only reports. Prints counts, never names or votes.
 var cp = require('child_process'), fs = require('fs'), vm = require('vm'), path = require('path'), os = require('os');
 var repo = path.join(__dirname, '..');
 var apply = process.argv.indexOf('--apply') !== -1;
 var doSessions = process.argv.indexOf('--sessions') !== -1;
 var doHistory = process.argv.indexOf('--history') !== -1;
+var doWhoVoted = process.argv.indexOf('--who-voted') !== -1;
 var ONLY = process.env.ONLY || '';   // limit to session ids starting with this (a first test run)
-if (!doSessions && !doHistory) { console.log('Say --sessions and/or --history'); process.exit(1); }
+if (!doSessions && !doHistory && !doWhoVoted) { console.log('Say --sessions, --history and/or --who-voted'); process.exit(1); }
 
 function fb(args, input) {
   return cp.execFileSync('firebase', args.concat(['--project', 'thetatauzd-2ab25']),
@@ -54,7 +58,11 @@ if (doSessions) {
       var votes = p.votes || {};
       var n = Object.keys(votes).length;
       if (!n) return;
-      patch['polls/' + pid + '/aggregation'] = plain(D.computeAggregation(p.type, votes, p.candidates));
+      // A closed poll keeps the totals saved when it closed (as End session does): ballots that
+      // landed after the close must not replace them.
+      if (!(p.status === 'closed' && p.aggregation)) {
+        patch['polls/' + pid + '/aggregation'] = plain(D.computeAggregation(p.type, votes, p.candidates));
+      }
       patch['polls/' + pid + '/votes'] = null;
       polls++; ballots += n;
     });
@@ -105,5 +113,37 @@ if (doHistory) {
     var after2 = get('/sessionHistory') || {}, left2 = 0;
     Object.keys(after2).forEach(function (sid) { Object.keys((after2[sid] || {}).polls || {}).forEach(function (pid) { left2 += Object.keys(((after2[sid].polls[pid] || {}).voters) || {}).length; }); });
     console.log('Check: ' + left2 + ' who-voted-what records left in Session History.');
+  }
+}
+
+if (doWhoVoted) {
+  var all = get('/sessions') || {};
+  var wl = 0, wp = 0, ws = 0, wfailed = [];
+  Object.keys(all).forEach(function (sid) {
+    if (ONLY && sid.indexOf(ONLY) !== 0) return;
+    var s = all[sid] || {};
+    if ((s.meta || {}).status !== 'ended') return;   // a live session still needs them
+    var patch = {};
+    Object.keys(s.polls || {}).forEach(function (pid) {
+      var p = s.polls[pid] || {};
+      var n = Object.keys(p.hasVoted || {}).length + Object.keys(p.progress || {}).length;
+      if (!n) return;
+      patch['polls/' + pid + '/hasVoted'] = null;
+      patch['polls/' + pid + '/progress'] = null;
+      wp++; wl += n;
+    });
+    if (!Object.keys(patch).length) return;
+    ws++;
+    if (apply) { try { update('/sessions/' + sid, patch); } catch (e) { wfailed.push(sid.slice(0, 8) + ': ' + String(e.message).split('\n')[0]); } }
+  });
+  if (wfailed.length) console.log('FAILED: ' + wfailed.join('; '));
+  console.log('Who voted: ' + (apply ? 'cleaned ' : 'would clean ') + wp + ' polls in ' + ws + ' ended sessions, ' + wl +
+    ' entries ' + (apply ? 'deleted' : 'to delete') + '.');
+  if (apply) {
+    var after3 = get('/sessions') || {}, left3 = 0;
+    Object.keys(after3).forEach(function (sid) { if (((after3[sid] || {}).meta || {}).status !== 'ended') return;
+      Object.keys(after3[sid].polls || {}).forEach(function (pid) { var p = after3[sid].polls[pid] || {};
+        left3 += Object.keys(p.hasVoted || {}).length + Object.keys(p.progress || {}).length; }); });
+    console.log('Check: ' + left3 + ' who-voted entries left in ended sessions.');
   }
 }

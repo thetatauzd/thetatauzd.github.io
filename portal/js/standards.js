@@ -708,7 +708,16 @@
       if (existingSid) {
         return db.ref('sessions/' + existingSid + '/meta/status').once('value').then(function(statusSnap) {
           if (statusSnap.val() === 'ended') {
-            return createNewSession(code, uid);
+            // The code still points at an ended session only when ending it did not finish:
+            // finish it (history, ballots) before the code is reused.
+            // If that fails, the code stays with it, so entering the code again retries.
+            return finishEnding(existingSid, code).then(function() {
+              return createNewSession(code, uid);
+            }, function(err) {
+              alert('An earlier session with this code has not finished ending: ' + err.message +
+                '. Nothing was changed. Try this code again, or use a different code.');
+              $('btn-create-session').disabled = false;
+            });
           }
           // Rejoin existing session — read its type and options
           return db.ref('sessions/' + existingSid + '/meta').once('value').then(function(metaSnap) {
@@ -756,6 +765,9 @@
     });
   }
 
+  // cb(snapshot, failed, pollIds): failed is true when the session could not be read, and
+  // finishEnding then saves nothing. pollIds is every poll under the session. History gets the
+  // polls in pollOrder plus any poll missing from it that holds ballots or totals.
   function buildSessionSnapshot(sid, code, cb) {
     var snapshot = {
       accessCode: code,
@@ -765,59 +777,59 @@
       polls: {}
     };
 
-    db.ref('sessions/' + sid + '/meta').once('value').then(function(metaSnap) {
-      var meta = metaSnap.val() || {};
+    Promise.all([
+      db.ref('sessions/' + sid + '/meta').once('value'),
+      db.ref('sessions/' + sid + '/pollOrder').once('value'),
+      db.ref('sessions/' + sid + '/polls').once('value')
+    ]).then(function(read) {
+      var meta = read[0].val() || {};
       snapshot.createdAt = meta.createdAt || null;
       snapshot.createdBy = meta.createdBy || null;
+      snapshot.endedAt = meta.endedAt || snapshot.endedAt;   // when it ended, even if finished later
       snapshot.sessionType = meta.sessionType || snapshot.sessionType;
       snapshot.voteOptions = meta.voteOptions || snapshot.voteOptions;
       snapshot.sessionTitle = meta.sessionTitle || null;
 
-      return db.ref('sessions/' + sid + '/pollOrder').once('value');
-    }).then(function(orderSnap) {
-      var order = orderSnap.val() || [];
-      if (order.length === 0) return cb(snapshot);
-
-      var remaining = order.length;
-      order.forEach(function(pid) {
-        db.ref('sessions/' + sid + '/polls/' + pid).once('value').then(function(pSnap) {
-          var p = pSnap.val();
-          if (p) {
-            // Secret ballot (every vote): history keeps the totals and the ballot count, never
-            // who voted what. A closed poll keeps the totals saved when it closed (what Standards
-            // saw), so a ballot that lands after the close never changes the record; any other
-            // poll is counted from its ballots.
-            var votes = p.votes || {};
-            var uids = Object.keys(votes);
-            var useSaved = p.status === 'closed' && !!p.aggregation;
-            var agg = useSaved ? p.aggregation
-              : (uids.length ? PortalDb.computeAggregation(p.type, votes, p.candidates)
-                : (p.aggregation || PortalDb.computeAggregation(p.type, {}, p.candidates)));
-            var pollSnap = {
-              name: p.name || null, type: p.type || null,
-              threshold: p.threshold != null ? p.threshold : null,
-              minimumScore: p.minimumScore != null ? p.minimumScore : null,
-              candidates: p.candidates || null,
-              options: p.options || null,
-              rosterIndex: (typeof p.rosterIndex === 'number') ? p.rosterIndex : null,
-              round: p.round || 1,
-              aggregation: agg, result: computeResult(p, agg),
-              ballots: useSaved ? PortalDb.ballotCount({}, agg) : (uids.length || PortalDb.ballotCount({}, agg)),
-              secret: true
-            };
-            if (p.election) {
-              pollSnap.election = true;
-              pollSnap.position = p.position || p.name || null;
-            }
-            snapshot.polls[pid] = pollSnap;
-          }
-          if (--remaining === 0) cb(snapshot);
-        }).catch(function() {
-          if (--remaining === 0) cb(snapshot);
-        });
+      var polls = read[2].val() || {};
+      var ids = (read[1].val() || []).slice();
+      Object.keys(polls).forEach(function(pid) {
+        var op = polls[pid] || {};
+        if (ids.indexOf(pid) === -1 && (op.votes || op.aggregation)) ids.push(pid);
       });
+      ids.forEach(function(pid) {
+        var p = polls[pid];
+        if (!p) return;
+        // Secret ballot (every vote): history keeps the totals and the ballot count, never
+        // who voted what. A closed poll keeps the totals saved when it closed (what Standards
+        // saw), so a ballot that lands after the close never changes the record; any other
+        // poll is counted from its ballots.
+        var votes = p.votes || {};
+        var uids = Object.keys(votes);
+        var useSaved = p.status === 'closed' && !!p.aggregation;
+        var agg = useSaved ? p.aggregation
+          : (uids.length ? PortalDb.computeAggregation(p.type, votes, p.candidates)
+            : (p.aggregation || PortalDb.computeAggregation(p.type, {}, p.candidates)));
+        var pollSnap = {
+          name: p.name || null, type: p.type || null,
+          threshold: p.threshold != null ? p.threshold : null,
+          minimumScore: p.minimumScore != null ? p.minimumScore : null,
+          candidates: p.candidates || null,
+          options: p.options || null,
+          rosterIndex: (typeof p.rosterIndex === 'number') ? p.rosterIndex : null,
+          round: p.round || 1,
+          aggregation: agg, result: computeResult(p, agg),
+          ballots: useSaved ? PortalDb.ballotCount({}, agg) : (uids.length || PortalDb.ballotCount({}, agg)),
+          secret: true
+        };
+        if (p.election) {
+          pollSnap.election = true;
+          pollSnap.position = p.position || p.name || null;
+        }
+        snapshot.polls[pid] = pollSnap;
+      });
+      cb(snapshot, false, Object.keys(polls));
     }).catch(function() {
-      cb(snapshot);
+      cb(snapshot, true, []);
     });
   }
 
@@ -863,12 +875,11 @@
     if (!sessionId) return;
     if (!confirm('End this session? Brothers will be disconnected and voting will stop.')) return;
     var checkSid = sessionId;
-    // Ended already (another tab, another officer): its history is saved, and ending it again
-    // would save a second copy without the ballots (every ballot is deleted at the end).
+    var checkCode = accessCode;
+    // Ended already (another tab, another officer): finish anything that did not complete there
+    // (saving its history, deleting its ballots). A saved history is kept as it is.
     db.ref('sessions/' + checkSid + '/meta/status').once('value').then(function(snap) {
       if (snap.val() !== 'ended') { endSessionNow(); return; }
-      alert('This session was already ended, maybe in another tab. Its history is saved; nothing else was changed.');
-      dropLeftoverBallots(checkSid);
       detachActivePollListeners();
       detachSessionListeners();
       sessionId = null;
@@ -878,26 +889,64 @@
       pollOrder = [];
       pollsMeta = {};
       currentIndex = 0;
-      clearSavedSession();
       hideSessionPanels();
+      // The saved session stays until the job is done, so reloading the page retries it.
+      finishEnding(checkSid, checkCode).then(function() {
+        clearSavedSessionFor(checkSid);
+        alert('This session was already ended, maybe in another tab. Its history is saved.');
+      }, function(err) {
+        alert('This session was already ended, but ' + err.message + '. Reload this page to try again.');
+      });
     }).catch(function(err) {
       alert('Could not check the session: ' + err.message);
     });
   }
 
-  // Secret ballot: if deleting the ballots failed when the session ended, ending it again finishes
-  // the job. Only once its history is saved (so the totals are kept), and only the ballots.
-  function dropLeftoverBallots(sid) {
-    db.ref('sessionHistory/' + sid + '/endedAt').once('value').then(function(h) {
-      if (!h.exists()) return null;
-      return db.ref('sessions/' + sid + '/pollOrder').once('value').then(function(o) {
-        var drop = {};
-        (o.val() || []).forEach(function(pid) { drop['sessions/' + sid + '/polls/' + pid + '/votes'] = null; });
-        return Object.keys(drop).length ? db.ref().update(drop) : null;
+  // Secret ballot: finishes ending a session in ONE atomic write: its history (totals only) is
+  // saved and every poll's ballots and who-voted list (hasVoted, progress) are deleted, so the
+  // record and the deletion can never come apart. Nothing is written if the session cannot be
+  // read. Safe to run again: a saved history is kept (with any rename or label) and only the polls
+  // it is missing are added. The code is released after that, and only while it still points at
+  // this session, so until then the job can be finished by pressing End session again, reloading
+  // the Standards page, or entering the code again.
+  function finishEnding(sid, code) {
+    return db.ref('sessionHistory/' + sid).once('value').then(function(histSnap) {
+      var saved = histSnap.val();
+      return new Promise(function(resolve, reject) {
+        buildSessionSnapshot(sid, code, function(snapshot, failed, pollIds) {
+          if (failed) { reject(new Error('the session could not be read, so nothing was saved or deleted')); return; }
+          resolve({ snap: JSON.parse(JSON.stringify(snapshot)), pollIds: pollIds });
+        });
+      }).then(function(built) {
+        var snap = built.snap;
+        var updates = {};
+        var savedPolls = (saved && saved.polls) || {};
+        if (!saved) updates['sessionHistory/' + sid] = snap;
+        built.pollIds.forEach(function(pid) {
+          var base = 'sessions/' + sid + '/polls/' + pid;
+          updates[base + '/votes'] = null;
+          updates[base + '/hasVoted'] = null;
+          updates[base + '/progress'] = null;
+          if (!snap.polls || !snap.polls[pid]) return;   // never run: nothing to keep
+          if (saved && !savedPolls[pid]) updates['sessionHistory/' + sid + '/polls/' + pid] = snap.polls[pid];
+          var kept = savedPolls[pid] || snap.polls[pid];
+          updates[base + '/aggregation'] = kept.aggregation || null;   // the totals stay with the poll
+          updates[base + '/status'] = 'closed';
+        });
+        return Object.keys(updates).length ? db.ref().update(updates) : null;
+      }).then(function() {
+        if (!code) return null;
+        // Released only if no newer session has taken the code in the meantime.
+        return db.ref('sessionByCode/' + code).transaction(function(cur) { return cur === sid ? null : cur; })
+          .catch(function(err) { console.error('Could not release the session code', err); });
       });
-    }).catch(function(err) {
-      console.error('Could not delete the leftover ballots', err);
     });
+  }
+
+  // Clears this tab's saved session only if it is still the session that was just finished.
+  function clearSavedSessionFor(sid) {
+    var saved = getSavedSession();
+    if (saved && saved.sid === sid) clearSavedSession();
   }
 
   function endSessionNow() {
@@ -917,11 +966,11 @@
     detachActivePollListeners();
     detachSessionListeners();
 
+    // Voting stops at once. The code stays linked to the session until finishEnding has saved
+    // the history and deleted the ballots, so the job can still be finished if this tab cannot.
     var immediateUpdates = {};
     immediateUpdates['sessions/' + savingSid + '/meta/status'] = 'ended';
-    if (savingCode) {
-      immediateUpdates['sessionByCode/' + savingCode] = null;
-    }
+    immediateUpdates['sessions/' + savingSid + '/meta/endedAt'] = new Date().toISOString();
     immediateUpdates['sessions/' + savingSid + '/connectedBrothers'] = null;
 
     db.ref().update(immediateUpdates).then(function() {
@@ -934,37 +983,21 @@
       currentIndex = 0;
       connectedBrothersData = {};
       connectedCount = 0;
-      clearSavedSession();
       hideSessionPanels();
       $('btn-end-session').disabled = false;
       $('btn-end-session').textContent = 'End session';
 
-      buildSessionSnapshot(savingSid, savingCode, function(snapshot) {
-        var clean = JSON.parse(JSON.stringify(snapshot));
-        db.ref('sessionHistory/' + savingSid).set(clean).then(function() {
-          // Secret ballot: once the totals are in history, every ballot is deleted.
-          var drop = {};
-          Object.keys(clean.polls || {}).forEach(function(pid) {
-            var ep = clean.polls[pid];
-            if (!ep) return;
-            var base = 'sessions/' + savingSid + '/polls/' + pid;
-            drop[base + '/votes'] = null;
-            drop[base + '/aggregation'] = ep.aggregation || null;   // the totals stay with the poll
-            drop[base + '/status'] = 'closed';
-          });
-          return Object.keys(drop).length ? db.ref().update(drop).catch(function(err) {
-            alert('History is saved, but the ballots could not be deleted (' + err.message + '). ' +
-              'Rejoin this session with its code and press End session again to delete them.');
-          }) : null;
-        }).then(function() {
-          var ov = $('ending-overlay');
-          if (ov) ov.remove();
-          window.location.href = 'history';
-        }).catch(function(err) {
-          var ov = $('ending-overlay');
-          if (ov) ov.remove();
-          alert('Warning: session ended but history failed to save. ' + err.message);
-        });
+      // The saved session stays until the job is done, so reloading the page retries it.
+      return finishEnding(savingSid, savingCode).then(function() {
+        clearSavedSessionFor(savingSid);
+        var ov = $('ending-overlay');
+        if (ov) ov.remove();
+        window.location.href = 'history';
+      }, function(err) {
+        var ov = $('ending-overlay');
+        if (ov) ov.remove();
+        alert('The session is ended and voting has stopped, but ' + err.message + '. ' +
+          'Its history is not saved yet and its ballots are still there. Reload this page to try again.');
       });
     }).catch(function(err) {
       var ov = $('ending-overlay');
@@ -1991,6 +2024,12 @@
         db.ref('sessions/' + saved.sid + '/meta/status').once('value').then(function(snap) {
           if (snap.val() && snap.val() !== 'ended') {
             rejoinSession(saved.sid, saved.code, saved.type, saved.opts);
+          } else if (snap.val() === 'ended') {
+            // Ended in this tab but not finished (history or ballots): finish it now.
+            finishEnding(saved.sid, saved.code).then(function() { clearSavedSessionFor(saved.sid); }, function(err) {
+              alert('The last session is ended, but ' + err.message + '. ' +
+                'Its history is not saved yet and its ballots are still there. Reload this page to try again.');
+            });
           } else {
             clearSavedSession();
           }

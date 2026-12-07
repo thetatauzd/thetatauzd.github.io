@@ -206,7 +206,7 @@ imports/{push}            { kind: 'sheetSync', term, at, by, byName, status: don
 | site/rushPictures | **anyone, signed in or not** (the rush page fetches `/site/rushPictures.json` only while rush is open) | admin only, written in the same update as site/rush. hero and events/0-9 (same index as site/rush/events), each a full JPEG data URL ≤ 100k chars. Closing rush needs no cleanup: a closed page never downloads them. |
 | ledger entries | | never overwritten (`!data.exists()`), must carry createdBy = auth.uid |
 | pledge nodes | pledges, standards, settings holders; self reads own pledge | pledges |
-| votes / hasVoted / progress | | only `status === 'active'` (or legacy records without a status) |
+| votes / hasVoted / progress | | only `status === 'active'` (or legacy records without a status); a `.validate` refuses any value once the session's `meta/status` is `ended`, admins included (secret ballot: End session deletes them all) |
 
 ## Gateway and Refresh from sheet
 

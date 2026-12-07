@@ -72,6 +72,21 @@
     try { store().removeItem(STORAGE_KEY); } catch (e) {}
   }
 
+  // Secret ballot: picks kept on this phone for a session (an up-next pick, an unsent scorecard)
+  // are removed when this page sees the session end or the brother removed (while open, or on
+  // the next visit), and every saved pick at sign-out (a phone can be shared).
+  function clearSessionPicks(sid) {
+    if (!sid) return;
+    try {
+      var s = store(), drop = [];
+      for (var i = 0; i < s.length; i++) {
+        var k = s.key(i);
+        if (k && (k.indexOf('pending_' + sid + '_') === 0 || k.indexOf('quiz_' + sid + '_') === 0)) drop.push(k);
+      }
+      drop.forEach(function(k) { s.removeItem(k); });
+    } catch (e) {}
+  }
+
   function getSavedVotingSession() {
     try {
       var raw = store().getItem(STORAGE_KEY);
@@ -893,6 +908,7 @@
             disconnected = true;
             detachAllListeners();
             clearVotingSession();
+            clearSessionPicks(sid);
             showStep('step-kicked');
           }).catch(function() {});
         }, 3000);
@@ -945,8 +961,10 @@
       var status = snap.val();
       if (status === 'ended' && !disconnected) {
         disconnected = true;
+        clearTimeout(progressTimer);   // an unsent progress note must not land after the end
         detachAllListeners();
         clearVotingSession();
+        clearSessionPicks(sid);
         showStep('step-ended');
       }
     }, function() {});
@@ -1195,6 +1213,7 @@
 
       db.ref('sessions/' + sid + '/meta/status').once('value').then(function(metaSnap) {
         if (metaSnap.val() === 'ended') {
+          clearSessionPicks(sid);
           showJoinError('This session has already ended.');
           return;
         }
@@ -1216,6 +1235,7 @@
         connectToSession(saved.sid, uid);
       } else {
         clearVotingSession();
+        clearSessionPicks(saved.sid);
       }
     }).catch(function() {
       clearVotingSession();

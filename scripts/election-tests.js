@@ -92,7 +92,7 @@ var dbElection = dbSrc.slice(dbSrc.indexOf('// ── Elections ──'), dbSrc.
 ok(!/=>|`|^\s*(let|const|class)\s/m.test(dbElection), 'the db.js election helpers are plain ES5');
 ok(std.indexOf("if (p.election) {\n        renderElectionResults") !== -1, 'election results never show the "Who voted what" table');
 ok(std.indexOf('pollSnap.voters') === -1 && std.indexOf('secret: true') !== -1 && /ballots: useSaved/.test(std), 'history keeps no per-person ballots (election polls or any other), only the count');
-ok(std.indexOf("drop[base + '/votes'] = null;") !== -1 && std.indexOf("drop[base + '/aggregation'] = ep.aggregation || null;") !== -1,
+ok(std.indexOf("updates[base + '/votes'] = null;") !== -1 && std.indexOf("updates[base + '/aggregation'] = kept.aggregation || null;") !== -1,
   'election ballots are deleted when the session ends, and the poll keeps its totals');
 var rer = std.slice(std.indexOf('function renderElectionResults'), std.indexOf('function addRunoff'));
 ok(/if \(!closed\) \{[\s\S]*?return;\s*\}/.test(rer) && rer.indexOf('box.classList.add(\'hidden\');') !== -1 &&
@@ -100,8 +100,8 @@ ok(/if \(!closed\) \{[\s\S]*?return;\s*\}/.test(rer) && rer.indexOf('box.classLi
 ok(/if \(!closed\) \{[^}]*The names and totals show when you close the poll/.test(rer), 'the open-poll message says the totals come at close');
 ok(std.indexOf("closePoll(!(getCurrentPollData() || {}).election)") !== -1, 'Close stays on an election poll (no jump to the next position)');
 ok(std.indexOf("update({ status: 'open', aggregation: null })") !== -1, 'reopening a poll drops its saved totals');
-ok(/function endSession\(\) \{[\s\S]*?meta\/status'\)\.once\('value'\)[\s\S]*?if \(snap\.val\(\) !== 'ended'\) \{ endSessionNow\(\); return; \}/.test(std),
-  'ending a session that is already ended changes nothing');
+ok(/function endSession\(\) \{[\s\S]*?meta\/status'\)\.once\('value'\)[\s\S]*?if \(snap\.val\(\) !== 'ended'\) \{ endSessionNow\(\); return; \}[\s\S]*?finishEnding\(checkSid, checkCode\)/.test(std),
+  'ending a session that is already ended does not end it again: it keeps the saved history and only finishes what did not complete');
 var vjs = fs.readFileSync(path.join(root, 'portal/js/voting.js'), 'utf8');
 ok(vjs.indexOf("group.style.gridTemplateColumns = long ? '1fr'") !== -1, 'a long or crowded ballot stacks one name per row on a phone');
 var hist = fs.readFileSync(path.join(root, 'portal/history.html'), 'utf8');

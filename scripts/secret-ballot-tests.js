@@ -150,15 +150,25 @@ eq([yctx.sessionYear({ endedAt: '2026-11-09T20:00:00.000Z' }), yctx.sessionYear(
 var std = fs.readFileSync(path.join(root, 'portal/js/standards.js'), 'utf8');
 ok(std.indexOf('pollSnap.voters') === -1 && std.indexOf('secret: true') !== -1, 'the history snapshot keeps no per-voter records');
 var endFn = std.slice(std.indexOf('function endSessionNow'), std.indexOf('// ── Add poll ──'));
-ok(endFn.indexOf("drop[base + '/votes'] = null;") !== -1 && endFn.indexOf('!ep.election') === -1, 'ending a session deletes every poll\'s ballots, not only elections');
+ok(endFn.indexOf('sessionByCode') === -1 && /return finishEnding\(savingSid, savingCode\)\.then\(function\(\) \{\s*clearSavedSessionFor\(savingSid\);/.test(endFn),
+  'End session keeps the code and the saved session until the history is saved and the ballots are deleted');
+ok(endFn.indexOf("immediateUpdates['sessions/' + savingSid + '/meta/endedAt'] = new Date().toISOString();") !== -1,
+  'End session records when it ended, so a later finish keeps the right date');
 var upd = std.slice(std.indexOf('function updateResults'), std.indexOf('function renderRankedResults'));
 ok(/if \(p\.status !== 'closed'\) \{[\s\S]*?return;\s*\}/.test(upd), 'while a poll is open, Standards sees the ballot count only');
 ok(upd.indexOf('decodeBallot') === -1 && upd.indexOf('getName') === -1, 'the live results never list a brother next to a vote');
 var snapFn = std.slice(std.indexOf('function buildSessionSnapshot'), std.indexOf('function computeResult'));
 ok(/var useSaved = p\.status === 'closed' && !!p\.aggregation;/.test(snapFn), 'a closed poll keeps the totals from when it closed (a late ballot cannot change the record)');
-ok(endFn.indexOf("alert('History is saved, but the ballots could not be deleted") !== -1, 'if deleting the ballots fails, Standards is told');
-ok(/dropLeftoverBallots\(checkSid\)/.test(std) && /sessionHistory\/' \+ sid \+ '\/endedAt'\)\.once/.test(std),
-  'ending an already-ended session deletes any ballots left, only once its history is saved');
+ok(/Reload this page to try again/.test(endFn), 'if ending does not finish, Standards is told how to finish it');
+var endOnce = std.slice(std.indexOf('function endSession()'), std.indexOf('function finishEnding'));
+ok(/finishEnding\(checkSid, checkCode\)\.then\(function\(\) \{\s*clearSavedSessionFor\(checkSid\);/.test(endOnce) && std.indexOf('dropLeftoverBallots') === -1,
+  'End session on an already-ended session finishes whatever did not complete');
+ok(/else if \(snap\.val\(\) === 'ended'\) \{[\s\S]*?finishEnding\(saved\.sid, saved\.code\)\.then\(function\(\) \{ clearSavedSessionFor\(saved\.sid\); \},/.test(std),
+  'reloading the Standards page finishes a session this tab ended but could not finish');
+ok(/if \(statusSnap\.val\(\) === 'ended'\) \{[\s\S]*?return finishEnding\(existingSid, code\)\.then\(function\(\) \{\s*return createNewSession\(code, uid\);\s*\}, function\(err\) \{/.test(std),
+  'entering the code of an unfinished ended session finishes it first, and reuses the code only if that worked');
+var csf = std.slice(std.indexOf('function clearSavedSessionFor'), std.indexOf('function endSessionNow'));
+ok(/if \(saved && saved\.sid === sid\) clearSavedSession\(\);/.test(csf), 'a finish never clears the saved entry of a newer session');
 var stdHtml = fs.readFileSync(path.join(root, 'portal/standards.html'), 'utf8');
 ok(stdHtml.indexOf('Who voted what') === -1 && stdHtml.indexOf('results-voters') === -1, 'the "Who voted what" table is gone from Standards');
 var exp = std.slice(std.indexOf('function exportExcel'), std.indexOf('// ── Real-time listeners'));
@@ -177,5 +187,100 @@ var dbSrc = fs.readFileSync(path.join(root, 'portal/js/db.js'), 'utf8');
 var sec = dbSrc.slice(dbSrc.indexOf('// ── Secret ballot ──'), dbSrc.indexOf('global.PortalDb'));
 ok(sec.length > 0 && !/=>|`|^\s*(let|const|class)\s/m.test(sec), 'the db.js secret ballot helpers are plain ES5');
 
-console.log('\n' + (fail ? fail + ' FAILED, ' : 'All ') + pass + ' tests passed');
-process.exit(fail ? 1 : 0);
+
+// ── Rules: no ballot in an ended session ──
+var rules = JSON.parse(fs.readFileSync(path.join(root, 'firebase-database.rules.json'), 'utf8')).rules;
+var pollRules = rules.sessions.$sessionId.polls.$pollId;
+var ENDED = "root.child('sessions').child($sessionId).child('meta').child('status').val() !== 'ended'";
+ok([pollRules.votes.$voteUid['.validate'], pollRules.hasVoted.$uid['.validate'], pollRules.progress.$uid['.validate']].every(function (r) { return r === ENDED; }),
+  'a .validate rule (which a higher .write grant cannot override, so admins too) refuses a ballot, hasVoted or progress in an ended session');
+
+// ── voting.js: picks kept on the phone go when the session ends ──
+var votingSrc = fs.readFileSync(path.join(root, 'portal/js/voting.js'), 'utf8');
+store = { 'pending_s1_p1': '{}', 'quiz_s1_p2': '{}', 'pending_s10_p1': '{}', 'quiz_s2_p1': '{}', voting_session: '{}', 'portal-theme': 'dark' };
+var vctx = { window: { localStorage: fakeLs } };
+vm.createContext(vctx);
+vm.runInContext('function store() { return window.localStorage; }\n' +
+  votingSrc.slice(votingSrc.indexOf('  function clearSessionPicks'), votingSrc.indexOf('  function getSavedVotingSession')) + '\nclearSessionPicks("s1");', vctx);
+eq(keys().sort(), ['pending_s10_p1', 'portal-theme', 'quiz_s2_p1', 'voting_session'], 'when a session ends, only that session\'s saved picks are removed from the phone');
+var lse = votingSrc.slice(votingSrc.indexOf('function listenForSessionEnd'), votingSrc.indexOf('// ── Poll listening'));
+ok(lse.indexOf('clearSessionPicks(sid);') !== -1 && lse.indexOf('clearTimeout(progressTimer);') !== -1, 'the session-end listener removes them and stops an unsent progress note');
+var kick = votingSrc.slice(votingSrc.indexOf('function listenForKick'), votingSrc.indexOf('function listenForSessionEnd'));
+ok(kick.indexOf('clearSessionPicks(sid);') !== -1, 'a brother removed from the session loses the saved picks too');
+
+// ── finishEnding: one atomic write saves history and deletes every ballot ──
+function fakeDb(tree, failPath) {
+  var calls = [];
+  function at(p) { return String(p || '').split('/').filter(Boolean).reduce(function (n, k) { return n == null ? null : n[k]; }, tree); }
+  return { calls: calls, ref: function (p) { return {
+    once: function () {
+      if (failPath && String(p).indexOf(failPath) !== -1) return Promise.reject(new Error('denied'));
+      var v = at(p); v = v === undefined || v === null ? null : JSON.parse(JSON.stringify(v));
+      return Promise.resolve({ val: function () { return v; }, exists: function () { return v !== null; } });
+    },
+    update: function (u) { calls.push(JSON.parse(JSON.stringify(u))); return Promise.resolve(); },
+    transaction: function (fn) { var next = fn(at(p) === undefined ? null : at(p)); calls.push({ tx: p, value: next === undefined ? null : next }); return Promise.resolve(); }
+  }; } };
+}
+var endSrc = std.slice(std.indexOf('  // cb(snapshot, failed, pollIds)'), std.indexOf('  // ── End session ──')) +
+  std.slice(std.indexOf('  // Secret ballot: finishes ending'), std.indexOf('  function endSessionNow'));
+ok(std.indexOf('  // cb(snapshot, failed, pollIds)') !== -1 && std.indexOf('  // Secret ballot: finishes ending') !== -1 && /function buildSessionSnapshot[\s\S]*function computeResult[\s\S]*function finishEnding[\s\S]*function clearSavedSessionFor/.test(endSrc),
+  'the end-session code the tests run was found in standards.js');
+function runFinish(tree, failPath, code) {
+  var fctx = { console: console, Promise: Promise, JSON: JSON, PortalDb: D, sessionType: null, voteOptions: [], db: fakeDb(tree, failPath) };
+  vm.createContext(fctx);
+  vm.runInContext(endSrc + '\nthis.finishEnding = finishEnding;', fctx);
+  return fctx.finishEnding('S1', code === undefined ? 'ABCD' : code).then(function () { return { ok: true, calls: fctx.db.calls }; },
+    function (err) { return { ok: false, err: err.message, calls: fctx.db.calls }; });
+}
+function liveTree() {
+  return {
+    sessions: { S1: { meta: { status: 'ended', createdAt: 1, endedAt: '2026-11-09T20:00:00.000Z', sessionType: 'regular' }, pollOrder: ['P1', 'P2'], polls: {
+      P1: { name: 'Bid: Casey Rowe', type: 'rush_bid', status: 'open', votes: { u1: { vote: 'yes' }, u2: { vote: 'no' }, u3: { vote: 'yes' } }, hasVoted: { u1: true, u2: true, u3: true }, progress: { u1: { answered: 1 } } },
+      P2: { name: 'Motion', type: 'motion', status: 'closed', aggregation: { yes: 2, no: 1, abstain: 0, totalVoters: 3 }, votes: { u1: { vote: 'yes' }, u2: { vote: 'yes' }, u3: { vote: 'no' }, u4: { vote: 'yes' } }, hasVoted: { u4: true } },
+      P3: { name: 'Off the queue', type: 'motion', status: 'open', votes: { u5: { vote: 'no' } }, hasVoted: { u5: true } },
+      P4: { name: 'Stray', type: 'motion', status: 'upcoming', hasVoted: { u6: true } }
+    } } },
+    sessionByCode: { ABCD: 'S1' }
+  };
+}
+var asyncTests = runFinish(liveTree()).then(function (r) {
+  var u = r.calls[0] || {};
+  ok(r.ok && r.calls.length === 2 && !r.calls[0].tx, 'ending writes once (history and the deletion together, or nothing), then releases the code');
+  var h = u['sessionHistory/S1'] || { polls: {} };
+  eq([h.polls.P1 && h.polls.P1.aggregation.yes, h.polls.P1 && h.polls.P1.ballots, h.polls.P1 && h.polls.P1.secret], [2, 3, true], 'history keeps an open poll\'s totals from its ballots');
+  eq(h.polls.P2 && [h.polls.P2.aggregation.yes, h.polls.P2.ballots], [2, 3], 'a closed poll keeps the totals from when it closed, not a late ballot');
+  ok(JSON.stringify(h).indexOf('u1') === -1 && JSON.stringify(h).indexOf('voters') === -1, 'history names nobody');
+  eq(h.endedAt, '2026-11-09T20:00:00.000Z', 'history keeps the time the session ended, not the time it was finished');
+  ok(h.polls.P3 && h.polls.P3.ballots === 1 && u['sessions/S1/polls/P3/votes'] === null, 'a poll missing from the queue that holds ballots is saved and its ballots deleted too');
+  ok(!h.polls.P4 && u['sessions/S1/polls/P4/hasVoted'] === null && !u.hasOwnProperty('sessions/S1/polls/P4/status'), 'a never-run poll stays out of history, but any who-voted list on it is deleted');
+  ok(['P1', 'P2'].every(function (pid) { var b = 'sessions/S1/polls/' + pid + '/';
+    return u.hasOwnProperty(b + 'votes') && u[b + 'votes'] === null && u[b + 'hasVoted'] === null && u[b + 'progress'] === null && u[b + 'status'] === 'closed'; }),
+    'the same write deletes every poll\'s ballots, who voted and progress, and closes the poll');
+  eq(u['sessions/S1/polls/P1/aggregation'], h.polls.P1.aggregation, 'the poll keeps the same totals as history');
+  ok(!u.hasOwnProperty('sessionByCode/ABCD') && r.calls[1] && r.calls[1].tx === 'sessionByCode/ABCD' && r.calls[1].value === null, 'the code is released after the write');
+  var t = liveTree(); t.sessionByCode.ABCD = 'S2';
+  return runFinish(t);
+}).then(function (r) {
+  ok(r.ok && r.calls[1] && r.calls[1].value === 'S2', 'a code already reused by a newer session is left alone (checked when it is released)');
+  var t = liveTree();
+  t.sessionHistory = { S1: { endedAt: 'x', sessionTitle: 'Fall bids', label: 'Bid vote', polls: { P1: { name: 'Bid: Casey Rowe', aggregation: { yes: 2, no: 1, abstain: 0 }, ballots: 3, secret: true } } } };
+  return runFinish(t);
+}).then(function (r) {
+  var u = r.calls[0] || {};
+  ok(r.ok && !u.hasOwnProperty('sessionHistory/S1') && u.hasOwnProperty('sessionHistory/S1/polls/P2') && !u.hasOwnProperty('sessionHistory/S1/polls/P1'),
+    'finishing again keeps the saved history (name, label) and adds only the polls it is missing');
+  ok(u['sessions/S1/polls/P1/votes'] === null && u['sessions/S1/polls/P2/votes'] === null, 'and still deletes every ballot left');
+  return runFinish(liveTree(), 'S1/polls');
+}).then(function (r) {
+  ok(!r.ok && r.calls.length === 0 && /the session could not be read, so nothing was saved or deleted/.test(r.err),
+    'if the polls cannot be read, nothing is saved or deleted, and the reason is given');
+  return runFinish(liveTree(), 'pollOrder');
+}).then(function (r) {
+  ok(!r.ok && r.calls.length === 0 && /the session could not be read/.test(r.err), 'the same if the session cannot be read');
+});
+
+asyncTests.then(function () {
+  console.log('\n' + (fail ? fail + ' FAILED, ' : 'All ') + pass + ' tests passed');
+  if (fail) process.exitCode = 1;
+}, function (err) { console.log('FAIL the async tests threw: ' + (err && err.stack || err)); process.exitCode = 1; });

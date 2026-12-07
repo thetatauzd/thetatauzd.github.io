@@ -215,10 +215,21 @@ Every vote is a secret ballot, not only elections. The portal never shows or sav
 - While a poll is open, Standards sees only how many ballots are in. The results show when the poll closes
   (next to the live "waiting on" list, moving totals would show how each brother voted).
 - There is no "Who voted what" table, and the exports hold totals and percentages only.
-- When Standards ends the session, the totals go to history (`aggregation`, `ballots`) and every ballot under
-  `sessions/{id}/polls/{pid}/votes` is deleted. History saved before December 2026 had a `voters` list; those
-  were turned into totals and deleted with `node scripts/secret-ballot-cleanup.js --history --apply` (dry run
-  without `--apply`).
+- When Standards ends the session, voting stops at once (`meta/status` = `ended`, `meta/endedAt`). Then one atomic
+  write (`finishEnding` in `portal/js/standards.js`) saves the totals to history (`aggregation`, `ballots`) and
+  deletes every poll's `votes`, `hasVoted` and `progress`, so the record and the deletion never come apart. If the
+  session cannot be read, nothing is written. The access code is released after that write, and only while it
+  still points at the session; until then pressing End session again, reloading the Standards page, or entering
+  the code again finishes the job (a new session takes the code only once the old one is finished). A saved
+  history (with any rename or label) is kept on a retry.
+- A `.validate` rule refuses a ballot (`votes`, `hasVoted`, `progress`) in a session whose `meta/status` is
+  `ended`, for everyone including admins (a `.write` grant higher up cannot override a `.validate`), so a phone
+  that was offline cannot add one after the end. Deletes are not affected.
+- Picks kept on a phone (`pending_{sid}_{pid}`, `quiz_{sid}_{pid}` in localStorage) are removed when the Voting
+  page sees the session end or the brother removed (while open, or on the next visit), and every saved pick is
+  removed at sign-out.
+- History saved before December 2026 had a `voters` list; those were turned into totals and deleted with
+  `node scripts/secret-ballot-cleanup.js --history --apply` (dry run without `--apply`).
 - Helpers in `portal/js/db.js`: `savedTotals`, `ballotCount`, `optionShares`, `candidateTotals`. A ranked
   aggregation keeps each candidate's score spread (`dist`, keys `s2` ... `s-2`) so history can still show it.
   Tests: `node scripts/secret-ballot-tests.js`.
@@ -241,7 +252,7 @@ Thresholds are **not adjustable during an active vote**. They are fixed at poll 
 3. Add polls to the queue (name + type). Hit **Enter** or the Add button.
 4. Click **Open poll** to start voting. Brothers see the poll live.
 5. Click **Close poll**, votes are locked, aggregation is saved and the results show, next poll auto-advances (an election poll stays on screen to show who has a majority and offer a runoff; press **Next poll** to move on).
-6. Click **End session**, all brothers are disconnected, the totals are saved to history and every ballot is deleted.
+6. Click **End session**, all brothers are disconnected, the totals are saved to history and every ballot (and who voted) is deleted.
 
 If the page is accidentally refreshed, the session auto-reconnects using the same code.
 
@@ -275,7 +286,7 @@ sessionByCode/
 sessions/
   {sessionId}/
     meta/
-      accessCode, createdBy, createdAt, status ('active' | 'ended'), sessionType
+      accessCode, createdBy, createdAt, status ('active' | 'ended'), endedAt, sessionType
     currentPollIndex            # Index into pollOrder array
     pollOrder                   # Array of poll IDs in queue order
     polls/
