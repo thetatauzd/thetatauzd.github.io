@@ -158,7 +158,7 @@
         if (!C.isChargedStatus(dir[uid].status, S)) return;
         updates['ledger/' + id + '/' + uid + '/dues_' + id] = { type: 'charge', item: 'Dues', amount: S.policy.dues.amount, dueDate: $('nt-due').value, date: C.ymd(new Date()), accruesLate: true, demeritsIfLate: S.policy.dues.demeritsIfLate || 0, createdBy: me.uid, createdByName: me.name || '', createdAt: now };
       });
-      updates['terms/' + id + '/duesChargedAt'] = now;
+      updates['terms/' + id].duesChargedAt = now;   // inside the term object: a multi-path update may not hold a path and its child
     });
     done.then(function () { return PortalOps.db.ref().update(updates); }).then(function () {
       PortalOps.logChange(id, 'rollover', old, 'Started ' + id + ' from ' + old + ': ' + preview.carry.length + ' roll-overs' + (chargeDues ? ', dues charged' : ''), me);
