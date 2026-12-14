@@ -92,6 +92,13 @@
     eq('timeline: first two chapter absences are free, third costs 2', tl.lines.filter(function (l) { return /Chapter/.test(l.label); }).map(function (l) { return l.points; }), [0, 0, 2]);
     eq('timeline: starts with the roll-over', tl.lines[0].kind, 'rollover');
     eq('timeline: last running total is the total', tl.lines[tl.lines.length - 1].running, tlDem.total);
+    var tlCarry = carryFixture(); tlCarry.c.demeritsIfLate = 2;
+    var tlK = C.carryEntries(tlCarry, S, { asOf: '2026-12-14', date: '2026-12-14', fromTerm: 'F26', fromLabel: 'Fall 2026', toTerm: 'S27' });
+    Object.keys(tlK.carried).forEach(function (k) { tlCarry[k] = tlK.carried[k]; });
+    function carriedDetail(o) { return C.demeritTimeline('u', { ledger: tlCarry }, S, o).lines.filter(function (l) { return l.kind === 'payment'; }).map(function (l) { return l.detail; })[0]; }
+    eq('timeline: carried detail uses the term label when given',
+      [carriedDetail({ asOf: '2026-12-14', termLabels: { S27: 'Spring 2027' } }), carriedDetail({ asOf: '2026-12-14' })],
+      ['Balance carried to Spring 2027; these points stay on this term.', 'Balance carried to S27; these points stay on this term.']);
     eq('free chapter absences left', C.freeAbsences(C.computeDemerits('u', { events: events, attendance: att(['ch1']) }, S), S), { allowed: 2, used: 1, left: 1 });
 
     // 24-hour excuse rule and the semester scheduler.

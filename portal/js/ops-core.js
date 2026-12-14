@@ -367,6 +367,7 @@
     var s = withDefaults(settings);
     opts = opts || {};
     var asOf = toDate(opts.asOf) || new Date();
+    var termLabels = opts.termLabels || {};
     var lines = [];
     var ro = facts.rollover ? (Number(facts.rollover.points) || 0) : 0;
     if (ro || facts.rollover) lines.push({ date: null, order: 0, kind: 'rollover', label: 'Carried in from ' + ((facts.rollover && facts.rollover.from) || 'last term'), detail: (facts.rollover && facts.rollover.note) || '', points: ro });
@@ -405,7 +406,7 @@
     led.charges.forEach(function (c) {
       if (c.amount - c.paid - c.waived <= 0.005 || c.waived || !c.demeritsIfLate || c.onPlan || c.planHeld) return;
       if (c.dueDate && daysBetween(c.dueDate, asOf) > (s.policy.dues.graceDays || 0)) {
-        lines.push({ date: c.dueDate, order: 3, kind: 'payment', label: 'Unpaid past due: ' + c.item, detail: c.status === 'carried' ? 'Balance carried to ' + (c.carriedTo || 'the next term') + '; these points stay on this term.' : 'Removed once it is paid', points: c.demeritsIfLate });
+        lines.push({ date: c.dueDate, order: 3, kind: 'payment', label: 'Unpaid past due: ' + c.item, detail: c.status === 'carried' ? 'Balance carried to ' + ((c.carriedTo && termLabels[c.carriedTo]) || c.carriedTo || 'the next term') + '; these points stay on this term.' : 'Removed once it is paid', points: c.demeritsIfLate });
       }
     });
 

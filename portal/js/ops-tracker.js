@@ -29,8 +29,24 @@
   function termLabel(id) { var t = terms[id]; return (t && t.label) || id; }
   function carriedLabel(id) { return id ? termLabel(id) : 'the next term'; }
 
-  /** The day a closed term's numbers stop: the LOCAL day it closed (closedAt is an ISO time in UTC). */
-  function closeDay(termRecord) { return C.ymd(new Date((termRecord || {}).closedAt)); }
+  /** One rule for "closed": a term record with status closed and a closedAt time. */
+  function isClosed(rec) { return !!rec && typeof rec === 'object' && rec.status === 'closed' && !!rec.closedAt; }
+
+  /** The day a closed term's numbers stop: the LOCAL day it closed (closedAt is an ISO time in UTC), from terms[t]. */
+  function closeDay(t) { return C.ymd(new Date(terms[t].closedAt)); }
+
+  /** terms/{t}/pnm = { uid: true } is who was a pledge when the term closed. Older closed terms have none: use my status now. */
+  function pnmIn(t) {
+    var map = terms[t] && terms[t].pnm;
+    return map && typeof map === 'object' ? !!map[me.uid] : me.status === 'pnm';
+  }
+
+  /** { termId: label } for the timeline's "carried to" wording. */
+  function termLabels() {
+    var m = {};
+    Object.keys(terms).forEach(function (t) { m[t] = termLabel(t); });
+    return m;
+  }
 
   function readTerms() {
     return PortalOps.db.ref('terms').once('value').then(function (s) { return s.val() || {}; }).catch(function () { return {}; });
@@ -42,14 +58,14 @@
   /** Closed terms other than the current one, newest first. */
   function closedTerms() {
     return Object.keys(terms).filter(function (t) {
-      return TERM_ID.test(t) && t !== current && terms[t] && terms[t].status === 'closed';
+      return TERM_ID.test(t) && t !== current && isClosed(terms[t]);
     }).sort(function (a, b) { return C.termOrder(b, a); });
   }
 
-  /** ?term=X is a past view only when X looks like a term, is in terms and is not the current term. */
+  /** ?term=X is a past view only when X looks like a term, is not the current term and is closed. Other query keys are ignored. */
   function pastTermFromUrl() {
     var t = new URLSearchParams(global.location.search).get('term');
-    return t && TERM_ID.test(t) && terms[t] && t !== current ? t : null;
+    return t && TERM_ID.test(t) && t !== current && isClosed(terms[t]) ? t : null;
   }
 
   // ── Full page ──
@@ -63,7 +79,7 @@
       term = past || current;
       return load(term).then(function (f) {
         facts = f;
-        renderAll(past ? { asOf: closeDay(f.termRecord), past: true } : {});
+        renderAll(past ? { asOf: closeDay(past), past: true } : {});
         if (past) showReadOnly();
         else $('card-past').classList.toggle('hidden', !closedTerms().length);
         $('tracker-status').classList.add('hidden');
@@ -92,7 +108,7 @@
   function renderAll(opts) {
     opts = opts || {};
     var asOf = opts.asOf, past = !!opts.past, yet = past ? '' : ' yet';
-    var S = facts.settings, isPnm = me.status === 'pnm';
+    var S = facts.settings, isPnm = past ? pnmIn(term) : me.status === 'pnm';
     var dem = C.computeDemerits(me.uid, facts, S, { pnm: isPnm, asOf: asOf });
     var led = C.ledgerSummary(facts.ledger, S, { asOf: asOf });
     var svc = dem.service;
@@ -104,11 +120,11 @@
     $('st-buyout').textContent = dem.buyout ? money(dem.buyout) : '—';
     $('st-next').textContent = dem.serviceShortfallNext ? '+' + dem.serviceShortfallNext : '0';
     var p = S.policy;
-    // The extra-hour credit comes from the settings for this term: the Tracker sheet gives none (0).
+    // The extra-hour credit comes from the settings for this term: the settings for this term may give none (0).
     var erases = Number((p.service || {}).extraHourErases) || 0;
     $('st-explain').textContent = 'Warning at ' + p.warningThreshold + ', bad standing at ' + p.badStandingThreshold + '.' +
       (erases > 0 ? ' Each service hour past ' + svc.hoursRequired + ' erases ' + demeritsWord(erases) + '.' : '') +
-      ' A buy-out fine resets you to 0. Service shortfalls are added next term.';
+      ' A buy-out fine resets you to 0.' + (past ? '' : ' Service shortfalls are added next term.');
     var kv = [['Carried in from last term', dem.rolloverPoints]];
     Object.keys(dem.perType).forEach(function (t) {
       var x = dem.perType[t];
@@ -119,7 +135,7 @@
     if (dem.serviceCredit) kv.push(['Extra service hours', dem.serviceCredit]);
     kv.push(['Total', dem.total]);
     $('st-breakdown').innerHTML = kv.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('');
-    var tl = C.demeritTimeline(me.uid, facts, S, { pnm: isPnm, asOf: asOf });
+    var tl = C.demeritTimeline(me.uid, facts, S, { pnm: isPnm, asOf: asOf, termLabels: termLabels() });
     $('st-timeline').innerHTML = tl.lines.length ? '<li class="tl-head"><span>Date</span><span>What happened</span><span class="tl-pts">Change</span><span class="tl-run">Total</span></li>' + tl.lines.map(function (l) {
       var cls = l.points > 0 ? 'plus' : (l.points < 0 ? 'minus' : 'zero');
       return '<li><span class="tl-date">' + esc(l.date ? fmtDate(l.date).replace(/, \d{4}$/, '') : 'Start') + '</span><span>' + esc(l.label) + (l.detail ? '<span class="tl-detail">' + esc(l.detail) + '</span>' : '') + '</span>' +
@@ -167,14 +183,14 @@
         '<td>' + (c.settled ? '—' : money(c.owed)) + '</td></tr>';
     }).join('') : '<tr><td colspan="5" class="section-empty">Nothing charged' + yet + ' this term.</td></tr>';
     var d = p.dues;
-    $('pay-explain').textContent = 'Fees are late one day after the due date: $' + (d.lateLadder || []).join(', then $') + ' per week, then $' + d.lateAfterLadder + ' per week. Talk to the Treasurer for a payment plan.';
+    $('pay-explain').textContent = 'Fees are late one day after the due date: $' + (d.lateLadder || []).join(', then $') + ' per week, then $' + d.lateAfterLadder + ' per week.' + (past ? '' : ' Talk to the Treasurer for a payment plan.');
 
     // Service
     $('svc-approved').textContent = svc.approvedHours + (svc.pendingHours ? ' (+' + svc.pendingHours + ' pending)' : '');
     $('svc-required').textContent = svc.hoursRequired;
     $('svc-events').textContent = svc.distinctEvents + ' / ' + svc.eventsRequired;
     $('svc-explain').textContent = svc.met ? 'Requirement met.' + (erases > 0 ? ' Each extra approved hour erases ' + demeritsWord(erases) + '.' : '') :
-      'Still need ' + svc.hoursShort + ' hour' + (svc.hoursShort === 1 ? '' : 's') + (svc.eventsShort ? ' and ' + svc.eventsShort + ' more event' + (svc.eventsShort === 1 ? '' : 's') : '') + '. Falling short adds ' + svc.shortfallDemerits + ' demerits next term.';
+      'Still need ' + svc.hoursShort + ' hour' + (svc.hoursShort === 1 ? '' : 's') + (svc.eventsShort ? ' and ' + svc.eventsShort + ' more event' + (svc.eventsShort === 1 ? '' : 's') : '') + (past ? '.' : '. Falling short adds ' + svc.shortfallDemerits + ' demerits next term.');
     var entries = svc.entries.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
     $('svc-tbody').innerHTML = entries.length ? entries.map(function (e) {
       return '<tr><td>' + esc(e.eventName || '') + '</td><td>' + esc(fmtDate(e.date)) + '</td><td>' + esc(e.hours) + '</td><td>' + pill(e.status, e.status === 'approved' ? 'good' : (e.status === 'denied' ? 'bad' : 'warn')) + (e.countsAsEvent && e.status === 'approved' ? ' ' + pill('service event', 'good') : '') + (e.reviewNote ? ' <span style="font-size:0.78rem; color:#666;">' + esc(e.reviewNote) + '</span>' : '') + '</td></tr>';
@@ -201,8 +217,8 @@
    */
   function pastRow(t, f) {
     if (!C.hasTermRecords(f)) return '';
-    var asOf = closeDay(f.termRecord), S = f.settings;
-    var dem = C.computeDemerits(me.uid, f, S, { pnm: me.status === 'pnm', asOf: asOf });
+    var asOf = closeDay(t), S = f.settings;
+    var dem = C.computeDemerits(me.uid, f, S, { pnm: pnmIn(t), asOf: asOf });
     var led = C.ledgerSummary(f.ledger, S, { asOf: asOf });
     var svc = dem.service;
     var carried = led.charges.filter(function (c) { return c.carried > 0.005; })[0];
@@ -219,7 +235,8 @@
     var box = $('past-list');
     box.innerHTML = '<p class="step-hint">Loading…</p>';
     Promise.all(closedTerms().map(function (t) {
-      return load(t).then(function (f) { return pastRow(t, f); }).catch(function () {
+      return load(t).then(function (f) { return pastRow(t, f); }).catch(function (err) {
+        console.error('Past term failed', t, err);
         return '<p class="status-line error">Could not load ' + esc(termLabel(t)) + '.</p>';
       });
     })).then(function (rows) {

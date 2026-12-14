@@ -110,6 +110,11 @@ settings/sheetAliases/{nameKey} { name, uid } | { name, ignore: true }   -- shee
 terms/{termId}                  { label, startDate, endDate, duesDueDate, duesChargedAt, status: active|closed, source?: 'sheet', ...audit }
 terms/{termId}/policy           { eventTypes, policy, savedAt }   -- the numbers the term was run with, written when the term
                                                                -- closes; OpsCore.termSettings lays it over current settings.
+terms/{termId}/pnm              { <uid>: true }                  -- who was a pledge that term. Written when Semester Setup
+                                                               -- closes the term; readable by members like the rest of `terms`.
+                                                               -- Past views (My Tracker, member page) use it for "was a PNM in
+                                                               -- that term"; a term closed before this existed has none, so they
+                                                               -- fall back to the brother's current status.
 ```
 `settings/` is readable by every approved member and writable by admins and `perms/settings` holders, so
 `sheetPolicy` and `sheetAliases` must never hold anything personal beyond a name.

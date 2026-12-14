@@ -4,7 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Theta Tau Tracker</title>
-  <script>window.location.replace('tracker' + window.location.search);</script>
-  <noscript><a href="tracker">Open the Theta Tau Tracker</a></noscript>
+  <script>
+    // Keep the query and add from=preview: a phone with the OLD tracker page cached sends people here, and
+    // the old page does not know this key, so it cannot bounce them back in a loop.
+    window.location.replace('tracker' + (window.location.search ? window.location.search + '&' : '?') + 'from=preview');
+  </script>
 </head>
+<body>
+  <noscript><p><a href="tracker">Open the Theta Tau Tracker</a></p></noscript>
+</body>
 </html>

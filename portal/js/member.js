@@ -12,6 +12,8 @@
   var esc = C.esc, money = C.money, fmtDate = C.fmtDate;
   var me = null, S = null, uid = null, term = null, person = null;
   var terms = {};        // terms/{id} records; the current term may be the placeholder true
+  var closedPnm = null;  // true/false from a closed term's pnm map, else null (use the current status)
+  var termLabels = {};   // { termId: label } for the timeline
   var asOfOpts = {};     // { asOf } for a closed term, else {}
   var siteS = null;      // settings as stored; S is the copy for the term on screen (PortalOps.termSettings)
   var readOnly = true;   // the Tracker sheet owns the data until an admin switches the source of truth
@@ -23,14 +25,19 @@
   /** Read a path; null when the rules say no. */
   function read(path) { return PortalOps.db.ref(path).once('value').then(function (s) { return { ok: true, val: s.val() }; }).catch(function () { return { ok: false, val: null }; }); }
 
-  function withAsOf(o) { if (asOfOpts.asOf) o.asOf = asOfOpts.asOf; return o; }
+  function withAsOf(o) { if (asOfOpts.asOf) o.asOf = asOfOpts.asOf; o.termLabels = termLabels; return o; }
 
   function load() {
     var t = term;
     var rec = terms[t] && typeof terms[t] === 'object' ? terms[t] : null;
     S = PortalOps.termSettings(siteS, t, rec);
     // A closed term's late fees stop on the day it closed (local day), not today.
-    asOfOpts = rec && rec.status === 'closed' && rec.closedAt ? { asOf: C.ymd(new Date(rec.closedAt)) } : {};
+    var closed = !!rec && rec.status === 'closed' && !!rec.closedAt;
+    asOfOpts = closed ? { asOf: C.ymd(new Date(rec.closedAt)) } : {};
+    // terms/{t}/pnm = { uid: true } is who was a pledge when the term closed; older closed terms have none: current status.
+    closedPnm = closed && rec.pnm && typeof rec.pnm === 'object' ? !!rec.pnm[uid] : null;
+    termLabels = {};
+    Object.keys(terms).forEach(function (k) { termLabels[k] = (terms[k] && terms[k].label) || k; });
     return Promise.all([
       read('events/' + t), read('myAttendance/' + t + '/' + uid), read('excuses/' + t + '/' + uid), read('excuseFlags/' + t),
       read('adjustments/' + t + '/' + uid), read('rollover/' + t + '/' + uid), read('ledger/' + t + '/' + uid),
@@ -39,7 +46,7 @@
   }
 
   function render(d) {
-    var isPnm = person.status === 'pnm';
+    var isPnm = closedPnm === null ? person.status === 'pnm' : closedPnm;
     var attendance = {};
     Object.keys(d.att.val || {}).forEach(function (eid) { attendance[eid] = {}; attendance[eid][uid] = d.att.val[eid]; });
     var excusedEvents = {};
