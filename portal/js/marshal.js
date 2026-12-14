@@ -103,8 +103,8 @@
     marks = {}; classMembers().forEach(function (u) { marks[u] = existing[u] ? !!existing[u].present : false; });
     $('ma-list').innerHTML = Object.keys(marks).sort(function (a, b) { return name(a).localeCompare(name(b)); }).map(function (u) {
       return '<li><span class="bro-name">' + esc(name(u)) + '</span><span class="option-presets" style="margin:0; gap:0.3rem;">' +
-        '<button type="button" class="option-preset-btn good mk' + (marks[u] ? ' selected' : '') + '" data-uid="' + esc(u) + '" data-v="1" style="padding:0.3rem 0.7rem;">Present</button>' +
-        '<button type="button" class="option-preset-btn bad mk' + (!marks[u] ? ' selected' : '') + '" data-uid="' + esc(u) + '" data-v="0" style="padding:0.3rem 0.7rem;">Absent</button></span></li>';
+        '<button type="button" class="option-preset-btn good mk mark-btn' + (marks[u] ? ' selected' : '') + '" data-uid="' + esc(u) + '" data-v="1" style="padding:0.3rem 0.7rem;">Present</button>' +
+        '<button type="button" class="option-preset-btn bad mk mark-btn' + (!marks[u] ? ' selected' : '') + '" data-uid="' + esc(u) + '" data-v="0" style="padding:0.3rem 0.7rem;">Absent</button></span></li>';
     }).join('') || '<li class="section-empty">Add PNMs to the class first.</li>';
     $('ma-list').querySelectorAll('.mk').forEach(function (b) { b.addEventListener('click', function () { marks[this.getAttribute('data-uid')] = this.getAttribute('data-v') === '1'; renderMeetings(); }); });
   }
