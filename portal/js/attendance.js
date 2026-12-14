@@ -77,8 +77,14 @@
     selected = eventId; marks = {};
     var ev = events[eventId]; if (!ev) return;
     var existing = attendance[eventId] || {};
-    activeUids().forEach(function (uid) { marks[uid] = existing[uid] ? !!existing[uid].present : (ev.recorded ? false : null); });
-    Object.keys(existing).forEach(function (uid) { if (!(uid in marks)) marks[uid] = !!existing[uid].present; });   // people since gone inactive
+    // A recorded event already holds the roster of that day: show exactly that. Brothers who became active
+    // later were not members then, so they are not added as absent. An unrecorded event lists every active brother unmarked.
+    if (ev.recorded) {
+      Object.keys(existing).forEach(function (uid) { marks[uid] = !!existing[uid].present; });
+    } else {
+      activeUids().forEach(function (uid) { marks[uid] = existing[uid] ? !!existing[uid].present : null; });
+      Object.keys(existing).forEach(function (uid) { if (!(uid in marks)) marks[uid] = !!existing[uid].present; });   // people since gone inactive
+    }
     var typeDef = S.eventTypes[ev.type] || S.eventTypes.other;
     $('take-title').textContent = ev.title;
     $('take-sub').textContent = (ev.date ? C.fmtDate(ev.date) + ' · ' : '') + typeDef.label + (ev.recorded ? ' · recorded' : ' · not yet recorded');
@@ -162,6 +168,8 @@
     if (!selected) return;
     var ev = events[selected] || {};
     var msg = ev.recorded ? 'Remove "' + ev.title + '" AND the attendance taken for it? Demerits from it disappear.' : 'Remove "' + ev.title + '"?';
+    var nFlags = Object.keys(flags[selected] || {}).length;
+    if (nFlags > 0) msg += '\n\n' + nFlags + ' excuse request' + (nFlags === 1 ? ' is' : 's are') + ' filed for this event. They and their photos stay on file.';
     if (!confirm(msg)) return;
     var updates = {}, id = selected;
     updates['events/' + term + '/' + id] = null;
