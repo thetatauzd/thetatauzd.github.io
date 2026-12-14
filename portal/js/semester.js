@@ -126,6 +126,8 @@
   }
 
   function previewTerm() {
+    // A refused Preview must not leave an earlier term's preview, or a working Start button, on screen.
+    preview = null; $('nt-preview').innerHTML = ''; $('btn-start-term').classList.add('hidden');
     var id = ($('nt-id').value || '').trim().toUpperCase();
     if (!/^[FS]\d{2}$/.test(id)) return setStatus('nt-status', 'Term code like F26 or S27.', 'error');
     if (id === term) return setStatus('nt-status', 'That is the current term.', 'error');
@@ -164,7 +166,10 @@
     if (!preview || !$('nt-lead')) return;
     var points = preview.carry.reduce(function (t, c) { return t + c.points; }, 0);
     $('nt-lead').innerHTML = '<strong>' + preview.carry.length + '</strong> brothers would carry service shortfall demerits into ' + esc(preview.id) + ' (' + points + ' points total).';
-    $('nt-duesline').innerHTML = $('nt-dues').checked ? ' <strong>' + preview.active + '</strong> would be charged dues of ' + C.money(S.policy.dues.amount) + '.' : '';
+    // Start charges dues only when the box is ticked AND a Dues due date is set, so the sentence says the same.
+    $('nt-duesline').innerHTML = !$('nt-dues').checked ? '' : ($('nt-due').value
+      ? ' <strong>' + preview.active + '</strong> would be charged dues of ' + C.money(S.policy.dues.amount) + '.'
+      : ' Set a Dues due date to charge them.');
   }
 
   function startTerm() {
@@ -290,7 +295,8 @@
       $('btn-draft-clear').addEventListener('click', function () { drafts = []; renderDrafts(); setStatus('draft-status', ''); });
       $('btn-draft-create').addEventListener('click', createDrafts);
       $('btn-preview-term').addEventListener('click', previewTerm);
-      ['nt-dues', 'nt-carry'].forEach(function (k) { $(k).addEventListener('change', renderPreviewLine); });
+      ['nt-dues', 'nt-carry', 'nt-due'].forEach(function (k) { $(k).addEventListener('change', renderPreviewLine); });
+      $('nt-due').addEventListener('input', renderPreviewLine);
       $('btn-start-term').addEventListener('click', startTerm);
       renderDrafts(); renderPhotos();
       PortalOps.db.ref('events/' + term).on('value', function (snap) { events = snap.val() || {}; renderEvents(); });
