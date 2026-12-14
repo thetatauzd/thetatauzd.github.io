@@ -56,7 +56,10 @@
     if (!name) return setStatus('Say which event you attended.', 'error');
     if (!(hours > 0) || hours > 24) return setStatus('Enter the hours as a number, like 2 or 1.5.', 'error');
     if (!date) return setStatus('Pick the date.', 'error');
-    if (date > C.ymd(new Date())) return setStatus('That date is in the future. Log hours after you have done them.', 'error');
+    var problem = C.serviceDateProblem(date, C.ymd(new Date()), facts.termRecord);
+    if (problem === 'missing') return setStatus('Pick a real date.', 'error');
+    if (problem === 'future') return setStatus('That date is in the future.', 'error');
+    if (problem === 'before-term') return setStatus('That date is before ' + ((facts.termRecord || {}).label || term) + ' started.', 'error');
     if (photoPicker.busy()) return setStatus('Hang on, your photo is still being prepared.', 'error');
     if (!photos.length && !vouch) return setStatus('Add a photo, or name who can vouch for you.', 'error');
     var btn = $('btn-send'); btn.disabled = true; setStatus('Submitting…');

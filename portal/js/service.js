@@ -9,7 +9,7 @@
 
   var C = global.OpsCore;
   var esc = C.esc, fmtDate = C.fmtDate;
-  var me = null, S = null, term = null, all = null;
+  var me = null, S = null, term = null, all = null, prev = null, prevSvc = {}, prevRec = {};
   var bkSel = {}, weekStart = null;
 
   function $(id) { return document.getElementById(id); }
@@ -18,9 +18,19 @@
   function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(t) + '</span>'; }
   function isPnm(uid) { return (all.directory[uid] || {}).status === 'pnm'; }
 
-  function reload() {
-    return PortalOps.loadTermFacts(term, ['service']).then(function (f) { all = f; S = f.settings; renderAll(); });
+  // A pending entry from the previous term (filed late) stays approvable; a failed read means no stragglers.
+  function readOrEmpty(path) {
+    return PortalOps.db.ref(path).once('value').then(function (s) { return s.val() || {}; }).catch(function () { return {}; });
   }
+  function reload() {
+    prev = C.prevTerm(term);
+    return Promise.all([PortalOps.loadTermFacts(term, ['service']), prev ? readOrEmpty('service/' + prev) : {}, prev ? readOrEmpty('terms/' + prev) : {}]).then(function (r) {
+      all = r[0]; S = r[0].settings; prevSvc = r[1]; prevRec = r[2]; renderAll();
+    });
+  }
+  function termRecFor(t) { return t === term ? (all.termRecord || {}) : prevRec; }
+  function termLabel(t) { var rec = termRecFor(t); return rec.label || t; }
+  function problemText(label, p) { return p === 'future' ? 'in the future' : 'before ' + label + ' started'; }
   function people(filterFn) {
     return Object.keys(all.directory).filter(function (uid) { var d = all.directory[uid]; return d.status !== 'pending' && (!filterFn || filterFn(d)); })
       .sort(function (a, b) { return name(a).localeCompare(name(b)); });
@@ -30,31 +40,45 @@
 
   function renderReview() {
     var list = [];
-    Object.keys(all.service || {}).forEach(function (uid) { Object.keys(all.service[uid]).forEach(function (id) { list.push(Object.assign({ uid: uid, id: id }, all.service[uid][id])); }); });
+    function collect(svc, t) {
+      Object.keys(svc || {}).forEach(function (uid) { Object.keys(svc[uid] || {}).forEach(function (id) { list.push(Object.assign({ uid: uid, id: id, term: t }, svc[uid][id])); }); });
+    }
+    collect(all.service, term);
+    if (prev) collect(prevSvc, prev);
     var pending = list.filter(function (e) { return e.status === 'pending'; }).sort(function (a, b) { return (a.submittedAt || 0) - (b.submittedAt || 0); });
     $('rv-count').textContent = pending.length ? pending.length + ' pending' : 'nothing pending';
     $('rv-list').innerHTML = pending.length ? pending.map(function (e) {
-      return '<div class="cand" style="padding:0.6rem 0.8rem;"><div style="display:flex; gap:0.75rem; align-items:baseline; flex-wrap:wrap;"><strong>' + esc(name(e.uid)) + '</strong>' + (isPnm(e.uid) ? ' ' + pill('PNM') : '') + ' <span>' + esc(e.eventName || '') + '</span> <span style="color:#999; font-size:0.85rem;">' + esc(fmtDate(e.date)) + '</span> ' + pill(e.hours + ' h', 'warn') + '</div>' +
+      return '<div class="cand" data-term="' + esc(e.term) + '" data-uid="' + esc(e.uid) + '" data-id="' + esc(e.id) + '" style="padding:0.6rem 0.8rem;"><div style="display:flex; gap:0.75rem; align-items:baseline; flex-wrap:wrap;"><strong>' + esc(name(e.uid)) + '</strong>' + (isPnm(e.uid) ? ' ' + pill('PNM') : '') + (e.term !== term ? ' ' + pill(termLabel(e.term), 'warn') : '') + ' <span>' + esc(e.eventName || '') + '</span> <span style="color:#999; font-size:0.85rem;">' + esc(fmtDate(e.date)) + '</span> ' + pill(e.hours + ' h', 'warn') + '</div>' +
         '<div class="step-hint" style="margin:0.25rem 0;">' + (e.photoUrl ? '<a href="' + esc(e.photoUrl) + '" target="_blank" rel="noopener">Photo link</a> · ' : '') + (e.vouchedBy ? 'Vouched by ' + esc(e.vouchedBy) : ((e.photoIds || []).length || e.photoUrl ? '' : 'No photo or voucher')) + (e.description ? ' · ' + esc(e.description) : '') + '</div>' +
-        PortalPhotos.buttonsHtml('service', term, e.uid, e.photoIds) +
+        PortalPhotos.buttonsHtml('service', e.term, e.uid, e.photoIds) +
         '<div class="add-row" style="align-items:center;"><input class="field rv-hours" data-id="' + esc(e.id) + '" type="number" step="0.25" value="' + esc(e.hours) + '" style="max-width:90px;" title="Adjust hours before approving">' +
         '<label class="check-line" style="margin:0;"><input type="checkbox" class="rv-counts" data-id="' + esc(e.id) + '" checked> counts as a service event (untick for hours only)</label>' +
         '<input class="field rv-note" data-id="' + esc(e.id) + '" placeholder="Note (optional)" style="max-width:280px;">' +
         '<button type="button" class="btn btn-primary btn-small rv-act" data-uid="' + esc(e.uid) + '" data-id="' + esc(e.id) + '" data-v="approved" style="margin:0;">Approve</button>' +
-        '<button type="button" class="btn danger btn-small rv-act" data-uid="' + esc(e.uid) + '" data-id="' + esc(e.id) + '" data-v="denied" style="margin:0;">Deny</button></div></div>';
+        '<button type="button" class="btn danger btn-small rv-act" data-uid="' + esc(e.uid) + '" data-id="' + esc(e.id) + '" data-v="denied" style="margin:0;">Deny</button></div><div class="status-line rv-msg"></div></div>';
     }).join('') : '<p class="section-empty">All caught up.</p>';
     PortalPhotos.wire($('rv-list'));
     if (pending.length <= 12) PortalPhotos.loadAll($('rv-list'));
     $('rv-list').querySelectorAll('.rv-act').forEach(function (b) {
       b.addEventListener('click', function () {
-        var uid = this.getAttribute('data-uid'), id = this.getAttribute('data-id'), v = this.getAttribute('data-v');
-        var hours = parseFloat(document.querySelector('.rv-hours[data-id="' + id + '"]').value);
-        var note = document.querySelector('.rv-note[data-id="' + id + '"]').value.trim();
+        var card = this.closest('.cand'), msg = card.querySelector('.rv-msg');
+        var uid = card.getAttribute('data-uid'), id = card.getAttribute('data-id'), t = card.getAttribute('data-term'), v = this.getAttribute('data-v');
+        var entry = ((t === term ? all.service : prevSvc) || {})[uid];
+        entry = (entry || {})[id] || {};
+        function say(m) { msg.textContent = m; msg.className = 'status-line rv-msg error'; }
+        msg.textContent = ''; msg.className = 'status-line rv-msg';
+        var note = card.querySelector('.rv-note').value.trim();
         var upd = { status: v, reviewedBy: me.uid, reviewedByName: me.name || '', reviewedAt: new Date().toISOString(), reviewNote: note };
-        if (v === 'approved' && hours > 0) upd.hours = hours;
-        if (v === 'approved') upd.countsAsEvent = document.querySelector('.rv-counts[data-id="' + id + '"]').checked;
-        PortalOps.db.ref('service/' + term + '/' + uid + '/' + id).update(upd).then(function () {
-          PortalOps.logChange(term, 'service', uid, v + ' ' + (upd.hours || '') + 'h for ' + name(uid), me); return reload();
+        if (v === 'approved') {
+          var hours = parseFloat(card.querySelector('.rv-hours').value);
+          if (!(hours >= 0)) return say('Enter the hours to approve (0 or more).');
+          var problem = C.serviceDateProblem(entry.date, C.ymd(new Date()), termRecFor(t));
+          if (problem === 'future' || problem === 'before-term') return say('This entry\'s date is ' + problemText(termLabel(t), problem) + '. Deny it, or ask the brother to file it again with the right date.');
+          upd.hours = hours;
+          upd.countsAsEvent = card.querySelector('.rv-counts').checked;
+        }
+        PortalOps.db.ref('service/' + t + '/' + uid + '/' + id).update(upd).then(function () {
+          PortalOps.logChange(t, 'service', uid, v + (v === 'approved' ? ' ' + upd.hours + 'h' : '') + ' for ' + name(uid), me); return reload();
         }).catch(function (err) { alert(err.message || 'Failed.'); });
       });
     });
@@ -119,12 +143,15 @@
   }
   function bulkCredit() {
     var evName = $('bk-event').value.trim();
-    var hours = parseFloat($('bk-hours').value), date = $('bk-date').value || C.ymd(new Date());
+    var hours = parseFloat($('bk-hours').value), today = C.ymd(new Date()), date = $('bk-date').value || today;
     var key = 'bulk_' + C.nameKey(evName) + '_' + date.replace(/-/g, '');
     var uids = Object.keys(bkSel).filter(function (u) { return bkSel[u]; });
     if (!evName) return setStatus('bk-status', 'Name the event.', 'error');
     if (!(hours > 0)) return setStatus('bk-status', 'Enter the hours.', 'error');
     if (!uids.length) return setStatus('bk-status', 'Pick who attended.', 'error');
+    var problem = C.serviceDateProblem(date, today, all.termRecord);
+    if (problem === 'missing') return setStatus('bk-status', 'Pick a real date.', 'error');
+    if (problem) return setStatus('bk-status', problem === 'future' ? 'That date is in the future.' : 'That date is before ' + termLabel(term) + ' started.', 'error');
     var updates = {}, now = new Date().toISOString();
     uids.forEach(function (uid) {
       updates['service/' + term + '/' + uid + '/' + key] = { hours: hours, eventName: evName, date: date, week: C.weekOf(date), countsAsEvent: $('bk-counts').checked, name: name(uid), status: 'approved', submittedAt: firebase.database.ServerValue.TIMESTAMP, reviewedBy: me.uid, reviewedByName: me.name || '', reviewedAt: now, reviewNote: 'Credited by the Service Chair', description: '' };
@@ -147,6 +174,7 @@
       if (!s) return;
       term = PortalOps.currentTerm();
       $('bk-date').value = C.ymd(new Date());
+      $('bk-date').max = C.ymd(new Date());
       $('wk-prev').addEventListener('click', function () { shiftWeek(-7); });
       $('wk-next').addEventListener('click', function () { shiftWeek(7); });
       $('btn-bulk').addEventListener('click', bulkCredit);
