@@ -320,10 +320,10 @@ body {
 /* Treasurer balances: four tiles, two columns from 361px up, one below; values shrink instead of wrapping */
 .stat-grid.bal-stats { grid-template-columns: 1fr; margin: 0.5rem 0 0.75rem; }
 .bal-stats .stat-tile { min-width: 0; }
-.bal-stats .stat-value { font-size: clamp(1.05rem, 5.5vw, 1.6rem); }
+.bal-stats .stat-value { font-size: clamp(0.95rem, 5.5vw, 1.6rem); }
 @media (min-width: 361px) {
   .stat-grid.bal-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .bal-stats .stat-value { font-size: clamp(1.05rem, 4.4vw, 1.6rem); }
+  .bal-stats .stat-value { font-size: clamp(0.95rem, 4.4vw, 1.6rem); }
 }
 @media (min-width: 1024px) {
   .bal-stats .stat-value { font-size: clamp(1.2rem, 1.9vw, 1.6rem); }
@@ -1073,8 +1073,11 @@ body {
     white-space: normal;
     min-width: 110px;
     max-width: 110px;
-    overflow-wrap: break-word;
+    word-break: normal;
+    overflow-wrap: break-word;   /* names break between words; only a single very long word may split */
   }
+  /* The family-tree picker's clear button sits inside the input: typed text stops before it */
+  .ft-picker input.field { padding-right: 40px; }
 
   /* Phone fixes: 16px fields stop iOS zoom, 44px taps */
   input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not(.access-code-input),
@@ -1367,6 +1370,9 @@ main.ops-section { max-width: 1500px; }
 .ops-section .status-line { font-size: 0.9rem; margin: 0.5rem 0 0; }
 .ops-section .status-line.error { color: #c62828; }
 .ops-section .status-line.success { color: #2e7d32; }
+/* The empty message line under a Service review card takes no space until it shows a message */
+.ops-section .rv-msg { margin: 0; }
+.ops-section .rv-msg:not(:empty) { margin-top: 0.5rem; }
 .ops-section .kv { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 1rem; font-size: 0.9rem; }
 .ops-section .kv dt { color: #777; }
 .ops-section .kv dd { margin: 0; }
