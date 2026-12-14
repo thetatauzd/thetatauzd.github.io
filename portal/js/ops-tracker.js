@@ -149,7 +149,7 @@
       else if (x && x.status === 'pending') cell = pill('Absent · excuse pending', 'warn');
       else cell = pill('Absent', 'bad');
       var typeDef = S.eventTypes[ev.type] || S.eventTypes.other;
-      return '<tr><td>' + esc(ev.title) + '</td><td>' + esc(fmtDate(ev.date)) + '</td><td>' + esc(typeDef.label) + '</td><td>' + cell + '</td></tr>';
+      return '<tr><td>' + esc(ev.title) + '</td><td>' + esc(fmtDate(ev.date)) + '</td><td class="att-type">' + esc(typeDef.label) + '</td><td class="att-you">' + cell + '</td></tr>';
     });
     $('att-tbody').innerHTML = rowsHtml.length ? rowsHtml.join('') : '<tr><td colspan="4" class="section-empty">No events recorded' + yet + ' this term.</td></tr>';
     $('excuse-hours').textContent = p.attendance.excuseHoursBefore;

@@ -2,8 +2,10 @@
  * Layout check for the Brother Portal. Load it in a signed-in portal tab:
  *   var s=document.createElement('script'); s.src='/scripts/layout-check.js'; document.head.appendChild(s);
  * then PortalLayoutCheck.run(['index', 'standards-board'], 375).then(function (r) { window.__lc = r; });
- * Each page opens in a same-origin iframe, waits until the page is interactive and revealed (polling, 40 s cap), then 4500 ms, and reports overflow, small inputs
- * (font under 16px) and small tap targets (under 44px). Read-only: it never writes anything.
+ * Each page opens in a same-origin iframe, waits until the page is interactive and revealed
+ * (polling, 40 s cap), then 4500 ms, and reports overflow, small inputs (font under 16px) and
+ * small tap targets (under 44px; a 44px ::after hit area counts). A page that redirects to a
+ * different portal page reports { redirectedTo: '<path>' }. Read-only: it never writes anything.
  */
 (function () {
   'use strict';
@@ -37,6 +39,11 @@
     return Object.keys(map).map(function (k) { return map[k] > 1 ? k + ' x' + map[k] : k; });
   }
 
+  function hitArea(win, el) {
+    var a = win.getComputedStyle(el, '::after');
+    return a.content !== 'none' && a.position === 'absolute' && parseFloat(a.width) >= 44 && parseFloat(a.height) >= 44;
+  }
+
   function inspect(win, width) {
     var doc = win.document, over = {}, inputs = {}, taps = {};
     var all = doc.querySelectorAll('body *');
@@ -59,7 +66,7 @@
     for (i = 0; i < tapEls.length; i++) {
       el = tapEls[i];
       if (!visible(win, el)) continue;
-      if (el.getBoundingClientRect().height < 44) add(taps, el);
+      if (el.getBoundingClientRect().height < 44 && !hitArea(win, el)) add(taps, el);
     }
     return {
       scrollWidth: doc.documentElement.scrollWidth,
@@ -77,15 +84,17 @@
         if (f.parentNode) f.parentNode.removeChild(f);
         resolve(out);
       }
-      var want = page.split('?')[0], started = Date.now(), settling = false;
+      var want = page.split('?')[0], started = Date.now(), settling = false, redirected = '';
       function ready() {
         var d = f.contentDocument;
         if (!d || !d.body) return false;
         if (d.readyState !== 'interactive' && d.readyState !== 'complete') return false;
         var path = '';
         try { path = f.contentWindow.location.pathname; } catch (e) { return false; }
-        if (path.indexOf('about:') === 0 || path.slice(-want.length) !== want) {
-          if (!(path.slice(-want.length - 5) === want + '.html')) return false;
+        if (path.indexOf('about:') === 0) return false;
+        if (path.slice(-want.length) !== want && path.slice(-want.length - 5) !== want + '.html') {
+          if (path.indexOf('/portal/') !== -1 && d.readyState === 'complete') { redirected = path; return true; }
+          return false;
         }
         return !d.body.classList.contains('auth-pending');
       }
@@ -96,6 +105,7 @@
         if (settling || !ready()) return;
         settling = true;
         clearInterval(timer);
+        if (redirected) { finish({ redirectedTo: redirected }); return; }
         setTimeout(function () {
           var out;
           try { out = inspect(f.contentWindow, width); } catch (e) { out = { error: String(e && e.message || e) }; }
