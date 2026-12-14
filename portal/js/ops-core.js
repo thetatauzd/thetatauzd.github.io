@@ -557,7 +557,7 @@
       charges[c.key] = {
         key: c.key, item: c.item || 'Charge', amount: Number(c.amount) || 0, dueDate: c.dueDate || null, date: c.date || null,
         accruesLate: c.accruesLate !== false, demeritsIfLate: Number(c.demeritsIfLate) || 0,
-        paid: 0, waived: 0, waivedAt: null, planAt: null, planDueDate: null, settledAt: null, onPlan: false, history: [], reversed: false
+        paid: 0, waived: 0, carried: 0, carriedTo: null, waivedAt: null, planAt: null, planDueDate: null, settledAt: null, onPlan: false, history: [], reversed: false
       };
     });
     // Reversals cancel a specific entry.
@@ -573,13 +573,19 @@
         var amt = Number(e.amount) || 0;
         if (e.type === 'payment') {
           c.paid += amt;
-          if (!c.settledAt && c.paid + c.waived >= c.amount - 0.005) c.settledAt = e.date || ymd(asOf);
+          if (!c.settledAt && c.paid + c.waived + c.carried >= c.amount - 0.005) c.settledAt = e.date || ymd(asOf);
         } else if (e.type === 'waiver') {
           // "Waive the rest" (amount 0) also waives the late fee that actually accrued: frozen at settledAt
           // when the principal was already covered, otherwise up to the waiver date.
-          c.waived += amt || Math.max(0, c.amount + lateFeeFor(c, settings, c.settledAt || e.date || ymd(asOf)) - c.paid - c.waived);
+          c.waived += amt || Math.max(0, c.amount + lateFeeFor(c, settings, c.settledAt || e.date || ymd(asOf)) - c.paid - c.waived - c.carried);
           c.waivedAt = c.waivedAt || e.date || ymd(asOf);
-          if (!c.settledAt && c.paid + c.waived >= c.amount - 0.005) c.settledAt = c.waivedAt;
+          if (!c.settledAt && c.paid + c.waived + c.carried >= c.amount - 0.005) c.settledAt = c.waivedAt;
+        } else if (e.type === 'carried') {
+          // Moved to the next term as a new charge. Settles this charge like a waiver (amount 0 = the rest, late
+          // fee included, as of the entry's date) but is not money collected.
+          c.carried += amt || Math.max(0, c.amount + lateFeeFor(c, settings, c.settledAt || e.date || ymd(asOf)) - c.paid - c.waived - c.carried);
+          c.carriedTo = e.carriedTo || c.carriedTo;
+          if (!c.settledAt && c.paid + c.waived + c.carried >= c.amount - 0.005) c.settledAt = e.date || ymd(asOf);
         } else if (e.type === 'plan') {
           c.planAt = e.date || ymd(asOf);
           c.planDueDate = e.planDueDate || null;
@@ -587,7 +593,7 @@
         c.history.push(e);
       });
 
-    var totalCharged = 0, totalPaid = 0, totalWaived = 0, totalLate = 0, balance = 0;
+    var totalCharged = 0, totalPaid = 0, totalWaived = 0, totalCarried = 0, totalLate = 0, balance = 0;
     var out = [];
     Object.keys(charges).forEach(function (k) {
       var c = charges[k];
@@ -595,19 +601,117 @@
       // A late fee is money owed, not a demerit trigger. settledAt = the day the principal was covered:
       // the fee stops growing then but is still owed until paid or waived.
       c.lateFee = lateFeeFor(c, settings, c.settledAt || asOf);
-      c.remaining = Math.max(0, c.amount - c.paid - c.waived);                         // principal left
-      c.settled = c.paid + c.waived >= c.amount + c.lateFee - 0.005;                   // principal AND fee covered
+      c.remaining = Math.max(0, c.amount - c.paid - c.waived - c.carried);                         // principal left
+      c.settled = c.paid + c.waived + c.carried >= c.amount + c.lateFee - 0.005;                   // principal AND fee covered
       c.feeOnly = !c.settled && c.remaining <= 0.005;                                  // principal paid, only the fee left
       c.onPlan = !!c.planAt && !c.settled && !c.feeOnly && (!c.planDueDate || toDate(c.planDueDate) >= asOf);
-      c.owed = c.settled ? 0 : Math.round((c.amount + c.lateFee - c.paid - c.waived) * 100) / 100;
+      c.owed = c.settled ? 0 : Math.round((c.amount + c.lateFee - c.paid - c.waived - c.carried) * 100) / 100;
       c.isLate = c.remaining > 0.005 && !c.onPlan && !!c.dueDate && daysBetween(c.dueDate, asOf) > (withDefaults(settings).policy.dues.graceDays || 0);
-      c.status = c.settled ? (c.waived >= c.amount - 0.005 ? 'waived' : 'paid') : (c.feeOnly ? 'fee' : (c.onPlan ? 'plan' : (c.isLate ? 'late' : 'unpaid')));
-      totalCharged += c.amount; totalPaid += c.paid; totalWaived += c.waived; totalLate += c.lateFee;
+      c.status = c.settled ? (c.carried > 0.005 ? 'carried' : c.waived >= c.amount - 0.005 ? 'waived' : 'paid') : (c.feeOnly ? 'fee' : (c.onPlan ? 'plan' : (c.isLate ? 'late' : 'unpaid')));
+      totalCharged += c.amount; totalPaid += c.paid; totalWaived += c.waived; totalCarried += c.carried; totalLate += c.lateFee;
       balance += c.owed;
       out.push(c);
     });
     out.sort(function (a, b) { return (toDate(a.dueDate || a.date) || 0) - (toDate(b.dueDate || b.date) || 0); });
-    return { charges: out, totalCharged: totalCharged, totalPaid: totalPaid, totalWaived: totalWaived, lateFees: totalLate, balance: Math.round(balance * 100) / 100 };
+    return { charges: out, totalCharged: totalCharged, totalPaid: totalPaid, totalWaived: totalWaived, totalCarried: totalCarried, lateFees: totalLate, balance: Math.round(balance * 100) / 100 };
+  }
+
+  // ── Terms ──
+
+  var TERM_RE = /^([FS])(\d{2})$/;
+
+  /** Comparator: by year, then S before F. Unknown codes sort after valid ones. */
+  function termOrder(a, b) {
+    var ma = TERM_RE.exec(String(a)), mb = TERM_RE.exec(String(b));
+    if (!ma || !mb) return (ma ? 0 : 1) - (mb ? 0 : 1);
+    return (Number(ma[2]) - Number(mb[2])) || ((ma[1] === 'F' ? 1 : 0) - (mb[1] === 'F' ? 1 : 0));
+  }
+
+  /** The term before this one: S27 → F26, F26 → S26. null for anything that is not a term code. */
+  function prevTerm(id) {
+    var m = TERM_RE.exec(String(id));
+    if (!m) return null;
+    var yy = Number(m[2]);
+    if (m[1] === 'F') return 'S' + m[2];
+    return yy === 0 ? null : 'F' + (yy < 11 ? '0' : '') + (yy - 1);
+  }
+
+  /**
+   * The settings to compute a term with. A saved term policy ({ eventTypes, policy }) is laid over a deep copy;
+   * else settings.sheetPolicy when it is for this term; else settings itself.
+   */
+  function termSettings(settings, term, termPolicy) {
+    var over = null, rules = null;
+    if (termPolicy) { over = termPolicy; rules = 'term'; }
+    else if (settings && settings.sheetPolicy && settings.sheetPolicy.term === term) { over = settings.sheetPolicy; rules = 'sheet'; }
+    if (!over) return settings;
+    var out = clone(settings || {});
+    function merge(dst, src) {
+      Object.keys(src || {}).forEach(function (k) {
+        if (src[k] === undefined || src[k] === null) return;
+        if (isObj(src[k]) && isObj(dst[k])) merge(dst[k], src[k]);
+        else dst[k] = clone(src[k]);
+      });
+    }
+    ['eventTypes', 'policy'].forEach(function (k) {
+      if (isObj(over[k])) { if (!isObj(out[k])) out[k] = {}; merge(out[k], over[k]); }
+    });
+    out.termRules = rules;
+    return out;
+  }
+
+  /** True when a loadMyFacts result holds any record at all (attendance counts only events with a mark). */
+  function hasTermRecords(facts) {
+    facts = facts || {};
+    function any(o) { return Object.keys(o || {}).length > 0; }
+    var marked = Object.keys(facts.attendance || {}).some(function (eid) { return any(facts.attendance[eid]); });
+    return marked || any(facts.excuses) || any(facts.adjustments) || !!facts.rollover || any(facts.ledger) || any(facts.service);
+  }
+
+  /** null, or why a service date is wrong: 'missing' (not YYYY-MM-DD), 'future', 'before-term'. */
+  function serviceDateProblem(date, today, termRec) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) return 'missing';
+    if (date > today) return 'future';
+    if (termRec && termRec.startDate && date < termRec.startDate) return 'before-term';
+    return null;
+  }
+
+  /** What is still open in a term: who owes money, excuses and service entries waiting for a decision. */
+  function openItems(all, settings, opts) {
+    all = all || {};
+    var unpaidPeople = 0, unpaidAmount = 0, pendingExcuses = 0, pendingService = 0;
+    Object.keys(all.ledger || {}).forEach(function (uid) {
+      var bal = ledgerSummary(all.ledger[uid], settings, opts).balance;
+      if (bal > 0.005) { unpaidPeople++; unpaidAmount += bal; }
+    });
+    Object.keys(all.excuseFlags || {}).forEach(function (eid) {
+      var byUid = all.excuseFlags[eid] || {};
+      Object.keys(byUid).forEach(function (uid) { if (/pending$/.test(String(byUid[uid]))) pendingExcuses++; });
+    });
+    Object.keys(all.service || {}).forEach(function (uid) {
+      var byId = all.service[uid] || {};
+      Object.keys(byId).forEach(function (id) { if (byId[id] && byId[id].status === 'pending') pendingService++; });
+    });
+    return { unpaidPeople: unpaidPeople, unpaidAmount: Math.round(unpaidAmount * 100) / 100, pendingExcuses: pendingExcuses, pendingService: pendingService };
+  }
+
+  /**
+   * Move a brother's open balance to the next term. Returns the 'carried' ledger entries that settle each owing
+   * charge here and the one new charge for the next term. Audit fields are added by the caller.
+   */
+  function carryEntries(entries, settings, opts) {
+    opts = opts || {};
+    var sum = ledgerSummary(entries, settings, { asOf: opts.asOf });
+    var carried = {};
+    sum.charges.forEach(function (c) {
+      if (c.owed > 0.005) carried['carry_' + c.key] = { type: 'carried', chargeId: c.key, amount: 0, date: opts.date, carriedTo: opts.toTerm };
+    });
+    var amount = sum.balance;
+    var charge = amount > 0.005 ? {
+      type: 'charge', item: opts.fromLabel + ' balance', amount: amount, dueDate: opts.dueDate || null, date: opts.date,
+      accruesLate: false, demeritsIfLate: 0, carriedFrom: opts.fromTerm
+    } : null;
+    return { amount: amount, carried: carried, charge: charge };
   }
 
   // ── Pledges ──
@@ -671,6 +775,13 @@
     serviceSummary: serviceSummary,
     lateFeeFor: lateFeeFor,
     ledgerSummary: ledgerSummary,
+    termOrder: termOrder,
+    prevTerm: prevTerm,
+    termSettings: termSettings,
+    hasTermRecords: hasTermRecords,
+    serviceDateProblem: serviceDateProblem,
+    openItems: openItems,
+    carryEntries: carryEntries,
     pledgeReadiness: pledgeReadiness,
     quorum: quorum
   };

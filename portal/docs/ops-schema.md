@@ -108,6 +108,8 @@ settings/sheetPolicy            { term, eventTypes, policy }   -- the sheet's ow
 settings/sheetAliases/{nameKey} { name, uid } | { name, ignore: true }   -- sheet spellings matched by hand on the
                                                                -- Refresh from sheet page. Names only, never numbers.
 terms/{termId}                  { label, startDate, endDate, duesDueDate, duesChargedAt, status: active|closed, source?: 'sheet', ...audit }
+terms/{termId}/policy           { eventTypes, policy, savedAt }   -- the numbers the term was run with, written when the term
+                                                               -- closes; OpsCore.termSettings lays it over current settings.
 ```
 `settings/` is readable by every approved member and writable by admins and `perms/settings` holders, so
 `sheetPolicy` and `sheetAliases` must never hold anything personal beyond a name.
@@ -147,11 +149,13 @@ Excuse flow: `excuse.html` → `PortalOps.submitExcuses` (one request per ticked
 ## Finances (per term)
 
 ```
-ledger/{term}/{uid}/{entryId}   { type: charge|payment|waiver|plan|reversal,
+ledger/{term}/{uid}/{entryId}   { type: charge|payment|waiver|plan|carried|reversal,
                                   item, amount, dueDate, date, method, accruesLate, demeritsIfLate,
-                                  chargeId, planDueDate, reverses, note, ...audit }
+                                  chargeId, planDueDate, carriedTo, carriedFrom, reverses, note, ...audit }
 ```
 The dues charge for a term uses the fixed key `dues_{term}` so "Charge dues to all active" is idempotent. Imported charges carry `accruesLate: false`. `OpsCore.ledgerSummary(entries, settings, {asOf})` returns each charge with `paid, waived, remaining, status (paid|waived|plan|late|unpaid), lateFee` and a `balance`. `OpsCore.lateFeeFor` implements the ladder; accrual stops at settlement or waiver and pauses from a plan's date until its `planDueDate`.
+
+A `carried` entry (`chargeId`, `amount`, `date`, `carriedTo`) moves what a charge still owes to the next term. It settles the charge like a waiver (amount 0 = the rest, late fee included, as of `date`; status `carried`) but is not money collected: `ledgerSummary` returns it as `totalCarried`, never in `totalPaid`. Its key is `carry_{chargeKey}`, so carrying twice is idempotent; reverse it with a `reversal` to owe again. The new term gets one charge (`item` "{Term} balance", `accruesLate: false`) with `carriedFrom` set to the old term code. `OpsCore.carryEntries` builds both; the caller adds audit fields.
 
 ## Service (per term)
 
