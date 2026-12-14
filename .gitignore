@@ -38,6 +38,9 @@ yarn-error.log*
 # Firebase CLI (firepit) debug log
 firepit-log.txt
 
+# Superdesign design-tool workspace (local only)
+.superdesign/
+
 # Members' personal data must never be committed (the repo is public): database exports, rosters,
 # family tree files, spreadsheets, resumes and secrets.
 portal/data/
