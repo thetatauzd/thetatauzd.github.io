@@ -490,10 +490,10 @@ Phases 1 to 4. Phases 5 to 7 (restyle, docs, rules publish, off-site steps) get 
 ### Task 14: Cache number, full check, and the owner's checks
 
 **Files:**
-- Modify: every `portal/*.html` (`?v=48` → `?v=49`; Task 8's fixer already moved every page to 48), and any `?v=` still written inside `portal/js/*.js`
+- Modify: every `portal/*.html` (`?v=50` → `?v=51`; the fixers already moved every page to 50), and any `?v=` still written inside `portal/js/*.js`
 
-- [ ] **Step 1:** `sed -i '' -E 's/\?v=[0-9]+/?v=49/g' portal/*.html`; `grep -n "?v=" portal/js/*.js` and set any
-  hit to 49. `grep -oh '?v=[0-9]*' portal/*.html | sort -u` → only `?v=49`.
+- [ ] **Step 1:** `sed -i '' -E 's/\?v=[0-9]+/?v=51/g' portal/*.html`; `grep -n "?v=" portal/js/*.js` and set any
+  hit to 51. `grep -oh '?v=[0-9]*' portal/*.html | sort -u` → only `?v=51`.
 - [ ] **Step 2:** `node scripts/ops-tests.js` and every other `scripts/*tests.js` → all pass. `ops-tests.html` in
   Chrome → all OK. `PortalTotalsCheck.compare('F26', '2026-12-14')` → `differ: []`. `PortalLayoutCheck` at 375 and
   1366 → as in Task 8.
@@ -506,7 +506,7 @@ Phases 1 to 4. Phases 5 to 7 (restyle, docs, rules publish, off-site steps) get 
   file and withdraw a test excuse, then delete the event. Check My Tracker after each step.
 - [ ] **Step 4:** Non-officer check: the owner (or a brother) signs in as a non-officer and opens Home, My Tracker,
   `excuse`, `log-service` and a vote with a code. This needs the owner; ask them.
-- [ ] **Step 5:** Commit: `Cache number to v=49`. Deploy 1 is ready to merge; merging and pushing wait for the owner.
+- [ ] **Step 5:** Commit: `Cache number to v=51`. Deploy 1 is ready to merge; merging and pushing wait for the owner.
 
 ## Not in this plan
 
@@ -529,5 +529,5 @@ Phases 1 to 4. Phases 5 to 7 (restyle, docs, rules publish, off-site steps) get 
   roll-over passes the pledge flag (pre-existing bug: pledges were measured against brother hours).
 - `tracker-preview` redirects with `from=preview` so a cached old `tracker.html` cannot loop.
 - The F26 totals baseline is re-saved by the controller before each data-path task, because the owner keeps working in
-  the live database (3 dues waivers were recorded at 18:09 UTC on 2026-12-14 by the owner).
-- Final cache number is 49 (Task 8's fixer moved every page to 48).
+  the live database.
+- Final cache number is 51 (fixers moved every page to 50; Task 14 bumps once, to 51).
