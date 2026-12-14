@@ -1,6 +1,7 @@
 /**
  * Semester Setup — the start-of-semester checklist in one place:
- *   1. start a new term (clean slate; carries service shortfalls, charges dues)
+ *   1. start a new term (clean slate; carries service shortfalls and unpaid balances, charges dues, saves the
+ *      closing term's numbers and who was a pledge)
  *   2. schedule every event that can give or take demerits, in bulk
  *   3. download and clear photos from closed semesters
  * Everything operational is filed under settings/currentTerm, so "resetting"
@@ -114,6 +115,15 @@
 
   // ── New term ──
 
+  /** "Still open in F26: …", each count linked to the page that settles it. Zero counts are left out. */
+  function openItemsHtml(o) {
+    var parts = [];
+    if (o.unpaidPeople) parts.push('<a href="treasurer">' + (o.unpaidPeople === 1 ? '1 brother owes ' : o.unpaidPeople + ' brothers owe ') + esc(C.money(o.unpaidAmount)) + '</a> (Treasurer)');
+    if (o.pendingExcuses) parts.push('<a href="standards-board">' + o.pendingExcuses + (o.pendingExcuses === 1 ? ' excuse' : ' excuses') + ' waiting</a> (Standards Board)');
+    if (o.pendingService) parts.push('<a href="service">' + o.pendingService + (o.pendingService === 1 ? ' service entry' : ' service entries') + ' waiting</a> (Service Hours)');
+    return '<div id="nt-open" style="margin-bottom:0.4rem;">' + (parts.length ? 'Still open in ' + esc(term) + ': ' + parts.join(', ') + '. Settle them before you start if you can.' : 'Nothing is still open in ' + esc(term) + '.') + '</div>';
+  }
+
   function previewTerm() {
     var id = ($('nt-id').value || '').trim().toUpperCase();
     if (!/^[FS]\d{2}$/.test(id)) return setStatus('nt-status', 'Term code like F26 or S27.', 'error');
@@ -121,44 +131,58 @@
     setStatus('nt-status', 'Computing…');
     PortalOps.loadTermFacts(term).then(function (all) {
       PortalOps.requireReadable(all);
-      var TS = PortalOps.termSettings(S, term, all.termRecord);
+      var TS = all.settings, today = C.ymd(new Date());   // loadTermFacts already gives the closing term's settings
       var carry = [];
       Object.keys(all.directory).forEach(function (uid) {
         var d = all.directory[uid]; if (!C.isActiveStatus(d.status, S)) return;
-        var r = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), TS);
+        var r = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), TS, { pnm: d.status === 'pnm', asOf: today });   // a pledge owes the pledge hours
         if (r.serviceShortfallNext > 0) carry.push({ uid: uid, name: d.name, points: r.serviceShortfallNext, hours: r.service.approvedHours, events: r.service.distinctEvents });
       });
       var active = Object.keys(all.directory).filter(function (u) { return C.isChargedStatus(all.directory[u].status, S); }).length;
-      preview = { id: id, carry: carry, active: active };
-      $('nt-preview').innerHTML = '<strong>' + carry.length + '</strong> brothers would carry service shortfall demerits into ' + esc(id) + ' (' + carry.reduce(function (t, c) { return t + c.points; }, 0) + ' points total). ' +
-        '<strong>' + active + '</strong> would be charged dues of ' + C.money(S.policy.dues.amount) + '.' + (carry.length ? '<div class="vgroups" style="margin-top:0.4rem;">' + carry.sort(function (a, b) { return b.points - a.points; }).slice(0, 80).map(function (c) { return '<div class="vgroup"><span class="vg-label">+' + c.points + '</span><span class="vg-names">' + esc(c.name) + ' (' + c.hours + 'h, ' + c.events + ' ev)</span></div>'; }).join('') + '</div>' : '');
+      var open = C.openItems({ ledger: all.ledger, excuseFlags: all.excuseFlags, service: all.service }, TS, { asOf: today });
+      preview = { id: id, carry: carry, active: active, all: all, TS: TS };
+      $('nt-preview').innerHTML = openItemsHtml(open) +
+        '<strong>' + carry.length + '</strong> brothers would carry service shortfall demerits into ' + esc(id) + ' (' + carry.reduce(function (t, c) { return t + c.points; }, 0) + ' points total).' +
+        ($('nt-dues').checked ? ' <strong>' + active + '</strong> would be charged dues of ' + C.money(S.policy.dues.amount) + '.' : '') +
+        (carry.length ? '<div class="vgroups" style="margin-top:0.4rem;">' + carry.sort(function (a, b) { return b.points - a.points; }).slice(0, 80).map(function (c) { return '<div class="vgroup"><span class="vg-label">+' + c.points + '</span><span class="vg-names">' + esc(c.name) + ' (' + c.hours + 'h, ' + c.events + ' ev)</span></div>'; }).join('') + '</div>' : '');
       $('btn-start-term').classList.remove('hidden'); setStatus('nt-status', '');
     }).catch(function (err) { setStatus('nt-status', err.message || 'Failed.', 'error'); });
   }
 
   function startTerm() {
     if (!preview) return;
-    var id = preview.id, old = term;
-    if (!confirm('Close ' + old + ' and start ' + id + '? Everyone starts ' + id + ' at zero apart from the roll-overs in the preview.')) return;
-    var updates = {}, now = new Date().toISOString();
+    var P = preview, id = P.id, old = term, carryOn = $('nt-carry').checked;   // P: a Preview pressed while this runs cannot swap the data
+    if (!confirm('Close ' + old + ' and start ' + id + '? Everyone starts ' + id + ' at zero apart from the roll-overs in the preview' + (carryOn ? ' and the unpaid balances carried from ' + old : '') + '.')) return;
+    var btn = $('btn-start-term'); btn.disabled = true; setStatus('nt-status', 'Starting ' + id + '…');
+    var updates = {}, now = new Date().toISOString(), today = C.ymd(new Date()), carried = 0;
     updates['terms/' + old + '/status'] = 'closed'; updates['terms/' + old + '/closedAt'] = now;
     updates['terms/' + id] = { label: $('nt-label').value.trim() || id, startDate: $('nt-start').value || null, endDate: $('nt-end').value || null, duesDueDate: $('nt-due').value || null, status: 'active', createdBy: me.uid, createdAt: now };
     updates['settings/currentTerm'] = id;
-    if ($('nt-rollover').checked) preview.carry.forEach(function (c) { updates['rollover/' + id + '/' + c.uid] = { points: c.points, from: old, note: 'Service shortfall: ' + c.hours + 'h / ' + c.events + ' events in ' + old, createdBy: me.uid, createdAt: now }; });
+    if ($('nt-rollover').checked) P.carry.forEach(function (c) { updates['rollover/' + id + '/' + c.uid] = { points: c.points, from: old, note: 'Service shortfall: ' + c.hours + 'h / ' + c.events + ' events in ' + old, createdBy: me.uid, createdAt: now }; });
     var chargeDues = $('nt-dues').checked && $('nt-due').value;
-    var done = Promise.resolve();
-    if (chargeDues) done = PortalOps.loadDirectory().then(function (dir) {
-      Object.keys(dir).forEach(function (uid) {
-        if (!C.isChargedStatus(dir[uid].status, S)) return;
-        updates['ledger/' + id + '/' + uid + '/dues_' + id] = { type: 'charge', item: 'Dues', amount: S.policy.dues.amount, dueDate: $('nt-due').value, date: C.ymd(new Date()), accruesLate: true, demeritsIfLate: S.policy.dues.demeritsIfLate || 0, createdBy: me.uid, createdByName: me.name || '', createdAt: now };
-      });
-      updates['terms/' + id].duesChargedAt = now;   // inside the term object: a multi-path update may not hold a path and its child
-    });
-    done.then(function () { return PortalOps.db.ref().update(updates); }).then(function () {
-      PortalOps.logChange(id, 'rollover', old, 'Started ' + id + ' from ' + old + ': ' + preview.carry.length + ' roll-overs' + (chargeDues ? ', dues charged' : ''), me);
+    // Who is a pledge and who owes are read again now, so a payment recorded since the preview is not carried.
+    Promise.all([
+      PortalOps.loadDirectory(),
+      carryOn ? PortalOps.db.ref('ledger/' + old).once('value').then(function (s) { return s.val() || {}; }) : {}
+    ]).then(function (r) {
+      var dir = r[0];
+      if (chargeDues) {
+        Object.keys(dir).forEach(function (uid) {
+          if (!C.isChargedStatus(dir[uid].status, S)) return;
+          updates['ledger/' + id + '/' + uid + '/dues_' + id] = { type: 'charge', item: 'Dues', amount: S.policy.dues.amount, dueDate: $('nt-due').value, date: today, accruesLate: true, demeritsIfLate: S.policy.dues.demeritsIfLate || 0, createdBy: me.uid, createdByName: me.name || '', createdAt: now };
+        });
+        updates['terms/' + id].duesChargedAt = now;   // inside the term object: a multi-path update may not hold a path and its child
+      }
+      // The closing term's numbers, its pledges and the carried balances: OpsCore.closingWrites (tested in ops-tests).
+      var closing = C.closingWrites({ old: old, id: id, fromLabel: (P.all.termRecord || {}).label || old, today: today, now: now,
+        me: { uid: me.uid, name: me.name || '' }, settings: P.TS, directory: dir, ledger: r[1], carry: carryOn, dueDate: $('nt-due').value || '' });
+      Object.keys(closing).forEach(function (p) { updates[p] = closing[p]; if (/\/balance_/.test(p)) carried++; });
+      return PortalOps.db.ref().update(updates);
+    }).then(function () {
+      PortalOps.logChange(id, 'rollover', old, 'Started ' + id + ' from ' + old + ': ' + P.carry.length + ' roll-overs' + (chargeDues ? ', dues charged' : '') + (carryOn ? ', ' + carried + ' balances carried' : ''), me);
       setStatus('nt-status', 'Started ' + id + '. Now schedule its events.', 'success');
       setTimeout(function () { window.location.reload(); }, 900);
-    }).catch(function (err) { setStatus('nt-status', err.message || 'Failed.', 'error'); });
+    }).catch(function (err) { setStatus('nt-status', err.message || 'Failed.', 'error'); btn.disabled = false; });
   }
 
   // ── Photos ──
@@ -233,6 +257,10 @@
       if (!s) return;
       S = s; term = PortalOps.currentTerm();
       if (!PortalOps.hasPerm(me, 'settings')) $('card-newterm').classList.add('hidden');
+      if (!PortalOps.hasPerm(me, 'finance')) {   // the ledger rules need finance: without it, the whole Start update would fail
+        ['nt-dues', 'nt-carry'].forEach(function (k) { $(k).checked = false; $(k).disabled = true; });
+        $('nt-finance-hint').classList.remove('hidden');
+      }
       $('wk-time').value = (S.policy.attendance.defaultEventTime || '19:00');
       $('btn-wk-fill').addEventListener('click', fillWeekly);
       $('btn-draft-add').addEventListener('click', function () { drafts.push({ title: '', date: '', time: S.policy.attendance.defaultEventTime || '19:00', type: 'rush' }); renderDrafts(); });

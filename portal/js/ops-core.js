@@ -745,6 +745,58 @@
     return { amount: amount, carried: carried, charge: charge };
   }
 
+  /**
+   * Everything Semester Setup's Start writes for the CLOSING term, as { path: value } for its one multi-path update:
+   *   terms/{old}/policy    { eventTypes, policy, savedAt: now }: the numbers the term ran with (input.settings)
+   *   terms/{old}/pnm       { uid: true } for each directory entry whose status is 'pnm' at the close; null when none
+   *   terms/{old}/pnmSaved  true (Firebase drops an empty map; see pnmInTerm)
+   * and, when input.carry, for each brother in input.ledger who owes on input.today (carryEntries): the carried
+   * entries in ledger/{old}/{uid} and one ledger/{id}/{uid}/balance_{old} charge, each with createdBy, createdByName
+   * and createdAt. A carried key already in the ledger (a reversed carry) gets a fresh key, because the ledger never
+   * overwrites. Pure: today (local YYYY-MM-DD) and now (ISO time) come from the caller. Throws rather than return a
+   * bad path or an undefined value, which would make Firebase refuse the whole update.
+   */
+  function closingWrites(input) {
+    input = input || {};
+    var old = input.old, id = input.id, now = input.now, today = input.today, me = input.me || {};
+    if (!TERM_RE.test(String(old)) || !TERM_RE.test(String(id)) || old === id) throw new Error('Closing writes need two different term codes like F26 and S27.');
+    if (typeof now !== 'string' || !now) throw new Error('Closing writes need the time (now).');
+    function safe(key) {
+      if (!key || /[.#$\[\]\/]/.test(key)) throw new Error('Not a database key: ' + key);
+      return key;
+    }
+    var s = withDefaults(input.settings), out = {};
+    out['terms/' + old + '/policy'] = { eventTypes: clone(s.eventTypes), policy: clone(s.policy), savedAt: now };
+    var dir = input.directory || {}, pnm = {}, pledges = 0;
+    Object.keys(dir).forEach(function (uid) { if ((dir[uid] || {}).status === 'pnm') { pnm[safe(uid)] = true; pledges++; } });
+    out['terms/' + old + '/pnm'] = pledges ? pnm : null;
+    out['terms/' + old + '/pnmSaved'] = true;
+    if (!input.carry) return out;
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(today)) || ymd(today) !== today) throw new Error('Carrying balances needs the day (today) as YYYY-MM-DD.');
+    if (!me.uid) throw new Error('Carrying balances needs the officer (me.uid).');
+    var stamp = { createdBy: String(me.uid), createdByName: me.name ? String(me.name) : '', createdAt: now };
+    function stamped(entry) {
+      var e = clone(entry);
+      Object.keys(stamp).forEach(function (k) { e[k] = stamp[k]; });
+      return e;
+    }
+    var ledger = input.ledger || {};
+    Object.keys(ledger).forEach(function (uid) {
+      var mine = ledger[uid] || {};
+      var K = carryEntries(mine, input.settings, { asOf: today, date: today, fromTerm: old, fromLabel: input.fromLabel || old, toTerm: id, dueDate: input.dueDate || null });
+      if (!(K.amount > 0.005)) return;
+      safe(uid);
+      Object.keys(K.carried).forEach(function (k) {
+        var key = k, n = 2;
+        while (Object.prototype.hasOwnProperty.call(mine, key)) key = k + '_' + (n++);
+        out['ledger/' + old + '/' + uid + '/' + safe(key)] = stamped(K.carried[k]);
+      });
+      out['ledger/' + id + '/' + uid + '/balance_' + old] = stamped(K.charge);
+    });
+    return out;
+  }
+
   // ── Pledges ──
 
   function pledgeReadiness(pledge, serviceEntries, settings, opts) {
@@ -816,6 +868,7 @@
     serviceDateProblem: serviceDateProblem,
     openItems: openItems,
     carryEntries: carryEntries,
+    closingWrites: closingWrites,
     pledgeReadiness: pledgeReadiness,
     quorum: quorum
   };

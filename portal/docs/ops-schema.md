@@ -362,13 +362,43 @@ In sheet mode every officer page below is a read-only preview of the copy (see "
 
 ## Term rollover (Semester Setup page)
 
-Semester Setup is closed while the Tracker sheet is the record. After the switch:
-1. Close the current term (`terms/{id}/status = closed`).
-2. Create the next term, set `settings/currentTerm`.
-3. Write `rollover/{next}/{uid} = serviceShortfallNext` for everyone with a shortfall (from `OpsCore.computeDemerits`).
-   A term the sheet owned (Fall 2026) is closed with the sheet's own numbers (`PortalOps.termSettings(settings, term, termRecord)`), so its roll-over follows the sheet's rules, for example 8 service hours.
-4. Charge dues (`dues_{next}`) to every status with `chargedDues`.
-Each step is idempotent by key.
+Start a new semester needs `settings`. Dues and carried balances write the ledger, so they also need `finance`:
+without it both boxes are unticked and disabled ("Dues and balances need the Treasurer (finance)"), because one
+refused path fails the whole update.
+
+**Preview** (writes nothing) loads the closing term with `PortalOps.loadTermFacts` and computes with its settings
+(`PortalOps.termSettings(settings, term, termRecord)`: the term's saved `terms/{term}/policy`, else
+`settings/sheetPolicy` when it is for that term (Fall 2026), else the current settings). It shows:
+- what is still open, from `OpsCore.openItems` as of today: brothers who owe and the total (Treasurer), excuses
+  waiting (Standards Board), service entries waiting (Service Hours), each linked to its page; zero counts are left
+  out, and nothing open reads "Nothing is still open in {term}."
+- the roll-overs, for every status that counts as active: `serviceShortfallNext` from `OpsCore.computeDemerits` as
+  of today, with the pledge requirement for a brother whose status is `pnm` (before December 2026 a pledge was
+  measured against the brother requirement);
+- how many brothers would be charged dues.
+
+**Start the semester** reads the directory and the closing term's ledger again (a payment recorded after the preview
+is not carried) and writes ONE multi-path update:
+1. `terms/{old}/status = 'closed'`, `terms/{old}/closedAt = now` (ISO time).
+2. From `OpsCore.closingWrites` (pure, tested in `ops-tests.html`), for the closing term:
+   - `terms/{old}/policy = { eventTypes, policy, savedAt }`: the numbers the term was run with, so a later settings
+     change does not change its totals;
+   - `terms/{old}/pnm = { uid: true }` for every brother whose status is `pnm` at the close (null when none) and
+     `terms/{old}/pnmSaved = true`;
+   - when "Carry unpaid balances into the new term" is ticked, for each brother who owes on the close day (`today`,
+     the local day): `ledger/{old}/{uid}/carry_{chargeKey}` `carried` entries (the fixed amount each charge owes that
+     day, late fee included; a key already in the ledger, a reversed carry, gets `_2`, `_3`) and one charge
+     `ledger/{next}/{uid}/balance_{old}` (`item` "{old label} balance", `dueDate` the Dues due date or null, `accruesLate:
+     false`, `demeritsIfLate: 0`, `carriedFrom: old`). Every entry carries `createdBy`, `createdByName`,
+     `createdAt`. The old term then owes 0, Collected does not change, and its payment demerits stay.
+3. `terms/{next}` (`label`, dates, `duesDueDate`, `status: 'active'`, `duesChargedAt` when dues are charged) and
+   `settings/currentTerm = next`.
+4. `rollover/{next}/{uid} = { points, from, note }` for each roll-over in the preview (when ticked).
+5. `ledger/{next}/{uid}/dues_{next}` for every status with `chargedDues` (when ticked and a dues date is set).
+
+No path is inside another (`terms/{old}/…` children sit beside `status` and `closedAt`; `duesChargedAt` goes inside
+the new term object). The ledger never overwrites, so `dues_{next}`, `balance_{old}` and the `carry_` keys are new
+keys.
 
 ## Decisions (owner, 2026)
 

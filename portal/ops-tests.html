@@ -344,6 +344,77 @@
     eq('pnmInTerm: no marker and no map uses the current status', C.pnmInTerm({ status: 'closed', closedAt: '2026-12-14T17:00:00.000Z' }, 'u1', 'pnm'), true);
     eq('pnmInTerm: a map without the uid', C.pnmInTerm({ status: 'closed', closedAt: '2026-12-14T17:00:00.000Z', pnm: { u2: true } }, 'u1', 'pnm'), false);
     eq('closeDay: the local close day of a closed term, and empty otherwise', [C.closeDay({ status: 'closed', closedAt: '2026-12-14T17:00:00.000Z' }), C.closeDay({ status: 'active' }), C.closeDay(true)], ['2026-12-14', '', '']);
+    // Task 11: closingWrites builds everything Start writes for the closing term. Sam Rivera and Jordan Ellis are
+    // pledges, Taylor Brooks is active and paid in full, Alex Moreno has no ledger. Casey Patel presses Start.
+    function cwInput(over) {
+      var input = {
+        old: 'F26', id: 'S27', fromLabel: 'Fall 2026', today: '2026-12-14', now: '2026-12-14T17:00:00.000Z',
+        me: { uid: 'casey', name: 'Casey Patel' },
+        settings: C.termSettings(C.withDefaults({ sheetPolicy: { term: 'F26', policy: { service: { hoursRequired: 8 } } } }), 'F26', null),
+        directory: { sam: { name: 'Sam Rivera', status: 'pnm' }, jordan: { name: 'Jordan Ellis', status: 'pnm' }, taylor: { name: 'Taylor Brooks', status: 'active' }, alex: { name: 'Alex Moreno', status: 'active' } },
+        ledger: {
+          sam: carryFixture(),
+          taylor: { c: { type: 'charge', item: 'Dues', amount: 250, dueDate: '2026-10-15', date: '2026-09-01', accruesLate: true }, p: { type: 'payment', chargeId: 'c', amount: 250, date: '2026-10-10' } },
+          jordan: {}
+        },
+        carry: true, dueDate: '2027-02-01'
+      };
+      Object.keys(over || {}).forEach(function (k) { input[k] = over[k]; });
+      return input;
+    }
+    function cwUnder(W, prefix) {
+      var out = {};
+      Object.keys(W).forEach(function (p) { if (p.indexOf(prefix) === 0) out[p.slice(prefix.length)] = W[p]; });
+      return out;
+    }
+    var cwS = cwInput().settings, cw = C.closingWrites(cwInput());
+    eq('closingWrites: saves the policy and who was a pledge',
+      [cw['terms/F26/pnm'], cw['terms/F26/pnmSaved'], JSON.stringify(cw['terms/F26/policy'].policy) === JSON.stringify(cwS.policy),
+       cw['terms/F26/policy'].policy.service.hoursRequired, JSON.stringify(cw['terms/F26/policy'].eventTypes) === JSON.stringify(cwS.eventTypes), cw['terms/F26/policy'].savedAt],
+      [{ sam: true, jordan: true }, true, true, 8, true, '2026-12-14T17:00:00.000Z']);
+    var cwNone = C.closingWrites(cwInput({ directory: { taylor: { status: 'active' }, alex: { status: 'alumnus' } } }));
+    eq('closingWrites: no pledges stores pnm null and pnmSaved true', ['terms/F26/pnm' in cwNone, cwNone['terms/F26/pnm'], cwNone['terms/F26/pnmSaved']], [true, null, true]);
+    var cwBefore = C.ledgerSummary(carryFixture(), cwS, { asOf: '2026-12-14' });
+    var cwSamOld = carryFixture(), cwSamNew = cwUnder(cw, 'ledger/F26/sam/');
+    Object.keys(cwSamNew).forEach(function (k) { cwSamOld[k] = cwSamNew[k]; });
+    var cwAfter = C.ledgerSummary(cwSamOld, cwS, { asOf: '2026-12-14' }), cwLater = C.ledgerSummary(cwSamOld, cwS, { asOf: '2027-03-01' });
+    var cwCharge = cw['ledger/S27/sam/balance_F26'];
+    eq('closingWrites: carries a partial payment with a late fee',
+      [cwBefore.lateFees > 0, cwCharge.amount === cwBefore.balance, cwAfter.balance, cwLater.balance, cwAfter.totalPaid === cwBefore.totalPaid, cwAfter.totalPaid,
+       Object.keys(cwSamNew), cwCharge.item, cwCharge.dueDate, cwCharge.carriedFrom, cwCharge.accruesLate, cwSamNew.carry_c.carriedTo],
+      [true, true, 0, 0, true, 100, ['carry_c'], 'Fall 2026 balance', '2027-02-01', 'F26', false, 'S27']);
+    eq('closingWrites: nothing owed, nothing carried',
+      Object.keys(cw).filter(function (p) { return /^ledger\//.test(p); }).filter(function (p) { return !/\/sam\//.test(p); }), []);
+    var cwOff = C.closingWrites(cwInput({ carry: false }));
+    eq('closingWrites: carry off writes no ledger paths', Object.keys(cwOff).sort(), ['terms/F26/pnm', 'terms/F26/pnmSaved', 'terms/F26/policy']);
+    var cwNoName = C.closingWrites(cwInput({ me: { uid: 'casey' } }));
+    var cwLedgerPaths = Object.keys(cw).filter(function (p) { return /^ledger\//.test(p); });
+    eq('closingWrites: every ledger entry has createdBy, createdByName and createdAt',
+      [cwLedgerPaths.length, cwLedgerPaths.every(function (p) { return cw[p].createdBy === 'casey' && cw[p].createdByName === 'Casey Patel' && cw[p].createdAt === '2026-12-14T17:00:00.000Z' && !!cw[p].type; }),
+       Object.keys(cwNoName).filter(function (p) { return /^ledger\//.test(p); }).every(function (p) { return cwNoName[p].createdByName === ''; })],
+      [2, true, true]);
+    function cwHoles(v, path, out) {
+      if (v === undefined || (typeof v === 'number' && !isFinite(v))) out.push(path);
+      else if (v && typeof v === 'object') Object.keys(v).forEach(function (k) { cwHoles(v[k], path + '/' + k, out); });
+      return out;
+    }
+    eq('closingWrites: no undefined values anywhere',
+      [cwHoles(cw, '', []), cwHoles(cwNoName, '', []), cwHoles(C.closingWrites(cwInput({ dueDate: '', fromLabel: '' })), '', []), cwHoles(cwNone, '', [])], [[], [], [], []]);
+    eq('closingWrites: every path is a safe database path, none inside another',
+      [Object.keys(cw).every(function (p) { return p.split('/').every(function (seg) { return seg !== '' && !/[.#$\[\]]/.test(seg); }); }),
+       Object.keys(cw).some(function (a) { return Object.keys(cw).some(function (b) { return a !== b && b.indexOf(a + '/') === 0; }); })],
+      [true, false]);
+    eq('closingWrites: a missing label names the balance after the term code, with no due date',
+      [C.closingWrites(cwInput({ fromLabel: '', dueDate: '' }))['ledger/S27/sam/balance_F26'].item, C.closingWrites(cwInput({ fromLabel: '', dueDate: '' }))['ledger/S27/sam/balance_F26'].dueDate], ['F26 balance', null]);
+    var cwRev = carryFixture();
+    cwRev.carry_c = { type: 'carried', chargeId: 'c', amount: 165, date: '2026-12-01', carriedTo: 'S27' };
+    cwRev.r = { type: 'reversal', reverses: 'carry_c', date: '2026-12-02' };
+    var cwRevW = cwUnder(C.closingWrites(cwInput({ ledger: { sam: cwRev } })), 'ledger/F26/sam/');
+    eq('closingWrites: a reversed carry gets a fresh key (the ledger never overwrites)', Object.keys(cwRevW), ['carry_c_2']);
+    function cwThrows(over) { try { C.closingWrites(cwInput(over)); return false; } catch (e) { return true; } }
+    eq('closingWrites: refuses a bad term code, a missing time, or a carry with no officer or day',
+      [cwThrows({ old: 'F2.6' }), cwThrows({ id: 'F26' }), cwThrows({ now: '' }), cwThrows({ me: {} }), cwThrows({ today: '' }), cwThrows({ me: {}, carry: false }), cwThrows({})],
+      [true, true, true, true, true, false, false]);
     // ── Family tree (js/family-tree-core.js): a small chapter with one family of four and one loner ──
     var T = window.FamilyTreeCore;
     var tree = {
