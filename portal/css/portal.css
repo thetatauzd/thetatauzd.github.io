@@ -314,6 +314,8 @@ body {
 
 .stat-tile.stat-owing .stat-value { color: #c62828; }
 .stat-tile.stat-clear .stat-value { color: #2e7d32; }
+.stat-tile.stat-warn .stat-value { color: #b26a00; }
+.stat-tile .stat-value { white-space: nowrap; }
 
 /* ── Tracker ── */
 .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }

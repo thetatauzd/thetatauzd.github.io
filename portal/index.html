@@ -53,20 +53,21 @@
           <span class="stat-label">Demerits</span>
           <span class="stat-value">—</span>
         </div>
+        <div class="stat-tile" id="stat-standing">
+          <span class="stat-label">Standing</span>
+          <span class="stat-value">—</span>
+        </div>
       </div>
       <p id="stat-status" style="color:#999; font-size:0.85rem; margin:0.75rem 0 0;"></p>
     </div>
 
-    <!-- Link tiles: rendered by js/portal-links-core.js from portalLinks/ (edited at portal-links by admins).
-         While the Tracker sheet is the record, the excuse and service tiles go to the Google Forms. -->
+    <!-- Link tiles: rendered by js/portal-links-core.js from portalLinks/ (edited at portal-links by admins). -->
     <div id="link-sections"></div>
 
-    <!-- Officers only: the Chapter Ops pages, a read-only copy of the Tracker sheet for now. -->
+    <!-- Officers only: the Chapter Ops pages. -->
     <div class="portal-card hidden" id="officer-card">
-      <h2 id="officer-title">Officer preview</h2>
-      <div id="officer-banner" hidden></div>
+      <h2 id="officer-title">Officer tools</h2>
       <div class="portal-nav-grid" id="officer-links"></div>
-      <p class="officer-note" id="officer-note">Only officers see this card. Brothers still use the Theta Tau Tracker.</p>
     </div>
 
     <div class="portal-card">
@@ -90,67 +91,21 @@
   <script src="js/auth.js?v=46"></script>
   <script src="js/ops-core.js?v=46"></script>
   <script src="js/ops-db.js?v=46"></script>
-  <script src="js/ops-mode.js?v=46"></script>
   <script src="js/db.js?v=46"></script>
-  <script src="js/tracker.js?v=46"></script>
   <script src="js/portal-links-core.js?v=46"></script>
+  <script src="js/ops-tracker.js?v=46"></script>
   <script>
     (function() {
       'use strict';
 
-      // The site's own excuse and service pages, and the Google Form each one stands in for.
-      var FORM_PAGES = { 'excuse': 'excuse', 'log-service': 'service' };
-      // The names brothers knew on this page before Chapter Ops.
-      var SHEET_LABELS = { 'Excused Absence Request': 'Excused Absence Form', 'Log Service Hours': 'Service Hours Form' };
-      // The Forms card order before Chapter Ops. Used only while the links are the built-in set.
-      var SHEET_FORMS_ORDER = { suggest: 1, excuse: 2, service: 3, report: 4, concern: 5 };
-      var OFFICER_ICONS = { 'tracker-preview': 'chart', attendance: 'calendar', 'standards-board': 'gavel', treasurer: 'dollar',
+      var OFFICER_ICONS = { attendance: 'calendar', 'standards-board': 'gavel', treasurer: 'dollar',
         service: 'heart', marshal: 'star', semester: 'calendar', settings: 'grid' };
 
-      function pageOf(url) { return String(url == null ? '' : url).trim().replace(/\/+$/, ''); }
-
-      /**
-       * While the Tracker sheet is the record: links to the site's excuse and service pages
-       * go to the Google Forms instead (OpsMode.formUrl), under their old names, and a form
-       * that is already its own tile shows once. Pure: returns a new sections object.
-       */
-      function sheetSections(sections, mode, isDefault) {
-        var out = {}, seen = {};
-        Object.keys(sections || {}).forEach(function(sid) {
-          var links = (sections[sid] || {}).links || {};
-          Object.keys(links).forEach(function(lid) {
-            var l = links[lid] || {};
-            if (!l.hidden && !FORM_PAGES[pageOf(l.url)]) seen[pageOf(l.url)] = true;
-          });
-        });
-        Object.keys(sections || {}).forEach(function(sid) {
-          var sec = sections[sid] || {}, links = {};
-          Object.keys(sec.links || {}).forEach(function(lid) {
-            var l = Object.assign({}, sec.links[lid]);
-            var kind = FORM_PAGES[pageOf(l.url)];
-            if (kind) {
-              l.url = OpsMode.formUrl(kind, mode);
-              if (seen[pageOf(l.url)]) return;
-              seen[pageOf(l.url)] = true;
-              if (SHEET_LABELS[l.label]) l.label = SHEET_LABELS[l.label];
-            }
-            if (isDefault && sid === 'forms' && SHEET_FORMS_ORDER[lid]) l.order = SHEET_FORMS_ORDER[lid];
-            links[lid] = l;
-          });
-          out[sid] = Object.assign({}, sec, { links: links });
-        });
-        return out;
-      }
-
-      /** Officers: one tile per Chapter Ops page they can open, under the preview notice. */
-      function renderOfficerCard(profile, mode) {
+      /** Officers: one tile per Chapter Ops page they can open. */
+      function renderOfficerCard(profile) {
         if (!PortalAuth.isOfficer(profile)) return;
         var items = PortalAuth.visibleNav('ops', profile).filter(function(it) { return it.href && !it.section; });
         if (!items.length) return;
-        var sheet = !window.OpsMode || OpsMode.isSheet(mode);
-        document.getElementById('officer-title').textContent = sheet ? 'Officer preview' : 'Officer tools';
-        document.getElementById('officer-note').classList.toggle('hidden', !sheet);
-        if (window.OpsMode) OpsMode.banner(document.getElementById('officer-banner'), mode);
         var grid = document.getElementById('officer-links');
         grid.innerHTML = '';
         items.forEach(function(it) {
@@ -167,11 +122,6 @@
         document.getElementById('officer-card').classList.remove('hidden');
       }
 
-      // No refresh from the sheet runs here: a quiet one could be cut off by the next tap and leave a partial
-      // copy. It runs on the officer preview pages and on Refresh from sheet, where the banner shows progress.
-
-      window.PortalHome = { sheetSections: sheetSections };
-
       PortalAuth.requireAuth({ page: '', forcePortalHome: true }).then(function(profile) {
         if (!profile) return;
         PortalAuth.initNav(profile);
@@ -185,23 +135,14 @@
         document.getElementById('greeting-sub').textContent = bits.length ? bits.join(' · ') : 'Welcome back.';
 
         var cal = document.getElementById('chapter-calendar');
-        var modeReady = window.OpsMode ? OpsMode.load() : Promise.resolve(null);
-        Promise.all([PortalLinks.load(), modeReady]).then(function(r) {
-          var cfg = r[0], mode = r[1];
-          var sections = cfg.sections;
-          if (window.OpsMode && OpsMode.isSheet(mode)) sections = sheetSections(sections, mode, cfg.isDefault);
-          PortalLinks.render(document.getElementById('link-sections'), sections, profile);
+        PortalLinks.load().then(function(cfg) {
+          PortalLinks.render(document.getElementById('link-sections'), cfg.sections, profile);
           setCalendar(cfg.calendarUrl && /^https:\/\/calendar\.google\.com\//.test(cfg.calendarUrl) ? cfg.calendarUrl : cal.getAttribute('data-calendar-src'));
-          renderOfficerCard(profile, mode);
+          renderOfficerCard(profile);
         });
 
-        // Balance, service hours and demerits come live from the Tracker sheet (js/tracker.js).
-        if (window.PortalTracker) {
-          PortalTracker.renderHomeStats(profile);
-        } else {
-          document.getElementById('stat-status').textContent =
-            'Theta Tau Tracker is not connected yet.';
-        }
+        // Balance, service hours, demerits and standing come from the site (js/ops-tracker.js).
+        PortalOpsTracker.renderHomeStats(profile);
       });
 
       // Month grid is unreadable on a phone. Load the calendar in agenda mode there instead.

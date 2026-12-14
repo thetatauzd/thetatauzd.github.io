@@ -235,5 +235,41 @@
     });
   }
 
-  global.PortalOpsTracker = { renderTrackerPage: renderTrackerPage, load: load, pastRow: pastRow };
+  // ── Home tiles ──
+
+  /** Set one home tile's value and (optionally) its colour class. */
+  function setTile(id, text, cls) {
+    var el = $(id);
+    if (!el) return;
+    el.querySelector('.stat-value').textContent = text;
+    el.classList.remove('stat-owing', 'stat-clear', 'stat-warn');
+    if (cls) el.classList.add(cls);
+  }
+
+  /**
+   * The home page card: balance due, service hours, demerits and standing for the current term, computed by
+   * OpsCore from my own records. Fills #stat-balance, #stat-service, #stat-demerits and #stat-standing and
+   * shows #stat-grid. profile: the signed-in user's profile (uid, status).
+   */
+  function renderHomeStats(profile) {
+    var status = $('stat-status');
+    return PortalOps.loadSettings().then(function () {
+      return PortalOps.loadMyFacts(PortalOps.currentTerm(), profile.uid);
+    }).then(function (f) {
+      var dem = C.computeDemerits(profile.uid, f, f.settings, { pnm: profile.status === 'pnm' });
+      var led = C.ledgerSummary(f.ledger, f.settings);
+      var svc = dem.service;
+      setTile('stat-balance', money(led.balance), led.balance > 0.005 ? 'stat-owing' : 'stat-clear');
+      setTile('stat-service', svc.approvedHours + ' of ' + svc.hoursRequired);
+      setTile('stat-demerits', String(dem.total));
+      setTile('stat-standing', standingLabel(dem.standing), dem.standing === 'bad' ? 'stat-owing' : (dem.standing === 'warning' ? 'stat-warn' : 'stat-clear'));
+      $('stat-grid').classList.remove('hidden');
+      status.innerHTML = '<a href="tracker">See full tracker &rarr;</a>';
+    }).catch(function (err) {
+      console.error('Home tiles failed', err);
+      status.textContent = (err && err.message) || 'Could not load your tracker.';
+    });
+  }
+
+  global.PortalOpsTracker = { renderTrackerPage: renderTrackerPage, renderHomeStats: renderHomeStats, load: load, pastRow: pastRow };
 })(typeof window !== 'undefined' ? window : this);
