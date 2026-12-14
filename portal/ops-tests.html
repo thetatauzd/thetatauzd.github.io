@@ -429,6 +429,13 @@
     eq('closingWrites: refuses a bad term code, a missing time, or a carry with no officer or day',
       [cwThrows({ old: 'F2.6' }), cwThrows({ id: 'F26' }), cwThrows({ now: '' }), cwThrows({ me: {} }), cwThrows({ today: '' }), cwThrows({ me: {}, carry: false }), cwThrows({})],
       [true, true, true, true, true, false, false]);
+    eq('closingWrites: refuses a new term that is not after the closing one',
+      [cwThrows({ id: 'S26' }), cwThrows({ id: 'F26' }), cwThrows({ id: 'S27' }), cwThrows({ old: 'S26', id: 'F26' })], [true, true, false, false]);
+    var cwMsg = ''; try { C.closingWrites(cwInput({ id: 'S26' })); } catch (e) { cwMsg = e.message; }
+    eq('closingWrites: the refusal names the closing term', cwMsg, 'The new term must come after F26.');
+    var credAll = { ledger: { sam: { c: { type: 'charge', item: 'Dues', amount: 50, date: '2026-09-01' }, p: { type: 'payment', chargeId: 'c', amount: 100, date: '2026-09-02' } }, taylor: { c: { type: 'charge', item: 'Dues', amount: 50, date: '2026-09-01' }, p: { type: 'payment', chargeId: 'c', amount: 50, date: '2026-09-02' } } } };
+    var oiC = C.openItems(credAll, S, { asOf: '2026-12-14' }), oiN = C.openItems({ ledger: { taylor: credAll.ledger.taylor } }, S, { asOf: '2026-12-14' });
+    eq('openItems: counts brothers with a credit and the total', [[oiC.creditPeople, oiC.creditAmount], [oiN.creditPeople, oiN.creditAmount]], [[1, 50], [0, 0]]);
     // ── Family tree (js/family-tree-core.js): a small chapter with one family of four and one loner ──
     var T = window.FamilyTreeCore;
     var tree = {

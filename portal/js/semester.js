@@ -119,6 +119,7 @@
   function openItemsHtml(o) {
     var parts = [];
     if (o.unpaidPeople) parts.push('<a href="treasurer">' + (o.unpaidPeople === 1 ? '1 brother owes ' : o.unpaidPeople + ' brothers owe ') + esc(C.money(o.unpaidAmount)) + '</a> (Treasurer)');
+    if (o.creditPeople) parts.push('<a href="treasurer">' + (o.creditPeople === 1 ? '1 brother has a credit of ' : o.creditPeople + ' brothers have a credit of ') + esc(C.money(o.creditAmount)) + '</a> (Treasurer): refund it or apply it before you start');
     if (o.pendingExcuses) parts.push('<a href="standards-board">' + o.pendingExcuses + (o.pendingExcuses === 1 ? ' excuse' : ' excuses') + ' waiting</a> (Standards Board)');
     if (o.pendingService) parts.push('<a href="service">' + o.pendingService + (o.pendingService === 1 ? ' service entry' : ' service entries') + ' waiting</a> (Service Hours)');
     return '<div id="nt-open" style="margin-bottom:0.4rem;">' + (parts.length ? 'Still open in ' + esc(term) + ': ' + parts.join(', ') + '. Settle them before you start if you can.' : 'Nothing is still open in ' + esc(term) + '.') + '</div>';
@@ -129,7 +130,12 @@
     if (!/^[FS]\d{2}$/.test(id)) return setStatus('nt-status', 'Term code like F26 or S27.', 'error');
     if (id === term) return setStatus('nt-status', 'That is the current term.', 'error');
     setStatus('nt-status', 'Computing…');
-    PortalOps.loadTermFacts(term).then(function (all) {
+    PortalOps.db.ref('terms').once('value').then(function (snap) {
+      var known = snap.val() || {};
+      if (known[id] !== undefined && known[id] !== null) throw new Error(id + ' already exists. Pick the next semester\'s code.');
+      if (C.termOrder(id, term) <= 0) throw new Error(id + ' is before ' + term + '.');
+      return PortalOps.loadTermFacts(term);
+    }).then(function (all) {
       PortalOps.requireReadable(all);
       var TS = all.settings, today = C.ymd(new Date());   // loadTermFacts already gives the closing term's settings
       var carry = [];
@@ -142,11 +148,19 @@
       var open = C.openItems({ ledger: all.ledger, excuseFlags: all.excuseFlags, service: all.service }, TS, { asOf: today });
       preview = { id: id, carry: carry, active: active, all: all, TS: TS };
       $('nt-preview').innerHTML = openItemsHtml(open) +
-        '<strong>' + carry.length + '</strong> brothers would carry service shortfall demerits into ' + esc(id) + ' (' + carry.reduce(function (t, c) { return t + c.points; }, 0) + ' points total).' +
-        ($('nt-dues').checked ? ' <strong>' + active + '</strong> would be charged dues of ' + C.money(S.policy.dues.amount) + '.' : '') +
+        '<span id="nt-lead"></span><span id="nt-duesline"></span>' +
         (carry.length ? '<div class="vgroups" style="margin-top:0.4rem;">' + carry.sort(function (a, b) { return b.points - a.points; }).slice(0, 80).map(function (c) { return '<div class="vgroup"><span class="vg-label">+' + c.points + '</span><span class="vg-names">' + esc(c.name) + ' (' + c.hours + 'h, ' + c.events + ' ev)</span></div>'; }).join('') + '</div>' : '');
+      renderPreviewLine();
       $('btn-start-term').classList.remove('hidden'); setStatus('nt-status', '');
     }).catch(function (err) { setStatus('nt-status', err.message || 'Failed.', 'error'); });
+  }
+
+  /** The preview's sentences that follow the two boxes; run again whenever either box changes. */
+  function renderPreviewLine() {
+    if (!preview || !$('nt-lead')) return;
+    var points = preview.carry.reduce(function (t, c) { return t + c.points; }, 0);
+    $('nt-lead').innerHTML = '<strong>' + preview.carry.length + '</strong> brothers would carry service shortfall demerits into ' + esc(preview.id) + ' (' + points + ' points total).';
+    $('nt-duesline').innerHTML = $('nt-dues').checked ? ' <strong>' + preview.active + '</strong> would be charged dues of ' + C.money(S.policy.dues.amount) + '.' : '';
   }
 
   function startTerm() {
@@ -267,6 +281,7 @@
       $('btn-draft-clear').addEventListener('click', function () { drafts = []; renderDrafts(); setStatus('draft-status', ''); });
       $('btn-draft-create').addEventListener('click', createDrafts);
       $('btn-preview-term').addEventListener('click', previewTerm);
+      ['nt-dues', 'nt-carry'].forEach(function (k) { $(k).addEventListener('change', renderPreviewLine); });
       $('btn-start-term').addEventListener('click', startTerm);
       renderDrafts(); renderPhotos();
       PortalOps.db.ref('events/' + term).on('value', function (snap) { events = snap.val() || {}; renderEvents(); });

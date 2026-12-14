@@ -377,6 +377,11 @@ refused path fails the whole update.
   measured against the brother requirement);
 - how many brothers would be charged dues.
 
+**The new term must be new and later.** Preview refuses a code that already exists in `terms/` ("{id} already
+exists. Pick the next semester's code.") or that is not after the current term ("{id} is before {current}."), and
+`OpsCore.closingWrites` throws "The new term must come after {old}." (`termOrder(id, old) <= 0`), so Start can never
+reopen a closed term or move `currentTerm` backwards.
+
 **Start the semester** reads the directory and the closing term's ledger again (a payment recorded after the preview
 is not carried) and writes ONE multi-path update:
 1. `terms/{old}/status = 'closed'`, `terms/{old}/closedAt = now` (ISO time).
@@ -392,6 +397,11 @@ is not carried) and writes ONE multi-path update:
      `ledger/{next}/{uid}/balance_{old}` (`item` "{old label} balance", `dueDate` the Dues due date or null, `accruesLate:
      false`, `demeritsIfLate: 0`, `carriedFrom: old`). Every entry carries `createdBy`, `createdByName`,
      `createdAt`. The old term then owes 0, Collected does not change, and its payment demerits stay.
+   - A payment plan does not carry: the new balance charge has no plan, no late fee and no demerits, so the
+     Treasurer re-enters a plan on it if needed.
+   - A credit (a brother who paid more than was owed, `ledgerSummary(...).overpaid`) is NOT carried or netted. The
+     preview lists it under "still open" (`OpsCore.openItems` returns `creditPeople` and `creditAmount`) and the
+     Treasurer decides: refund it or apply it before the start.
 3. `terms/{next}` (`label`, dates, `duesDueDate`, `status: 'active'`, `duesChargedAt` when dues are charged) and
    `settings/currentTerm = next`.
 4. `rollover/{next}/{uid} = { points, from, note }` for each roll-over in the preview (when ticked).

@@ -703,13 +703,14 @@
     return null;
   }
 
-  /** What is still open in a term: who owes money, excuses and service entries waiting for a decision. */
+  /** What is still open in a term: who owes money, who holds a credit (paid more than owed; never carried), excuses and service entries waiting for a decision. */
   function openItems(all, settings, opts) {
     all = all || {};
-    var unpaidPeople = 0, unpaidAmount = 0, pendingExcuses = 0, pendingService = 0;
+    var unpaidPeople = 0, unpaidAmount = 0, creditPeople = 0, creditAmount = 0, pendingExcuses = 0, pendingService = 0;
     Object.keys(all.ledger || {}).forEach(function (uid) {
-      var bal = ledgerSummary(all.ledger[uid], settings, opts).balance;
-      if (bal > 0.005) { unpaidPeople++; unpaidAmount += bal; }
+      var sum = ledgerSummary(all.ledger[uid], settings, opts);
+      if (sum.balance > 0.005) { unpaidPeople++; unpaidAmount += sum.balance; }
+      if (sum.overpaid > 0.005) { creditPeople++; creditAmount += sum.overpaid; }
     });
     Object.keys(all.excuseFlags || {}).forEach(function (eid) {
       var byUid = all.excuseFlags[eid] || {};
@@ -719,7 +720,7 @@
       var byId = all.service[uid] || {};
       Object.keys(byId).forEach(function (id) { if (byId[id] && byId[id].status === 'pending') pendingService++; });
     });
-    return { unpaidPeople: unpaidPeople, unpaidAmount: Math.round(unpaidAmount * 100) / 100, pendingExcuses: pendingExcuses, pendingService: pendingService };
+    return { unpaidPeople: unpaidPeople, unpaidAmount: Math.round(unpaidAmount * 100) / 100, creditPeople: creditPeople, creditAmount: Math.round(creditAmount * 100) / 100, pendingExcuses: pendingExcuses, pendingService: pendingService };
   }
 
   /**
@@ -760,6 +761,7 @@
     input = input || {};
     var old = input.old, id = input.id, now = input.now, today = input.today, me = input.me || {};
     if (!TERM_RE.test(String(old)) || !TERM_RE.test(String(id)) || old === id) throw new Error('Closing writes need two different term codes like F26 and S27.');
+    if (termOrder(id, old) <= 0) throw new Error('The new term must come after ' + old + '.');
     if (typeof now !== 'string' || !now) throw new Error('Closing writes need the time (now).');
     function safe(key) {
       if (!key || /[.#$\[\]\/]/.test(key)) throw new Error('Not a database key: ' + key);
