@@ -18,6 +18,7 @@
   var TERM_ID = /^[FS]\d{2}$/;
   var me = null, term = null, current = null, facts = null, terms = {};
   var pastLoaded = false;
+  var LOAD_FAILED = 'Could not load your tracker. Try again in a minute.';
   var siteSettings = null;   // settings as stored; a term's own copy is PortalOps.termSettings(siteSettings, t, terms[t])
 
   function $(id) { return document.getElementById(id); }
@@ -75,7 +76,10 @@
         $('tracker-status').classList.add('hidden');
         $('tracker-body').classList.remove('hidden');
       });
-    }).catch(function (err) { $('tracker-status').textContent = (err && err.message) || 'Could not load your tracker.'; });
+    }).catch(function (err) {
+      console.error('My Tracker failed', err);   // the details stay in the console; brothers see a plain line
+      $('tracker-status').textContent = LOAD_FAILED;
+    });
     $('card-past').addEventListener('toggle', function () {
       if (!this.open || pastLoaded) return;
       pastLoaded = true;
@@ -109,6 +113,9 @@
     $('st-standing').innerHTML = '<span class="standing-' + dem.standing + '">' + standingLabel(dem.standing) + '</span>';
     $('st-buyout').textContent = dem.buyout ? money(dem.buyout) : '—';
     $('st-next').textContent = dem.serviceShortfallNext ? '+' + dem.serviceShortfallNext : '0';
+    $('st-next-label').textContent = past ? 'Carried to the next term' : 'Carry to next term';
+    $('st-history-intro').textContent = past ? 'This term\'s changes, oldest first. The last running total was your demerit count when the term closed.'
+      : 'Every change this term, oldest first. The last running total is your demerit count.';
     var p = S.policy;
     // The extra-hour credit comes from the settings for this term, which may give none (0).
     var erases = Number((p.service || {}).extraHourErases) || 0;
@@ -134,7 +141,7 @@
 
     // Attendance
     var free = C.freeAbsences(dem, S);
-    $('att-free').textContent = free.left + ' of ' + free.allowed + ' free chapter absences left';
+    $('att-free').textContent = past ? free.used + ' of ' + free.allowed + ' free chapter absences used' : free.left + ' of ' + free.allowed + ' free chapter absences left';
     var excusesByEvent = {};
     C.values(facts.excuses).forEach(function (x) { if (x.eventId && (x.kind || 'absent') === 'absent' && (!excusesByEvent[x.eventId] || (x.submittedAt || 0) > (excusesByEvent[x.eventId].submittedAt || 0))) excusesByEvent[x.eventId] = x; });
     var events = C.values(facts.events).sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
@@ -173,10 +180,13 @@
         '<td>' + (c.settled ? '—' : money(c.owed)) + '</td></tr>';
     }).join('') : '<tr><td colspan="5" class="section-empty">Nothing charged' + yet + ' this term.</td></tr>';
     var d = p.dues;
-    $('pay-explain').textContent = 'Fees are late one day after the due date: $' + (d.lateLadder || []).join(', then $') + ' per week, then $' + d.lateAfterLadder + ' per week.' + (past ? '' : ' Talk to the Treasurer for a payment plan.');
+    var grace = Number(d.graceDays) || 0;
+    $('pay-explain').textContent = 'Fees are late ' + (grace ? (grace === 1 ? 'one day' : grace + ' days') + ' after the due date' : 'the day after the due date') + ': $' + (d.lateLadder || []).join(', then $') + ' per week, then $' + d.lateAfterLadder + ' per week.' + (past ? '' : ' Talk to the Treasurer for a payment plan.');
 
     // Service
-    $('svc-approved').textContent = svc.approvedHours + (svc.pendingHours ? ' (+' + svc.pendingHours + ' pending)' : '');
+    $('svc-approved').textContent = svc.approvedHours;
+    $('svc-pending').textContent = svc.pendingHours ? '+' + svc.pendingHours + ' pending' : '';
+    $('svc-pending').classList.toggle('hidden', !svc.pendingHours);
     $('svc-required').textContent = svc.hoursRequired;
     $('svc-events').textContent = svc.distinctEvents + ' / ' + svc.eventsRequired;
     $('svc-explain').textContent = svc.met ? 'Requirement met.' + (erases > 0 ? ' Each extra approved hour erases ' + demeritsWord(erases) + '.' : '') :
@@ -228,7 +238,7 @@
     Promise.all(closedTerms().map(function (t) {
       return load(t).then(function (f) { return pastRow(t, f); }).catch(function (err) {
         console.error('Past term failed', t, err);
-        return '<p class="status-line error">Could not load ' + esc(termLabel(t)) + '.</p>';
+        return '<p class="status-line error">Could not load ' + esc(termLabel(t)) + '. Try again in a minute.</p>';
       });
     })).then(function (rows) {
       box.innerHTML = rows.join('') || '<p class="section-empty">You have no records in earlier terms.</p>';
@@ -268,7 +278,7 @@
       status.innerHTML = '<a href="tracker">See full tracker &rarr;</a>';
     }).catch(function (err) {
       console.error('Home tiles failed', err);
-      status.textContent = (err && err.message) || 'Could not load your tracker.';
+      status.textContent = LOAD_FAILED;
     });
   }
 

@@ -46,7 +46,7 @@
           <div class="stat-tile"><div class="stat-label">Demerits</div><div class="stat-value" id="st-total">—</div></div>
           <div class="stat-tile"><div class="stat-label">Standing</div><div class="stat-value" id="st-standing">—</div></div>
           <div class="stat-tile"><div class="stat-label">Buy-out</div><div class="stat-value" id="st-buyout">—</div></div>
-          <div class="stat-tile"><div class="stat-label">Carry to next term</div><div class="stat-value" id="st-next">—</div></div>
+          <div class="stat-tile"><div class="stat-label" id="st-next-label">Carry to next term</div><div class="stat-value" id="st-next">—</div></div>
         </div>
         <p class="step-hint" id="st-explain"></p>
         <details class="panel-collapse"><summary>How this adds up</summary>
@@ -56,7 +56,7 @@
 
       <div class="portal-card" id="card-history">
         <h2>Demerit history</h2>
-        <p class="step-hint" style="margin-top:0;">Every change this term, oldest first. The last running total is your demerit count.</p>
+        <p class="step-hint" style="margin-top:0;" id="st-history-intro">Every change this term, oldest first. The last running total is your demerit count.</p>
         <ul class="timeline" id="st-timeline"></ul>
       </div>
 
@@ -86,7 +86,7 @@
       <div class="portal-card" id="card-service">
         <h2>Service hours</h2>
         <div class="stat-grid">
-          <div class="stat-tile"><div class="stat-label">Approved</div><div class="stat-value" id="svc-approved">—</div></div>
+          <div class="stat-tile"><div class="stat-label">Approved</div><div class="stat-value" id="svc-approved">—</div><div class="stat-hint hidden" id="svc-pending"></div></div>
           <div class="stat-tile"><div class="stat-label">Required</div><div class="stat-value" id="svc-required">—</div></div>
           <div class="stat-tile"><div class="stat-label">Events</div><div class="stat-value" id="svc-events">—</div></div>
         </div>

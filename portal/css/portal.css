@@ -310,8 +310,16 @@ body {
   font-weight: 700;
   color: var(--color-maroon);
   line-height: 1.1;
-  white-space: nowrap;
+  overflow-wrap: break-word;   /* a long value wraps inside its tile; a word too long for the tile breaks instead of spilling */
 }
+
+/* A small line under a tile's value (My Tracker: "+4 pending" under the approved hours). It may wrap. */
+.stat-tile .stat-hint { font-size: 0.78rem; color: #777; line-height: 1.3; }
+
+/* Home: each value stays on one line ("10 of 12", "Bad standing") and shrinks with its tile instead of spilling.
+   The vw size is for browsers without container units; cqi follows the tile's own width. */
+#stat-grid .stat-tile { min-width: 0; container-type: inline-size; }
+#stat-grid .stat-value { white-space: nowrap; font-size: clamp(0.95rem, 4.4vw, 1.6rem); font-size: clamp(0.95rem, 14cqi, 1.6rem); }
 
 .stat-tile.stat-owing .stat-value { color: #c62828; }
 .stat-tile.stat-clear .stat-value { color: #2e7d32; }
@@ -320,7 +328,7 @@ body {
 /* Treasurer balances: four tiles, two columns from 361px up, one below; values shrink instead of wrapping */
 .stat-grid.bal-stats { grid-template-columns: 1fr; margin: 0.5rem 0 0.75rem; }
 .bal-stats .stat-tile { min-width: 0; }
-.bal-stats .stat-value { font-size: clamp(0.95rem, 5.5vw, 1.6rem); }
+.bal-stats .stat-value { white-space: nowrap; font-size: clamp(0.95rem, 5.5vw, 1.6rem); }
 @media (min-width: 361px) {
   .stat-grid.bal-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bal-stats .stat-value { font-size: clamp(0.95rem, 4.4vw, 1.6rem); }

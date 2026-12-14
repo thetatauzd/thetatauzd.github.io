@@ -54,7 +54,7 @@
         '<td><strong>' + r.total + '</strong></td><td>' + pill(standingLabel(r.standing), standingCls(r.standing)) + (ov && ov.override ? ' <span title="' + esc(ov.reason || '') + '" style="font-size:0.75rem; color:#999;">override</span>' : '') + '</td>' +
         '<td>' + esc(r.roll) + '</td>' +
         '<td>' + r.rolloverPoints + '</td><td>' + r.chapterAbsences + '</td><td>' + r.chapterDemerits + '</td><td>' + r.otherEventDemerits + '</td><td>' + r.paymentDemerits + '</td><td>' + r.adjustmentsTotal + (r.serviceCredit ? ' <span style="color:#2e7d32;">' + r.serviceCredit + '</span>' : '') + '</td>' +
-        '<td>' + (r.buyout ? money(r.buyout) : '\u2014') + '</td><td>' + r.service.approvedHours + 'h / ' + r.service.distinctEvents + 'ev</td><td>' + (r.serviceShortfallNext ? '+' + r.serviceShortfallNext : '0') + '</td>' +
+        '<td>' + (r.buyout ? money(r.buyout) : '\u2014') + '</td><td>' + r.service.approvedHours + ' of ' + r.service.hoursRequired + ' h · ' + r.service.distinctEvents + ' ev</td><td>' + (r.serviceShortfallNext ? '+' + r.serviceShortfallNext : '0') + '</td>' +
         '<td>' + (canEdit ? '<button type="button" class="btn-text ov-btn" data-uid="' + esc(r.uid) + '">standing…</button>' : '') + '</td></tr>';
     }).join('') : '<tr><td colspan="14" class="section-empty">Nobody matches.</td></tr>';
     $('db-tbody').querySelectorAll('.ov-btn').forEach(function (b) { b.addEventListener('click', function () { overrideStanding(this.getAttribute('data-uid')); }); });
