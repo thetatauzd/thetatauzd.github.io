@@ -2,8 +2,6 @@
  * Treasurer — charge dues and fees, record payments, waivers, plans and
  * buy-outs, see every balance with computed late fees, export to Excel.
  * The ledger is append-only; mistakes are fixed with reversals.
- * While the Tracker sheet is the record (OpsMode) the page only shows the copy: nothing is charged,
- * paid, waived or reversed here, for admins too.
  */
 (function (global) {
   'use strict';
@@ -12,7 +10,6 @@
   var esc = C.esc, money = C.money, fmtDate = C.fmtDate;
   var me = null, S = null, term = null, all = null, termRec = null;
   var feeSel = {};
-  var readOnly = true;   // the Tracker sheet owns the data until an admin switches the source of truth
 
   function $(id) { return document.getElementById(id); }
   function setStatus(id, msg, kind) { var el = $(id); el.textContent = msg || ''; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
@@ -42,7 +39,6 @@
   }
 
   function chargeDues(kind) {
-    if (readOnly) return;
     var d = S.policy.dues;
     var due = $('tr-due').value;
     if (!due) return setStatus('tr-status', 'Set the due date first.', 'error');
@@ -87,7 +83,6 @@
   function updateFeeCount() { $('fee-count').textContent = Object.keys(feeSel).filter(function (u) { return feeSel[u]; }).length + ' selected'; }
 
   function chargeFee() {
-    if (readOnly) return;
     var item = $('fee-item').value.trim(), amount = parseFloat($('fee-amount').value), due = $('fee-due').value;
     var uids = Object.keys(feeSel).filter(function (u) { return feeSel[u]; });
     if (!item) return setStatus('fee-status', 'Name the item.', 'error');
@@ -152,8 +147,8 @@
       return '<span class="rchip ' + cls + '">' + esc(c.item) + ' ' + (c.settled ? '✓' : money(c.owed)) + '</span>';
     }).join('');
     var body = r.led.charges.map(function (c) {
-      var hist = c.history.map(function (h) { return '<div class="step-hint" style="margin:0;">' + esc(fmtDate(h.date)) + ' — ' + esc(h.type) + ' ' + (h.amount ? money(h.amount) : '') + (h.method ? ' (' + esc(h.method) + ')' : '') + (h.note ? ' · ' + esc(h.note) : '') + (readOnly ? '' : ' <button type="button" class="btn-text rev-btn" data-uid="' + esc(r.uid) + '" data-key="' + esc(h.key) + '">reverse</button>') + '</div>'; }).join('');
-      var acts = c.settled || readOnly ? '' :
+      var hist = c.history.map(function (h) { return '<div class="step-hint" style="margin:0;">' + esc(fmtDate(h.date)) + ' — ' + esc(h.type) + ' ' + (h.amount ? money(h.amount) : '') + (h.method ? ' (' + esc(h.method) + ')' : '') + (h.note ? ' · ' + esc(h.note) : '') + ' <button type="button" class="btn-text rev-btn" data-uid="' + esc(r.uid) + '" data-key="' + esc(h.key) + '">reverse</button></div>'; }).join('');
+      var acts = c.settled ? '' :
         '<div class="add-row" style="align-items:center; margin-top:0.35rem;">' +
         '<input class="field pay-amt" data-key="' + esc(c.key) + '" type="number" step="0.01" placeholder="' + c.owed + '" style="max-width:110px;">' +
         '<select class="field pay-method" data-key="' + esc(c.key) + '" style="max-width:120px;"><option>venmo</option><option>cash</option><option>check</option><option>zelle</option><option>other</option></select>' +
@@ -163,12 +158,11 @@
       return '<div class="rd"><div class="rd-line">' + esc(c.item) + ' · ' + money(c.amount) + (c.dueDate ? ' · due ' + esc(fmtDate(c.dueDate)) : '') + ' · ' + pill(c.status === 'fee' ? 'late fee owed' : c.status, c.status === 'paid' || c.status === 'waived' ? 'good' : (c.status === 'late' ? 'bad' : 'warn')) +
         (c.lateFee ? ' <span style="color:#c62828; font-size:0.85rem;">+' + money(c.lateFee) + ' late fee</span>' : '') + (c.onPlan && c.planDueDate ? ' <span class="step-hint" style="display:inline;">plan due ' + esc(fmtDate(c.planDueDate)) + '</span>' : '') + '</div>' + hist + acts + '</div>';
     }).join('');
-    var buyout = r.dem.standing === 'bad' && r.dem.buyout ? '<div class="rd"><div class="rd-line">Bad standing · buy-out ' + money(r.dem.buyout) + ' resets ' + r.dem.total + ' demerits to 0</div>' + (readOnly ? '' : '<button type="button" class="btn ghost btn-small act" data-a="buyout" data-uid="' + esc(r.uid) + '" data-amount="' + r.dem.buyout + '" data-total="' + r.dem.total + '" style="margin:0;">Record buy-out paid</button>') + '</div>' : '';
+    var buyout = r.dem.standing === 'bad' && r.dem.buyout ? '<div class="rd"><div class="rd-line">Bad standing · buy-out ' + money(r.dem.buyout) + ' resets ' + r.dem.total + ' demerits to 0</div><button type="button" class="btn ghost btn-small act" data-a="buyout" data-uid="' + esc(r.uid) + '" data-amount="' + r.dem.buyout + '" data-total="' + r.dem.total + '" style="margin:0;">Record buy-out paid</button></div>' : '';
     return '<details class="cand"><summary><span class="cand-name">' + esc(r.name) + (r.roll ? ' <span style="color:#999; font-weight:400;">#' + esc(r.roll) + '</span>' : '') + (C.isActiveStatus(r.status, S) ? '' : ' ' + pill(r.status)) + '</span><span class="cand-chips">' + chips + '<span class="rchip ' + (r.led.balance > 0 ? 'bad' : 'good') + '">' + money(r.led.balance) + '</span></span></summary>' + body + buyout + '</details>';
   }
 
   function wireBalances() {
-    if (readOnly) return;
     $('bal-list').querySelectorAll('.act').forEach(function (b) {
       b.addEventListener('click', function () {
         var a = this.getAttribute('data-a'), uid = this.getAttribute('data-uid'), key = this.getAttribute('data-key');
@@ -210,7 +204,6 @@
   }
 
   function write(uid, entry, logText) {
-    if (readOnly) return Promise.resolve();
     return PortalOps.addLedgerEntry(term, uid, entry, me).then(function () { PortalOps.logChange(term, 'ledger', uid, logText, me); return reload(); })
       .catch(function (err) { alert(err.message || 'Failed.'); });
   }
@@ -236,10 +229,9 @@
     PortalAuth.requirePerm('finance').then(function (profile) {
       if (!profile) return;
       me = profile; PortalAuth.initNav(profile);
-      return Promise.all([PortalOps.loadSettings(), PortalOps.preview({ profile: me, el: $('ops-banner'), what: 'dues, fees and payments', onRefresh: function () { if (term) reload(); } })]);
-    }).then(function (r) {
-      if (!r) return;
-      readOnly = r[1].readOnly;
+      return PortalOps.loadSettings();
+    }).then(function (s) {
+      if (!s) return;
       term = PortalOps.currentTerm();
       $('fee-due').value = today();
       $('btn-charge-dues').addEventListener('click', function () { chargeDues('brother'); });

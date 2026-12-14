@@ -55,15 +55,13 @@
   </header>
 
   <main class="portal-container ops-section">
-    <div id="ops-banner" hidden></div>
     <div class="live-grid">
     <div class="live-side">
       <div class="portal-card">
         <h2>Events <span class="count-pill" id="ev-term"></span></h2>
-        <p class="step-hint" data-write>Only events that can give or take demerits belong here: chapters, voting chapters, rush events, initiation, philanthropy, committee meetings. Click one to take attendance. To lay out a whole term at once use <a href="semester">Semester Setup</a>.</p>
-        <p class="step-hint hidden" data-readonly>Events and roll call are copied from the Tracker sheet. Click an event to see who was marked present or absent. Take roll in the sheet this semester.</p>
+        <p class="step-hint">Only events that can give or take demerits belong here: chapters, voting chapters, rush events, initiation, philanthropy, committee meetings. Click one to take attendance. To lay out a whole term at once use <a href="semester">Semester Setup</a>.</p>
         <div class="table-scroll"><table class="admin-table"><thead><tr><th>Event</th><th>Date</th><th>Type</th><th>Present</th></tr></thead><tbody id="ev-tbody"></tbody></table></div>
-        <details class="panel-collapse" id="ev-add" data-write><summary>Add an event</summary>
+        <details class="panel-collapse" id="ev-add"><summary>Add an event</summary>
           <div class="add-row">
             <div><label class="field-label" for="ev-title">Title</label><input id="ev-title" class="field" placeholder="e.g. Chapter 4"></div>
             <div style="flex:0 0 170px;"><label class="field-label" for="ev-date">Date</label><input id="ev-date" class="field" type="date"></div>
@@ -86,18 +84,18 @@
         </div>
         <div id="take-tools" class="hidden">
           <div class="add-row" style="align-items:center; margin:0.5rem 0;">
-            <button type="button" class="btn ghost btn-small" id="btn-all-present" style="margin:0;" data-write>Everyone present</button>
+            <button type="button" class="btn ghost btn-small" id="btn-all-present" style="margin:0;">Everyone present</button>
             <span class="count-pill" id="take-count"></span>
             <span class="count-pill" id="take-quorum"></span>
           </div>
           <p class="step-hint" id="take-legend" style="margin:0 0 0.4rem;"><span class="att-badge e">E</span> excuse approved &nbsp; <span class="att-badge q">?</span> excuse waiting on Standards &nbsp; <span class="att-badge l">L</span> approved to arrive late or leave early (mark them present)</p>
           <ul class="brother-list" id="take-list"></ul>
-          <div class="add-row" style="align-items:center; margin-top:0.75rem;" data-write>
+          <div class="add-row" style="align-items:center; margin-top:0.75rem;">
             <button type="button" class="btn btn-primary" id="btn-save-att" style="margin:0;">Save attendance</button>
             <span class="status-line" id="take-status" style="margin:0;"></span>
           </div>
           <p class="step-hint" id="take-worth"></p>
-          <details class="panel-collapse" id="ev-edit" data-write><summary>Edit or remove this event</summary>
+          <details class="panel-collapse" id="ev-edit"><summary>Edit or remove this event</summary>
             <div class="add-row">
               <div><label class="field-label" for="ed-title">Title</label><input id="ed-title" class="field"></div>
               <div style="flex:0 0 170px;"><label class="field-label" for="ed-date">Date</label><input id="ed-date" class="field" type="date"></div>
@@ -118,8 +116,6 @@
   <script src="js/auth.js?v=46"></script>
   <script src="js/ops-core.js?v=46"></script>
   <script src="js/ops-db.js?v=46"></script>
-  <script src="js/ops-mode.js?v=46"></script>
-  <script src="js/sheet-sync.js?v=46"></script>
   <script src="js/attendance.js?v=46"></script>
 </body>
 </html>

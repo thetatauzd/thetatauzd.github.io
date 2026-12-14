@@ -261,13 +261,6 @@ FakeEl.prototype.querySelector = function (sel) { return this.all(String(sel).to
 FakeEl.prototype.querySelectorAll = function () { return []; };
 FakeEl.prototype.contains = function () { return false; };
 
-/** What the preview banner shows: its text, and the refresh button (label, disabled), if there is one. */
-function bannerOf(el) {
-  var b = el.querySelector('button');
-  var line = el.all('SPAN').filter(function (s) { return /status-line/.test(s.className); })[0];
-  return { text: el.textContent, button: b ? b.textContent : null, disabled: b ? !!b.disabled : null, msg: line ? line.textContent : '', btn: b };
-}
-
 /** Polls until cond() is true (or ms pass), letting the fake server and the page run. */
 function waitFor(cond, ms) {
   var end = Date.now() + (ms || 2000);
@@ -621,68 +614,6 @@ var USERS2 = Object.assign({ u_admin2: { name: 'Second Admin', rollNumber: '998'
 function seed2(extra) { var s = seed(extra); s.users = USERS2; return s; }
 function importsWith(db, re) { return Object.keys(db.get('imports') || {}).map(function (k) { return db.get('imports/' + k); }).filter(function (r) { return r && r.kind === 'sheetSync' && re.test(JSON.stringify(r)); }); }
 function lockOf(db) { var m = db.get('settings/mode') || {}; return { syncing: m.syncing === true, copyIncomplete: m.copyIncomplete === true, by: m.syncingBy || null, lastSyncAt: m.lastSyncAt || null }; }
-function preview(p, profile) { return p.win.PortalOps.preview({ profile: profile || ADMIN, el: p.el, what: 'demerits', onRefresh: function () { p.refreshed = (p.refreshed || 0) + 1; } }); }
-
-test('the reported bug: an admin opens a preview page while the copy is fresh, and the button is not stuck', function () {
-  // The real SDK (9.22.0) answers the listener's first value and refreshIfStale's once() in one server message,
-  // listener first, so the banner was drawn with st.busy on and never drawn again: "Copying from the sheet…", disabled.
-  var p = page({ opsDb: true, seed: seed({ 'settings/mode': { source: 'sheet', lastSyncAt: Date.now() - 3600000, lastSyncByName: 'Other Admin' } }) });
-  p.db.tick = true;
-  return preview(p).then(function () { return pause(60); }).then(function () {
-    var b = bannerOf(p.el);
-    eq('Fresh copy: after the quiet check the button reads "Refresh from sheet now" and works', [b.button, b.disabled, b.msg, p.gateway.n], ['Refresh from sheet now', false, '', 0]);
-    ok('... the banner says when the copy was made', /Copied from the Tracker sheet .* by Other Admin/.test(b.text));
-    eq('... and no refresh runs, so the page does not ask before leaving', [p.handlers('beforeunload'), p.fire('beforeunload').returnValue], [0, undefined]);
-    b.btn.click();
-    return waitFor(function () { return /Copied from the sheet just now/.test(bannerOf(p.el).msg); }).then(function () {
-      var b2 = bannerOf(p.el);
-      eq('... a press then refreshes the copy', [p.gateway.n, b2.button, b2.disabled, p.db.get('settings/mode/lastSyncBy')], [1, 'Refresh from sheet now', false, 'u_admin']);
-    });
-  });
-});
-
-test('a press during the quiet check on page load is kept and runs when the check ends', function () {
-  var p = page({ opsDb: true, seed: seed({ 'settings/mode': { source: 'sheet', lastSyncAt: Date.now() - 3600000 } }) });
-  p.db.tick = true;
-  var during = null;
-  return preview(p).then(function () {
-    // preview() has started the quiet check (refreshIfStale): its read waits for the server.
-    var b = bannerOf(p.el);
-    during = { button: b.button, disabled: b.disabled, waiting: p.db.queue.length > 0 };
-    b.btn.click();
-    var after = bannerOf(p.el);
-    during.afterClick = [after.button, after.disabled];
-    return waitFor(function () { return /Copied from the sheet just now/.test(bannerOf(p.el).msg); });
-  }).then(function () {
-    eq('During the check the button is "Refresh from sheet now" and can be pressed', [during.waiting, during.button, during.disabled], [true, 'Refresh from sheet now', false]);
-    eq('... the press shows at once', during.afterClick, ['Copying from the sheet…', true]);
-    eq('... and runs as soon as the check ends (one gateway call, a new copy)', [p.gateway.n, lockOf(p.db).syncing, typeof p.db.get('settings/mode/lastSyncBy')], [1, false, 'string']);
-    eq('... with the result in the banner and the button back', [bannerOf(p.el).button, bannerOf(p.el).disabled], ['Refresh from sheet now', false]);
-  });
-});
-
-test('an automatic refresh shows its steps, asks before leaving, and stops asking when done', function () {
-  var g = gate();
-  var p = page({ opsDb: true, gate: g.promise, seed: seed({ 'settings/mode': { source: 'sheet', lastSyncAt: Date.now() - 2 * 86400000 } }) });
-  var steps = [];
-  return preview(p).then(function () {
-    return waitFor(function () { return p.gateway.n === 1 && /Reading the Tracker sheet/.test(bannerOf(p.el).msg); });
-  }).then(function () {
-    var b = bannerOf(p.el);
-    steps.push(b.msg);
-    eq('Over a day old: the automatic refresh shows "Reading the Tracker sheet…" while the gateway works', [b.msg, b.button, b.disabled], ['Reading the Tracker sheet…', 'Copying from the sheet…', true]);
-    var e = p.fire('beforeunload');
-    ok('... leaving the page asks first', typeof e.returnValue === 'string' && /refresh/i.test(e.returnValue) && e.defaultPrevented);
-    eq('... and it registers no onDisconnect: a dropped connection does not let go of the lock', p.conn.ondc.length, 0);
-    g.open();
-    return waitFor(function () { return /Copied from the sheet just now/.test(bannerOf(p.el).msg); });
-  }).then(function () {
-    eq('When it is done: the result shows, the lock is free and the page stops asking',
-      [/Copied from the sheet just now/.test(bannerOf(p.el).msg), lockOf(p.db).syncing, p.fire('beforeunload').returnValue, p.handlers('beforeunload'), p.handlers('pagehide')],
-      [true, false, undefined, 0, 0]);
-  });
-});
-
 test('a page closed without its pagehide keeps the lock: the same admin takes it over after 2 minutes by pressing, another admin is still locked out', function () {
   var hourAgo = Date.now() - 3600000;
   var p1 = page({ seed: seed2({ 'settings/mode': { source: 'sheet', lastSyncAt: hourAgo, lastSyncByName: 'Earlier Admin' } }) });
@@ -770,7 +701,7 @@ test('a normal end stops asking before leaving, done or failed, and leaves the s
   });
 });
 
-test('the abandoned lock: the same admin takes it over by pressing the button, another admin is still locked out', function () {
+test('the abandoned lock: the same admin is refused for now, another admin is still locked out', function () {
   // Page 1 takes the lock, marks the copy unfinished, writes part of it and is abandoned: it hangs, and no
   // pagehide runs. Its lock is live for 10 minutes.
   var hourAgo = Date.now() - 3600000;
@@ -794,25 +725,6 @@ test('the abandoned lock: the same admin takes it over by pressing the button, a
       eq('3 minutes later: another admin still gets "locked"', [r[0] && r[0].code, r[1]], ['locked', null]);
       ok('... with the usual message naming who holds it', /Another refresh is running \(started 3 minutes ago by Test Admin\)/.test(r[0] && r[0].message));
       eq('... and nothing changed', [lockOf(db).by, lockOf(db).syncing, db.get('settings/mode/syncingAt')], ['u_admin', true, lockAt]);
-      // 3 minutes later, the same admin opens My Tracker preview (page 4).
-      var p4 = page({ db: db, opsDb: true, clock: { offset: 3 * 60000 } });
-      return preview(p4).then(function () { return waitFor(function () { return /A refresh you started on another page or tab/.test(bannerOf(p4.el).text); }); }).then(function () {
-        var b = bannerOf(p4.el);
-        eq('Page 4: the automatic check steps aside (no gateway call)', p4.gateway.n, 0);
-        eq('... the banner says it is their own refresh and the button can be pressed', [b.button, b.disabled, /press Refresh from sheet now to take it over/.test(b.text)], ['Refresh from sheet now', false, true]);
-        b.btn.click();
-        return waitFor(function () { return /Copied from the sheet just now/.test(bannerOf(p4.el).msg); });
-      }).then(function () {
-        var m = db.get('settings/mode'), done = importsWith(db, /"status":"done"/);
-        eq('Pressing it takes the lock over and finishes the copy', [p4.gateway.n, m.syncing, 'copyIncomplete' in m, m.lastSyncBy, m.lastSyncAt > hourAgo], [1, false, false, 'u_admin', true]);
-        eq('... every node is in place', Object.keys(db.get('service/F26')).sort(), ['u_avery', 'u_blake']);
-        eq('... and the log says which lock it took over', [done.length, done[0].tookOverLockAt], [1, lockAt]);
-        // Page 1 is finally closed: it left the server nothing to run, so the new copy stays as it is.
-        return p1.close().then(function (ops) {
-          var m2 = db.get('settings/mode');
-          eq('Page 1 closing later does not undo the new copy', [ops.length, m2.syncing, 'copyIncomplete' in m2, m2.lastSyncAt], [0, false, false, m.lastSyncAt]);
-        });
-      });
     });
   });
 });

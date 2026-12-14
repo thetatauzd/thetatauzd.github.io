@@ -55,13 +55,11 @@
   </header>
 
   <main class="portal-container ops-section">
-    <div id="ops-banner" hidden></div>
     <div class="live-grid">
     <div class="live-main">
       <div class="portal-card">
-        <h2><span id="rv-title">To review</span> <span class="count-pill" id="rv-count"></span></h2>
-        <p class="step-hint" data-write>Brothers and PNMs send these from "Log service hours". Change the hours if they should get fewer, tick "service event" when it counts toward the required events, and leave a note when you deny so they know why.</p>
-        <p class="step-hint hidden" data-readonly>Hours in the Tracker sheet that are not confirmed yet. Confirm them in the sheet; they count here after the next refresh.</p>
+        <h2>To review <span class="count-pill" id="rv-count"></span></h2>
+        <p class="step-hint">Brothers and PNMs send these from "Log service hours". Change the hours if they should get fewer, tick "service event" when it counts toward the required events, and leave a note when you deny so they know why.</p>
         <div id="rv-list"></div>
       </div>
       <div class="portal-card">
@@ -87,7 +85,7 @@
         <div class="req-actions" style="margin:0 0 0.5rem;"><button type="button" class="btn ghost btn-small" id="wk-prev">← Earlier</button><button type="button" class="btn ghost btn-small" id="wk-next">Later →</button></div>
         <div class="table-scroll"><table class="admin-table"><thead><tr><th>#</th><th>Name</th><th>Hours</th><th>What</th></tr></thead><tbody id="wk-tbody"></tbody></table></div>
       </div>
-      <div class="portal-card" data-write>
+      <div class="portal-card">
         <h2>Credit hours in bulk</h2>
         <p class="step-hint">For an event you ran: type its name, the hours, and tick everyone who showed up. Entries are created already approved, so nobody has to submit their own.</p>
         <label class="field-label" for="bk-event">Event name</label><input id="bk-event" class="field" placeholder="e.g. Habitat for Humanity #1">
@@ -115,8 +113,6 @@
   <script src="js/auth.js?v=46"></script>
   <script src="js/ops-core.js?v=46"></script>
   <script src="js/ops-db.js?v=46"></script>
-  <script src="js/ops-mode.js?v=46"></script>
-  <script src="js/sheet-sync.js?v=46"></script>
   <script src="js/ops-photos.js?v=46"></script>
   <script src="js/service.js?v=46"></script>
 </body>

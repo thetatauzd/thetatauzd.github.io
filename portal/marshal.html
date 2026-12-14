@@ -55,13 +55,12 @@
   </header>
 
   <main class="portal-container ops-section">
-    <div id="ops-banner" hidden></div>
     <div class="live-grid">
     <div class="live-side">
       <div class="portal-card">
         <h2>Pledge class</h2>
         <select id="pc-select" class="field"></select>
-        <details class="panel-collapse" data-write><summary>New pledge class</summary>
+        <details class="panel-collapse"><summary>New pledge class</summary>
           <label class="field-label" for="pc-label">Label</label><input id="pc-label" class="field" placeholder="Fall 2026 PC">
           <div class="add-row">
             <div style="flex:0 0 170px;"><label class="field-label" for="pc-start">Pledging starts</label><input id="pc-start" class="field" type="date"></div>
@@ -76,8 +75,7 @@
       </div>
       <div class="portal-card">
         <h2>PNMs in this class</h2>
-        <p class="step-hint" data-write>Accounts approved as PNM on User Management. Add them to the class to track them.</p>
-        <p class="step-hint hidden" data-readonly>Accounts approved as PNM on User Management. Keep pledge records in the Tracker sheet this semester; this page is read-only until the switch to the site.</p>
+        <p class="step-hint">Accounts approved as PNM on User Management. Add them to the class to track them.</p>
         <ul class="brother-list" id="pnm-pool"></ul>
       </div>
     </div>
@@ -90,7 +88,7 @@
       <div class="portal-card">
         <div class="connected-head"><h2 style="margin:0;">Meeting attendance</h2><select id="ma-meeting" class="field" style="max-width:260px;"></select></div>
         <ul class="brother-list" id="ma-list"></ul>
-        <div class="add-row" style="align-items:center; margin-top:0.5rem;" data-write>
+        <div class="add-row" style="align-items:center; margin-top:0.5rem;">
           <button type="button" class="btn btn-primary btn-small" id="btn-ma-save" style="margin:0;">Save attendance</button>
           <span class="status-line" id="ma-status" style="margin:0;"></span>
         </div>
@@ -105,8 +103,6 @@
   <script src="js/auth.js?v=46"></script>
   <script src="js/ops-core.js?v=46"></script>
   <script src="js/ops-db.js?v=46"></script>
-  <script src="js/ops-mode.js?v=46"></script>
-  <script src="js/sheet-sync.js?v=46"></script>
   <script src="js/marshal.js?v=46"></script>
 </body>
 </html>

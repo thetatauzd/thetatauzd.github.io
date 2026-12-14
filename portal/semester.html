@@ -33,18 +33,7 @@
   </header>
 
   <main class="portal-container ops-section">
-    <div id="ops-banner" hidden></div>
     <p id="page-status" class="step-hint">Loading…</p>
-    <div class="portal-card hidden" id="card-locked">
-      <h2>Semester Setup is closed while the sheet is the record</h2>
-      <p class="step-hint">The chapter Tracker sheet is the record this semester. Everything on this page writes tracker data: starting a new semester, carrying service shortfalls forward, charging dues, scheduling events and clearing photos. The next refresh from the sheet would replace all of it, so the page stays closed. This applies to admins too.</p>
-      <ul class="step-hint" style="padding-left:1.25rem; line-height:1.6;">
-        <li>Schedule events and take roll in the Tracker sheet. They show on <a href="attendance">Attendance</a> after the next refresh.</li>
-        <li>Charge dues and fees in the sheet. They show on <a href="treasurer">Treasurer</a> after the next refresh.</li>
-        <li>Member statuses and positions still change on <a href="admin">User Management</a>.</li>
-      </ul>
-      <p class="step-hint">The page opens again when an admin switches <a href="settings">Chapter Settings</a>, Source of truth, to This site. That switch is planned for Spring 2027.</p>
-    </div>
     <div id="page-body" class="hidden">
       <details class="panel-collapse portal-card" style="margin-bottom:1rem;">
         <summary>Start-of-semester checklist</summary>
@@ -148,8 +137,6 @@
   <script src="js/auth.js?v=46"></script>
   <script src="js/ops-core.js?v=46"></script>
   <script src="js/ops-db.js?v=46"></script>
-  <script src="js/ops-mode.js?v=46"></script>
-  <script src="js/sheet-sync.js?v=46"></script>
   <script src="js/semester.js?v=46"></script>
 </body>
 </html>

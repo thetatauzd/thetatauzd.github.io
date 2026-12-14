@@ -3,7 +3,6 @@
  * page. Opened by clicking a name on an officer page (member?uid=…). Each section
  * appears only if the database rules let the viewer read it, so the Treasurer sees
  * money, the Service Chair sees hours, Standards sees demerits and excuses, and so on.
- * While the Tracker sheet is the record (OpsMode) it is read-only for everyone, admins too.
  */
 (function (global) {
   'use strict';
@@ -14,7 +13,6 @@
   var terms = {};        // terms/{id} records; the current term may be the placeholder true
   var termLabels = {};   // { termId: label } for the timeline
   var siteS = null;      // settings as stored; each load() makes the copy for its term (PortalOps.termSettings)
-  var readOnly = true;   // the Tracker sheet owns the data until an admin switches the source of truth
 
   function $(id) { return document.getElementById(id); }
   function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(t) + '</span>'; }
@@ -102,7 +100,7 @@
       var svc = C.serviceSummary(facts.service, S, { pnm: isPnm });
       tiles.push(['Service', svc.approvedHours + ' / ' + svc.hoursRequired + ' h']);
       $('m-svc').textContent = svc.approvedHours + ' h · ' + svc.distinctEvents + ' of ' + svc.eventsRequired + ' events';
-      var canEdit = PortalOps.hasPerm(me, 'service') && !readOnly;
+      var canEdit = PortalOps.hasPerm(me, 'service');
       var es = svc.entries.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
       $('m-service').innerHTML = es.length ? es.map(function (e) {
         return '<div class="req-card"><div class="req-head"><strong>' + esc(e.eventName || '') + '</strong>' + pill(e.hours + ' h') + pill(e.status, statusCls(e.status)) + '</div><div class="pick-sub">' + esc(fmtDate(e.date)) + (e.vouchedBy ? ' · vouched by ' + esc(e.vouchedBy) : '') + (e.reviewedByName ? ' · ' + esc(e.reviewedByName) : '') + '</div>' +
@@ -112,7 +110,6 @@
       PortalPhotos.wire($('m-service'));
       $('m-service').querySelectorAll('.sv-save').forEach(function (b) {
         b.addEventListener('click', function () {
-          if (readOnly) return;
           var id = this.getAttribute('data-id');
           var hours = parseFloat($('m-service').querySelector('.sv-h[data-id="' + id + '"]').value);
           var counts = $('m-service').querySelector('.sv-ev[data-id="' + id + '"]').checked;
@@ -143,11 +140,10 @@
     PortalAuth.requirePerm(['standards', 'finance', 'attendance', 'service', 'pledges', 'settings']).then(function (profile) {
       if (!profile) return;
       me = profile; PortalAuth.initNav(profile);
-      return Promise.all([PortalOps.loadSettings(), PortalOps.loadDirectory(), PortalOps.db.ref('terms').once('value').then(function (s) { return s.val() || {}; }).catch(function () { return {}; }),
-        PortalOps.preview({ profile: me, el: $('ops-banner'), onRefresh: function () { if (person && term) PortalOps.loadSettings().then(function (s) { siteS = s; return load(); }).catch(function () {}); } })]);
+      return Promise.all([PortalOps.loadSettings(), PortalOps.loadDirectory(), PortalOps.db.ref('terms').once('value').then(function (s) { return s.val() || {}; }).catch(function () { return {}; })]);
     }).then(function (r) {
       if (!r) return;
-      siteS = r[0]; readOnly = r[3].readOnly;
+      siteS = r[0];
       uid = new URLSearchParams(location.search).get('uid');
       person = r[1][uid];
       if (!person) { $('page-status').textContent = 'That person is not in the directory.'; return; }

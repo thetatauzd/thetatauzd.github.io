@@ -3,8 +3,6 @@
  * track everyone's progress against the requirement, see each week's hours,
  * and credit hours in bulk for events the committee ran. Service events are
  * not kept on the site: a name is typed wherever one is needed.
- * While the Tracker sheet is the record (OpsMode) the page only shows the copy: no approvals and
- * no bulk credit here, for admins too.
  */
 (function (global) {
   'use strict';
@@ -13,7 +11,6 @@
   var esc = C.esc, fmtDate = C.fmtDate;
   var me = null, S = null, term = null, all = null;
   var bkSel = {}, weekStart = null;
-  var readOnly = true;   // the Tracker sheet owns the data until an admin switches the source of truth
 
   function $(id) { return document.getElementById(id); }
   function setStatus(id, msg, kind) { var el = $(id); el.textContent = msg || ''; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
@@ -39,18 +36,17 @@
     $('rv-list').innerHTML = pending.length ? pending.map(function (e) {
       return '<div class="cand" style="padding:0.6rem 0.8rem;"><div style="display:flex; gap:0.75rem; align-items:baseline; flex-wrap:wrap;"><strong>' + esc(name(e.uid)) + '</strong>' + (isPnm(e.uid) ? ' ' + pill('PNM') : '') + ' <span>' + esc(e.eventName || '') + '</span> <span style="color:#999; font-size:0.85rem;">' + esc(fmtDate(e.date)) + '</span> ' + pill(e.hours + ' h', 'warn') + '</div>' +
         '<div class="step-hint" style="margin:0.25rem 0;">' + (e.photoUrl ? '<a href="' + esc(e.photoUrl) + '" target="_blank" rel="noopener">Photo link</a> · ' : '') + (e.vouchedBy ? 'Vouched by ' + esc(e.vouchedBy) : ((e.photoIds || []).length || e.photoUrl ? '' : 'No photo or voucher')) + (e.description ? ' · ' + esc(e.description) : '') + '</div>' +
-        PortalPhotos.buttonsHtml('service', term, e.uid, e.photoIds) + (readOnly ? '</div>' :
+        PortalPhotos.buttonsHtml('service', term, e.uid, e.photoIds) +
         '<div class="add-row" style="align-items:center;"><input class="field rv-hours" data-id="' + esc(e.id) + '" type="number" step="0.25" value="' + esc(e.hours) + '" style="max-width:90px;" title="Adjust hours before approving">' +
         '<label class="check-line" style="margin:0;"><input type="checkbox" class="rv-counts" data-id="' + esc(e.id) + '" checked> counts as a service event (untick for hours only)</label>' +
         '<input class="field rv-note" data-id="' + esc(e.id) + '" placeholder="Note (optional)" style="max-width:280px;">' +
         '<button type="button" class="btn btn-primary btn-small rv-act" data-uid="' + esc(e.uid) + '" data-id="' + esc(e.id) + '" data-v="approved" style="margin:0;">Approve</button>' +
-        '<button type="button" class="btn danger btn-small rv-act" data-uid="' + esc(e.uid) + '" data-id="' + esc(e.id) + '" data-v="denied" style="margin:0;">Deny</button></div></div>');
-    }).join('') : '<p class="section-empty">' + (readOnly ? 'Nothing waiting.' : 'All caught up.') + '</p>';
+        '<button type="button" class="btn danger btn-small rv-act" data-uid="' + esc(e.uid) + '" data-id="' + esc(e.id) + '" data-v="denied" style="margin:0;">Deny</button></div></div>';
+    }).join('') : '<p class="section-empty">All caught up.</p>';
     PortalPhotos.wire($('rv-list'));
     if (pending.length <= 12) PortalPhotos.loadAll($('rv-list'));
     $('rv-list').querySelectorAll('.rv-act').forEach(function (b) {
       b.addEventListener('click', function () {
-        if (readOnly) return;
         var uid = this.getAttribute('data-uid'), id = this.getAttribute('data-id'), v = this.getAttribute('data-v');
         var hours = parseFloat(document.querySelector('.rv-hours[data-id="' + id + '"]').value);
         var note = document.querySelector('.rv-note[data-id="' + id + '"]').value.trim();
@@ -122,7 +118,6 @@
     $('bk-count').textContent = Object.keys(bkSel).filter(function (u) { return bkSel[u]; }).length + ' selected';
   }
   function bulkCredit() {
-    if (readOnly) return;
     var evName = $('bk-event').value.trim();
     var hours = parseFloat($('bk-hours').value), date = $('bk-date').value || C.ymd(new Date());
     var key = 'bulk_' + C.nameKey(evName) + '_' + date.replace(/-/g, '');
@@ -147,11 +142,9 @@
     PortalAuth.requirePerm(['service', 'standards']).then(function (profile) {
       if (!profile) return;
       me = profile; PortalAuth.initNav(profile);
-      return Promise.all([PortalOps.loadSettings(), PortalOps.preview({ profile: me, el: $('ops-banner'), what: 'service hours', onRefresh: function () { if (term) reload(); } })]);
-    }).then(function (r) {
-      if (!r) return;
-      readOnly = r[1].readOnly;
-      if (readOnly) $('rv-title').textContent = 'Waiting for approval';
+      return PortalOps.loadSettings();
+    }).then(function (s) {
+      if (!s) return;
       term = PortalOps.currentTerm();
       $('bk-date').value = C.ymd(new Date());
       $('wk-prev').addEventListener('click', function () { shiftWeek(-7); });

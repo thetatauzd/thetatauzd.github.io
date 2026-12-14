@@ -5,8 +5,6 @@
  *   3. download and clear photos from closed semesters
  * Everything operational is filed under settings/currentTerm, so "resetting"
  * the chapter is just pointing that at a new term id.
- * While the Tracker sheet is the record (OpsMode) the page is closed for everyone, admins too:
- * a refresh from the sheet would replace whatever it wrote.
  */
 (function (global) {
   'use strict';
@@ -14,7 +12,6 @@
   var C = global.OpsCore;
   var esc = C.esc, fmtDate = C.fmtDate;
   var me = null, S = null, term = null, events = {}, attendance = {}, drafts = [], preview = null;
-  var readOnly = true;   // closed while the Tracker sheet is the record (OpsMode): every step here writes tracker data
 
   function $(id) { return document.getElementById(id); }
   function setStatus(id, msg, kind) { var el = $(id); el.textContent = msg || ''; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
@@ -44,7 +41,7 @@
     $('ev-tbody').querySelectorAll('.ev-del').forEach(function (b) {
       b.addEventListener('click', function () {
         var id = this.getAttribute('data-id'), ev = events[id] || {};
-        if (readOnly || !confirm('Remove "' + ev.title + '" from the calendar?')) return;
+        if (!confirm('Remove "' + ev.title + '" from the calendar?')) return;
         PortalOps.db.ref('events/' + term + '/' + id).remove().then(function () { PortalOps.logChange(term, 'event', id, 'Removed event "' + ev.title + '"', me); })
           .catch(function (err) { alert(err.message || 'Failed.'); });
       });
@@ -96,7 +93,6 @@
   }
 
   function createDrafts() {
-    if (readOnly) return;
     var rows = drafts.filter(function (d) { return (d.title || '').trim(); });
     if (!rows.length) return setStatus('draft-status', 'The list is empty.', 'error');
     var missing = rows.filter(function (d) { return !d.date; });
@@ -141,7 +137,7 @@
   }
 
   function startTerm() {
-    if (readOnly || !preview) return;
+    if (!preview) return;
     var id = preview.id, old = term;
     if (!confirm('Close ' + old + ' and start ' + id + '? Everyone starts ' + id + ' at zero apart from the roll-overs in the preview.')) return;
     var updates = {}, now = new Date().toISOString();
@@ -218,7 +214,6 @@
   }
 
   function clearTerm(t) {
-    if (readOnly) return;
     if (!confirm('Delete every excuse and service photo from ' + t + '? The requests themselves stay; only the pictures go. Download the zip first if you want a copy.')) return;
     var updates = {}; updates['proof/excuse/' + t] = null; updates['proof/service/' + t] = null;
     PortalOps.db.ref().update(updates).then(function () {
@@ -233,16 +228,9 @@
     PortalAuth.requirePerm(['settings', 'attendance']).then(function (profile) {
       if (!profile) return;
       me = profile; PortalAuth.initNav(profile);
-      return Promise.all([PortalOps.loadSettings(true), PortalOps.preview({ profile: me, el: $('ops-banner') })]);
-    }).then(function (r) {
-      if (!r) return;
-      readOnly = r[1].readOnly;
-      if (readOnly) {
-        $('page-status').classList.add('hidden');
-        $('card-locked').classList.remove('hidden');
-        return;
-      }
-      var s = r[0];
+      return PortalOps.loadSettings(true);
+    }).then(function (s) {
+      if (!s) return;
       S = s; term = PortalOps.currentTerm();
       if (!PortalOps.hasPerm(me, 'settings')) $('card-newterm').classList.add('hidden');
       $('wk-time').value = (S.policy.attendance.defaultEventTime || '19:00');

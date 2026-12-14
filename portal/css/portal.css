@@ -1509,15 +1509,5 @@ main.ops-section { max-width: 1500px; }
   body.ft-panel-open .ft-page { margin-right: 380px; max-width: none; }
 }
 
-/* ── Tracker sheet mode (js/ops-mode.js): preview notices and the Google Form hand-off ── */
-.ops-mode-banner { background: #fff8e1; border: 1px solid #f1dc9a; border-left: 4px solid var(--color-gold-dark); color: #5d4500; border-radius: 8px; padding: 0.75rem 1rem; margin: 0 0 1rem; font-size: 0.92rem; line-height: 1.45; }
-.ops-mode-banner strong { color: var(--color-maroon); }
-.ops-mode-banner[hidden] { display: none; }
-.portal-header .nav-dropdown-menu .dd-preview-label { border-top: none; margin-top: 0; }
-.ops-sync-status:empty { display: none; }
-.ops-section .ops-sync-status { margin: 0 0 1rem; }
 .ops-section a.btn { display: inline-block; text-decoration: none; }
-.sheet-note { max-width: 640px; }
-.sheet-note p { line-height: 1.5; margin: 0 0 0.75rem; }
-.sheet-note .sheet-note-action { margin: 1.1rem 0; }
 .officer-note { font-size: 0.85rem; color: #777; margin: 0.9rem 0 0; }

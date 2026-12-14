@@ -55,7 +55,6 @@
   </header>
 
   <main class="portal-container ops-section">
-    <div id="ops-banner" hidden></div>
     <div class="live-grid">
     <div class="live-side">
       <div class="portal-card">
@@ -65,7 +64,7 @@
           <dt>PNM dues</dt><dd id="tr-pnm-amount">—</dd>
           <dt>Late fees</dt><dd id="tr-late-rule">—</dd>
         </dl>
-        <div data-write>
+        <div>
         <label class="field-label" for="tr-due">Due date</label>
         <input id="tr-due" class="field" type="date" style="max-width:200px;">
         <div class="add-row" style="margin-top:0.5rem; align-items:center;">
@@ -75,10 +74,9 @@
         <p class="status-line" id="tr-status"></p>
         <p class="step-hint">Charging is safe to repeat: anyone already charged this term is skipped. Amounts come from Chapter Settings.</p>
         </div>
-        <p class="step-hint hidden" data-readonly>Charges, payments and waivers are copied from the Tracker sheet. Record them in the sheet this semester.</p>
       </div>
 
-      <div class="portal-card" data-write>
+      <div class="portal-card">
         <h2>Charge a fee or event</h2>
         <div class="add-row">
           <div><label class="field-label" for="fee-item">Item</label><input id="fee-item" class="field" placeholder="e.g. BEWE, Formal, Rush shirt"></div>
@@ -129,8 +127,6 @@
   <script src="js/auth.js?v=46"></script>
   <script src="js/ops-core.js?v=46"></script>
   <script src="js/ops-db.js?v=46"></script>
-  <script src="js/ops-mode.js?v=46"></script>
-  <script src="js/sheet-sync.js?v=46"></script>
   <script src="js/treasurer.js?v=46"></script>
 </body>
 </html>

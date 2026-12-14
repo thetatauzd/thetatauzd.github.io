@@ -1,7 +1,6 @@
 /**
  * Standards Board — the live Demerit Dashboard (the sheet's Dashboard tab,
  * computed), the excuse queue, adjustments, standing overrides and roll-over.
- * While the Tracker sheet is the record (OpsMode) it is a read-only preview for everyone, admins too.
  */
 (function (global) {
   'use strict';
@@ -10,7 +9,6 @@
   var esc = C.esc, money = C.money;
   var me = null, S = null, term = null, all = null, rowsCache = [];
   var canEdit = false;   // only Standards (and admins) change demerits; settings holders get a read-only board
-  var readOnly = true;   // the Tracker sheet owns the data until an admin switches the source of truth
 
   function $(id) { return document.getElementById(id); }
   function setStatus(id, msg, kind) { var el = $(id); el.textContent = msg || ''; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
@@ -262,14 +260,14 @@
     PortalAuth.requirePerm(['standards', 'settings']).then(function (profile) {
       if (!profile) return;
       me = profile; PortalAuth.initNav(profile);
-      return Promise.all([PortalOps.loadSettings(), PortalOps.preview({ profile: me, el: $('ops-banner'), what: 'demerits, excuses and adjustments', onRefresh: function () { if (term) reload(); } })]);
-    }).then(function (r) {
-      if (!r) return;
-      readOnly = r[1].readOnly;
-      canEdit = PortalOps.hasPerm(me, 'standards') && !readOnly;
-      if (!canEdit) $('adj-form').classList.add('hidden');
-      if (readOnly) $('adj-recent').open = true;
-      else if (!canEdit) $('btn-adj').closest('.portal-card').classList.add('hidden');
+      return PortalOps.loadSettings();
+    }).then(function (s) {
+      if (!s) return;
+      canEdit = PortalOps.hasPerm(me, 'standards');
+      if (!canEdit) {
+        $('adj-form').classList.add('hidden');
+        $('btn-adj').closest('.portal-card').classList.add('hidden');
+      }
       term = PortalOps.currentTerm();
       $('adj-date').value = C.ymd(new Date());
       $('db-search').addEventListener('input', renderDashboard);
