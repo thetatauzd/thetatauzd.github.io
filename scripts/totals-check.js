@@ -17,6 +17,9 @@
 
   function compute(term, asOf) {
     return PortalOps.loadTermFacts(term).then(function (all) {
+      if (all.denied && all.denied.length) {
+        throw new Error('This account cannot read ' + all.denied.join(', ') + ' for ' + term + ', so the totals would be wrong. Use an admin account.');
+      }
       var out = {};
       Object.keys(all.directory || {}).forEach(function (uid) {
         var facts = PortalOps.factsFor(term, uid, all);
@@ -31,14 +34,20 @@
 
   function save(term, asOf) {
     return compute(term, asOf).then(function (out) {
-      localStorage.setItem(key(term), JSON.stringify(out));
+      localStorage.setItem(key(term), JSON.stringify({ asOf: asOf, data: out }));
       return { saved: Object.keys(out).length };
     });
   }
 
   function compare(term, asOf) {
-    var old = JSON.parse(localStorage.getItem(key(term)) || 'null');
-    if (!old) return Promise.reject(new Error('Nothing saved for ' + term + '. Run save first.'));
+    var raw = JSON.parse(localStorage.getItem(key(term)) || 'null');
+    if (!raw) return Promise.reject(new Error('Nothing saved for ' + term + '. Run save first.'));
+    // New format { asOf, data }; the older bare map has no date (asOf unknown).
+    var stamped = raw && typeof raw === 'object' && raw.data && typeof raw.data === 'object' && 'asOf' in raw;
+    var old = stamped ? raw.data : raw;
+    if (stamped && raw.asOf !== asOf) {
+      return Promise.reject(new Error('The baseline for ' + term + ' was saved as of ' + raw.asOf + ', not ' + asOf + '. Compare with the same date or save again.'));
+    }
     return compute(term, asOf).then(function (now) {
       var uids = {}, differ = [], same = 0;
       Object.keys(old).concat(Object.keys(now)).forEach(function (u) { uids[u] = true; });

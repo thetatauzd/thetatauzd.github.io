@@ -69,16 +69,24 @@
 
   function check(page, width) {
     return new Promise(function (resolve) {
-      var f = document.createElement('iframe');
+      var f = document.createElement('iframe'), done = false, loaded = false;
       f.style.cssText = 'position:fixed;left:0;top:0;border:0;opacity:0;pointer-events:none;width:' + width + 'px;height:800px;z-index:-1';
+      function finish(out) {
+        if (done) return;
+        done = true;
+        if (f.parentNode) f.parentNode.removeChild(f);
+        resolve(out);
+      }
       f.onload = function () {
+        if (loaded) return; // a redirect fires onload again: ignore it
+        loaded = true;
         setTimeout(function () {
           var out;
-          try { out = inspect(f.contentWindow, width); } catch (e) { out = { error: String(e) }; }
-          if (f.parentNode) f.parentNode.removeChild(f);
-          resolve(out);
+          try { out = inspect(f.contentWindow, width); } catch (e) { out = { error: String(e && e.message || e) }; }
+          finish(out);
         }, 4500);
       };
+      setTimeout(function () { finish({ error: 'timeout' }); }, 15000);
       f.src = '/portal/' + page + '?lc=1';
       document.body.appendChild(f);
     });
