@@ -282,6 +282,32 @@
       [C.serviceDateProblem('2027-01-10', '2026-12-14', { startDate: '2026-08-20' }), C.serviceDateProblem('2026-07-01', '2026-12-14', { startDate: '2026-08-20' }),
        C.serviceDateProblem('', '2026-12-14', null), C.serviceDateProblem('2026-10-01', '2026-12-14', { startDate: '2026-08-20' })],
       ['future', 'before-term', 'missing', null]);
+    eq('service date: impossible dates are refused', [C.serviceDateProblem('2027-02-30', '2027-03-01', { startDate: '2027-01-11' }), C.serviceDateProblem('2027-02-29', '2027-03-01', null), C.serviceDateProblem('2027-13-01', '2027-12-01', null), C.serviceDateProblem('2027-02-28', '2027-03-01', null)], ['missing', 'missing', 'missing', null]);
+    // Taylor Brooks: carry a fixed amount, from one day, whatever time of day Start is pressed.
+    var evK = C.carryEntries(carryFixture(), S, { asOf: '2026-12-19T02:30:00.000Z', date: '2026-12-18', fromTerm: 'F26', fromLabel: 'Fall 2026', toTerm: 'S27' });
+    var evK2 = C.carryEntries(carryFixture(), S, { asOf: '2026-12-18', date: '2026-12-18', fromTerm: 'F26', fromLabel: 'Fall 2026', toTerm: 'S27' });
+    eq('carry: an evening ISO asOf with a date uses that date for both amounts', [evK.amount === evK2.amount, evK.charge.amount === evK2.charge.amount, evK.carried.carry_c.amount === evK2.amount], [true, true, true]);
+    var noDateK = C.carryEntries(carryFixture(), S, { asOf: '2026-12-14', fromTerm: 'F26', fromLabel: 'Fall 2026', toTerm: 'S27' });
+    eq('carry: no date defaults to the asOf day', [noDateK.carried.carry_c.date, noDateK.charge.date], ['2026-12-14', '2026-12-14']);
+    eq('carry: each carried entry holds the fixed owed amount', K.carried.carry_c.amount, K.amount);
+    var lateEntries = carryFixture(); Object.keys(K.carried).forEach(function (k) { lateEntries[k] = K.carried[k]; });
+    lateEntries.p2 = { type: 'payment', chargeId: 'c', amount: 50, date: '2026-12-14' };
+    var lateSum = C.ledgerSummary(lateEntries, S, { asOf: '2026-12-31' });
+    eq('carry: a payment dated on the carry day later does not change what was carried', [lateSum.totalCarried === K.amount, lateSum.balance], [true, 0]);
+    // Carried keeps the old term's payment demerits (Jordan Ellis, F26 dues with 3 demerits if late).
+    var cdFacts = { events: {}, ledger: { c1: { type: 'charge', item: 'Dues', amount: 250, dueDate: '2026-10-15', date: '2026-09-01', demeritsIfLate: 3 }, p1: { type: 'payment', chargeId: 'c1', amount: 100, date: '2026-10-20' } } };
+    var cdBefore = C.computeDemerits('u', cdFacts, S, { asOf: '2026-12-14' });
+    var cdK = C.carryEntries(cdFacts.ledger, S, { asOf: '2026-12-14', date: '2026-12-14', fromTerm: 'F26', fromLabel: 'Fall 2026', toTerm: 'S27' });
+    var cdLedger = {}; Object.keys(cdFacts.ledger).forEach(function (k) { cdLedger[k] = cdFacts.ledger[k]; }); Object.keys(cdK.carried).forEach(function (k) { cdLedger[k] = cdK.carried[k]; });
+    var cdFactsAfter = { events: {}, ledger: cdLedger };
+    var cdAfter = C.computeDemerits('u', cdFactsAfter, S, { asOf: '2026-12-14' });
+    eq('carried keeps the old term payment demerits', [cdBefore.paymentDemerits, cdAfter.paymentDemerits, cdAfter.total === cdBefore.total], [3, 3, true]);
+    var cdTl = C.demeritTimeline('u', cdFactsAfter, S, { asOf: '2026-12-14' });
+    eq('carried keeps the old term payment demerits in the timeline', cdTl.lines.filter(function (l) { return l.kind === 'payment'; }).length, 1);
+    // Late fee steps are not a day late after the March clock change.
+    var dstS = C.withDefaults({ policy: { dues: { graceDays: 1 } } });
+    var dstSum = C.ledgerSummary({ c: { type: 'charge', item: 'Dues', amount: 100, dueDate: '2027-03-13', date: '2027-03-01', accruesLate: true } }, dstS, { asOf: '2027-03-15' });
+    eq('late status does not slip a day across the March clock change', [dstSum.charges[0].status, dstSum.lateFees > 0], ['late', true]);
     eq('service date: a term without startDate has no lower bound', C.serviceDateProblem('2026-01-10', '2026-12-14', { label: 'x' }), null);
 
     // ── Family tree (js/family-tree-core.js): a small chapter with one family of four and one loner ──

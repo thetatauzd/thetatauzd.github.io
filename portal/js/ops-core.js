@@ -146,7 +146,11 @@
     var d = toDate(v); if (!d) return '—';
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   }
-  function daysBetween(a, b) { return Math.floor((toDate(b) - toDate(a)) / 86400000); }
+  /** Whole calendar days from a to b (time of day and clock changes do not count). */
+  function daysBetween(a, b) {
+    a = toDate(a); b = toDate(b);
+    return Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000);
+  }
 
   // ── People: statuses, positions, permissions, legacy role ──
 
@@ -315,7 +319,7 @@
     var paymentDemerits = 0, paymentItems = [];
     var led = ledgerSummary(facts.ledger, s, { asOf: asOf });
     led.charges.forEach(function (c) {
-      if (c.remaining <= 0.005 || c.waived || !c.demeritsIfLate) return;
+      if (c.amount - c.paid - c.waived <= 0.005 || c.waived || !c.demeritsIfLate) return;   // carried still counts: its points stay in the old term
       if (c.onPlan) return;
       if (c.dueDate && daysBetween(c.dueDate, asOf) > (s.policy.dues.graceDays || 0)) {
         paymentDemerits += c.demeritsIfLate;
@@ -398,7 +402,7 @@
 
     var led = ledgerSummary(facts.ledger, s, { asOf: asOf });
     led.charges.forEach(function (c) {
-      if (c.remaining <= 0.005 || c.waived || !c.demeritsIfLate || c.onPlan) return;
+      if (c.amount - c.paid - c.waived <= 0.005 || c.waived || !c.demeritsIfLate || c.onPlan) return;
       if (c.dueDate && daysBetween(c.dueDate, asOf) > (s.policy.dues.graceDays || 0)) {
         lines.push({ date: c.dueDate, order: 3, kind: 'payment', label: 'Unpaid past due: ' + c.item, detail: 'Removed once it is paid', points: c.demeritsIfLate });
       }
@@ -671,6 +675,7 @@
   /** null, or why a service date is wrong: 'missing' (not YYYY-MM-DD), 'future', 'before-term'. */
   function serviceDateProblem(date, today, termRec) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) return 'missing';
+    if (ymd(date) !== date) return 'missing';                                   // 2027-02-30 is not a date
     if (date > today) return 'future';
     if (termRec && termRec.startDate && date < termRec.startDate) return 'before-term';
     return null;
@@ -698,17 +703,21 @@
   /**
    * Move a brother's open balance to the next term. Returns the 'carried' ledger entries that settle each owing
    * charge here and the one new charge for the next term. Audit fields are added by the caller.
+   * One day is used for everything: opts.date, else the day of opts.asOf (pass today's YYYY-MM-DD as both; an
+   * ISO time string reads as its UTC day). Each carried entry holds the fixed amount owed that day, so later
+   * entries cannot change what was carried.
    */
   function carryEntries(entries, settings, opts) {
     opts = opts || {};
-    var sum = ledgerSummary(entries, settings, { asOf: opts.asOf });
+    var day = opts.date || ymd(opts.asOf);
+    var sum = ledgerSummary(entries, settings, { asOf: day });
     var carried = {};
     sum.charges.forEach(function (c) {
-      if (c.owed > 0.005) carried['carry_' + c.key] = { type: 'carried', chargeId: c.key, amount: 0, date: opts.date, carriedTo: opts.toTerm };
+      if (c.owed > 0.005) carried['carry_' + c.key] = { type: 'carried', chargeId: c.key, amount: c.owed, date: day, carriedTo: opts.toTerm };
     });
     var amount = sum.balance;
     var charge = amount > 0.005 ? {
-      type: 'charge', item: opts.fromLabel + ' balance', amount: amount, dueDate: opts.dueDate || null, date: opts.date,
+      type: 'charge', item: opts.fromLabel + ' balance', amount: amount, dueDate: opts.dueDate || null, date: day,
       accruesLate: false, demeritsIfLate: 0, carriedFrom: opts.fromTerm
     } : null;
     return { amount: amount, carried: carried, charge: charge };
