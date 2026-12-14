@@ -142,6 +142,21 @@
     d = toDate(d); if (!d) return '';
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
+  /** One rule for "closed": a term record (not the placeholder true) with status closed and a closedAt that is a real time. */
+  function isClosedTerm(rec) {
+    return !!rec && typeof rec === 'object' && rec.status === 'closed' && !!rec.closedAt && !isNaN(new Date(rec.closedAt));
+  }
+  /** The LOCAL day a closed term closed (closedAt is an ISO time in UTC); '' when the term is not closed. */
+  function closeDay(rec) { return isClosedTerm(rec) ? ymd(new Date(rec.closedAt)) : ''; }
+  /**
+   * Was uid a pledge in this term? A closed term that saved its pledge list (pnmSaved true, or a pnm map) answers from
+   * it (Firebase drops an empty map, so the marker means nobody missing from the map was a pledge). Otherwise the
+   * brother's status now (currentStatus) decides.
+   */
+  function pnmInTerm(rec, uid, currentStatus) {
+    if (isClosedTerm(rec) && (rec.pnmSaved === true || (rec.pnm && typeof rec.pnm === 'object'))) return !!(rec.pnm && rec.pnm[uid]);
+    return currentStatus === 'pnm';
+  }
   function fmtDate(v) {
     var d = toDate(v); if (!d) return '—';
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -768,6 +783,9 @@
     esc: esc,
     toDate: toDate,
     ymd: ymd,
+    isClosedTerm: isClosedTerm,
+    closeDay: closeDay,
+    pnmInTerm: pnmInTerm,
     fmtDate: fmtDate,
     daysBetween: daysBetween,
     permsFor: permsFor,

@@ -115,6 +115,9 @@ terms/{termId}/pnm              { <uid>: true }                  -- who was a pl
                                                                -- Past views (My Tracker, member page) use it for "was a PNM in
                                                                -- that term"; a term closed before this existed has none, so they
                                                                -- fall back to the brother's current status.
+terms/{termId}/pnmSaved         true                             -- written with `pnm` at close. Firebase drops empty maps, so
+                                                               -- the marker means "the list was saved; nobody missing from
+                                                               -- the map was a pledge". OpsCore.pnmInTerm reads both.
 ```
 `settings/` is readable by every approved member and writable by admins and `perms/settings` holders, so
 `sheetPolicy` and `sheetAliases` must never hold anything personal beyond a name.

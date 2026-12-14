@@ -5,8 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Theta Tau Tracker</title>
   <script>
-    // Keep the query and add from=preview: a phone with the OLD tracker page cached sends people here, and
-    // the old page does not know this key, so it cannot bounce them back in a loop.
+    // Keep the query and always add from=preview. A phone with the OLD tracker page cached sends people here, and
+    // the old page redirects back whatever the query holds. The loop is avoided because tracker?...from=preview is
+    // a URL no phone has cached, so the browser fetches the new tracker page. Never drop from=preview, even when
+    // a query is already present: a cached tracker?x=1 would be reused and bounce back here.
     window.location.replace('tracker' + (window.location.search ? window.location.search + '&' : '?') + 'from=preview');
   </script>
 </head>

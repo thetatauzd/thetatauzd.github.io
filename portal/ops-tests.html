@@ -334,6 +334,16 @@
     eq('ledger: a waiver bigger than the charge is not overpaid', wvSum.overpaid, 0);
     var cdTlDetail = C.demeritTimeline('u', cdFactsAfter, S, { asOf: '2026-12-14' }).lines.filter(function (l) { return l.kind === 'payment'; })[0].detail;
     eq('carried timeline detail says the balance was carried', cdTlDetail, 'Balance carried to S27; these points stay on this term.');
+    // Task 3c: the closed-term rule, who was a pledge in a closed term, and the close day.
+    eq('isClosedTerm: closed with a real closedAt', C.isClosedTerm({ status: 'closed', closedAt: '2026-12-14T17:00:00.000Z' }), true);
+    eq('isClosedTerm: an active term is not closed', C.isClosedTerm({ status: 'active', closedAt: '2026-12-14T17:00:00.000Z' }), false);
+    eq('isClosedTerm: a junk closedAt is not closed', C.isClosedTerm({ status: 'closed', closedAt: 'junk' }), false);
+    eq('isClosedTerm: the placeholder true and null are not closed', [C.isClosedTerm(true), C.isClosedTerm(null)], [false, false]);
+    eq('pnmInTerm: a saved map with the uid', C.pnmInTerm({ status: 'closed', closedAt: '2026-12-14T17:00:00.000Z', pnmSaved: true, pnm: { u1: true } }, 'u1', 'active'), true);
+    eq('pnmInTerm: saved marker and no map means nobody was a pledge', C.pnmInTerm({ status: 'closed', closedAt: '2026-12-14T17:00:00.000Z', pnmSaved: true }, 'u1', 'pnm'), false);
+    eq('pnmInTerm: no marker and no map uses the current status', C.pnmInTerm({ status: 'closed', closedAt: '2026-12-14T17:00:00.000Z' }, 'u1', 'pnm'), true);
+    eq('pnmInTerm: a map without the uid', C.pnmInTerm({ status: 'closed', closedAt: '2026-12-14T17:00:00.000Z', pnm: { u2: true } }, 'u1', 'pnm'), false);
+    eq('closeDay: the local close day of a closed term, and empty otherwise', [C.closeDay({ status: 'closed', closedAt: '2026-12-14T17:00:00.000Z' }), C.closeDay({ status: 'active' }), C.closeDay(true)], ['2026-12-14', '', '']);
     // ── Family tree (js/family-tree-core.js): a small chapter with one family of four and one loner ──
     var T = window.FamilyTreeCore;
     var tree = {

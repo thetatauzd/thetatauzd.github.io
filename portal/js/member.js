@@ -10,12 +10,10 @@
 
   var C = global.OpsCore;
   var esc = C.esc, money = C.money, fmtDate = C.fmtDate;
-  var me = null, S = null, uid = null, term = null, person = null;
+  var me = null, uid = null, term = null, person = null;
   var terms = {};        // terms/{id} records; the current term may be the placeholder true
-  var closedPnm = null;  // true/false from a closed term's pnm map, else null (use the current status)
   var termLabels = {};   // { termId: label } for the timeline
-  var asOfOpts = {};     // { asOf } for a closed term, else {}
-  var siteS = null;      // settings as stored; S is the copy for the term on screen (PortalOps.termSettings)
+  var siteS = null;      // settings as stored; each load() makes the copy for its term (PortalOps.termSettings)
   var readOnly = true;   // the Tracker sheet owns the data until an admin switches the source of truth
 
   function $(id) { return document.getElementById(id); }
@@ -25,28 +23,29 @@
   /** Read a path; null when the rules say no. */
   function read(path) { return PortalOps.db.ref(path).once('value').then(function (s) { return { ok: true, val: s.val() }; }).catch(function () { return { ok: false, val: null }; }); }
 
-  function withAsOf(o) { if (asOfOpts.asOf) o.asOf = asOfOpts.asOf; o.termLabels = termLabels; return o; }
+  function withAsOf(c, o) { if (c.asOf) o.asOf = c.asOf; o.termLabels = termLabels; return o; }
 
   function load() {
     var t = term;
     var rec = terms[t] && typeof terms[t] === 'object' ? terms[t] : null;
-    S = PortalOps.termSettings(siteS, t, rec);
+    // Everything this term needs is computed here and handed to render(), so a quick switch of terms cannot mix two.
     // A closed term's late fees stop on the day it closed (local day), not today.
-    var closed = !!rec && rec.status === 'closed' && !!rec.closedAt;
-    asOfOpts = closed ? { asOf: C.ymd(new Date(rec.closedAt)) } : {};
-    // terms/{t}/pnm = { uid: true } is who was a pledge when the term closed; older closed terms have none: current status.
-    closedPnm = closed && rec.pnm && typeof rec.pnm === 'object' ? !!rec.pnm[uid] : null;
+    var ctx = { term: t, S: PortalOps.termSettings(siteS, t, rec), asOf: C.closeDay(rec), pnmRec: rec };
     termLabels = {};
     Object.keys(terms).forEach(function (k) { termLabels[k] = (terms[k] && terms[k].label) || k; });
     return Promise.all([
       read('events/' + t), read('myAttendance/' + t + '/' + uid), read('excuses/' + t + '/' + uid), read('excuseFlags/' + t),
       read('adjustments/' + t + '/' + uid), read('rollover/' + t + '/' + uid), read('ledger/' + t + '/' + uid),
       read('service/' + t + '/' + uid), read('standing/' + t + '/' + uid), read('statusHistory/' + uid)
-    ]).then(function (r) { render({ events: r[0], att: r[1], excuses: r[2], flags: r[3], adj: r[4], rollover: r[5], ledger: r[6], service: r[7], standing: r[8], history: r[9] }); });
+    ]).then(function (r) {
+      if (t !== term) return;  // a late result for a term that is no longer selected
+      render(ctx, { events: r[0], att: r[1], excuses: r[2], flags: r[3], adj: r[4], rollover: r[5], ledger: r[6], service: r[7], standing: r[8], history: r[9] });
+    });
   }
 
-  function render(d) {
-    var isPnm = closedPnm === null ? person.status === 'pnm' : closedPnm;
+  function render(ctx, d) {
+    var S = ctx.S, asOfOpts = ctx.asOf ? { asOf: ctx.asOf } : {};
+    var isPnm = C.pnmInTerm(ctx.pnmRec, uid, person.status);
     var attendance = {};
     Object.keys(d.att.val || {}).forEach(function (eid) { attendance[eid] = {}; attendance[eid][uid] = d.att.val[eid]; });
     var excusedEvents = {};
@@ -57,9 +56,9 @@
     var canStanding = d.att.ok && d.adj.ok;
     var tiles = [];
     if (canStanding) {
-      var dem = C.computeDemerits(uid, facts, S, withAsOf({ pnm: isPnm }));
+      var dem = C.computeDemerits(uid, facts, S, withAsOf(ctx, { pnm: isPnm }));
       tiles.push(['Demerits', dem.total], ['Standing', dem.standing === 'bad' ? 'Bad' : (dem.standing === 'warning' ? 'Warning' : 'Good')], ['Buy-out', dem.buyout ? money(dem.buyout) : '—']);
-      var tl = C.demeritTimeline(uid, facts, S, withAsOf({ pnm: isPnm }));
+      var tl = C.demeritTimeline(uid, facts, S, withAsOf(ctx, { pnm: isPnm }));
       $('m-timeline').innerHTML = tl.lines.length ? '<li class="tl-head"><span>Date</span><span>What happened</span><span class="tl-pts">Change</span><span class="tl-run">Total</span></li>' + tl.lines.map(function (l) {
         var cls = l.points > 0 ? 'plus' : (l.points < 0 ? 'minus' : 'zero');
         return '<li><span class="tl-date">' + esc(l.date ? fmtDate(l.date).replace(/, \d{4}$/, '') : 'Start') + '</span><span>' + esc(l.label) + (l.detail ? '<span class="tl-detail">' + esc(l.detail) + '</span>' : '') + '</span><span class="tl-pts ' + cls + '">' + (l.points > 0 ? '+' : '') + l.points + '</span><span class="tl-run">' + l.running + '</span></li>';
@@ -148,7 +147,7 @@
         PortalOps.preview({ profile: me, el: $('ops-banner'), onRefresh: function () { if (person && term) PortalOps.loadSettings().then(function (s) { siteS = s; return load(); }).catch(function () {}); } })]);
     }).then(function (r) {
       if (!r) return;
-      siteS = r[0]; S = siteS; readOnly = r[3].readOnly;
+      siteS = r[0]; readOnly = r[3].readOnly;
       uid = new URLSearchParams(location.search).get('uid');
       person = r[1][uid];
       if (!person) { $('page-status').textContent = 'That person is not in the directory.'; return; }
@@ -157,8 +156,8 @@
       $('m-term').innerHTML = Object.keys(terms).sort(C.termOrder).reverse().map(function (t) { return '<option' + (t === term ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('');
       $('m-term').addEventListener('change', function () { term = this.value; load(); });
       $('m-name').textContent = person.name || uid;
-      var positions = Object.keys(person.positions || {}).map(function (p) { return (S.positions[p] || {}).label || p; });
-      $('m-sub').textContent = [(person.rollNumber ? 'Roll #' + C.rollKey(person.rollNumber) : ''), (S.statuses[person.status] || {}).label || person.status, positions.join(', ')].filter(Boolean).join(' · ');
+      var positions = Object.keys(person.positions || {}).map(function (p) { return (siteS.positions[p] || {}).label || p; });
+      $('m-sub').textContent = [(person.rollNumber ? 'Roll #' + C.rollKey(person.rollNumber) : ''), (siteS.statuses[person.status] || {}).label || person.status, positions.join(', ')].filter(Boolean).join(' · ');
       return load().then(function () { $('page-status').classList.add('hidden'); $('page-body').classList.remove('hidden'); });
     }).catch(function (err) { $('page-status').textContent = (err && err.message) || 'Could not load.'; });
   }

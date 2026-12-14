@@ -18,6 +18,7 @@
   var TERM_ID = /^[FS]\d{2}$/;
   var me = null, term = null, current = null, facts = null, terms = {};
   var pastLoaded = false;
+  var siteSettings = null;   // settings as stored; a term's own copy is PortalOps.termSettings(siteSettings, t, terms[t])
 
   function $(id) { return document.getElementById(id); }
   function pill(text, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(text) + '</span>'; }
@@ -28,18 +29,6 @@
   /** A term's name: terms/{id}.label, else the id. */
   function termLabel(id) { var t = terms[id]; return (t && t.label) || id; }
   function carriedLabel(id) { return id ? termLabel(id) : 'the next term'; }
-
-  /** One rule for "closed": a term record with status closed and a closedAt time. */
-  function isClosed(rec) { return !!rec && typeof rec === 'object' && rec.status === 'closed' && !!rec.closedAt; }
-
-  /** The day a closed term's numbers stop: the LOCAL day it closed (closedAt is an ISO time in UTC), from terms[t]. */
-  function closeDay(t) { return C.ymd(new Date(terms[t].closedAt)); }
-
-  /** terms/{t}/pnm = { uid: true } is who was a pledge when the term closed. Older closed terms have none: use my status now. */
-  function pnmIn(t) {
-    var map = terms[t] && terms[t].pnm;
-    return map && typeof map === 'object' ? !!map[me.uid] : me.status === 'pnm';
-  }
 
   /** { termId: label } for the timeline's "carried to" wording. */
   function termLabels() {
@@ -58,14 +47,14 @@
   /** Closed terms other than the current one, newest first. */
   function closedTerms() {
     return Object.keys(terms).filter(function (t) {
-      return TERM_ID.test(t) && t !== current && isClosed(terms[t]);
+      return TERM_ID.test(t) && t !== current && C.isClosedTerm(terms[t]);
     }).sort(function (a, b) { return C.termOrder(b, a); });
   }
 
   /** ?term=X is a past view only when X looks like a term, is not the current term and is closed. Other query keys are ignored. */
   function pastTermFromUrl() {
     var t = new URLSearchParams(global.location.search).get('term');
-    return t && TERM_ID.test(t) && t !== current && isClosed(terms[t]) ? t : null;
+    return t && TERM_ID.test(t) && t !== current && C.isClosedTerm(terms[t]) ? t : null;
   }
 
   // ── Full page ──
@@ -73,13 +62,14 @@
   function renderTrackerPage(profile) {
     me = profile;
     Promise.all([PortalOps.loadSettings(), readTerms()]).then(function (r) {
+      siteSettings = r[0];
       terms = r[1];
       current = PortalOps.currentTerm();
       var past = pastTermFromUrl();
       term = past || current;
       return load(term).then(function (f) {
         facts = f;
-        renderAll(past ? { asOf: closeDay(past), past: true } : {});
+        renderAll(past ? { asOf: C.closeDay(terms[past]), past: true } : {});
         if (past) showReadOnly();
         else $('card-past').classList.toggle('hidden', !closedTerms().length);
         $('tracker-status').classList.add('hidden');
@@ -108,7 +98,7 @@
   function renderAll(opts) {
     opts = opts || {};
     var asOf = opts.asOf, past = !!opts.past, yet = past ? '' : ' yet';
-    var S = facts.settings, isPnm = past ? pnmIn(term) : me.status === 'pnm';
+    var S = past ? PortalOps.termSettings(siteSettings, term, terms[term]) : facts.settings, isPnm = past ? C.pnmInTerm(terms[term], me.uid, me.status) : me.status === 'pnm';
     var dem = C.computeDemerits(me.uid, facts, S, { pnm: isPnm, asOf: asOf });
     var led = C.ledgerSummary(facts.ledger, S, { asOf: asOf });
     var svc = dem.service;
@@ -120,7 +110,7 @@
     $('st-buyout').textContent = dem.buyout ? money(dem.buyout) : '—';
     $('st-next').textContent = dem.serviceShortfallNext ? '+' + dem.serviceShortfallNext : '0';
     var p = S.policy;
-    // The extra-hour credit comes from the settings for this term: the settings for this term may give none (0).
+    // The extra-hour credit comes from the settings for this term, which may give none (0).
     var erases = Number((p.service || {}).extraHourErases) || 0;
     $('st-explain').textContent = 'Warning at ' + p.warningThreshold + ', bad standing at ' + p.badStandingThreshold + '.' +
       (erases > 0 ? ' Each service hour past ' + svc.hoursRequired + ' erases ' + demeritsWord(erases) + '.' : '') +
@@ -190,7 +180,8 @@
     $('svc-required').textContent = svc.hoursRequired;
     $('svc-events').textContent = svc.distinctEvents + ' / ' + svc.eventsRequired;
     $('svc-explain').textContent = svc.met ? 'Requirement met.' + (erases > 0 ? ' Each extra approved hour erases ' + demeritsWord(erases) + '.' : '') :
-      'Still need ' + svc.hoursShort + ' hour' + (svc.hoursShort === 1 ? '' : 's') + (svc.eventsShort ? ' and ' + svc.eventsShort + ' more event' + (svc.eventsShort === 1 ? '' : 's') : '') + (past ? '.' : '. Falling short adds ' + svc.shortfallDemerits + ' demerits next term.');
+      (past ? 'Ended ' + svc.hoursShort + ' hour' + (svc.hoursShort === 1 ? '' : 's') + ' short' + (svc.eventsShort ? ' and ' + svc.eventsShort + ' event' + (svc.eventsShort === 1 ? '' : 's') + ' short' : '') + '.' :
+        'Still need ' + svc.hoursShort + ' hour' + (svc.hoursShort === 1 ? '' : 's') + (svc.eventsShort ? ' and ' + svc.eventsShort + ' more event' + (svc.eventsShort === 1 ? '' : 's') : '') + '. Falling short adds ' + svc.shortfallDemerits + ' demerits next term.');
     var entries = svc.entries.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
     $('svc-tbody').innerHTML = entries.length ? entries.map(function (e) {
       return '<tr><td>' + esc(e.eventName || '') + '</td><td>' + esc(fmtDate(e.date)) + '</td><td>' + esc(e.hours) + '</td><td>' + pill(e.status, e.status === 'approved' ? 'good' : (e.status === 'denied' ? 'bad' : 'warn')) + (e.countsAsEvent && e.status === 'approved' ? ' ' + pill('service event', 'good') : '') + (e.reviewNote ? ' <span style="font-size:0.78rem; color:#666;">' + esc(e.reviewNote) + '</span>' : '') + '</td></tr>';
@@ -217,8 +208,8 @@
    */
   function pastRow(t, f) {
     if (!C.hasTermRecords(f)) return '';
-    var asOf = closeDay(t), S = f.settings;
-    var dem = C.computeDemerits(me.uid, f, S, { pnm: pnmIn(t), asOf: asOf });
+    var asOf = C.closeDay(terms[t]), S = PortalOps.termSettings(siteSettings, t, terms[t]);
+    var dem = C.computeDemerits(me.uid, f, S, { pnm: C.pnmInTerm(terms[t], me.uid, me.status), asOf: asOf });
     var led = C.ledgerSummary(f.ledger, S, { asOf: asOf });
     var svc = dem.service;
     var carried = led.charges.filter(function (c) { return c.carried > 0.005; })[0];
