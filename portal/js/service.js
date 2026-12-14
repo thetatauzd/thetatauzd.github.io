@@ -30,6 +30,7 @@
   }
   function termRecFor(t) { return t === term ? (all.termRecord || {}) : prevRec; }
   function termLabel(t) { var rec = termRecFor(t); return rec.label || t; }
+  var MAX_HOURS = 24, TOO_MANY_HOURS = 'More than 24 hours in one entry? Check the number.';   // the rules cap is 200; above 24 is almost surely a typo
   function problemText(label, p) { return p === 'future' ? 'in the future' : 'before ' + label + ' started'; }
   function people(filterFn) {
     return Object.keys(all.directory).filter(function (uid) { var d = all.directory[uid]; return d.status !== 'pending' && (!filterFn || filterFn(d)); })
@@ -51,11 +52,11 @@
       return '<div class="cand" data-term="' + esc(e.term) + '" data-uid="' + esc(e.uid) + '" data-id="' + esc(e.id) + '" style="padding:0.6rem 0.8rem;"><div style="display:flex; gap:0.75rem; align-items:baseline; flex-wrap:wrap;"><strong>' + esc(name(e.uid)) + '</strong>' + (isPnm(e.uid) ? ' ' + pill('PNM') : '') + (e.term !== term ? ' ' + pill(termLabel(e.term), 'warn') : '') + ' <span>' + esc(e.eventName || '') + '</span> <span style="color:#999; font-size:0.85rem;">' + esc(fmtDate(e.date)) + '</span> ' + pill(e.hours + ' h', 'warn') + '</div>' +
         '<div class="step-hint" style="margin:0.25rem 0;">' + (e.photoUrl ? '<a href="' + esc(e.photoUrl) + '" target="_blank" rel="noopener">Photo link</a> · ' : '') + (e.vouchedBy ? 'Vouched by ' + esc(e.vouchedBy) : ((e.photoIds || []).length || e.photoUrl ? '' : 'No photo or voucher')) + (e.description ? ' · ' + esc(e.description) : '') + '</div>' +
         PortalPhotos.buttonsHtml('service', e.term, e.uid, e.photoIds) +
-        '<div class="add-row" style="align-items:center;"><input class="field rv-hours" data-id="' + esc(e.id) + '" type="number" step="0.25" value="' + esc(e.hours) + '" style="max-width:90px;" title="Adjust hours before approving">' +
-        '<label class="check-line" style="margin:0;"><input type="checkbox" class="rv-counts" data-id="' + esc(e.id) + '" checked> counts as a service event (untick for hours only)</label>' +
-        '<input class="field rv-note" data-id="' + esc(e.id) + '" placeholder="Note (optional)" style="max-width:280px;">' +
-        '<button type="button" class="btn btn-primary btn-small rv-act" data-uid="' + esc(e.uid) + '" data-id="' + esc(e.id) + '" data-v="approved" style="margin:0;">Approve</button>' +
-        '<button type="button" class="btn danger btn-small rv-act" data-uid="' + esc(e.uid) + '" data-id="' + esc(e.id) + '" data-v="denied" style="margin:0;">Deny</button></div><div class="status-line rv-msg"></div></div>';
+        '<div class="add-row" style="align-items:center;"><input class="field rv-hours" type="number" step="0.25" value="' + esc(e.hours) + '" style="max-width:90px;" title="Adjust hours before approving">' +
+        '<label class="check-line" style="margin:0;"><input type="checkbox" class="rv-counts" checked> counts as a service event (untick for hours only)</label>' +
+        '<input class="field rv-note" placeholder="Note (optional)" style="max-width:280px;">' +
+        '<button type="button" class="btn btn-primary btn-small rv-act" data-v="approved" style="margin:0;">Approve</button>' +
+        '<button type="button" class="btn danger btn-small rv-act" data-v="denied" style="margin:0;">Deny</button></div><div class="status-line rv-msg"></div></div>';
     }).join('') : '<p class="section-empty">All caught up.</p>';
     PortalPhotos.wire($('rv-list'));
     if (pending.length <= 12) PortalPhotos.loadAll($('rv-list'));
@@ -72,6 +73,7 @@
         if (v === 'approved') {
           var hours = parseFloat(card.querySelector('.rv-hours').value);
           if (!(hours >= 0)) return say('Enter the hours to approve (0 or more).');
+          if (hours > MAX_HOURS) return say(TOO_MANY_HOURS);
           var problem = C.serviceDateProblem(entry.date, C.ymd(new Date()), termRecFor(t));
           if (problem === 'future' || problem === 'before-term') return say('This entry\'s date is ' + problemText(termLabel(t), problem) + '. Deny it, or ask the brother to file it again with the right date.');
           upd.hours = hours;
@@ -148,10 +150,11 @@
     var uids = Object.keys(bkSel).filter(function (u) { return bkSel[u]; });
     if (!evName) return setStatus('bk-status', 'Name the event.', 'error');
     if (!(hours > 0)) return setStatus('bk-status', 'Enter the hours.', 'error');
+    if (hours > MAX_HOURS) return setStatus('bk-status', TOO_MANY_HOURS, 'error');
     if (!uids.length) return setStatus('bk-status', 'Pick who attended.', 'error');
     var problem = C.serviceDateProblem(date, today, all.termRecord);
     if (problem === 'missing') return setStatus('bk-status', 'Pick a real date.', 'error');
-    if (problem) return setStatus('bk-status', problem === 'future' ? 'That date is in the future.' : 'That date is before ' + termLabel(term) + ' started.', 'error');
+    if (problem) return setStatus('bk-status', 'That date is ' + problemText(termLabel(term), problem) + '.', 'error');
     var updates = {}, now = new Date().toISOString();
     uids.forEach(function (uid) {
       updates['service/' + term + '/' + uid + '/' + key] = { hours: hours, eventName: evName, date: date, week: C.weekOf(date), countsAsEvent: $('bk-counts').checked, name: name(uid), status: 'approved', submittedAt: firebase.database.ServerValue.TIMESTAMP, reviewedBy: me.uid, reviewedByName: me.name || '', reviewedAt: now, reviewNote: 'Credited by the Service Chair', description: '' };
