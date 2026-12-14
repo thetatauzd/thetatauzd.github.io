@@ -5,7 +5,7 @@
  * late fees, service requirements, pledge readiness) is COMPUTED here from
  * stored facts plus the settings in `settings/`. Change a rule in one place,
  * every page and export follows. `portal/ops-tests.html` checks these against
- * real rows from the retired F26 Tracker (invented names) — run it after any change.
+ * rows shaped like the retired Tracker (invented names) — run it after any change.
  *
  * Schema and rules are documented in portal/docs/ops-schema.md.
  */
@@ -642,6 +642,23 @@
     return { charges: out, totalCharged: totalCharged, totalPaid: totalPaid, totalWaived: totalWaived, totalCarried: totalCarried, lateFees: totalLate, overpaid: Math.round(totalOverpaid * 100) / 100, balance: Math.round(balance * 100) / 100 };
   }
 
+  /**
+   * True when the Treasurer may reverse this charge (c: one of ledgerSummary(...).charges): an ordinary charge with
+   * nothing paid and nothing carried, not already reversed. Never a buy-out (it is charged and paid together) or a
+   * balance carried in from the previous term (waive that one, so the old term's "carried to" record stays true).
+   */
+  function canReverseCharge(c) {
+    if (!c || c.reversed) return false;
+    if ((Number(c.paid) || 0) > 0.005 || (Number(c.carried) || 0) > 0.005 || c.status === 'carried') return false;
+    return !/^buyout_/.test(c.key || '') && !/^balance_/.test(c.key || '');
+  }
+
+  /** True when the ledger holds an entry that reverses this charge key. The ledger is append-only, so such a key can never be written again. */
+  function keyReversed(entries, key) {
+    entries = entries || {};
+    return Object.keys(entries).some(function (k) { return !!entries[k] && entries[k].type === 'reversal' && entries[k].reverses === key; });
+  }
+
   // ── Terms ──
 
   var TERM_RE = /^([FS])(\d{2})$/;
@@ -700,6 +717,17 @@
     if (ymd(date) !== date) return 'missing';                                   // 2027-02-30 is not a date
     if (date > today) return 'future';
     if (termRec && termRec.startDate && date < termRec.startDate) return 'before-term';
+    return null;
+  }
+
+  /** The most hours one service entry may hold. The database rules allow 200; above 24 is almost surely a typo. */
+  var MAX_SERVICE_HOURS = 24;
+
+  /** null when typed hours can be approved or saved on a service entry (a number from 0 to MAX_SERVICE_HOURS), else the message to show. */
+  function serviceHoursProblem(raw) {
+    var h = parseFloat(raw);
+    if (!(h >= 0)) return 'Enter the hours to approve (0 or more).';
+    if (h > MAX_SERVICE_HOURS) return 'More than ' + MAX_SERVICE_HOURS + ' hours in one entry? Check the number.';
     return null;
   }
 
@@ -898,6 +926,10 @@
     termSettings: termSettings,
     hasTermRecords: hasTermRecords,
     serviceDateProblem: serviceDateProblem,
+    MAX_SERVICE_HOURS: MAX_SERVICE_HOURS,
+    serviceHoursProblem: serviceHoursProblem,
+    canReverseCharge: canReverseCharge,
+    keyReversed: keyReversed,
     openItems: openItems,
     duesCharge: duesCharge,
     carryEntries: carryEntries,

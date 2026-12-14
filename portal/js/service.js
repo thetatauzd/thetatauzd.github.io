@@ -30,7 +30,6 @@
   }
   function termRecFor(t) { return t === term ? (all.termRecord || {}) : prevRec; }
   function termLabel(t) { var rec = termRecFor(t); return rec.label || t; }
-  var MAX_HOURS = 24, TOO_MANY_HOURS = 'More than 24 hours in one entry? Check the number.';   // the rules cap is 200; above 24 is almost surely a typo
   function problemText(label, p) { return p === 'future' ? 'in the future' : 'before ' + label + ' started'; }
   // A photoUrl is written by the brother (old entries only): a link only for http(s), anything else is plain text.
   function photoLink(url) {
@@ -76,9 +75,9 @@
         var note = card.querySelector('.rv-note').value.trim();
         var upd = { status: v, reviewedBy: me.uid, reviewedByName: me.name || '', reviewedAt: new Date().toISOString(), reviewNote: note };
         if (v === 'approved') {
-          var hours = parseFloat(card.querySelector('.rv-hours').value);
-          if (!(hours >= 0)) return say('Enter the hours to approve (0 or more).');
-          if (hours > MAX_HOURS) return say(TOO_MANY_HOURS);
+          var raw = card.querySelector('.rv-hours').value, hoursProblem = C.serviceHoursProblem(raw);
+          if (hoursProblem) return say(hoursProblem);
+          var hours = parseFloat(raw);
           var problem = C.serviceDateProblem(entry.date, C.ymd(new Date()), termRecFor(t));
           if (problem === 'future' || problem === 'before-term') return say('This entry\'s date is ' + problemText(termLabel(t), problem) + '. Deny it, or ask the brother to file it again with the right date.');
           upd.hours = hours;
@@ -155,7 +154,7 @@
     var uids = Object.keys(bkSel).filter(function (u) { return bkSel[u]; });
     if (!evName) return setStatus('bk-status', 'Name the event.', 'error');
     if (!(hours > 0)) return setStatus('bk-status', 'Enter the hours.', 'error');
-    if (hours > MAX_HOURS) return setStatus('bk-status', TOO_MANY_HOURS, 'error');
+    if (hours > C.MAX_SERVICE_HOURS) return setStatus('bk-status', C.serviceHoursProblem(hours), 'error');
     if (!uids.length) return setStatus('bk-status', 'Pick who attended.', 'error');
     var problem = C.serviceDateProblem(date, today, all.termRecord);
     if (problem === 'missing') return setStatus('bk-status', 'Pick a real date.', 'error');

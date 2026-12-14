@@ -462,6 +462,30 @@
     eq('duesCharge: an item naming both dues and late is a late fee, not dues', [C.duesCharge(dcDuesLate, 'brother'), C.duesCharge(dcDuesLate, 'pnm')], [null, null]);
     eq('duesCharge: a late-fee item is not dues', [C.duesCharge(dcLate, 'brother'), C.duesCharge(dcLate, 'pnm'), C.duesCharge(dcSum({}), 'brother')], [null, null, null]);
     eq('duesCharge: a reversed dues charge is not counted', C.duesCharge(dcRev, 'brother'), null);
+    // ── canReverseCharge: which charges the Treasurer may reverse (only an untouched, ordinary charge) ──
+    var rcSum = dcSum({
+      plain: { type: 'charge', item: 'Formal', amount: 40, date: '2026-09-01' },
+      part: { type: 'charge', item: 'Shirt', amount: 20, date: '2026-09-01' }, partPay: { type: 'payment', chargeId: 'part', amount: 5, date: '2026-09-02' },
+      buyout_abc: { type: 'charge', item: 'Buy-out', amount: 50, date: '2026-09-01' },
+      balance_F26: { type: 'charge', item: 'Fall 2026 balance', amount: 30, date: '2026-12-14', carriedFrom: 'F26' },
+      gone: { type: 'charge', item: 'Retreat', amount: 60, date: '2026-09-01' }, goneCarry: { type: 'carried', chargeId: 'gone', amount: 60, date: '2026-12-14', carriedTo: 'S27' },
+      waived: { type: 'charge', item: 'Pin', amount: 10, date: '2026-09-01' }, waivedW: { type: 'waiver', chargeId: 'waived', amount: 0, date: '2026-09-02' }
+    });
+    function rcBy(key) { return rcSum.charges.filter(function (c) { return c.key === key; })[0]; }
+    eq('canReverseCharge: an ordinary charge with nothing paid can be reversed', C.canReverseCharge(rcBy('plain')), true);
+    eq('canReverseCharge: not once anything is paid', C.canReverseCharge(rcBy('part')), false);
+    eq('canReverseCharge: not a buy-out or a balance carried in', [C.canReverseCharge(rcBy('buyout_abc')), C.canReverseCharge(rcBy('balance_F26'))], [false, false]);
+    eq('canReverseCharge: not a charge carried to the next term', [rcBy('gone').status, C.canReverseCharge(rcBy('gone'))], ['carried', false]);
+    eq('canReverseCharge: not a reversed charge, and not nothing', [C.canReverseCharge({ key: 'x', paid: 0, carried: 0, reversed: true }), C.canReverseCharge(null)], [false, false]);
+    eq('canReverseCharge: a waived charge with nothing paid can still be reversed (as before)', C.canReverseCharge(rcBy('waived')), true);
+    // ── keyReversed: a reversed charge key can never be written again (the ledger is append-only) ──
+    var krEntries = { dues_F26: { type: 'charge', item: 'Dues', amount: 100 }, r1: { type: 'reversal', reverses: 'dues_F26' }, p1: { type: 'payment', chargeId: 'fee_x', amount: 5 } };
+    eq('keyReversed: true only when a reversal names that key', [C.keyReversed(krEntries, 'dues_F26'), C.keyReversed(krEntries, 'fee_x'), C.keyReversed(krEntries, 'r1'), C.keyReversed({}, 'dues_F26'), C.keyReversed(null, 'dues_F26'), C.keyReversed({ a: null }, 'dues_F26')], [true, false, false, false, false, false]);
+    // ── serviceHoursProblem: hours typed to approve or edit a service entry (0 to 24) ──
+    eq('serviceHoursProblem: 0 to 24 hours is fine', [C.serviceHoursProblem('0'), C.serviceHoursProblem('2.5'), C.serviceHoursProblem('24'), C.serviceHoursProblem(3)], [null, null, null, null]);
+    eq('serviceHoursProblem: blank, text or a negative number asks for the hours', [C.serviceHoursProblem(''), C.serviceHoursProblem('abc'), C.serviceHoursProblem('-1'), C.serviceHoursProblem(null)],
+      ['Enter the hours to approve (0 or more).', 'Enter the hours to approve (0 or more).', 'Enter the hours to approve (0 or more).', 'Enter the hours to approve (0 or more).']);
+    eq('serviceHoursProblem: more than 24 hours asks to check the number', [C.MAX_SERVICE_HOURS, C.serviceHoursProblem('24.25'), C.serviceHoursProblem('100')], [24, 'More than 24 hours in one entry? Check the number.', 'More than 24 hours in one entry? Check the number.']);
     // ── Family tree (js/family-tree-core.js): a small chapter with one family of four and one loner ──
     var T = window.FamilyTreeCore;
     var tree = {

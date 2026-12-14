@@ -54,7 +54,7 @@
     var name = $('sv-event').value.trim(), hours = parseFloat($('sv-hours').value), date = $('sv-date').value;
     var vouch = $('sv-vouch').value.trim(), photos = photoPicker.photos();
     if (!name) return setStatus('Say which event you attended.', 'error');
-    if (!(hours > 0) || hours > 24) return setStatus('Enter the hours as a number, like 2 or 1.5.', 'error');
+    if (!(hours > 0) || hours > C.MAX_SERVICE_HOURS) return setStatus('Enter the hours as a number, like 2 or 1.5.', 'error');
     if (!date) return setStatus('Pick the date.', 'error');
     var problem = C.serviceDateProblem(date, C.ymd(new Date()), facts.termRecord);
     if (problem === 'missing') return setStatus('Pick a real date.', 'error');

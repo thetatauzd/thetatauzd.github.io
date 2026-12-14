@@ -29,11 +29,6 @@
 
   // ── Dues ──
 
-  // True when this ledger holds an entry that reverses the charge key (the key can never be written again).
-  function keyReversed(entries, key) {
-    return Object.keys(entries).some(function (k) { return entries[k] && entries[k].type === 'reversal' && entries[k].reverses === key; });
-  }
-
   function renderDues() {
     var d = S.policy.dues;
     $('tr-term').textContent = term;
@@ -47,7 +42,9 @@
       eligible++;
       if (C.duesCharge(C.ledgerSummary(all.ledger[uid] || {}, S), 'brother')) charged++;
     });
-    $('tr-dues-note').textContent = 'Already charged this term: ' + charged + ' of ' + eligible + ' brothers who pay dues. Charging again skips them.';
+    $('tr-dues-note').textContent = charged
+      ? 'Already charged this term: ' + charged + ' of ' + eligible + (eligible === 1 ? ' brother who pays dues.' : ' brothers who pay dues.')
+      : 'No one is charged dues yet this term (' + eligible + (eligible === 1 ? ' brother pays dues).' : ' brothers pay dues).');
   }
 
   function chargeDues(kind) {
@@ -65,7 +62,7 @@
       // (the ledger is append-only), so that brother is skipped too and the treasurer is told.
       if (C.duesCharge(C.ledgerSummary(entries, S), kind)) { skipped++; return; }
       if (entries[key]) {
-        if (keyReversed(entries, key)) reversedN++; else skipped++;
+        if (C.keyReversed(entries, key)) reversedN++; else skipped++;
         return;
       }
       updates['ledger/' + term + '/' + uid + '/' + key] = Object.assign({ type: 'charge', item: isPnm ? 'PNM dues' : 'Dues', amount: isPnm ? d.pnmAmount : d.amount, dueDate: due, date: today(), accruesLate: true, demeritsIfLate: d.demeritsIfLate || 0 }, PortalOps.audit(me));
@@ -75,11 +72,12 @@
     var revNote = reversedN ? ' ' + reversedN + ' ' + who + (reversedN === 1 ? '' : 's') + ' had their dues reversed. Charge them a fee if they owe.' : '';
     if (!n) {
       // Nobody left to charge. Say "everyone is charged" only when nobody was left out because their dues were reversed.
-      var lead = reversedN ? (skipped ? skipped + ' already have a dues charge.' : '') : 'Everyone eligible is already charged' + (skipped ? ' (' + skipped + ' have a dues charge already)' : '') + '.';
+      var lead = reversedN ? (skipped ? skipped + (skipped === 1 ? ' already has' : ' already have') + ' a dues charge.' : '') : 'Everyone eligible is already charged' + (skipped ? ' (' + skipped + (skipped === 1 ? ' has' : ' have') + ' a dues charge already)' : '') + '.';
       return setStatus('tr-status', (lead + revNote).trim(), reversedN ? 'error' : 'success');
     }
     if (!confirm('Charge ' + money(isPnm ? d.pnmAmount : d.amount) + ' to ' + n + ' ' + (isPnm ? 'PNM' : 'active brother') + (n === 1 ? '' : 's') + ', due ' + fmtDate(due) + '?' +
-      (skipped ? '\n' + skipped + ' already have a dues charge this term. They are skipped.' : '') + (reversedN ? '\n' + reversedN + ' had their dues reversed. They are skipped.' : ''))) return;
+      (skipped ? '\n' + (skipped === 1 ? '1 already has a dues charge this term and is skipped.' : skipped + ' already have a dues charge this term. They are skipped.') : '') +
+      (reversedN ? '\n' + (reversedN === 1 ? '1 had their dues reversed and is skipped.' : reversedN + ' had their dues reversed. They are skipped.') : ''))) return;
     updates['terms/' + term + '/duesDueDate'] = due;
     if (!isPnm) updates['terms/' + term + '/duesChargedAt'] = new Date().toISOString();
     PortalOps.db.ref().update(updates).then(function () {
@@ -130,7 +128,7 @@
     people().forEach(function (uid) {
       var led = C.ledgerSummary(all.ledger[uid], S);
       if (!led.charges.length) return;
-      var dem = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), S);
+      var dem = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), S, { pnm: all.directory[uid].status === 'pnm' });   // a pledge owes the pledge hours, as on My Tracker
       out.push({ uid: uid, name: name(uid), roll: C.rollKey(all.directory[uid].rollNumber), status: all.directory[uid].status, led: led, dem: dem });
     });
     return out;
@@ -164,10 +162,9 @@
     wireBalances();
   }
 
-  // The "reverse charge" button (HTML) for a charge with nothing paid. Not for a buy-out, a carried charge, or a
-  // balance carried in from the previous term (waive that one, so the old term's "carried to" record stays true).
+  // The "reverse charge" button (HTML), only for a charge OpsCore.canReverseCharge allows.
   function reverseChargeBtn(c) {
-    if (c.paid > 0.005 || c.carried > 0.005 || /^buyout_/.test(c.key) || /^balance_/.test(c.key) || c.status === 'carried') return '';
+    if (!C.canReverseCharge(c)) return '';
     return ' <button type="button" class="btn-text rev-charge-btn" data-key="' + esc(c.key) + '">reverse charge</button>';
   }
 
@@ -190,7 +187,7 @@
       return '<div class="rd"><div class="rd-line">' + esc(c.item) + ' · ' + money(c.amount) + (c.dueDate ? ' · due ' + esc(fmtDate(c.dueDate)) : '') + ' · ' + pill(c.status === 'fee' ? 'late fee owed' : (c.status === 'carried' ? 'carried to ' + (c.carriedTo || 'the next term') : c.status), c.status === 'paid' || c.status === 'waived' || c.status === 'carried' ? 'good' : (c.status === 'late' ? 'bad' : 'warn')) +
         (c.lateFee ? ' <span style="color:#c62828; font-size:0.85rem;">+' + money(c.lateFee) + ' late fee</span>' : '') + (c.onPlan && c.planDueDate ? ' <span class="step-hint" style="display:inline;">plan due ' + esc(fmtDate(c.planDueDate)) + '</span>' : '') + reverseChargeBtn(c) + '</div>' + hist + acts + '</div>';
     }).join('');
-    var overNote = over ? '<div class="rd"><div class="rd-line" style="color:#b26a00;">Overpaid ' + money(r.led.overpaid) + ': refund it, or record it on this term\'s balance charge.</div></div>' : '';
+    var overNote = over ? '<div class="rd"><div class="rd-line" style="color:#b26a00;">Overpaid ' + money(r.led.overpaid) + '. Refund it, or reverse the payment and record it again on what they owe.</div></div>' : '';
     var buyout = r.dem.standing === 'bad' && r.dem.buyout ? '<div class="rd"><div class="rd-line">Bad standing · buy-out ' + money(r.dem.buyout) + ' resets ' + r.dem.total + ' demerits to 0</div><button type="button" class="btn ghost btn-small act" data-a="buyout" data-uid="' + esc(r.uid) + '" data-amount="' + r.dem.buyout + '" data-total="' + r.dem.total + '" style="margin:0;">Record buy-out paid</button></div>' : '';
     return '<details class="cand" data-uid="' + esc(r.uid) + '"><summary><span class="cand-name">' + esc(r.name) + (r.roll ? ' <span style="color:#999; font-weight:400;">#' + esc(r.roll) + '</span>' : '') + (C.isActiveStatus(r.status, S) ? '' : ' ' + pill(r.status)) + '</span><span class="cand-chips">' + chips + '<span class="rchip ' + (r.led.balance > 0 ? 'bad' : 'good') + '">' + money(r.led.balance) + '</span></span></summary>' + overNote + body + buyout + '</details>';
   }
@@ -202,8 +199,10 @@
         if (a === 'payment') {
           var rd = this.closest('.rd');
           var amtEl = rd.querySelector('.pay-amt'), method = rd.querySelector('.pay-method').value;
-          var amt = parseFloat(amtEl.value) || parseFloat(amtEl.placeholder);
-          if (!(amt > 0)) return alert('Enter the amount.');
+          // A blank box records the amount owed (the placeholder). A typed 0, a negative number or junk is refused.
+          var typed = String(amtEl.value || '').trim(), bad = amtEl.validity && amtEl.validity.badInput;
+          var amt = !typed && !bad ? parseFloat(amtEl.placeholder) : parseFloat(typed);
+          if (!(amt > 0)) return alert('Enter an amount above $0.');
           return write(uid, { type: 'payment', chargeId: key, amount: amt, date: today(), method: method }, 'Payment ' + money(amt) + ' from ' + name(uid));
         }
         if (a === 'waiver') {
@@ -240,7 +239,8 @@
       b.addEventListener('click', function () {
         var uid = this.getAttribute('data-uid'), key = this.getAttribute('data-key');
         var why = prompt('Reverse this entry for ' + name(uid) + '? Reason:'); if (why === null) return;
-        write(uid, { type: 'reversal', reverses: key, date: today(), note: why }, 'Reversed ' + key + ' for ' + name(uid) + ': ' + why);
+        if (!why.trim()) return alert('A reason is required.');
+        write(uid, { type: 'reversal', reverses: key, date: today(), note: why.trim() }, 'Reversed ' + key + ' for ' + name(uid) + ': ' + why.trim());
       });
     });
   }

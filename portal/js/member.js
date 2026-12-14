@@ -111,9 +111,11 @@
       $('m-service').querySelectorAll('.sv-save').forEach(function (b) {
         b.addEventListener('click', function () {
           var id = this.getAttribute('data-id');
-          var hours = parseFloat($('m-service').querySelector('.sv-h[data-id="' + id + '"]').value);
+          var raw = $('m-service').querySelector('.sv-h[data-id="' + id + '"]').value, hoursProblem = C.serviceHoursProblem(raw);
           var counts = $('m-service').querySelector('.sv-ev[data-id="' + id + '"]').checked;
-          if (!(hours >= 0)) return;
+          // The same rule and message as approving on the Service Hours page.
+          if (hoursProblem) { $('m-svc-status').textContent = hoursProblem; $('m-svc-status').className = 'status-line error'; return; }
+          var hours = parseFloat(raw);
           PortalOps.db.ref('service/' + term + '/' + uid + '/' + id).update({ hours: hours, countsAsEvent: counts, updatedBy: me.uid, updatedAt: new Date().toISOString() }).then(function () {
             PortalOps.logChange(term, 'service', uid, 'Edited an approved entry for ' + person.name + ': ' + hours + 'h' + (counts ? ', service event' : ''), me);
             $('m-svc-status').textContent = 'Saved.'; $('m-svc-status').className = 'status-line success';
