@@ -75,31 +75,11 @@
       .then(function () { btn.disabled = false; });
   }
 
-  /**
-   * While the Tracker sheet is the record (OpsMode), the site form stays hidden:
-   * anything logged here would be replaced at the next refresh from the sheet.
-   * Brothers get a short notice and the Google Form instead.
-   */
-  function showSheetNote(mode) {
-    var link = $('sheet-form-link');
-    link.href = global.OpsMode ? global.OpsMode.formUrl('service', mode) : link.href;
-    $('page-status').classList.add('hidden');
-    $('page-body').classList.add('hidden');
-    $('sheet-note').classList.remove('hidden');
-  }
-
-  function loadMode() {
-    return global.OpsMode ? global.OpsMode.load() : Promise.resolve(null);
-  }
-
   function init() {
     PortalAuth.requireAuth({ page: 'log-service' }).then(function (profile) {
       if (!profile) return;
       me = profile; PortalAuth.initNav(profile);
-      return loadMode().then(function (mode) {
-        if (!global.OpsMode || global.OpsMode.isSheet(mode)) { showSheetNote(mode); return null; }
-        return PortalOps.loadSettings();
-      });
+      return PortalOps.loadSettings();
     }).then(function (s) {
       if (!s) return;
       term = PortalOps.currentTerm();

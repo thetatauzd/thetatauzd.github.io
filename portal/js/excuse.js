@@ -124,38 +124,11 @@
       .then(function () { btn.disabled = false; });
   }
 
-  /**
-   * While the Tracker sheet is the record (OpsMode), the site form stays hidden:
-   * anything sent here would be replaced at the next refresh from the sheet.
-   * Brothers get a short notice and the Google Form instead.
-   */
-  function showSheetNote(mode, settings) {
-    var link = $('sheet-form-link');
-    link.href = global.OpsMode ? global.OpsMode.formUrl('excuse', mode) : link.href;
-    var hours = settings && settings.policy && settings.policy.attendance && settings.policy.attendance.excuseHoursBefore;
-    if (hours) $('sheet-note-hint').firstChild.textContent = 'Send it at least ' + hours + ' hours before the event. The ruling shows on your ';
-    $('page-status').classList.add('hidden');
-    $('page-body').classList.add('hidden');
-    $('sheet-note').classList.remove('hidden');
-  }
-
-  function loadMode() {
-    return global.OpsMode ? global.OpsMode.load() : Promise.resolve(null);
-  }
-
   function init() {
     PortalAuth.requireAuth({ page: 'excuse' }).then(function (profile) {
       if (!profile) return;
       me = profile; PortalAuth.initNav(profile);
-      var settings = PortalOps.loadSettings();
-      settings.catch(function () {});
-      return loadMode().then(function (mode) {
-        if (!global.OpsMode || global.OpsMode.isSheet(mode)) {
-          // Settings only supply the hours rule here, so the notice shows even if they fail.
-          return settings.then(null, function () { return null; }).then(function (s) { showSheetNote(mode, s); return null; });
-        }
-        return settings;
-      });
+      return PortalOps.loadSettings();
     }).then(function (s) {
       if (!s) return;
       term = PortalOps.currentTerm();
