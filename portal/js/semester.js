@@ -115,14 +115,17 @@
 
   // ── New term ──
 
+  function brothers(n) { return n === 1 ? '1 brother' : n + ' brothers'; }
+
   /** "Still open in F26: …", each count linked to the page that settles it. Zero counts are left out. */
   function openItemsHtml(o) {
     var parts = [];
-    if (o.unpaidPeople) parts.push('<a href="treasurer">' + (o.unpaidPeople === 1 ? '1 brother owes ' : o.unpaidPeople + ' brothers owe ') + esc(C.money(o.unpaidAmount)) + '</a> (Treasurer)');
-    if (o.creditPeople) parts.push('<a href="treasurer">' + (o.creditPeople === 1 ? '1 brother has a credit of ' : o.creditPeople + ' brothers have a credit of ') + esc(C.money(o.creditAmount)) + '</a> (Treasurer): refund it or apply it before you start');
+    if (o.unpaidPeople) parts.push('<a href="treasurer">' + brothers(o.unpaidPeople) + (o.unpaidPeople === 1 ? ' owes ' : ' owe ') + esc(C.money(o.unpaidAmount)) + '</a> (Treasurer)');
+    if (o.creditPeople) parts.push('<a href="treasurer">' + brothers(o.creditPeople) + (o.creditPeople === 1 ? ' has a credit of ' : ' have a credit of ') + esc(C.money(o.creditAmount)) + '</a> (Treasurer): refund it, or reverse the payment and record it again on what they owe, before you start');
     if (o.pendingExcuses) parts.push('<a href="standards-board">' + o.pendingExcuses + (o.pendingExcuses === 1 ? ' excuse' : ' excuses') + ' waiting</a> (Standards Board)');
     if (o.pendingService) parts.push('<a href="service">' + o.pendingService + (o.pendingService === 1 ? ' service entry' : ' service entries') + ' waiting</a> (Service Hours)');
-    return '<div id="nt-open" style="margin-bottom:0.4rem;">' + (parts.length ? 'Still open in ' + esc(term) + ': ' + parts.join(', ') + '. Settle them before you start if you can.' : 'Nothing is still open in ' + esc(term) + '.') + '</div>';
+    // Semicolons between the items: the credit item has commas of its own.
+    return '<div id="nt-open" style="margin-bottom:0.4rem;">' + (parts.length ? 'Still open in ' + esc(term) + ': ' + parts.join('; ') + '. Settle them before you start if you can.' : 'Nothing is still open in ' + esc(term) + '.') + '</div>';
   }
 
   function previewTerm() {
@@ -131,6 +134,8 @@
     var id = ($('nt-id').value || '').trim().toUpperCase();
     if (!/^[FS]\d{2}$/.test(id)) return setStatus('nt-status', 'Term code like F26 or S27.', 'error');
     if (id === term) return setStatus('nt-status', 'That is the current term.', 'error');
+    // Service dates are checked against the term's start, so a new term always has one.
+    if (!$('nt-start').value) return setStatus('nt-status', 'Set the date ' + id + ' starts.', 'error');
     setStatus('nt-status', 'Computing…');
     PortalOps.db.ref('terms').once('value').then(function (snap) {
       var known = snap.val() || {};
@@ -152,30 +157,51 @@
       });
       var active = Object.keys(all.directory).filter(function (u) { return C.isChargedStatus(all.directory[u].status, S); }).length;
       var open = C.openItems({ ledger: all.ledger, excuseFlags: all.excuseFlags, service: all.service }, TS, { asOf: today });
-      preview = { id: id, carry: carry, active: active, all: all, TS: TS };
+      preview = { id: id, carry: carry, active: active, open: open, all: all, TS: TS };
       $('nt-preview').innerHTML = openItemsHtml(open) +
-        '<span id="nt-lead"></span><span id="nt-duesline"></span>' +
+        '<span id="nt-lead"></span><span id="nt-duesline"></span><span id="nt-carryline"></span>' +
         (carry.length ? '<div class="vgroups" style="margin-top:0.4rem;">' + carry.sort(function (a, b) { return b.points - a.points; }).slice(0, 80).map(function (c) { return '<div class="vgroup"><span class="vg-label">+' + c.points + '</span><span class="vg-names">' + esc(c.name) + ' (' + c.hours + 'h, ' + c.events + ' ev)</span></div>'; }).join('') + '</div>' : '');
       renderPreviewLine();
       $('btn-start-term').classList.remove('hidden'); setStatus('nt-status', '');
     }).catch(function (err) { setStatus('nt-status', err.message || 'Failed.', 'error'); });
   }
 
-  /** The preview's sentences that follow the two boxes; run again whenever either box changes. */
+  /** The preview's sentences that follow the boxes; run again whenever a box or the Dues due date changes. */
   function renderPreviewLine() {
     if (!preview || !$('nt-lead')) return;
+    var id = esc(preview.id), n = preview.carry.length;
     var points = preview.carry.reduce(function (t, c) { return t + c.points; }, 0);
-    $('nt-lead').innerHTML = '<strong>' + preview.carry.length + '</strong> brothers would carry service shortfall demerits into ' + esc(preview.id) + ' (' + points + ' points total).';
+    $('nt-lead').innerHTML = n
+      ? '<strong>' + n + '</strong> ' + (n === 1 ? 'brother' : 'brothers') + ' would carry service shortfall demerits into ' + id + ' (' + points + (points === 1 ? ' point' : ' points') + ' total).'
+      : 'No brother would carry service shortfall demerits into ' + id + '.';
     // Start charges dues only when the box is ticked AND a Dues due date is set, so the sentence says the same.
+    var a = preview.active;
     $('nt-duesline').innerHTML = !$('nt-dues').checked ? '' : ($('nt-due').value
-      ? ' <strong>' + preview.active + '</strong> would be charged dues of ' + C.money(S.policy.dues.amount) + '.'
-      : ' Set a Dues due date to charge them.');
+      ? ' <strong>' + a + '</strong> ' + (a === 1 ? 'brother' : 'brothers') + ' would be charged dues of ' + esc(C.money(S.policy.dues.amount)) + '.'
+      : ' Set a Dues due date to charge dues to the ' + (a === 1 ? '1 brother who pays them.' : a + ' brothers who pay them.'));
+    // What "Carry unpaid balances" does to the brothers who owe (unticked, or no finance: the balances stay behind).
+    var owe = preview.open.unpaidPeople, old = esc(term);
+    $('nt-carryline').innerHTML = !owe ? '' : ' ' + brothers(owe) + (owe === 1 ? ' owes ' : ' owe ') + esc(C.money(preview.open.unpaidAmount)) + ' in ' + old + '; ' +
+      ($('nt-carry').checked
+        ? (owe === 1 ? 'ticked, the balance moves to ' + id + ' as one charge.' : 'ticked, their balances move to ' + id + ' as one charge each.')
+        : (owe === 1 ? 'the balance will stay in ' + old + '.' : 'their balances will stay in ' + old + '.'));
+  }
+
+  /** The Start confirm's warning when balances are owed and will not be carried; '' otherwise. */
+  function notCarriedWarning(P, old, carryOn) {
+    var owe = P.open.unpaidPeople, amount = C.money(P.open.unpaidAmount);
+    if (carryOn || !owe) return '';
+    return '\n\n' + (owe === 1
+      ? '1 brother still owes ' + amount + ' in ' + old + '. That balance will not be carried into ' + P.id + ', and the Treasurer page will not show it.'
+      : owe + ' brothers still owe ' + amount + ' in ' + old + '. They will not be carried into ' + P.id + ', and the Treasurer page will not show them.');
   }
 
   function startTerm() {
     if (!preview) return;
     var P = preview, id = P.id, old = term, carryOn = $('nt-carry').checked;   // P: a Preview pressed while this runs cannot swap the data
-    if (!confirm('Close ' + old + ' and start ' + id + '? Everyone starts ' + id + ' at zero apart from the roll-overs in the preview' + (carryOn ? ' and the unpaid balances carried from ' + old : '') + '.')) return;
+    if (!$('nt-start').value) return setStatus('nt-status', 'Set the date ' + id + ' starts.', 'error');
+    if (!confirm('Close ' + old + ' and start ' + id + '? Everyone starts ' + id + ' at zero apart from the roll-overs in the preview' + (carryOn ? ' and the unpaid balances carried from ' + old : '') + '.' +
+      notCarriedWarning(P, old, carryOn))) return;
     var btn = $('btn-start-term'); btn.disabled = true; setStatus('nt-status', 'Starting ' + id + '…');
     var updates = {}, now = new Date().toISOString(), today = C.ymd(new Date()), carried = 0;
     updates['terms/' + old + '/status'] = 'closed'; updates['terms/' + old + '/closedAt'] = now;
@@ -287,6 +313,7 @@
       if (!PortalOps.hasPerm(me, 'settings')) $('card-newterm').classList.add('hidden');
       if (!PortalOps.hasPerm(me, 'finance')) {   // the ledger rules need finance: without it, the whole Start update would fail
         ['nt-dues', 'nt-carry'].forEach(function (k) { $(k).checked = false; $(k).disabled = true; });
+        $('nt-old-term').textContent = term;
         $('nt-finance-hint').classList.remove('hidden');
       }
       $('wk-time').value = (S.policy.attendance.defaultEventTime || '19:00');

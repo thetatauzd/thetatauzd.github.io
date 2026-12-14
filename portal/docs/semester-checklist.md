@@ -18,8 +18,9 @@ are a read-only preview of a copy of the sheet. So this semester:
 1. **User Management**: approve pending sign-ups. Set every returning member's status (Active / Co-op / Abroad /
    Inactive / Alumni). Graduated last term → Alumni. Co-op or abroad and back → Active.
 2. **User Management**: positions for the new exec board and chairs. Remove positions from people who left them.
-3. **Semester Setup → 1** (signed in as the Standards Chair or an admin): new term code (F27 / S27), label, dates,
-   dues due date → **Preview**.
+3. **Semester Setup → 1** (signed in as the Standards Chair or an admin; if anyone still owes money, the Treasurer or
+   an admin presses Start, because only finance access carries unpaid balances into the new term): new term code
+   (F27 / S27), label, dates (the start date is required), dues due date → **Preview**.
    CHECK: the preview lists last term's real service shortfalls, normally a handful of brothers, not everyone.
    Then **Start the semester**. There is no undo, so check the preview carefully.
 4. **Semester Setup → 2**: weekly chapters (first and last date, day, time, skipped weeks) → **Add these to the list

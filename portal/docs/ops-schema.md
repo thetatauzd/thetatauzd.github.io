@@ -363,8 +363,17 @@ In sheet mode every officer page below is a read-only preview of the copy (see "
 ## Term rollover (Semester Setup page)
 
 Start a new semester needs `settings`. Dues and carried balances write the ledger, so they also need `finance`:
-without it both boxes are unticked and disabled ("Dues and balances need the Treasurer (finance)"), because one
-refused path fails the whole update.
+without it both boxes are unticked and disabled, because one refused path fails the whole update. The hint then says
+"Unpaid balances stay in {old} and are not carried. If anyone owes, ask the Treasurer or an admin to start the
+semester. The Treasurer can charge dues after you start."
+
+**Only Start carries balances.** Nothing carries them later, and the Treasurer page shows only the current term, so a
+balance left behind stays owed in the closed term (the brother still sees it under Past terms on My Tracker). When
+the carry box is off (unticked, or no `finance`) and the preview found brothers who owe, Start's confirm adds "N
+brothers still owe $X in {old}. They will not be carried into {new}, and the Treasurer page will not show them."
+
+**The new term needs a start date.** Preview and Start refuse without one ("Set the date {new} starts."), so the
+service date checks (`OpsCore.serviceDateProblem`) always have a lower bound in the new term.
 
 **Preview** (writes nothing) loads the closing term with `PortalOps.loadTermFacts` and computes with its settings
 (`PortalOps.termSettings(settings, term, termRecord)`: the term's saved `terms/{term}/policy`, else
@@ -375,7 +384,10 @@ refused path fails the whole update.
 - the roll-overs, for every status that counts as active: `serviceShortfallNext` from `OpsCore.computeDemerits` as
   of today, with the pledge requirement for a brother whose status is `pnm` (before December 2026 a pledge was
   measured against the brother requirement);
-- how many brothers would be charged dues.
+- how many brothers would be charged dues (with no Dues due date: "Set a Dues due date to charge dues to the N
+  brothers who pay them.");
+- what happens to the balances owed: "N brothers owe $X in {old}; ticked, their balances move to {new} as one charge
+  each." or, with the carry box off, "... their balances will stay in {old}." This line follows the boxes.
 
 **The new term must be new and later.** Preview refuses a code that already exists in `terms/` ("{id} already
 exists. Pick the next semester's code.") or that is not after the current term ("{id} is before {current}."), and
@@ -405,7 +417,7 @@ is not carried) and writes ONE multi-path update:
      Treasurer re-enters a plan on it if needed.
    - A credit (a brother who paid more than was owed, `ledgerSummary(...).overpaid`) is NOT carried or netted. The
      preview lists it under "still open" (`OpsCore.openItems` returns `creditPeople` and `creditAmount`) and the
-     Treasurer decides: refund it or apply it before the start.
+     Treasurer decides: refund it, or reverse the payment and record it again on what they owe, before the start.
 3. `terms/{next}` (`label`, dates, `duesDueDate`, `status: 'active'`, `duesChargedAt` when dues are charged) and
    `settings/currentTerm = next`.
 4. `rollover/{next}/{uid} = { points, from, note }` for each roll-over in the preview (when ticked).
