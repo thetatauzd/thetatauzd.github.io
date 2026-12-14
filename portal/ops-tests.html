@@ -458,6 +458,8 @@
     var dcRev = dcSum({ dues_F26: { type: 'charge', item: 'Dues', amount: 100, date: '2026-09-01' }, r: { type: 'reversal', reverses: 'dues_F26', date: '2026-09-02' } });
     eq('duesCharge: brother dues from the sheet copy (sh key, item Dues)', [!!C.duesCharge(dcShDues, 'brother'), C.duesCharge(dcShDues, 'brother') && C.duesCharge(dcShDues, 'brother').amount, C.duesCharge(dcShDues, 'pnm')], [true, 100, null]);
     eq('duesCharge: PNM dues only for kind pnm', [!!C.duesCharge(dcPnm, 'pnm'), C.duesCharge(dcPnm, 'brother')], [true, null]);
+    var dcDuesLate = dcSum({ dl_1: { type: 'charge', item: 'Dues late fee', amount: 15, date: '2026-09-01' } });
+    eq('duesCharge: an item naming both dues and late is a late fee, not dues', [C.duesCharge(dcDuesLate, 'brother'), C.duesCharge(dcDuesLate, 'pnm')], [null, null]);
     eq('duesCharge: a late-fee item is not dues', [C.duesCharge(dcLate, 'brother'), C.duesCharge(dcLate, 'pnm'), C.duesCharge(dcSum({}), 'brother')], [null, null, null]);
     eq('duesCharge: a reversed dues charge is not counted', C.duesCharge(dcRev, 'brother'), null);
     // ── Family tree (js/family-tree-core.js): a small chapter with one family of four and one loner ──

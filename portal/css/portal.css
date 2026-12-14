@@ -1073,11 +1073,11 @@ body {
     white-space: normal;
     min-width: 110px;
     max-width: 110px;
-    word-break: normal;
-    overflow-wrap: break-word;   /* names break between words; only a single very long word may split */
+    padding-left: 6px;
+    padding-right: 6px;
+    font-size: 14px;             /* 98px of text width: an 11-letter bold name fits, so names break between words */
+    overflow-wrap: break-word;   /* only a single word wider than the cell may split */
   }
-  /* The family-tree picker's clear button sits inside the input: typed text stops before it */
-  .ft-picker input.field { padding-right: 40px; }
 
   /* Phone fixes: 16px fields stop iOS zoom, 44px taps */
   input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not(.access-code-input),
@@ -1513,6 +1513,8 @@ main.ops-section { max-width: 1500px; }
 .ft-muted { color: #999; }
 .ft-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 0.8rem; }
 .ft-picker { position: relative; }
+/* Typed text stops before the clear button (all widths) */
+.ft-picker input.field { padding-right: 40px; }
 .ft-picker-clear { position: absolute; right: 6px; top: 6px; width: 28px; height: 28px; border: none; border-radius: 50%; background: #eee; cursor: pointer; font-size: 1rem; color: #555; }
 .ft-picker .ft-search-results { top: calc(100% + 2px); }
 .ft-photo-row { display: flex; gap: 0.8rem; align-items: center; margin-top: 0.6rem; }
