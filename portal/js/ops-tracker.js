@@ -181,7 +181,7 @@
     }).join('') : '<tr><td colspan="5" class="section-empty">Nothing charged' + yet + ' this term.</td></tr>';
     var d = p.dues;
     var grace = Number(d.graceDays) || 0;
-    $('pay-explain').textContent = 'Fees are late ' + (grace ? (grace === 1 ? 'one day' : grace + ' days') + ' after the due date' : 'the day after the due date') + ': $' + (d.lateLadder || []).join(', then $') + ' per week, then $' + d.lateAfterLadder + ' per week.' + (past ? '' : ' Talk to the Treasurer for a payment plan.');
+    $('pay-explain').textContent = 'Fees are late ' + (grace >= 1 ? (grace + 1) + ' days after the due date' : 'the day after the due date') + ': $' + (d.lateLadder || []).join(', then $') + ' per week, then $' + d.lateAfterLadder + ' per week.' + (past ? '' : ' Talk to the Treasurer for a payment plan.');
 
     // Service
     $('svc-approved').textContent = svc.approvedHours;

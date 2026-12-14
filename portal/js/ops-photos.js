@@ -116,7 +116,9 @@
 
   /** Buttons that fetch a photo only when pressed. Call wire(container) after inserting. */
   function buttonsHtml(kind, term, uid, ids) {
-    ids = ids || [];
+    // photoIds is written by the brother: anything but an array is no photos, and an id that cannot be a database key is skipped.
+    if (!Array.isArray(ids)) return '';
+    ids = ids.filter(function (id) { return typeof id === 'string' && id && !/[.#$\[\]\/]/.test(id); });
     if (!ids.length) return '';
     return '<div class="photo-row">' + ids.map(function (id, i) {
       return '<button type="button" class="photo-btn" data-kind="' + esc(kind) + '" data-term="' + esc(term) + '" data-uid="' + esc(uid) + '" data-id="' + esc(id) + '">Photo ' + (i + 1) + '</button>';

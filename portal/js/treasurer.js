@@ -211,6 +211,8 @@
           var typed = String(amtEl.value || '').trim(), bad = amtEl.validity && amtEl.validity.badInput;
           var amt = !typed && !bad ? parseFloat(amtEl.placeholder) : parseFloat(typed);
           if (!(amt > 0)) return alert('Enter an amount above $0.');
+          amt = Math.round(amt * 100) / 100;   // whole cents
+          if (!(amt >= 0.01)) return alert('Enter an amount of at least $0.01.');
           return write(uid, { type: 'payment', chargeId: key, amount: amt, date: today(), method: method }, 'Payment ' + money(amt) + ' from ' + name(uid));
         }
         if (a === 'waiver') {

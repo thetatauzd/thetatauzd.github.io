@@ -99,6 +99,9 @@ eq('buttonsHtml: a "><img onerror> id cannot open a tag', [html.indexOf('<img'),
 var html2 = P.buttonsHtml('ex"cuse', 'F2<6', 'u"><script>', ['ok']);
 eq('buttonsHtml: kind, term and uid are escaped too', [html2.indexOf('data-kind="ex&quot;cuse"') !== -1, html2.indexOf('data-term="F2&lt;6"') !== -1, html2.indexOf('<script>'), html2.indexOf('data-uid="u&quot;&gt;&lt;script&gt;"') !== -1], [true, true, -1, true]);
 eq('buttonsHtml: no ids gives no buttons', [P.buttonsHtml('service', 'S27', 'u', []), P.buttonsHtml('service', 'S27', 'u', null)], ['', '']);
+eq('buttonsHtml: a photoIds value that is not an array is no photos', [P.buttonsHtml('service', 'S27', 'u', 'abc'), P.buttonsHtml('service', 'S27', 'u', { a: 1 }), P.buttonsHtml('service', 'S27', 'u', 5)], ['', '', '']);
+var htmlBad = P.buttonsHtml('service', 'S27', 'u1', ['a.b', 'a#b', 'a$b', 'a[b', 'a]b', 'a/b', 7, 'ok']);
+eq('buttonsHtml: ids with . # $ [ ] / (or not a string) are skipped, and the rest are numbered from 1', [htmlBad.split('<button').length - 1, htmlBad.indexOf('data-id="ok">Photo 1<') !== -1], [1, true]);
 eq('buttonsHtml: a plain id is unchanged', P.buttonsHtml('service', 'S27', 'u1', ['-Nabc_1']), '<div class="photo-row"><button type="button" class="photo-btn" data-kind="service" data-term="S27" data-uid="u1" data-id="-Nabc_1">Photo 1</button></div>');
 
 // ── isPhotoData: only a plain JPEG data URL ──
