@@ -703,6 +703,17 @@
     return null;
   }
 
+  /** The ONE rule for "has a dues charge": the brother's unreversed dues charge of this kind, from his ledgerSummary (reversed charges are dropped from it). kind: 'brother' (dues, not PNM or late) or 'pnm'. Returns the charge or null. */
+  function duesCharge(summary, kind) {
+    var list = (summary && summary.charges) || [];
+    for (var i = 0; i < list.length; i++) {
+      var item = list[i].item || '';
+      if (!/dues/i.test(item)) continue;
+      if (kind === 'pnm' ? /pnm/i.test(item) : !/pnm|late/i.test(item)) return list[i];
+    }
+    return null;
+  }
+
   /** What is still open in a term: who owes money, who holds a credit (paid more than owed; never carried), excuses and service entries waiting for a decision. */
   function openItems(all, settings, opts) {
     all = all || {};
@@ -888,6 +899,7 @@
     hasTermRecords: hasTermRecords,
     serviceDateProblem: serviceDateProblem,
     openItems: openItems,
+    duesCharge: duesCharge,
     carryEntries: carryEntries,
     closingWrites: closingWrites,
     startConflict: startConflict,

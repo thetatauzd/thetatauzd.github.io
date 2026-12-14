@@ -29,18 +29,6 @@
 
   // ── Dues ──
 
-  // The ONE rule for "has a dues charge": the brother's unreversed dues charge of this kind, from his ledgerSummary
-  // (reversed charges are dropped from it). kind: 'brother' (dues, not PNM or late) or 'pnm'. Returns the charge or null.
-  function duesCharge(led, kind) {
-    var list = led.charges;
-    for (var i = 0; i < list.length; i++) {
-      var item = list[i].item || '';
-      if (!/dues/i.test(item)) continue;
-      if (kind === 'pnm' ? /pnm/i.test(item) : !/pnm|late/i.test(item)) return list[i];
-    }
-    return null;
-  }
-
   // True when this ledger holds an entry that reverses the charge key (the key can never be written again).
   function keyReversed(entries, key) {
     return Object.keys(entries).some(function (k) { return entries[k] && entries[k].type === 'reversal' && entries[k].reverses === key; });
@@ -57,7 +45,7 @@
     people().forEach(function (uid) {
       if (!C.isChargedStatus(all.directory[uid].status, S)) return;
       eligible++;
-      if (duesCharge(C.ledgerSummary(all.ledger[uid] || {}, S), 'brother')) charged++;
+      if (C.duesCharge(C.ledgerSummary(all.ledger[uid] || {}, S), 'brother')) charged++;
     });
     $('tr-dues-note').textContent = 'Already charged this term: ' + charged + ' of ' + eligible + ' brothers who pay dues. Charging again skips them.';
   }
@@ -75,7 +63,7 @@
       var entries = all.ledger[uid] || {};
       // A dues charge entered earlier also counts (duesCharge). A reversed dues_<term> key cannot be written again
       // (the ledger is append-only), so that brother is skipped too and the treasurer is told.
-      if (duesCharge(C.ledgerSummary(entries, S), kind)) { skipped++; return; }
+      if (C.duesCharge(C.ledgerSummary(entries, S), kind)) { skipped++; return; }
       if (entries[key]) {
         if (keyReversed(entries, key)) reversedN++; else skipped++;
         return;
@@ -83,10 +71,15 @@
       updates['ledger/' + term + '/' + uid + '/' + key] = Object.assign({ type: 'charge', item: isPnm ? 'PNM dues' : 'Dues', amount: isPnm ? d.pnmAmount : d.amount, dueDate: due, date: today(), accruesLate: true, demeritsIfLate: d.demeritsIfLate || 0 }, PortalOps.audit(me));
       n++;
     });
-    var revNote = reversedN ? ' ' + reversedN + ' brother' + (reversedN === 1 ? ' had' : 's had') + ' their dues reversed; charge ' + (reversedN === 1 ? 'him' : 'them') + ' with a fee if they owe.' : '';
-    if (!n) return setStatus('tr-status', 'Everyone eligible is already charged' + (skipped ? ' (' + skipped + ' have a dues charge already)' : '') + '.' + revNote, reversedN ? 'error' : 'success');
+    var who = isPnm ? 'PNM' : 'brother';
+    var revNote = reversedN ? ' ' + reversedN + ' ' + who + (reversedN === 1 ? '' : 's') + ' had their dues reversed. Charge them a fee if they owe.' : '';
+    if (!n) {
+      // Nobody left to charge. Say "everyone is charged" only when nobody was left out because their dues were reversed.
+      var lead = reversedN ? (skipped ? skipped + ' already have a dues charge.' : '') : 'Everyone eligible is already charged' + (skipped ? ' (' + skipped + ' have a dues charge already)' : '') + '.';
+      return setStatus('tr-status', (lead + revNote).trim(), reversedN ? 'error' : 'success');
+    }
     if (!confirm('Charge ' + money(isPnm ? d.pnmAmount : d.amount) + ' to ' + n + ' ' + (isPnm ? 'PNM' : 'active brother') + (n === 1 ? '' : 's') + ', due ' + fmtDate(due) + '?' +
-      (skipped ? '\n' + skipped + ' already have a dues charge this term and are skipped.' : '') + (reversedN ? '\n' + reversedN + ' had their dues reversed and are skipped.' : ''))) return;
+      (skipped ? '\n' + skipped + ' already have a dues charge this term. They are skipped.' : '') + (reversedN ? '\n' + reversedN + ' had their dues reversed. They are skipped.' : ''))) return;
     updates['terms/' + term + '/duesDueDate'] = due;
     if (!isPnm) updates['terms/' + term + '/duesChargedAt'] = new Date().toISOString();
     PortalOps.db.ref().update(updates).then(function () {
@@ -149,7 +142,8 @@
     var collected = 0, outstanding = 0, duesPaid = 0, duesTotal = 0, lateCount = 0;
     rows.forEach(function (r) {
       collected += r.led.totalPaid; outstanding += r.led.balance;
-      var dues = duesCharge(r.led, 'brother');
+      // Same base as the "Already charged" note: only brothers whose status pays dues
+      var dues = C.isChargedStatus(r.status, S) ? C.duesCharge(r.led, 'brother') : null;
       if (dues) { duesTotal++; if (dues.settled) duesPaid++; }
       if (r.led.charges.some(function (c) { return c.status === 'late'; })) lateCount++;
     });
@@ -262,7 +256,7 @@
     if (typeof XLSX === 'undefined') return alert('Excel library not loaded.');
     var rows = summaries();
     var wb = XLSX.utils.book_new();
-    var overview = [['Charged - Paid - Waived - Carried + Late fees + Overpaid = Balance'], ['Brother', 'Roll', 'Status', 'Charged', 'Paid', 'Waived', 'Carried', 'Overpaid', 'Late fees', 'Balance', 'Standing']];
+    var overview = [['Charged - Paid - Waived - Carried + Late fees + Overpaid = Balance. This holds unless a waiver or carry is larger than what its charge needed (the page cannot create one, but imported or hand-made entries can).'], ['Brother', 'Roll', 'Status', 'Charged', 'Paid', 'Waived', 'Carried', 'Overpaid', 'Late fees', 'Balance', 'Standing']];
     rows.forEach(function (r) { overview.push([r.name, r.roll, r.status, r.led.totalCharged, r.led.totalPaid, r.led.totalWaived, r.led.totalCarried, r.led.overpaid, r.led.lateFees, r.led.balance, r.dem.standing]); });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(overview), 'Balances');
     var detail = [['Brother', 'Item', 'Amount', 'Due', 'Status', 'Paid', 'Waived', 'Carried', 'Late fee', 'Remaining', 'Owed']];

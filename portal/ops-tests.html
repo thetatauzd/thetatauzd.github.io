@@ -445,8 +445,21 @@
     var cwMsg = ''; try { C.closingWrites(cwInput({ id: 'S26' })); } catch (e) { cwMsg = e.message; }
     eq('closingWrites: the refusal names the closing term', cwMsg, 'The new term must come after F26.');
     var credAll = { ledger: { sam: { c: { type: 'charge', item: 'Dues', amount: 50, date: '2026-09-01' }, p: { type: 'payment', chargeId: 'c', amount: 100, date: '2026-09-02' } }, taylor: { c: { type: 'charge', item: 'Dues', amount: 50, date: '2026-09-01' }, p: { type: 'payment', chargeId: 'c', amount: 50, date: '2026-09-02' } } } };
+    // Credits count money only: a waiver bigger than the charge and a carried entry with no payment are not credits.
+    credAll.ledger.jordan = { c: { type: 'charge', item: 'Dues', amount: 50, date: '2026-09-01' }, w: { type: 'waiver', chargeId: 'c', amount: 80, date: '2026-09-02' } };
+    credAll.ledger.alex = { c: { type: 'charge', item: 'Dues', amount: 50, date: '2026-09-01' }, k: { type: 'carried', chargeId: 'c', amount: 50, date: '2026-09-02', carriedTo: 'S27' } };
     var oiC = C.openItems(credAll, S, { asOf: '2026-12-14' }), oiN = C.openItems({ ledger: { taylor: credAll.ledger.taylor } }, S, { asOf: '2026-12-14' });
     eq('openItems: counts brothers with a credit and the total', [[oiC.creditPeople, oiC.creditAmount], [oiN.creditPeople, oiN.creditAmount]], [[1, 50], [0, 0]]);
+    // ── duesCharge: who counts as charged dues (the Treasurer page asks this) ──
+    function dcSum(entries) { return C.ledgerSummary(entries, S, { asOf: '2026-12-14' }); }
+    var dcShDues = dcSum({ sh_1: { type: 'charge', item: 'Dues', amount: 100, date: '2026-09-01' } });
+    var dcPnm = dcSum({ pnmdues_F26: { type: 'charge', item: 'PNM dues', amount: 50, date: '2026-09-01' } });
+    var dcLate = dcSum({ late_1: { type: 'charge', item: 'Late fee', amount: 15, date: '2026-09-01' } });
+    var dcRev = dcSum({ dues_F26: { type: 'charge', item: 'Dues', amount: 100, date: '2026-09-01' }, r: { type: 'reversal', reverses: 'dues_F26', date: '2026-09-02' } });
+    eq('duesCharge: brother dues from the sheet copy (sh key, item Dues)', [!!C.duesCharge(dcShDues, 'brother'), C.duesCharge(dcShDues, 'brother') && C.duesCharge(dcShDues, 'brother').amount, C.duesCharge(dcShDues, 'pnm')], [true, 100, null]);
+    eq('duesCharge: PNM dues only for kind pnm', [!!C.duesCharge(dcPnm, 'pnm'), C.duesCharge(dcPnm, 'brother')], [true, null]);
+    eq('duesCharge: a late-fee item is not dues', [C.duesCharge(dcLate, 'brother'), C.duesCharge(dcLate, 'pnm'), C.duesCharge(dcSum({}), 'brother')], [null, null, null]);
+    eq('duesCharge: a reversed dues charge is not counted', C.duesCharge(dcRev, 'brother'), null);
     // ── Family tree (js/family-tree-core.js): a small chapter with one family of four and one loner ──
     var T = window.FamilyTreeCore;
     var tree = {
