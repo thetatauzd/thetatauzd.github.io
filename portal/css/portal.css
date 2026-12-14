@@ -1052,6 +1052,13 @@ body {
     -webkit-overflow-scrolling: touch;
     white-space: nowrap;
   }
+  /* Standards Board: long names wrap so Total and Standing stay on screen */
+  #db-table th:first-child, #db-table td:first-child {
+    white-space: normal;
+    min-width: 110px;
+    max-width: 110px;
+    overflow-wrap: break-word;
+  }
 
   /* Phone fixes: 16px fields stop iOS zoom, 44px taps */
   input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not(.access-code-input),
