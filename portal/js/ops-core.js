@@ -320,7 +320,7 @@
     var led = ledgerSummary(facts.ledger, s, { asOf: asOf });
     led.charges.forEach(function (c) {
       if (c.amount - c.paid - c.waived <= 0.005 || c.waived || !c.demeritsIfLate) return;   // carried still counts: its points stay in the old term
-      if (c.onPlan) return;
+      if (c.onPlan || c.planHeld) return;
       if (c.dueDate && daysBetween(c.dueDate, asOf) > (s.policy.dues.graceDays || 0)) {
         paymentDemerits += c.demeritsIfLate;
         paymentItems.push({ item: c.item, demerits: c.demeritsIfLate });
@@ -402,7 +402,7 @@
 
     var led = ledgerSummary(facts.ledger, s, { asOf: asOf });
     led.charges.forEach(function (c) {
-      if (c.amount - c.paid - c.waived <= 0.005 || c.waived || !c.demeritsIfLate || c.onPlan) return;
+      if (c.amount - c.paid - c.waived <= 0.005 || c.waived || !c.demeritsIfLate || c.onPlan || c.planHeld) return;
       if (c.dueDate && daysBetween(c.dueDate, asOf) > (s.policy.dues.graceDays || 0)) {
         lines.push({ date: c.dueDate, order: 3, kind: 'payment', label: 'Unpaid past due: ' + c.item, detail: 'Removed once it is paid', points: c.demeritsIfLate });
       }
@@ -597,7 +597,7 @@
         c.history.push(e);
       });
 
-    var totalCharged = 0, totalPaid = 0, totalWaived = 0, totalCarried = 0, totalLate = 0, balance = 0;
+    var totalCharged = 0, totalPaid = 0, totalWaived = 0, totalCarried = 0, totalLate = 0, totalOverpaid = 0, balance = 0;
     var out = [];
     Object.keys(charges).forEach(function (k) {
       var c = charges[k];
@@ -609,15 +609,19 @@
       c.settled = c.paid + c.waived + c.carried >= c.amount + c.lateFee - 0.005;                   // principal AND fee covered
       c.feeOnly = !c.settled && c.remaining <= 0.005;                                  // principal paid, only the fee left
       c.onPlan = !!c.planAt && !c.settled && !c.feeOnly && (!c.planDueDate || toDate(c.planDueDate) >= asOf);
+      // The plan's protection ignores a carry: carrying a charge must not add the demerits the plan was holding off.
+      c.planHeld = !!c.planAt && c.amount - c.paid - c.waived > 0.005 && (!c.planDueDate || toDate(c.planDueDate) >= asOf);
+      // Money that came in beyond what the charge needed (for example a payment written after it was carried).
+      c.overpaid = Math.max(0, Math.round((c.paid + c.waived + c.carried - c.amount - c.lateFee) * 100) / 100);
       c.owed = c.settled ? 0 : Math.round((c.amount + c.lateFee - c.paid - c.waived - c.carried) * 100) / 100;
       c.isLate = c.remaining > 0.005 && !c.onPlan && !!c.dueDate && daysBetween(c.dueDate, asOf) > (withDefaults(settings).policy.dues.graceDays || 0);
       c.status = c.settled ? (c.carried > 0.005 ? 'carried' : c.waived >= c.amount - 0.005 ? 'waived' : 'paid') : (c.feeOnly ? 'fee' : (c.onPlan ? 'plan' : (c.isLate ? 'late' : 'unpaid')));
-      totalCharged += c.amount; totalPaid += c.paid; totalWaived += c.waived; totalCarried += c.carried; totalLate += c.lateFee;
+      totalCharged += c.amount; totalPaid += c.paid; totalWaived += c.waived; totalCarried += c.carried; totalLate += c.lateFee; totalOverpaid += c.overpaid;
       balance += c.owed;
       out.push(c);
     });
     out.sort(function (a, b) { return (toDate(a.dueDate || a.date) || 0) - (toDate(b.dueDate || b.date) || 0); });
-    return { charges: out, totalCharged: totalCharged, totalPaid: totalPaid, totalWaived: totalWaived, totalCarried: totalCarried, lateFees: totalLate, balance: Math.round(balance * 100) / 100 };
+    return { charges: out, totalCharged: totalCharged, totalPaid: totalPaid, totalWaived: totalWaived, totalCarried: totalCarried, lateFees: totalLate, overpaid: Math.round(totalOverpaid * 100) / 100, balance: Math.round(balance * 100) / 100 };
   }
 
   // ── Terms ──

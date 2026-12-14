@@ -291,9 +291,11 @@
     eq('carry: no date defaults to the asOf day', [noDateK.carried.carry_c.date, noDateK.charge.date], ['2026-12-14', '2026-12-14']);
     eq('carry: each carried entry holds the fixed owed amount', K.carried.carry_c.amount, K.amount);
     var lateEntries = carryFixture(); Object.keys(K.carried).forEach(function (k) { lateEntries[k] = K.carried[k]; });
-    lateEntries.p2 = { type: 'payment', chargeId: 'c', amount: 50, date: '2026-12-14' };
-    var lateSum = C.ledgerSummary(lateEntries, S, { asOf: '2026-12-31' });
-    eq('carry: a payment dated on the carry day later does not change what was carried', [lateSum.totalCarried === K.amount, lateSum.balance], [true, 0]);
+    var lateFirst = { '-Oearly': { type: 'payment', chargeId: 'c', amount: 50, date: '2026-12-14' } };
+    Object.keys(lateEntries).forEach(function (k) { lateFirst[k] = lateEntries[k]; });
+    var lateSum = C.ledgerSummary(lateFirst, S, { asOf: '2026-12-31' });
+    eq('carry: a payment dated on the carry day later does not change what was carried', [lateSum.totalCarried === K.amount, lateSum.balance, lateSum.overpaid], [true, 0, 50]);
+    eq('carry: no payment after the carry means nothing overpaid', C.ledgerSummary(lateEntries, S, { asOf: '2026-12-31' }).overpaid, 0);
     // Carried keeps the old term's payment demerits (Jordan Ellis, F26 dues with 3 demerits if late).
     var cdFacts = { events: {}, ledger: { c1: { type: 'charge', item: 'Dues', amount: 250, dueDate: '2026-10-15', date: '2026-09-01', demeritsIfLate: 3 }, p1: { type: 'payment', chargeId: 'c1', amount: 100, date: '2026-10-20' } } };
     var cdBefore = C.computeDemerits('u', cdFacts, S, { asOf: '2026-12-14' });
@@ -304,6 +306,14 @@
     eq('carried keeps the old term payment demerits', [cdBefore.paymentDemerits, cdAfter.paymentDemerits, cdAfter.total === cdBefore.total], [3, 3, true]);
     var cdTl = C.demeritTimeline('u', cdFactsAfter, S, { asOf: '2026-12-14' });
     eq('carried keeps the old term payment demerits in the timeline', cdTl.lines.filter(function (l) { return l.kind === 'payment'; }).length, 1);
+    // Carried keeps a plan's protection (Casey Patel: fine 250 due 2026-10-15, 3 demerits if late, plan to 2027-01-31).
+    var cpLedger = { f: { type: 'charge', item: 'Fine', amount: 250, dueDate: '2026-10-15', date: '2026-09-01', demeritsIfLate: 3 }, pl: { type: 'plan', chargeId: 'f', date: '2026-11-01', planDueDate: '2027-01-31' } };
+    var cpBefore = C.computeDemerits('u', { events: {}, ledger: cpLedger }, S, { asOf: '2026-12-14' });
+    var cpK = C.carryEntries(cpLedger, S, { asOf: '2026-12-14', date: '2026-12-14', fromTerm: 'F26', fromLabel: 'Fall 2026', toTerm: 'S27' });
+    var cpAll = {}; Object.keys(cpLedger).forEach(function (k) { cpAll[k] = cpLedger[k]; }); Object.keys(cpK.carried).forEach(function (k) { cpAll[k] = cpK.carried[k]; });
+    var cpAfter = C.computeDemerits('u', { events: {}, ledger: cpAll }, S, { asOf: '2026-12-14' });
+    eq('carried keeps a plan protection', [cpBefore.paymentDemerits, cpAfter.paymentDemerits, cpAfter.total === cpBefore.total], [0, 0, true]);
+    eq('carried keeps a plan protection in the timeline', C.demeritTimeline('u', { events: {}, ledger: cpAll }, S, { asOf: '2026-12-14' }).lines.filter(function (l) { return l.kind === 'payment'; }).length, 0);
     // Late fee steps are not a day late after the March clock change.
     var dstS = C.withDefaults({ policy: { dues: { graceDays: 1 } } });
     var dstSum = C.ledgerSummary({ c: { type: 'charge', item: 'Dues', amount: 100, dueDate: '2027-03-13', date: '2027-03-01', accruesLate: true } }, dstS, { asOf: '2027-03-15' });
