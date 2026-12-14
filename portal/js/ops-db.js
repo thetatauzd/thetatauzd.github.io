@@ -428,7 +428,7 @@
 
   /**
    * What a brother can read about themselves for a term. out.settings are the settings to compute that
-   * term with (termSettings, the same as loadTermFacts). out.termRecord is terms/{term}.
+   * term with (termSettings, the same as loadTermFacts). out.termRecord is terms/{term} ({} when missing or unreadable).
    */
   function loadMyFacts(term, uid) {
     return Promise.all([
@@ -441,7 +441,7 @@
       val(db.ref('ledger/' + term + '/' + uid)),
       val(db.ref('service/' + term + '/' + uid)),
       db.ref('standing/' + term + '/' + uid).once('value').then(function (s) { return s.val(); }),
-      val(db.ref('terms/' + term))
+      val(db.ref('terms/' + term)).catch(function () { return {}; })   // a tightened rule must not fail the whole load
     ]).then(function (r) {
       // Re-shape my per-event marks into the attendance[event][uid] shape OpsCore expects.
       var attendance = {};
@@ -457,12 +457,12 @@
   /**
    * Everything an officer page needs for a term. A node the viewer's position may not read comes back {}
    * and is listed in out.denied, so a page can tell "empty" from "not allowed". out.settings are the
-   * settings to compute that term with (termSettings). out.termRecord is terms/{term} ({} when missing).
+   * settings to compute that term with (termSettings). out.termRecord is terms/{term} ({} when missing or unreadable).
    */
   function loadTermFacts(term, wanted) {
     var w = wanted || ['events', 'attendance', 'excuses', 'excuseFlags', 'adjustments', 'rollover', 'ledger', 'service', 'standing'];
     var denied = [];
-    return Promise.all([loadSettings(), loadDirectory(), val(db.ref('terms/' + term))].concat(w.map(function (n) {
+    return Promise.all([loadSettings(), loadDirectory(), val(db.ref('terms/' + term)).catch(function () { return {}; })].concat(w.map(function (n) {
       return db.ref(n + '/' + term).once('value').then(function (s) { return s.val() || {}; })
         .catch(function () { denied.push(n); return {}; });
     }))).then(function (r) {

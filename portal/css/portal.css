@@ -1348,6 +1348,19 @@ main.ops-section { max-width: 1500px; }
   .ops-section .live-grid .portal-card { margin-bottom: 1.5rem; }
 }
 
+/* ── My Tracker (tracker.html): the closed-term banner and the Past terms card ── */
+.ops-section #term-banner { background: #fff8e1; color: #5d4500; border-radius: 8px; padding: 0.6rem 0.8rem; margin: 0 0 1rem; }
+.ops-section #term-banner a { color: var(--color-maroon); font-weight: 600; margin-left: 0.25rem; }
+.ops-section #card-past > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 0.5rem; }
+.ops-section #card-past > summary::-webkit-details-marker { display: none; }
+.ops-section #card-past > summary::before { content: '▸'; font-size: 0.9rem; color: #999; transition: transform 0.15s; }
+.ops-section #card-past[open] > summary::before { transform: rotate(90deg); }
+.ops-section #card-past > summary h2 { margin: 0; }
+.ops-section #card-past[open] > summary { margin-bottom: 0.75rem; }
+.ops-section .past-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; padding: 0.6rem 0.25rem; border-bottom: 1px solid #f0f0f0; color: inherit; text-decoration: none; font-size: 0.92rem; }
+.ops-section .past-row:hover { background: #fafafa; }
+.ops-section .past-row .past-term { flex: 1 1 8rem; font-weight: 600; color: var(--color-maroon); }
+
 /* ── Request forms (excuse, service hours), photo uploads, timelines ── */
 .ops-section .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .ops-section .form-step { font-size: 1rem; margin: 1.25rem 0 0.45rem; display: flex; align-items: center; gap: 0.5rem; color: var(--color-maroon); }
