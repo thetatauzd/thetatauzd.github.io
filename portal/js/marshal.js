@@ -12,6 +12,14 @@
   var classId = null, meetingId = null, marks = {};
 
   function $(id) { return document.getElementById(id); }
+
+  /** The first load failed (network, rules, a bug): say so at the top of the page; the details go to the console. */
+  function loadFailed(err) {
+    console.error('Page load failed', err);
+    var el = $('page-status');
+    el.textContent = 'Could not load this page. Reload, or check that you are signed in.';
+    el.classList.remove('hidden');
+  }
   function setStatus(id, msg, kind) { var el = $(id); el.textContent = msg || ''; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
   function name(uid) { var d = directory[uid]; return d ? d.name : uid; }
   function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(t) + '</span>'; }
@@ -141,7 +149,7 @@
       $('btn-pc-create').addEventListener('click', createClass);
       $('btn-ma-save').addEventListener('click', saveMeeting);
       return reload();
-    });
+    }).catch(loadFailed);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof window !== 'undefined' ? window : this);

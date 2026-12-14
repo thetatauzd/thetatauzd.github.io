@@ -17,6 +17,14 @@
   function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(t) + '</span>'; }
   function today() { return C.ymd(new Date()); }
 
+  /** The first load failed (network, rules, a bug): say so at the top of the page; the details go to the console. */
+  function loadFailed(err) {
+    console.error('Page load failed', err);
+    var el = $('page-status');
+    el.textContent = 'Could not load this page. Reload, or check that you are signed in.';
+    el.classList.remove('hidden');
+  }
+
   function reload() {
     return PortalOps.loadTermFacts(term, ['ledger', 'adjustments', 'standing', 'events', 'attendance', 'excuseFlags', 'rollover', 'service'])
       .then(function (r) { all = r; S = all.settings; termRec = all.termRecord || {}; renderAll(); });
@@ -286,7 +294,7 @@
       $('bal-filter').addEventListener('change', renderBalances);
       $('btn-export-xlsx').addEventListener('click', exportXlsx);
       return reload();
-    });
+    }).catch(loadFailed);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof window !== 'undefined' ? window : this);

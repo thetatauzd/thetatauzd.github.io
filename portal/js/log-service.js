@@ -58,8 +58,8 @@
     if (!date) return setStatus('Pick the date.', 'error');
     var problem = C.serviceDateProblem(date, C.ymd(new Date()), facts.termRecord);
     if (problem === 'missing') return setStatus('Pick a real date.', 'error');
-    if (problem === 'future') return setStatus('That date is in the future.', 'error');
-    if (problem === 'before-term') return setStatus('That date is before ' + ((facts.termRecord || {}).label || term) + ' started.', 'error');
+    if (problem === 'future') return setStatus('That date is in the future. Log hours after you have done them.', 'error');
+    if (problem === 'before-term') return setStatus('That date is before ' + ((facts.termRecord || {}).label || term) + ' started. Hours from an earlier term cannot be logged here: talk to the Community Service Chair.', 'error');
     if (photoPicker.busy()) return setStatus('Hang on, your photo is still being prepared.', 'error');
     if (!photos.length && !vouch) return setStatus('Add a photo, or name who can vouch for you.', 'error');
     var btn = $('btn-send'); btn.disabled = true; setStatus('Submitting…');

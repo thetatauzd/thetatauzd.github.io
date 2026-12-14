@@ -152,7 +152,7 @@
 
   /**
    * Apps Script does not answer CORS preflight requests, so this is a plain-text POST with a JSON
-   * body (a "simple" request), the same as portal/js/tracker.js. Resolves with the reply when it
+   * body (a "simple" request), the same way portal/js/roster.js calls RosterGateway.gs. Resolves with the reply when it
    * says ok: true, and rejects with a readable message otherwise.
    */
   function callGateway(payload) {

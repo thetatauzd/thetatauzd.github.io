@@ -55,11 +55,13 @@
   </header>
 
   <main class="portal-container ops-section">
+    <p class="status-line error hidden" id="page-status" role="alert"></p>
     <div class="live-grid">
     <div class="live-main">
       <div class="portal-card">
         <h2>To review <span class="count-pill" id="rv-count"></span></h2>
         <p class="step-hint">Brothers and PNMs send these from "Log service hours". Change the hours if they should get fewer, tick "service event" when it counts toward the required events, and leave a note when you deny so they know why.</p>
+        <p class="status-line" id="rv-status"></p>
         <div id="rv-list"></div>
       </div>
       <div class="portal-card">

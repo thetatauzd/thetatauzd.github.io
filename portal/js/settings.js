@@ -11,6 +11,14 @@
   var me = null, S = null, term = null;
 
   function $(id) { return document.getElementById(id); }
+
+  /** The first load failed (network, rules, a bug): say so at the top of the page; the details go to the console. */
+  function loadFailed(err) {
+    console.error('Page load failed', err);
+    var el = $('page-status');
+    el.textContent = 'Could not load this page. Reload, or check that you are signed in.';
+    el.classList.remove('hidden');
+  }
   function setStatus(id, msg, kind) { var el = $(id); el.textContent = msg || ''; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
 
   // ── Policy groups: a schema drives the form ──
@@ -189,7 +197,7 @@
       $('btn-pos-save').addEventListener('click', savePositions); $('btn-pos-add').addEventListener('click', addPosition);
       $('btn-st-save').addEventListener('click', saveStatuses);
       return reload();
-    });
+    }).catch(loadFailed);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof window !== 'undefined' ? window : this);

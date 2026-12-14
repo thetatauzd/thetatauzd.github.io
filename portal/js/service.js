@@ -18,6 +18,14 @@
   function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(t) + '</span>'; }
   function isPnm(uid) { return (all.directory[uid] || {}).status === 'pnm'; }
 
+  /** The first load failed (network, rules, a bug): say so at the top of the page; the details go to the console. */
+  function loadFailed(err) {
+    console.error('Page load failed', err);
+    var el = $('page-status');
+    el.textContent = 'Could not load this page. Reload, or check that you are signed in.';
+    el.classList.remove('hidden');
+  }
+
   // A pending entry from the previous term (filed late) stays approvable; a failed read means no stragglers.
   function readOrEmpty(path) {
     return PortalOps.db.ref(path).once('value').then(function (s) { return s.val() || {}; }).catch(function () { return {}; });
@@ -72,6 +80,7 @@
         entry = (entry || {})[id] || {};
         function say(m) { msg.textContent = m; msg.className = 'status-line rv-msg error'; }
         msg.textContent = ''; msg.className = 'status-line rv-msg';
+        setStatus('rv-status', '');
         var note = card.querySelector('.rv-note').value.trim();
         var upd = { status: v, reviewedBy: me.uid, reviewedByName: me.name || '', reviewedAt: new Date().toISOString(), reviewNote: note };
         if (v === 'approved') {
@@ -84,7 +93,10 @@
           upd.countsAsEvent = card.querySelector('.rv-counts').checked;
         }
         PortalOps.db.ref('service/' + t + '/' + uid + '/' + id).update(upd).then(function () {
-          PortalOps.logChange(t, 'service', uid, v + (v === 'approved' ? ' ' + upd.hours + 'h' : '') + ' for ' + name(uid), me); return reload();
+          PortalOps.logChange(t, 'service', uid, v + (v === 'approved' ? ' ' + upd.hours + 'h' : '') + ' for ' + name(uid), me);
+          // A straggler changes the closed term's hours, but the current term's roll-overs were fixed at the start.
+          if (v === 'approved' && t !== term) setStatus('rv-status', 'Approved for ' + termLabel(t) + ' (' + name(uid) + '). ' + termLabel(term) + ' roll-overs were set at the start: ask Standards to correct this brother\'s roll-over with an adjustment if needed.', 'success');
+          return reload();
         }).catch(function (err) { alert(err.message || 'Failed.'); });
       });
     });
@@ -190,7 +202,7 @@
       $('pg-search').addEventListener('input', renderProgress);
       $('pg-filter').addEventListener('change', renderProgress);
       return reload();
-    });
+    }).catch(loadFailed);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof window !== 'undefined' ? window : this);

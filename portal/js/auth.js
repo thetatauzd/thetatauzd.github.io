@@ -203,7 +203,7 @@
   /**
    * An officer is an admin, anyone holding a position (users/{uid}/positions
    * exists), or anyone with a capability set to true in users/{uid}/perms.
-   * Officers see the Chapter Ops preview pages; brothers do not.
+   * Officers see the Chapter Ops menu, the Officer tools card on Home and the Officer guide link; brothers do not.
    */
   function isOfficer(profile) {
     if (!profile) return false;
