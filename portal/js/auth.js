@@ -176,16 +176,6 @@
     });
   }
 
-  function requireRushChair() {
-    return requireAuth({ page: 'timer' }).then(function(profile) {
-      if (profile && profile.role !== 'rush_chair' && profile.role !== 'admin') {
-        window.location.href = '/portal';
-        return null;
-      }
-      return profile;
-    });
-  }
-
   /**
    * True when the profile may do `perm` (finance, attendance, standards,
    * service, pledges, settings). Admin may do everything.
@@ -221,20 +211,6 @@
     var pos = profile.positions || {}, perms = profile.perms || {};
     if (Object.keys(pos).length > 0) return true;
     return Object.keys(perms).some(function(k) { return perms[k] === true; });
-  }
-
-  /**
-   * Require an officer. Anyone else is sent to opts.fallback (default the
-   * portal home), so a brother who opens a preview link lands somewhere useful.
-   */
-  function requireOfficer(opts) {
-    opts = opts || {};
-    var fallback = opts.fallback || '/portal';
-    return requireAuth(opts).then(function(profile) {
-      if (!profile) return null;
-      if (!isOfficer(profile)) { window.location.href = fallback; return null; }
-      return profile;
-    });
   }
 
   /**
@@ -393,9 +369,8 @@
   function navItemsHtml(items) {
     return items.map(function(it) {
       if (it.section) return '<div class="dd-section-label">' + it.section + '</div>';
-      var href = it.href;
-      return '<a href="' + href + '"' +
-        (/^https:/.test(href) ? ' target="_blank" rel="noopener"' : '') + '>' + it.label + '</a>';
+      return '<a href="' + it.href + '"' +
+        (/^https:/.test(it.href) ? ' target="_blank" rel="noopener"' : '') + '>' + it.label + '</a>';
     }).join('');
   }
 
@@ -464,16 +439,13 @@
     setPersistence: setPersistence,
     getUserProfile: getUserProfile,
     getCurrentUserProfile: getCurrentUserProfile,
-    redirectByRole: redirectByRole,
     requireAuth: requireAuth,
     requireAdmin: requireAdmin,
     requireRegent: requireRegent,
     requireStandards: requireStandards,
-    requireRushChair: requireRushChair,
     requirePerm: requirePerm,
     hasPerm: hasPerm,
     isOfficer: isOfficer,
-    requireOfficer: requireOfficer,
     visibleNav: visibleNav,
     signInWithGoogle: signInWithGoogle,
     signOut: signOut,

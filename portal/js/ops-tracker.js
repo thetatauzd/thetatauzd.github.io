@@ -253,6 +253,7 @@
    */
   function renderHomeStats(profile) {
     var status = $('stat-status');
+    status.textContent = 'Loading your tracker...';
     return PortalOps.loadSettings().then(function () {
       return PortalOps.loadMyFacts(PortalOps.currentTerm(), profile.uid);
     }).then(function (f) {

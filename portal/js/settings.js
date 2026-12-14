@@ -109,11 +109,12 @@
   function renderPositions() {
     var list = C.sortByOrder(C.values(S.positions));
     var perms = C.PERMS.filter(function (p) { return p !== 'admin'; });
+    var isAdmin = !!me && me.role === 'admin';   // a non-admin sees the settings box but cannot change it; savePositions still reads it, so the stored value stays
     $('pos-tbody').innerHTML = list.map(function (p) {
       return '<tr data-key="' + esc(p.key) + '"><td><code>' + esc(p.key) + '</code></td><td><input class="field pos-label" value="' + esc(p.label) + '" style="max-width:220px; padding:0.3rem 0.4rem;"></td>' +
         '<td><select class="field pos-group" style="max-width:120px; padding:0.3rem 0.4rem;">' + ['officer', 'board', 'chair'].map(function (g) { return '<option' + (p.group === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></td>' +
         '<td><input class="field pos-order" type="number" value="' + esc(p.order || 0) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td>' +
-        '<td>' + perms.map(function (k) { return '<label style="display:inline-flex; gap:0.25rem; align-items:center; margin-right:0.6rem; font-size:0.85rem;"><input type="checkbox" class="pos-perm" data-p="' + k + '"' + ((p.perms || {})[k] ? ' checked' : '') + '> ' + k + '</label>'; }).join('') + '</td></tr>';
+        '<td>' + perms.map(function (k) { return '<label style="display:inline-flex; gap:0.25rem; align-items:center; margin-right:0.6rem; font-size:0.85rem;"><input type="checkbox" class="pos-perm" data-p="' + k + '"' + ((p.perms || {})[k] ? ' checked' : '') + (k === 'settings' && !isAdmin ? ' disabled title="Only an admin can change this"' : '') + '> ' + k + '</label>'; }).join('') + '</td></tr>';
     }).join('');
   }
   function savePositions() {

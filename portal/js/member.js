@@ -28,7 +28,7 @@
     var rec = terms[t] && typeof terms[t] === 'object' ? terms[t] : null;
     // Everything this term needs is computed here and handed to render(), so a quick switch of terms cannot mix two.
     // A closed term's late fees stop on the day it closed (local day), not today.
-    var ctx = { term: t, S: PortalOps.termSettings(siteS, t, rec), asOf: C.closeDay(rec), pnmRec: rec };
+    var ctx = { S: PortalOps.termSettings(siteS, t, rec), asOf: C.closeDay(rec), pnmRec: rec };
     termLabels = {};
     Object.keys(terms).forEach(function (k) { termLabels[k] = (terms[k] && terms[k].label) || k; });
     return Promise.all([

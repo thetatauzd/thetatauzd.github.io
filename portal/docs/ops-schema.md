@@ -333,7 +333,7 @@ The three header menus are built by `NAV` in `js/auth.js`. Every page ships empt
 - `perm: [...]`: holders of any listed capability (admins always).
 - `roles: [...]`: those legacy roles.
 - `officer: true`: officers only (`PortalAuth.isOfficer`: admin, `users/{uid}/positions` exists, or any
-  `users/{uid}/perms/*` is true). `PortalAuth.requireOfficer({ fallback })` gates a page the same way.
+  `users/{uid}/perms/*` is true).
 - `form: 'excuse' | 'service'`: in sheet mode the link goes to that Google Form (`OpsMode.formUrl`), in site mode to
   `href`. In sheet mode the Chapter Ops menu also opens with a "Preview from the Tracker sheet" label.
 
@@ -427,8 +427,8 @@ Why the module looks the way it does. Change these only on purpose.
 - Photos are compressed in the browser and stored in the Realtime Database under `proof/` (free plan, no Storage),
   cleared per semester from Semester Setup.
 - Excuse reasons and photos are readable only by the brother, the Standards Chair and admins; everyone else uses
-  `excuseFlags`. The Regent does not hold the `standards` capability. Exactly two admins: Technology Chair and
-  Standards Chair.
+  `excuseFlags`. The Regent does not hold the `standards` capability. Admins (the Regent and Vice Regent among
+  them) can read reasons and photos.
 - Statuses: active, co-op, abroad, inactive, alumni and PNM all keep portal access; only active brothers are on roll
   call, pay dues and vote (editable in Chapter Settings). No attendance mark on a recorded event = not on roll call.
 - A late fee is money owed, not a demerit trigger: once the principal is paid the fee stops growing and is still owed;

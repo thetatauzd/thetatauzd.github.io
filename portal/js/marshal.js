@@ -124,6 +124,7 @@
       meetingsObj['m' + i] = { title: title, date: C.ymd(date) || null, order: i };
     });
     var id = C.nameKey(label) || 'pc_' + Date.now();
+    if (classes && classes[id]) return setStatus('pc-status', 'A class with that name already exists. Pick another name.', 'error');
     PortalOps.db.ref('pledgeClasses/' + id).set(Object.assign({ label: label, termId: term, startDate: start, targetInitiation: $('pc-init').value || null, meetings: meetingsObj }, PortalOps.audit(me)))
       .then(function () { classId = id; setStatus('pc-status', 'Created.', 'success'); return reload(); }).catch(function (err) { setStatus('pc-status', err.message || 'Failed.', 'error'); });
   }
