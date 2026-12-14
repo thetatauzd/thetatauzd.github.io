@@ -29,6 +29,23 @@
 
   // ── Dues ──
 
+  // The ONE rule for "has a dues charge": the brother's unreversed dues charge of this kind, from his ledgerSummary
+  // (reversed charges are dropped from it). kind: 'brother' (dues, not PNM or late) or 'pnm'. Returns the charge or null.
+  function duesCharge(led, kind) {
+    var list = led.charges;
+    for (var i = 0; i < list.length; i++) {
+      var item = list[i].item || '';
+      if (!/dues/i.test(item)) continue;
+      if (kind === 'pnm' ? /pnm/i.test(item) : !/pnm|late/i.test(item)) return list[i];
+    }
+    return null;
+  }
+
+  // True when this ledger holds an entry that reverses the charge key (the key can never be written again).
+  function keyReversed(entries, key) {
+    return Object.keys(entries).some(function (k) { return entries[k] && entries[k].type === 'reversal' && entries[k].reverses === key; });
+  }
+
   function renderDues() {
     var d = S.policy.dues;
     $('tr-term').textContent = term;
@@ -40,8 +57,7 @@
     people().forEach(function (uid) {
       if (!C.isChargedStatus(all.directory[uid].status, S)) return;
       eligible++;
-      var has = C.ledgerSummary(all.ledger[uid] || {}, S).charges.some(function (c) { return /dues/i.test(c.item || ''); });
-      if (has) charged++;
+      if (duesCharge(C.ledgerSummary(all.ledger[uid] || {}, S), 'brother')) charged++;
     });
     $('tr-dues-note').textContent = 'Already charged this term: ' + charged + ' of ' + eligible + ' brothers who pay dues. Charging again skips them.';
   }
@@ -54,22 +70,27 @@
     var targets = people(function (p) { return isPnm ? p.status === 'pnm' : C.isChargedStatus(p.status, S); });
     var key = (isPnm ? 'pnmdues_' : 'dues_') + term;
     var updates = {}, n = 0, skipped = 0;
-    var duesItem = isPnm ? /pnm/i : /dues/i;
+    var reversedN = 0;
     targets.forEach(function (uid) {
-      if ((all.ledger[uid] || {})[key]) return;
-      // A dues charge entered earlier also counts. Reversed charges drop out of ledgerSummary, so they don't block.
-      var already = C.ledgerSummary(all.ledger[uid] || {}, S).charges.some(function (c) { return duesItem.test(c.item || '') && (isPnm || !/pnm/i.test(c.item || '')); });
-      if (already) { skipped++; return; }
+      var entries = all.ledger[uid] || {};
+      // A dues charge entered earlier also counts (duesCharge). A reversed dues_<term> key cannot be written again
+      // (the ledger is append-only), so that brother is skipped too and the treasurer is told.
+      if (duesCharge(C.ledgerSummary(entries, S), kind)) { skipped++; return; }
+      if (entries[key]) {
+        if (keyReversed(entries, key)) reversedN++; else skipped++;
+        return;
+      }
       updates['ledger/' + term + '/' + uid + '/' + key] = Object.assign({ type: 'charge', item: isPnm ? 'PNM dues' : 'Dues', amount: isPnm ? d.pnmAmount : d.amount, dueDate: due, date: today(), accruesLate: true, demeritsIfLate: d.demeritsIfLate || 0 }, PortalOps.audit(me));
       n++;
     });
-    if (!n) return setStatus('tr-status', 'Everyone eligible is already charged' + (skipped ? ' (' + skipped + ' have a dues charge from an earlier entry)' : '') + '.', 'success');
+    var revNote = reversedN ? ' ' + reversedN + ' brother' + (reversedN === 1 ? ' had' : 's had') + ' their dues reversed; charge ' + (reversedN === 1 ? 'him' : 'them') + ' with a fee if they owe.' : '';
+    if (!n) return setStatus('tr-status', 'Everyone eligible is already charged' + (skipped ? ' (' + skipped + ' have a dues charge already)' : '') + '.' + revNote, reversedN ? 'error' : 'success');
     if (!confirm('Charge ' + money(isPnm ? d.pnmAmount : d.amount) + ' to ' + n + ' ' + (isPnm ? 'PNM' : 'active brother') + (n === 1 ? '' : 's') + ', due ' + fmtDate(due) + '?' +
-      (skipped ? '\n' + skipped + ' already have a dues charge this term (entered earlier) and are skipped.' : ''))) return;
+      (skipped ? '\n' + skipped + ' already have a dues charge this term and are skipped.' : '') + (reversedN ? '\n' + reversedN + ' had their dues reversed and are skipped.' : ''))) return;
     updates['terms/' + term + '/duesDueDate'] = due;
     if (!isPnm) updates['terms/' + term + '/duesChargedAt'] = new Date().toISOString();
     PortalOps.db.ref().update(updates).then(function () {
-      setStatus('tr-status', 'Charged ' + n + '.', 'success');
+      setStatus('tr-status', 'Charged ' + n + '.' + revNote, 'success');
       PortalOps.logChange(term, 'charge', key, 'Charged ' + (isPnm ? 'PNM ' : '') + 'dues to ' + n + ' people, due ' + due, me);
       return reload();
     }).catch(function (err) { setStatus('tr-status', err.message || 'Failed.', 'error'); });
@@ -128,7 +149,7 @@
     var collected = 0, outstanding = 0, duesPaid = 0, duesTotal = 0, lateCount = 0;
     rows.forEach(function (r) {
       collected += r.led.totalPaid; outstanding += r.led.balance;
-      var dues = r.led.charges.find(function (c) { return c.key === 'dues_' + term || (/^imp_/.test(c.key) && /dues/i.test(c.item || '') && !/pnm|late/i.test(c.item || '')); });
+      var dues = duesCharge(r.led, 'brother');
       if (dues) { duesTotal++; if (dues.settled) duesPaid++; }
       if (r.led.charges.some(function (c) { return c.status === 'late'; })) lateCount++;
     });
@@ -149,9 +170,10 @@
     wireBalances();
   }
 
-  // A charge with nothing paid, not a buy-out, not carried, can be reversed.
-  function canReverse(c) {
-    if (c.paid > 0.005 || /^buyout_/.test(c.key) || c.status === 'carried') return '';
+  // The "reverse charge" button (HTML) for a charge with nothing paid. Not for a buy-out, a carried charge, or a
+  // balance carried in from the previous term (waive that one, so the old term's "carried to" record stays true).
+  function reverseChargeBtn(c) {
+    if (c.paid > 0.005 || c.carried > 0.005 || /^buyout_/.test(c.key) || /^balance_/.test(c.key) || c.status === 'carried') return '';
     return ' <button type="button" class="btn-text rev-charge-btn" data-key="' + esc(c.key) + '">reverse charge</button>';
   }
 
@@ -172,7 +194,7 @@
         '<button type="button" class="btn ghost btn-small act" data-a="plan" data-uid="' + esc(r.uid) + '" data-key="' + esc(c.key) + '" style="margin:0;">Payment plan</button>' +
         '<button type="button" class="btn ghost btn-small act" data-a="waiver" data-uid="' + esc(r.uid) + '" data-key="' + esc(c.key) + '" style="margin:0;">Waive</button></div>';
       return '<div class="rd"><div class="rd-line">' + esc(c.item) + ' · ' + money(c.amount) + (c.dueDate ? ' · due ' + esc(fmtDate(c.dueDate)) : '') + ' · ' + pill(c.status === 'fee' ? 'late fee owed' : (c.status === 'carried' ? 'carried to ' + (c.carriedTo || 'the next term') : c.status), c.status === 'paid' || c.status === 'waived' || c.status === 'carried' ? 'good' : (c.status === 'late' ? 'bad' : 'warn')) +
-        (c.lateFee ? ' <span style="color:#c62828; font-size:0.85rem;">+' + money(c.lateFee) + ' late fee</span>' : '') + (c.onPlan && c.planDueDate ? ' <span class="step-hint" style="display:inline;">plan due ' + esc(fmtDate(c.planDueDate)) + '</span>' : '') + canReverse(c) + '</div>' + hist + acts + '</div>';
+        (c.lateFee ? ' <span style="color:#c62828; font-size:0.85rem;">+' + money(c.lateFee) + ' late fee</span>' : '') + (c.onPlan && c.planDueDate ? ' <span class="step-hint" style="display:inline;">plan due ' + esc(fmtDate(c.planDueDate)) + '</span>' : '') + reverseChargeBtn(c) + '</div>' + hist + acts + '</div>';
     }).join('');
     var overNote = over ? '<div class="rd"><div class="rd-line" style="color:#b26a00;">Overpaid ' + money(r.led.overpaid) + ': refund it, or record it on this term\'s balance charge.</div></div>' : '';
     var buyout = r.dem.standing === 'bad' && r.dem.buyout ? '<div class="rd"><div class="rd-line">Bad standing · buy-out ' + money(r.dem.buyout) + ' resets ' + r.dem.total + ' demerits to 0</div><button type="button" class="btn ghost btn-small act" data-a="buyout" data-uid="' + esc(r.uid) + '" data-amount="' + r.dem.buyout + '" data-total="' + r.dem.total + '" style="margin:0;">Record buy-out paid</button></div>' : '';
@@ -215,7 +237,8 @@
     $('bal-list').querySelectorAll('.rev-charge-btn').forEach(function (b) {
       b.addEventListener('click', function () {
         var uid = this.closest('details.cand').getAttribute('data-uid'), key = this.getAttribute('data-key');
-        var why = prompt('Reverse this charge for ' + name(uid) + '? Reason:'); if (!why || !why.trim()) return;
+        var why = prompt('Reverse this charge for ' + name(uid) + '? Reason:'); if (why === null) return;
+        if (!why.trim()) return alert('A reason is required.');
         write(uid, { type: 'reversal', reverses: key, date: today(), note: why.trim() }, 'Reversed charge ' + key + ' for ' + name(uid) + ': ' + why.trim());
       });
     });
@@ -239,11 +262,11 @@
     if (typeof XLSX === 'undefined') return alert('Excel library not loaded.');
     var rows = summaries();
     var wb = XLSX.utils.book_new();
-    var overview = [['Brother', 'Roll', 'Status', 'Charged', 'Paid', 'Waived', 'Carried', 'Overpaid', 'Late fees', 'Balance', 'Standing']];
+    var overview = [['Charged - Paid - Waived - Carried + Late fees + Overpaid = Balance'], ['Brother', 'Roll', 'Status', 'Charged', 'Paid', 'Waived', 'Carried', 'Overpaid', 'Late fees', 'Balance', 'Standing']];
     rows.forEach(function (r) { overview.push([r.name, r.roll, r.status, r.led.totalCharged, r.led.totalPaid, r.led.totalWaived, r.led.totalCarried, r.led.overpaid, r.led.lateFees, r.led.balance, r.dem.standing]); });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(overview), 'Balances');
-    var detail = [['Brother', 'Item', 'Amount', 'Due', 'Status', 'Paid', 'Waived', 'Late fee', 'Remaining']];
-    rows.forEach(function (r) { r.led.charges.forEach(function (c) { detail.push([r.name, c.item, c.amount, c.dueDate || '', c.status, c.paid, c.waived, c.lateFee, c.remaining]); }); });
+    var detail = [['Brother', 'Item', 'Amount', 'Due', 'Status', 'Paid', 'Waived', 'Carried', 'Late fee', 'Remaining', 'Owed']];
+    rows.forEach(function (r) { r.led.charges.forEach(function (c) { detail.push([r.name, c.item, c.amount, c.dueDate || '', c.status, c.paid, c.waived, c.carried, c.lateFee, c.remaining, c.owed]); }); });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(detail), 'Charges');
     XLSX.writeFile(wb, 'treasurer_' + term + '.xlsx');
   }
