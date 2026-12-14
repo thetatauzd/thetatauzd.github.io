@@ -111,16 +111,20 @@ Phases 1 to 4. Phases 5 to 7 (restyle, docs, rules publish, off-site steps) get 
     `termPolicy` (`{ eventTypes, policy }`) laid over a deep copy when given; else `settings.sheetPolicy` laid over
     a deep copy when `sheetPolicy.term === term`; else `settings` itself (same object). The copy gets
     `termRules: 'term'` or `'sheet'`. Overlay is a deep merge, source wins, nulls skipped.
-  - `ledgerSummary` understands `{ type: 'carried', chargeId, amount, date, carriedTo }`: amount 0 means "the rest,
-    late fee included, as of `date`". It settles the charge like a waiver, sets `c.carried`, `c.carriedTo`,
+  - `ledgerSummary` understands `{ type: 'carried', chargeId, amount, date, carriedTo }`: `amount` is the fixed sum
+    carried (amount 0, "the rest as of `date`", is still read for hand-made entries). Ruling after review: a carried
+    charge keeps its payment demerits in the old term (closed terms never change), and the return also gains
+    `overpaid` (money in beyond what a charge owed, for example a payment recorded on the old term after the carry). It settles the charge like a waiver, sets `c.carried`, `c.carriedTo`,
     status `'carried'` (checked before `'waived'`/`'paid'`), and is not added to `totalPaid`. The return gains
     `totalCarried`.
   - `carryEntries(entries, settings, opts)` with `opts = { asOf, date, fromTerm, fromLabel, toTerm, dueDate }` →
     `{ amount, carried: { 'carry_<chargeKey>': entry }, charge: entry | null }`. `carried` holds one
-    `{ type: 'carried', chargeId, amount: 0, date, carriedTo: toTerm }` per charge with `owed > 0`. `charge` is
+    `{ type: 'carried', chargeId, amount: <that charge's owed>, date, carriedTo: toTerm }` per charge with `owed > 0`
+    (ruling after review: a fixed amount, so a later payment cannot change what was carried). `charge` is
     `{ type: 'charge', item: fromLabel + ' balance', amount, dueDate: dueDate || null, date, accruesLate: false,
     demeritsIfLate: 0, carriedFrom: fromTerm }`, or `null` when `amount` is 0. `amount` = `ledgerSummary(entries,
-    settings, { asOf }).balance`. No audit fields (the caller adds them).
+    settings, { asOf: date }).balance` (one day for everything; callers pass today's local `YYYY-MM-DD` as both).
+    No audit fields (the caller adds them).
   - `openItems(all, settings, opts)` with `all = { ledger: {uid:{}}, excuseFlags: {eid:{uid:flag}},
     service: {uid:{id:entry}} }` → `{ unpaidPeople, unpaidAmount, pendingExcuses, pendingService }`. A flag is
     pending when it matches `/pending$/`.
@@ -219,7 +223,8 @@ Phases 1 to 4. Phases 5 to 7 (restyle, docs, rules publish, off-site steps) get 
   - `renderAll(opts)` with `opts = { asOf, past }` passes `asOf` to `computeDemerits`, `demeritTimeline` and
     `ledgerSummary`. A `carried` charge shows the pill "Carried to <label of carriedTo>" with the `is-waived` style.
   - `renderTrackerPage(profile)`: reads `terms`; `?term=X` is a past view only when X matches `/^[FS]\d{2}$/`,
-    exists in `terms` and is not the current term. A past view uses `asOf = termRecord.closedAt`, shows
+    exists in `terms` and is not the current term. A past view uses `asOf = C.ymd(new Date(termRecord.closedAt))`
+    (the LOCAL close day: `closedAt` is an ISO string in UTC, and `ymd` of the raw string reads the UTC day), shows
     `#term-banner` ("<label>, closed. Read only." plus a link back to `tracker`), and hides `#link-excuse`,
     `#link-service`, `#card-pledge` and `#card-past`. Otherwise it renders the current term and shows `#card-past`
     when there is at least one closed term.
@@ -229,7 +234,7 @@ Phases 1 to 4. Phases 5 to 7 (restyle, docs, rules publish, off-site steps) get 
     `approvedHours + ' of ' + hoursRequired + ' h'`. A term that fails to load shows "Could not load <label>." and
     the others still render.
 - [ ] **Step 3b (Review Focus 3):** In a past view, `computeDemerits`, `demeritTimeline` and `ledgerSummary` all
-  get `{ asOf: termRecord.closedAt }`, and the row builder passes the same. No closed term exists yet, so this is
+  get `{ asOf: C.ymd(new Date(termRecord.closedAt)) }`, and the row builder passes the same. No closed term exists yet, so this is
   checked by reading the code (the reviewer confirms it).
 - [ ] **Step 4:** Verify in Chrome: `/portal/tracker-preview?x=1` lands on `/portal/tracker?x=1`; `/portal/tracker`
   shows Standing, Demerit history, Attendance, Dues & fees, Service hours; `#card-past` is hidden (no closed term
@@ -403,7 +408,8 @@ Phases 1 to 4. Phases 5 to 7 (restyle, docs, rules publish, off-site steps) get 
   "Already charged this term: X of Y brothers who pay dues. Charging again skips them." X counts brothers with an
   unreversed charge whose item matches `/dues/i`; Y counts `isChargedStatus`. `renderDues` drops "not charged yet".
 - [ ] **Step 4:** The `carried` status gets the `good` chip class. Reword lines 62 and 64 ("imported" →
-  "entered earlier").
+  "entered earlier"). When a brother's `ledgerSummary(...).overpaid > 0.005`, his row shows "Overpaid $X: refund it
+  or record it on this term's balance charge." (ruling after Task 1 review).
 - [ ] **Step 5:** Verify with no writes: `grep -n "document.querySelector('.pay-" portal/js/treasurer.js` → no
   hits. In Chrome the note shows real counts, and reverse-charge buttons appear only on charges with nothing paid.
   The write itself is proven in Task 14.
@@ -427,8 +433,9 @@ Phases 1 to 4. Phases 5 to 7 (restyle, docs, rules publish, off-site steps) get 
   `terms/{old}/policy = { eventTypes: TS.eventTypes, policy: TS.policy, savedAt: now }`, and, when the new
   checkbox `#nt-carry` (added after `#nt-dues`, ticked by default: "Carry unpaid balances into the new term") is ticked, for each brother with a balance:
   `ledger/{old}/{uid}/{carry_<chargeKey>}` entries and `ledger/{id}/{uid}/balance_{old}` from
-  `C.carryEntries(all.ledger[uid], TS, { asOf: now, date: today, fromTerm: old, fromLabel, toTerm: id,
-  dueDate: nt-due })`, each with `createdBy: me.uid, createdByName, createdAt: now`. The start button is
+  `C.carryEntries(all.ledger[uid], TS, { asOf: today, date: today, fromTerm: old, fromLabel, toTerm: id,
+  dueDate: nt-due })` where `today = C.ymd(new Date())` (local day), each with `createdBy: me.uid, createdByName,
+  createdAt: now`. The start button is
   disabled while the update runs.
 - [ ] **Step 3:** Without `finance`, `#nt-dues` and `#nt-carry` are unticked and disabled, with the hint "Dues and
   balances need the Treasurer (finance). Ask them to charge dues after you start."
