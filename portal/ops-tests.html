@@ -387,6 +387,17 @@
       Object.keys(cw).filter(function (p) { return /^ledger\//.test(p); }).filter(function (p) { return !/\/sam\//.test(p); }), []);
     var cwOff = C.closingWrites(cwInput({ carry: false }));
     eq('closingWrites: carry off writes no ledger paths', Object.keys(cwOff).sort(), ['terms/F26/pnm', 'terms/F26/pnmSaved', 'terms/F26/policy']);
+    // Review fix: Start re-checks the live terms and currentTerm, so a stale preview cannot overwrite or re-close.
+    eq('startConflict: clear when the new term is absent and the current term is unchanged',
+      C.startConflict({ id: 'S27', old: 'F26', terms: { F26: { status: 'active' } }, currentTerm: 'F26' }), null);
+    eq('startConflict: refuses a new term that now exists',
+      C.startConflict({ id: 'S27', old: 'F26', terms: { F26: { status: 'closed' }, S27: { status: 'active' } }, currentTerm: 'S27' }), 'S27 already exists. Pick the next semester\'s code.');
+    eq('startConflict: refuses when the current term moved on',
+      C.startConflict({ id: 'S28', old: 'F26', terms: { F26: { status: 'closed' }, S27: { status: 'active' } }, currentTerm: 'S27' }), 'The current term is now S27. Reload the page.');
+    eq('startConflict: refuses when the old term is already closed',
+      C.startConflict({ id: 'S28', old: 'F26', terms: { F26: { status: 'closed' } }, currentTerm: 'F26' }), 'F26 is already closed. Reload the page.');
+    eq('startConflict: a missing terms node and currentTerm is fine for the first term',
+      C.startConflict({ id: 'F26', old: 'S26', terms: null, currentTerm: null }), null);
     var cwNoName = C.closingWrites(cwInput({ me: { uid: 'casey' } }));
     var cwLedgerPaths = Object.keys(cw).filter(function (p) { return /^ledger\//.test(p); });
     eq('closingWrites: every ledger entry has createdBy, createdByName and createdAt',

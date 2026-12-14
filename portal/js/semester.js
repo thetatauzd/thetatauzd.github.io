@@ -134,7 +134,11 @@
       var known = snap.val() || {};
       if (known[id] !== undefined && known[id] !== null) throw new Error(id + ' already exists. Pick the next semester\'s code.');
       if (C.termOrder(id, term) <= 0) throw new Error(id + ' is before ' + term + '.');
-      return PortalOps.loadTermFacts(term);
+      return PortalOps.db.ref('settings/currentTerm').once('value').then(function (cs) {
+        var live = C.startConflict({ id: id, old: term, terms: known, currentTerm: cs.val() });
+        if (live) throw new Error(live);
+        return PortalOps.loadTermFacts(term);
+      });
     }).then(function (all) {
       PortalOps.requireReadable(all);
       var TS = all.settings, today = C.ymd(new Date());   // loadTermFacts already gives the closing term's settings
@@ -177,9 +181,14 @@
     // Who is a pledge and who owes are read again now, so a payment recorded since the preview is not carried.
     Promise.all([
       PortalOps.loadDirectory(),
+      PortalOps.db.ref('terms').once('value').then(function (s) { return s.val() || {}; }),
+      PortalOps.db.ref('settings/currentTerm').once('value').then(function (s) { return s.val(); }),
       carryOn ? PortalOps.db.ref('ledger/' + old).once('value').then(function (s) { return s.val() || {}; }) : {}
     ]).then(function (r) {
       var dir = r[0];
+      // The preview may be old: refuse if the new term exists now or the current term has moved.
+      var conflict = C.startConflict({ id: id, old: old, terms: r[1], currentTerm: r[2] });
+      if (conflict) throw new Error(conflict);
       if (chargeDues) {
         Object.keys(dir).forEach(function (uid) {
           if (!C.isChargedStatus(dir[uid].status, S)) return;
@@ -189,7 +198,7 @@
       }
       // The closing term's numbers, its pledges and the carried balances: OpsCore.closingWrites (tested in ops-tests).
       var closing = C.closingWrites({ old: old, id: id, fromLabel: (P.all.termRecord || {}).label || old, today: today, now: now,
-        me: { uid: me.uid, name: me.name || '' }, settings: P.TS, directory: dir, ledger: r[1], carry: carryOn, dueDate: $('nt-due').value || '' });
+        me: { uid: me.uid, name: me.name || '' }, settings: P.TS, directory: dir, ledger: r[3], carry: carryOn, dueDate: $('nt-due').value || '' });
       Object.keys(closing).forEach(function (p) { updates[p] = closing[p]; if (/\/balance_/.test(p)) carried++; });
       return PortalOps.db.ref().update(updates);
     }).then(function () {

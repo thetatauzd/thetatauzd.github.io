@@ -381,6 +381,10 @@ refused path fails the whole update.
 exists. Pick the next semester's code.") or that is not after the current term ("{id} is before {current}."), and
 `OpsCore.closingWrites` throws "The new term must come after {old}." (`termOrder(id, old) <= 0`), so Start can never
 reopen a closed term or move `currentTerm` backwards.
+Start also reads `terms` and `settings/currentTerm` again and refuses (`OpsCore.startConflict`) when `terms/{id}`
+now exists ("{id} already exists. Pick the next semester's code.") or `currentTerm` is no longer the term the page
+loaded ("The current term is now {X}. Reload the page."; "{old} is already closed. Reload the page." if it was
+closed), so a stale preview cannot overwrite a started term or close a term twice. Preview runs the same check.
 
 **Start the semester** reads the directory and the closing term's ledger again (a payment recorded after the preview
 is not carried) and writes ONE multi-path update:

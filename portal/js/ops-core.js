@@ -747,6 +747,18 @@
   }
 
   /**
+   * Start's check against the LIVE database (a preview can be stale): input { id, old, terms, currentTerm }.
+   * Returns an error message, or null when it is safe to close `old` and start `id`.
+   */
+  function startConflict(input) {
+    var terms = input.terms || {}, id = input.id, old = input.old;
+    if (terms[id] !== undefined && terms[id] !== null) return id + ' already exists. Pick the next semester\'s code.';
+    if (input.currentTerm && input.currentTerm !== old) return 'The current term is now ' + input.currentTerm + '. Reload the page.';
+    if (terms[old] && terms[old].status === 'closed') return old + ' is already closed. Reload the page.';
+    return null;
+  }
+
+  /**
    * Everything Semester Setup's Start writes for the CLOSING term, as { path: value } for its one multi-path update:
    *   terms/{old}/policy    { eventTypes, policy, savedAt: now }: the numbers the term ran with (input.settings)
    *   terms/{old}/pnm       { uid: true } for each directory entry whose status is 'pnm' at the close; null when none
@@ -878,6 +890,7 @@
     openItems: openItems,
     carryEntries: carryEntries,
     closingWrites: closingWrites,
+    startConflict: startConflict,
     pledgeReadiness: pledgeReadiness,
     quorum: quorum
   };
