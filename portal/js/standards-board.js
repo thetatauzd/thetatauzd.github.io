@@ -108,7 +108,7 @@
       pill(KIND[x.kind || 'absent'] + (x.time ? ' ~' + x.time : ''), x.kind && x.kind !== 'absent' ? '' : ''),
       x.afterEvent ? pill('sent after the event', 'bad') : (x.lateSubmission ? pill('inside ' + S.policy.attendance.excuseHoursBefore + ' h', 'warn') : pill('on time', 'good')),
       x.category ? pill(x.category) : '',
-      x.category === 'sick' ? pill((x.photoIds || []).length ? 'photo attached' : "no doctor's note", (x.photoIds || []).length ? 'good' : 'warn') : '',
+      x.category === 'sick' ? pill(PortalPhotos.photoIdList(x.photoIds).length ? 'photo attached' : "no doctor's note", PortalPhotos.photoIdList(x.photoIds).length ? 'good' : 'warn') : '',
       pill(dem.total + ' demerits', dem.standing === 'bad' ? 'bad' : (dem.standing === 'warning' ? 'warn' : '')),
       ev.type === 'chapter' ? pill(free.left + ' of ' + free.allowed + ' free absences left') : '',
       pill('request ' + counts.nth + ' of ' + counts.total + ' this term'),

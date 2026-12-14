@@ -539,6 +539,11 @@
 
   // ── Finances ──
 
+  /** How many days after the due date a charge first counts as late (grace G gives G + 1: the same `> graceDays` rule as isLate and lateFeeFor). */
+  function firstLateDay(settings) {
+    return (Number(withDefaults(settings).policy.dues.graceDays) || 0) + 1;
+  }
+
   /**
    * Late fee for one charge as of a date. The bylaws ladder: `lateLadder`
    * per week for the first weeks, then `lateAfterLadder` every week after,
@@ -920,6 +925,7 @@
     buyoutFor: buyoutFor,
     serviceSummary: serviceSummary,
     lateFeeFor: lateFeeFor,
+    firstLateDay: firstLateDay,
     ledgerSummary: ledgerSummary,
     termOrder: termOrder,
     prevTerm: prevTerm,

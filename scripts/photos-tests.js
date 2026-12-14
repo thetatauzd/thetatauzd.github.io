@@ -103,6 +103,9 @@ eq('buttonsHtml: a photoIds value that is not an array is no photos', [P.buttons
 var htmlBad = P.buttonsHtml('service', 'S27', 'u1', ['a.b', 'a#b', 'a$b', 'a[b', 'a]b', 'a/b', 7, 'ok']);
 eq('buttonsHtml: ids with . # $ [ ] / (or not a string) are skipped, and the rest are numbered from 1', [htmlBad.split('<button').length - 1, htmlBad.indexOf('data-id="ok">Photo 1<') !== -1], [1, true]);
 eq('buttonsHtml: a plain id is unchanged', P.buttonsHtml('service', 'S27', 'u1', ['-Nabc_1']), '<div class="photo-row"><button type="button" class="photo-btn" data-kind="service" data-term="S27" data-uid="u1" data-id="-Nabc_1">Photo 1</button></div>');
+eq('photoIdList: skips null, empty and unsafe ids, keeps the rest', P.photoIdList([null, '', 'ok', 'a.b', 7]), ['ok']);
+eq('photoIdList: a value that is not an array is an empty list', [P.photoIdList('abc'), P.photoIdList({ a: 1 }), P.photoIdList(null), P.photoIdList(undefined)], [[], [], [], []]);
+eq('buttonsHtml: null and empty holes are skipped and the rest numbered from 1', P.buttonsHtml('service', 'S27', 'u', [null, '', 'ok']).indexOf('data-id="ok">Photo 1<') !== -1, true);
 
 // ── isPhotoData: only a plain JPEG data URL ──
 eq('isPhotoData: a JPEG data URL is accepted', P.isPhotoData(GOOD), true);

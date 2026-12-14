@@ -431,7 +431,7 @@
     var isRoot = !m.bigId;
     var privOk = privState === 'ok';                           // standing and note loaded, so this save may write them
     var classOpts = classes.map(function (c) { return '<option' + (c === m.pledgeClass ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '<option value="__new">+ New class (' + esc(T.nextClass(classes)) + ')</option>';
-    var ph = id && photoData(id) ? photos[id] : null;
+    var hasPh = !!(id && photoData(id));
     var html = '<h2>' + (id ? 'Edit ' + esc(m.name) : 'Add a brother') + '</h2>' +
       '<label class="field-label" for="fe-name">Name</label><input class="field" id="fe-name" maxlength="80" value="' + esc(m.name || '') + '">' +
       '<div class="ft-two"><div><label class="field-label" for="fe-roll">Roll #</label><input class="field" id="fe-roll" inputmode="numeric" value="' + esc(m.roll != null ? m.roll : '') + '"></div>' +
@@ -444,9 +444,9 @@
       '<label class="field-label" for="fe-roles">Exec roles (text, e.g. Regent - 2024)</label><input class="field" id="fe-roles" maxlength="120" value="' + esc(m.roles || '') + '"></details>' +
       personPicker('fe-big', 'Big', m.bigId, id) +
       personPicker('fe-big2', 'Co-big (only if two people share a little)', m.big2Id, id) +
-      '<div class="ft-photo-row"><div class="ft-card-photo ft-card-initials" id="fe-photo-preview"' + (ph ? ' data-photo-id="' + esc(id) + '"' : '') + '>' + (ph ? '' : esc(initials(m.name))) + '</div>' +
+      '<div class="ft-photo-row"><div class="ft-card-photo ft-card-initials" id="fe-photo-preview"' + (hasPh ? ' data-photo-id="' + esc(id) + '"' : '') + '>' + (hasPh ? '' : esc(initials(m.name))) + '</div>' +
       '<div><label class="btn ghost btn-small photo-add">Choose photo<input type="file" id="fe-photo" accept="image/*" class="visually-hidden"></label> ' +
-      '<button type="button" class="btn ghost btn-small' + (ph ? '' : ' hidden') + '" id="fe-photo-remove">Remove photo</button><p class="step-hint">Square crop, shrunk to 192 px. Any phone photo works.</p></div></div>' +
+      '<button type="button" class="btn ghost btn-small' + (hasPh ? '' : ' hidden') + '" id="fe-photo-remove">Remove photo</button><p class="step-hint">Square crop, shrunk to 192 px. Any phone photo works.</p></div></div>' +
       '<label class="field-label" for="fe-linkedin">LinkedIn (optional)</label><input class="field" id="fe-linkedin" placeholder="https://www.linkedin.com/in/…" value="' + esc(m.linkedin || '') + '">' +
       '<p class="field-label">Offices held (official signs: X! now, XX! past)</p><div class="ft-offices">' + T.OFFICES.map(function (o) {
         var v = (m.offices || {})[o.key] || '';
@@ -641,8 +641,8 @@
       ctx.fillStyle = dark ? '#fff' : '#222'; ctx.font = '600 18px Georgia, serif'; ctx.textAlign = 'left';
       ctx.fillText(classes[r] || '', pad / 2, G.padY + r * G.rowH + G.rowH / 2 + 6);
     }
-    var withPhotos = o.photos ? Object.keys(photos).filter(function (id) { return scopeIdx.byId[id] && photos[id].data; }) : [];
-    return Promise.all(withPhotos.map(function (id) { return new Promise(function (res) { var im = new Image(); im.onload = function () { res([id, im]); }; im.onerror = function () { res(null); }; im.src = photos[id].data; }); }))
+    var withPhotos = o.photos ? Object.keys(photos).filter(function (id) { return scopeIdx.byId[id] && photoData(id); }) : [];
+    return Promise.all(withPhotos.map(function (id) { return new Promise(function (res) { var im = new Image(); im.onload = function () { res([id, im]); }; im.onerror = function () { res(null); }; im.src = photoData(id); }); }))
       .then(function (imgs) {
         var img = {}; imgs.forEach(function (x) { if (x) img[x[0]] = x[1]; });
         ctx.strokeStyle = dark ? 'rgba(255,255,255,0.8)' : '#333'; ctx.lineWidth = 1.6;

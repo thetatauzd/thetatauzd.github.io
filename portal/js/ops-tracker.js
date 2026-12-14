@@ -180,8 +180,8 @@
         '<td>' + (c.settled ? '—' : money(c.owed)) + '</td></tr>';
     }).join('') : '<tr><td colspan="5" class="section-empty">Nothing charged' + yet + ' this term.</td></tr>';
     var d = p.dues;
-    var grace = Number(d.graceDays) || 0;
-    $('pay-explain').textContent = 'Fees are late ' + (grace >= 1 ? (grace + 1) + ' days after the due date' : 'the day after the due date') + ': $' + (d.lateLadder || []).join(', then $') + ' per week, then $' + d.lateAfterLadder + ' per week.' + (past ? '' : ' Talk to the Treasurer for a payment plan.');
+    var firstLate = C.firstLateDay(S);
+    $('pay-explain').textContent = 'Fees are late ' + (firstLate === 1 ? 'the day after the due date' : firstLate + ' days after the due date') + ': $' + (d.lateLadder || []).join(', then $') + ' per week, then $' + d.lateAfterLadder + ' per week.' + (past ? '' : ' Talk to the Treasurer for a payment plan.');
 
     // Service
     $('svc-approved').textContent = svc.approvedHours;

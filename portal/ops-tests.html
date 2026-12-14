@@ -150,6 +150,16 @@
     eq('late fee: 9 days late → week 2 $10', C.lateFeeFor(charge, S, '2026-10-24'), 10);
     eq('late fee: 16 days late → week 3 $20', C.lateFeeFor(charge, S, '2026-10-31'), 20);
     eq('late fee: 23 days late → week 4 $30', C.lateFeeFor(charge, S, '2026-11-07'), 30);
+    // First late day: one rule, tied to ledgerSummary for G = 0, 1, 2 (unpaid on due + G, late on due + G + 1).
+    [0, 1, 2].forEach(function (g) {
+      var gs = { policy: { dues: { graceDays: g } } };
+      var gl = { c: { type: 'charge', item: 'Dues', amount: 250, dueDate: '2026-10-15', date: '2026-09-01', accruesLate: true } };
+      var n = C.firstLateDay(gs);
+      eq('first late day: grace ' + g + ' gives ' + (g + 1), n, g + 1);
+      eq('first late day: grace ' + g + ' is unpaid on due + ' + g, C.ledgerSummary(gl, gs, { asOf: '2026-10-' + (15 + g) }).charges[0].status, 'unpaid');
+      eq('first late day: grace ' + g + ' is late on due + ' + (g + 1), C.ledgerSummary(gl, gs, { asOf: '2026-10-' + (15 + n) }).charges[0].status, 'late');
+    });
+    eq('first late day: no settings use the default grace (1), junk grace counts as 0', [C.firstLateDay({}), C.firstLateDay(null), C.firstLateDay({ policy: { dues: { graceDays: 'x' } } })], [2, 2, 1]);
     eq('late fee: no accrual flag', C.lateFeeFor({ accruesLate: false, dueDate: '2026-10-15' }, S, '2026-12-01'), 0);
     eq('late fee: settled in week 1 stays $5', C.lateFeeFor(Object.assign({ settledAt: '2026-10-20' }, charge), S, '2026-12-01'), 5);
     eq('late fee: plan arranged before due → 0', C.lateFeeFor(Object.assign({ planAt: '2026-10-10', planDueDate: '2026-12-01' }, charge), S, '2026-11-15'), 0);

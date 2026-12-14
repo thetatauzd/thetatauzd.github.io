@@ -42,7 +42,7 @@
     $('tr-term').textContent = term;
     $('tr-dues-amount').textContent = money(d.amount) + (termRec.duesChargedAt ? ' · charged ' + fmtDate(termRec.duesChargedAt) : '');
     $('tr-pnm-amount').textContent = money(d.pnmAmount);
-    $('tr-late-rule').textContent = 'Late ' + d.graceDays + ' day' + (d.graceDays === 1 ? '' : 's') + ' after due; $' + (d.lateLadder || []).join(', then $') + ' per week, then $' + d.lateAfterLadder + '/week';
+    $('tr-late-rule').textContent = (C.firstLateDay(S) === 1 ? 'Fees are late the day after the due date' : 'Fees are late ' + C.firstLateDay(S) + ' days after the due date') + '; $' + (d.lateLadder || []).join(', then $') + ' per week, then $' + d.lateAfterLadder + '/week';
     if (!$('tr-due').value) $('tr-due').value = termRec.duesDueDate || '';
     var charged = 0, eligible = 0;
     people().forEach(function (uid) {
@@ -211,7 +211,7 @@
           var typed = String(amtEl.value || '').trim(), bad = amtEl.validity && amtEl.validity.badInput;
           var amt = !typed && !bad ? parseFloat(amtEl.placeholder) : parseFloat(typed);
           if (!(amt > 0)) return alert('Enter an amount above $0.');
-          amt = Math.round(amt * 100) / 100;   // whole cents
+          amt = Math.round(parseFloat((amt * 100).toFixed(4))) / 100;   // whole cents, from the typed value
           if (!(amt >= 0.01)) return alert('Enter an amount of at least $0.01.');
           return write(uid, { type: 'payment', chargeId: key, amount: amt, date: today(), method: method }, 'Payment ' + money(amt) + ' from ' + name(uid));
         }

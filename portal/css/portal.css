@@ -322,7 +322,7 @@ body {
 /* Home: each value stays on one line ("10 of 12", "Bad standing"). A short value keeps the full size; a long one
    shrinks to fit its tile instead of spilling. --chars is the value's length (set by ops-tracker.js setTile); a
    character is at most about 0.6em wide, and cqi is 1% of the tile's own width. */
-#stat-grid .stat-value { white-space: nowrap; font-size: 1.05rem; font-size: clamp(0.95rem, calc(100cqi / (var(--chars, 8) * 0.6)), 1.6rem); }
+#stat-grid .stat-value { white-space: nowrap; font-size: 1rem; font-size: clamp(0.95rem, calc(100cqi / (var(--chars, 8) * 0.6)), 1.6rem); }
 
 .stat-tile.stat-owing .stat-value { color: #c62828; }
 .stat-tile.stat-clear .stat-value { color: #2e7d32; }

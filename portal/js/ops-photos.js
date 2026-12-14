@@ -114,11 +114,15 @@
     return img;
   }
 
+  /** The usable photo ids in a brother-written photoIds value: an array only, no null or '' holes, no id that cannot be a database key. */
+  function photoIdList(ids) {
+    if (!Array.isArray(ids)) return [];
+    return ids.filter(function (id) { return typeof id === 'string' && id && !/[.#$\[\]\/]/.test(id); });
+  }
+
   /** Buttons that fetch a photo only when pressed. Call wire(container) after inserting. */
   function buttonsHtml(kind, term, uid, ids) {
-    // photoIds is written by the brother: anything but an array is no photos, and an id that cannot be a database key is skipped.
-    if (!Array.isArray(ids)) return '';
-    ids = ids.filter(function (id) { return typeof id === 'string' && id && !/[.#$\[\]\/]/.test(id); });
+    ids = photoIdList(ids);   // photoIds is written by the brother
     if (!ids.length) return '';
     return '<div class="photo-row">' + ids.map(function (id, i) {
       return '<button type="button" class="photo-btn" data-kind="' + esc(kind) + '" data-term="' + esc(term) + '" data-uid="' + esc(uid) + '" data-id="' + esc(id) + '">Photo ' + (i + 1) + '</button>';
@@ -155,5 +159,5 @@
     document.body.appendChild(o);
   }
 
-  global.PortalPhotos = { compress: compress, picker: picker, save: save, load: load, buttonsHtml: buttonsHtml, wire: wire, loadAll: loadAll, view: view, isPhotoData: isPhotoData };
+  global.PortalPhotos = { compress: compress, picker: picker, save: save, load: load, buttonsHtml: buttonsHtml, photoIdList: photoIdList, wire: wire, loadAll: loadAll, view: view, isPhotoData: isPhotoData };
 })(typeof window !== 'undefined' ? window : this);

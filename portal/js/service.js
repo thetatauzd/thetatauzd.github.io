@@ -62,7 +62,7 @@
     $('rv-count').textContent = pending.length ? pending.length + ' pending' : 'nothing pending';
     $('rv-list').innerHTML = pending.length ? pending.map(function (e) {
       return '<div class="cand" data-term="' + esc(e.term) + '" data-uid="' + esc(e.uid) + '" data-id="' + esc(e.id) + '" style="padding:0.6rem 0.8rem;"><div style="display:flex; gap:0.75rem; align-items:baseline; flex-wrap:wrap;"><strong>' + esc(name(e.uid)) + '</strong>' + (isPnm(e.uid) ? ' ' + pill('PNM') : '') + (e.term !== term ? ' ' + pill(termLabel(e.term), 'warn') : '') + ' <span>' + esc(e.eventName || '') + '</span> <span style="color:#999; font-size:0.85rem;">' + esc(fmtDate(e.date)) + '</span> ' + pill(e.hours + ' h', 'warn') + '</div>' +
-        '<div class="step-hint" style="margin:0.25rem 0;">' + photoLink(e.photoUrl) + (e.vouchedBy ? 'Vouched by ' + esc(e.vouchedBy) : ((e.photoIds || []).length || e.photoUrl ? '' : 'No photo or voucher')) + (e.description ? ' · ' + esc(e.description) : '') + '</div>' +
+        '<div class="step-hint" style="margin:0.25rem 0;">' + photoLink(e.photoUrl) + (e.vouchedBy ? 'Vouched by ' + esc(e.vouchedBy) : (PortalPhotos.photoIdList(e.photoIds).length || e.photoUrl ? '' : 'No photo or voucher')) + (e.description ? ' · ' + esc(e.description) : '') + '</div>' +
         PortalPhotos.buttonsHtml('service', e.term, e.uid, e.photoIds) +
         '<div class="add-row" style="align-items:center;"><input class="field rv-hours" type="number" step="0.25" value="' + esc(e.hours) + '" style="max-width:90px;" title="Adjust hours before approving">' +
         '<label class="check-line" style="margin:0;"><input type="checkbox" class="rv-counts" checked> counts as a service event (untick for hours only)</label>' +
