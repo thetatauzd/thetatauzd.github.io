@@ -1073,7 +1073,9 @@ body {
   .ops-section .photo-chip-x::after, .ft-picker-clear::after { content: ''; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
   /* My Tracker attendance: drop the Type column so the Event, Date and the brother's own mark all fit */
   #card-attendance .att-type { display: none; }
-  #card-attendance .att-you { white-space: normal; width: 1%; }
+  #card-attendance .admin-table { display: table; white-space: normal; overflow-x: visible; }
+  #card-attendance .admin-table th, #card-attendance .admin-table td { padding: 0.6rem 0.4rem; white-space: normal; overflow-wrap: anywhere; }
+  #card-attendance .att-you { width: 1%; }
   #card-attendance .att-you .pill, #card-attendance .att-you span { font-size: 0.78rem; }
 }
 
