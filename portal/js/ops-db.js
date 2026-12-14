@@ -16,7 +16,7 @@
 
   /**
    * Full settings (stored values over defaults). Cached per page load unless force.
-   * Also carries .sheetPolicy: the Tracker sheet's own numbers for the term it owned
+   * Also carries .sheetPolicy: the retired Tracker's own numbers for the term it owned
    * (settings/sheetPolicy, see termSettings).
    */
   function loadSettings(force) {

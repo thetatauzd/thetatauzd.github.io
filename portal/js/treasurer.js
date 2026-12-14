@@ -55,7 +55,7 @@
       updates['ledger/' + term + '/' + uid + '/' + key] = Object.assign({ type: 'charge', item: isPnm ? 'PNM dues' : 'Dues', amount: isPnm ? d.pnmAmount : d.amount, dueDate: due, date: today(), accruesLate: true, demeritsIfLate: d.demeritsIfLate || 0 }, PortalOps.audit(me));
       n++;
     });
-    if (!n) return setStatus('tr-status', 'Everyone eligible is already charged' + (skipped ? ' (' + skipped + ' have a dues charge from the sheet import or an earlier entry)' : '') + '.', 'success');
+    if (!n) return setStatus('tr-status', 'Everyone eligible is already charged' + (skipped ? ' (' + skipped + ' have a dues charge from an earlier entry)' : '') + '.', 'success');
     if (!confirm('Charge ' + money(isPnm ? d.pnmAmount : d.amount) + ' to ' + n + ' ' + (isPnm ? 'PNM' : 'active brother') + (n === 1 ? '' : 's') + ', due ' + fmtDate(due) + '?' +
       (skipped ? '\n' + skipped + ' already have a dues charge this term (imported or entered earlier) and are skipped.' : ''))) return;
     updates['terms/' + term + '/duesDueDate'] = due;

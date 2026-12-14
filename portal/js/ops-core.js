@@ -5,7 +5,7 @@
  * late fees, service requirements, pledge readiness) is COMPUTED here from
  * stored facts plus the settings in `settings/`. Change a rule in one place,
  * every page and export follows. `portal/ops-tests.html` checks these against
- * real rows from the F26 Theta Tau Tracker sheet — run it after any change.
+ * real rows from the retired F26 Tracker (invented names) — run it after any change.
  *
  * Schema and rules are documented in portal/docs/ops-schema.md.
  */

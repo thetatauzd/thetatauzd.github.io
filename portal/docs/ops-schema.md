@@ -24,11 +24,11 @@ settings/mode   { source: 'sheet' | 'site',              -- missing or unreadabl
                                                            --   from sheet below)
                   copyIncomplete }                         -- true from a refresh's first write until it finishes
 ```
-- `js/ops-mode.js` (`OpsMode`) reads it: `load`, `isSheet`, `formUrl`, `isStale` (no copy, unfinished, or older
+- (removed December 2026; the site is the record) `js/ops-mode.js` (`OpsMode`) read it: `load`, `isSheet`, `formUrl`, `isStale` (no copy, unfinished, or older
   than a day), `isSyncing` (`syncing` is true and the lock is under 10 minutes old; an older lock is dead), `when`,
   `banner` (it says when the last refresh stopped partway). Every page that shows the copy loads it. `js/auth.js`
   loads it on demand on pages that do not.
-- **Sheet mode** (the default):
+- **Sheet mode** (removed December 2026; the site is the record) (it was the default):
   - Brothers see the live **Theta Tau Tracker** (`tracker`, `js/tracker.js`, Gateway.gs action `me`), exactly as
     before Chapter Ops. "Request an excuse" and "Log service hours" (menu and home tiles) open the Google Forms.
     The site's `excuse` and `log-service` pages show only a notice and a button to the form. They read and write nothing.
@@ -53,14 +53,13 @@ settings/mode   { source: 'sheet' | 'site',              -- missing or unreadabl
 - The switch: Chapter Settings → Source of truth → **Switch to This site…** (admin only, typed confirmation `SITE`).
   It is one-way: once the site is the record the button is gone and the page never writes `'sheet'`. It writes
   `settings/mode/source` and nothing else, and is refused while a refresh runs.
-- Page helpers in `js/ops-db.js`: `PortalOps.loadMode` (never fails; a failure means sheet mode), `isReadOnly(mode)`,
-  `lockWrites(root)`, `preview({ profile, el, what, onRefresh })` (resolves `{ mode, readOnly }`, never rejects; it
-  also watches `settings/mode` live and reloads the page's data after a new copy) and `termSettings(settings, term, opts)`.
-  `loadSettings()` also returns `.mode` and `.sheetPolicy`. A new officer page marks its write controls
-  `data-write`, its read-only hints `data-readonly`, calls `PortalOps.preview` and guards every write function.
-- Load order on a preview page: Firebase app, auth, database, `firebase-config.js`, `auth.js`, `ops-core.js`,
+- Page helpers (removed December 2026; the site is the record): `PortalOps.loadMode`, `isReadOnly(mode)`, `lockWrites(root)`,
+  `preview(...)`, and the `data-write` / `data-readonly` markers. Still there: `PortalOps.termSettings(settings, term,
+  termRecord)`: a closed term's saved numbers (`terms/{term}/policy`), else `settings/sheetPolicy` for its own term
+  (F26), else the current settings. `loadSettings()` also returns `.sheetPolicy`.
+- (removed December 2026; the site is the record) Load order on a preview page: Firebase app, auth, database, `firebase-config.js`, `auth.js`, `ops-core.js`,
   `ops-db.js`, `ops-mode.js`, `sheet-sync.js` (it loads `sheet-sync-core.js` itself), then the page script.
-- The read-only preview is enforced by the pages, not by the rules. Until the rules say otherwise, an officer with a
+- (removed December 2026; the site is the record) The read-only preview was enforced by the pages, not by the rules. Until the rules say otherwise, an officer with a
   capability can still write tracker nodes from the console, and anything written there is replaced at the next refresh.
 
 ## Principles
@@ -221,7 +220,10 @@ imports/{push}            { kind: 'sheetSync', term, at, by, byName, status: don
 | pledge nodes | pledges, standards, settings holders; self reads own pledge | pledges |
 | votes / hasVoted / progress | | only `status === 'active'` (or legacy records without a status); a `.validate` refuses any value once the session's `meta/status` is `ended`, admins included (secret ballot: End session deletes them all) |
 
-## Gateway and Refresh from sheet
+## Gateway and Refresh from sheet (removed December 2026; the site is the record)
+
+`Gateway.gs`, `import.html`, `js/sheet-sync.js`, `js/sheet-sync-core.js`, `js/ops-mode.js` and their tests (`sync-tests`,
+`sync-runner-tests`) were deleted. The text below is kept only until deploy 2 rewrites this document.
 
 `portal/apps-script/Gateway.gs` serves two actions from the Tracker sheet (setup and redeploy steps:
 `portal/apps-script/README.md`):
@@ -364,8 +366,7 @@ Semester Setup is closed while the Tracker sheet is the record. After the switch
 1. Close the current term (`terms/{id}/status = closed`).
 2. Create the next term, set `settings/currentTerm`.
 3. Write `rollover/{next}/{uid} = serviceShortfallNext` for everyone with a shortfall (from `OpsCore.computeDemerits`).
-   A term the sheet owned (Fall 2026) is closed with the sheet's own numbers (`PortalOps.termSettings` with
-   `anyMode`), so its roll-over follows the sheet's rules, for example 8 service hours.
+   A term the sheet owned (Fall 2026) is closed with the sheet's own numbers (`PortalOps.termSettings(settings, term, termRecord)`), so its roll-over follows the sheet's rules, for example 8 service hours.
 4. Charge dues (`dues_{next}`) to every status with `chargedDues`.
 Each step is idempotent by key.
 

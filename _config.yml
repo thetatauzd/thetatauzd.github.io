@@ -30,4 +30,3 @@ exclude:
   - firebase.json
   - firebase-database.rules.json
   - portal/ops-tests.html
-  - portal/sync-tests.html

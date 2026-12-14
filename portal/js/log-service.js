@@ -29,7 +29,7 @@
     $('sv-approved').textContent = svc.approvedHours + (svc.pendingHours ? ' (+' + svc.pendingHours + ')' : '');
     $('sv-left').textContent = svc.hoursShort;
     $('sv-events').textContent = svc.distinctEvents + ' / ' + svc.eventsRequired;
-    // The extra-hour credit comes from the settings for this term: the Tracker sheet's term gives none (0).
+    // The extra-hour credit comes from the settings for this term: the F26 term (sheetPolicy) gives none (0).
     var erases = Number((S.policy.service || {}).extraHourErases) || 0;
     $('sv-explain').textContent = svc.met ? 'Requirement met.' + (erases > 0 ? ' Each extra approved hour erases ' + (erases === 1 ? '1 demerit' : erases + ' demerits') + '.' : '')
       : (svc.pendingHours ? svc.pendingHours + ' hours are waiting for approval. ' : '') + 'Falling short adds demerits next term: ' + S.policy.service.perHourShort + ' per hour and ' + S.policy.service.perEventShort + ' per event.';

@@ -1,7 +1,7 @@
 /**
  * Attendance — the Scribe's page (also Standards). Create events for the term
- * and take attendance for one event at a time, mirroring the tracker sheet's
- * Take_Attendance tab. Marks are written by PortalOps.saveAttendance so both
+ * and take attendance for one event at a time, the way the chapter's
+ * attendance sheet did. Marks are written by PortalOps.saveAttendance so both
  * the per-event and per-brother shapes stay in step.
  */
 (function (global) {

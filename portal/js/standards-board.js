@@ -1,6 +1,6 @@
 /**
- * Standards Board — the live Demerit Dashboard (the sheet's Dashboard tab,
- * computed), the excuse queue, adjustments, standing overrides and roll-over.
+ * Standards Board — the live Demerit Dashboard (the old Dashboard tab's
+ * numbers, computed), the excuse queue, adjustments, standing overrides and roll-over.
  */
 (function (global) {
   'use strict';
