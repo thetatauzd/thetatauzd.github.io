@@ -6,7 +6,7 @@
   <title>Brother Portal – Chapter Settings</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=45">
+  <link rel="stylesheet" href="css/portal.css?v=51">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -32,7 +32,6 @@
         <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--admin" id="admin-dd-toggle">Admin</button>
         <div class="nav-dropdown-menu" id="admin-dd-menu">
           <a href="admin">User Management</a>
-          <a href="import">Import from Tracker sheet</a>
           <a href="newsletters-admin">Newsletters</a>
           <div class="dd-section-label">Voting</div>
           <a href="standards">Standards</a>
@@ -56,29 +55,11 @@
   </header>
 
   <main class="portal-container ops-section">
-    <div id="ops-banner" hidden></div>
-
-    <div class="portal-card" id="card-source">
-      <h2>Source of truth <span class="count-pill" id="src-pill"></span></h2>
-      <p class="step-hint" id="src-now">Checking…</p>
-      <div class="req-actions hidden" id="src-admin">
-        <button type="button" class="btn danger btn-small" id="btn-src-switch"></button>
-        <span class="status-line" id="src-status" style="margin:0;"></span>
-      </div>
-      <p class="step-hint hidden" id="src-nonadmin">Only an admin can change this.</p>
-    </div>
-
-    <div class="portal-card hidden" data-readonly>
-      <h2>Read-only this semester</h2>
-      <p class="step-hint">Chapter Settings is locked while the Tracker sheet is the record, for admins too. The numbers below are the site's own. This semester the preview pages use the Tracker sheet's own numbers where the sheet has them, so their totals follow the sheet. The site's numbers take over at the switch to This site, so check them before then. Positions (below) stay editable, and member statuses and positions are assigned on <a href="admin">User Management</a>.</p>
-      <details class="panel-collapse hidden" id="sheet-rules"></details>
-    </div>
-
+    <p class="status-line error hidden" id="page-status" role="alert"></p>
     <div class="portal-card">
       <h2>Term <span class="count-pill" id="term-pill"></span></h2>
       <p class="step-hint">Everything operational (attendance, fees, hours, demerits) is filed under the current term. Start a new term at the semester break; the wizard carries forward only what the bylaws say carries forward.</p>
-      <div class="req-actions" data-write><a class="btn btn-primary btn-small" href="semester">Open Semester Setup</a><span class="step-hint" style="margin:0;">Start a new term, schedule its chapters and events, clear old photos.</span></div>
-      <p class="step-hint hidden" data-readonly>Semester Setup is closed while the Tracker sheet is the record. It opens again after the switch to This site.</p>
+      <div class="req-actions"><a class="btn btn-primary btn-small" href="semester">Open Semester Setup</a><span class="step-hint" style="margin:0;">Start a new term, schedule its chapters and events, clear old photos.</span></div>
     </div>
 
     <div class="portal-card">
@@ -92,7 +73,7 @@
       <h2>Event types</h2>
       <p class="step-hint">What each kind of absence costs. "Free per term" only applies to unexcused absences of that type.</p>
       <div class="table-scroll"><table class="admin-table"><thead><tr><th>Key</th><th>Label</th><th>Unexcused</th><th>Excused</th><th>Free / term</th><th>Source</th></tr></thead><tbody id="et-tbody"></tbody></table></div>
-      <div class="add-row" style="margin-top:0.5rem; align-items:center;" data-write>
+      <div class="add-row" style="margin-top:0.5rem; align-items:center;">
         <input id="et-new" class="field" placeholder="New type label" style="max-width:220px;">
         <button type="button" class="btn ghost btn-small" id="btn-et-add" style="margin:0;">Add type</button>
         <button type="button" class="btn btn-primary btn-small" id="btn-et-save" style="margin:0;">Save event types</button>
@@ -102,21 +83,22 @@
 
     <div class="portal-card">
       <h2>Positions</h2>
-      <p class="step-hint">Officers, boards and committee chairs, and what each one can do on the site. Assign them to people on User Management. Positions stay editable while the Tracker sheet is the record, because the sheet does not hold them.</p>
+      <p class="step-hint">Officers, boards and committee chairs, and what each one can do on the site. Assign them to people on User Management.</p>
       <div class="table-scroll"><table class="admin-table"><thead><tr><th>Key</th><th>Label</th><th>Group</th><th>Order</th><th>Can do</th></tr></thead><tbody id="pos-tbody"></tbody></table></div>
+      <p class="step-hint hidden" id="pos-admin-hint">Only an admin can grant Settings, Standards or Family tree access.</p>
       <div class="add-row" style="margin-top:0.5rem; align-items:center;">
         <input id="pos-new" class="field" placeholder="New position label" style="max-width:220px;">
         <button type="button" class="btn ghost btn-small" id="btn-pos-add" style="margin:0;">Add position</button>
         <button type="button" class="btn btn-primary btn-small" id="btn-pos-save" style="margin:0;">Save positions</button>
         <span class="status-line" id="pos-status" style="margin:0;"></span>
       </div>
-      <p class="step-hint">Capabilities: <strong>finance</strong> treasurer page · <strong>attendance</strong> take attendance · <strong>standards</strong> demerits, excuses, overrides · <strong>service</strong> approve hours · <strong>pledges</strong> marshal page · <strong>settings</strong> this page and terms.</p>
+      <p class="step-hint">Capabilities: <strong>finance</strong> treasurer page · <strong>attendance</strong> take attendance · <strong>standards</strong> demerits, excuses, overrides · <strong>service</strong> approve hours · <strong>pledges</strong> marshal page · <strong>settings</strong> this page and terms · <strong>tree</strong> edit the family tree.</p>
     </div>
 
     <div class="portal-card">
       <h2>Member statuses</h2>
       <div class="table-scroll"><table class="admin-table"><thead><tr><th>Key</th><th>Label</th><th>Counts as active</th><th>Charged dues</th><th>Votes</th></tr></thead><tbody id="st-tbody"></tbody></table></div>
-      <div class="add-row" style="margin-top:0.5rem; align-items:center;" data-write>
+      <div class="add-row" style="margin-top:0.5rem; align-items:center;">
         <button type="button" class="btn btn-primary btn-small" id="btn-st-save" style="margin:0;">Save statuses</button>
         <span class="status-line" id="st-status" style="margin:0;"></span>
       </div>
@@ -130,12 +112,10 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=45"></script>
-  <script src="js/auth.js?v=45"></script>
-  <script src="js/ops-core.js?v=45"></script>
-  <script src="js/ops-db.js?v=45"></script>
-  <script src="js/ops-mode.js?v=45"></script>
-  <script src="js/sheet-sync.js?v=45"></script>
-  <script src="js/settings.js?v=45"></script>
+  <script src="js/firebase-config.js?v=51"></script>
+  <script src="js/auth.js?v=51"></script>
+  <script src="js/ops-core.js?v=51"></script>
+  <script src="js/ops-db.js?v=51"></script>
+  <script src="js/settings.js?v=51"></script>
 </body>
 </html>

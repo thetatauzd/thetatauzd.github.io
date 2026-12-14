@@ -16,8 +16,8 @@
 
   /**
    * Full settings (stored values over defaults). Cached per page load unless force.
-   * Also carries .mode: settings/mode in the OpsMode shape (missing = the Tracker sheet owns the data),
-   * and .sheetPolicy: the sheet's own numbers for its term (settings/sheetPolicy, see termSettings).
+   * Also carries .sheetPolicy: the retired Tracker's own numbers for the term it owned
+   * (settings/sheetPolicy, see termSettings).
    */
   function loadSettings(force) {
     if (settingsCache && !force) return Promise.resolve(settingsCache);
@@ -26,41 +26,20 @@
       termCache = v.currentTerm || null;
       settingsCache = C.withDefaults({ positions: v.positions, statuses: v.statuses, eventTypes: v.eventTypes, policy: v.policy });
       settingsCache.currentTerm = termCache || guessTerm();
-      settingsCache.mode = modeFrom(v.mode);
       settingsCache.sheetPolicy = v.sheetPolicy || null;
       return settingsCache;
     });
   }
 
-  /** Deep merge src over dst (src wins, null skipped). Same rule as SheetSyncCore's overlay. */
-  function overlay(dst, src) {
-    Object.keys(src || {}).forEach(function (k) {
-      if (src[k] === undefined || src[k] === null) return;
-      if (src[k] && typeof src[k] === 'object' && !Array.isArray(src[k]) && dst[k] && typeof dst[k] === 'object' && !Array.isArray(dst[k])) overlay(dst[k], src[k]);
-      else dst[k] = JSON.parse(JSON.stringify(src[k]));
-    });
-    return dst;
-  }
-
   /**
-   * The settings to compute `term` with. While the Tracker sheet is the record, the sheet's own numbers
-   * for its term (settings/sheetPolicy, written by Refresh from sheet) are laid over the site's, so preview
-   * totals follow the sheet's dashboard. Otherwise, or for another term, `settings` comes back unchanged.
-   * Same rule as SheetSyncCore.termSettings / PortalSync.termSettings, without loading the sync code.
-   * opts.anyMode: apply them after the switch to the site too (Semester Setup closing the sheet's term).
+   * The settings to compute `term` with: a closed term's saved numbers (termRecord.policy), else F26's sheet
+   * numbers (settings/sheetPolicy) for the term the sheet owned, else `settings` unchanged. The rule is
+   * OpsCore.termSettings; the copy it returns carries termRules 'term' or 'sheet'.
    */
-  function termSettings(settings, term, opts) {
+  function termSettings(settings, term, termRecord) {
     if (!settings) return settings;
-    var sp = settings.sheetPolicy;
     term = term || settings.currentTerm;
-    if (!sp || (term && sp.term && sp.term !== term)) return settings;
-    // The sheet's numbers belong to the term the sheet owned, so they still apply to that term after the
-    // switch to This site. A policy with no term applies only while the sheet is the record (or anyMode).
-    if (!sp.term && !isReadOnly(settings.mode) && !(opts && opts.anyMode)) return settings;
-    var K = global.SheetSyncCore;
-    var out = K && K.termSettings ? K.termSettings(settings, sp, term) : overlay(JSON.parse(JSON.stringify(settings)), { eventTypes: sp.eventTypes, policy: sp.policy });
-    out.sheetRules = sp.term || term;   // pages can say the numbers are the sheet's
-    return out;
+    return C.termSettings(settings, term, termRecord && termRecord.policy);
   }
   function guessTerm() {
     var d = new Date();
@@ -80,258 +59,6 @@
       };
       return db.ref().update(updates);
     }).then(function () { settingsCache = null; });
-  }
-
-  // ── Who owns the tracker data (settings/mode, see js/ops-mode.js) ──
-  // While the Tracker sheet is the record, every officer page is a read-only preview of the copy that
-  // "Refresh from sheet" (js/sheet-sync.js) makes. Anything written here would be replaced at the next
-  // refresh, so pages hide every control that writes tracker data, for admins too.
-
-  /** settings/mode in the OpsMode shape. Missing or unreadable means the Tracker sheet. */
-  function modeFrom(v) {
-    v = v || {};
-    return {
-      source: v.source === 'site' ? 'site' : 'sheet',
-      forms: v.forms || {},
-      lastSyncAt: typeof v.lastSyncAt === 'number' ? v.lastSyncAt : null,
-      lastSyncBy: v.lastSyncBy || null,
-      lastSyncByName: v.lastSyncByName || null,
-      syncing: v.syncing === true,
-      syncingAt: typeof v.syncingAt === 'number' ? v.syncingAt : null,
-      syncingBy: v.syncingBy || null,
-      syncingByName: v.syncingByName || null,
-      copyIncomplete: v.copyIncomplete === true
-    };
-  }
-
-  /** True while a refresh really holds the lock: OpsMode.isSyncing (a lock older than 10 minutes is dead). */
-  var LOCK_MS = 10 * 60 * 1000;
-  function lockHeld(mode, now) {
-    if (global.OpsMode && global.OpsMode.isSyncing) return global.OpsMode.isSyncing(mode, now);
-    return !!(mode && mode.syncing && mode.syncingAt && (now || Date.now()) - mode.syncingAt < LOCK_MS);
-  }
-  function lockMs() { return (global.OpsMode && global.OpsMode.LOCK_MS) || LOCK_MS; }
-
-  /** Promise of the mode. Never rejects: if it cannot be read, the sheet owns the data. */
-  function loadMode(force) {
-    var M = global.OpsMode;
-    var p;
-    try { p = M && M.load ? M.load(force) : loadSettings(force).then(function (s) { return s.mode; }); }
-    catch (e) { p = Promise.reject(e); }
-    return Promise.resolve(p).then(function (m) { return m || modeFrom(null); }, function () { return modeFrom(null); });
-  }
-
-  /** True while the Tracker sheet is the record (the default, and whenever the mode is unknown). */
-  function isReadOnly(mode) {
-    if (global.OpsMode && global.OpsMode.isSheet) return global.OpsMode.isSheet(mode);
-    return !mode || mode.source !== 'site';
-  }
-
-  /** Hide every [data-write] element and show every [data-readonly] one (both use the .hidden class). */
-  function lockWrites(root) {
-    root = root || document;
-    [].forEach.call(root.querySelectorAll('[data-write]'), function (el) { el.classList.add('hidden'); });
-    [].forEach.call(root.querySelectorAll('[data-readonly]'), function (el) { el.classList.remove('hidden'); });
-  }
-
-  function isAdmin(profile) { return !!profile && profile.role === 'admin'; }
-  function canSync(profile) { return isAdmin(profile) && !!global.PortalSync && typeof global.PortalSync.refresh === 'function'; }
-  /**
-   * True while this page shows a refresh as running: its own refresh, or a press waiting for the quiet check.
-   * The quiet check on page load (st.silent: the copy looked fresh, so nothing is shown) does not count.
-   */
-  function showsBusy(st) { return (!!st.busy && !st.silent) || !!st.queued; }
-
-  function drawBanner(opts, st) {
-    var el = opts.el;
-    if (!el) return;
-    if (st.changed) {
-      if (!/(^|\s)ops-mode-banner(\s|$)/.test(el.className)) el.className = (el.className ? el.className + ' ' : '') + 'ops-mode-banner';
-      el.hidden = false;
-      el.setAttribute('role', 'note');
-      el.innerHTML = '<strong>The source of truth just changed.</strong> Reload this page before you do anything else. ' +
-        '<button type="button" class="btn btn-primary btn-small">Reload</button>';
-      el.querySelector('button').addEventListener('click', function () { location.reload(); });
-      return;
-    }
-    if (!st.readOnly) { el.hidden = true; el.innerHTML = ''; return; }
-    // A refresh that is running now (another admin's, or this page's) sets copyIncomplete before its first
-    // write, so "stopped partway" is only true once no live lock holds it.
-    var busy = showsBusy(st);
-    var running = lockHeld(st.mode) || busy;
-    var shown = running && st.mode.copyIncomplete ? Object.assign({}, st.mode, { copyIncomplete: false }) : st.mode;
-    el.className = el.className.replace(/(^|\s)ops-mode-banner(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
-    if (global.OpsMode && global.OpsMode.banner) global.OpsMode.banner(el, shown, { what: opts.what });
-    else {
-      el.className = (el.className ? el.className + ' ' : '') + 'ops-mode-banner';
-      el.hidden = false;
-      el.setAttribute('role', 'note');
-      el.textContent = 'Preview. ' + (shown.copyIncomplete ? 'The last refresh stopped partway, so some numbers may be missing until an admin refreshes again. ' : '') +
-        'The Tracker sheet is still the record this semester: make changes there, and they show here after the next refresh.';
-    }
-    watchLock(opts, st);
-    var row = document.createElement('div');
-    row.className = 'req-actions';
-    function note(text) {
-      var n = document.createElement('span');
-      n.className = 'step-hint';
-      n.style.margin = '0';
-      n.textContent = text;
-      row.appendChild(n);
-    }
-    if (canSync(opts.profile)) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'btn ghost btn-small';
-      b.textContent = busy ? 'Copying from the sheet…' : 'Refresh from sheet now';
-      b.disabled = busy;
-      b.addEventListener('click', function () { sync(opts, st, false); });
-      row.appendChild(b);
-    }
-    if (lockHeld(st.mode) && !busy) {
-      // The same admin's own lock from another page or tab: a press takes it over (PortalSync, after 2 minutes).
-      if (canSync(opts.profile) && st.mode.syncingBy && st.mode.syncingBy === opts.profile.uid) {
-        note('A refresh you started on another page or tab is running now. This page updates when it is done. If you closed that page, press Refresh from sheet now to take it over.');
-      } else note('A refresh from the sheet is running now. This page updates when it is done.');
-    }
-    else if (!isAdmin(opts.profile)) note('If this copy looks out of date, ask an admin to refresh it.');
-    if (st.msg) {
-      var m = document.createElement('span');
-      m.className = 'status-line' + (st.msgKind ? ' ' + st.msgKind : '');
-      m.style.margin = '0';
-      m.textContent = st.msg;
-      row.appendChild(m);
-    }
-    if (row.childNodes.length) el.appendChild(row);
-  }
-
-  /** A held lock dies quietly after LOCK_MS: redraw then, so a dead refresh stops reading as "running now". */
-  function watchLock(opts, st) {
-    if (typeof setTimeout !== 'function') return;
-    if (st.lockTimer) { clearTimeout(st.lockTimer); st.lockTimer = null; }
-    if (showsBusy(st) || !lockHeld(st.mode) || !st.mode.syncingAt) return;
-    var left = Math.max(0, st.mode.syncingAt + lockMs() - Date.now()) + 1000;
-    st.lockTimer = setTimeout(function () {
-      st.lockTimer = null;
-      if (!st.changed && st.readOnly) { try { drawBanner(opts, st); } catch (e) {} }
-    }, left);
-  }
-
-  /** The copy changed: drop cached settings, then let the page reload its data (or the whole page if the term moved). */
-  function refreshed(opts, st) {
-    var before = currentTerm();
-    settingsCache = null;
-    loadSettings(true).catch(function () {}).then(function () {
-      if (currentTerm() !== before) { location.reload(); return; }
-      if (opts.onRefresh) opts.onRefresh();
-    });
-  }
-
-  /**
-   * Run PortalSync (admins only). auto = refreshIfStale on page load; otherwise the button's full refresh.
-   * When the copy looks fresh, the automatic check runs quietly (st.silent): the button stays "Refresh from
-   * sheet now", a press during the check is kept (st.queued) and runs as soon as the check ends (unless the
-   * check found the copy old after all and made a new one), and the banner is always drawn again when the
-   * check ends (a live-mode redraw during the check must not leave the button stuck on "Copying from the
-   * sheet…"). Both runs show PortalSync's progress steps.
-   */
-  function sync(opts, st, auto) {
-    var S = global.PortalSync;
-    if (!canSync(opts.profile)) return;
-    if (st.busy) {
-      if (!auto && st.silent && !st.queued) { st.queued = true; st.msg = ''; st.msgKind = ''; drawBanner(opts, st); }
-      return;
-    }
-    var fn = auto ? S.refreshIfStale : S.refresh;
-    if (typeof fn !== 'function') return;
-    var M = global.OpsMode;
-    var showBusy = !auto || !M || !M.isStale || M.isStale(st.mode);
-    st.busy = true; st.silent = !showBusy; st.queued = false;
-    if (showBusy) {
-      st.msg = !auto ? '' : (st.mode.copyIncomplete ? 'The last refresh stopped partway, so the copy is being made again.'
-        : (st.mode.lastSyncAt ? 'This copy is more than a day old, so it is being refreshed.' : 'Making the first copy from the sheet.'));
-      st.msgKind = '';
-      drawBanner(opts, st);
-    }
-    // The first step of a real refresh also ends the quiet part of an automatic check (the copy turned out old).
-    function progress(text) { st.silent = false; st.msg = String(text || ''); st.msgKind = ''; drawBanner(opts, st); }
-    /** The run is over: st.busy off; returns true when a press was waiting for the quiet check. */
-    function done() { var q = !!st.queued; st.busy = false; st.silent = false; st.queued = false; return q; }
-    /** Another refresh finished while this one was busy (watchMode only marked it dirty): load that copy now. */
-    function catchUp() { if (st.dirty && st.readOnly && !lockHeld(st.mode)) { st.dirty = false; refreshed(opts, st); } }
-    Promise.resolve().then(function () { return fn.call(S, opts.profile, { onProgress: progress }); }).then(function (summary) {
-      var queued = done();
-      if (auto && !summary) {
-        if (showBusy || queued) st.msg = '';
-        drawBanner(opts, st);
-        if (queued) sync(opts, st, false); else catchUp();
-        return;
-      }
-      st.msg = 'Copied from the sheet just now.' + (summary && typeof summary.compared === 'number' && summary.compared
-        ? ' ' + summary.matching + ' of ' + summary.compared + ' demerit totals match the sheet' + (summary.unmatched ? ', ' + summary.unmatched + ' names not matched' : '') + '. Details: Admin menu, Refresh from sheet.'
-        : '');
-      st.msgKind = 'success'; st.dirty = false;
-      return loadMode(true).then(function (m) {
-        st.mode = m; st.seenSyncAt = m.lastSyncAt;
-        drawBanner(opts, st);
-        refreshed(opts, st);
-      });
-    }).catch(function (err) {
-      var queued = done();
-      st.msg = 'Refresh failed. ' + ((err && err.message) || 'Unknown error.');
-      st.msgKind = 'error';
-      drawBanner(opts, st);
-      if (queued) sync(opts, st, false);   // the admin pressed during an automatic run that failed: try theirs
-      else catchUp();                      // for example taken over: the refresh that took over may be done
-    });
-  }
-
-  /** The sheet became the record while this page was open in site mode: stop every control until a reload. */
-  function freeze(opts) {
-    lockWrites();
-    [].forEach.call(document.querySelectorAll('main input, main select, main textarea, main button'), function (el) {
-      if (!opts.el || !opts.el.contains(el)) el.disabled = true;
-    });
-  }
-
-  /** Follow settings/mode live: redraw the banner, reload the page's data after a new copy, flag a switch. */
-  function watchMode(opts, st) {
-    db.ref('settings/mode').on('value', function (s) {
-      var m = modeFrom(s.val());
-      if (isReadOnly(m) !== st.readOnly) {
-        st.changed = true;
-        if (isReadOnly(m)) freeze(opts);
-        drawBanner(opts, st);
-        return;
-      }
-      if (st.changed) return;
-      if (m.lastSyncAt !== st.seenSyncAt) { st.seenSyncAt = m.lastSyncAt; st.dirty = true; }
-      st.mode = Object.assign({}, st.mode, { lastSyncAt: m.lastSyncAt, lastSyncBy: m.lastSyncBy, lastSyncByName: m.lastSyncByName,
-        syncing: m.syncing, syncingAt: m.syncingAt, syncingBy: m.syncingBy, syncingByName: m.syncingByName, copyIncomplete: m.copyIncomplete });
-      if (st.readOnly) drawBanner(opts, st);
-      if (st.dirty && st.readOnly && !lockHeld(m) && !showsBusy(st)) { st.dirty = false; refreshed(opts, st); }
-    }, function () {});
-  }
-
-  /**
-   * Set up an officer page for the current mode. While the sheet is the record the page is a read-only
-   * preview: the banner (OpsMode.banner) says when the copy was made, [data-write] parts hide,
-   * [data-readonly] parts show, admins get a "Refresh from sheet now" button, and an admin's visit
-   * refreshes a copy older than a day (PortalSync.refreshIfStale). A switch made while the page is open
-   * shows a reload notice instead.
-   *   opts: { profile, el: banner element, what: words for OpsMode.banner, onRefresh: reload the page's data }
-   * Resolves { mode, readOnly }. Never rejects: an unreadable mode means read-only.
-   */
-  function preview(opts) {
-    opts = opts || {};
-    return loadMode().then(function (mode) {
-      var st = { mode: mode, readOnly: isReadOnly(mode), seenSyncAt: mode.lastSyncAt, busy: false, silent: false, queued: false, dirty: false, changed: false, msg: '', msgKind: '' };
-      if (st.readOnly) lockWrites();
-      try { drawBanner(opts, st); } catch (e) {}
-      try { watchMode(opts, st); } catch (e) {}
-      if (st.readOnly && canSync(opts.profile)) sync(opts, st, true);
-      return { mode: mode, readOnly: st.readOnly };
-    });
   }
 
   // ── Audit helpers ──
@@ -448,7 +175,7 @@
 
   /**
    * What a brother can read about themselves for a term. out.settings are the settings to compute that
-   * term with (termSettings, the same as loadTermFacts: the sheet's own numbers for the sheet's term).
+   * term with (termSettings, the same as loadTermFacts). out.termRecord is terms/{term} ({} when missing or unreadable).
    */
   function loadMyFacts(term, uid) {
     return Promise.all([
@@ -460,33 +187,33 @@
       db.ref('rollover/' + term + '/' + uid).once('value').then(function (s) { return s.val(); }),
       val(db.ref('ledger/' + term + '/' + uid)),
       val(db.ref('service/' + term + '/' + uid)),
-      db.ref('standing/' + term + '/' + uid).once('value').then(function (s) { return s.val(); })
+      db.ref('standing/' + term + '/' + uid).once('value').then(function (s) { return s.val(); }),
+      val(db.ref('terms/' + term)).catch(function () { return {}; })   // a tightened rule must not fail the whole load
     ]).then(function (r) {
       // Re-shape my per-event marks into the attendance[event][uid] shape OpsCore expects.
       var attendance = {};
       Object.keys(r[2]).forEach(function (eid) { attendance[eid] = {}; attendance[eid][uid] = r[2][eid]; });
-      return { settings: termSettings(r[0], term), events: r[1], attendance: attendance, excuses: r[3], adjustments: r[4], rollover: r[5], ledger: r[6], service: r[7], standingOverride: r[8] };
+      return { settings: termSettings(r[0], term, r[9]), termRecord: r[9], events: r[1], attendance: attendance, excuses: r[3], adjustments: r[4], rollover: r[5], ledger: r[6], service: r[7], standingOverride: r[8] };
     });
   }
 
-  /** Everything an officer dashboard needs for a term (rules decide which subtrees resolve). */
   /** Nodes a demerit total depends on. A total computed without one of them is wrong, not partial. */
   var DEMERIT_NODES = ['events', 'attendance', 'excuseFlags', 'adjustments', 'rollover', 'service', 'ledger'];
 
   /**
    * Everything an officer page needs for a term. A node the viewer's position may not read comes back {}
    * and is listed in out.denied, so a page can tell "empty" from "not allowed". out.settings are the
-   * settings to compute that term with (termSettings: the sheet's own numbers while it is the record).
+   * settings to compute that term with (termSettings). out.termRecord is terms/{term} ({} when missing or unreadable).
    */
   function loadTermFacts(term, wanted) {
     var w = wanted || ['events', 'attendance', 'excuses', 'excuseFlags', 'adjustments', 'rollover', 'ledger', 'service', 'standing'];
     var denied = [];
-    return Promise.all([loadSettings(), loadDirectory()].concat(w.map(function (n) {
+    return Promise.all([loadSettings(), loadDirectory(), val(db.ref('terms/' + term)).catch(function () { return {}; })].concat(w.map(function (n) {
       return db.ref(n + '/' + term).once('value').then(function (s) { return s.val() || {}; })
         .catch(function () { denied.push(n); return {}; });
     }))).then(function (r) {
-      var out = { settings: termSettings(r[0], term), directory: r[1], denied: denied };
-      w.forEach(function (n, i) { out[n] = r[i + 2]; });
+      var out = { settings: termSettings(r[0], term, r[2]), termRecord: r[2], directory: r[1], denied: denied };
+      w.forEach(function (n, i) { out[n] = r[i + 3]; });
       return out;
     });
   }
@@ -589,8 +316,7 @@
 
   global.PortalOps = {
     db: db,
-    loadSettings: loadSettings, saveSettings: saveSettings, currentTerm: currentTerm,
-    loadMode: loadMode, isReadOnly: isReadOnly, lockWrites: lockWrites, preview: preview, termSettings: termSettings,
+    loadSettings: loadSettings, saveSettings: saveSettings, currentTerm: currentTerm, termSettings: termSettings,
     audit: audit, logChange: logChange,
     loadUsers: loadUsers, loadDirectory: loadDirectory, saveUser: saveUser, migrateUsers: migrateUsers, needsUpgrade: needsUpgrade, hasPerm: hasPerm,
     loadMyFacts: loadMyFacts, loadTermFacts: loadTermFacts, DEMERIT_NODES: DEMERIT_NODES, requireReadable: requireReadable, factsFor: factsFor,

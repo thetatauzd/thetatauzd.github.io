@@ -18,7 +18,7 @@
   <ul id="results"></ul>
   <script src="js/ops-core.js"></script>
   <script src="js/family-tree-core.js"></script>
-  <script>
+  <script id="ops-tests">
   (function () {
     var C = window.OpsCore, results = [], pass = 0, fail = 0;
     function eq(name, got, want) {
@@ -92,6 +92,13 @@
     eq('timeline: first two chapter absences are free, third costs 2', tl.lines.filter(function (l) { return /Chapter/.test(l.label); }).map(function (l) { return l.points; }), [0, 0, 2]);
     eq('timeline: starts with the roll-over', tl.lines[0].kind, 'rollover');
     eq('timeline: last running total is the total', tl.lines[tl.lines.length - 1].running, tlDem.total);
+    var tlCarry = carryFixture(); tlCarry.c.demeritsIfLate = 2;
+    var tlK = C.carryEntries(tlCarry, S, { asOf: '2026-12-14', date: '2026-12-14', fromTerm: 'F26', fromLabel: 'Fall 2026', toTerm: 'S27' });
+    Object.keys(tlK.carried).forEach(function (k) { tlCarry[k] = tlK.carried[k]; });
+    function carriedDetail(o) { return C.demeritTimeline('u', { ledger: tlCarry }, S, o).lines.filter(function (l) { return l.kind === 'payment'; }).map(function (l) { return l.detail; })[0]; }
+    eq('timeline: carried detail uses the term label when given',
+      [carriedDetail({ asOf: '2026-12-14', termLabels: { S27: 'Spring 2027' } }), carriedDetail({ asOf: '2026-12-14' })],
+      ['Balance carried to Spring 2027; these points stay on this term.', 'Balance carried to S27; these points stay on this term.']);
     eq('free chapter absences left', C.freeAbsences(C.computeDemerits('u', { events: events, attendance: att(['ch1']) }, S), S), { allowed: 2, used: 1, left: 1 });
 
     // 24-hour excuse rule and the semester scheduler.
@@ -143,6 +150,16 @@
     eq('late fee: 9 days late → week 2 $10', C.lateFeeFor(charge, S, '2026-10-24'), 10);
     eq('late fee: 16 days late → week 3 $20', C.lateFeeFor(charge, S, '2026-10-31'), 20);
     eq('late fee: 23 days late → week 4 $30', C.lateFeeFor(charge, S, '2026-11-07'), 30);
+    // First late day: one rule, tied to ledgerSummary for G = 0, 1, 2 (unpaid on due + G, late on due + G + 1).
+    [0, 1, 2].forEach(function (g) {
+      var gs = { policy: { dues: { graceDays: g } } };
+      var gl = { c: { type: 'charge', item: 'Dues', amount: 250, dueDate: '2026-10-15', date: '2026-09-01', accruesLate: true } };
+      var n = C.firstLateDay(gs);
+      eq('first late day: grace ' + g + ' gives ' + (g + 1), n, g + 1);
+      eq('first late day: grace ' + g + ' is unpaid on due + ' + g, C.ledgerSummary(gl, gs, { asOf: '2026-10-' + (15 + g) }).charges[0].status, 'unpaid');
+      eq('first late day: grace ' + g + ' is late on due + ' + (g + 1), C.ledgerSummary(gl, gs, { asOf: '2026-10-' + (15 + n) }).charges[0].status, 'late');
+    });
+    eq('first late day: no settings use the default grace (1), junk grace counts as 0', [C.firstLateDay({}), C.firstLateDay(null), C.firstLateDay({ policy: { dues: { graceDays: 'x' } } })], [2, 2, 1]);
     eq('late fee: no accrual flag', C.lateFeeFor({ accruesLate: false, dueDate: '2026-10-15' }, S, '2026-12-01'), 0);
     eq('late fee: settled in week 1 stays $5', C.lateFeeFor(Object.assign({ settledAt: '2026-10-20' }, charge), S, '2026-12-01'), 5);
     eq('late fee: plan arranged before due → 0', C.lateFeeFor(Object.assign({ planAt: '2026-10-10', planDueDate: '2026-12-01' }, charge), S, '2026-11-15'), 0);
@@ -231,6 +248,254 @@
     eq('withDefaults keeps stored values', C.withDefaults({ policy: { dues: { amount: 300 } } }).policy.dues.amount, 300);
     eq('withDefaults fills missing', C.withDefaults({ policy: { dues: { amount: 300 } } }).policy.dues.graceDays, 1);
 
+    // ── Terms, carried balances, open items, service dates (exec handover) ──
+    eq('term order: S26 < F26 < S27 < F27', ['F27', 'S27', 'F26', 'S26'].sort(C.termOrder), ['S26', 'F26', 'S27', 'F27']);
+    eq('prevTerm: S27 → F26, F26 → S26, junk → null', [C.prevTerm('S27'), C.prevTerm('F26'), C.prevTerm('junk')], ['F26', 'S26', null]);
+    var tsSettings = C.withDefaults({ sheetPolicy: { term: 'F26', policy: { service: { hoursRequired: 8 } } } });
+    function TS(term, tp) { return C.termSettings(tsSettings, term, tp); }
+    eq('termSettings: sheetPolicy applies to its own term only',
+      [TS('F26').policy.service.hoursRequired, TS('S27').policy.service.hoursRequired, TS('S27') === tsSettings, TS('F26').termRules], [8, 12, true, 'sheet']);
+    eq('termSettings: a saved term policy wins over sheetPolicy', TS('F26', { policy: { service: { hoursRequired: 6 } } }).policy.service.hoursRequired, 6);
+    var saved = { policy: TS('F26').policy, eventTypes: TS('F26').eventTypes };
+    var changed = C.withDefaults({ sheetPolicy: { term: 'F26', policy: { service: { hoursRequired: 8 } } }, policy: { service: { hoursRequired: 15 } } });
+    eq('termSettings: a closed term keeps its numbers after settings change',
+      [C.termSettings(changed, 'F26', saved).policy.service.hoursRequired, C.termSettings(changed, 'F26', saved).termRules], [8, 'term']);
+
+    // Sam Rivera owes $250 dues (due 2026-10-15), paid $100 on 2026-10-20: the rest plus the late fee moves to Spring 2027.
+    function carryFixture() {
+      return {
+        c: { type: 'charge', item: 'Dues', amount: 250, dueDate: '2026-10-15', date: '2026-09-01', accruesLate: true, demeritsIfLate: 0 },
+        p: { type: 'payment', chargeId: 'c', amount: 100, date: '2026-10-20', method: 'cash' }
+      };
+    }
+    var carryBefore = C.ledgerSummary(carryFixture(), S, { asOf: '2026-12-14' });
+    var K = C.carryEntries(carryFixture(), S, { asOf: '2026-12-14', date: '2026-12-14', fromTerm: 'F26', fromLabel: 'Fall 2026', toTerm: 'S27' });
+    var carryAll = carryFixture(); Object.keys(K.carried).forEach(function (k) { carryAll[k] = K.carried[k]; });
+    var carryAfter = C.ledgerSummary(carryAll, S, { asOf: '2026-12-31' });
+    eq('ledger: carried settles the rest, not counted as collected',
+      [K.amount === carryBefore.balance, K.charge.amount === carryBefore.balance, carryAfter.balance, carryAfter.totalPaid, carryAfter.charges[0].status, carryAfter.totalCarried > 0],
+      [true, true, 0, 100, 'carried', true]);
+    eq('ledger: carried entry shape', [Object.keys(K.carried), K.carried.carry_c.carriedTo, K.charge.carriedFrom, K.charge.item, K.charge.accruesLate], [['carry_c'], 'S27', 'F26', 'Fall 2026 balance', false]);
+    var paidFixture = { c: { type: 'charge', item: 'Dues', amount: 250, dueDate: '2026-10-15', date: '2026-09-01', accruesLate: true }, p: { type: 'payment', chargeId: 'c', amount: 250, date: '2026-10-10' } };
+    var K0 = C.carryEntries(paidFixture, S, { asOf: '2026-12-14', date: '2026-12-14', fromTerm: 'F26', fromLabel: 'Fall 2026', toTerm: 'S27' });
+    eq('ledger: nothing owed, nothing carried', [K0.amount, K0.charge, Object.keys(K0.carried).length], [0, null, 0]);
+    var carryRev = carryFixture(); Object.keys(K.carried).forEach(function (k) { carryRev[k] = K.carried[k]; });
+    carryRev.r = { type: 'reversal', reverses: 'carry_c' };
+    eq('ledger: a reversed carried entry owes again', C.ledgerSummary(carryRev, S, { asOf: '2026-12-14' }).balance === carryBefore.balance, true);
+    eq('hasTermRecords: an empty term has none; one ledger entry is enough',
+      [C.hasTermRecords({ attendance: { e1: {} }, excuses: {}, adjustments: {}, rollover: null, ledger: {}, service: {} }),
+       C.hasTermRecords({ attendance: {}, excuses: {}, adjustments: {}, rollover: null, ledger: { x: { type: 'charge' } }, service: {} })], [false, true]);
+    var openAll = {
+      ledger: {
+        jordan: { c: { type: 'charge', item: 'Dues', amount: 50, date: '2026-09-01', accruesLate: true } },
+        taylor: { c: { type: 'charge', item: 'Dues', amount: 50, date: '2026-09-01' }, p: { type: 'payment', chargeId: 'c', amount: 50, date: '2026-09-02' } }
+      },
+      excuseFlags: { e1: { jordan: 'pending', taylor: 'late_pending' }, e2: { jordan: 'approved' } },
+      service: { jordan: { s1: { status: 'pending' }, s2: { status: 'approved' } } }
+    };
+    var oi = C.openItems(openAll, S, { asOf: '2026-12-14' });
+    eq('openItems: counts unpaid people, pending excuses and pending service', [oi.unpaidPeople, oi.unpaidAmount, oi.pendingExcuses, oi.pendingService], [1, 50, 2, 1]);
+    eq('service date: future, before term, missing, ok',
+      [C.serviceDateProblem('2027-01-10', '2026-12-14', { startDate: '2026-08-20' }), C.serviceDateProblem('2026-07-01', '2026-12-14', { startDate: '2026-08-20' }),
+       C.serviceDateProblem('', '2026-12-14', null), C.serviceDateProblem('2026-10-01', '2026-12-14', { startDate: '2026-08-20' })],
+      ['future', 'before-term', 'missing', null]);
+    eq('service date: impossible dates are refused', [C.serviceDateProblem('2027-02-30', '2027-03-01', { startDate: '2027-01-11' }), C.serviceDateProblem('2027-02-29', '2027-03-01', null), C.serviceDateProblem('2027-13-01', '2027-12-01', null), C.serviceDateProblem('2027-02-28', '2027-03-01', null)], ['missing', 'missing', 'missing', null]);
+    // Taylor Brooks: carry a fixed amount, from one day, whatever time of day Start is pressed.
+    var evK = C.carryEntries(carryFixture(), S, { asOf: '2026-12-19T02:30:00.000Z', date: '2026-12-18', fromTerm: 'F26', fromLabel: 'Fall 2026', toTerm: 'S27' });
+    var evK2 = C.carryEntries(carryFixture(), S, { asOf: '2026-12-18', date: '2026-12-18', fromTerm: 'F26', fromLabel: 'Fall 2026', toTerm: 'S27' });
+    eq('carry: an evening ISO asOf with a date uses that date for both amounts', [evK.amount === evK2.amount, evK.charge.amount === evK2.charge.amount, evK.carried.carry_c.amount === evK2.amount], [true, true, true]);
+    var noDateK = C.carryEntries(carryFixture(), S, { asOf: '2026-12-14', fromTerm: 'F26', fromLabel: 'Fall 2026', toTerm: 'S27' });
+    eq('carry: no date defaults to the asOf day', [noDateK.carried.carry_c.date, noDateK.charge.date], ['2026-12-14', '2026-12-14']);
+    eq('carry: each carried entry holds the fixed owed amount', K.carried.carry_c.amount, K.amount);
+    var lateEntries = carryFixture(); Object.keys(K.carried).forEach(function (k) { lateEntries[k] = K.carried[k]; });
+    var lateFirst = { '-Oearly': { type: 'payment', chargeId: 'c', amount: 50, date: '2026-12-14' } };
+    Object.keys(lateEntries).forEach(function (k) { lateFirst[k] = lateEntries[k]; });
+    var lateSum = C.ledgerSummary(lateFirst, S, { asOf: '2026-12-31' });
+    eq('carry: a payment dated on the carry day later does not change what was carried', [lateSum.totalCarried === K.amount, lateSum.balance, lateSum.overpaid], [true, 0, 50]);
+    eq('carry: no payment after the carry means nothing overpaid', C.ledgerSummary(lateEntries, S, { asOf: '2026-12-31' }).overpaid, 0);
+    // Carried keeps the old term's payment demerits (Jordan Ellis, F26 dues with 3 demerits if late).
+    var cdFacts = { events: {}, ledger: { c1: { type: 'charge', item: 'Dues', amount: 250, dueDate: '2026-10-15', date: '2026-09-01', demeritsIfLate: 3 }, p1: { type: 'payment', chargeId: 'c1', amount: 100, date: '2026-10-20' } } };
+    var cdBefore = C.computeDemerits('u', cdFacts, S, { asOf: '2026-12-14' });
+    var cdK = C.carryEntries(cdFacts.ledger, S, { asOf: '2026-12-14', date: '2026-12-14', fromTerm: 'F26', fromLabel: 'Fall 2026', toTerm: 'S27' });
+    var cdLedger = {}; Object.keys(cdFacts.ledger).forEach(function (k) { cdLedger[k] = cdFacts.ledger[k]; }); Object.keys(cdK.carried).forEach(function (k) { cdLedger[k] = cdK.carried[k]; });
+    var cdFactsAfter = { events: {}, ledger: cdLedger };
+    var cdAfter = C.computeDemerits('u', cdFactsAfter, S, { asOf: '2026-12-14' });
+    eq('carried keeps the old term payment demerits', [cdBefore.paymentDemerits, cdAfter.paymentDemerits, cdAfter.total === cdBefore.total], [3, 3, true]);
+    var cdTl = C.demeritTimeline('u', cdFactsAfter, S, { asOf: '2026-12-14' });
+    eq('carried keeps the old term payment demerits in the timeline', cdTl.lines.filter(function (l) { return l.kind === 'payment'; }).length, 1);
+    // Carried keeps a plan's protection (Casey Patel: fine 250 due 2026-10-15, 3 demerits if late, plan to 2027-01-31).
+    var cpLedger = { f: { type: 'charge', item: 'Fine', amount: 250, dueDate: '2026-10-15', date: '2026-09-01', demeritsIfLate: 3 }, pl: { type: 'plan', chargeId: 'f', date: '2026-11-01', planDueDate: '2027-01-31' } };
+    var cpBefore = C.computeDemerits('u', { events: {}, ledger: cpLedger }, S, { asOf: '2026-12-14' });
+    var cpK = C.carryEntries(cpLedger, S, { asOf: '2026-12-14', date: '2026-12-14', fromTerm: 'F26', fromLabel: 'Fall 2026', toTerm: 'S27' });
+    var cpAll = {}; Object.keys(cpLedger).forEach(function (k) { cpAll[k] = cpLedger[k]; }); Object.keys(cpK.carried).forEach(function (k) { cpAll[k] = cpK.carried[k]; });
+    var cpAfter = C.computeDemerits('u', { events: {}, ledger: cpAll }, S, { asOf: '2026-12-14' });
+    eq('carried keeps a plan protection', [cpBefore.paymentDemerits, cpAfter.paymentDemerits, cpAfter.total === cpBefore.total], [0, 0, true]);
+    eq('carried keeps a plan protection in the timeline', C.demeritTimeline('u', { events: {}, ledger: cpAll }, S, { asOf: '2026-12-14' }).lines.filter(function (l) { return l.kind === 'payment'; }).length, 0);
+    // Late fee steps are not a day late after the March clock change.
+    var dstS = C.withDefaults({ policy: { dues: { graceDays: 1 } } });
+    var dstSum = C.ledgerSummary({ c: { type: 'charge', item: 'Dues', amount: 100, dueDate: '2027-03-13', date: '2027-03-01', accruesLate: true } }, dstS, { asOf: '2027-03-15' });
+    eq('late status does not slip a day across the March clock change', [dstSum.charges[0].status, dstSum.lateFees > 0], ['late', true]);
+    eq('service date: a term without startDate has no lower bound', C.serviceDateProblem('2026-01-10', '2026-12-14', { label: 'x' }), null);
+
+    // Task 1b: junk dates, overpaid is money only, carried timeline wording.
+    var junkSum = C.ledgerSummary({ j: { type: 'charge', item: 'Dues', amount: 50, dueDate: 'TBD', date: '2026-09-01' } }, S, { asOf: '2026-12-14' });
+    eq('ledger: a junk due date does not throw and is never late', [junkSum.charges[0].status, junkSum.charges[0].lateFee, junkSum.balance], ['unpaid', 0, 50]);
+    var wvSum = C.ledgerSummary({ w: { type: 'charge', item: 'Fine', amount: 30, date: '2026-09-01' }, wv: { type: 'waiver', chargeId: 'w', amount: 50, date: '2026-09-02' } }, S, { asOf: '2026-12-14' });
+    eq('ledger: a waiver bigger than the charge is not overpaid', wvSum.overpaid, 0);
+    var cdTlDetail = C.demeritTimeline('u', cdFactsAfter, S, { asOf: '2026-12-14' }).lines.filter(function (l) { return l.kind === 'payment'; })[0].detail;
+    eq('carried timeline detail says the balance was carried', cdTlDetail, 'Balance carried to S27; these points stay on this term.');
+    // Task 3c: the closed-term rule, who was a pledge in a closed term, and the close day.
+    eq('isClosedTerm: closed with a real closedAt', C.isClosedTerm({ status: 'closed', closedAt: '2026-12-14T17:00:00.000Z' }), true);
+    eq('isClosedTerm: an active term is not closed', C.isClosedTerm({ status: 'active', closedAt: '2026-12-14T17:00:00.000Z' }), false);
+    eq('isClosedTerm: a junk closedAt is not closed', C.isClosedTerm({ status: 'closed', closedAt: 'junk' }), false);
+    eq('isClosedTerm: the placeholder true and null are not closed', [C.isClosedTerm(true), C.isClosedTerm(null)], [false, false]);
+    eq('pnmInTerm: a saved map with the uid', C.pnmInTerm({ status: 'closed', closedAt: '2026-12-14T17:00:00.000Z', pnmSaved: true, pnm: { u1: true } }, 'u1', 'active'), true);
+    eq('pnmInTerm: saved marker and no map means nobody was a pledge', C.pnmInTerm({ status: 'closed', closedAt: '2026-12-14T17:00:00.000Z', pnmSaved: true }, 'u1', 'pnm'), false);
+    eq('pnmInTerm: no marker and no map uses the current status', C.pnmInTerm({ status: 'closed', closedAt: '2026-12-14T17:00:00.000Z' }, 'u1', 'pnm'), true);
+    eq('pnmInTerm: a map without the uid', C.pnmInTerm({ status: 'closed', closedAt: '2026-12-14T17:00:00.000Z', pnm: { u2: true } }, 'u1', 'pnm'), false);
+    eq('closeDay: the local close day of a closed term, and empty otherwise', [C.closeDay({ status: 'closed', closedAt: '2026-12-14T17:00:00.000Z' }), C.closeDay({ status: 'active' }), C.closeDay(true)], ['2026-12-14', '', '']);
+    // Task 11: closingWrites builds everything Start writes for the closing term. Sam Rivera and Jordan Ellis are
+    // pledges, Taylor Brooks is active and paid in full, Alex Moreno has no ledger. Casey Patel presses Start.
+    function cwInput(over) {
+      var input = {
+        old: 'F26', id: 'S27', fromLabel: 'Fall 2026', today: '2026-12-14', now: '2026-12-14T17:00:00.000Z',
+        me: { uid: 'casey', name: 'Casey Patel' },
+        settings: C.termSettings(C.withDefaults({ sheetPolicy: { term: 'F26', policy: { service: { hoursRequired: 8 } } } }), 'F26', null),
+        directory: { sam: { name: 'Sam Rivera', status: 'pnm' }, jordan: { name: 'Jordan Ellis', status: 'pnm' }, taylor: { name: 'Taylor Brooks', status: 'active' }, alex: { name: 'Alex Moreno', status: 'active' } },
+        ledger: {
+          sam: carryFixture(),
+          taylor: { c: { type: 'charge', item: 'Dues', amount: 250, dueDate: '2026-10-15', date: '2026-09-01', accruesLate: true }, p: { type: 'payment', chargeId: 'c', amount: 250, date: '2026-10-10' } },
+          jordan: {}
+        },
+        carry: true, dueDate: '2027-02-01'
+      };
+      Object.keys(over || {}).forEach(function (k) { input[k] = over[k]; });
+      return input;
+    }
+    function cwUnder(W, prefix) {
+      var out = {};
+      Object.keys(W).forEach(function (p) { if (p.indexOf(prefix) === 0) out[p.slice(prefix.length)] = W[p]; });
+      return out;
+    }
+    var cwS = cwInput().settings, cw = C.closingWrites(cwInput());
+    eq('closingWrites: saves the policy and who was a pledge',
+      [cw['terms/F26/pnm'], cw['terms/F26/pnmSaved'], JSON.stringify(cw['terms/F26/policy'].policy) === JSON.stringify(cwS.policy),
+       cw['terms/F26/policy'].policy.service.hoursRequired, JSON.stringify(cw['terms/F26/policy'].eventTypes) === JSON.stringify(cwS.eventTypes), cw['terms/F26/policy'].savedAt],
+      [{ sam: true, jordan: true }, true, true, 8, true, '2026-12-14T17:00:00.000Z']);
+    var cwNone = C.closingWrites(cwInput({ directory: { taylor: { status: 'active' }, alex: { status: 'alumnus' } } }));
+    eq('closingWrites: no pledges stores pnm null and pnmSaved true', ['terms/F26/pnm' in cwNone, cwNone['terms/F26/pnm'], cwNone['terms/F26/pnmSaved']], [true, null, true]);
+    var cwBefore = C.ledgerSummary(carryFixture(), cwS, { asOf: '2026-12-14' });
+    var cwSamOld = carryFixture(), cwSamNew = cwUnder(cw, 'ledger/F26/sam/');
+    Object.keys(cwSamNew).forEach(function (k) { cwSamOld[k] = cwSamNew[k]; });
+    var cwAfter = C.ledgerSummary(cwSamOld, cwS, { asOf: '2026-12-14' }), cwLater = C.ledgerSummary(cwSamOld, cwS, { asOf: '2027-03-01' });
+    var cwCharge = cw['ledger/S27/sam/balance_F26'];
+    eq('closingWrites: carries a partial payment with a late fee',
+      [cwBefore.lateFees > 0, cwCharge.amount === cwBefore.balance, cwAfter.balance, cwLater.balance, cwAfter.totalPaid === cwBefore.totalPaid, cwAfter.totalPaid,
+       Object.keys(cwSamNew), cwCharge.item, cwCharge.dueDate, cwCharge.carriedFrom, cwCharge.accruesLate, cwSamNew.carry_c.carriedTo],
+      [true, true, 0, 0, true, 100, ['carry_c'], 'Fall 2026 balance', '2027-02-01', 'F26', false, 'S27']);
+    eq('closingWrites: nothing owed, nothing carried',
+      Object.keys(cw).filter(function (p) { return /^ledger\//.test(p); }).filter(function (p) { return !/\/sam\//.test(p); }), []);
+    var cwOff = C.closingWrites(cwInput({ carry: false }));
+    eq('closingWrites: carry off writes no ledger paths', Object.keys(cwOff).sort(), ['terms/F26/pnm', 'terms/F26/pnmSaved', 'terms/F26/policy']);
+    // Review fix: Start re-checks the live terms and currentTerm, so a stale preview cannot overwrite or re-close.
+    eq('startConflict: clear when the new term is absent and the current term is unchanged',
+      C.startConflict({ id: 'S27', old: 'F26', terms: { F26: { status: 'active' } }, currentTerm: 'F26' }), null);
+    eq('startConflict: refuses a new term that now exists',
+      C.startConflict({ id: 'S27', old: 'F26', terms: { F26: { status: 'closed' }, S27: { status: 'active' } }, currentTerm: 'S27' }), 'S27 already exists. Pick the next semester\'s code.');
+    eq('startConflict: refuses when the current term moved on',
+      C.startConflict({ id: 'S28', old: 'F26', terms: { F26: { status: 'closed' }, S27: { status: 'active' } }, currentTerm: 'S27' }), 'The current term is now S27. Reload the page.');
+    eq('startConflict: refuses when the old term is already closed',
+      C.startConflict({ id: 'S28', old: 'F26', terms: { F26: { status: 'closed' } }, currentTerm: 'F26' }), 'F26 is already closed. Reload the page.');
+    eq('startConflict: a missing terms node and currentTerm is fine for the first term',
+      C.startConflict({ id: 'F26', old: 'S26', terms: null, currentTerm: null }), null);
+    var cwNoName = C.closingWrites(cwInput({ me: { uid: 'casey' } }));
+    var cwLedgerPaths = Object.keys(cw).filter(function (p) { return /^ledger\//.test(p); });
+    eq('closingWrites: every ledger entry has createdBy, createdByName and createdAt',
+      [cwLedgerPaths.length, cwLedgerPaths.every(function (p) { return cw[p].createdBy === 'casey' && cw[p].createdByName === 'Casey Patel' && cw[p].createdAt === '2026-12-14T17:00:00.000Z' && !!cw[p].type; }),
+       Object.keys(cwNoName).filter(function (p) { return /^ledger\//.test(p); }).every(function (p) { return cwNoName[p].createdByName === ''; })],
+      [2, true, true]);
+    function cwHoles(v, path, out) {
+      if (v === undefined || (typeof v === 'number' && !isFinite(v))) out.push(path);
+      else if (v && typeof v === 'object') Object.keys(v).forEach(function (k) { cwHoles(v[k], path + '/' + k, out); });
+      return out;
+    }
+    eq('closingWrites: no undefined values anywhere',
+      [cwHoles(cw, '', []), cwHoles(cwNoName, '', []), cwHoles(C.closingWrites(cwInput({ dueDate: '', fromLabel: '' })), '', []), cwHoles(cwNone, '', [])], [[], [], [], []]);
+    eq('closingWrites: every path is a safe database path, none inside another',
+      [Object.keys(cw).every(function (p) { return p.split('/').every(function (seg) { return seg !== '' && !/[.#$\[\]]/.test(seg); }); }),
+       Object.keys(cw).some(function (a) { return Object.keys(cw).some(function (b) { return a !== b && b.indexOf(a + '/') === 0; }); })],
+      [true, false]);
+    eq('closingWrites: a missing label names the balance after the term code, with no due date',
+      [C.closingWrites(cwInput({ fromLabel: '', dueDate: '' }))['ledger/S27/sam/balance_F26'].item, C.closingWrites(cwInput({ fromLabel: '', dueDate: '' }))['ledger/S27/sam/balance_F26'].dueDate], ['F26 balance', null]);
+    var cwRev = carryFixture();
+    cwRev.carry_c = { type: 'carried', chargeId: 'c', amount: 165, date: '2026-12-01', carriedTo: 'S27' };
+    cwRev.r = { type: 'reversal', reverses: 'carry_c', date: '2026-12-02' };
+    var cwRevW = cwUnder(C.closingWrites(cwInput({ ledger: { sam: cwRev } })), 'ledger/F26/sam/');
+    eq('closingWrites: a reversed carry gets a fresh key (the ledger never overwrites)', Object.keys(cwRevW), ['carry_c_2']);
+    // The sheet copy keyed duplicate rows c, c_2, c_3: the fresh key for c must not take c_2's carry key.
+    var cwSib = carryFixture();
+    cwSib.c_2 = { type: 'charge', item: 'Late fee', amount: 15, date: '2026-09-01', accruesLate: false };
+    cwSib.carry_c = { type: 'carried', chargeId: 'c', amount: 165, date: '2026-12-01', carriedTo: 'S27' };
+    cwSib.r = { type: 'reversal', reverses: 'carry_c', date: '2026-12-02' };
+    var cwSibBefore = C.ledgerSummary(JSON.parse(JSON.stringify(cwSib)), cwS, { asOf: '2026-12-14' });
+    var cwSibAll = C.closingWrites(cwInput({ ledger: { sam: JSON.parse(JSON.stringify(cwSib)) } })), cwSibW = cwUnder(cwSibAll, 'ledger/F26/sam/');
+    var cwSibOld = JSON.parse(JSON.stringify(cwSib));
+    Object.keys(cwSibW).forEach(function (k) { cwSibOld[k] = cwSibW[k]; });
+    eq('closingWrites: a fresh carry key never takes the carry key of a sibling charge',
+      [Object.keys(cwSibW).sort(), Object.keys(cwSibW).sort().map(function (k) { return cwSibW[k].chargeId; }),
+       Object.keys(cwSibW).some(function (k) { return k in cwSib; }), cwSibAll['ledger/S27/sam/balance_F26'].amount === cwSibBefore.balance,
+       C.ledgerSummary(cwSibOld, cwS, { asOf: '2026-12-14' }).balance, C.ledgerSummary(cwSibOld, cwS, { asOf: '2027-03-01' }).balance],
+      [['carry_c_2', 'carry_c_3'], ['c_2', 'c'], false, true, 0, 0]);
+    function cwThrows(over) { try { C.closingWrites(cwInput(over)); return false; } catch (e) { return true; } }
+    eq('closingWrites: refuses a bad term code, a missing time, or a carry with no officer or day',
+      [cwThrows({ old: 'F2.6' }), cwThrows({ id: 'F26' }), cwThrows({ now: '' }), cwThrows({ me: {} }), cwThrows({ today: '' }), cwThrows({ me: {}, carry: false }), cwThrows({})],
+      [true, true, true, true, true, false, false]);
+    eq('closingWrites: refuses a new term that is not after the closing one',
+      [cwThrows({ id: 'S26' }), cwThrows({ id: 'F26' }), cwThrows({ id: 'S27' }), cwThrows({ old: 'S26', id: 'F26' })], [true, true, false, false]);
+    var cwMsg = ''; try { C.closingWrites(cwInput({ id: 'S26' })); } catch (e) { cwMsg = e.message; }
+    eq('closingWrites: the refusal names the closing term', cwMsg, 'The new term must come after F26.');
+    var credAll = { ledger: { sam: { c: { type: 'charge', item: 'Dues', amount: 50, date: '2026-09-01' }, p: { type: 'payment', chargeId: 'c', amount: 100, date: '2026-09-02' } }, taylor: { c: { type: 'charge', item: 'Dues', amount: 50, date: '2026-09-01' }, p: { type: 'payment', chargeId: 'c', amount: 50, date: '2026-09-02' } } } };
+    // Credits count money only: a waiver bigger than the charge and a carried entry with no payment are not credits.
+    credAll.ledger.jordan = { c: { type: 'charge', item: 'Dues', amount: 50, date: '2026-09-01' }, w: { type: 'waiver', chargeId: 'c', amount: 80, date: '2026-09-02' } };
+    credAll.ledger.alex = { c: { type: 'charge', item: 'Dues', amount: 50, date: '2026-09-01' }, k: { type: 'carried', chargeId: 'c', amount: 50, date: '2026-09-02', carriedTo: 'S27' } };
+    var oiC = C.openItems(credAll, S, { asOf: '2026-12-14' }), oiN = C.openItems({ ledger: { taylor: credAll.ledger.taylor } }, S, { asOf: '2026-12-14' });
+    eq('openItems: counts brothers with a credit and the total', [[oiC.creditPeople, oiC.creditAmount], [oiN.creditPeople, oiN.creditAmount]], [[1, 50], [0, 0]]);
+    // ── duesCharge: who counts as charged dues (the Treasurer page asks this) ──
+    function dcSum(entries) { return C.ledgerSummary(entries, S, { asOf: '2026-12-14' }); }
+    var dcShDues = dcSum({ sh_1: { type: 'charge', item: 'Dues', amount: 100, date: '2026-09-01' } });
+    var dcPnm = dcSum({ pnmdues_F26: { type: 'charge', item: 'PNM dues', amount: 50, date: '2026-09-01' } });
+    var dcLate = dcSum({ late_1: { type: 'charge', item: 'Late fee', amount: 15, date: '2026-09-01' } });
+    var dcRev = dcSum({ dues_F26: { type: 'charge', item: 'Dues', amount: 100, date: '2026-09-01' }, r: { type: 'reversal', reverses: 'dues_F26', date: '2026-09-02' } });
+    eq('duesCharge: brother dues from the sheet copy (sh key, item Dues)', [!!C.duesCharge(dcShDues, 'brother'), C.duesCharge(dcShDues, 'brother') && C.duesCharge(dcShDues, 'brother').amount, C.duesCharge(dcShDues, 'pnm')], [true, 100, null]);
+    eq('duesCharge: PNM dues only for kind pnm', [!!C.duesCharge(dcPnm, 'pnm'), C.duesCharge(dcPnm, 'brother')], [true, null]);
+    var dcDuesLate = dcSum({ dl_1: { type: 'charge', item: 'Dues late fee', amount: 15, date: '2026-09-01' } });
+    eq('duesCharge: an item naming both dues and late is a late fee, not dues', [C.duesCharge(dcDuesLate, 'brother'), C.duesCharge(dcDuesLate, 'pnm')], [null, null]);
+    eq('duesCharge: a late-fee item is not dues', [C.duesCharge(dcLate, 'brother'), C.duesCharge(dcLate, 'pnm'), C.duesCharge(dcSum({}), 'brother')], [null, null, null]);
+    eq('duesCharge: a reversed dues charge is not counted', C.duesCharge(dcRev, 'brother'), null);
+    // ── canReverseCharge: which charges the Treasurer may reverse (only an untouched, ordinary charge) ──
+    var rcSum = dcSum({
+      plain: { type: 'charge', item: 'Formal', amount: 40, date: '2026-09-01' },
+      part: { type: 'charge', item: 'Shirt', amount: 20, date: '2026-09-01' }, partPay: { type: 'payment', chargeId: 'part', amount: 5, date: '2026-09-02' },
+      buyout_abc: { type: 'charge', item: 'Buy-out', amount: 50, date: '2026-09-01' },
+      balance_F26: { type: 'charge', item: 'Fall 2026 balance', amount: 30, date: '2026-12-14', carriedFrom: 'F26' },
+      gone: { type: 'charge', item: 'Retreat', amount: 60, date: '2026-09-01' }, goneCarry: { type: 'carried', chargeId: 'gone', amount: 60, date: '2026-12-14', carriedTo: 'S27' },
+      waived: { type: 'charge', item: 'Pin', amount: 10, date: '2026-09-01' }, waivedW: { type: 'waiver', chargeId: 'waived', amount: 0, date: '2026-09-02' }
+    });
+    function rcBy(key) { return rcSum.charges.filter(function (c) { return c.key === key; })[0]; }
+    eq('canReverseCharge: an ordinary charge with nothing paid can be reversed', C.canReverseCharge(rcBy('plain')), true);
+    eq('canReverseCharge: not once anything is paid', C.canReverseCharge(rcBy('part')), false);
+    eq('canReverseCharge: not a buy-out or a balance carried in', [C.canReverseCharge(rcBy('buyout_abc')), C.canReverseCharge(rcBy('balance_F26'))], [false, false]);
+    eq('canReverseCharge: not a charge carried to the next term', [rcBy('gone').status, C.canReverseCharge(rcBy('gone'))], ['carried', false]);
+    eq('canReverseCharge: not a reversed charge, and not nothing', [C.canReverseCharge({ key: 'x', paid: 0, carried: 0, reversed: true }), C.canReverseCharge(null)], [false, false]);
+    eq('canReverseCharge: a waived charge with nothing paid can still be reversed (as before)', C.canReverseCharge(rcBy('waived')), true);
+    // ── keyReversed: a reversed charge key can never be written again (the ledger is append-only) ──
+    var krEntries = { dues_F26: { type: 'charge', item: 'Dues', amount: 100 }, r1: { type: 'reversal', reverses: 'dues_F26' }, p1: { type: 'payment', chargeId: 'fee_x', amount: 5 } };
+    eq('keyReversed: true only when a reversal names that key', [C.keyReversed(krEntries, 'dues_F26'), C.keyReversed(krEntries, 'fee_x'), C.keyReversed(krEntries, 'r1'), C.keyReversed({}, 'dues_F26'), C.keyReversed(null, 'dues_F26'), C.keyReversed({ a: null }, 'dues_F26')], [true, false, false, false, false, false]);
+    // ── serviceHoursProblem: hours typed to approve or edit a service entry (0 to 24) ──
+    eq('serviceHoursProblem: 0 to 24 hours is fine', [C.serviceHoursProblem('0'), C.serviceHoursProblem('2.5'), C.serviceHoursProblem('24'), C.serviceHoursProblem(3)], [null, null, null, null]);
+    eq('serviceHoursProblem: blank, text or a negative number asks for the hours', [C.serviceHoursProblem(''), C.serviceHoursProblem('abc'), C.serviceHoursProblem('-1'), C.serviceHoursProblem(null)],
+      ['Enter the hours to approve (0 or more).', 'Enter the hours to approve (0 or more).', 'Enter the hours to approve (0 or more).', 'Enter the hours to approve (0 or more).']);
+    eq('serviceHoursProblem: more than 24 hours asks to check the number', [C.MAX_SERVICE_HOURS, C.serviceHoursProblem('24.25'), C.serviceHoursProblem('100')], [24, 'More than 24 hours in one entry? Check the number.', 'More than 24 hours in one entry? Check the number.']);
     // ── Family tree (js/family-tree-core.js): a small chapter with one family of four and one loner ──
     var T = window.FamilyTreeCore;
     var tree = {

@@ -1,7 +1,6 @@
 /**
  * Marshal — pledge classes, PNM meeting attendance, exams and initiation
  * readiness against the bylaws (hours, events, weeks, exams).
- * While the Tracker sheet is the record (OpsMode) the page is read-only for everyone, admins too.
  */
 (function (global) {
   'use strict';
@@ -11,9 +10,16 @@
   var me = null, S = null, term = null;
   var classes = {}, pledges = {}, directory = {}, service = {}, pledgeAtt = {};
   var classId = null, meetingId = null, marks = {};
-  var readOnly = true;   // the Tracker sheet owns the data until an admin switches the source of truth
 
   function $(id) { return document.getElementById(id); }
+
+  /** The first load failed (network, rules, a bug): say so at the top of the page; the details go to the console. */
+  function loadFailed(err) {
+    console.error('Page load failed', err);
+    var el = $('page-status');
+    el.textContent = 'Could not load this page. Reload, or check that you are signed in.';
+    el.classList.remove('hidden');
+  }
   function setStatus(id, msg, kind) { var el = $(id); el.textContent = msg || ''; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
   function name(uid) { var d = directory[uid]; return d ? d.name : uid; }
   function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(t) + '</span>'; }
@@ -45,11 +51,10 @@
     $('pnm-pool').innerHTML = pool.length ? pool.map(function (u) {
       var p = pledges[u]; var inClass = p && p.classId === classId && !p.depledgedAt;
       return '<li><span class="bro-name">' + esc(name(u)) + '</span>' + (inClass ? pill('in class', 'good') : (p && p.depledgedAt ? pill('de-pledged', 'bad') : '')) +
-        (inClass || readOnly ? '' : '<button type="button" class="btn ghost btn-small pool-add" data-uid="' + esc(u) + '" style="margin:0;"' + (classId ? '' : ' disabled') + '>Add</button>') + '</li>';
+        (inClass ? '' : '<button type="button" class="btn ghost btn-small pool-add" data-uid="' + esc(u) + '" style="margin:0;"' + (classId ? '' : ' disabled') + '>Add</button>') + '</li>';
     }).join('') : '<li class="section-empty">No PNM accounts yet. Approve them as PNM on User Management.</li>';
     $('pnm-pool').querySelectorAll('.pool-add').forEach(function (b) {
       b.addEventListener('click', function () {
-        if (readOnly) return;
         var uid = this.getAttribute('data-uid'); var c = classes[classId];
         PortalOps.db.ref('pledges/' + uid).update({ classId: classId, startDate: c.startDate || C.ymd(new Date()), depledgedAt: null, updatedBy: me.uid, updatedAt: new Date().toISOString() }).then(reload).catch(function (err) { alert(err.message || 'Failed.'); });
       });
@@ -71,26 +76,23 @@
       function chk(key) { var c = r.checks.find(function (x) { return x.key === key; }); return c ? pill(c.value || (c.ok ? '✓' : '·'), c.ok ? 'good' : 'warn') : '—'; }
       function exam(e) {
         var passed = !!(pl[e] && pl[e].passed);
-        if (readOnly) return passed ? pill('passed', 'good') : pill('not yet', 'warn');
         return '<label><input type="checkbox" class="exam" data-uid="' + esc(uid) + '" data-e="' + e + '"' + (passed ? ' checked' : '') + '></label>';
       }
       return '<tr><td><strong>' + esc(name(uid)) + '</strong>' + (pl.initiatedAt ? ' ' + pill('initiated', 'good') : '') + '</td><td>' + chk('hours') + '</td><td>' + chk('events') + '</td><td>' + chk('weeks') + '</td>' +
         '<td>' + exam('nationalExam') + '</td>' +
         '<td>' + exam('chapterExam') + '</td>' +
         '<td>' + attended + ' / ' + recorded + '</td><td>' + (r.ready ? pill('Ready', 'good') : pill('Not yet', 'warn')) + '</td>' +
-        '<td>' + (readOnly ? '' : '<button type="button" class="btn-text act" data-a="initiate" data-uid="' + esc(uid) + '">initiated</button> · <button type="button" class="btn-text act" data-a="depledge" data-uid="' + esc(uid) + '">de-pledge</button>') + '</td></tr>';
+        '<td><button type="button" class="btn-text act" data-a="initiate" data-uid="' + esc(uid) + '">initiated</button> · <button type="button" class="btn-text act" data-a="depledge" data-uid="' + esc(uid) + '">de-pledge</button></td></tr>';
     }).join('') : '<tr><td colspan="9" class="section-empty">No PNMs in this class yet.</td></tr>';
     $('rd-count').textContent = members.length ? ready + ' of ' + members.length + ' ready' : '';
     $('rd-tbody').querySelectorAll('.exam').forEach(function (cb) {
       cb.addEventListener('change', function () {
-        if (readOnly) return;
         var uid = this.getAttribute('data-uid'), e = this.getAttribute('data-e');
         PortalOps.db.ref('pledges/' + uid + '/' + e).set(this.checked ? { passed: true, date: C.ymd(new Date()), enteredBy: me.uid } : null).then(reload).catch(function (err) { alert(err.message || 'Failed.'); });
       });
     });
     $('rd-tbody').querySelectorAll('.act').forEach(function (b) {
       b.addEventListener('click', function () {
-        if (readOnly) return;
         var uid = this.getAttribute('data-uid'), a = this.getAttribute('data-a');
         var field = a === 'initiate' ? 'initiatedAt' : 'depledgedAt';
         if (!confirm((a === 'initiate' ? 'Mark ' + name(uid) + ' as initiated? An admin then changes their status to active on User Management.' : 'Mark ' + name(uid) + ' as de-pledged?'))) return;
@@ -108,22 +110,20 @@
     var existing = (pledgeAtt[meetingId] || {});
     marks = {}; classMembers().forEach(function (u) { marks[u] = existing[u] ? !!existing[u].present : false; });
     $('ma-list').innerHTML = Object.keys(marks).sort(function (a, b) { return name(a).localeCompare(name(b)); }).map(function (u) {
-      if (readOnly) return '<li><span class="bro-name">' + esc(name(u)) + '</span>' + (!existing[u] ? pill('not marked') : (marks[u] ? pill('Present', 'good') : pill('Absent', 'bad'))) + '</li>';
       return '<li><span class="bro-name">' + esc(name(u)) + '</span><span class="option-presets" style="margin:0; gap:0.3rem;">' +
-        '<button type="button" class="option-preset-btn good mk' + (marks[u] ? ' selected' : '') + '" data-uid="' + esc(u) + '" data-v="1" style="padding:0.3rem 0.7rem;">Present</button>' +
-        '<button type="button" class="option-preset-btn bad mk' + (!marks[u] ? ' selected' : '') + '" data-uid="' + esc(u) + '" data-v="0" style="padding:0.3rem 0.7rem;">Absent</button></span></li>';
+        '<button type="button" class="option-preset-btn good mk mark-btn' + (marks[u] ? ' selected' : '') + '" data-uid="' + esc(u) + '" data-v="1" style="padding:0.3rem 0.7rem;">Present</button>' +
+        '<button type="button" class="option-preset-btn bad mk mark-btn' + (!marks[u] ? ' selected' : '') + '" data-uid="' + esc(u) + '" data-v="0" style="padding:0.3rem 0.7rem;">Absent</button></span></li>';
     }).join('') || '<li class="section-empty">Add PNMs to the class first.</li>';
-    $('ma-list').querySelectorAll('.mk').forEach(function (b) { b.addEventListener('click', function () { if (readOnly) return; marks[this.getAttribute('data-uid')] = this.getAttribute('data-v') === '1'; renderMeetings(); }); });
+    $('ma-list').querySelectorAll('.mk').forEach(function (b) { b.addEventListener('click', function () { marks[this.getAttribute('data-uid')] = this.getAttribute('data-v') === '1'; renderMeetings(); }); });
   }
   function saveMeeting() {
-    if (readOnly || !meetingId) return;
+    if (!meetingId) return;
     var updates = {}, now = new Date().toISOString();
     Object.keys(marks).forEach(function (u) { updates['pledgeAttendance/' + classId + '/' + meetingId + '/' + u] = { present: !!marks[u], markedBy: me.uid, markedAt: now }; });
     PortalOps.db.ref().update(updates).then(function () { setStatus('ma-status', 'Saved.', 'success'); return reload(); }).catch(function (err) { setStatus('ma-status', err.message || 'Failed.', 'error'); });
   }
 
   function createClass() {
-    if (readOnly) return;
     var label = $('pc-label').value.trim(), start = $('pc-start').value;
     if (!label || !start) return setStatus('pc-status', 'Label and start date are required.', 'error');
     var meetingsObj = {};
@@ -132,6 +132,7 @@
       meetingsObj['m' + i] = { title: title, date: C.ymd(date) || null, order: i };
     });
     var id = C.nameKey(label) || 'pc_' + Date.now();
+    if (classes && classes[id]) return setStatus('pc-status', 'A class with that name already exists. Pick another name.', 'error');
     PortalOps.db.ref('pledgeClasses/' + id).set(Object.assign({ label: label, termId: term, startDate: start, targetInitiation: $('pc-init').value || null, meetings: meetingsObj }, PortalOps.audit(me)))
       .then(function () { classId = id; setStatus('pc-status', 'Created.', 'success'); return reload(); }).catch(function (err) { setStatus('pc-status', err.message || 'Failed.', 'error'); });
   }
@@ -142,17 +143,13 @@
     PortalAuth.requirePerm(['pledges', 'standards']).then(function (profile) {
       if (!profile) return;
       me = profile; PortalAuth.initNav(profile);
-      return PortalOps.preview({ profile: me, el: $('ops-banner'), what: 'pledge records', onRefresh: function () { if (S) reload(); } });
-    }).then(function (st) {
-      if (!st) return;
-      readOnly = st.readOnly;
       $('pc-start').value = C.ymd(new Date());
       $('pc-select').addEventListener('change', function () { classId = this.value || null; meetingId = null; reload(); });
       $('ma-meeting').addEventListener('change', function () { meetingId = this.value; renderMeetings(); });
       $('btn-pc-create').addEventListener('click', createClass);
       $('btn-ma-save').addEventListener('click', saveMeeting);
       return reload();
-    });
+    }).catch(loadFailed);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof window !== 'undefined' ? window : this);

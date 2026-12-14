@@ -160,12 +160,12 @@
     });
     // Nodes
     idx.list.forEach(function (m) {
-      var p = pt(m.id), col = colorOf(m.id), ph = photos[m.id];
+      var p = pt(m.id), col = colorOf(m.id), ph = photoData(m.id);
       var cls = 'ft-node' + (m.id === selectedId ? ' selected' : '');
       var g = '<g class="' + cls + '" data-id="' + esc(m.id) + '" transform="translate(' + p.x + ',' + p.y + ')">';
-      if (ph && ph.data) {
+      if (ph) {
         g += '<circle class="ft-photo-ring" cx="' + (G.nodeW / 2) + '" cy="' + (-G.photoR + 10) + '" r="' + (G.photoR + 2) + '"/>' +
-             '<image href="' + ph.data + '" x="' + (G.nodeW / 2 - G.photoR) + '" y="' + (-G.photoR * 2 + 10) + '" width="' + (G.photoR * 2) + '" height="' + (G.photoR * 2) + '" preserveAspectRatio="xMidYMid slice" style="clip-path:circle(50%)"/>';
+             '<image data-photo-id="' + esc(m.id) + '" x="' + (G.nodeW / 2 - G.photoR) + '" y="' + (-G.photoR * 2 + 10) + '" width="' + (G.photoR * 2) + '" height="' + (G.photoR * 2) + '" preserveAspectRatio="xMidYMid slice" style="clip-path:circle(50%)"/>';
       }
       g += '<rect class="ft-pill" x="0" y="0" width="' + G.nodeW + '" height="' + G.nodeH + '" rx="' + (G.nodeH / 2) + '" fill="' + col.fill + '"/>' +
            '<text class="ft-name" x="' + (G.nodeW / 2) + '" y="19" text-anchor="middle" fill="' + col.text + '">' + esc(clip(m.name, 20)) + '</text>' +
@@ -177,13 +177,14 @@
     });
     svg.setAttribute('width', size.w); svg.setAttribute('height', size.h);
     svg.innerHTML = '<g id="ft-world" transform="' + transform() + '">' + parts.join('') + '</g>';
+    fillPhotos(svg);
     drawLabels();
     applyView();
   }
   function clip(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
 
   function line(bigId, litId, dashed) {
-    var a = pt(bigId), b = pt(litId), hasPhoto = !!(photos[litId] && photos[litId].data);
+    var a = pt(bigId), b = pt(litId), hasPhoto = !!photoData(litId);
     var x1 = a.x + G.nodeW / 2, y1 = a.y + G.nodeH;
     var x2 = b.x + G.nodeW / 2, y2 = b.y - (hasPhoto ? G.photoR * 2 - 10 : 0);
     var d;
@@ -195,6 +196,23 @@
       d = 'M' + x1 + ',' + y1 + ' L' + x1 + ',' + ym + ' L' + x2 + ',' + ym + ' L' + x2 + ',' + y2;
     }
     return '<path class="ft-line' + (dashed ? ' cobig' : '') + '" d="' + d + '"/>';
+  }
+
+  /** A stored photo's data URL when it passes PortalPhotos.isPhotoData (a plain JPEG data URL), else ''. */
+  function photoData(id) {
+    var ph = photos[id];
+    return ph && global.PortalPhotos.isPhotoData(ph.data) ? ph.data : '';
+  }
+  /** Sets each marked picture inside root from the checked photo data, through properties (never markup). */
+  function fillPhotos(root) {
+    var els = root.querySelectorAll('[data-photo-id]');
+    for (var k = 0; k < els.length; k++) {
+      var el = els[k], d = photoData(el.getAttribute('data-photo-id')), tag = el.tagName.toLowerCase();
+      if (!d) continue;
+      if (tag === 'image') el.setAttribute('href', d);
+      else if (tag === 'img') el.src = d;
+      else el.style.backgroundImage = 'url(' + d + ')';
+    }
   }
 
   /** Class labels live in HTML so they stay readable at any zoom: placed per row in applyView. */
@@ -325,10 +343,10 @@
   function showCard(id) {
     editing = null;
     var m = fullIdx.byId[id]; if (!m) return;
-    var rel = T.relations(fullIdx, id), ph = photos[id], col = colorOf(id);
+    var rel = T.relations(fullIdx, id), ph = photoData(id), col = colorOf(id);
     var fam = T.isSingle(fullIdx, rel.rootId) ? null : T.families(fullIdx).filter(function (f) { return f.rootId === rel.rootId; })[0];
     var html = '<div class="ft-card-head">' +
-      (ph && ph.data ? '<img class="ft-card-photo" src="' + ph.data + '" alt="">' : '<div class="ft-card-photo ft-card-initials" style="background:' + col.fill + ';color:' + col.text + '">' + esc(initials(m.name)) + '</div>') +
+      (ph ? '<img class="ft-card-photo" data-photo-id="' + esc(id) + '" alt="">' : '<div class="ft-card-photo ft-card-initials" style="background:' + col.fill + ';color:' + col.text + '">' + esc(initials(m.name)) + '</div>') +
       '<div><h2>' + esc(m.name) + (m.status ? ' <span class="ft-status-chip" title="Only officers see this">' + esc(T.STATUSES[m.status] || m.status) + '</span>' : '') + '</h2>' +
       (T.signs(m.offices).length ? '<p class="ft-signs">' + T.signs(m.offices).map(function (s) { return '<span class="ft-mark-chip" title="' + esc(s.label) + '">' + esc(s.sign) + '</span> ' + esc(s.label); }).join(' · ') + '</p>' : '') +
       (m.fullName && m.fullName !== m.name ? '<p class="ft-card-full">' + esc(m.fullName) + '</p>' : '') +
@@ -370,6 +388,7 @@
 
   function openPanel(html) {
     $('ft-panel-body').innerHTML = html;
+    fillPhotos($('ft-panel-body'));
     $('ft-panel-body').scrollTop = 0;
     $('ft-panel').classList.remove('hidden');
     $('ft-backdrop').classList.toggle('hidden', window.innerWidth >= 768);
@@ -412,7 +431,7 @@
     var isRoot = !m.bigId;
     var privOk = privState === 'ok';                           // standing and note loaded, so this save may write them
     var classOpts = classes.map(function (c) { return '<option' + (c === m.pledgeClass ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '<option value="__new">+ New class (' + esc(T.nextClass(classes)) + ')</option>';
-    var ph = id ? photos[id] : null;
+    var hasPh = !!(id && photoData(id));
     var html = '<h2>' + (id ? 'Edit ' + esc(m.name) : 'Add a brother') + '</h2>' +
       '<label class="field-label" for="fe-name">Name</label><input class="field" id="fe-name" maxlength="80" value="' + esc(m.name || '') + '">' +
       '<div class="ft-two"><div><label class="field-label" for="fe-roll">Roll #</label><input class="field" id="fe-roll" inputmode="numeric" value="' + esc(m.roll != null ? m.roll : '') + '"></div>' +
@@ -425,9 +444,9 @@
       '<label class="field-label" for="fe-roles">Exec roles (text, e.g. Regent - 2024)</label><input class="field" id="fe-roles" maxlength="120" value="' + esc(m.roles || '') + '"></details>' +
       personPicker('fe-big', 'Big', m.bigId, id) +
       personPicker('fe-big2', 'Co-big (only if two people share a little)', m.big2Id, id) +
-      '<div class="ft-photo-row"><div class="ft-card-photo ft-card-initials" id="fe-photo-preview"' + (ph && ph.data ? ' style="background-image:url(' + ph.data + ')"' : '') + '>' + (ph && ph.data ? '' : esc(initials(m.name))) + '</div>' +
+      '<div class="ft-photo-row"><div class="ft-card-photo ft-card-initials" id="fe-photo-preview"' + (hasPh ? ' data-photo-id="' + esc(id) + '"' : '') + '>' + (hasPh ? '' : esc(initials(m.name))) + '</div>' +
       '<div><label class="btn ghost btn-small photo-add">Choose photo<input type="file" id="fe-photo" accept="image/*" class="visually-hidden"></label> ' +
-      '<button type="button" class="btn ghost btn-small' + (ph ? '' : ' hidden') + '" id="fe-photo-remove">Remove photo</button><p class="step-hint">Square crop, shrunk to 192 px. Any phone photo works.</p></div></div>' +
+      '<button type="button" class="btn ghost btn-small' + (hasPh ? '' : ' hidden') + '" id="fe-photo-remove">Remove photo</button><p class="step-hint">Square crop, shrunk to 192 px. Any phone photo works.</p></div></div>' +
       '<label class="field-label" for="fe-linkedin">LinkedIn (optional)</label><input class="field" id="fe-linkedin" placeholder="https://www.linkedin.com/in/…" value="' + esc(m.linkedin || '') + '">' +
       '<p class="field-label">Offices held (official signs: X! now, XX! past)</p><div class="ft-offices">' + T.OFFICES.map(function (o) {
         var v = (m.offices || {})[o.key] || '';
@@ -622,8 +641,8 @@
       ctx.fillStyle = dark ? '#fff' : '#222'; ctx.font = '600 18px Georgia, serif'; ctx.textAlign = 'left';
       ctx.fillText(classes[r] || '', pad / 2, G.padY + r * G.rowH + G.rowH / 2 + 6);
     }
-    var withPhotos = o.photos ? Object.keys(photos).filter(function (id) { return scopeIdx.byId[id] && photos[id].data; }) : [];
-    return Promise.all(withPhotos.map(function (id) { return new Promise(function (res) { var im = new Image(); im.onload = function () { res([id, im]); }; im.onerror = function () { res(null); }; im.src = photos[id].data; }); }))
+    var withPhotos = o.photos ? Object.keys(photos).filter(function (id) { return scopeIdx.byId[id] && photoData(id); }) : [];
+    return Promise.all(withPhotos.map(function (id) { return new Promise(function (res) { var im = new Image(); im.onload = function () { res([id, im]); }; im.onerror = function () { res(null); }; im.src = photoData(id); }); }))
       .then(function (imgs) {
         var img = {}; imgs.forEach(function (x) { if (x) img[x[0]] = x[1]; });
         ctx.strokeStyle = dark ? 'rgba(255,255,255,0.8)' : '#333'; ctx.lineWidth = 1.6;

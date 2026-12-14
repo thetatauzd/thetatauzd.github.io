@@ -24,11 +24,11 @@ settings/mode   { source: 'sheet' | 'site',              -- missing or unreadabl
                                                            --   from sheet below)
                   copyIncomplete }                         -- true from a refresh's first write until it finishes
 ```
-- `js/ops-mode.js` (`OpsMode`) reads it: `load`, `isSheet`, `formUrl`, `isStale` (no copy, unfinished, or older
+- (removed December 2026; the site is the record) `js/ops-mode.js` (`OpsMode`) read it: `load`, `isSheet`, `formUrl`, `isStale` (no copy, unfinished, or older
   than a day), `isSyncing` (`syncing` is true and the lock is under 10 minutes old; an older lock is dead), `when`,
   `banner` (it says when the last refresh stopped partway). Every page that shows the copy loads it. `js/auth.js`
   loads it on demand on pages that do not.
-- **Sheet mode** (the default):
+- **Sheet mode** (removed December 2026; the site is the record) (it was the default):
   - Brothers see the live **Theta Tau Tracker** (`tracker`, `js/tracker.js`, Gateway.gs action `me`), exactly as
     before Chapter Ops. "Request an excuse" and "Log service hours" (menu and home tiles) open the Google Forms.
     The site's `excuse` and `log-service` pages show only a notice and a button to the form. They read and write nothing.
@@ -53,14 +53,13 @@ settings/mode   { source: 'sheet' | 'site',              -- missing or unreadabl
 - The switch: Chapter Settings → Source of truth → **Switch to This site…** (admin only, typed confirmation `SITE`).
   It is one-way: once the site is the record the button is gone and the page never writes `'sheet'`. It writes
   `settings/mode/source` and nothing else, and is refused while a refresh runs.
-- Page helpers in `js/ops-db.js`: `PortalOps.loadMode` (never fails; a failure means sheet mode), `isReadOnly(mode)`,
-  `lockWrites(root)`, `preview({ profile, el, what, onRefresh })` (resolves `{ mode, readOnly }`, never rejects; it
-  also watches `settings/mode` live and reloads the page's data after a new copy) and `termSettings(settings, term, opts)`.
-  `loadSettings()` also returns `.mode` and `.sheetPolicy`. A new officer page marks its write controls
-  `data-write`, its read-only hints `data-readonly`, calls `PortalOps.preview` and guards every write function.
-- Load order on a preview page: Firebase app, auth, database, `firebase-config.js`, `auth.js`, `ops-core.js`,
+- Page helpers (removed December 2026; the site is the record): `PortalOps.loadMode`, `isReadOnly(mode)`, `lockWrites(root)`,
+  `preview(...)`, and the `data-write` / `data-readonly` markers. Still there: `PortalOps.termSettings(settings, term,
+  termRecord)`: a closed term's saved numbers (`terms/{term}/policy`), else `settings/sheetPolicy` for its own term
+  (F26), else the current settings. `loadSettings()` also returns `.sheetPolicy`.
+- (removed December 2026; the site is the record) Load order on a preview page: Firebase app, auth, database, `firebase-config.js`, `auth.js`, `ops-core.js`,
   `ops-db.js`, `ops-mode.js`, `sheet-sync.js` (it loads `sheet-sync-core.js` itself), then the page script.
-- The read-only preview is enforced by the pages, not by the rules. Until the rules say otherwise, an officer with a
+- (removed December 2026; the site is the record) The read-only preview was enforced by the pages, not by the rules. Until the rules say otherwise, an officer with a
   capability can still write tracker nodes from the console, and anything written there is replaced at the next refresh.
 
 ## Principles
@@ -108,6 +107,16 @@ settings/sheetPolicy            { term, eventTypes, policy }   -- the sheet's ow
 settings/sheetAliases/{nameKey} { name, uid } | { name, ignore: true }   -- sheet spellings matched by hand on the
                                                                -- Refresh from sheet page. Names only, never numbers.
 terms/{termId}                  { label, startDate, endDate, duesDueDate, duesChargedAt, status: active|closed, source?: 'sheet', ...audit }
+terms/{termId}/policy           { eventTypes, policy, savedAt }   -- the numbers the term was run with, written when the term
+                                                               -- closes; OpsCore.termSettings lays it over current settings.
+terms/{termId}/pnm              { <uid>: true }                  -- who was a pledge that term. Written when Semester Setup
+                                                               -- closes the term; readable by members like the rest of `terms`.
+                                                               -- Past views (My Tracker, member page) use it for "was a PNM in
+                                                               -- that term"; a term closed before this existed has none, so they
+                                                               -- fall back to the brother's current status.
+terms/{termId}/pnmSaved         true                             -- written with `pnm` at close. Firebase drops empty maps, so
+                                                               -- the marker means "the list was saved; nobody missing from
+                                                               -- the map was a pledge". OpsCore.pnmInTerm reads both.
 ```
 `settings/` is readable by every approved member and writable by admins and `perms/settings` holders, so
 `sheetPolicy` and `sheetAliases` must never hold anything personal beyond a name.
@@ -147,11 +156,13 @@ Excuse flow: `excuse.html` → `PortalOps.submitExcuses` (one request per ticked
 ## Finances (per term)
 
 ```
-ledger/{term}/{uid}/{entryId}   { type: charge|payment|waiver|plan|reversal,
+ledger/{term}/{uid}/{entryId}   { type: charge|payment|waiver|plan|carried|reversal,
                                   item, amount, dueDate, date, method, accruesLate, demeritsIfLate,
-                                  chargeId, planDueDate, reverses, note, ...audit }
+                                  chargeId, planDueDate, carriedTo, carriedFrom, reverses, note, ...audit }
 ```
-The dues charge for a term uses the fixed key `dues_{term}` so "Charge dues to all active" is idempotent. Imported charges carry `accruesLate: false`. `OpsCore.ledgerSummary(entries, settings, {asOf})` returns each charge with `paid, waived, remaining, status (paid|waived|plan|late|unpaid), lateFee` and a `balance`. `OpsCore.lateFeeFor` implements the ladder; accrual stops at settlement or waiver and pauses from a plan's date until its `planDueDate`.
+The dues charge for a term uses the fixed key `dues_{term}` so "Charge dues to all active" is idempotent. Imported charges carry `accruesLate: false`. `OpsCore.ledgerSummary(entries, settings, {asOf})` returns each charge with `paid, waived, remaining, status (paid|waived|carried|plan|fee|late|unpaid), lateFee` and a `balance`; the totals are `totalCharged`, `totalPaid`, `totalWaived`, `totalCarried`, `lateFees` and `overpaid` (money only: payments beyond what the charge needed after waivers and carries, so a waiver bigger than the charge is not overpaid). Status `fee` means the principal is paid and only the late fee is left. `OpsCore.lateFeeFor` implements the ladder; accrual stops at settlement or waiver and pauses from a plan's date until its `planDueDate`.
+
+A `carried` entry (`chargeId`, `amount`, `date`, `carriedTo`) moves what a charge still owes to the next term. It settles the charge like a waiver (`carryEntries` writes the fixed amount owed on `date`, late fee included; amount 0 = the rest as of `date`; status `carried`). The old term keeps the charge's payment demerits, because the new balance charge has none. A payment plan still protects a carried charge from those demerits. A carry is not money collected: `ledgerSummary` returns it as `totalCarried`, never in `totalPaid`. Its key is `carry_{chargeKey}`, so carrying twice is idempotent; reverse it with a `reversal` to owe again. The new term gets one charge (`item` "{Term} balance", `accruesLate: false`) with `carriedFrom` set to the old term code. `OpsCore.carryEntries` builds both; the caller adds audit fields.
 
 ## Service (per term)
 
@@ -209,7 +220,10 @@ imports/{push}            { kind: 'sheetSync', term, at, by, byName, status: don
 | pledge nodes | pledges, standards, settings holders; self reads own pledge | pledges |
 | votes / hasVoted / progress | | only `status === 'active'` (or legacy records without a status); a `.validate` refuses any value once the session's `meta/status` is `ended`, admins included (secret ballot: End session deletes them all) |
 
-## Gateway and Refresh from sheet
+## Gateway and Refresh from sheet (removed December 2026; the site is the record)
+
+`Gateway.gs`, `import.html`, `js/sheet-sync.js`, `js/sheet-sync-core.js`, `js/ops-mode.js` and their tests (`sync-tests`,
+`sync-runner-tests`) were deleted. The text below is kept only until deploy 2 rewrites this document.
 
 `portal/apps-script/Gateway.gs` serves two actions from the Tracker sheet (setup and redeploy steps:
 `portal/apps-script/README.md`):
@@ -319,7 +333,7 @@ The three header menus are built by `NAV` in `js/auth.js`. Every page ships empt
 - `perm: [...]`: holders of any listed capability (admins always).
 - `roles: [...]`: those legacy roles.
 - `officer: true`: officers only (`PortalAuth.isOfficer`: admin, `users/{uid}/positions` exists, or any
-  `users/{uid}/perms/*` is true). `PortalAuth.requireOfficer({ fallback })` gates a page the same way.
+  `users/{uid}/perms/*` is true).
 - `form: 'excuse' | 'service'`: in sheet mode the link goes to that Google Form (`OpsMode.formUrl`), in site mode to
   `href`. In sheet mode the Chapter Ops menu also opens with a "Preview from the Tracker sheet" label.
 
@@ -334,28 +348,84 @@ In sheet mode every officer page below is a read-only preview of the copy (see "
 | Page | Who | What |
 |---|---|---|
 | index (portal home) | everyone | sheet tiles (balance, service, demerits) from Gateway `me`, link tiles, calendar; officers also get the "Officer preview" card |
-| tracker | everyone | the live Theta Tau Tracker, read from the sheet through Gateway `me` (`js/tracker.js`), as before Chapter Ops |
-| tracker-preview | officers | the site's My Tracker computed from the copy (`js/ops-tracker.js`): standing, demerit history, attendance, dues, service, pledge card. Brothers are sent to `tracker` |
+| tracker | everyone | sheet mode: the live Theta Tau Tracker, read from the sheet through Gateway `me` (`js/tracker.js`). Site mode: sends everyone to `tracker-preview` |
+| tracker-preview | sheet mode: officers; site mode: everyone | the site's Tracker computed from the database (`js/ops-tracker.js`): standing, demerit history, attendance, dues, service, pledge card. In sheet mode brothers are sent to `tracker`; in site mode it is every member's Theta Tau Tracker |
 | excuse, log-service | active + PNM | sheet mode: a notice and a button to the Google Form, nothing read or written. Site mode: the site's own forms |
 | attendance | attendance, standards | events, roll call with excuse badges (sheet mode: the copied marks as pills) |
 | standards-board | standards, settings | dashboard, excuse queue, adjustments, overrides, roll-over |
 | treasurer / service / marshal | finance / service, standards / pledges, standards | their domains |
 | member?uid= | any officer capability | one person's record, sections limited by rules |
-| semester | settings, attendance | new term, bulk event schedule, photo clean-up (closed in sheet mode) |
+| semester | settings, attendance | new term, bulk event schedule, photo clean-up |
 | settings | settings | every bylaw number, event types, positions, statuses, history, the Source of truth switch (admin) |
 | admin, portal-links, import, site-admin | admin | people, home page links, Refresh from sheet, public rush page settings |
 | family-tree | every approved member (standing and notes: officers; edit: `tree`, exec by default) | big/little lineage: search, families, person cards, PNG export, editor, restore from a backup file (admin, empty tree) |
 
 ## Term rollover (Semester Setup page)
 
-Semester Setup is closed while the Tracker sheet is the record. After the switch:
-1. Close the current term (`terms/{id}/status = closed`).
-2. Create the next term, set `settings/currentTerm`.
-3. Write `rollover/{next}/{uid} = serviceShortfallNext` for everyone with a shortfall (from `OpsCore.computeDemerits`).
-   A term the sheet owned (Fall 2026) is closed with the sheet's own numbers (`PortalOps.termSettings` with
-   `anyMode`), so its roll-over follows the sheet's rules, for example 8 service hours.
-4. Charge dues (`dues_{next}`) to every status with `chargedDues`.
-Each step is idempotent by key.
+Start a new semester needs `settings`. Dues and carried balances write the ledger, so they also need `finance`:
+without it both boxes are unticked and disabled, because one refused path fails the whole update. The hint then says
+"Unpaid balances stay in {old} and are not carried. If anyone owes, ask the Treasurer or an admin to start the
+semester. The Treasurer can charge dues after you start."
+
+**Only Start carries balances.** Nothing carries them later, and the Treasurer page shows only the current term, so a
+balance left behind stays owed in the closed term (the brother still sees it under Past terms on My Tracker). When
+the carry box is off (unticked, or no `finance`) and the preview found brothers who owe, Start's confirm adds "N
+brothers still owe $X in {old}. They will not be carried into {new}, and the Treasurer page will not show them."
+
+**The new term needs a start date.** Preview and Start refuse without one ("Set the date {new} starts."), so the
+service date checks (`OpsCore.serviceDateProblem`) always have a lower bound in the new term.
+
+**Preview** (writes nothing) loads the closing term with `PortalOps.loadTermFacts` and computes with its settings
+(`PortalOps.termSettings(settings, term, termRecord)`: the term's saved `terms/{term}/policy`, else
+`settings/sheetPolicy` when it is for that term (Fall 2026), else the current settings). It shows:
+- what is still open, from `OpsCore.openItems` as of today: brothers who owe and the total (Treasurer), excuses
+  waiting (Standards Board), service entries waiting (Service Hours), each linked to its page; zero counts are left
+  out, and nothing open reads "Nothing is still open in {term}."
+- the roll-overs, for every status that counts as active: `serviceShortfallNext` from `OpsCore.computeDemerits` as
+  of today, with the pledge requirement for a brother whose status is `pnm` (before December 2026 a pledge was
+  measured against the brother requirement);
+- how many brothers would be charged dues (with no Dues due date: "Set a Dues due date to charge dues to the N
+  brothers who pay them.");
+- what happens to the balances owed: "N brothers owe $X in {old}; ticked, their balances move to {new} as one charge
+  each." or, with the carry box off, "... their balances will stay in {old}." This line follows the boxes.
+
+**The new term must be new and later.** Preview refuses a code that already exists in `terms/` ("{id} already
+exists. Pick the next semester's code.") or that is not after the current term ("{id} is before {current}."), and
+`OpsCore.closingWrites` throws "The new term must come after {old}." (`termOrder(id, old) <= 0`), so Start can never
+reopen a closed term or move `currentTerm` backwards.
+Start also reads `terms` and `settings/currentTerm` again and refuses (`OpsCore.startConflict`) when `terms/{id}`
+now exists ("{id} already exists. Pick the next semester's code.") or `currentTerm` is no longer the term the page
+loaded ("The current term is now {X}. Reload the page."; "{old} is already closed. Reload the page." if it was
+closed), so a stale preview cannot overwrite a started term or close a term twice. Preview runs the same check.
+
+**Start the semester** reads the directory and the closing term's ledger again (a payment recorded after the preview
+is not carried) and writes ONE multi-path update:
+1. `terms/{old}/status = 'closed'`, `terms/{old}/closedAt = now` (ISO time).
+2. From `OpsCore.closingWrites` (pure, tested in `ops-tests.html`), for the closing term:
+   - `terms/{old}/policy = { eventTypes, policy, savedAt }`: the numbers the term was run with, so a later settings
+     change does not change its totals;
+   - `terms/{old}/pnm = { uid: true }` for every brother whose status is `pnm` at the close (null when none) and
+     `terms/{old}/pnmSaved = true`;
+   - when "Carry unpaid balances into the new term" is ticked, for each brother who owes on the close day (`today`,
+     the local day): `ledger/{old}/{uid}/carry_{chargeKey}` `carried` entries (the fixed amount each charge owes that
+     day, late fee included; a key already in the ledger, a reversed carry, gets `_2`, `_3`, skipping any key the
+     brother's other carried entries use) and one charge
+     `ledger/{next}/{uid}/balance_{old}` (`item` "{old label} balance", `dueDate` the Dues due date or null, `accruesLate:
+     false`, `demeritsIfLate: 0`, `carriedFrom: old`). Every entry carries `createdBy`, `createdByName`,
+     `createdAt`. The old term then owes 0, Collected does not change, and its payment demerits stay.
+   - A payment plan does not carry: the new balance charge has no plan, no late fee and no demerits, so the
+     Treasurer re-enters a plan on it if needed.
+   - A credit (a brother who paid more than was owed, `ledgerSummary(...).overpaid`) is NOT carried or netted. The
+     preview lists it under "still open" (`OpsCore.openItems` returns `creditPeople` and `creditAmount`) and the
+     Treasurer decides: refund it, or reverse the payment and record it again on what they owe, before the start.
+3. `terms/{next}` (`label`, dates, `duesDueDate`, `status: 'active'`, `duesChargedAt` when dues are charged) and
+   `settings/currentTerm = next`.
+4. `rollover/{next}/{uid} = { points, from, note }` for each roll-over in the preview (when ticked).
+5. `ledger/{next}/{uid}/dues_{next}` for every status with `chargedDues` (when ticked and a dues date is set).
+
+No path is inside another (`terms/{old}/…` children sit beside `status` and `closedAt`; `duesChargedAt` goes inside
+the new term object). The ledger never overwrites, so `dues_{next}`, `balance_{old}` and the `carry_` keys are new
+keys.
 
 ## Decisions (owner, 2026)
 
@@ -369,8 +439,8 @@ Why the module looks the way it does. Change these only on purpose.
 - Photos are compressed in the browser and stored in the Realtime Database under `proof/` (free plan, no Storage),
   cleared per semester from Semester Setup.
 - Excuse reasons and photos are readable only by the brother, the Standards Chair and admins; everyone else uses
-  `excuseFlags`. The Regent does not hold the `standards` capability. Exactly two admins: Technology Chair and
-  Standards Chair.
+  `excuseFlags`. The Regent does not hold the `standards` capability. Admins (the Regent and Vice Regent among
+  them) can read reasons and photos.
 - Statuses: active, co-op, abroad, inactive, alumni and PNM all keep portal access; only active brothers are on roll
   call, pay dues and vote (editable in Chapter Settings). No attendance mark on a recorded event = not on roll call.
 - A late fee is money owed, not a demerit trigger: once the principal is paid the fee stops growing and is still owed;

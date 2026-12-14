@@ -1,166 +1,110 @@
 /**
- * My Tracker preview (tracker-preview.html), for officers only.
+ * My Tracker (tracker.html): every member's Theta Tau Tracker, read from the portal database.
  *
- * The same page brothers will get once the site is the record: standing,
- * demerit history, attendance, dues, service hours and (for PNMs) pledge
- * progress, computed by OpsCore from the portal database. While the Tracker
- * sheet is the record (OpsMode), the database holds a read-only copy of the
- * sheet, so this page shows the OpsMode banner, sends the excuse and service
- * buttons to the Google Forms, and lets an admin refresh the copy
- * (PortalSync, js/sheet-sync.js). It runs a refresh on its own when an admin
- * opens it and the copy is more than a day old or the last refresh stopped
- * partway. Totals use the settings for the term (PortalOps.loadMyFacts, so the
- * sheet's own numbers for the sheet's term). The banner and refresh come
- * from PortalOps.preview (ops-db.js) when it exists, as on the other preview
- * pages; the code below is the fallback.
+ * Standing, demerit history, attendance, dues and fees, service hours and (for PNMs) pledge progress for the
+ * current term, computed by OpsCore from the brother's own records with the settings for that term
+ * (PortalOps.loadMyFacts). The page does no math of its own.
  *
- * Brothers use tracker.html + js/tracker.js (PortalTracker), which read the
- * sheet live through the Apps Script gateway. Plain ES5.
+ * Past terms: the "Past terms" card at the bottom lists each closed term, newest first, and reads them only
+ * when it is first opened. A term where the brother has no records gets no row. A row opens tracker?term=F26:
+ * the same cards for that term, read only (no excuse, service or pledge parts), with late fees and payment
+ * demerits stopped on the local day the term closed. Plain ES5.
  */
 (function (global) {
   'use strict';
 
   var C = global.OpsCore;
   var esc = C.esc, money = C.money, fmtDate = C.fmtDate;
-  var me = null, term = null, facts = null, mode = null;
-  var BANNER_WHAT = 'attendance, dues, demerits and service hours';
+  var TERM_ID = /^[FS]\d{2}$/;
+  var me = null, term = null, current = null, facts = null, terms = {};
+  var pastLoaded = false;
+  var LOAD_FAILED = 'Could not load your tracker. Try again in a minute.';
+  var siteSettings = null;   // settings as stored; a term's own copy is PortalOps.termSettings(siteSettings, t, terms[t])
 
   function $(id) { return document.getElementById(id); }
   function pill(text, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(text) + '</span>'; }
   function standingLabel(s) { return s === 'bad' ? 'Bad standing' : (s === 'warning' ? 'Warning' : 'Good'); }
+  function standingCls(s) { return s === 'bad' ? 'bad' : (s === 'warning' ? 'warn' : 'good'); }
   function demeritsWord(n) { return n === 1 ? '1 demerit' : n + ' demerits'; }
 
-  function isSheet() { return !global.OpsMode || global.OpsMode.isSheet(mode); }
-  function canSync() { return !!(me && me.role === 'admin' && global.PortalSync && global.OpsMode); }
+  /** A term's name: terms/{id}.label, else the id. */
+  function termLabel(id) { var t = terms[id]; return (t && t.label) || id; }
+  function carriedLabel(id) { return id ? termLabel(id) : 'the next term'; }
 
-  function setSync(msg, kind) {
-    var el = $('sync-status'); if (!el) return;
-    el.textContent = msg || '';
-    el.className = 'status-line' + (kind ? ' ' + kind : '');
+  /** { termId: label } for the timeline's "carried to" wording. */
+  function termLabels() {
+    var m = {};
+    Object.keys(terms).forEach(function (t) { m[t] = termLabel(t); });
+    return m;
   }
 
-  function loadMode(force) {
-    if (!global.OpsMode) return Promise.resolve(null);
-    return global.OpsMode.load(force).then(function (m) { mode = m; return m; });
+  function readTerms() {
+    return PortalOps.db.ref('terms').once('value').then(function (s) { return s.val() || {}; }).catch(function () { return {}; });
   }
 
-  function load(force) {
-    return PortalOps.loadSettings(force).then(function () {
-      term = PortalOps.currentTerm();
-      return PortalOps.loadMyFacts(term, me.uid);
-    }).then(function (f) { facts = f; return f; });
+  /** My facts for one term: my records and the settings to compute that term with. */
+  function load(t) { return PortalOps.loadMyFacts(t, me.uid); }
+
+  /** Closed terms other than the current one, newest first. */
+  function closedTerms() {
+    return Object.keys(terms).filter(function (t) {
+      return TERM_ID.test(t) && t !== current && C.isClosedTerm(terms[t]);
+    }).sort(function (a, b) { return C.termOrder(b, a); });
   }
 
-  /** Banner, form buttons and the admin refresh row, from the current mode. */
-  function showMode() {
-    if (global.OpsMode) global.OpsMode.banner($('ops-mode-banner'), mode, { what: BANNER_WHAT });
-    var sheet = isSheet();
-    formButton($('link-excuse'), 'excuse', 'excuse', sheet);
-    formButton($('link-service'), 'service', 'log-service', sheet);
-    var row = $('sync-row');
-    if (row) row.classList.toggle('hidden', !(sheet && canSync()));
-  }
-
-  function formButton(a, kind, sitePage, sheet) {
-    if (!a) return;
-    if (sheet && global.OpsMode) {
-      a.href = global.OpsMode.formUrl(kind, mode);
-      a.target = '_blank';
-      a.rel = 'noopener';
-    } else {
-      a.href = sitePage;
-      a.removeAttribute('target');
-      a.removeAttribute('rel');
-    }
+  /** ?term=X is a past view only when X looks like a term, is not the current term and is closed. Other query keys are ignored. */
+  function pastTermFromUrl() {
+    var t = new URLSearchParams(global.location.search).get('term');
+    return t && TERM_ID.test(t) && t !== current && C.isClosedTerm(terms[t]) ? t : null;
   }
 
   // ── Full page ──
 
-  var ready = false, refreshWaiting = false, shared = false;
-
-  /** The copy changed (a refresh finished): read it again and draw. */
-  function onCopyChanged() {
-    if (!ready) { refreshWaiting = true; return; }
-    load(true).then(renderAll).catch(function () {});
-  }
-
-  /**
-   * Banner and refresh. Uses the shared officer-page helper (PortalOps.preview in ops-db.js:
-   * the same banner, "Refresh from sheet now" button and auto refresh as every other preview
-   * page) when it is there, and this file's own small version otherwise.
-   */
-  function setUpMode() {
-    if (typeof PortalOps.preview === 'function') {
-      shared = true;
-      return PortalOps.preview({ profile: me, el: $('ops-mode-banner'), what: BANNER_WHAT, onRefresh: onCopyChanged }).then(function (r) {
-        mode = r.mode;
-        var sheet = isSheet();
-        formButton($('link-excuse'), 'excuse', 'excuse', sheet);
-        formButton($('link-service'), 'service', 'log-service', sheet);
-        $('sync-row').classList.add('hidden');
-      });
-    }
-    return loadMode().then(showMode);
-  }
-
   function renderTrackerPage(profile) {
     me = profile;
-    setUpMode().then(function () {
-      return load();
-    }).then(function () {
-      $('tracker-status').classList.add('hidden');
-      $('tracker-body').classList.remove('hidden');
-      renderAll();
-      ready = true;
-      if (refreshWaiting) { refreshWaiting = false; onCopyChanged(); }
-      if (!shared) { wireSync(); refreshIfStale(); }
-    }).catch(function (err) { $('tracker-status').textContent = (err && err.message) || 'Could not load the preview.'; });
-  }
-
-  /** Re-read the mode and the copy after a refresh, then draw again. */
-  function reloadAfterSync() {
-    return loadMode(true).then(function () {
-      showMode();
-      return load(true);
-    }).then(renderAll);
-  }
-
-  /** Admins only, sheet mode only: refresh the copy when it is more than a day old. */
-  function refreshIfStale() {
-    if (!canSync() || !isSheet()) return;
-    if (!global.OpsMode.isStale(mode)) return;
-    setSync((mode && mode.copyIncomplete ? 'The last refresh stopped partway.' : (mode && mode.lastSyncAt ? 'The copy is more than a day old.' : 'Nothing has been copied yet.')) +
-      ' Copying the latest from the Tracker sheet…');
-    global.PortalSync.refreshIfStale(me, { onProgress: function (t) { setSync(t); } }).then(function (summary) {
-      if (!summary) { setSync(''); return null; }
-      return reloadAfterSync().then(function () { setSync('Copied the latest from the Tracker sheet.', 'success'); });
+    Promise.all([PortalOps.loadSettings(), readTerms()]).then(function (r) {
+      siteSettings = r[0];
+      terms = r[1];
+      current = PortalOps.currentTerm();
+      var past = pastTermFromUrl();
+      term = past || current;
+      return load(term).then(function (f) {
+        facts = f;
+        renderAll(past ? { asOf: C.closeDay(terms[past]), past: true } : {});
+        if (past) showReadOnly();
+        else $('card-past').classList.toggle('hidden', !closedTerms().length);
+        $('tracker-status').classList.add('hidden');
+        $('tracker-body').classList.remove('hidden');
+      });
     }).catch(function (err) {
-      setSync('Could not refresh from the sheet: ' + ((err && err.message) || 'unknown error') + '. The page shows the last copy.', 'error');
+      console.error('My Tracker failed', err);   // the details stay in the console; brothers see a plain line
+      $('tracker-status').textContent = LOAD_FAILED;
+    });
+    $('card-past').addEventListener('toggle', function () {
+      if (!this.open || pastLoaded) return;
+      pastLoaded = true;
+      renderPastTerms();
     });
   }
 
-  function wireSync() {
-    var btn = $('btn-sync');
-    if (!btn || btn.getAttribute('data-wired')) return;
-    btn.setAttribute('data-wired', '1');
-    btn.addEventListener('click', function () {
-      if (!canSync() || !isSheet()) return;
-      btn.disabled = true;
-      setSync('Copying the latest from the Tracker sheet…');
-      global.PortalSync.refresh(me, {}).then(function () {
-        return reloadAfterSync();
-      }).then(function () {
-        setSync('Copied the latest from the Tracker sheet.', 'success');
-      }).catch(function (err) {
-        setSync('Could not refresh from the sheet: ' + ((err && err.message) || 'unknown error') + '.', 'error');
-      }).then(function () { btn.disabled = false; });
-    });
+  /** A closed term: say so, and hide everything that asks for something (excuse, service, pledge) and Past terms. */
+  function showReadOnly() {
+    var banner = $('term-banner');
+    banner.innerHTML = esc(termLabel(term)) + ', closed. Read only. <a href="tracker">Back to the current term</a>';
+    banner.classList.remove('hidden');
+    // The buttons go with their rows, so the excuse hint ("At least 24 hours before") goes too.
+    ['link-excuse', 'link-service'].forEach(function (id) { $(id).parentNode.classList.add('hidden'); });
+    $('card-pledge').classList.add('hidden');
+    $('card-past').classList.add('hidden');
   }
 
-  function renderAll() {
-    var S = facts.settings, isPnm = me.status === 'pnm';
-    var dem = C.computeDemerits(me.uid, facts, S, { pnm: isPnm });
-    var led = C.ledgerSummary(facts.ledger, S);
+  /** opts.asOf: the day the numbers are computed for (a closed term's close day; now when missing). opts.past: a closed term. */
+  function renderAll(opts) {
+    opts = opts || {};
+    var asOf = opts.asOf, past = !!opts.past, yet = past ? '' : ' yet';
+    var S = past ? PortalOps.termSettings(siteSettings, term, terms[term]) : facts.settings, isPnm = past ? C.pnmInTerm(terms[term], me.uid, me.status) : me.status === 'pnm';
+    var dem = C.computeDemerits(me.uid, facts, S, { pnm: isPnm, asOf: asOf });
+    var led = C.ledgerSummary(facts.ledger, S, { asOf: asOf });
     var svc = dem.service;
 
     // Standing
@@ -169,12 +113,15 @@
     $('st-standing').innerHTML = '<span class="standing-' + dem.standing + '">' + standingLabel(dem.standing) + '</span>';
     $('st-buyout').textContent = dem.buyout ? money(dem.buyout) : '—';
     $('st-next').textContent = dem.serviceShortfallNext ? '+' + dem.serviceShortfallNext : '0';
+    $('st-next-label').textContent = past ? 'Carried to the next term' : 'Carry to next term';
+    $('st-history-intro').textContent = past ? 'This term\'s changes, oldest first. The last running total was your demerit count when the term closed.'
+      : 'Every change this term, oldest first. The last running total is your demerit count.';
     var p = S.policy;
-    // The extra-hour credit comes from the settings for this term: the Tracker sheet gives none (0).
+    // The extra-hour credit comes from the settings for this term, which may give none (0).
     var erases = Number((p.service || {}).extraHourErases) || 0;
     $('st-explain').textContent = 'Warning at ' + p.warningThreshold + ', bad standing at ' + p.badStandingThreshold + '.' +
       (erases > 0 ? ' Each service hour past ' + svc.hoursRequired + ' erases ' + demeritsWord(erases) + '.' : '') +
-      ' A buy-out fine resets you to 0. Service shortfalls are added next term.';
+      ' A buy-out fine resets you to 0.' + (past ? '' : ' Service shortfalls are added next term.');
     var kv = [['Carried in from last term', dem.rolloverPoints]];
     Object.keys(dem.perType).forEach(function (t) {
       var x = dem.perType[t];
@@ -185,16 +132,16 @@
     if (dem.serviceCredit) kv.push(['Extra service hours', dem.serviceCredit]);
     kv.push(['Total', dem.total]);
     $('st-breakdown').innerHTML = kv.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('');
-    var tl = C.demeritTimeline(me.uid, facts, S, { pnm: isPnm });
+    var tl = C.demeritTimeline(me.uid, facts, S, { pnm: isPnm, asOf: asOf, termLabels: termLabels() });
     $('st-timeline').innerHTML = tl.lines.length ? '<li class="tl-head"><span>Date</span><span>What happened</span><span class="tl-pts">Change</span><span class="tl-run">Total</span></li>' + tl.lines.map(function (l) {
       var cls = l.points > 0 ? 'plus' : (l.points < 0 ? 'minus' : 'zero');
       return '<li><span class="tl-date">' + esc(l.date ? fmtDate(l.date).replace(/, \d{4}$/, '') : 'Start') + '</span><span>' + esc(l.label) + (l.detail ? '<span class="tl-detail">' + esc(l.detail) + '</span>' : '') + '</span>' +
         '<span class="tl-pts ' + cls + '">' + (l.points > 0 ? '+' : '') + l.points + '</span><span class="tl-run">' + l.running + '</span></li>';
-    }).join('') : '<li class="section-empty">Nothing yet this term. You are at 0.</li>';
+    }).join('') : '<li class="section-empty">' + (past ? 'Nothing this term. You ended at 0.' : 'Nothing yet this term. You are at 0.') + '</li>';
 
     // Attendance
     var free = C.freeAbsences(dem, S);
-    $('att-free').textContent = free.left + ' of ' + free.allowed + ' free chapter absences left';
+    $('att-free').textContent = past ? free.used + ' of ' + free.allowed + ' free chapter absences used' : free.left + ' of ' + free.allowed + ' free chapter absences left';
     var excusesByEvent = {};
     C.values(facts.excuses).forEach(function (x) { if (x.eventId && (x.kind || 'absent') === 'absent' && (!excusesByEvent[x.eventId] || (x.submittedAt || 0) > (excusesByEvent[x.eventId].submittedAt || 0))) excusesByEvent[x.eventId] = x; });
     var events = C.values(facts.events).sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
@@ -203,15 +150,15 @@
       var x = excusesByEvent[ev.key];
       var cell;
       if (ev.recorded && !mark) cell = '<span style="color:#999;">not on roll call</span>';
-      else if (!ev.recorded) cell = x ? pill('Excuse ' + x.status, x.status === 'approved' ? 'good' : (x.status === 'denied' ? 'bad' : 'warn')) : '<span style="color:#999;">upcoming</span>';
+      else if (!ev.recorded) cell = x ? pill('Excuse ' + x.status, x.status === 'approved' ? 'good' : (x.status === 'denied' ? 'bad' : 'warn')) : '<span style="color:#999;">' + (past ? 'not taken' : 'upcoming') + '</span>';
       else if (mark && mark.present) cell = pill('Present', 'good');
       else if (x && x.status === 'approved') cell = pill('Excused', 'good');
       else if (x && x.status === 'pending') cell = pill('Absent · excuse pending', 'warn');
       else cell = pill('Absent', 'bad');
       var typeDef = S.eventTypes[ev.type] || S.eventTypes.other;
-      return '<tr><td>' + esc(ev.title) + '</td><td>' + esc(fmtDate(ev.date)) + '</td><td>' + esc(typeDef.label) + '</td><td>' + cell + '</td></tr>';
+      return '<tr><td>' + esc(ev.title) + '</td><td>' + esc(fmtDate(ev.date)) + '</td><td class="att-type">' + esc(typeDef.label) + '</td><td class="att-you">' + cell + '</td></tr>';
     });
-    $('att-tbody').innerHTML = rowsHtml.length ? rowsHtml.join('') : '<tr><td colspan="4" class="section-empty">No events recorded yet this term.</td></tr>';
+    $('att-tbody').innerHTML = rowsHtml.length ? rowsHtml.join('') : '<tr><td colspan="4" class="section-empty">No events recorded' + yet + ' this term.</td></tr>';
     $('excuse-hours').textContent = p.attendance.excuseHoursBefore;
     var mine = C.values(facts.excuses).sort(function (a, b) { return (b.submittedAt || 0) - (a.submittedAt || 0); });
     $('exc-list').innerHTML = mine.length ? '<div class="vgroups">' + mine.map(function (x) {
@@ -226,29 +173,34 @@
     $('tile-balance').classList.toggle('stat-clear', led.balance <= 0);
     $('pay-late').textContent = money(led.lateFees);
     $('pay-tbody').innerHTML = led.charges.length ? led.charges.map(function (c) {
-      var cls = c.status === 'paid' ? 'is-paid' : (c.status === 'waived' ? 'is-waived' : 'is-unpaid');
-      var label = c.status === 'plan' ? 'Payment plan' : c.status === 'fee' ? 'Late fee owed' : c.status.charAt(0).toUpperCase() + c.status.slice(1);
+      var cls = c.status === 'paid' ? 'is-paid' : (c.status === 'waived' || c.status === 'carried' ? 'is-waived' : 'is-unpaid');
+      var label = c.status === 'carried' ? 'Carried to ' + carriedLabel(c.carriedTo) : c.status === 'plan' ? 'Payment plan' : c.status === 'fee' ? 'Late fee owed' : c.status.charAt(0).toUpperCase() + c.status.slice(1);
       return '<tr class="' + (c.settled ? 'row-paid' : '') + '"><td>' + esc(c.item) + '</td><td>' + money(c.amount) + '</td><td>' + esc(fmtDate(c.dueDate)) + '</td>' +
         '<td><span class="pay-status ' + cls + '">' + esc(label) + '</span>' + (c.lateFee && !c.settled ? ' <span style="font-size:0.78rem; color:#c62828;">+' + money(c.lateFee) + ' late</span>' : '') + '</td>' +
         '<td>' + (c.settled ? '—' : money(c.owed)) + '</td></tr>';
-    }).join('') : '<tr><td colspan="5" class="section-empty">Nothing charged yet this term.</td></tr>';
+    }).join('') : '<tr><td colspan="5" class="section-empty">Nothing charged' + yet + ' this term.</td></tr>';
     var d = p.dues;
-    $('pay-explain').textContent = 'Fees are late one day after the due date: $' + (d.lateLadder || []).join(', then $') + ' per week, then $' + d.lateAfterLadder + ' per week. Talk to the Treasurer for a payment plan.';
+    var firstLate = C.firstLateDay(S);
+    $('pay-explain').textContent = 'Fees are late ' + (firstLate === 1 ? 'the day after the due date' : firstLate + ' days after the due date') + ': $' + (d.lateLadder || []).join(', then $') + ' per week, then $' + d.lateAfterLadder + ' per week.' + (past ? '' : ' Talk to the Treasurer for a payment plan.');
 
     // Service
-    $('svc-approved').textContent = svc.approvedHours + (svc.pendingHours ? ' (+' + svc.pendingHours + ' pending)' : '');
+    $('svc-approved').textContent = svc.approvedHours;
+    $('svc-pending').textContent = svc.pendingHours ? '+' + svc.pendingHours + ' pending' : '';
+    $('svc-pending').classList.toggle('hidden', !svc.pendingHours);
     $('svc-required').textContent = svc.hoursRequired;
     $('svc-events').textContent = svc.distinctEvents + ' / ' + svc.eventsRequired;
     $('svc-explain').textContent = svc.met ? 'Requirement met.' + (erases > 0 ? ' Each extra approved hour erases ' + demeritsWord(erases) + '.' : '') :
-      'Still need ' + svc.hoursShort + ' hour' + (svc.hoursShort === 1 ? '' : 's') + (svc.eventsShort ? ' and ' + svc.eventsShort + ' more event' + (svc.eventsShort === 1 ? '' : 's') : '') + '. Falling short adds ' + svc.shortfallDemerits + ' demerits next term.';
+      (past ? 'Ended ' + svc.hoursShort + ' hour' + (svc.hoursShort === 1 ? '' : 's') + ' short' + (svc.eventsShort ? ' and ' + svc.eventsShort + ' event' + (svc.eventsShort === 1 ? '' : 's') + ' short' : '') + '.' :
+        'Still need ' + svc.hoursShort + ' hour' + (svc.hoursShort === 1 ? '' : 's') + (svc.eventsShort ? ' and ' + svc.eventsShort + ' more event' + (svc.eventsShort === 1 ? '' : 's') : '') + '. Falling short adds ' + svc.shortfallDemerits + ' demerits next term.');
     var entries = svc.entries.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
     $('svc-tbody').innerHTML = entries.length ? entries.map(function (e) {
       return '<tr><td>' + esc(e.eventName || '') + '</td><td>' + esc(fmtDate(e.date)) + '</td><td>' + esc(e.hours) + '</td><td>' + pill(e.status, e.status === 'approved' ? 'good' : (e.status === 'denied' ? 'bad' : 'warn')) + (e.countsAsEvent && e.status === 'approved' ? ' ' + pill('service event', 'good') : '') + (e.reviewNote ? ' <span style="font-size:0.78rem; color:#666;">' + esc(e.reviewNote) + '</span>' : '') + '</td></tr>';
-    }).join('') : '<tr><td colspan="4" class="section-empty">Nothing logged yet.</td></tr>';
+    }).join('') : '<tr><td colspan="4" class="section-empty">Nothing logged' + yet + ' this term.</td></tr>';
 
-    // Pledge
-    $('card-pledge').classList.toggle('hidden', !isPnm);
-    if (isPnm) {
+    // Pledge (current term only)
+    var showPledge = isPnm && !past;
+    $('card-pledge').classList.toggle('hidden', !showPledge);
+    if (showPledge) {
       PortalOps.db.ref('pledges/' + me.uid).once('value').then(function (s) {
         var pr = C.pledgeReadiness(s.val() || {}, facts.service, S);
         $('pledge-checks').innerHTML = pr.checks.map(function (c) {
@@ -258,5 +210,79 @@
     }
   }
 
-  global.PortalOpsTracker = { renderTrackerPage: renderTrackerPage, load: load };
+  // ── Past terms ──
+
+  /**
+   * One Past terms row for closed term t from its loadMyFacts result f, or '' when I have no records in it.
+   * The numbers stop on the day the term closed, the same as the past view (tracker?term=t).
+   */
+  function pastRow(t, f) {
+    if (!C.hasTermRecords(f)) return '';
+    var asOf = C.closeDay(terms[t]), S = PortalOps.termSettings(siteSettings, t, terms[t]);
+    var dem = C.computeDemerits(me.uid, f, S, { pnm: C.pnmInTerm(terms[t], me.uid, me.status), asOf: asOf });
+    var led = C.ledgerSummary(f.ledger, S, { asOf: asOf });
+    var svc = dem.service;
+    var carried = led.charges.filter(function (c) { return c.carried > 0.005; })[0];
+    var left = led.totalCarried > 0.005 && led.balance <= 0.005 ? 'Balance carried to ' + carriedLabel(carried && carried.carriedTo) : money(led.balance) + ' left';
+    return '<a class="past-row" href="tracker?term=' + esc(t) + '">' +
+      '<span class="past-term">' + esc(termLabel(t)) + '</span>' +
+      '<span>' + esc(demeritsWord(dem.total)) + ' ' + pill(standingLabel(dem.standing), standingCls(dem.standing)) + '</span>' +
+      '<span>' + esc(left) + '</span>' +
+      '<span>' + esc(svc.approvedHours + ' of ' + svc.hoursRequired + ' h') + '</span></a>';
+  }
+
+  /** Read each closed term (newest first) and draw its row. A term that fails says so; the others still draw. */
+  function renderPastTerms() {
+    var box = $('past-list');
+    box.innerHTML = '<p class="step-hint">Loading…</p>';
+    Promise.all(closedTerms().map(function (t) {
+      return load(t).then(function (f) { return pastRow(t, f); }).catch(function (err) {
+        console.error('Past term failed', t, err);
+        return '<p class="status-line error">Could not load ' + esc(termLabel(t)) + '. Try again in a minute.</p>';
+      });
+    })).then(function (rows) {
+      box.innerHTML = rows.join('') || '<p class="section-empty">You have no records in earlier terms.</p>';
+    });
+  }
+
+  // ── Home tiles ──
+
+  /** Set one home tile's value and (optionally) its colour class. */
+  function setTile(id, text, cls) {
+    var el = $(id);
+    if (!el) return;
+    var value = el.querySelector('.stat-value');
+    value.textContent = text;
+    value.style.setProperty('--chars', String(text).length);   // the CSS shrinks a long value to fit the tile
+    el.classList.remove('stat-owing', 'stat-clear', 'stat-warn');
+    if (cls) el.classList.add(cls);
+  }
+
+  /**
+   * The home page card: balance due, service hours, demerits and standing for the current term, computed by
+   * OpsCore from my own records. Fills #stat-balance, #stat-service, #stat-demerits and #stat-standing and
+   * shows #stat-grid. profile: the signed-in user's profile (uid, status).
+   */
+  function renderHomeStats(profile) {
+    var status = $('stat-status');
+    status.textContent = 'Loading your tracker...';
+    return PortalOps.loadSettings().then(function () {
+      return PortalOps.loadMyFacts(PortalOps.currentTerm(), profile.uid);
+    }).then(function (f) {
+      var dem = C.computeDemerits(profile.uid, f, f.settings, { pnm: profile.status === 'pnm' });
+      var led = C.ledgerSummary(f.ledger, f.settings);
+      var svc = dem.service;
+      setTile('stat-balance', money(led.balance), led.balance > 0.005 ? 'stat-owing' : 'stat-clear');
+      setTile('stat-service', svc.approvedHours + ' of ' + svc.hoursRequired);
+      setTile('stat-demerits', String(dem.total));
+      setTile('stat-standing', standingLabel(dem.standing), dem.standing === 'bad' ? 'stat-owing' : (dem.standing === 'warning' ? 'stat-warn' : 'stat-clear'));
+      $('stat-grid').classList.remove('hidden');
+      status.innerHTML = '<a href="tracker">See full tracker &rarr;</a>';
+    }).catch(function (err) {
+      console.error('Home tiles failed', err);
+      status.textContent = LOAD_FAILED;
+    });
+  }
+
+  global.PortalOpsTracker = { renderTrackerPage: renderTrackerPage, renderHomeStats: renderHomeStats, load: load, pastRow: pastRow };
 })(typeof window !== 'undefined' ? window : this);

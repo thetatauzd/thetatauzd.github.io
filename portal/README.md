@@ -113,12 +113,11 @@ portal/
 ├── excuse.html, log-service.html   # Site forms (sheet mode: a notice and a button to the Google Form)
 ├── attendance, standards-board, treasurer, service, marshal, member, semester, settings .html
 │                         # Chapter Ops officer pages (read-only previews while the sheet is the record)
-├── import.html           # Admin: Refresh from sheet
 ├── family-tree.html      # Big/little family tree
 ├── portal-links.html, site-admin.html   # Admin: home page links, public rush page
-├── ops-tests.html, sync-tests.html      # Test pages (pure code, invented names)
+├── ops-tests.html       # Test page (pure code, invented names)
 ├── docs/                 # ops-schema.md, officer-guide.md, semester-checklist.md (not served on the site)
-├── apps-script/          # Gateway.gs (Tracker sheet), RosterGateway.gs (sign-up autofill), setup README
+├── apps-script/          # RosterGateway.gs (sign-up autofill), NewsletterGateway.gs, setup README
 │
 ├── css/
 │   └── portal.css        # All portal styles (colors, layout, components)
@@ -135,9 +134,6 @@ portal/
     ├── timer.js            # Synchronized timer logic
     ├── ops-core.js         # Chapter Ops math (pure): demerits, dues, late fees, service, pledges
     ├── ops-db.js           # Chapter Ops Firebase glue (PortalOps), including the preview helpers
-    ├── ops-mode.js         # OpsMode: who owns the tracker data (settings/mode), the Google Form links
-    ├── sheet-sync-core.js  # Pure mapper from the Tracker sheet export to the site's copy
-    ├── sheet-sync.js       # PortalSync: Refresh from sheet (admins)
     └── family-tree-core.js, family-tree.js, portal-links-core.js, ops-photos.js, …
 ```
 
@@ -174,15 +170,13 @@ the start, end and cut-over steps are in [`docs/semester-checklist.md`](docs/sem
 **Fall 2026: the Tracker sheet is the record.** `settings/mode/source` is `'sheet'` (or missing):
 - Brothers keep today's live Theta Tau Tracker (`tracker`, Gateway.gs action `me`) and the Google Forms.
 - Officers see the Chapter Ops pages as a read-only preview of a copy of the sheet. No page writes tracker data.
-- Admins refresh the copy on **Admin → Refresh from sheet** (`import.html`, `js/sheet-sync.js`). It also refreshes
-  itself when an admin opens a preview page and the copy is more than a day old.
+(Removed December 2026: the sheet copy, Refresh from sheet and the import page. Deploy 2 rewrites this section.)
 - At the cut-over (planned for Spring 2027) an admin refreshes one last time and switches the source on Chapter
   Settings. From then on the site is the record.
 
 **Tests** (none of them touch Firebase):
 ```
-node scripts/sync-tests.js          # the sheet mapper (also portal/sync-tests.html in a browser)
-node scripts/sync-runner-tests.js   # Refresh from sheet against an in-memory database
+node scripts/ops-tests.js           # OpsCore; also run every other scripts/*tests.js
 # in a browser, with python3 dev-server.py 8080 running:
 #   http://localhost:8080/portal/ops-tests.html   OpsCore and FamilyTreeCore; every line must say OK
 ```
@@ -411,7 +405,6 @@ If you'd rather have one-click file uploads instead of a Drive-link paste step, 
 | Security rules | `firebase-database.rules.json` → `scripts/publish-rules.sh` (see Security Rules) |
 | Embedded Google Calendar | **Admin → Portal Links** (calendar link); the fallback is the `<iframe>` in `portal/index.html` |
 | Portal home links (bylaws, forms, resources) | **Admin → Portal Links**; the built-in set is in `portal/js/portal-links-core.js` |
-| Google Forms for excuses and service hours (sheet mode) | `OpsMode.FORMS` in `portal/js/ops-mode.js`, or `settings/mode/forms` |
 | Header menus | `NAV` in `portal/js/auth.js` |
 | Chapter numbers (demerits, dues, service) | **Chapter Settings** (after the switch to the site); defaults in `OpsCore.DEFAULTS` |
 | Authorized sign-in domains | Firebase console → Authentication → Authorized domains |

@@ -6,7 +6,7 @@
   <title>Brother Portal – Standards Board</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=45">
+  <link rel="stylesheet" href="css/portal.css?v=51">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -32,7 +32,6 @@
         <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--admin" id="admin-dd-toggle">Admin</button>
         <div class="nav-dropdown-menu" id="admin-dd-menu">
           <a href="admin">User Management</a>
-          <a href="import">Import from Tracker sheet</a>
           <a href="newsletters-admin">Newsletters</a>
           <div class="dd-section-label">Voting</div>
           <a href="standards">Standards</a>
@@ -56,7 +55,7 @@
   </header>
 
   <main class="portal-container ops-section">
-    <div id="ops-banner" hidden></div>
+    <p class="status-line error hidden" id="page-status" role="alert"></p>
     <div class="portal-card">
       <div class="connected-head">
         <h2 style="margin:0;">Demerit dashboard <span class="count-pill" id="db-term"></span></h2>
@@ -70,11 +69,10 @@
         <div class="stat-tile"><div class="stat-label">Highest total</div><div class="stat-value" id="db-high">—</div></div>
       </div>
       <div class="table-scroll"><table class="admin-table" id="db-table">
-        <thead><tr><th>Brother</th><th>Roll</th><th title="Carried in from last term">Roll-over</th><th title="Unexcused chapter absences">Ch. abs</th><th>Chapter</th><th>Other events</th><th>Fees</th><th>Adjust.</th><th>Total</th><th>Standing</th><th>Buy-out</th><th>Service</th><th title="Shortfall demerits applied next term">Next term</th><th></th></tr></thead>
+        <thead><tr><th>Brother</th><th>Total</th><th>Standing</th><th>Roll</th><th title="Carried in from last term">Roll-over</th><th title="Unexcused chapter absences">Ch. abs</th><th>Chapter</th><th>Other events</th><th>Fees</th><th>Adjust.</th><th>Buy-out</th><th>Service</th><th title="Shortfall demerits applied next term">Next term</th><th></th></tr></thead>
         <tbody id="db-tbody"></tbody>
       </table></div>
       <p class="step-hint">Totals are computed live from attendance, fees, adjustments and last term's rollover using the numbers in Chapter Settings. "Next term" is the service shortfall that will be added at rollover.</p>
-      <p class="step-hint hidden" data-readonly>This semester the facts behind these totals are copied from the Tracker sheet. If a total here does not match the sheet's Dashboard, the sheet is right: tell the Technology Chair so the site's math can be checked before the switch.</p>
       <button type="button" class="btn secondary btn-small" id="btn-export-json">Download term backup (JSON)</button>
     </div>
 
@@ -87,9 +85,8 @@
           <span class="seg" id="exc-group"><button type="button" data-v="event" class="selected">By event</button><button type="button" data-v="brother">By brother</button></span>
           <input type="search" id="exc-search" class="field" placeholder="Find…" autocomplete="off" style="max-width:180px;">
         </div>
-        <p class="step-hint" data-write>Only the Standards Board can read reasons and photos. The Scribe just sees who is excused. When attendance is taken, an approved request turns that absence into an excused one on its own; nothing to copy anywhere.</p>
-        <p class="step-hint hidden" data-readonly>Requests and rulings are copied from the Tracker sheet. Only the Standards Board can read reasons. Rule on requests in the sheet this semester.</p>
-        <div class="req-actions hidden" id="exc-bulk" data-write>
+        <p class="step-hint">Only the Standards Board can read reasons and photos. The Scribe just sees who is excused. When attendance is taken, an approved request turns that absence into an excused one on its own; nothing to copy anywhere.</p>
+        <div class="req-actions hidden" id="exc-bulk">
           <span class="count-pill" id="exc-sel-count">0 selected</span>
           <button type="button" class="btn btn-primary btn-small" id="btn-exc-approve-sel">Approve selected</button>
           <button type="button" class="btn danger btn-small" id="btn-exc-deny-sel">Deny selected</button>
@@ -102,8 +99,7 @@
       <div class="portal-card">
         <h2>Adjustments</h2>
         <p class="step-hint">Credits are negative (attending Lock In: −2, sober monitoring, extra service). Demerits from hearings are positive. Every entry is kept.</p>
-        <p class="step-hint hidden" data-readonly>Copied from the Tracker sheet. Add adjustments in the sheet this semester.</p>
-        <div id="adj-form" data-write>
+        <div id="adj-form">
         <label class="field-label" for="adj-uid">Brother</label>
         <select id="adj-uid" class="field"></select>
         <div class="add-row">
@@ -119,8 +115,7 @@
       </div>
       <div class="portal-card">
         <h2>Roll-over from last term</h2>
-        <p class="step-hint" data-write>Service shortfalls carried in. Edit a number if the previous term's count was wrong; the change is logged.</p>
-        <p class="step-hint hidden" data-readonly>Copied from the Tracker sheet. Fix a number in the sheet this semester.</p>
+        <p class="step-hint">Service shortfalls carried in. Edit a number if the previous term's count was wrong; the change is logged.</p>
         <div class="table-scroll"><table class="admin-table"><thead><tr><th>Brother</th><th>Points</th><th>From</th></tr></thead><tbody id="ro-tbody"></tbody></table></div>
       </div>
     </div>
@@ -129,13 +124,11 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=45"></script>
-  <script src="js/auth.js?v=45"></script>
-  <script src="js/ops-core.js?v=45"></script>
-  <script src="js/ops-db.js?v=45"></script>
-  <script src="js/ops-mode.js?v=45"></script>
-  <script src="js/sheet-sync.js?v=45"></script>
-  <script src="js/ops-photos.js?v=45"></script>
-  <script src="js/standards-board.js?v=45"></script>
+  <script src="js/firebase-config.js?v=51"></script>
+  <script src="js/auth.js?v=51"></script>
+  <script src="js/ops-core.js?v=51"></script>
+  <script src="js/ops-db.js?v=51"></script>
+  <script src="js/ops-photos.js?v=51"></script>
+  <script src="js/standards-board.js?v=51"></script>
 </body>
 </html>

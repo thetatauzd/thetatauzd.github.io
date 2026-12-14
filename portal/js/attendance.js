@@ -1,11 +1,8 @@
 /**
  * Attendance — the Scribe's page (also Standards). Create events for the term
- * and take attendance for one event at a time, mirroring the tracker sheet's
- * Take_Attendance tab. Marks are written by PortalOps.saveAttendance so both
+ * and take attendance for one event at a time, the way the chapter's
+ * attendance sheet did. Marks are written by PortalOps.saveAttendance so both
  * the per-event and per-brother shapes stay in step.
- *
- * While the Tracker sheet is the record (OpsMode), the page is a read-only preview of the copy:
- * no events are added or edited and no roll is saved, for admins too.
  */
 (function (global) {
   'use strict';
@@ -17,13 +14,20 @@
   var selected = null;       // eventId
   var marks = {};            // uid -> bool for the selected event (unsaved)
   var dirty = false;         // unsaved marks exist; also kept in localStorage so a phone reload does not lose them
-  var readOnly = true;       // the Tracker sheet owns the data until an admin switches the source of truth
 
   function draftKey() { return 'ops-roll:' + term + ':' + selected; }
-  function saveDraft() { if (readOnly) return; dirty = true; try { localStorage.setItem(draftKey(), JSON.stringify(marks)); } catch (e) {} }
+  function saveDraft() { dirty = true; try { localStorage.setItem(draftKey(), JSON.stringify(marks)); } catch (e) {} }
   function clearDraft() { dirty = false; try { localStorage.removeItem(draftKey()); } catch (e) {} }
 
   function $(id) { return document.getElementById(id); }
+
+  /** The first load failed (network, rules, a bug): say so at the top of the page; the details go to the console. */
+  function loadFailed(err) {
+    console.error('Page load failed', err);
+    var el = $('page-status');
+    el.textContent = 'Could not load this page. Reload, or check that you are signed in.';
+    el.classList.remove('hidden');
+  }
   function setStatus(id, msg, kind) { var el = $(id); el.textContent = msg || ''; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
 
   function activeUids() {
@@ -47,7 +51,7 @@
       var cls = ev.key === selected ? ' style="background:#fffde7;"' : '';
       return '<tr class="ev-row" data-id="' + esc(ev.key) + '"' + cls + ' style="cursor:pointer;"><td><strong>' + esc(ev.title) + '</strong></td><td>' + esc(C.fmtDate(ev.date)) + '</td><td>' + esc(typeDef.label) + '</td><td>' +
         (ev.recorded ? present + ' / ' + Object.keys(att).length : '<span style="color:#999;">not taken</span>') + '</td></tr>';
-    }).join('') : '<tr><td colspan="4" class="section-empty">' + (readOnly ? 'No events copied from the Tracker sheet yet.' : 'No events yet. Add the first one below.') + '</td></tr>';
+    }).join('') : '<tr><td colspan="4" class="section-empty">No events yet. Add the first one below.</td></tr>';
     $('ev-tbody').querySelectorAll('.ev-row').forEach(function (tr) { tr.addEventListener('click', function () { select(this.getAttribute('data-id')); }); });
   }
 
@@ -63,7 +67,6 @@
   }
 
   function addEvent() {
-    if (readOnly) return;
     var title = $('ev-title').value.trim(), date = $('ev-date').value, type = $('ev-type').value, time = $('ev-time').value;
     if (!title) return setStatus('ev-status', 'Give the event a title.', 'error');
     var key = C.nameKey(title) || 'event';
@@ -82,20 +85,20 @@
     selected = eventId; marks = {};
     var ev = events[eventId]; if (!ev) return;
     var existing = attendance[eventId] || {};
-    if (readOnly) {
-      // Only the marks the sheet has. No mark on a recorded event = not on roll call that night.
+    // A recorded event already holds the roster of that day: show exactly that. Brothers who became active
+    // later were not members then, so they are not added as absent. An unrecorded event lists every active brother unmarked.
+    if (ev.recorded) {
       Object.keys(existing).forEach(function (uid) { marks[uid] = !!existing[uid].present; });
     } else {
-      activeUids().forEach(function (uid) { marks[uid] = existing[uid] ? !!existing[uid].present : (ev.recorded ? false : null); });
+      activeUids().forEach(function (uid) { marks[uid] = existing[uid] ? !!existing[uid].present : null; });
       Object.keys(existing).forEach(function (uid) { if (!(uid in marks)) marks[uid] = !!existing[uid].present; });   // people since gone inactive
     }
     var typeDef = S.eventTypes[ev.type] || S.eventTypes.other;
     $('take-title').textContent = ev.title;
     $('take-sub').textContent = (ev.date ? C.fmtDate(ev.date) + ' · ' : '') + typeDef.label + (ev.recorded ? ' · recorded' : ' · not yet recorded');
     $('take-worth').textContent = 'Worth: ' + typeDef.unexcused + ' unexcused / ' + typeDef.excused + ' excused' + (typeDef.freePerTerm ? ' · first ' + typeDef.freePerTerm + ' unexcused chapter absences per term are free' : '') + '.' +
-      (readOnly ? ' Copied from the Tracker sheet. Fix a mark in the sheet; it shows here after the next refresh.' : ' Anyone not marked present counts as absent once you save.');
+      ' Anyone not marked present counts as absent once you save.';
     $('take-tools').classList.remove('hidden');
-    if (readOnly) { dirty = false; renderList(); renderEvents(); return; }
     var draft = null;
     try { draft = JSON.parse(localStorage.getItem(draftKey()) || 'null'); } catch (e) {}
     dirty = false;
@@ -114,9 +117,7 @@
       return (ra - rb) || String(da.name || '').localeCompare(String(db_.name || ''));
     });
     var present = 0, unmarked = 0;
-    if (readOnly && !uids.length) {
-      $('take-list').innerHTML = '<li class="section-empty">' + ((events[selected] || {}).recorded ? 'Nobody was on roll call for this event.' : 'Roll call has not been copied for this event yet.') + '</li>';
-    } else $('take-list').innerHTML = uids.map(function (uid) {
+    $('take-list').innerHTML = uids.map(function (uid) {
       var d = directory[uid] || { name: uid };
       var m = marks[uid];
       if (m === true) present++;
@@ -128,10 +129,6 @@
         : (/^(late|early)_approved$/.test(fl) ? '<span class="att-badge l" title="Approved to ' + (fl.indexOf('late') === 0 ? 'arrive late' : 'leave early') + '">L</span>'
         : (/^(late|early)_pending$/.test(fl) ? '<span class="att-badge q" title="Late / leaving early request waiting on Standards">?</span>' : '')));
       var who = '<span class="bro-name">' + esc(d.name || uid) + (d.rollNumber ? ' <span style="color:#999; font-size:0.8rem;">#' + esc(C.rollKey(d.rollNumber)) + '</span>' : '') + badge + (C.isActiveStatus(d.status, S) ? '' : ' <span class="count-pill">' + esc(d.status) + '</span>') + '</span>';
-      if (readOnly) {
-        return '<li data-uid="' + esc(uid) + '"' + (hide ? ' class="hidden"' : '') + '>' + who +
-          (m === true ? '<span class="count-pill good">Present</span>' : (m === false ? '<span class="count-pill bad">Absent</span>' : '<span class="count-pill">Not marked</span>')) + '</li>';
-      }
       return '<li data-uid="' + esc(uid) + '"' + (hide ? ' class="hidden"' : '') + '>' + who +
         '<span class="option-presets" style="margin:0; gap:0.3rem;">' +
         '<button type="button" class="option-preset-btn good mark-btn' + (m === true ? ' selected' : '') + '" data-uid="' + esc(uid) + '" data-v="1" style="padding:0.3rem 0.7rem;">Present</button>' +
@@ -143,15 +140,14 @@
     var ev = events[selected] || {};
     var active = activeUids().length;
     var q1 = C.quorum(active, ev.type === 'voting' ? 'membership' : 'business', S);
-    $('take-count').textContent = readOnly ? present + ' present · ' + (uids.length - present - unmarked) + ' absent · ' + uids.length + ' on roll'
-      : present + ' present · ' + unmarked + ' not marked · ' + uids.length + ' on roll';
+    $('take-count').textContent = present + ' present · ' + unmarked + ' not marked · ' + uids.length + ' on roll';
     var qEl = $('take-quorum');
     qEl.textContent = 'Quorum ' + q1 + ' (' + (ev.type === 'voting' ? 'two-thirds' : 'half') + ' of ' + active + ' active)';
     qEl.className = 'count-pill ' + (present >= q1 ? 'good' : 'warn');
   }
 
   function saveAttendance() {
-    if (readOnly || !selected) return;
+    if (!selected) return;
     var toSave = {};
     Object.keys(marks).forEach(function (uid) { toSave[uid] = marks[uid] === true; });
     var absent = Object.keys(marks).filter(function (u) { return marks[u] !== true; });
@@ -167,7 +163,7 @@
   }
 
   function saveEventEdit() {
-    if (readOnly || !selected) return;
+    if (!selected) return;
     var title = $('ed-title').value.trim(); if (!title) return setStatus('ed-status', 'Give it a title.', 'error');
     var patch = { title: title, date: $('ed-date').value || null, time: $('ed-time').value || null, type: $('ed-type').value, updatedBy: me.uid, updatedAt: new Date().toISOString() };
     PortalOps.db.ref('events/' + term + '/' + selected).update(patch).then(function () {
@@ -177,9 +173,11 @@
     }).catch(function (err) { setStatus('ed-status', err.message || 'Failed.', 'error'); });
   }
   function deleteEvent() {
-    if (readOnly || !selected) return;
+    if (!selected) return;
     var ev = events[selected] || {};
     var msg = ev.recorded ? 'Remove "' + ev.title + '" AND the attendance taken for it? Demerits from it disappear.' : 'Remove "' + ev.title + '"?';
+    var nFlags = Object.keys(flags[selected] || {}).length;
+    if (nFlags > 0) msg += '\n\n' + nFlags + ' excuse request' + (nFlags === 1 ? ' is' : 's are') + ' filed for this event. They and their photos stay on file.';
     if (!confirm(msg)) return;
     var updates = {}, id = selected;
     updates['events/' + term + '/' + id] = null;
@@ -191,32 +189,21 @@
     }).catch(function (err) { setStatus('ed-status', err.message || 'Failed.', 'error'); });
   }
 
-  /** A new copy came from the sheet: events and marks update through their listeners; names and settings do not. */
-  function refreshCopy() {
-    if (!term) return;
-    Promise.all([PortalOps.loadSettings(), PortalOps.loadDirectory()]).then(function (r) {
-      S = PortalOps.termSettings(r[0], term); directory = r[1];
-      renderEvents();
-      if (selected) select(selected);
-    }).catch(function () {});
-  }
-
   // ── Init ──
 
   function init() {
     PortalAuth.requirePerm(['attendance', 'standards']).then(function (profile) {
       if (!profile) return;
       me = profile; PortalAuth.initNav(profile);
-      return Promise.all([PortalOps.loadSettings(), PortalOps.loadDirectory(), PortalOps.preview({ profile: me, el: $('ops-banner'), what: 'events and roll call', onRefresh: refreshCopy })]);
+      return Promise.all([PortalOps.loadSettings(), PortalOps.loadDirectory()]);
     }).then(function (r) {
       if (!r) return;
-      term = PortalOps.currentTerm(); S = PortalOps.termSettings(r[0], term); directory = r[1]; readOnly = r[2].readOnly;
-      if (readOnly) { $('take-title').textContent = 'Roll call'; $('take-sub').textContent = 'Pick an event on the left to see who was marked.'; }
+      term = PortalOps.currentTerm(); S = PortalOps.termSettings(r[0], term); directory = r[1];
       renderTypeSelect();
       $('ev-date').value = C.ymd(new Date());
       $('btn-add-event').addEventListener('click', addEvent);
       $('btn-save-att').addEventListener('click', saveAttendance);
-      $('btn-all-present').addEventListener('click', function () { if (readOnly) return; Object.keys(marks).forEach(function (u) { marks[u] = true; }); saveDraft(); renderList(); });
+      $('btn-all-present').addEventListener('click', function () { Object.keys(marks).forEach(function (u) { marks[u] = true; }); saveDraft(); renderList(); });
       window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
       $('take-search').addEventListener('input', renderList);
       $('btn-ed-save').addEventListener('click', saveEventEdit);
@@ -224,11 +211,10 @@
       PortalOps.db.ref('excuseFlags/' + term).on('value', function (s) { flags = s.val() || {}; if (selected) renderList(); }, function () {});
       PortalOps.db.ref('events/' + term).on('value', function (s) {
         events = s.val() || {};
-        if (readOnly && selected && !events[selected]) { selected = null; marks = {}; $('take-tools').classList.add('hidden'); $('take-title').textContent = 'Roll call'; $('take-sub').textContent = 'Pick an event on the left to see who was marked.'; }
         renderEvents();
-      });
-      PortalOps.db.ref('attendance/' + term).on('value', function (s) { attendance = s.val() || {}; if (readOnly && selected) select(selected); else renderEvents(); });
-    });
+      }, loadFailed);
+      PortalOps.db.ref('attendance/' + term).on('value', function (s) { attendance = s.val() || {}; renderEvents(); }, loadFailed);
+    }).catch(loadFailed);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof window !== 'undefined' ? window : this);

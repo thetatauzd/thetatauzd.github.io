@@ -5,7 +5,7 @@
  * late fees, service requirements, pledge readiness) is COMPUTED here from
  * stored facts plus the settings in `settings/`. Change a rule in one place,
  * every page and export follows. `portal/ops-tests.html` checks these against
- * real rows from the F26 Theta Tau Tracker sheet — run it after any change.
+ * rows shaped like the retired Tracker (invented names) — run it after any change.
  *
  * Schema and rules are documented in portal/docs/ops-schema.md.
  */
@@ -142,11 +142,31 @@
     d = toDate(d); if (!d) return '';
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
+  /** One rule for "closed": a term record (not the placeholder true) with status closed and a closedAt that is a real time. */
+  function isClosedTerm(rec) {
+    return !!rec && typeof rec === 'object' && rec.status === 'closed' && !!rec.closedAt && !isNaN(new Date(rec.closedAt));
+  }
+  /** The LOCAL day a closed term closed (closedAt is an ISO time in UTC); '' when the term is not closed. */
+  function closeDay(rec) { return isClosedTerm(rec) ? ymd(new Date(rec.closedAt)) : ''; }
+  /**
+   * Was uid a pledge in this term? A closed term that saved its pledge list (pnmSaved true, or a pnm map) answers from
+   * it (Firebase drops an empty map, so the marker means nobody missing from the map was a pledge). Otherwise the
+   * brother's status now (currentStatus) decides.
+   */
+  function pnmInTerm(rec, uid, currentStatus) {
+    if (isClosedTerm(rec) && (rec.pnmSaved === true || (rec.pnm && typeof rec.pnm === 'object'))) return !!(rec.pnm && rec.pnm[uid]);
+    return currentStatus === 'pnm';
+  }
   function fmtDate(v) {
     var d = toDate(v); if (!d) return '—';
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   }
-  function daysBetween(a, b) { return Math.floor((toDate(b) - toDate(a)) / 86400000); }
+  /** Whole calendar days from a to b (time of day and clock changes do not count). */
+  function daysBetween(a, b) {
+    a = toDate(a); b = toDate(b);
+    if (!a || !b) return NaN;   // a junk date is never late
+    return Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000);
+  }
 
   // ── People: statuses, positions, permissions, legacy role ──
 
@@ -315,8 +335,8 @@
     var paymentDemerits = 0, paymentItems = [];
     var led = ledgerSummary(facts.ledger, s, { asOf: asOf });
     led.charges.forEach(function (c) {
-      if (c.remaining <= 0.005 || c.waived || !c.demeritsIfLate) return;
-      if (c.onPlan) return;
+      if (c.amount - c.paid - c.waived <= 0.005 || c.waived || !c.demeritsIfLate) return;   // carried still counts: its points stay in the old term
+      if (c.onPlan || c.planHeld) return;
       if (c.dueDate && daysBetween(c.dueDate, asOf) > (s.policy.dues.graceDays || 0)) {
         paymentDemerits += c.demeritsIfLate;
         paymentItems.push({ item: c.item, demerits: c.demeritsIfLate });
@@ -362,6 +382,7 @@
     var s = withDefaults(settings);
     opts = opts || {};
     var asOf = toDate(opts.asOf) || new Date();
+    var termLabels = opts.termLabels || {};
     var lines = [];
     var ro = facts.rollover ? (Number(facts.rollover.points) || 0) : 0;
     if (ro || facts.rollover) lines.push({ date: null, order: 0, kind: 'rollover', label: 'Carried in from ' + ((facts.rollover && facts.rollover.from) || 'last term'), detail: (facts.rollover && facts.rollover.note) || '', points: ro });
@@ -398,9 +419,9 @@
 
     var led = ledgerSummary(facts.ledger, s, { asOf: asOf });
     led.charges.forEach(function (c) {
-      if (c.remaining <= 0.005 || c.waived || !c.demeritsIfLate || c.onPlan) return;
+      if (c.amount - c.paid - c.waived <= 0.005 || c.waived || !c.demeritsIfLate || c.onPlan || c.planHeld) return;
       if (c.dueDate && daysBetween(c.dueDate, asOf) > (s.policy.dues.graceDays || 0)) {
-        lines.push({ date: c.dueDate, order: 3, kind: 'payment', label: 'Unpaid past due: ' + c.item, detail: 'Removed once it is paid', points: c.demeritsIfLate });
+        lines.push({ date: c.dueDate, order: 3, kind: 'payment', label: 'Unpaid past due: ' + c.item, detail: c.status === 'carried' ? 'Balance carried to ' + ((c.carriedTo && termLabels[c.carriedTo]) || c.carriedTo || 'the next term') + '; these points stay on this term.' : 'Removed once it is paid', points: c.demeritsIfLate });
       }
     });
 
@@ -518,6 +539,11 @@
 
   // ── Finances ──
 
+  /** How many days after the due date a charge first counts as late (grace G gives G + 1: the same `> graceDays` rule as isLate and lateFeeFor). */
+  function firstLateDay(settings) {
+    return (Number(withDefaults(settings).policy.dues.graceDays) || 0) + 1;
+  }
+
   /**
    * Late fee for one charge as of a date. The bylaws ladder: `lateLadder`
    * per week for the first weeks, then `lateAfterLadder` every week after,
@@ -557,7 +583,7 @@
       charges[c.key] = {
         key: c.key, item: c.item || 'Charge', amount: Number(c.amount) || 0, dueDate: c.dueDate || null, date: c.date || null,
         accruesLate: c.accruesLate !== false, demeritsIfLate: Number(c.demeritsIfLate) || 0,
-        paid: 0, waived: 0, waivedAt: null, planAt: null, planDueDate: null, settledAt: null, onPlan: false, history: [], reversed: false
+        paid: 0, waived: 0, carried: 0, carriedTo: null, waivedAt: null, planAt: null, planDueDate: null, settledAt: null, onPlan: false, history: [], reversed: false
       };
     });
     // Reversals cancel a specific entry.
@@ -573,13 +599,19 @@
         var amt = Number(e.amount) || 0;
         if (e.type === 'payment') {
           c.paid += amt;
-          if (!c.settledAt && c.paid + c.waived >= c.amount - 0.005) c.settledAt = e.date || ymd(asOf);
+          if (!c.settledAt && c.paid + c.waived + c.carried >= c.amount - 0.005) c.settledAt = e.date || ymd(asOf);
         } else if (e.type === 'waiver') {
           // "Waive the rest" (amount 0) also waives the late fee that actually accrued: frozen at settledAt
           // when the principal was already covered, otherwise up to the waiver date.
-          c.waived += amt || Math.max(0, c.amount + lateFeeFor(c, settings, c.settledAt || e.date || ymd(asOf)) - c.paid - c.waived);
+          c.waived += amt || Math.max(0, c.amount + lateFeeFor(c, settings, c.settledAt || e.date || ymd(asOf)) - c.paid - c.waived - c.carried);
           c.waivedAt = c.waivedAt || e.date || ymd(asOf);
-          if (!c.settledAt && c.paid + c.waived >= c.amount - 0.005) c.settledAt = c.waivedAt;
+          if (!c.settledAt && c.paid + c.waived + c.carried >= c.amount - 0.005) c.settledAt = c.waivedAt;
+        } else if (e.type === 'carried') {
+          // Moved to the next term as a new charge. Settles this charge like a waiver (amount 0 = the rest, late
+          // fee included, as of the entry's date) but is not money collected.
+          c.carried += amt || Math.max(0, c.amount + lateFeeFor(c, settings, c.settledAt || e.date || ymd(asOf)) - c.paid - c.waived - c.carried);
+          c.carriedTo = e.carriedTo || c.carriedTo;
+          if (!c.settledAt && c.paid + c.waived + c.carried >= c.amount - 0.005) c.settledAt = e.date || ymd(asOf);
         } else if (e.type === 'plan') {
           c.planAt = e.date || ymd(asOf);
           c.planDueDate = e.planDueDate || null;
@@ -587,7 +619,7 @@
         c.history.push(e);
       });
 
-    var totalCharged = 0, totalPaid = 0, totalWaived = 0, totalLate = 0, balance = 0;
+    var totalCharged = 0, totalPaid = 0, totalWaived = 0, totalCarried = 0, totalLate = 0, totalOverpaid = 0, balance = 0;
     var out = [];
     Object.keys(charges).forEach(function (k) {
       var c = charges[k];
@@ -595,19 +627,239 @@
       // A late fee is money owed, not a demerit trigger. settledAt = the day the principal was covered:
       // the fee stops growing then but is still owed until paid or waived.
       c.lateFee = lateFeeFor(c, settings, c.settledAt || asOf);
-      c.remaining = Math.max(0, c.amount - c.paid - c.waived);                         // principal left
-      c.settled = c.paid + c.waived >= c.amount + c.lateFee - 0.005;                   // principal AND fee covered
+      c.remaining = Math.max(0, c.amount - c.paid - c.waived - c.carried);                         // principal left
+      c.settled = c.paid + c.waived + c.carried >= c.amount + c.lateFee - 0.005;                   // principal AND fee covered
       c.feeOnly = !c.settled && c.remaining <= 0.005;                                  // principal paid, only the fee left
       c.onPlan = !!c.planAt && !c.settled && !c.feeOnly && (!c.planDueDate || toDate(c.planDueDate) >= asOf);
-      c.owed = c.settled ? 0 : Math.round((c.amount + c.lateFee - c.paid - c.waived) * 100) / 100;
+      // The plan's protection ignores a carry: carrying a charge must not add the demerits the plan was holding off.
+      c.planHeld = !!c.planAt && c.amount - c.paid - c.waived > 0.005 && (!c.planDueDate || toDate(c.planDueDate) >= asOf);
+      // Money that came in beyond what the charge still needed after waivers and carries (for example a payment
+      // written after it was carried). A waiver bigger than the charge is not money, so it is never overpaid.
+      c.overpaid = Math.max(0, Math.round((c.paid - Math.max(0, c.amount + c.lateFee - c.waived - c.carried)) * 100) / 100);
+      c.owed = c.settled ? 0 : Math.round((c.amount + c.lateFee - c.paid - c.waived - c.carried) * 100) / 100;
       c.isLate = c.remaining > 0.005 && !c.onPlan && !!c.dueDate && daysBetween(c.dueDate, asOf) > (withDefaults(settings).policy.dues.graceDays || 0);
-      c.status = c.settled ? (c.waived >= c.amount - 0.005 ? 'waived' : 'paid') : (c.feeOnly ? 'fee' : (c.onPlan ? 'plan' : (c.isLate ? 'late' : 'unpaid')));
-      totalCharged += c.amount; totalPaid += c.paid; totalWaived += c.waived; totalLate += c.lateFee;
+      c.status = c.settled ? (c.carried > 0.005 ? 'carried' : c.waived >= c.amount - 0.005 ? 'waived' : 'paid') : (c.feeOnly ? 'fee' : (c.onPlan ? 'plan' : (c.isLate ? 'late' : 'unpaid')));
+      totalCharged += c.amount; totalPaid += c.paid; totalWaived += c.waived; totalCarried += c.carried; totalLate += c.lateFee; totalOverpaid += c.overpaid;
       balance += c.owed;
       out.push(c);
     });
     out.sort(function (a, b) { return (toDate(a.dueDate || a.date) || 0) - (toDate(b.dueDate || b.date) || 0); });
-    return { charges: out, totalCharged: totalCharged, totalPaid: totalPaid, totalWaived: totalWaived, lateFees: totalLate, balance: Math.round(balance * 100) / 100 };
+    return { charges: out, totalCharged: totalCharged, totalPaid: totalPaid, totalWaived: totalWaived, totalCarried: totalCarried, lateFees: totalLate, overpaid: Math.round(totalOverpaid * 100) / 100, balance: Math.round(balance * 100) / 100 };
+  }
+
+  /**
+   * True when the Treasurer may reverse this charge (c: one of ledgerSummary(...).charges): an ordinary charge with
+   * nothing paid and nothing carried, not already reversed. Never a buy-out (it is charged and paid together) or a
+   * balance carried in from the previous term (waive that one, so the old term's "carried to" record stays true).
+   */
+  function canReverseCharge(c) {
+    if (!c || c.reversed) return false;
+    if ((Number(c.paid) || 0) > 0.005 || (Number(c.carried) || 0) > 0.005 || c.status === 'carried') return false;
+    return !/^buyout_/.test(c.key || '') && !/^balance_/.test(c.key || '');
+  }
+
+  /** True when the ledger holds an entry that reverses this charge key. The ledger is append-only, so such a key can never be written again. */
+  function keyReversed(entries, key) {
+    entries = entries || {};
+    return Object.keys(entries).some(function (k) { return !!entries[k] && entries[k].type === 'reversal' && entries[k].reverses === key; });
+  }
+
+  // ── Terms ──
+
+  var TERM_RE = /^([FS])(\d{2})$/;
+
+  /** Comparator: by year, then S before F. Unknown codes sort after valid ones. */
+  function termOrder(a, b) {
+    var ma = TERM_RE.exec(String(a)), mb = TERM_RE.exec(String(b));
+    if (!ma || !mb) return (ma ? 0 : 1) - (mb ? 0 : 1);
+    return (Number(ma[2]) - Number(mb[2])) || ((ma[1] === 'F' ? 1 : 0) - (mb[1] === 'F' ? 1 : 0));
+  }
+
+  /** The term before this one: S27 → F26, F26 → S26. null for anything that is not a term code. */
+  function prevTerm(id) {
+    var m = TERM_RE.exec(String(id));
+    if (!m) return null;
+    var yy = Number(m[2]);
+    if (m[1] === 'F') return 'S' + m[2];
+    return yy === 0 ? null : 'F' + (yy < 11 ? '0' : '') + (yy - 1);
+  }
+
+  /**
+   * The settings to compute a term with. A saved term policy ({ eventTypes, policy }) is laid over a deep copy;
+   * else settings.sheetPolicy when it is for this term; else settings itself.
+   */
+  function termSettings(settings, term, termPolicy) {
+    var over = null, rules = null;
+    if (termPolicy) { over = termPolicy; rules = 'term'; }
+    else if (settings && settings.sheetPolicy && settings.sheetPolicy.term === term) { over = settings.sheetPolicy; rules = 'sheet'; }
+    if (!over) return settings;
+    var out = clone(settings || {});
+    function merge(dst, src) {
+      Object.keys(src || {}).forEach(function (k) {
+        if (src[k] === undefined || src[k] === null) return;
+        if (isObj(src[k]) && isObj(dst[k])) merge(dst[k], src[k]);
+        else dst[k] = clone(src[k]);
+      });
+    }
+    ['eventTypes', 'policy'].forEach(function (k) {
+      if (isObj(over[k])) { if (!isObj(out[k])) out[k] = {}; merge(out[k], over[k]); }
+    });
+    out.termRules = rules;
+    return out;
+  }
+
+  /** True when a loadMyFacts result holds any record at all (attendance counts only events with a mark). */
+  function hasTermRecords(facts) {
+    facts = facts || {};
+    function any(o) { return Object.keys(o || {}).length > 0; }
+    var marked = Object.keys(facts.attendance || {}).some(function (eid) { return any(facts.attendance[eid]); });
+    return marked || any(facts.excuses) || any(facts.adjustments) || !!facts.rollover || any(facts.ledger) || any(facts.service);
+  }
+
+  /** null, or why a service date is wrong: 'missing' (not YYYY-MM-DD), 'future', 'before-term'. */
+  function serviceDateProblem(date, today, termRec) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) return 'missing';
+    if (ymd(date) !== date) return 'missing';                                   // 2027-02-30 is not a date
+    if (date > today) return 'future';
+    if (termRec && termRec.startDate && date < termRec.startDate) return 'before-term';
+    return null;
+  }
+
+  /** The most hours one service entry may hold. The database rules allow 200; above 24 is almost surely a typo. */
+  var MAX_SERVICE_HOURS = 24;
+
+  /** null when typed hours can be approved or saved on a service entry (a number from 0 to MAX_SERVICE_HOURS), else the message to show. */
+  function serviceHoursProblem(raw) {
+    var h = parseFloat(raw);
+    if (!(h >= 0)) return 'Enter the hours to approve (0 or more).';
+    if (h > MAX_SERVICE_HOURS) return 'More than ' + MAX_SERVICE_HOURS + ' hours in one entry? Check the number.';
+    return null;
+  }
+
+  /** The ONE rule for "has a dues charge": the brother's unreversed dues charge of this kind, from his ledgerSummary (reversed charges are dropped from it). kind: 'brother' (dues, not PNM or late) or 'pnm'. Returns the charge or null. */
+  function duesCharge(summary, kind) {
+    var list = (summary && summary.charges) || [];
+    for (var i = 0; i < list.length; i++) {
+      var item = list[i].item || '';
+      if (!/dues/i.test(item)) continue;
+      if (kind === 'pnm' ? /pnm/i.test(item) : !/pnm|late/i.test(item)) return list[i];
+    }
+    return null;
+  }
+
+  /** What is still open in a term: who owes money, who holds a credit (paid more than owed; never carried), excuses and service entries waiting for a decision. */
+  function openItems(all, settings, opts) {
+    all = all || {};
+    var unpaidPeople = 0, unpaidAmount = 0, creditPeople = 0, creditAmount = 0, pendingExcuses = 0, pendingService = 0;
+    Object.keys(all.ledger || {}).forEach(function (uid) {
+      var sum = ledgerSummary(all.ledger[uid], settings, opts);
+      if (sum.balance > 0.005) { unpaidPeople++; unpaidAmount += sum.balance; }
+      if (sum.overpaid > 0.005) { creditPeople++; creditAmount += sum.overpaid; }
+    });
+    Object.keys(all.excuseFlags || {}).forEach(function (eid) {
+      var byUid = all.excuseFlags[eid] || {};
+      Object.keys(byUid).forEach(function (uid) { if (/pending$/.test(String(byUid[uid]))) pendingExcuses++; });
+    });
+    Object.keys(all.service || {}).forEach(function (uid) {
+      var byId = all.service[uid] || {};
+      Object.keys(byId).forEach(function (id) { if (byId[id] && byId[id].status === 'pending') pendingService++; });
+    });
+    return { unpaidPeople: unpaidPeople, unpaidAmount: Math.round(unpaidAmount * 100) / 100, creditPeople: creditPeople, creditAmount: Math.round(creditAmount * 100) / 100, pendingExcuses: pendingExcuses, pendingService: pendingService };
+  }
+
+  /**
+   * Move a brother's open balance to the next term. Returns the 'carried' ledger entries that settle each owing
+   * charge here and the one new charge for the next term. Audit fields are added by the caller.
+   * One day is used for everything: opts.date, else the day of opts.asOf (pass today's YYYY-MM-DD as both; an
+   * ISO time string reads as its UTC day). Each carried entry holds the fixed amount owed that day, so later
+   * entries cannot change what was carried.
+   */
+  function carryEntries(entries, settings, opts) {
+    opts = opts || {};
+    var day = opts.date || ymd(opts.asOf);
+    var sum = ledgerSummary(entries, settings, { asOf: day });
+    var carried = {};
+    sum.charges.forEach(function (c) {
+      if (c.owed > 0.005) carried['carry_' + c.key] = { type: 'carried', chargeId: c.key, amount: c.owed, date: day, carriedTo: opts.toTerm };
+    });
+    var amount = sum.balance;
+    var charge = amount > 0.005 ? {
+      type: 'charge', item: opts.fromLabel + ' balance', amount: amount, dueDate: opts.dueDate || null, date: day,
+      accruesLate: false, demeritsIfLate: 0, carriedFrom: opts.fromTerm
+    } : null;
+    return { amount: amount, carried: carried, charge: charge };
+  }
+
+  /**
+   * Start's check against the LIVE database (a preview can be stale): input { id, old, terms, currentTerm }.
+   * Returns an error message, or null when it is safe to close `old` and start `id`.
+   */
+  function startConflict(input) {
+    var terms = input.terms || {}, id = input.id, old = input.old;
+    if (terms[id] !== undefined && terms[id] !== null) return id + ' already exists. Pick the next semester\'s code.';
+    if (input.currentTerm && input.currentTerm !== old) return 'The current term is now ' + input.currentTerm + '. Reload the page.';
+    if (terms[old] && terms[old].status === 'closed') return old + ' is already closed. Reload the page.';
+    return null;
+  }
+
+  /**
+   * Everything Semester Setup's Start writes for the CLOSING term, as { path: value } for its one multi-path update:
+   *   terms/{old}/policy    { eventTypes, policy, savedAt: now }: the numbers the term ran with (input.settings)
+   *   terms/{old}/pnm       { uid: true } for each directory entry whose status is 'pnm' at the close; null when none
+   *   terms/{old}/pnmSaved  true (Firebase drops an empty map; see pnmInTerm)
+   * and, when input.carry, for each brother in input.ledger who owes on input.today (carryEntries): the carried
+   * entries in ledger/{old}/{uid} and one ledger/{id}/{uid}/balance_{old} charge, each with createdBy, createdByName
+   * and createdAt. A carried key already in the ledger (a reversed carry) gets a fresh key, because the ledger never
+   * overwrites. Pure: today (local YYYY-MM-DD) and now (ISO time) come from the caller. Throws rather than return a
+   * bad path or an undefined value, which would make Firebase refuse the whole update.
+   */
+  function closingWrites(input) {
+    input = input || {};
+    var old = input.old, id = input.id, now = input.now, today = input.today, me = input.me || {};
+    if (!TERM_RE.test(String(old)) || !TERM_RE.test(String(id)) || old === id) throw new Error('Closing writes need two different term codes like F26 and S27.');
+    if (termOrder(id, old) <= 0) throw new Error('The new term must come after ' + old + '.');
+    if (typeof now !== 'string' || !now) throw new Error('Closing writes need the time (now).');
+    function safe(key) {
+      if (!key || /[.#$\[\]\/]/.test(key)) throw new Error('Not a database key: ' + key);
+      return key;
+    }
+    var s = withDefaults(input.settings), out = {};
+    out['terms/' + old + '/policy'] = { eventTypes: clone(s.eventTypes), policy: clone(s.policy), savedAt: now };
+    var dir = input.directory || {}, pnm = {}, pledges = 0;
+    Object.keys(dir).forEach(function (uid) { if ((dir[uid] || {}).status === 'pnm') { pnm[safe(uid)] = true; pledges++; } });
+    out['terms/' + old + '/pnm'] = pledges ? pnm : null;
+    out['terms/' + old + '/pnmSaved'] = true;
+    if (!input.carry) return out;
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(today)) || ymd(today) !== today) throw new Error('Carrying balances needs the day (today) as YYYY-MM-DD.');
+    if (!me.uid) throw new Error('Carrying balances needs the officer (me.uid).');
+    var stamp = { createdBy: String(me.uid), createdByName: me.name ? String(me.name) : '', createdAt: now };
+    function stamped(entry) {
+      var e = clone(entry);
+      Object.keys(stamp).forEach(function (k) { e[k] = stamp[k]; });
+      return e;
+    }
+    var ledger = input.ledger || {};
+    Object.keys(ledger).forEach(function (uid) {
+      var mine = ledger[uid] || {};
+      var K = carryEntries(mine, input.settings, { asOf: today, date: today, fromTerm: old, fromLabel: input.fromLabel || old, toTerm: id, dueDate: input.dueDate || null });
+      if (!(K.amount > 0.005)) return;
+      safe(uid);
+      // A fresh key must miss the ledger AND every other carried key of this brother: charges c and c_2 with a
+      // reversed carry_c would otherwise both write carry_c_2, and one carried entry would be lost.
+      var carriedKeys = Object.keys(K.carried), taken = {};
+      Object.keys(mine).concat(carriedKeys).forEach(function (k) { taken[k] = true; });
+      carriedKeys.forEach(function (k) {
+        var key = k, n = 2;
+        if (Object.prototype.hasOwnProperty.call(mine, k)) {
+          while (Object.prototype.hasOwnProperty.call(taken, key)) key = k + '_' + (n++);
+          taken[key] = true;
+        }
+        out['ledger/' + old + '/' + uid + '/' + safe(key)] = stamped(K.carried[k]);
+      });
+      out['ledger/' + id + '/' + uid + '/balance_' + old] = stamped(K.charge);
+    });
+    return out;
   }
 
   // ── Pledges ──
@@ -648,6 +900,9 @@
     esc: esc,
     toDate: toDate,
     ymd: ymd,
+    isClosedTerm: isClosedTerm,
+    closeDay: closeDay,
+    pnmInTerm: pnmInTerm,
     fmtDate: fmtDate,
     daysBetween: daysBetween,
     permsFor: permsFor,
@@ -670,7 +925,22 @@
     buyoutFor: buyoutFor,
     serviceSummary: serviceSummary,
     lateFeeFor: lateFeeFor,
+    firstLateDay: firstLateDay,
     ledgerSummary: ledgerSummary,
+    termOrder: termOrder,
+    prevTerm: prevTerm,
+    termSettings: termSettings,
+    hasTermRecords: hasTermRecords,
+    serviceDateProblem: serviceDateProblem,
+    MAX_SERVICE_HOURS: MAX_SERVICE_HOURS,
+    serviceHoursProblem: serviceHoursProblem,
+    canReverseCharge: canReverseCharge,
+    keyReversed: keyReversed,
+    openItems: openItems,
+    duesCharge: duesCharge,
+    carryEntries: carryEntries,
+    closingWrites: closingWrites,
+    startConflict: startConflict,
     pledgeReadiness: pledgeReadiness,
     quorum: quorum
   };

@@ -2,8 +2,6 @@
  * Treasurer — charge dues and fees, record payments, waivers, plans and
  * buy-outs, see every balance with computed late fees, export to Excel.
  * The ledger is append-only; mistakes are fixed with reversals.
- * While the Tracker sheet is the record (OpsMode) the page only shows the copy: nothing is charged,
- * paid, waived or reversed here, for admins too.
  */
 (function (global) {
   'use strict';
@@ -12,7 +10,6 @@
   var esc = C.esc, money = C.money, fmtDate = C.fmtDate;
   var me = null, S = null, term = null, all = null, termRec = null;
   var feeSel = {};
-  var readOnly = true;   // the Tracker sheet owns the data until an admin switches the source of truth
 
   function $(id) { return document.getElementById(id); }
   function setStatus(id, msg, kind) { var el = $(id); el.textContent = msg || ''; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
@@ -20,9 +17,17 @@
   function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(t) + '</span>'; }
   function today() { return C.ymd(new Date()); }
 
+  /** The first load failed (network, rules, a bug): say so at the top of the page; the details go to the console. */
+  function loadFailed(err) {
+    console.error('Page load failed', err);
+    var el = $('page-status');
+    el.textContent = 'Could not load this page. Reload, or check that you are signed in.';
+    el.classList.remove('hidden');
+  }
+
   function reload() {
-    return Promise.all([PortalOps.loadTermFacts(term, ['ledger', 'adjustments', 'standing', 'events', 'attendance', 'excuseFlags', 'rollover', 'service']), PortalOps.db.ref('terms/' + term).once('value')])
-      .then(function (r) { all = r[0]; S = all.settings; termRec = r[1].val() || {}; renderAll(); });
+    return PortalOps.loadTermFacts(term, ['ledger', 'adjustments', 'standing', 'events', 'attendance', 'excuseFlags', 'rollover', 'service'])
+      .then(function (r) { all = r; S = all.settings; termRec = all.termRecord || {}; renderAll(); });
   }
 
   function people(filterFn) {
@@ -35,14 +40,22 @@
   function renderDues() {
     var d = S.policy.dues;
     $('tr-term').textContent = term;
-    $('tr-dues-amount').textContent = money(d.amount) + (termRec.duesChargedAt ? ' · charged ' + fmtDate(termRec.duesChargedAt) : ' · not charged yet');
+    $('tr-dues-amount').textContent = money(d.amount) + (termRec.duesChargedAt ? ' · charged ' + fmtDate(termRec.duesChargedAt) : '');
     $('tr-pnm-amount').textContent = money(d.pnmAmount);
-    $('tr-late-rule').textContent = 'Late ' + d.graceDays + ' day' + (d.graceDays === 1 ? '' : 's') + ' after due; $' + (d.lateLadder || []).join(', then $') + ' per week, then $' + d.lateAfterLadder + '/week';
+    $('tr-late-rule').textContent = (C.firstLateDay(S) === 1 ? 'Fees are late the day after the due date' : 'Fees are late ' + C.firstLateDay(S) + ' days after the due date') + '; $' + (d.lateLadder || []).join(', then $') + ' per week, then $' + d.lateAfterLadder + '/week';
     if (!$('tr-due').value) $('tr-due').value = termRec.duesDueDate || '';
+    var charged = 0, eligible = 0;
+    people().forEach(function (uid) {
+      if (!C.isChargedStatus(all.directory[uid].status, S)) return;
+      eligible++;
+      if (C.duesCharge(C.ledgerSummary(all.ledger[uid] || {}, S), 'brother')) charged++;
+    });
+    $('tr-dues-note').textContent = charged
+      ? 'Already charged this term: ' + charged + ' of ' + eligible + (eligible === 1 ? ' brother who pays dues.' : ' brothers who pay dues.')
+      : 'No one is charged dues yet this term (' + eligible + (eligible === 1 ? ' brother pays dues).' : ' brothers pay dues).');
   }
 
   function chargeDues(kind) {
-    if (readOnly) return;
     var d = S.policy.dues;
     var due = $('tr-due').value;
     if (!due) return setStatus('tr-status', 'Set the due date first.', 'error');
@@ -50,22 +63,33 @@
     var targets = people(function (p) { return isPnm ? p.status === 'pnm' : C.isChargedStatus(p.status, S); });
     var key = (isPnm ? 'pnmdues_' : 'dues_') + term;
     var updates = {}, n = 0, skipped = 0;
-    var duesItem = isPnm ? /pnm/i : /dues/i;
+    var reversedN = 0;
     targets.forEach(function (uid) {
-      if ((all.ledger[uid] || {})[key]) return;
-      // An imported or hand-entered dues charge also counts. Reversed charges drop out of ledgerSummary, so they don't block.
-      var already = C.ledgerSummary(all.ledger[uid] || {}, S).charges.some(function (c) { return duesItem.test(c.item || '') && (isPnm || !/pnm/i.test(c.item || '')); });
-      if (already) { skipped++; return; }
+      var entries = all.ledger[uid] || {};
+      // A dues charge entered earlier also counts (duesCharge). A reversed dues_<term> key cannot be written again
+      // (the ledger is append-only), so that brother is skipped too and the treasurer is told.
+      if (C.duesCharge(C.ledgerSummary(entries, S), kind)) { skipped++; return; }
+      if (entries[key]) {
+        if (C.keyReversed(entries, key)) reversedN++; else skipped++;
+        return;
+      }
       updates['ledger/' + term + '/' + uid + '/' + key] = Object.assign({ type: 'charge', item: isPnm ? 'PNM dues' : 'Dues', amount: isPnm ? d.pnmAmount : d.amount, dueDate: due, date: today(), accruesLate: true, demeritsIfLate: d.demeritsIfLate || 0 }, PortalOps.audit(me));
       n++;
     });
-    if (!n) return setStatus('tr-status', 'Everyone eligible is already charged' + (skipped ? ' (' + skipped + ' have a dues charge from the sheet import or an earlier entry)' : '') + '.', 'success');
+    var who = isPnm ? 'PNM' : 'brother';
+    var revNote = reversedN ? ' ' + reversedN + ' ' + who + (reversedN === 1 ? '' : 's') + ' had their dues reversed. Charge them a fee if they owe.' : '';
+    if (!n) {
+      // Nobody left to charge. Say "everyone is charged" only when nobody was left out because their dues were reversed.
+      var lead = reversedN ? (skipped ? skipped + (skipped === 1 ? ' already has' : ' already have') + ' a dues charge.' : '') : 'Everyone eligible is already charged' + (skipped ? ' (' + skipped + (skipped === 1 ? ' has' : ' have') + ' a dues charge already)' : '') + '.';
+      return setStatus('tr-status', (lead + revNote).trim(), reversedN ? 'error' : 'success');
+    }
     if (!confirm('Charge ' + money(isPnm ? d.pnmAmount : d.amount) + ' to ' + n + ' ' + (isPnm ? 'PNM' : 'active brother') + (n === 1 ? '' : 's') + ', due ' + fmtDate(due) + '?' +
-      (skipped ? '\n' + skipped + ' already have a dues charge this term (imported or entered earlier) and are skipped.' : ''))) return;
+      (skipped ? '\n' + (skipped === 1 ? '1 already has a dues charge this term and is skipped.' : skipped + ' already have a dues charge this term. They are skipped.') : '') +
+      (reversedN ? '\n' + (reversedN === 1 ? '1 had their dues reversed and is skipped.' : reversedN + ' had their dues reversed. They are skipped.') : ''))) return;
     updates['terms/' + term + '/duesDueDate'] = due;
     if (!isPnm) updates['terms/' + term + '/duesChargedAt'] = new Date().toISOString();
     PortalOps.db.ref().update(updates).then(function () {
-      setStatus('tr-status', 'Charged ' + n + '.', 'success');
+      setStatus('tr-status', 'Charged ' + n + '.' + revNote, 'success');
       PortalOps.logChange(term, 'charge', key, 'Charged ' + (isPnm ? 'PNM ' : '') + 'dues to ' + n + ' people, due ' + due, me);
       return reload();
     }).catch(function (err) { setStatus('tr-status', err.message || 'Failed.', 'error'); });
@@ -87,7 +111,6 @@
   function updateFeeCount() { $('fee-count').textContent = Object.keys(feeSel).filter(function (u) { return feeSel[u]; }).length + ' selected'; }
 
   function chargeFee() {
-    if (readOnly) return;
     var item = $('fee-item').value.trim(), amount = parseFloat($('fee-amount').value), due = $('fee-due').value;
     var uids = Object.keys(feeSel).filter(function (u) { return feeSel[u]; });
     if (!item) return setStatus('fee-status', 'Name the item.', 'error');
@@ -113,7 +136,7 @@
     people().forEach(function (uid) {
       var led = C.ledgerSummary(all.ledger[uid], S);
       if (!led.charges.length) return;
-      var dem = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), S);
+      var dem = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), S, { pnm: all.directory[uid].status === 'pnm' });   // a pledge owes the pledge hours, as on My Tracker
       out.push({ uid: uid, name: name(uid), roll: C.rollKey(all.directory[uid].rollNumber), status: all.directory[uid].status, led: led, dem: dem });
     });
     return out;
@@ -125,7 +148,8 @@
     var collected = 0, outstanding = 0, duesPaid = 0, duesTotal = 0, lateCount = 0;
     rows.forEach(function (r) {
       collected += r.led.totalPaid; outstanding += r.led.balance;
-      var dues = r.led.charges.find(function (c) { return c.key === 'dues_' + term || (/^imp_/.test(c.key) && /dues/i.test(c.item || '') && !/pnm|late/i.test(c.item || '')); });
+      // Same base as the "Already charged" note: only brothers whose status pays dues
+      var dues = C.isChargedStatus(r.status, S) ? C.duesCharge(r.led, 'brother') : null;
       if (dues) { duesTotal++; if (dues.settled) duesPaid++; }
       if (r.led.charges.some(function (c) { return c.status === 'late'; })) lateCount++;
     });
@@ -146,36 +170,49 @@
     wireBalances();
   }
 
+  // The "reverse charge" button (HTML), only for a charge OpsCore.canReverseCharge allows.
+  function reverseChargeBtn(c) {
+    if (!C.canReverseCharge(c)) return '';
+    return ' <button type="button" class="btn-text rev-charge-btn" data-key="' + esc(c.key) + '">reverse charge</button>';
+  }
+
   function renderPerson(r) {
     var chips = r.led.charges.map(function (c) {
-      var cls = c.status === 'paid' || c.status === 'waived' ? 'good' : (c.status === 'late' ? 'bad' : (c.status === 'plan' || c.status === 'fee' ? 'warn' : ''));
+      var cls = c.status === 'paid' || c.status === 'waived' || c.status === 'carried' ? 'good' : (c.status === 'late' ? 'bad' : (c.status === 'plan' || c.status === 'fee' ? 'warn' : ''));
       return '<span class="rchip ' + cls + '">' + esc(c.item) + ' ' + (c.settled ? '✓' : money(c.owed)) + '</span>';
     }).join('');
+    var over = r.led.overpaid > 0.005;
+    if (over) chips += '<span class="rchip warn">Overpaid</span>';
     var body = r.led.charges.map(function (c) {
-      var hist = c.history.map(function (h) { return '<div class="step-hint" style="margin:0;">' + esc(fmtDate(h.date)) + ' — ' + esc(h.type) + ' ' + (h.amount ? money(h.amount) : '') + (h.method ? ' (' + esc(h.method) + ')' : '') + (h.note ? ' · ' + esc(h.note) : '') + (readOnly ? '' : ' <button type="button" class="btn-text rev-btn" data-uid="' + esc(r.uid) + '" data-key="' + esc(h.key) + '">reverse</button>') + '</div>'; }).join('');
-      var acts = c.settled || readOnly ? '' :
+      var hist = c.history.map(function (h) { return '<div class="step-hint" style="margin:0;">' + esc(fmtDate(h.date)) + ' · ' + esc(h.type) + ' ' + (h.amount ? money(h.amount) : '') + (h.method ? ' (' + esc(h.method) + ')' : '') + (h.note ? ' · ' + esc(h.note) : '') + ' <button type="button" class="btn-text rev-btn" data-uid="' + esc(r.uid) + '" data-key="' + esc(h.key) + '">reverse</button></div>'; }).join('');
+      var acts = c.settled ? '' :
         '<div class="add-row" style="align-items:center; margin-top:0.35rem;">' +
-        '<input class="field pay-amt" data-key="' + esc(c.key) + '" type="number" step="0.01" placeholder="' + c.owed + '" style="max-width:110px;">' +
-        '<select class="field pay-method" data-key="' + esc(c.key) + '" style="max-width:120px;"><option>venmo</option><option>cash</option><option>check</option><option>zelle</option><option>other</option></select>' +
+        '<input class="field pay-amt" type="number" step="0.01" placeholder="' + c.owed + '" style="max-width:110px;">' +
+        '<select class="field pay-method" style="max-width:120px;"><option>venmo</option><option>cash</option><option>check</option><option>zelle</option><option>other</option></select>' +
         '<button type="button" class="btn btn-primary btn-small act" data-a="payment" data-uid="' + esc(r.uid) + '" data-key="' + esc(c.key) + '" style="margin:0;">Record payment</button>' +
         '<button type="button" class="btn ghost btn-small act" data-a="plan" data-uid="' + esc(r.uid) + '" data-key="' + esc(c.key) + '" style="margin:0;">Payment plan</button>' +
         '<button type="button" class="btn ghost btn-small act" data-a="waiver" data-uid="' + esc(r.uid) + '" data-key="' + esc(c.key) + '" style="margin:0;">Waive</button></div>';
-      return '<div class="rd"><div class="rd-line">' + esc(c.item) + ' · ' + money(c.amount) + (c.dueDate ? ' · due ' + esc(fmtDate(c.dueDate)) : '') + ' · ' + pill(c.status === 'fee' ? 'late fee owed' : c.status, c.status === 'paid' || c.status === 'waived' ? 'good' : (c.status === 'late' ? 'bad' : 'warn')) +
-        (c.lateFee ? ' <span style="color:#c62828; font-size:0.85rem;">+' + money(c.lateFee) + ' late fee</span>' : '') + (c.onPlan && c.planDueDate ? ' <span class="step-hint" style="display:inline;">plan due ' + esc(fmtDate(c.planDueDate)) + '</span>' : '') + '</div>' + hist + acts + '</div>';
+      return '<div class="rd"><div class="rd-line">' + esc(c.item) + ' · ' + money(c.amount) + (c.dueDate ? ' · due ' + esc(fmtDate(c.dueDate)) : '') + ' · ' + pill(c.status === 'fee' ? 'late fee owed' : (c.status === 'carried' ? 'carried to ' + (c.carriedTo || 'the next term') : c.status), c.status === 'paid' || c.status === 'waived' || c.status === 'carried' ? 'good' : (c.status === 'late' ? 'bad' : 'warn')) +
+        (c.lateFee ? ' <span style="color:#c62828; font-size:0.85rem;">+' + money(c.lateFee) + ' late fee</span>' : '') + (c.onPlan && c.planDueDate ? ' <span class="step-hint" style="display:inline;">plan due ' + esc(fmtDate(c.planDueDate)) + '</span>' : '') + reverseChargeBtn(c) + '</div>' + hist + acts + '</div>';
     }).join('');
-    var buyout = r.dem.standing === 'bad' && r.dem.buyout ? '<div class="rd"><div class="rd-line">Bad standing · buy-out ' + money(r.dem.buyout) + ' resets ' + r.dem.total + ' demerits to 0</div>' + (readOnly ? '' : '<button type="button" class="btn ghost btn-small act" data-a="buyout" data-uid="' + esc(r.uid) + '" data-amount="' + r.dem.buyout + '" data-total="' + r.dem.total + '" style="margin:0;">Record buy-out paid</button>') + '</div>' : '';
-    return '<details class="cand"><summary><span class="cand-name">' + esc(r.name) + (r.roll ? ' <span style="color:#999; font-weight:400;">#' + esc(r.roll) + '</span>' : '') + (C.isActiveStatus(r.status, S) ? '' : ' ' + pill(r.status)) + '</span><span class="cand-chips">' + chips + '<span class="rchip ' + (r.led.balance > 0 ? 'bad' : 'good') + '">' + money(r.led.balance) + '</span></span></summary>' + body + buyout + '</details>';
+    var overNote = over ? '<div class="rd"><div class="rd-line" style="color:#b26a00;">Overpaid ' + money(r.led.overpaid) + '. Refund it, or reverse the payment and record it again on what they owe.</div></div>' : '';
+    var buyout = r.dem.standing === 'bad' && r.dem.buyout ? '<div class="rd"><div class="rd-line">Bad standing · buy-out ' + money(r.dem.buyout) + ' resets ' + r.dem.total + ' demerits to 0</div><button type="button" class="btn ghost btn-small act" data-a="buyout" data-uid="' + esc(r.uid) + '" data-amount="' + r.dem.buyout + '" data-total="' + r.dem.total + '" style="margin:0;">Record buy-out paid</button></div>' : '';
+    return '<details class="cand" data-uid="' + esc(r.uid) + '"><summary><span class="cand-name">' + esc(r.name) + (r.roll ? ' <span style="color:#999; font-weight:400;">#' + esc(r.roll) + '</span>' : '') + (C.isActiveStatus(r.status, S) ? '' : ' ' + pill(r.status)) + '</span><span class="cand-chips">' + chips + '<span class="rchip ' + (r.led.balance > 0 ? 'bad' : 'good') + '">' + money(r.led.balance) + '</span></span></summary>' + overNote + body + buyout + '</details>';
   }
 
   function wireBalances() {
-    if (readOnly) return;
     $('bal-list').querySelectorAll('.act').forEach(function (b) {
       b.addEventListener('click', function () {
         var a = this.getAttribute('data-a'), uid = this.getAttribute('data-uid'), key = this.getAttribute('data-key');
         if (a === 'payment') {
-          var amtEl = document.querySelector('.pay-amt[data-key="' + key + '"]'), method = document.querySelector('.pay-method[data-key="' + key + '"]').value;
-          var amt = parseFloat(amtEl.value) || parseFloat(amtEl.placeholder);
-          if (!(amt > 0)) return alert('Enter the amount.');
+          var rd = this.closest('.rd');
+          var amtEl = rd.querySelector('.pay-amt'), method = rd.querySelector('.pay-method').value;
+          // A blank box records the amount owed (the placeholder). A typed 0, a negative number or junk is refused.
+          var typed = String(amtEl.value || '').trim(), bad = amtEl.validity && amtEl.validity.badInput;
+          var amt = !typed && !bad ? parseFloat(amtEl.placeholder) : parseFloat(typed);
+          if (!(amt > 0)) return alert('Enter an amount above $0.');
+          amt = Math.round(parseFloat((amt * 100).toFixed(4))) / 100;   // whole cents, from the typed value
+          if (!(amt >= 0.01)) return alert('Enter an amount of at least $0.01.');
           return write(uid, { type: 'payment', chargeId: key, amount: amt, date: today(), method: method }, 'Payment ' + money(amt) + ' from ' + name(uid));
         }
         if (a === 'waiver') {
@@ -200,17 +237,25 @@
         }
       });
     });
+    $('bal-list').querySelectorAll('.rev-charge-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var uid = this.closest('details.cand').getAttribute('data-uid'), key = this.getAttribute('data-key');
+        var why = prompt('Reverse this charge for ' + name(uid) + '? Reason:'); if (why === null) return;
+        if (!why.trim()) return alert('A reason is required.');
+        write(uid, { type: 'reversal', reverses: key, date: today(), note: why.trim() }, 'Reversed charge ' + key + ' for ' + name(uid) + ': ' + why.trim());
+      });
+    });
     $('bal-list').querySelectorAll('.rev-btn').forEach(function (b) {
       b.addEventListener('click', function () {
         var uid = this.getAttribute('data-uid'), key = this.getAttribute('data-key');
         var why = prompt('Reverse this entry for ' + name(uid) + '? Reason:'); if (why === null) return;
-        write(uid, { type: 'reversal', reverses: key, date: today(), note: why }, 'Reversed ' + key + ' for ' + name(uid) + ': ' + why);
+        if (!why.trim()) return alert('A reason is required.');
+        write(uid, { type: 'reversal', reverses: key, date: today(), note: why.trim() }, 'Reversed ' + key + ' for ' + name(uid) + ': ' + why.trim());
       });
     });
   }
 
   function write(uid, entry, logText) {
-    if (readOnly) return Promise.resolve();
     return PortalOps.addLedgerEntry(term, uid, entry, me).then(function () { PortalOps.logChange(term, 'ledger', uid, logText, me); return reload(); })
       .catch(function (err) { alert(err.message || 'Failed.'); });
   }
@@ -221,11 +266,11 @@
     if (typeof XLSX === 'undefined') return alert('Excel library not loaded.');
     var rows = summaries();
     var wb = XLSX.utils.book_new();
-    var overview = [['Brother', 'Roll', 'Status', 'Charged', 'Paid', 'Waived', 'Late fees', 'Balance', 'Standing']];
-    rows.forEach(function (r) { overview.push([r.name, r.roll, r.status, r.led.totalCharged, r.led.totalPaid, r.led.totalWaived, r.led.lateFees, r.led.balance, r.dem.standing]); });
+    var overview = [['Charged - Paid - Waived - Carried + Late fees + Overpaid = Balance. This holds unless a waiver or carry is larger than what its charge needed (the page cannot create one, but imported or hand-made entries can).'], ['Brother', 'Roll', 'Status', 'Charged', 'Paid', 'Waived', 'Carried', 'Overpaid', 'Late fees', 'Balance', 'Standing']];
+    rows.forEach(function (r) { overview.push([r.name, r.roll, r.status, r.led.totalCharged, r.led.totalPaid, r.led.totalWaived, r.led.totalCarried, r.led.overpaid, r.led.lateFees, r.led.balance, r.dem.standing]); });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(overview), 'Balances');
-    var detail = [['Brother', 'Item', 'Amount', 'Due', 'Status', 'Paid', 'Waived', 'Late fee', 'Remaining']];
-    rows.forEach(function (r) { r.led.charges.forEach(function (c) { detail.push([r.name, c.item, c.amount, c.dueDate || '', c.status, c.paid, c.waived, c.lateFee, c.remaining]); }); });
+    var detail = [['Brother', 'Item', 'Amount', 'Due', 'Status', 'Paid', 'Waived', 'Carried', 'Late fee', 'Remaining', 'Owed']];
+    rows.forEach(function (r) { r.led.charges.forEach(function (c) { detail.push([r.name, c.item, c.amount, c.dueDate || '', c.status, c.paid, c.waived, c.carried, c.lateFee, c.remaining, c.owed]); }); });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(detail), 'Charges');
     XLSX.writeFile(wb, 'treasurer_' + term + '.xlsx');
   }
@@ -236,10 +281,9 @@
     PortalAuth.requirePerm('finance').then(function (profile) {
       if (!profile) return;
       me = profile; PortalAuth.initNav(profile);
-      return Promise.all([PortalOps.loadSettings(), PortalOps.preview({ profile: me, el: $('ops-banner'), what: 'dues, fees and payments', onRefresh: function () { if (term) reload(); } })]);
-    }).then(function (r) {
-      if (!r) return;
-      readOnly = r[1].readOnly;
+      return PortalOps.loadSettings();
+    }).then(function (s) {
+      if (!s) return;
       term = PortalOps.currentTerm();
       $('fee-due').value = today();
       $('btn-charge-dues').addEventListener('click', function () { chargeDues('brother'); });
@@ -252,7 +296,7 @@
       $('bal-filter').addEventListener('change', renderBalances);
       $('btn-export-xlsx').addEventListener('click', exportXlsx);
       return reload();
-    });
+    }).catch(loadFailed);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof window !== 'undefined' ? window : this);

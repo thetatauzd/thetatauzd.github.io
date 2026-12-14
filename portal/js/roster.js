@@ -48,7 +48,7 @@
 
   // The portal keeps its own roster (roster/{roll} and rosterByName/{key}),
   // written whenever an admin saves a member. Look there first; the Apps
-  // Script gateway is only a fallback while the sheet is still authoritative.
+  // Script gateway is only a fallback for names not saved there yet.
   function rollKey(v) { var m = String(v == null ? '' : v).match(/\d+/); return m ? String(parseInt(m[0], 10)) : ''; }
   function nameKey(v) { return String(v == null ? '' : v).toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); }
 

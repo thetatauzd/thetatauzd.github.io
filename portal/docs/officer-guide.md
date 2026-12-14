@@ -159,8 +159,8 @@ After the switch:
 
 ## Regent / Vice-Regent
 
-- **Standards Board** (menu → Chapter Ops) shows every total and standing, read-only. You never see excuse reasons;
-  those stay with the Standards Chair.
+- **Standards Board** (menu → Chapter Ops) shows every total and standing, read-only. Excuse reasons stay with the Standards
+  Chair and the admins (the Regent and Vice Regent among them), so you may see them; other officers never do.
 - After the switch: **Semester Setup** step 2 schedules the semester's events.
 - **Chapter Settings**: change numbers only after a chapter vote, and write the bylaw section in the note. It is
   read-only until the switch.

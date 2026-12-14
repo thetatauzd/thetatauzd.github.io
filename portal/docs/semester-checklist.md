@@ -18,8 +18,9 @@ are a read-only preview of a copy of the sheet. So this semester:
 1. **User Management**: approve pending sign-ups. Set every returning member's status (Active / Co-op / Abroad /
    Inactive / Alumni). Graduated last term → Alumni. Co-op or abroad and back → Active.
 2. **User Management**: positions for the new exec board and chairs. Remove positions from people who left them.
-3. **Semester Setup → 1** (signed in as the Standards Chair or an admin): new term code (F27 / S27), label, dates,
-   dues due date → **Preview**.
+3. **Semester Setup → 1** (signed in as the Standards Chair or an admin; if anyone still owes money, the Treasurer or
+   an admin presses Start, because only finance access carries unpaid balances into the new term): new term code
+   (F27 / S27), label, dates (the start date is required), dues due date → **Preview**.
    CHECK: the preview lists last term's real service shortfalls, normally a handful of brothers, not everyone.
    Then **Start the semester**. There is no undo, so check the preview carefully.
 4. **Semester Setup → 2**: weekly chapters (first and last date, day, time, skipped weeks) → **Add these to the list
@@ -59,8 +60,9 @@ sheet, because a refresh from the sheet would replace whatever officers typed on
    hours), so its roll-over matches the sheet. Then follow "Start of semester" above.
 5. Close the Google Forms for excuses and service hours (Forms → Responses → not accepting), so nobody sends one to
    the old place. The menu and the home tiles already point to the site's own forms.
-6. The brothers' **Theta Tau Tracker** still reads the sheet until a developer points it at the site's tracker
-   (`tracker-preview`). Plan that code change for the same week.
+6. The brothers' **Theta Tau Tracker** follows the switch on its own: in site mode the `tracker` link opens
+   `tracker-preview`, which every member may open and which reads the portal database. The officers' "My Tracker
+   (preview)" menu entry is hidden then. Check it once signed in as a brother who is not an officer.
 7. Archive the Tracker sheet (view only) and download the Standards Board term backup to the chapter Drive.
 
 ## Admin succession (do this BEFORE the Technology Chair graduates)

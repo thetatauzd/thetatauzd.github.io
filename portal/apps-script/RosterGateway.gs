@@ -5,8 +5,8 @@
  * full chapter roll: PC, Roll Number, Name, Major, Minor(s), Graduation,
  * Executive Roles, Phone, Email).
  *
- * This is a SEPARATE project from the Tracker gateway. Put it in the brother
- * list spreadsheet, deploy it, and you get a second /exec URL.
+ * This is its own Apps Script project. Put it in the brother list
+ * spreadsheet, deploy it, and you get its own /exec URL.
  *
  * WHAT IT IS FOR
  *   Sign-up autofill. A brother registering for the portal types either their
@@ -20,11 +20,11 @@
  *   roll down in bulk.
  *
  * HOW IT KNOWS THE CALLER IS REAL
- *   The Tracker gateway checks identity by reading the caller's own record out
- *   of the Realtime Database. That cannot work here: someone signing up does not
- *   have a portal account yet, which is the whole point. So this script verifies
- *   the Firebase ID token directly with Google's Identity Toolkit instead. A
- *   valid Google sign-in is required; a portal account is not.
+ *   Reading the caller's own record out of the Realtime Database cannot work
+ *   here: someone signing up does not have a portal account yet, which is the
+ *   whole point. So this script verifies the Firebase ID token directly with
+ *   Google's Identity Toolkit instead. A valid Google sign-in is required; a
+ *   portal account is not.
  *
  * SETUP
  *   1. Open the BROTHER LIST spreadsheet - Extensions - Apps Script.

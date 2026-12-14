@@ -6,7 +6,7 @@
   <title>Brother Portal – Treasurer</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=45">
+  <link rel="stylesheet" href="css/portal.css?v=51">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -32,7 +32,6 @@
         <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--admin" id="admin-dd-toggle">Admin</button>
         <div class="nav-dropdown-menu" id="admin-dd-menu">
           <a href="admin">User Management</a>
-          <a href="import">Import from Tracker sheet</a>
           <a href="newsletters-admin">Newsletters</a>
           <div class="dd-section-label">Voting</div>
           <a href="standards">Standards</a>
@@ -56,7 +55,7 @@
   </header>
 
   <main class="portal-container ops-section">
-    <div id="ops-banner" hidden></div>
+    <p class="status-line error hidden" id="page-status" role="alert"></p>
     <div class="live-grid">
     <div class="live-side">
       <div class="portal-card">
@@ -66,7 +65,7 @@
           <dt>PNM dues</dt><dd id="tr-pnm-amount">—</dd>
           <dt>Late fees</dt><dd id="tr-late-rule">—</dd>
         </dl>
-        <div data-write>
+        <div>
         <label class="field-label" for="tr-due">Due date</label>
         <input id="tr-due" class="field" type="date" style="max-width:200px;">
         <div class="add-row" style="margin-top:0.5rem; align-items:center;">
@@ -74,12 +73,12 @@
           <button type="button" class="btn ghost btn-small" id="btn-charge-pnm" style="margin:0;">Charge PNM dues</button>
         </div>
         <p class="status-line" id="tr-status"></p>
+        <p class="step-hint" id="tr-dues-note"></p>
         <p class="step-hint">Charging is safe to repeat: anyone already charged this term is skipped. Amounts come from Chapter Settings.</p>
         </div>
-        <p class="step-hint hidden" data-readonly>Charges, payments and waivers are copied from the Tracker sheet. Record them in the sheet this semester.</p>
       </div>
 
-      <div class="portal-card" data-write>
+      <div class="portal-card">
         <h2>Charge a fee or event</h2>
         <div class="add-row">
           <div><label class="field-label" for="fee-item">Item</label><input id="fee-item" class="field" placeholder="e.g. BEWE, Formal, Rush shirt"></div>
@@ -110,7 +109,7 @@
           <input type="search" id="bal-search" class="field" placeholder="Find a brother…" autocomplete="off">
           <select id="bal-filter" class="field" style="max-width:190px;"><option value="">Everyone charged</option><option value="owing">Owing</option><option value="late">Late</option><option value="plan">On a plan</option><option value="clear">Paid up</option></select>
         </div>
-        <div class="stat-grid" style="margin:0.5rem 0 0.75rem;">
+        <div class="stat-grid bal-stats">
           <div class="stat-tile"><div class="stat-label">Collected</div><div class="stat-value" id="bal-collected">—</div></div>
           <div class="stat-tile stat-owing"><div class="stat-label">Outstanding</div><div class="stat-value" id="bal-outstanding">—</div></div>
           <div class="stat-tile"><div class="stat-label">Paid dues</div><div class="stat-value" id="bal-dues-paid">—</div></div>
@@ -126,12 +125,10 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
-  <script src="js/firebase-config.js?v=45"></script>
-  <script src="js/auth.js?v=45"></script>
-  <script src="js/ops-core.js?v=45"></script>
-  <script src="js/ops-db.js?v=45"></script>
-  <script src="js/ops-mode.js?v=45"></script>
-  <script src="js/sheet-sync.js?v=45"></script>
-  <script src="js/treasurer.js?v=45"></script>
+  <script src="js/firebase-config.js?v=51"></script>
+  <script src="js/auth.js?v=51"></script>
+  <script src="js/ops-core.js?v=51"></script>
+  <script src="js/ops-db.js?v=51"></script>
+  <script src="js/treasurer.js?v=51"></script>
 </body>
 </html>

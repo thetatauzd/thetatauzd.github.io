@@ -176,16 +176,6 @@
     });
   }
 
-  function requireRushChair() {
-    return requireAuth({ page: 'timer' }).then(function(profile) {
-      if (profile && profile.role !== 'rush_chair' && profile.role !== 'admin') {
-        window.location.href = '/portal';
-        return null;
-      }
-      return profile;
-    });
-  }
-
   /**
    * True when the profile may do `perm` (finance, attendance, standards,
    * service, pledges, settings). Admin may do everything.
@@ -213,7 +203,7 @@
   /**
    * An officer is an admin, anyone holding a position (users/{uid}/positions
    * exists), or anyone with a capability set to true in users/{uid}/perms.
-   * Officers see the Chapter Ops preview pages; brothers do not.
+   * Officers see the Chapter Ops menu, the Officer tools card on Home and the Officer guide link; brothers do not.
    */
   function isOfficer(profile) {
     if (!profile) return false;
@@ -221,20 +211,6 @@
     var pos = profile.positions || {}, perms = profile.perms || {};
     if (Object.keys(pos).length > 0) return true;
     return Object.keys(perms).some(function(k) { return perms[k] === true; });
-  }
-
-  /**
-   * Require an officer. Anyone else is sent to opts.fallback (default the
-   * portal home), so a brother who opens a preview link lands somewhere useful.
-   */
-  function requireOfficer(opts) {
-    opts = opts || {};
-    var fallback = opts.fallback || '/portal';
-    return requireAuth(opts).then(function(profile) {
-      if (!profile) return null;
-      if (!isOfficer(profile)) { window.location.href = fallback; return null; }
-      return profile;
-    });
   }
 
   /**
@@ -346,37 +322,31 @@
    *   perm: shown to holders of any listed capability (admins always)
    *   roles: shown to those legacy roles
    *   officer: shown to officers only (see isOfficer)
-   *   form: 'excuse' | 'service'. While the Tracker sheet is the record
-   *         (OpsMode), the link goes to that Google Form instead of href.
-   *   siteOnly: hidden while the Tracker sheet is the record (the page writes
-   *         tracker data, so it has nothing to do until the switch).
    */
   var NAV = {
     me: [
       { href: '/portal', label: 'Portal home' },
       { href: 'voting', label: 'Voting' },
       { href: 'tracker', label: 'Theta Tau Tracker' },
-      { href: 'excuse', label: 'Request an excuse', form: 'excuse' },
-      { href: 'log-service', label: 'Log service hours', form: 'service' },
+      { href: 'excuse', label: 'Request an excuse' },
+      { href: 'log-service', label: 'Log service hours' },
       { href: 'family-tree', label: 'Family Tree' },
       { href: 'timer', label: 'Event Timer', roles: ['rush_chair', 'admin'] },
       { href: '/', label: 'Back to Site' }
     ],
     ops: [
-      { href: 'tracker-preview', label: 'My Tracker (preview)', officer: true },
       { href: 'attendance', label: 'Attendance', perm: ['attendance', 'standards'] },
       { href: 'standards-board', label: 'Standards Board', perm: ['standards', 'settings'] },
       { href: 'treasurer', label: 'Treasurer', perm: ['finance'] },
       { href: 'service', label: 'Service Hours', perm: ['service', 'standards'] },
       { href: 'marshal', label: 'Marshal', perm: ['pledges', 'standards'] },
-      { href: 'semester', label: 'Semester Setup', perm: ['settings', 'attendance'], siteOnly: true },
+      { href: 'semester', label: 'Semester Setup', perm: ['settings', 'attendance'] },
       { href: 'settings', label: 'Chapter Settings', perm: ['settings'] },
       { href: 'https://github.com/thetatauzd/thetatauzd.github.io/blob/main/portal/docs/officer-guide.md', label: 'Officer guide', officer: true }
     ],
     admin: [
       { href: 'admin', label: 'User Management' },
       { href: 'portal-links', label: 'Portal Links' },
-      { href: 'import', label: 'Refresh from sheet' },
       { href: 'newsletters-admin', label: 'Newsletters' },
       { href: 'site-admin', label: 'Website' },
       { section: 'Voting' },
@@ -396,19 +366,11 @@
     });
   }
 
-  /** Where a NAV entry points before the mode is known. Sheet mode is the default. */
-  function initialHref(it) {
-    if (it.form && global.OpsMode) return global.OpsMode.formUrl(it.form, null);
-    return it.href;
-  }
-
   function navItemsHtml(items) {
     return items.map(function(it) {
       if (it.section) return '<div class="dd-section-label">' + it.section + '</div>';
-      var href = initialHref(it);
-      return '<a href="' + href + '"' + (it.form ? ' data-form="' + it.form + '" data-site-href="' + it.href + '"' : '') +
-        (it.siteOnly ? ' class="hidden" data-site-only' : '') +
-        (/^https:/.test(href) ? ' target="_blank" rel="noopener"' : '') + '>' + it.label + '</a>';
+      return '<a href="' + it.href + '"' +
+        (/^https:/.test(it.href) ? ' target="_blank" rel="noopener"' : '') + '>' + it.label + '</a>';
     }).join('');
   }
 
@@ -419,59 +381,6 @@
     if (opsMenu) opsMenu.innerHTML = navItemsHtml(visibleNav('ops', profile));
     var adminMenu = document.getElementById('admin-dd-menu');
     if (adminMenu) adminMenu.innerHTML = navItemsHtml(visibleNav('admin', profile));
-  }
-
-  /**
-   * OpsMode for pages that did not load js/ops-mode.js themselves (the voting
-   * pages, for example). Loaded once, on demand. Resolves null if it fails.
-   * Keep the ?v= here equal to the one the pages use for ops-mode.js.
-   */
-  var opsModeScript = null;
-  function withOpsMode() {
-    if (global.OpsMode) return Promise.resolve(global.OpsMode);
-    if (opsModeScript) return opsModeScript;
-    opsModeScript = new Promise(function(resolve) {
-      var s = document.createElement('script');
-      s.src = 'js/ops-mode.js?v=45';
-      s.onload = function() { resolve(global.OpsMode || null); };
-      s.onerror = function() { resolve(null); };
-      document.head.appendChild(s);
-    });
-    return opsModeScript;
-  }
-
-  /**
-   * Point the excuse and service entries at the Google Forms while the Tracker
-   * sheet is the record, and at the site's own forms once the site is. In sheet
-   * mode the Chapter Ops menu also says its pages are a preview.
-   */
-  function applyModeToMenus() {
-    var links = [].slice.call(document.querySelectorAll('.portal-header a[data-form]'));
-    var opsMenu = document.getElementById('ops-dd-menu');
-    if (!links.length && !(opsMenu && opsMenu.querySelector('a'))) return;
-    withOpsMode().then(function(M) {
-      if (!M) return null;
-      return M.load().then(function(mode) {
-        var sheet = M.isSheet(mode);
-        [].forEach.call(document.querySelectorAll('.portal-header a[data-site-only]'), function(a) {
-          a.classList.toggle('hidden', sheet);
-        });
-        links.forEach(function(a) {
-          if (sheet) {
-            a.href = M.formUrl(a.getAttribute('data-form'), mode);
-            a.target = '_blank';
-            a.rel = 'noopener';
-          } else {
-            a.href = a.getAttribute('data-site-href');
-            a.removeAttribute('target');
-            a.removeAttribute('rel');
-          }
-        });
-        if (sheet && opsMenu && opsMenu.querySelector('a') && !opsMenu.querySelector('.dd-preview-label')) {
-          opsMenu.insertAdjacentHTML('afterbegin', '<div class="dd-section-label dd-preview-label">Preview from the Tracker sheet</div>');
-        }
-      });
-    }).catch(function() {});
   }
 
   /**
@@ -489,7 +398,6 @@
     if (nameEl) nameEl.textContent = profile.name || profile.email || 'Brother';
 
     buildMenus(profile);
-    applyModeToMenus();
 
     if (role === 'admin') {
       var adminDd = document.getElementById('admin-dropdown');
@@ -531,18 +439,14 @@
     setPersistence: setPersistence,
     getUserProfile: getUserProfile,
     getCurrentUserProfile: getCurrentUserProfile,
-    redirectByRole: redirectByRole,
     requireAuth: requireAuth,
     requireAdmin: requireAdmin,
     requireRegent: requireRegent,
     requireStandards: requireStandards,
-    requireRushChair: requireRushChair,
     requirePerm: requirePerm,
     hasPerm: hasPerm,
     isOfficer: isOfficer,
-    requireOfficer: requireOfficer,
     visibleNav: visibleNav,
-    withOpsMode: withOpsMode,
     signInWithGoogle: signInWithGoogle,
     signOut: signOut,
     registerBrother: registerBrother,

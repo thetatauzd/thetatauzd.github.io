@@ -29,7 +29,7 @@
     $('sv-approved').textContent = svc.approvedHours + (svc.pendingHours ? ' (+' + svc.pendingHours + ')' : '');
     $('sv-left').textContent = svc.hoursShort;
     $('sv-events').textContent = svc.distinctEvents + ' / ' + svc.eventsRequired;
-    // The extra-hour credit comes from the settings for this term: the Tracker sheet's term gives none (0).
+    // The extra-hour credit comes from the settings for this term: the F26 term (sheetPolicy) gives none (0).
     var erases = Number((S.policy.service || {}).extraHourErases) || 0;
     $('sv-explain').textContent = svc.met ? 'Requirement met.' + (erases > 0 ? ' Each extra approved hour erases ' + (erases === 1 ? '1 demerit' : erases + ' demerits') + '.' : '')
       : (svc.pendingHours ? svc.pendingHours + ' hours are waiting for approval. ' : '') + 'Falling short adds demerits next term: ' + S.policy.service.perHourShort + ' per hour and ' + S.policy.service.perEventShort + ' per event.';
@@ -54,9 +54,12 @@
     var name = $('sv-event').value.trim(), hours = parseFloat($('sv-hours').value), date = $('sv-date').value;
     var vouch = $('sv-vouch').value.trim(), photos = photoPicker.photos();
     if (!name) return setStatus('Say which event you attended.', 'error');
-    if (!(hours > 0) || hours > 24) return setStatus('Enter the hours as a number, like 2 or 1.5.', 'error');
+    if (!(hours > 0) || hours > C.MAX_SERVICE_HOURS) return setStatus('Enter the hours as a number, like 2 or 1.5.', 'error');
     if (!date) return setStatus('Pick the date.', 'error');
-    if (date > C.ymd(new Date())) return setStatus('That date is in the future. Log hours after you have done them.', 'error');
+    var problem = C.serviceDateProblem(date, C.ymd(new Date()), facts.termRecord);
+    if (problem === 'missing') return setStatus('Pick a real date.', 'error');
+    if (problem === 'future') return setStatus('That date is in the future. Log hours after you have done them.', 'error');
+    if (problem === 'before-term') return setStatus('That date is before ' + ((facts.termRecord || {}).label || term) + ' started. Hours from an earlier term cannot be logged here: talk to the Community Service Chair.', 'error');
     if (photoPicker.busy()) return setStatus('Hang on, your photo is still being prepared.', 'error');
     if (!photos.length && !vouch) return setStatus('Add a photo, or name who can vouch for you.', 'error');
     var btn = $('btn-send'); btn.disabled = true; setStatus('Submitting…');
@@ -75,31 +78,11 @@
       .then(function () { btn.disabled = false; });
   }
 
-  /**
-   * While the Tracker sheet is the record (OpsMode), the site form stays hidden:
-   * anything logged here would be replaced at the next refresh from the sheet.
-   * Brothers get a short notice and the Google Form instead.
-   */
-  function showSheetNote(mode) {
-    var link = $('sheet-form-link');
-    link.href = global.OpsMode ? global.OpsMode.formUrl('service', mode) : link.href;
-    $('page-status').classList.add('hidden');
-    $('page-body').classList.add('hidden');
-    $('sheet-note').classList.remove('hidden');
-  }
-
-  function loadMode() {
-    return global.OpsMode ? global.OpsMode.load() : Promise.resolve(null);
-  }
-
   function init() {
     PortalAuth.requireAuth({ page: 'log-service' }).then(function (profile) {
       if (!profile) return;
       me = profile; PortalAuth.initNav(profile);
-      return loadMode().then(function (mode) {
-        if (!global.OpsMode || global.OpsMode.isSheet(mode)) { showSheetNote(mode); return null; }
-        return PortalOps.loadSettings();
-      });
+      return PortalOps.loadSettings();
     }).then(function (s) {
       if (!s) return;
       term = PortalOps.currentTerm();

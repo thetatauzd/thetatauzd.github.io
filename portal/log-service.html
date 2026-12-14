@@ -6,7 +6,7 @@
   <title>Log Service Hours</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=45">
+  <link rel="stylesheet" href="css/portal.css?v=51">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -34,13 +34,6 @@
 
   <main class="portal-container ops-section">
     <p id="page-status" class="step-hint">Loading…</p>
-    <!-- While the Tracker sheet is the record (OpsMode), service hours go through the Google Form. -->
-    <div class="portal-card sheet-note hidden" id="sheet-note">
-      <h2>Service hours</h2>
-      <p>This semester, service hours still go through the chapter's Google Form. The Community Service Chair checks every entry there.</p>
-      <p class="sheet-note-action"><a class="btn btn-primary" id="sheet-form-link" href="https://forms.gle/t7JE3kjKJ42rEM5Y9" target="_blank" rel="noopener">Open the Service Hours Form</a></p>
-      <p class="step-hint">Approved hours show on your <a href="tracker">Theta Tau Tracker</a>.</p>
-    </div>
     <div id="page-body" class="hidden">
       <div class="live-grid">
       <div class="live-main">
@@ -89,12 +82,11 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=45"></script>
-  <script src="js/auth.js?v=45"></script>
-  <script src="js/ops-core.js?v=45"></script>
-  <script src="js/ops-db.js?v=45"></script>
-  <script src="js/ops-mode.js?v=45"></script>
-  <script src="js/ops-photos.js?v=45"></script>
-  <script src="js/log-service.js?v=45"></script>
+  <script src="js/firebase-config.js?v=51"></script>
+  <script src="js/auth.js?v=51"></script>
+  <script src="js/ops-core.js?v=51"></script>
+  <script src="js/ops-db.js?v=51"></script>
+  <script src="js/ops-photos.js?v=51"></script>
+  <script src="js/log-service.js?v=51"></script>
 </body>
 </html>

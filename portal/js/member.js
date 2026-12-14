@@ -3,16 +3,16 @@
  * page. Opened by clicking a name on an officer page (member?uid=…). Each section
  * appears only if the database rules let the viewer read it, so the Treasurer sees
  * money, the Service Chair sees hours, Standards sees demerits and excuses, and so on.
- * While the Tracker sheet is the record (OpsMode) it is read-only for everyone, admins too.
  */
 (function (global) {
   'use strict';
 
   var C = global.OpsCore;
   var esc = C.esc, money = C.money, fmtDate = C.fmtDate;
-  var me = null, S = null, uid = null, term = null, person = null;
-  var siteS = null;      // settings as stored; S is the copy for the term on screen (PortalOps.termSettings)
-  var readOnly = true;   // the Tracker sheet owns the data until an admin switches the source of truth
+  var me = null, uid = null, term = null, person = null;
+  var terms = {};        // terms/{id} records; the current term may be the placeholder true
+  var termLabels = {};   // { termId: label } for the timeline
+  var siteS = null;      // settings as stored; each load() makes the copy for its term (PortalOps.termSettings)
 
   function $(id) { return document.getElementById(id); }
   function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(t) + '</span>'; }
@@ -21,18 +21,29 @@
   /** Read a path; null when the rules say no. */
   function read(path) { return PortalOps.db.ref(path).once('value').then(function (s) { return { ok: true, val: s.val() }; }).catch(function () { return { ok: false, val: null }; }); }
 
+  function withAsOf(c, o) { if (c.asOf) o.asOf = c.asOf; o.termLabels = termLabels; return o; }
+
   function load() {
     var t = term;
-    S = PortalOps.termSettings(siteS, t);
+    var rec = terms[t] && typeof terms[t] === 'object' ? terms[t] : null;
+    // Everything this term needs is computed here and handed to render(), so a quick switch of terms cannot mix two.
+    // A closed term's late fees stop on the day it closed (local day), not today.
+    var ctx = { S: PortalOps.termSettings(siteS, t, rec), asOf: C.closeDay(rec), pnmRec: rec };
+    termLabels = {};
+    Object.keys(terms).forEach(function (k) { termLabels[k] = (terms[k] && terms[k].label) || k; });
     return Promise.all([
       read('events/' + t), read('myAttendance/' + t + '/' + uid), read('excuses/' + t + '/' + uid), read('excuseFlags/' + t),
       read('adjustments/' + t + '/' + uid), read('rollover/' + t + '/' + uid), read('ledger/' + t + '/' + uid),
       read('service/' + t + '/' + uid), read('standing/' + t + '/' + uid), read('statusHistory/' + uid)
-    ]).then(function (r) { render({ events: r[0], att: r[1], excuses: r[2], flags: r[3], adj: r[4], rollover: r[5], ledger: r[6], service: r[7], standing: r[8], history: r[9] }); });
+    ]).then(function (r) {
+      if (t !== term) return;  // a late result for a term that is no longer selected
+      render(ctx, { events: r[0], att: r[1], excuses: r[2], flags: r[3], adj: r[4], rollover: r[5], ledger: r[6], service: r[7], standing: r[8], history: r[9] });
+    });
   }
 
-  function render(d) {
-    var isPnm = person.status === 'pnm';
+  function render(ctx, d) {
+    var S = ctx.S, asOfOpts = ctx.asOf ? { asOf: ctx.asOf } : {};
+    var isPnm = C.pnmInTerm(ctx.pnmRec, uid, person.status);
     var attendance = {};
     Object.keys(d.att.val || {}).forEach(function (eid) { attendance[eid] = {}; attendance[eid][uid] = d.att.val[eid]; });
     var excusedEvents = {};
@@ -43,9 +54,9 @@
     var canStanding = d.att.ok && d.adj.ok;
     var tiles = [];
     if (canStanding) {
-      var dem = C.computeDemerits(uid, facts, S, { pnm: isPnm });
+      var dem = C.computeDemerits(uid, facts, S, withAsOf(ctx, { pnm: isPnm }));
       tiles.push(['Demerits', dem.total], ['Standing', dem.standing === 'bad' ? 'Bad' : (dem.standing === 'warning' ? 'Warning' : 'Good')], ['Buy-out', dem.buyout ? money(dem.buyout) : '—']);
-      var tl = C.demeritTimeline(uid, facts, S, { pnm: isPnm });
+      var tl = C.demeritTimeline(uid, facts, S, withAsOf(ctx, { pnm: isPnm }));
       $('m-timeline').innerHTML = tl.lines.length ? '<li class="tl-head"><span>Date</span><span>What happened</span><span class="tl-pts">Change</span><span class="tl-run">Total</span></li>' + tl.lines.map(function (l) {
         var cls = l.points > 0 ? 'plus' : (l.points < 0 ? 'minus' : 'zero');
         return '<li><span class="tl-date">' + esc(l.date ? fmtDate(l.date).replace(/, \d{4}$/, '') : 'Start') + '</span><span>' + esc(l.label) + (l.detail ? '<span class="tl-detail">' + esc(l.detail) + '</span>' : '') + '</span><span class="tl-pts ' + cls + '">' + (l.points > 0 ? '+' : '') + l.points + '</span><span class="tl-run">' + l.running + '</span></li>';
@@ -75,7 +86,7 @@
 
     show('sec-ledger', d.ledger.ok);
     if (d.ledger.ok) {
-      var led = C.ledgerSummary(facts.ledger, S);
+      var led = C.ledgerSummary(facts.ledger, S, asOfOpts);
       tiles.push(['Balance', money(led.balance)]);
       $('m-balance').textContent = money(led.balance) + ' due';
       $('m-ledger').innerHTML = led.charges.length ? led.charges.map(function (c) {
@@ -87,9 +98,9 @@
     show('sec-service', d.service.ok);
     if (d.service.ok) {
       var svc = C.serviceSummary(facts.service, S, { pnm: isPnm });
-      tiles.push(['Service', svc.approvedHours + ' / ' + svc.hoursRequired + ' h']);
-      $('m-svc').textContent = svc.approvedHours + ' h · ' + svc.distinctEvents + ' of ' + svc.eventsRequired + ' events';
-      var canEdit = PortalOps.hasPerm(me, 'service') && !readOnly;
+      tiles.push(['Service', svc.approvedHours + ' of ' + svc.hoursRequired + ' h']);
+      $('m-svc').textContent = svc.approvedHours + ' of ' + svc.hoursRequired + ' h · ' + svc.distinctEvents + ' of ' + svc.eventsRequired + ' events';
+      var canEdit = PortalOps.hasPerm(me, 'service');
       var es = svc.entries.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
       $('m-service').innerHTML = es.length ? es.map(function (e) {
         return '<div class="req-card"><div class="req-head"><strong>' + esc(e.eventName || '') + '</strong>' + pill(e.hours + ' h') + pill(e.status, statusCls(e.status)) + '</div><div class="pick-sub">' + esc(fmtDate(e.date)) + (e.vouchedBy ? ' · vouched by ' + esc(e.vouchedBy) : '') + (e.reviewedByName ? ' · ' + esc(e.reviewedByName) : '') + '</div>' +
@@ -99,11 +110,12 @@
       PortalPhotos.wire($('m-service'));
       $('m-service').querySelectorAll('.sv-save').forEach(function (b) {
         b.addEventListener('click', function () {
-          if (readOnly) return;
           var id = this.getAttribute('data-id');
-          var hours = parseFloat($('m-service').querySelector('.sv-h[data-id="' + id + '"]').value);
+          var raw = $('m-service').querySelector('.sv-h[data-id="' + id + '"]').value, hoursProblem = C.serviceHoursProblem(raw);
           var counts = $('m-service').querySelector('.sv-ev[data-id="' + id + '"]').checked;
-          if (!(hours >= 0)) return;
+          // The same rule and message as approving on the Service Hours page.
+          if (hoursProblem) { $('m-svc-status').textContent = hoursProblem; $('m-svc-status').className = 'status-line error'; return; }
+          var hours = parseFloat(raw);
           PortalOps.db.ref('service/' + term + '/' + uid + '/' + id).update({ hours: hours, countsAsEvent: counts, updatedBy: me.uid, updatedAt: new Date().toISOString() }).then(function () {
             PortalOps.logChange(term, 'service', uid, 'Edited an approved entry for ' + person.name + ': ' + hours + 'h' + (counts ? ', service event' : ''), me);
             $('m-svc-status').textContent = 'Saved.'; $('m-svc-status').className = 'status-line success';
@@ -130,21 +142,20 @@
     PortalAuth.requirePerm(['standards', 'finance', 'attendance', 'service', 'pledges', 'settings']).then(function (profile) {
       if (!profile) return;
       me = profile; PortalAuth.initNav(profile);
-      return Promise.all([PortalOps.loadSettings(), PortalOps.loadDirectory(), PortalOps.db.ref('terms').once('value').then(function (s) { return s.val() || {}; }).catch(function () { return {}; }),
-        PortalOps.preview({ profile: me, el: $('ops-banner'), onRefresh: function () { if (person && term) PortalOps.loadSettings().then(function (s) { siteS = s; return load(); }).catch(function () {}); } })]);
+      return Promise.all([PortalOps.loadSettings(), PortalOps.loadDirectory(), PortalOps.db.ref('terms').once('value').then(function (s) { return s.val() || {}; }).catch(function () { return {}; })]);
     }).then(function (r) {
       if (!r) return;
-      siteS = r[0]; S = siteS; readOnly = r[3].readOnly;
+      siteS = r[0];
       uid = new URLSearchParams(location.search).get('uid');
       person = r[1][uid];
       if (!person) { $('page-status').textContent = 'That person is not in the directory.'; return; }
       term = PortalOps.currentTerm();
-      var terms = r[2]; terms[term] = terms[term] || true;
-      $('m-term').innerHTML = Object.keys(terms).sort().reverse().map(function (t) { return '<option' + (t === term ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('');
+      terms = r[2]; terms[term] = terms[term] || true;
+      $('m-term').innerHTML = Object.keys(terms).sort(C.termOrder).reverse().map(function (t) { return '<option' + (t === term ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('');
       $('m-term').addEventListener('change', function () { term = this.value; load(); });
       $('m-name').textContent = person.name || uid;
-      var positions = Object.keys(person.positions || {}).map(function (p) { return (S.positions[p] || {}).label || p; });
-      $('m-sub').textContent = [(person.rollNumber ? 'Roll #' + C.rollKey(person.rollNumber) : ''), (S.statuses[person.status] || {}).label || person.status, positions.join(', ')].filter(Boolean).join(' · ');
+      var positions = Object.keys(person.positions || {}).map(function (p) { return (siteS.positions[p] || {}).label || p; });
+      $('m-sub').textContent = [(person.rollNumber ? 'Roll #' + C.rollKey(person.rollNumber) : ''), (siteS.statuses[person.status] || {}).label || person.status, positions.join(', ')].filter(Boolean).join(' · ');
       return load().then(function () { $('page-status').classList.add('hidden'); $('page-body').classList.remove('hidden'); });
     }).catch(function (err) { $('page-status').textContent = (err && err.message) || 'Could not load.'; });
   }

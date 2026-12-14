@@ -2,11 +2,6 @@
  * Chapter Settings — every number the site computes from, editable with
  * history: policy groups, event types, positions (and what they can do),
  * member statuses, and the term rollover wizard.
- *
- * Source of truth (settings/mode/source, see js/ops-mode.js): while it is the Tracker sheet the whole
- * page is read-only for everyone, admins too. The one control left is the admin-only switch to the
- * site, which writes settings/mode/source and nothing else. It is one-way: there is no switch back to
- * the sheet, because a refresh from the sheet after that would replace everything entered on the site.
  */
 (function (global) {
   'use strict';
@@ -14,10 +9,16 @@
   var C = global.OpsCore;
   var esc = C.esc;
   var me = null, S = null, term = null;
-  var readOnly = true;   // the Tracker sheet owns the data until an admin switches the source of truth
-  var mode = null;
 
   function $(id) { return document.getElementById(id); }
+
+  /** The first load failed (network, rules, a bug): say so at the top of the page; the details go to the console. */
+  function loadFailed(err) {
+    console.error('Page load failed', err);
+    var el = $('page-status');
+    el.textContent = 'Could not load this page. Reload, or check that you are signed in.';
+    el.classList.remove('hidden');
+  }
   function setStatus(id, msg, kind) { var el = $(id); el.textContent = msg || ''; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
 
   // ── Policy groups: a schema drives the form ──
@@ -47,12 +48,6 @@
     { key: 'gpa', title: 'GPA', source: 'Bylaws Art. II Sec. 2, Art. III Sec. 1', fields: [['gpa.member', 'Members', 'num'], ['gpa.officer', 'Officers', 'num']] }
   ];
 
-  /** Disable every input in a re-rendered part of the page while it is read-only. */
-  function lockInputs(root) {
-    if (!readOnly || !root) return;
-    [].forEach.call(root.querySelectorAll('input, select, textarea'), function (el) { el.disabled = true; });
-  }
-
   function get(obj, path) { return path.split('.').reduce(function (o, k) { return o == null ? undefined : o[k]; }, obj); }
   function set(obj, path, v) { var ks = path.split('.'); var o = obj; ks.slice(0, -1).forEach(function (k) { o = o[k] = o[k] || {}; }); o[ks[ks.length - 1]] = v; }
 
@@ -66,14 +61,12 @@
         return '<div style="flex:1 1 200px;"><label class="field-label" for="' + id + '">' + esc(f[1]) + '</label>' + input + '</div>';
       }).join('');
       return '<section class="setup-step"><h3>' + esc(g.title) + ' <span class="step-hint" style="margin:0; font-weight:400;">' + esc(g.source) + '</span></h3><div class="add-row">' + inputs + '</div>' +
-        (readOnly ? '' : '<div class="add-row" style="align-items:center; margin-top:0.5rem;"><button type="button" class="btn btn-primary btn-small pol-save" data-g="' + g.key + '" style="margin:0;">Save ' + esc(g.title.toLowerCase()) + '</button><span class="status-line" id="pol-status-' + g.key + '" style="margin:0;"></span></div>') + '</section>';
+        '<div class="add-row" style="align-items:center; margin-top:0.5rem;"><button type="button" class="btn btn-primary btn-small pol-save" data-g="' + g.key + '" style="margin:0;">Save ' + esc(g.title.toLowerCase()) + '</button><span class="status-line" id="pol-status-' + g.key + '" style="margin:0;"></span></div></section>';
     }).join('');
     $('policy-groups').querySelectorAll('.pol-save').forEach(function (b) { b.addEventListener('click', function () { savePolicyGroup(this.getAttribute('data-g')); }); });
-    lockInputs($('policy-groups'));
   }
 
   function savePolicyGroup(gkey) {
-    if (readOnly) return;
     var g = GROUPS.find(function (x) { return x.key === gkey; });
     var next = JSON.parse(JSON.stringify(S.policy));
     var changes = [];
@@ -102,10 +95,8 @@
         '<td><input class="field et-un" type="number" step="1" value="' + esc(t.unexcused) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td><td><input class="field et-ex" type="number" step="1" value="' + esc(t.excused) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td>' +
         '<td><input class="field et-free" type="number" step="1" value="' + esc(t.freePerTerm || 0) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td><td><input class="field et-src" value="' + esc(t.source || '') + '" style="max-width:320px; padding:0.3rem 0.4rem;"></td></tr>';
     }).join('');
-    lockInputs($('et-tbody'));
   }
   function saveEventTypes() {
-    if (readOnly) return;
     var next = {};
     $('et-tbody').querySelectorAll('tr').forEach(function (tr, i) {
       var k = tr.getAttribute('data-key'); var cur = S.eventTypes[k] || {};
@@ -115,7 +106,6 @@
     PortalOps.saveSettings('eventTypes', next, me, note).then(function () { setStatus('et-status', 'Saved.', 'success'); return reload(); }).catch(function (err) { setStatus('et-status', err.message || 'Failed.', 'error'); });
   }
   function addEventType() {
-    if (readOnly) return;
     var label = $('et-new').value.trim(); if (!label) return;
     var key = C.nameKey(label); if (S.eventTypes[key]) return setStatus('et-status', 'That key already exists.', 'error');
     S.eventTypes[key] = { label: label, order: 50, unexcused: 0, excused: 0, freePerTerm: 0, source: '' };
@@ -124,6 +114,11 @@
 
   // ── Positions ──
 
+  // Only an admin may grant these: settings (this page and terms), standards (excuse reasons and photos) and
+  // tree (family tree standing). A non-admin sees the boxes disabled, and savePositions keeps their stored value.
+  var ADMIN_ONLY_PERMS = { settings: true, standards: true, tree: true };
+  function lockedFor(perm) { return !!ADMIN_ONLY_PERMS[perm] && !(me && me.role === 'admin'); }
+
   function renderPositions() {
     var list = C.sortByOrder(C.values(S.positions));
     var perms = C.PERMS.filter(function (p) { return p !== 'admin'; });
@@ -131,16 +126,16 @@
       return '<tr data-key="' + esc(p.key) + '"><td><code>' + esc(p.key) + '</code></td><td><input class="field pos-label" value="' + esc(p.label) + '" style="max-width:220px; padding:0.3rem 0.4rem;"></td>' +
         '<td><select class="field pos-group" style="max-width:120px; padding:0.3rem 0.4rem;">' + ['officer', 'board', 'chair'].map(function (g) { return '<option' + (p.group === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></td>' +
         '<td><input class="field pos-order" type="number" value="' + esc(p.order || 0) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td>' +
-        '<td>' + perms.map(function (k) { return '<label style="display:inline-flex; gap:0.25rem; align-items:center; margin-right:0.6rem; font-size:0.85rem;"><input type="checkbox" class="pos-perm" data-p="' + k + '"' + ((p.perms || {})[k] ? ' checked' : '') + '> ' + k + '</label>'; }).join('') + '</td></tr>';
+        '<td>' + perms.map(function (k) { return '<label style="display:inline-flex; gap:0.25rem; align-items:center; margin-right:0.6rem; font-size:0.85rem;"><input type="checkbox" class="pos-perm" data-p="' + k + '"' + ((p.perms || {})[k] ? ' checked' : '') + (lockedFor(k) ? ' disabled title="Only an admin can change this"' : '') + '> ' + k + '</label>'; }).join('') + '</td></tr>';
     }).join('');
-    // Positions stay editable while the sheet is the record: the sheet does not hold them, a refresh never
-    // touches them, and officers need them to see the preview pages.
+    $('pos-admin-hint').classList.toggle('hidden', !(lockedFor('settings')));
   }
   function savePositions() {
     var next = {};
     $('pos-tbody').querySelectorAll('tr').forEach(function (tr) {
-      var k = tr.getAttribute('data-key'); var perms = {};
-      tr.querySelectorAll('.pos-perm').forEach(function (cb) { perms[cb.getAttribute('data-p')] = cb.checked; });   // store false too, or a default true comes back
+      var k = tr.getAttribute('data-key'); var perms = {}, stored = ((S.positions[k] || {}).perms) || {};
+      // Store false too, or a default true comes back. A box this officer cannot change keeps its stored value.
+      tr.querySelectorAll('.pos-perm').forEach(function (cb) { var p = cb.getAttribute('data-p'); perms[p] = lockedFor(p) ? !!stored[p] : cb.checked; });
       next[k] = { label: tr.querySelector('.pos-label').value.trim() || k, group: tr.querySelector('.pos-group').value, order: parseInt(tr.querySelector('.pos-order').value, 10) || 0, perms: perms };
     });
     var note = prompt('Why are positions changing? (kept in the history)', ''); if (note === null) return;
@@ -164,10 +159,8 @@
       return '<tr data-key="' + esc(s.key) + '"><td><code>' + esc(s.key) + '</code></td><td><input class="field st-label" value="' + esc(s.label) + '" style="max-width:200px; padding:0.3rem 0.4rem;"></td>' +
         ['countsAsActive', 'chargedDues', 'votes'].map(function (f) { return '<td><input type="checkbox" class="st-' + f + '"' + (s[f] ? ' checked' : '') + (locked && f !== 'chargedDues' ? ' disabled' : '') + '></td>'; }).join('') + '</tr>';
     }).join('');
-    lockInputs($('st-tbody'));
   }
   function saveStatuses() {
-    if (readOnly) return;
     var next = {};
     $('st-tbody').querySelectorAll('tr').forEach(function (tr) {
       var k = tr.getAttribute('data-key'); var cur = S.statuses[k] || {};
@@ -188,119 +181,23 @@
     }).catch(function () { $('hist-list').innerHTML = '<p class="section-empty">History not readable.</p>'; });
   }
 
-  /** While the sheet is the record: the sheet's own numbers (settings/sheetPolicy) that the previews use. */
-  function renderSheetRules() {
-    var el = $('sheet-rules');
-    var sp = S && S.sheetPolicy;
-    if (!readOnly || !sp) { el.classList.add('hidden'); return; }
-    var labels = {};
-    GROUPS.forEach(function (g) { g.fields.forEach(function (f) { labels[f[0]] = f[1]; }); });
-    var lines = [];
-    Object.keys(sp.eventTypes || {}).forEach(function (k) {
-      var t = sp.eventTypes[k] || {};
-      lines.push([(S.eventTypes[k] || {}).label || t.label || k, 'unexcused ' + (t.unexcused || 0) + ', excused ' + (t.excused || 0) + (t.freePerTerm ? ', ' + t.freePerTerm + ' free per term' : '')]);
-    });
-    (function walk(o, pre) {
-      Object.keys(o || {}).forEach(function (k) {
-        var v = o[k], p = pre ? pre + '.' + k : k;
-        if (v && typeof v === 'object' && !Array.isArray(v)) walk(v, p);
-        else lines.push([labels[p] || p, Array.isArray(v) ? v.join(', ') : String(v)]);
-      });
-    })(sp.policy, '');
-    el.innerHTML = '<summary>The Tracker sheet\'s numbers for ' + esc(sp.term || term) + '</summary>' +
-      (lines.length ? '<dl class="kv">' + lines.map(function (l) { return '<dt>' + esc(l[0]) + '</dt><dd>' + esc(l[1]) + '</dd>'; }).join('') + '</dl>' : '<p class="section-empty">None copied.</p>');
-    el.classList.remove('hidden');
-  }
-
-  // ── Source of truth ──
-  // The one switch that ends the preview. Admins only, with a typed confirmation, and it writes
-  // settings/mode/source and nothing else. One-way: once the site is the record there is no button back.
-
-  function renderSource() {
-    var sheet = PortalOps.isReadOnly(mode);
-    var pill = $('src-pill');
-    pill.textContent = sheet ? 'Tracker sheet' : 'This site';
-    pill.className = 'count-pill ' + (sheet ? 'warn' : 'good');
-    var when = global.OpsMode && global.OpsMode.when ? global.OpsMode.when : function (ms) { return ms ? new Date(ms).toLocaleString() : 'never'; };
-    $('src-now').textContent = sheet
-      ? 'The chapter Tracker sheet is the record this semester. Officer pages show a read-only copy of it, and brothers keep using the Google Forms. Last copy from the sheet: ' + when(mode && mode.lastSyncAt) + (mode && mode.lastSyncByName ? ' by ' + mode.lastSyncByName : '') + '.'
-      : 'This site is the record. Officers record attendance, excuses, demerits, dues and service hours on the officer pages. Nothing is copied from the Tracker sheet.';
-    var admin = me && me.role === 'admin';
-    $('src-admin').classList.toggle('hidden', !admin || !sheet);
-    $('src-nonadmin').classList.toggle('hidden', admin || !sheet);
-    $('btn-src-switch').textContent = 'Switch to This site…';
-  }
-
-  function switchSource() {
-    if (!me || me.role !== 'admin') return;
-    var btn = $('btn-src-switch');
-    setStatus('src-status', '');
-    PortalOps.loadMode(true).then(function (m) {
-      var toSite = PortalOps.isReadOnly(m);
-      if (!toSite) return setStatus('src-status', 'This site is already the record.', 'success');   // one-way: never back to the sheet
-      if (PortalOps.isReadOnly(m) !== PortalOps.isReadOnly(mode)) {
-        setStatus('src-status', 'Someone else already changed this. Reloading…');
-        setTimeout(function () { location.reload(); }, 900);
-        return;
-      }
-      if (m.syncing) return setStatus('src-status', 'A refresh from the sheet is running. Wait until it finishes, then try again.', 'error');
-      var when = global.OpsMode && global.OpsMode.when ? global.OpsMode.when(m.lastSyncAt) : (m.lastSyncAt ? new Date(m.lastSyncAt).toLocaleString() : 'never');
-      var msg = [
-        'Switch the source of truth to This site?',
-        '',
-        'This is the spring cut-over, planned for Spring 2027. Do it once, at the start of a semester.',
-        '',
-        'Before you switch:',
-        '1. Press "Refresh from sheet now" at the top of this page one last time. The last copy was made ' + when + '.',
-        '2. Tell every officer to stop editing the Tracker sheet from today.',
-        '',
-        'After you switch:',
-        '- The officer pages unlock and become the record: roll call, excuse rulings, demerits, dues and payments, service approvals, Semester Setup and Chapter Settings.',
-        '- Nothing is copied from the sheet any more. Anything typed into the sheet after the switch is not on the site.',
-        '',
-        'This cannot be switched back from the site.'
-      ];
-      if (!confirm(msg.join('\n'))) return;
-      var word = 'SITE';
-      var typed = prompt('Type ' + word + ' to make This site the source of truth.', '');
-      if (typed === null) return;
-      if (String(typed).trim().toUpperCase() !== word) return setStatus('src-status', 'Not switched: that was not ' + word + '.', 'error');
-      btn.disabled = true;
-      setStatus('src-status', 'Switching…');
-      return PortalOps.db.ref('settings/mode/source').set('site').then(function () {
-        setStatus('src-status', 'Switched. Reloading…', 'success');
-        setTimeout(function () { location.reload(); }, 900);
-      });
-    }).catch(function (err) { btn.disabled = false; setStatus('src-status', (err && err.message) || 'Failed.', 'error'); });
-  }
-
   function reload() {
     return PortalOps.loadSettings(true).then(function (s) { S = s; term = PortalOps.currentTerm(); renderAll(); });
   }
   function renderAll() {
     $('term-pill').textContent = term;
-    renderPolicy(); renderEventTypes(); renderPositions(); renderStatuses(); renderHistory(); renderSheetRules();
+    renderPolicy(); renderEventTypes(); renderPositions(); renderStatuses(); renderHistory();
   }
 
   function init() {
     PortalAuth.requirePerm('settings').then(function (profile) {
       if (!profile) return;
       me = profile; PortalAuth.initNav(profile);
-      return PortalOps.preview({ profile: me, el: $('ops-banner'), onRefresh: function () {
-        if (!S) return;
-        PortalOps.loadMode(true).then(function (m) { mode = m; renderSource(); });
-        reload();
-      } });
-    }).then(function (st) {
-      if (!st) return;
-      readOnly = st.readOnly; mode = st.mode;
-      renderSource();
-      $('btn-src-switch').addEventListener('click', switchSource);
       $('btn-et-save').addEventListener('click', saveEventTypes); $('btn-et-add').addEventListener('click', addEventType);
       $('btn-pos-save').addEventListener('click', savePositions); $('btn-pos-add').addEventListener('click', addPosition);
       $('btn-st-save').addEventListener('click', saveStatuses);
       return reload();
-    });
+    }).catch(loadFailed);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof window !== 'undefined' ? window : this);

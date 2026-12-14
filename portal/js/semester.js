@@ -1,12 +1,11 @@
 /**
  * Semester Setup — the start-of-semester checklist in one place:
- *   1. start a new term (clean slate; carries service shortfalls, charges dues)
+ *   1. start a new term (clean slate; carries service shortfalls and unpaid balances, charges dues, saves the
+ *      closing term's numbers and who was a pledge)
  *   2. schedule every event that can give or take demerits, in bulk
  *   3. download and clear photos from closed semesters
  * Everything operational is filed under settings/currentTerm, so "resetting"
  * the chapter is just pointing that at a new term id.
- * While the Tracker sheet is the record (OpsMode) the page is closed for everyone, admins too:
- * a refresh from the sheet would replace whatever it wrote.
  */
 (function (global) {
   'use strict';
@@ -14,7 +13,6 @@
   var C = global.OpsCore;
   var esc = C.esc, fmtDate = C.fmtDate;
   var me = null, S = null, term = null, events = {}, attendance = {}, drafts = [], preview = null;
-  var readOnly = true;   // closed while the Tracker sheet is the record (OpsMode): every step here writes tracker data
 
   function $(id) { return document.getElementById(id); }
   function setStatus(id, msg, kind) { var el = $(id); el.textContent = msg || ''; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
@@ -44,7 +42,7 @@
     $('ev-tbody').querySelectorAll('.ev-del').forEach(function (b) {
       b.addEventListener('click', function () {
         var id = this.getAttribute('data-id'), ev = events[id] || {};
-        if (readOnly || !confirm('Remove "' + ev.title + '" from the calendar?')) return;
+        if (!confirm('Remove "' + ev.title + '" from the calendar?')) return;
         PortalOps.db.ref('events/' + term + '/' + id).remove().then(function () { PortalOps.logChange(term, 'event', id, 'Removed event "' + ev.title + '"', me); })
           .catch(function (err) { alert(err.message || 'Failed.'); });
       });
@@ -96,7 +94,6 @@
   }
 
   function createDrafts() {
-    if (readOnly) return;
     var rows = drafts.filter(function (d) { return (d.title || '').trim(); });
     if (!rows.length) return setStatus('draft-status', 'The list is empty.', 'error');
     var missing = rows.filter(function (d) { return !d.date; });
@@ -118,53 +115,128 @@
 
   // ── New term ──
 
+  function brothers(n) { return n === 1 ? '1 brother' : n + ' brothers'; }
+
+  /** "Still open in F26: …", each count linked to the page that settles it. Zero counts are left out. */
+  function openItemsHtml(o) {
+    var parts = [];
+    if (o.unpaidPeople) parts.push('<a href="treasurer">' + brothers(o.unpaidPeople) + (o.unpaidPeople === 1 ? ' owes ' : ' owe ') + esc(C.money(o.unpaidAmount)) + '</a> (Treasurer)');
+    if (o.creditPeople) parts.push('<a href="treasurer">' + brothers(o.creditPeople) + (o.creditPeople === 1 ? ' has a credit of ' : ' have a credit of ') + esc(C.money(o.creditAmount)) + '</a> (Treasurer): refund it, or reverse the payment and record it again on what they owe');
+    if (o.pendingExcuses) parts.push('<a href="standards-board">' + o.pendingExcuses + (o.pendingExcuses === 1 ? ' excuse' : ' excuses') + ' waiting</a> (Standards Board)');
+    if (o.pendingService) parts.push('<a href="service">' + o.pendingService + (o.pendingService === 1 ? ' service entry' : ' service entries') + ' waiting</a> (Service Hours)');
+    // Semicolons between the items: the credit item has commas of its own.
+    return '<div id="nt-open" style="margin-bottom:0.4rem;">' + (parts.length ? 'Still open in ' + esc(term) + ': ' + parts.join('; ') + '. Settle them before you start if you can.' : 'Nothing is still open in ' + esc(term) + '.') + '</div>';
+  }
+
   function previewTerm() {
+    // A refused Preview must not leave an earlier term's preview, or a working Start button, on screen.
+    preview = null; $('nt-preview').innerHTML = ''; $('btn-start-term').classList.add('hidden');
     var id = ($('nt-id').value || '').trim().toUpperCase();
     if (!/^[FS]\d{2}$/.test(id)) return setStatus('nt-status', 'Term code like F26 or S27.', 'error');
     if (id === term) return setStatus('nt-status', 'That is the current term.', 'error');
+    // Service dates are checked against the term's start, so a new term always has one.
+    if (!$('nt-start').value) return setStatus('nt-status', 'Set the date ' + id + ' starts.', 'error');
     setStatus('nt-status', 'Computing…');
-    PortalOps.loadTermFacts(term).then(function (all) {
+    PortalOps.db.ref('terms').once('value').then(function (snap) {
+      var known = snap.val() || {};
+      if (known[id] !== undefined && known[id] !== null) throw new Error(id + ' already exists. Pick the next semester\'s code.');
+      if (C.termOrder(id, term) <= 0) throw new Error(id + ' is before ' + term + '.');
+      return PortalOps.db.ref('settings/currentTerm').once('value').then(function (cs) {
+        var live = C.startConflict({ id: id, old: term, terms: known, currentTerm: cs.val() });
+        if (live) throw new Error(live);
+        return PortalOps.loadTermFacts(term);
+      });
+    }).then(function (all) {
       PortalOps.requireReadable(all);
-      // A term the Tracker sheet owned closes with the sheet's own numbers (settings/sheetPolicy), not the site's.
-      var TS = PortalOps.termSettings(S, term, { anyMode: true });
+      var TS = all.settings, today = C.ymd(new Date());   // loadTermFacts already gives the closing term's settings
       var carry = [];
       Object.keys(all.directory).forEach(function (uid) {
         var d = all.directory[uid]; if (!C.isActiveStatus(d.status, S)) return;
-        var r = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), TS);
+        var r = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), TS, { pnm: d.status === 'pnm', asOf: today });   // a pledge owes the pledge hours
         if (r.serviceShortfallNext > 0) carry.push({ uid: uid, name: d.name, points: r.serviceShortfallNext, hours: r.service.approvedHours, events: r.service.distinctEvents });
       });
       var active = Object.keys(all.directory).filter(function (u) { return C.isChargedStatus(all.directory[u].status, S); }).length;
-      preview = { id: id, carry: carry, active: active };
-      $('nt-preview').innerHTML = (TS.sheetRules ? 'Shortfalls in ' + esc(term) + ' use the Tracker sheet\'s numbers for it (' + TS.policy.service.hoursRequired + ' hours, ' + TS.policy.service.eventsRequired + ' events). ' : '') +
-        '<strong>' + carry.length + '</strong> brothers would carry service shortfall demerits into ' + esc(id) + ' (' + carry.reduce(function (t, c) { return t + c.points; }, 0) + ' points total). ' +
-        '<strong>' + active + '</strong> would be charged dues of ' + C.money(S.policy.dues.amount) + '.' + (carry.length ? '<div class="vgroups" style="margin-top:0.4rem;">' + carry.sort(function (a, b) { return b.points - a.points; }).slice(0, 80).map(function (c) { return '<div class="vgroup"><span class="vg-label">+' + c.points + '</span><span class="vg-names">' + esc(c.name) + ' (' + c.hours + 'h, ' + c.events + ' ev)</span></div>'; }).join('') + '</div>' : '');
+      var open = C.openItems({ ledger: all.ledger, excuseFlags: all.excuseFlags, service: all.service }, TS, { asOf: today });
+      preview = { id: id, carry: carry, active: active, open: open, all: all, TS: TS };
+      $('nt-preview').innerHTML = openItemsHtml(open) +
+        '<span id="nt-lead"></span><span id="nt-duesline"></span><span id="nt-carryline"></span>' +
+        (carry.length ? '<div class="vgroups" style="margin-top:0.4rem;">' + carry.sort(function (a, b) { return b.points - a.points; }).slice(0, 80).map(function (c) { return '<div class="vgroup"><span class="vg-label">+' + c.points + '</span><span class="vg-names">' + esc(c.name) + ' (' + c.hours + 'h, ' + c.events + ' ev)</span></div>'; }).join('') + '</div>' : '');
+      renderPreviewLine();
       $('btn-start-term').classList.remove('hidden'); setStatus('nt-status', '');
     }).catch(function (err) { setStatus('nt-status', err.message || 'Failed.', 'error'); });
   }
 
+  /** The preview's sentences that follow the boxes; run again whenever a box or the Dues due date changes. */
+  function renderPreviewLine() {
+    if (!preview || !$('nt-lead')) return;
+    var id = esc(preview.id), n = preview.carry.length;
+    var points = preview.carry.reduce(function (t, c) { return t + c.points; }, 0);
+    $('nt-lead').innerHTML = n
+      ? '<strong>' + n + '</strong> ' + (n === 1 ? 'brother' : 'brothers') + ' would carry service shortfall demerits into ' + id + ' (' + points + (points === 1 ? ' point' : ' points') + ' total).'
+      : 'No brother would carry service shortfall demerits into ' + id + '.';
+    // Start charges dues only when the box is ticked AND a Dues due date is set, so the sentence says the same.
+    var a = preview.active;
+    $('nt-duesline').innerHTML = !$('nt-dues').checked ? '' : ($('nt-due').value
+      ? ' <strong>' + a + '</strong> ' + (a === 1 ? 'brother' : 'brothers') + ' would be charged dues of ' + esc(C.money(S.policy.dues.amount)) + '.'
+      : ' Set a Dues due date to charge dues to the ' + (a === 1 ? '1 brother who pays them.' : a + ' brothers who pay them.'));
+    // What "Carry unpaid balances" does to the brothers who owe (unticked, or no finance: the balances stay behind).
+    var owe = preview.open.unpaidPeople, old = esc(term);
+    $('nt-carryline').innerHTML = !owe ? '' : ' ' + brothers(owe) + (owe === 1 ? ' owes ' : ' owe ') + esc(C.money(preview.open.unpaidAmount)) + ' in ' + old + '; ' +
+      ($('nt-carry').checked
+        ? (owe === 1 ? 'ticked, the balance moves to ' + id + ' as one charge.' : 'ticked, their balances move to ' + id + ' as one charge each.')
+        : (owe === 1 ? 'the balance will stay in ' + old + '.' : 'their balances will stay in ' + old + '.'));
+  }
+
+  /** The Start confirm's warning when balances are owed and will not be carried; '' otherwise. */
+  function notCarriedWarning(P, old, carryOn) {
+    var owe = P.open.unpaidPeople, amount = C.money(P.open.unpaidAmount);
+    if (carryOn || !owe) return '';
+    return '\n\n' + (owe === 1
+      ? '1 brother still owes ' + amount + ' in ' + old + '. That balance will not be carried into ' + P.id + ', and the Treasurer page will not show it.'
+      : owe + ' brothers still owe ' + amount + ' in ' + old + '. They will not be carried into ' + P.id + ', and the Treasurer page will not show them.');
+  }
+
   function startTerm() {
-    if (readOnly || !preview) return;
-    var id = preview.id, old = term;
-    if (!confirm('Close ' + old + ' and start ' + id + '? Everyone starts ' + id + ' at zero apart from the roll-overs in the preview.')) return;
-    var updates = {}, now = new Date().toISOString();
+    if (!preview) return;
+    var P = preview, id = P.id, old = term, carryOn = $('nt-carry').checked;   // P: a Preview pressed while this runs cannot swap the data
+    if (!$('nt-start').value) return setStatus('nt-status', 'Set the date ' + id + ' starts.', 'error');
+    if (!confirm('Close ' + old + ' and start ' + id + '? Everyone starts ' + id + ' at zero apart from the roll-overs in the preview' + (carryOn && P.open.unpaidPeople ? ' and the unpaid balances carried from ' + old : '') + '.' +
+      notCarriedWarning(P, old, carryOn))) return;
+    var btn = $('btn-start-term'); btn.disabled = true; setStatus('nt-status', 'Starting ' + id + '…');
+    var updates = {}, now = new Date().toISOString(), today = C.ymd(new Date()), carried = 0;
     updates['terms/' + old + '/status'] = 'closed'; updates['terms/' + old + '/closedAt'] = now;
     updates['terms/' + id] = { label: $('nt-label').value.trim() || id, startDate: $('nt-start').value || null, endDate: $('nt-end').value || null, duesDueDate: $('nt-due').value || null, status: 'active', createdBy: me.uid, createdAt: now };
     updates['settings/currentTerm'] = id;
-    if ($('nt-rollover').checked) preview.carry.forEach(function (c) { updates['rollover/' + id + '/' + c.uid] = { points: c.points, from: old, note: 'Service shortfall: ' + c.hours + 'h / ' + c.events + ' events in ' + old, createdBy: me.uid, createdAt: now }; });
+    if ($('nt-rollover').checked) P.carry.forEach(function (c) { updates['rollover/' + id + '/' + c.uid] = { points: c.points, from: old, note: 'Service shortfall: ' + c.hours + 'h / ' + c.events + ' events in ' + old, createdBy: me.uid, createdAt: now }; });
     var chargeDues = $('nt-dues').checked && $('nt-due').value;
-    var done = Promise.resolve();
-    if (chargeDues) done = PortalOps.loadDirectory().then(function (dir) {
-      Object.keys(dir).forEach(function (uid) {
-        if (!C.isChargedStatus(dir[uid].status, S)) return;
-        updates['ledger/' + id + '/' + uid + '/dues_' + id] = { type: 'charge', item: 'Dues', amount: S.policy.dues.amount, dueDate: $('nt-due').value, date: C.ymd(new Date()), accruesLate: true, demeritsIfLate: S.policy.dues.demeritsIfLate || 0, createdBy: me.uid, createdByName: me.name || '', createdAt: now };
-      });
-      updates['terms/' + id + '/duesChargedAt'] = now;
-    });
-    done.then(function () { return PortalOps.db.ref().update(updates); }).then(function () {
-      PortalOps.logChange(id, 'rollover', old, 'Started ' + id + ' from ' + old + ': ' + preview.carry.length + ' roll-overs' + (chargeDues ? ', dues charged' : ''), me);
+    // Who is a pledge and who owes are read again now, so a payment recorded since the preview is not carried.
+    Promise.all([
+      PortalOps.loadDirectory(),
+      PortalOps.db.ref('terms').once('value').then(function (s) { return s.val() || {}; }),
+      PortalOps.db.ref('settings/currentTerm').once('value').then(function (s) { return s.val(); }),
+      carryOn ? PortalOps.db.ref('ledger/' + old).once('value').then(function (s) { return s.val() || {}; }) : {}
+    ]).then(function (r) {
+      var dir = r[0];
+      // The preview may be old: refuse if the new term exists now or the current term has moved.
+      var conflict = C.startConflict({ id: id, old: old, terms: r[1], currentTerm: r[2] });
+      if (conflict) throw new Error(conflict);
+      if (chargeDues) {
+        Object.keys(dir).forEach(function (uid) {
+          if (!C.isChargedStatus(dir[uid].status, S)) return;
+          updates['ledger/' + id + '/' + uid + '/dues_' + id] = { type: 'charge', item: 'Dues', amount: S.policy.dues.amount, dueDate: $('nt-due').value, date: today, accruesLate: true, demeritsIfLate: S.policy.dues.demeritsIfLate || 0, createdBy: me.uid, createdByName: me.name || '', createdAt: now };
+        });
+        updates['terms/' + id].duesChargedAt = now;   // inside the term object: a multi-path update may not hold a path and its child
+      }
+      // The closing term's numbers, its pledges and the carried balances: OpsCore.closingWrites (tested in ops-tests).
+      var closing = C.closingWrites({ old: old, id: id, fromLabel: (P.all.termRecord || {}).label || old, today: today, now: now,
+        me: { uid: me.uid, name: me.name || '' }, settings: P.TS, directory: dir, ledger: r[3], carry: carryOn, dueDate: $('nt-due').value || '' });
+      Object.keys(closing).forEach(function (p) { updates[p] = closing[p]; if (/\/balance_/.test(p)) carried++; });
+      return PortalOps.db.ref().update(updates);
+    }).then(function () {
+      PortalOps.logChange(id, 'rollover', old, 'Started ' + id + ' from ' + old + ': ' + P.carry.length + ' roll-overs' + (chargeDues ? ', dues charged' : '') + (carryOn ? ', ' + carried + ' balances carried' : ''), me);
       setStatus('nt-status', 'Started ' + id + '. Now schedule its events.', 'success');
       setTimeout(function () { window.location.reload(); }, 900);
-    }).catch(function (err) { setStatus('nt-status', err.message || 'Failed.', 'error'); });
+    }).catch(function (err) { setStatus('nt-status', err.message || 'Failed.', 'error'); btn.disabled = false; });
   }
 
   // ── Photos ──
@@ -220,7 +292,6 @@
   }
 
   function clearTerm(t) {
-    if (readOnly) return;
     if (!confirm('Delete every excuse and service photo from ' + t + '? The requests themselves stay; only the pictures go. Download the zip first if you want a copy.')) return;
     var updates = {}; updates['proof/excuse/' + t] = null; updates['proof/service/' + t] = null;
     PortalOps.db.ref().update(updates).then(function () {
@@ -235,24 +306,24 @@
     PortalAuth.requirePerm(['settings', 'attendance']).then(function (profile) {
       if (!profile) return;
       me = profile; PortalAuth.initNav(profile);
-      return Promise.all([PortalOps.loadSettings(true), PortalOps.preview({ profile: me, el: $('ops-banner') })]);
-    }).then(function (r) {
-      if (!r) return;
-      readOnly = r[1].readOnly;
-      if (readOnly) {
-        $('page-status').classList.add('hidden');
-        $('card-locked').classList.remove('hidden');
-        return;
-      }
-      var s = r[0];
+      return PortalOps.loadSettings(true);
+    }).then(function (s) {
+      if (!s) return;
       S = s; term = PortalOps.currentTerm();
       if (!PortalOps.hasPerm(me, 'settings')) $('card-newterm').classList.add('hidden');
+      if (!PortalOps.hasPerm(me, 'finance')) {   // the ledger rules need finance: without it, the whole Start update would fail
+        ['nt-dues', 'nt-carry'].forEach(function (k) { $(k).checked = false; $(k).disabled = true; });
+        $('nt-old-term').textContent = term;
+        $('nt-finance-hint').classList.remove('hidden');
+      }
       $('wk-time').value = (S.policy.attendance.defaultEventTime || '19:00');
       $('btn-wk-fill').addEventListener('click', fillWeekly);
       $('btn-draft-add').addEventListener('click', function () { drafts.push({ title: '', date: '', time: S.policy.attendance.defaultEventTime || '19:00', type: 'rush' }); renderDrafts(); });
       $('btn-draft-clear').addEventListener('click', function () { drafts = []; renderDrafts(); setStatus('draft-status', ''); });
       $('btn-draft-create').addEventListener('click', createDrafts);
       $('btn-preview-term').addEventListener('click', previewTerm);
+      ['nt-dues', 'nt-carry', 'nt-due'].forEach(function (k) { $(k).addEventListener('change', renderPreviewLine); });
+      $('nt-due').addEventListener('input', renderPreviewLine);
       $('btn-start-term').addEventListener('click', startTerm);
       renderDrafts(); renderPhotos();
       PortalOps.db.ref('events/' + term).on('value', function (snap) { events = snap.val() || {}; renderEvents(); });

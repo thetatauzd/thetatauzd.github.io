@@ -6,7 +6,7 @@
   <title>Semester Setup</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=45">
+  <link rel="stylesheet" href="css/portal.css?v=51">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -33,18 +33,7 @@
   </header>
 
   <main class="portal-container ops-section">
-    <div id="ops-banner" hidden></div>
     <p id="page-status" class="step-hint">Loading…</p>
-    <div class="portal-card hidden" id="card-locked">
-      <h2>Semester Setup is closed while the sheet is the record</h2>
-      <p class="step-hint">The chapter Tracker sheet is the record this semester. Everything on this page writes tracker data: starting a new semester, carrying service shortfalls forward, charging dues, scheduling events and clearing photos. The next refresh from the sheet would replace all of it, so the page stays closed. This applies to admins too.</p>
-      <ul class="step-hint" style="padding-left:1.25rem; line-height:1.6;">
-        <li>Schedule events and take roll in the Tracker sheet. They show on <a href="attendance">Attendance</a> after the next refresh.</li>
-        <li>Charge dues and fees in the sheet. They show on <a href="treasurer">Treasurer</a> after the next refresh.</li>
-        <li>Member statuses and positions still change on <a href="admin">User Management</a>.</li>
-      </ul>
-      <p class="step-hint">The page opens again when an admin switches <a href="settings">Chapter Settings</a>, Source of truth, to This site. That switch is planned for Spring 2027.</p>
-    </div>
     <div id="page-body" class="hidden">
       <details class="panel-collapse portal-card" style="margin-bottom:1rem;">
         <summary>Start-of-semester checklist</summary>
@@ -108,7 +97,7 @@
 
         <div class="portal-card" id="card-newterm">
           <h2><span class="step-num">1</span> Start a new semester</h2>
-          <p class="step-hint">Attendance, excuses, demerits, fees and service hours are all filed under the semester, so starting a new one gives everyone a clean slate. The old semester stays on record. Only what the Standards procedures carry forward comes along: service shortfalls become roll-over demerits.</p>
+          <p class="step-hint">Attendance, excuses, demerits, fees and service hours are all filed under the semester, so starting a new one gives everyone a clean slate. The old semester stays on record with the numbers it was run with. Only two things come along: service shortfalls become roll-over demerits, and unpaid balances move to the new semester as one charge each when 'Carry unpaid balances' is ticked (it needs the Treasurer's finance access).</p>
           <div class="add-row">
             <div style="flex:0 0 120px;"><label class="field-label" for="nt-id">Term code</label><input id="nt-id" class="field code-field" placeholder="S27" style="text-transform:uppercase;"></div>
             <div><label class="field-label" for="nt-label">Label</label><input id="nt-label" class="field" placeholder="Spring 2027"></div>
@@ -120,6 +109,8 @@
           </div>
           <label class="check-line"><input type="checkbox" id="nt-rollover" checked> Carry service shortfalls in as roll-over demerits</label>
           <label class="check-line"><input type="checkbox" id="nt-dues" checked> Charge dues to every brother whose status pays dues</label>
+          <label class="check-line"><input type="checkbox" id="nt-carry" checked> Carry unpaid balances into the new term</label>
+          <p class="step-hint hidden" id="nt-finance-hint">Unpaid balances stay in <span id="nt-old-term"></span> and are not carried. If anyone owes, ask the Treasurer or an admin to start the semester. The Treasurer can charge dues after you start.</p>
           <div id="nt-preview" class="step-hint"></div>
           <div class="req-actions">
             <button type="button" class="btn btn-primary btn-small" id="btn-preview-term">Preview</button>
@@ -144,12 +135,10 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=45"></script>
-  <script src="js/auth.js?v=45"></script>
-  <script src="js/ops-core.js?v=45"></script>
-  <script src="js/ops-db.js?v=45"></script>
-  <script src="js/ops-mode.js?v=45"></script>
-  <script src="js/sheet-sync.js?v=45"></script>
-  <script src="js/semester.js?v=45"></script>
+  <script src="js/firebase-config.js?v=51"></script>
+  <script src="js/auth.js?v=51"></script>
+  <script src="js/ops-core.js?v=51"></script>
+  <script src="js/ops-db.js?v=51"></script>
+  <script src="js/semester.js?v=51"></script>
 </body>
 </html>

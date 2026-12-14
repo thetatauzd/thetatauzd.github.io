@@ -94,12 +94,38 @@
     return db().ref('proof/' + kind + '/' + term + '/' + uid + '/' + id).once('value').then(function (s) { return s.val(); });
   }
 
+  // Photo ids and request fields are written by the brother, so everything put into HTML is escaped here
+  // (this file may load on a page without OpsCore).
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  // A stored photo is shown only when it is a plain JPEG data URL (what compress() makes): no quotes, spaces or
+  // other types, so nothing in it can act as markup or script.
+  var PHOTO_DATA = /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/;
+  var NOT_SHOWN = 'This photo could not be shown.';
+  function isPhotoData(s) { return typeof s === 'string' && PHOTO_DATA.test(s); }
+  function photoImg(dataUrl) {
+    var img = document.createElement('img');
+    img.src = dataUrl;
+    img.alt = 'Attached photo';
+    return img;
+  }
+
+  /** The usable photo ids in a brother-written photoIds value: an array only, no null or '' holes, no id that cannot be a database key. */
+  function photoIdList(ids) {
+    if (!Array.isArray(ids)) return [];
+    return ids.filter(function (id) { return typeof id === 'string' && id && !/[.#$\[\]\/]/.test(id); });
+  }
+
   /** Buttons that fetch a photo only when pressed. Call wire(container) after inserting. */
   function buttonsHtml(kind, term, uid, ids) {
-    ids = ids || [];
+    ids = photoIdList(ids);   // photoIds is written by the brother
     if (!ids.length) return '';
     return '<div class="photo-row">' + ids.map(function (id, i) {
-      return '<button type="button" class="photo-btn" data-kind="' + kind + '" data-term="' + term + '" data-uid="' + uid + '" data-id="' + id + '">Photo ' + (i + 1) + '</button>';
+      return '<button type="button" class="photo-btn" data-kind="' + esc(kind) + '" data-term="' + esc(term) + '" data-uid="' + esc(uid) + '" data-id="' + esc(id) + '">Photo ' + (i + 1) + '</button>';
     }).join('') + '</div>';
   }
   function wire(container) {
@@ -111,9 +137,11 @@
         load(btn.getAttribute('data-kind'), btn.getAttribute('data-term'), btn.getAttribute('data-uid'), btn.getAttribute('data-id')).then(function (p) {
           btn.disabled = false;
           if (!p || !p.data) { btn.textContent = 'Photo removed'; return; }
+          if (!isPhotoData(p.data)) { btn.textContent = NOT_SHOWN; return; }
           btn._img = p.data;
           btn.classList.add('photo-btn--loaded');
-          btn.innerHTML = '<img src="' + p.data + '" alt="Attached photo">';
+          btn.textContent = '';
+          btn.appendChild(photoImg(p.data));
         }).catch(function (err) { btn.disabled = false; btn.textContent = 'Could not load'; btn.title = err.message || ''; });
       });
     });
@@ -124,11 +152,12 @@
   function view(dataUrl) {
     var o = document.createElement('div');
     o.className = 'photo-overlay';
-    o.innerHTML = '<img src="' + dataUrl + '" alt="Attached photo">';
+    if (isPhotoData(dataUrl)) o.appendChild(photoImg(dataUrl));
+    else { var msg = document.createElement('p'); msg.textContent = NOT_SHOWN; o.appendChild(msg); }
     o.addEventListener('click', function () { o.remove(); });
     document.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { o.remove(); document.removeEventListener('keydown', esc); } });
     document.body.appendChild(o);
   }
 
-  global.PortalPhotos = { compress: compress, picker: picker, save: save, load: load, buttonsHtml: buttonsHtml, wire: wire, loadAll: loadAll, view: view };
+  global.PortalPhotos = { compress: compress, picker: picker, save: save, load: load, buttonsHtml: buttonsHtml, photoIdList: photoIdList, wire: wire, loadAll: loadAll, view: view, isPhotoData: isPhotoData };
 })(typeof window !== 'undefined' ? window : this);

@@ -19,17 +19,14 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
 - The chapter budget stays in Google Sheets.
 - **The repository is public and GitHub Pages serves it.** Never commit personal data: no brothers' names next to
   demerits, standing, money, excuses or notes, no phone numbers, private emails, student IDs or addresses, and no
-  export of the database, the Tracker sheet or the family tree poster file (it was removed from the repository on
-  purpose; never add it or any copy of it back). Test fixtures (`ops-tests.html`, `sync-tests.html`, `scripts/*tests.js`)
+  export of the database, the retired Tracker spreadsheet or the family tree poster file (it was removed from the repository on
+  purpose; never add it or any copy of it back). Test fixtures (`ops-tests.html`, `scripts/*tests.js`)
   use invented names. `_config.yml` keeps `CLAUDE.md`, `AGENTS.md` and `portal/docs/` off thetatauzd.org, but they
   are still public on GitHub, so the same rule applies there.
-- **Fall 2026: the Tracker sheet is the record** (`settings/mode/source` is `'sheet'` or missing; see
-  `portal/js/ops-mode.js`). Brothers keep the live Theta Tau Tracker (`tracker.html` + `js/tracker.js`, Gateway.gs
-  action `me`: do not change it) and the Google Forms. Officer pages are a read-only preview of the copy that
-  **Refresh from sheet** (`js/sheet-sync.js`) makes. While the sheet owns the data, no page may write tracker data:
-  mark write controls `data-write`, call `PortalOps.preview`, and guard every write function with
-  `PortalOps.isReadOnly`. The copy is replaced whole on every refresh, so never hand-edit copied nodes. The switch to
-  the site is an admin action on Chapter Settings (`semester-checklist.md`).
+- **The site is the record** (since December 2026; `settings/mode/source` is `'site'`, and the switch is one-way).
+  The Fall 2026 Tracker sheet is retired and the code that copied it was removed. Brothers use My Tracker
+  (`tracker.html` + `js/ops-tracker.js`); the old `tracker-preview` address redirects there. Fall 2026 keeps the
+  sheet's own numbers in `settings/sheetPolicy` (term F26): never delete it, or F26 totals change.
 - Family tree standing (`familyTree/private`: resigned/removed, notes) is for officers only. Never put it back in
   `familyTree/members` or in a picture or file brothers can get.
 - Commits: plain messages. No Co-Authored-By or other trailers.
@@ -52,19 +49,16 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
 - Schema and rules summary: `portal/docs/ops-schema.md`. Update it in the same commit as any schema or rule change.
 - Menus: `NAV` in `portal/js/auth.js`. Home-page links: the Portal Links page (admin); defaults in
   `portal/js/portal-links-core.js`. "Officer" means admin, any position, or any capability (`PortalAuth.isOfficer`).
-- The sheet copy: `portal/js/sheet-sync-core.js` (pure mapper) and `portal/js/sheet-sync.js` (`PortalSync`, admins).
-  After changing either, run `node scripts/sync-tests.js` and `node scripts/sync-runner-tests.js`: both must pass.
 
 ## Every change
 1. Work on a branch. GitHub Pages deploys `main` only.
 2. If any portal JS or CSS changed, bump the cache number on every page. Pages can carry different numbers, so set
    them all to one new number above the highest: `grep -oh '?v=[0-9]*' portal/*.html | sort -t= -k2 -n | tail -1`,
-   then e.g. `sed -i '' -E 's/\?v=[0-9]+/?v=33/g' portal/*.html`. Also change the two numbers written inside JS:
-   `grep -n "?v=" portal/js/*.js` (auth.js loads ops-mode.js, sheet-sync.js loads sheet-sync-core.js).
+   then e.g. `sed -i '' -E 's/\?v=[0-9]+/?v=33/g' portal/*.html`. Also check `grep -n "?v=" portal/js/*.js`: if a script loads another one with a `?v=`, bump that too.
    Without this, phones keep the old files and the fix looks broken.
 3. Run locally: `python3 dev-server.py 8080` → http://localhost:8080/portal/ and
    http://localhost:8080/portal/ops-tests.html. Local pages use the live database. Also run
-   `node scripts/sync-tests.js` and `node scripts/sync-runner-tests.js`.
+   `node scripts/ops-tests.js` and every other `scripts/*tests.js`.
 4. Test with a NON-admin account as well as an admin one.
 5. After merging, load the live page with `?cb=<anything>` to skip the CDN cache.
 

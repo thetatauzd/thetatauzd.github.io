@@ -5,7 +5,7 @@
  * Newsletter sign-up gateway
  * ==========================
  * A Google Apps Script web app bound to the chapter's "Newsletter Subscribers"
- * Google Sheet. It is a separate Apps Script project from Gateway.gs and
+ * Google Sheet. It is a separate Apps Script project from
  * RosterGateway.gs, and it is owned and deployed by the chapter Gmail
  * (thetatauusc@gmail.com), because Apps Script sends mail as the account that
  * owns it. Replies go to sotheta@mailbox.sc.edu.
@@ -29,7 +29,7 @@
  *   Only in this Sheet. No email address goes into Firebase or the repository.
  *   The Sheet holds personal emails: keep it private and never commit it.
  *
- * HOW ADMINS ARE CHECKED (same as Gateway.gs)
+ * HOW ADMINS ARE CHECKED
  *   The portal sends the admin's Firebase ID token. This script reads
  *   users/{uid}.json?auth=<token> from the Realtime Database with that token.
  *   The database rules only let a user read their own record, so a bad or
@@ -152,7 +152,7 @@ function doGet(e) {
 
 /**
  * The browser posts a JSON body as text/plain (no CORS preflight, which Apps
- * Script cannot answer), the same way portal/js/tracker.js calls Gateway.gs.
+ * Script cannot answer), the same way the portal calls the other gateways.
  */
 function doPost(e) {
   var raw = (e && e.postData && typeof e.postData.contents === 'string') ? e.postData.contents : '';
@@ -559,7 +559,7 @@ function sendTestEmail() {
 
 // -- Identity -----------------------------------------------------------------
 
-/** Same check as Gateway.gs resolveCaller, plus role 'admin'. Throws a coded error. */
+/** Reads the caller's own users/{uid} record with their token; role must be 'admin'. Throws a coded error. */
 function verifyAdmin(idToken) {
   var token = typeof idToken === 'string' ? idToken.trim() : '';
   if (!token || token.length > 4096) throw codedError('not-signed-in', 'Sign in to the portal first.');
