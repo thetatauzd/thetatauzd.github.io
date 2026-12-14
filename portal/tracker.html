@@ -6,7 +6,7 @@
   <title>Theta Tau Tracker</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=45">
+  <link rel="stylesheet" href="css/portal.css?v=46">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -85,16 +85,21 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=45"></script>
-  <script src="js/auth.js?v=45"></script>
-  <script src="js/ops-mode.js?v=45"></script>
-  <script src="js/tracker.js?v=45"></script>
+  <script src="js/firebase-config.js?v=46"></script>
+  <script src="js/auth.js?v=46"></script>
+  <script src="js/ops-mode.js?v=46"></script>
+  <script src="js/tracker.js?v=46"></script>
   <script>
     (function() {
       PortalAuth.requireAuth({ page: 'tracker' }).then(function(profile) {
         if (!profile) return;
-        PortalAuth.initNav(profile);
-        PortalTracker.renderTrackerPage();
+        // Once the site is the record (Chapter Settings > Source of truth), the Tracker reads the portal
+        // database, not the sheet: send everyone to the database page.
+        OpsMode.load().then(function(mode) {
+          if (!OpsMode.isSheet(mode)) { window.location.replace('tracker-preview' + window.location.search); return; }
+          PortalAuth.initNav(profile);
+          PortalTracker.renderTrackerPage();
+        });
       });
     })();
   </script>

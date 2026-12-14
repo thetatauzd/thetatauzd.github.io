@@ -334,8 +334,8 @@ In sheet mode every officer page below is a read-only preview of the copy (see "
 | Page | Who | What |
 |---|---|---|
 | index (portal home) | everyone | sheet tiles (balance, service, demerits) from Gateway `me`, link tiles, calendar; officers also get the "Officer preview" card |
-| tracker | everyone | the live Theta Tau Tracker, read from the sheet through Gateway `me` (`js/tracker.js`), as before Chapter Ops |
-| tracker-preview | officers | the site's My Tracker computed from the copy (`js/ops-tracker.js`): standing, demerit history, attendance, dues, service, pledge card. Brothers are sent to `tracker` |
+| tracker | everyone | sheet mode: the live Theta Tau Tracker, read from the sheet through Gateway `me` (`js/tracker.js`). Site mode: sends everyone to `tracker-preview` |
+| tracker-preview | sheet mode: officers; site mode: everyone | the site's Tracker computed from the database (`js/ops-tracker.js`): standing, demerit history, attendance, dues, service, pledge card. In sheet mode brothers are sent to `tracker`; in site mode it is every member's Theta Tau Tracker |
 | excuse, log-service | active + PNM | sheet mode: a notice and a button to the Google Form, nothing read or written. Site mode: the site's own forms |
 | attendance | attendance, standards | events, roll call with excuse badges (sheet mode: the copied marks as pills) |
 | standards-board | standards, settings | dashboard, excuse queue, adjustments, overrides, roll-over |

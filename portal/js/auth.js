@@ -350,6 +350,8 @@
    *         (OpsMode), the link goes to that Google Form instead of href.
    *   siteOnly: hidden while the Tracker sheet is the record (the page writes
    *         tracker data, so it has nothing to do until the switch).
+   *   sheetOnly: hidden once the site is the record (the officers' preview of
+   *         the Tracker: by then everyone's Theta Tau Tracker link opens it).
    */
   var NAV = {
     me: [
@@ -363,7 +365,7 @@
       { href: '/', label: 'Back to Site' }
     ],
     ops: [
-      { href: 'tracker-preview', label: 'My Tracker (preview)', officer: true },
+      { href: 'tracker-preview', label: 'My Tracker (preview)', officer: true, sheetOnly: true },
       { href: 'attendance', label: 'Attendance', perm: ['attendance', 'standards'] },
       { href: 'standards-board', label: 'Standards Board', perm: ['standards', 'settings'] },
       { href: 'treasurer', label: 'Treasurer', perm: ['finance'] },
@@ -407,7 +409,7 @@
       if (it.section) return '<div class="dd-section-label">' + it.section + '</div>';
       var href = initialHref(it);
       return '<a href="' + href + '"' + (it.form ? ' data-form="' + it.form + '" data-site-href="' + it.href + '"' : '') +
-        (it.siteOnly ? ' class="hidden" data-site-only' : '') +
+        (it.siteOnly ? ' class="hidden" data-site-only' : '') + (it.sheetOnly ? ' data-sheet-only' : '') +
         (/^https:/.test(href) ? ' target="_blank" rel="noopener"' : '') + '>' + it.label + '</a>';
     }).join('');
   }
@@ -432,7 +434,7 @@
     if (opsModeScript) return opsModeScript;
     opsModeScript = new Promise(function(resolve) {
       var s = document.createElement('script');
-      s.src = 'js/ops-mode.js?v=45';
+      s.src = 'js/ops-mode.js?v=46';
       s.onload = function() { resolve(global.OpsMode || null); };
       s.onerror = function() { resolve(null); };
       document.head.appendChild(s);
@@ -455,6 +457,9 @@
         var sheet = M.isSheet(mode);
         [].forEach.call(document.querySelectorAll('.portal-header a[data-site-only]'), function(a) {
           a.classList.toggle('hidden', sheet);
+        });
+        [].forEach.call(document.querySelectorAll('.portal-header a[data-sheet-only]'), function(a) {
+          a.classList.toggle('hidden', !sheet);
         });
         links.forEach(function(a) {
           if (sheet) {

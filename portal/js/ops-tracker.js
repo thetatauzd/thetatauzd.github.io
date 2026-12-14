@@ -14,8 +14,10 @@
  * from PortalOps.preview (ops-db.js) when it exists, as on the other preview
  * pages; the code below is the fallback.
  *
- * Brothers use tracker.html + js/tracker.js (PortalTracker), which read the
- * sheet live through the Apps Script gateway. Plain ES5.
+ * While the sheet is the record, brothers use tracker.html + js/tracker.js
+ * (PortalTracker), which read the sheet live through the Apps Script gateway.
+ * Once the site is the record, tracker.html sends everyone here and this page
+ * is every member's Theta Tau Tracker. Plain ES5.
  */
 (function (global) {
   'use strict';

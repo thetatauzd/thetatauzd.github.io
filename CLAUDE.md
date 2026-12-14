@@ -30,6 +30,9 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
   mark write controls `data-write`, call `PortalOps.preview`, and guard every write function with
   `PortalOps.isReadOnly`. The copy is replaced whole on every refresh, so never hand-edit copied nodes. The switch to
   the site is an admin action on Chapter Settings (`semester-checklist.md`).
+- **December 2026: the chapter switched to the site** (`settings/mode/source` = `'site'`; the owner is retiring the
+  Tracker sheet). In site mode `tracker.html` sends everyone to `tracker-preview` (the database Tracker). There is
+  no way back: the Chapter Settings switch is one-way, and the sheet-mode code is being removed.
 - Family tree standing (`familyTree/private`: resigned/removed, notes) is for officers only. Never put it back in
   `familyTree/members` or in a picture or file brothers can get.
 - Commits: plain messages. No Co-Authored-By or other trailers.
