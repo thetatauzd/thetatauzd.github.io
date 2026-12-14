@@ -125,8 +125,7 @@
     setStatus('nt-status', 'Computing…');
     PortalOps.loadTermFacts(term).then(function (all) {
       PortalOps.requireReadable(all);
-      // A term the Tracker sheet owned closes with the sheet's own numbers (settings/sheetPolicy), not the site's.
-      var TS = PortalOps.termSettings(S, term, { anyMode: true });
+      var TS = PortalOps.termSettings(S, term, all.termRecord);
       var carry = [];
       Object.keys(all.directory).forEach(function (uid) {
         var d = all.directory[uid]; if (!C.isActiveStatus(d.status, S)) return;
@@ -135,8 +134,7 @@
       });
       var active = Object.keys(all.directory).filter(function (u) { return C.isChargedStatus(all.directory[u].status, S); }).length;
       preview = { id: id, carry: carry, active: active };
-      $('nt-preview').innerHTML = (TS.sheetRules ? 'Shortfalls in ' + esc(term) + ' use the Tracker sheet\'s numbers for it (' + TS.policy.service.hoursRequired + ' hours, ' + TS.policy.service.eventsRequired + ' events). ' : '') +
-        '<strong>' + carry.length + '</strong> brothers would carry service shortfall demerits into ' + esc(id) + ' (' + carry.reduce(function (t, c) { return t + c.points; }, 0) + ' points total). ' +
+      $('nt-preview').innerHTML = '<strong>' + carry.length + '</strong> brothers would carry service shortfall demerits into ' + esc(id) + ' (' + carry.reduce(function (t, c) { return t + c.points; }, 0) + ' points total). ' +
         '<strong>' + active + '</strong> would be charged dues of ' + C.money(S.policy.dues.amount) + '.' + (carry.length ? '<div class="vgroups" style="margin-top:0.4rem;">' + carry.sort(function (a, b) { return b.points - a.points; }).slice(0, 80).map(function (c) { return '<div class="vgroup"><span class="vg-label">+' + c.points + '</span><span class="vg-names">' + esc(c.name) + ' (' + c.hours + 'h, ' + c.events + ' ev)</span></div>'; }).join('') + '</div>' : '');
       $('btn-start-term').classList.remove('hidden'); setStatus('nt-status', '');
     }).catch(function (err) { setStatus('nt-status', err.message || 'Failed.', 'error'); });

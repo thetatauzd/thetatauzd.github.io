@@ -32,35 +32,15 @@
     });
   }
 
-  /** Deep merge src over dst (src wins, null skipped). Same rule as SheetSyncCore's overlay. */
-  function overlay(dst, src) {
-    Object.keys(src || {}).forEach(function (k) {
-      if (src[k] === undefined || src[k] === null) return;
-      if (src[k] && typeof src[k] === 'object' && !Array.isArray(src[k]) && dst[k] && typeof dst[k] === 'object' && !Array.isArray(dst[k])) overlay(dst[k], src[k]);
-      else dst[k] = JSON.parse(JSON.stringify(src[k]));
-    });
-    return dst;
-  }
-
   /**
-   * The settings to compute `term` with. While the Tracker sheet is the record, the sheet's own numbers
-   * for its term (settings/sheetPolicy, written by Refresh from sheet) are laid over the site's, so preview
-   * totals follow the sheet's dashboard. Otherwise, or for another term, `settings` comes back unchanged.
-   * Same rule as SheetSyncCore.termSettings / PortalSync.termSettings, without loading the sync code.
-   * opts.anyMode: apply them after the switch to the site too (Semester Setup closing the sheet's term).
+   * The settings to compute `term` with: a closed term's saved numbers (termRecord.policy), else F26's sheet
+   * numbers (settings/sheetPolicy) for the term the sheet owned, else `settings` unchanged. The rule is
+   * OpsCore.termSettings; the copy it returns carries termRules 'term' or 'sheet'.
    */
-  function termSettings(settings, term, opts) {
+  function termSettings(settings, term, termRecord) {
     if (!settings) return settings;
-    var sp = settings.sheetPolicy;
     term = term || settings.currentTerm;
-    if (!sp || (term && sp.term && sp.term !== term)) return settings;
-    // The sheet's numbers belong to the term the sheet owned, so they still apply to that term after the
-    // switch to This site. A policy with no term applies only while the sheet is the record (or anyMode).
-    if (!sp.term && !isReadOnly(settings.mode) && !(opts && opts.anyMode)) return settings;
-    var K = global.SheetSyncCore;
-    var out = K && K.termSettings ? K.termSettings(settings, sp, term) : overlay(JSON.parse(JSON.stringify(settings)), { eventTypes: sp.eventTypes, policy: sp.policy });
-    out.sheetRules = sp.term || term;   // pages can say the numbers are the sheet's
-    return out;
+    return C.termSettings(settings, term, termRecord && termRecord.policy);
   }
   function guessTerm() {
     var d = new Date();
@@ -448,7 +428,7 @@
 
   /**
    * What a brother can read about themselves for a term. out.settings are the settings to compute that
-   * term with (termSettings, the same as loadTermFacts: the sheet's own numbers for the sheet's term).
+   * term with (termSettings, the same as loadTermFacts). out.termRecord is terms/{term}.
    */
   function loadMyFacts(term, uid) {
     return Promise.all([
@@ -460,12 +440,13 @@
       db.ref('rollover/' + term + '/' + uid).once('value').then(function (s) { return s.val(); }),
       val(db.ref('ledger/' + term + '/' + uid)),
       val(db.ref('service/' + term + '/' + uid)),
-      db.ref('standing/' + term + '/' + uid).once('value').then(function (s) { return s.val(); })
+      db.ref('standing/' + term + '/' + uid).once('value').then(function (s) { return s.val(); }),
+      val(db.ref('terms/' + term))
     ]).then(function (r) {
       // Re-shape my per-event marks into the attendance[event][uid] shape OpsCore expects.
       var attendance = {};
       Object.keys(r[2]).forEach(function (eid) { attendance[eid] = {}; attendance[eid][uid] = r[2][eid]; });
-      return { settings: termSettings(r[0], term), events: r[1], attendance: attendance, excuses: r[3], adjustments: r[4], rollover: r[5], ledger: r[6], service: r[7], standingOverride: r[8] };
+      return { settings: termSettings(r[0], term, r[9]), termRecord: r[9], events: r[1], attendance: attendance, excuses: r[3], adjustments: r[4], rollover: r[5], ledger: r[6], service: r[7], standingOverride: r[8] };
     });
   }
 
@@ -476,17 +457,17 @@
   /**
    * Everything an officer page needs for a term. A node the viewer's position may not read comes back {}
    * and is listed in out.denied, so a page can tell "empty" from "not allowed". out.settings are the
-   * settings to compute that term with (termSettings: the sheet's own numbers while it is the record).
+   * settings to compute that term with (termSettings). out.termRecord is terms/{term} ({} when missing).
    */
   function loadTermFacts(term, wanted) {
     var w = wanted || ['events', 'attendance', 'excuses', 'excuseFlags', 'adjustments', 'rollover', 'ledger', 'service', 'standing'];
     var denied = [];
-    return Promise.all([loadSettings(), loadDirectory()].concat(w.map(function (n) {
+    return Promise.all([loadSettings(), loadDirectory(), val(db.ref('terms/' + term))].concat(w.map(function (n) {
       return db.ref(n + '/' + term).once('value').then(function (s) { return s.val() || {}; })
         .catch(function () { denied.push(n); return {}; });
     }))).then(function (r) {
-      var out = { settings: termSettings(r[0], term), directory: r[1], denied: denied };
-      w.forEach(function (n, i) { out[n] = r[i + 2]; });
+      var out = { settings: termSettings(r[0], term, r[2]), termRecord: r[2], directory: r[1], denied: denied };
+      w.forEach(function (n, i) { out[n] = r[i + 3]; });
       return out;
     });
   }

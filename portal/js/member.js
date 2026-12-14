@@ -11,6 +11,8 @@
   var C = global.OpsCore;
   var esc = C.esc, money = C.money, fmtDate = C.fmtDate;
   var me = null, S = null, uid = null, term = null, person = null;
+  var terms = {};        // terms/{id} records; the current term may be the placeholder true
+  var asOfOpts = {};     // { asOf } for a closed term, else {}
   var siteS = null;      // settings as stored; S is the copy for the term on screen (PortalOps.termSettings)
   var readOnly = true;   // the Tracker sheet owns the data until an admin switches the source of truth
 
@@ -21,9 +23,14 @@
   /** Read a path; null when the rules say no. */
   function read(path) { return PortalOps.db.ref(path).once('value').then(function (s) { return { ok: true, val: s.val() }; }).catch(function () { return { ok: false, val: null }; }); }
 
+  function withAsOf(o) { if (asOfOpts.asOf) o.asOf = asOfOpts.asOf; return o; }
+
   function load() {
     var t = term;
-    S = PortalOps.termSettings(siteS, t);
+    var rec = terms[t] && typeof terms[t] === 'object' ? terms[t] : null;
+    S = PortalOps.termSettings(siteS, t, rec);
+    // A closed term's late fees stop on the day it closed (local day), not today.
+    asOfOpts = rec && rec.status === 'closed' && rec.closedAt ? { asOf: C.ymd(new Date(rec.closedAt)) } : {};
     return Promise.all([
       read('events/' + t), read('myAttendance/' + t + '/' + uid), read('excuses/' + t + '/' + uid), read('excuseFlags/' + t),
       read('adjustments/' + t + '/' + uid), read('rollover/' + t + '/' + uid), read('ledger/' + t + '/' + uid),
@@ -43,9 +50,9 @@
     var canStanding = d.att.ok && d.adj.ok;
     var tiles = [];
     if (canStanding) {
-      var dem = C.computeDemerits(uid, facts, S, { pnm: isPnm });
+      var dem = C.computeDemerits(uid, facts, S, withAsOf({ pnm: isPnm }));
       tiles.push(['Demerits', dem.total], ['Standing', dem.standing === 'bad' ? 'Bad' : (dem.standing === 'warning' ? 'Warning' : 'Good')], ['Buy-out', dem.buyout ? money(dem.buyout) : '—']);
-      var tl = C.demeritTimeline(uid, facts, S, { pnm: isPnm });
+      var tl = C.demeritTimeline(uid, facts, S, withAsOf({ pnm: isPnm }));
       $('m-timeline').innerHTML = tl.lines.length ? '<li class="tl-head"><span>Date</span><span>What happened</span><span class="tl-pts">Change</span><span class="tl-run">Total</span></li>' + tl.lines.map(function (l) {
         var cls = l.points > 0 ? 'plus' : (l.points < 0 ? 'minus' : 'zero');
         return '<li><span class="tl-date">' + esc(l.date ? fmtDate(l.date).replace(/, \d{4}$/, '') : 'Start') + '</span><span>' + esc(l.label) + (l.detail ? '<span class="tl-detail">' + esc(l.detail) + '</span>' : '') + '</span><span class="tl-pts ' + cls + '">' + (l.points > 0 ? '+' : '') + l.points + '</span><span class="tl-run">' + l.running + '</span></li>';
@@ -75,7 +82,7 @@
 
     show('sec-ledger', d.ledger.ok);
     if (d.ledger.ok) {
-      var led = C.ledgerSummary(facts.ledger, S);
+      var led = C.ledgerSummary(facts.ledger, S, asOfOpts);
       tiles.push(['Balance', money(led.balance)]);
       $('m-balance').textContent = money(led.balance) + ' due';
       $('m-ledger').innerHTML = led.charges.length ? led.charges.map(function (c) {
@@ -139,8 +146,8 @@
       person = r[1][uid];
       if (!person) { $('page-status').textContent = 'That person is not in the directory.'; return; }
       term = PortalOps.currentTerm();
-      var terms = r[2]; terms[term] = terms[term] || true;
-      $('m-term').innerHTML = Object.keys(terms).sort().reverse().map(function (t) { return '<option' + (t === term ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('');
+      terms = r[2]; terms[term] = terms[term] || true;
+      $('m-term').innerHTML = Object.keys(terms).sort(C.termOrder).reverse().map(function (t) { return '<option' + (t === term ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('');
       $('m-term').addEventListener('change', function () { term = this.value; load(); });
       $('m-name').textContent = person.name || uid;
       var positions = Object.keys(person.positions || {}).map(function (p) { return (S.positions[p] || {}).label || p; });

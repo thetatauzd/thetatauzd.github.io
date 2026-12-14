@@ -517,13 +517,13 @@ test('one brother\'s facts (loadMyFacts, My Tracker preview) use the sheet\'s nu
     eq('loadMyFacts and loadTermFacts give every brother the same total, standing, credit and shortfall', rows.map(function (x) { return JSON.stringify(x.my); }), rows.map(function (x) { return JSON.stringify(x.all); }));
     var a = rows[0];
     eq('Avery: 20 approved hours against the sheet\'s 8, no extra-hour credit, total as on the sheet\'s dashboard (0)', [a.my.approved, a.my.required, a.my.credit, a.my.total], [20, 8, 0, 0]);
-    eq('loadMyFacts settings are marked as the sheet\'s and carry its policy', [a.settings.sheetRules, a.settings.policy.service.extraHourErases, a.settings.policy.service.hoursRequired], ['F26', 0, 8]);
+    eq('loadMyFacts settings are marked as the sheet\'s and carry its policy', [a.settings.termRules, a.settings.policy.service.extraHourErases, a.settings.policy.service.hoursRequired], ['sheet', 0, 8]);
     // After the switch to the site, the sheet's term keeps the sheet's numbers; a new term uses the site's.
     p.db.put('settings/mode/source', 'site');
     return P.loadSettings(true).then(function () { return Promise.all([both('F26'), P.loadMyFacts('S27', 'u_avery')]); });
   }).then(function (r) {
     eq('After the switch: the sheet-owned term still uses the sheet\'s numbers', [r[0][0].my.required, r[0][0].my.credit, r[0][0].my.total], [8, 0, 0]);
-    eq('After the switch: a new term uses the site\'s numbers', [r[1].settings.policy.service.hoursRequired, r[1].settings.policy.service.extraHourErases, !!r[1].settings.sheetRules], [12, 1, false]);
+    eq('After the switch: a new term uses the site\'s numbers', [r[1].settings.policy.service.hoursRequired, r[1].settings.policy.service.extraHourErases, !!r[1].settings.termRules], [12, 1, false]);
   });
 });
 
