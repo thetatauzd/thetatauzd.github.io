@@ -320,6 +320,13 @@
     eq('late status does not slip a day across the March clock change', [dstSum.charges[0].status, dstSum.lateFees > 0], ['late', true]);
     eq('service date: a term without startDate has no lower bound', C.serviceDateProblem('2026-01-10', '2026-12-14', { label: 'x' }), null);
 
+    // Task 1b: junk dates, overpaid is money only, carried timeline wording.
+    var junkSum = C.ledgerSummary({ j: { type: 'charge', item: 'Dues', amount: 50, dueDate: 'TBD', date: '2026-09-01' } }, S, { asOf: '2026-12-14' });
+    eq('ledger: a junk due date does not throw and is never late', [junkSum.charges[0].status, junkSum.charges[0].lateFee, junkSum.balance], ['unpaid', 0, 50]);
+    var wvSum = C.ledgerSummary({ w: { type: 'charge', item: 'Fine', amount: 30, date: '2026-09-01' }, wv: { type: 'waiver', chargeId: 'w', amount: 50, date: '2026-09-02' } }, S, { asOf: '2026-12-14' });
+    eq('ledger: a waiver bigger than the charge is not overpaid', wvSum.overpaid, 0);
+    var cdTlDetail = C.demeritTimeline('u', cdFactsAfter, S, { asOf: '2026-12-14' }).lines.filter(function (l) { return l.kind === 'payment'; })[0].detail;
+    eq('carried timeline detail says the balance was carried', cdTlDetail, 'Balance carried to S27; these points stay on this term.');
     // ── Family tree (js/family-tree-core.js): a small chapter with one family of four and one loner ──
     var T = window.FamilyTreeCore;
     var tree = {
