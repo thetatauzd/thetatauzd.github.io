@@ -4,8 +4,9 @@
  * member statuses, and the term rollover wizard.
  *
  * Source of truth (settings/mode/source, see js/ops-mode.js): while it is the Tracker sheet the whole
- * page is read-only for everyone, admins too. The one control left is the admin-only switch, which
- * writes settings/mode/source and nothing else.
+ * page is read-only for everyone, admins too. The one control left is the admin-only switch to the
+ * site, which writes settings/mode/source and nothing else. It is one-way: there is no switch back to
+ * the sheet, because a refresh from the sheet after that would replace everything entered on the site.
  */
 (function (global) {
   'use strict';
@@ -213,7 +214,7 @@
 
   // ── Source of truth ──
   // The one switch that ends the preview. Admins only, with a typed confirmation, and it writes
-  // settings/mode/source and nothing else.
+  // settings/mode/source and nothing else. One-way: once the site is the record there is no button back.
 
   function renderSource() {
     var sheet = PortalOps.isReadOnly(mode);
@@ -225,9 +226,9 @@
       ? 'The chapter Tracker sheet is the record this semester. Officer pages show a read-only copy of it, and brothers keep using the Google Forms. Last copy from the sheet: ' + when(mode && mode.lastSyncAt) + (mode && mode.lastSyncByName ? ' by ' + mode.lastSyncByName : '') + '.'
       : 'This site is the record. Officers record attendance, excuses, demerits, dues and service hours on the officer pages. Nothing is copied from the Tracker sheet.';
     var admin = me && me.role === 'admin';
-    $('src-admin').classList.toggle('hidden', !admin);
-    $('src-nonadmin').classList.toggle('hidden', admin);
-    $('btn-src-switch').textContent = sheet ? 'Switch to This site…' : 'Switch back to the Tracker sheet…';
+    $('src-admin').classList.toggle('hidden', !admin || !sheet);
+    $('src-nonadmin').classList.toggle('hidden', admin || !sheet);
+    $('btn-src-switch').textContent = 'Switch to This site…';
   }
 
   function switchSource() {
@@ -236,6 +237,7 @@
     setStatus('src-status', '');
     PortalOps.loadMode(true).then(function (m) {
       var toSite = PortalOps.isReadOnly(m);
+      if (!toSite) return setStatus('src-status', 'This site is already the record.', 'success');   // one-way: never back to the sheet
       if (PortalOps.isReadOnly(m) !== PortalOps.isReadOnly(mode)) {
         setStatus('src-status', 'Someone else already changed this. Reloading…');
         setTimeout(function () { location.reload(); }, 900);
@@ -243,7 +245,7 @@
       }
       if (m.syncing) return setStatus('src-status', 'A refresh from the sheet is running. Wait until it finishes, then try again.', 'error');
       var when = global.OpsMode && global.OpsMode.when ? global.OpsMode.when(m.lastSyncAt) : (m.lastSyncAt ? new Date(m.lastSyncAt).toLocaleString() : 'never');
-      var msg = toSite ? [
+      var msg = [
         'Switch the source of truth to This site?',
         '',
         'This is the spring cut-over, planned for Spring 2027. Do it once, at the start of a semester.',
@@ -256,23 +258,16 @@
         '- The officer pages unlock and become the record: roll call, excuse rulings, demerits, dues and payments, service approvals, Semester Setup and Chapter Settings.',
         '- Nothing is copied from the sheet any more. Anything typed into the sheet after the switch is not on the site.',
         '',
-        'Switching back later is possible, but the next refresh from the sheet would replace everything entered on the site.'
-      ] : [
-        'Switch the source of truth back to the Tracker sheet?',
-        '',
-        '- The officer pages go back to read-only for everyone, admins too.',
-        '- The next refresh from the sheet replaces everything entered on the site since the switch: roll call, excuse rulings, adjustments, payments and service approvals.',
-        '',
-        'Only do this if the switch to the site was a mistake.'
+        'This cannot be switched back from the site.'
       ];
       if (!confirm(msg.join('\n'))) return;
-      var word = toSite ? 'SITE' : 'SHEET';
-      var typed = prompt('Type ' + word + ' to ' + (toSite ? 'make This site the source of truth.' : 'make the Tracker sheet the source of truth again.'), '');
+      var word = 'SITE';
+      var typed = prompt('Type ' + word + ' to make This site the source of truth.', '');
       if (typed === null) return;
       if (String(typed).trim().toUpperCase() !== word) return setStatus('src-status', 'Not switched: that was not ' + word + '.', 'error');
       btn.disabled = true;
       setStatus('src-status', 'Switching…');
-      return PortalOps.db.ref('settings/mode/source').set(toSite ? 'site' : 'sheet').then(function () {
+      return PortalOps.db.ref('settings/mode/source').set('site').then(function () {
         setStatus('src-status', 'Switched. Reloading…', 'success');
         setTimeout(function () { location.reload(); }, 900);
       });

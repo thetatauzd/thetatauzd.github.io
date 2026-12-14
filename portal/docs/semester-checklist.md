@@ -48,8 +48,8 @@ are a read-only preview of a copy of the sheet. So this semester:
   stays on the Tracker sheet until the switch.
 
 ## Switching the record to the site (planned for Spring 2027)
-Do this once, between semesters, signed in as an admin. There is a way back (switch to the Tracker sheet again), but
-the next refresh then replaces whatever officers typed on the site.
+Do this once, between semesters, signed in as an admin. It is one-way: the site has no switch back to the Tracker
+sheet, because a refresh from the sheet would replace whatever officers typed on the site.
 1. Pick a date and tell every officer to stop editing the Tracker sheet from then on.
 2. **Refresh from sheet**: press **Check without saving**, then **Refresh from sheet**. Fix every unmatched name with
    the picker and refresh again until the totals match the sheet's dashboard (or every difference is explained).

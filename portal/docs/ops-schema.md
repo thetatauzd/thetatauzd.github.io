@@ -50,8 +50,9 @@ settings/mode   { source: 'sheet' | 'site',              -- missing or unreadabl
     for the sheet's term.
 - **Site mode** (after the switch): no banner, no refresh, the site's forms and officer pages work as written below.
   A switch made while a page is open shows "The source of truth just changed. Reload this page".
-- The switch: Chapter Settings → Source of truth → **Switch to This site…** (admin only, typed confirmation `SITE`;
-  back again with `SHEET`). It writes `settings/mode/source` and nothing else, and is refused while a refresh runs.
+- The switch: Chapter Settings → Source of truth → **Switch to This site…** (admin only, typed confirmation `SITE`).
+  It is one-way: once the site is the record the button is gone and the page never writes `'sheet'`. It writes
+  `settings/mode/source` and nothing else, and is refused while a refresh runs.
 - Page helpers in `js/ops-db.js`: `PortalOps.loadMode` (never fails; a failure means sheet mode), `isReadOnly(mode)`,
   `lockWrites(root)`, `preview({ profile, el, what, onRefresh })` (resolves `{ mode, readOnly }`, never rejects; it
   also watches `settings/mode` live and reloads the page's data after a new copy) and `termSettings(settings, term, opts)`.
