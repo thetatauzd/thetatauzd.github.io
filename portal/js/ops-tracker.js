@@ -251,7 +251,9 @@
   function setTile(id, text, cls) {
     var el = $(id);
     if (!el) return;
-    el.querySelector('.stat-value').textContent = text;
+    var value = el.querySelector('.stat-value');
+    value.textContent = text;
+    value.style.setProperty('--chars', String(text).length);   // the CSS shrinks a long value to fit the tile
     el.classList.remove('stat-owing', 'stat-clear', 'stat-warn');
     if (cls) el.classList.add(cls);
   }

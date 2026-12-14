@@ -296,6 +296,8 @@ body {
   border: 1px solid #eee;
   border-radius: 10px;
   background: #fafafa;
+  min-width: 0;
+  container-type: inline-size;   /* cqi below is 1% of the tile's own width */
 }
 
 .stat-tile .stat-label {
@@ -307,19 +309,20 @@ body {
 
 .stat-tile .stat-value {
   font-size: 1.6rem;
+  font-size: clamp(1rem, 20cqi, 1.6rem);   /* full size in a normal tile; a narrow tile (two on a phone) shrinks a little, so one word like "standing" or "$1,250.00" still fits */
   font-weight: 700;
   color: var(--color-maroon);
   line-height: 1.1;
-  overflow-wrap: break-word;   /* a long value wraps inside its tile; a word too long for the tile breaks instead of spilling */
+  overflow-wrap: break-word;   /* a long value wraps inside its tile; a word still too long breaks instead of spilling */
 }
 
 /* A small line under a tile's value (My Tracker: "+4 pending" under the approved hours). It may wrap. */
 .stat-tile .stat-hint { font-size: 0.78rem; color: #777; line-height: 1.3; }
 
-/* Home: each value stays on one line ("10 of 12", "Bad standing") and shrinks with its tile instead of spilling.
-   The vw size is for browsers without container units; cqi follows the tile's own width. */
-#stat-grid .stat-tile { min-width: 0; container-type: inline-size; }
-#stat-grid .stat-value { white-space: nowrap; font-size: clamp(0.95rem, 4.4vw, 1.6rem); font-size: clamp(0.95rem, 14cqi, 1.6rem); }
+/* Home: each value stays on one line ("10 of 12", "Bad standing"). A short value keeps the full size; a long one
+   shrinks to fit its tile instead of spilling. --chars is the value's length (set by ops-tracker.js setTile); a
+   character is at most about 0.6em wide, and cqi is 1% of the tile's own width. */
+#stat-grid .stat-value { white-space: nowrap; font-size: clamp(0.95rem, calc(100cqi / (var(--chars, 8) * 0.6)), 1.6rem); }
 
 .stat-tile.stat-owing .stat-value { color: #c62828; }
 .stat-tile.stat-clear .stat-value { color: #2e7d32; }
