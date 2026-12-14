@@ -432,8 +432,9 @@ Phases 1 to 4. Phases 5 to 7 (restyle, docs, rules publish, off-site steps) get 
 - [ ] **Step 2:** `startTerm` adds to its one multi-path update:
   `terms/{old}/policy = { eventTypes: TS.eventTypes, policy: TS.policy, savedAt: now }`,
   `terms/{old}/pnm = { <uid>: true }` for every brother whose status is `'pnm'` at the close (ruling after the Task 3
-  review: past views compute each brother with his status in that term, not his status today; an empty map is
-  written as `null`, so a term with no pledges stores nothing), and, when the new
+  review: past views compute each brother with his status in that term, not his status today), plus
+  `terms/{old}/pnmSaved = true` (Firebase drops an empty map, so the marker says "saved, and nobody missing from the
+  map was a pledge"), and, when the new
   checkbox `#nt-carry` (added after `#nt-dues`, ticked by default: "Carry unpaid balances into the new term") is ticked, for each brother with a balance:
   `ledger/{old}/{uid}/{carry_<chargeKey>}` entries and `ledger/{id}/{uid}/balance_{old}` from
   `C.carryEntries(all.ledger[uid], TS, { asOf: today, date: today, fromTerm: old, fromLabel, toTerm: id,
