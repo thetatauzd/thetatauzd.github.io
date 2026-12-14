@@ -355,7 +355,7 @@ In sheet mode every officer page below is a read-only preview of the copy (see "
 | standards-board | standards, settings | dashboard, excuse queue, adjustments, overrides, roll-over |
 | treasurer / service / marshal | finance / service, standards / pledges, standards | their domains |
 | member?uid= | any officer capability | one person's record, sections limited by rules |
-| semester | settings, attendance | new term, bulk event schedule, photo clean-up (closed in sheet mode) |
+| semester | settings, attendance | new term, bulk event schedule, photo clean-up |
 | settings | settings | every bylaw number, event types, positions, statuses, history, the Source of truth switch (admin) |
 | admin, portal-links, import, site-admin | admin | people, home page links, Refresh from sheet, public rush page settings |
 | family-tree | every approved member (standing and notes: officers; edit: `tree`, exec by default) | big/little lineage: search, families, person cards, PNG export, editor, restore from a backup file (admin, empty tree) |
@@ -387,7 +387,8 @@ is not carried) and writes ONE multi-path update:
      `terms/{old}/pnmSaved = true`;
    - when "Carry unpaid balances into the new term" is ticked, for each brother who owes on the close day (`today`,
      the local day): `ledger/{old}/{uid}/carry_{chargeKey}` `carried` entries (the fixed amount each charge owes that
-     day, late fee included; a key already in the ledger, a reversed carry, gets `_2`, `_3`) and one charge
+     day, late fee included; a key already in the ledger, a reversed carry, gets `_2`, `_3`, skipping any key the
+     brother's other carried entries use) and one charge
      `ledger/{next}/{uid}/balance_{old}` (`item` "{old label} balance", `dueDate` the Dues due date or null, `accruesLate:
      false`, `demeritsIfLate: 0`, `carriedFrom: old`). Every entry carries `createdBy`, `createdByName`,
      `createdAt`. The old term then owes 0, Collected does not change, and its payment demerits stay.

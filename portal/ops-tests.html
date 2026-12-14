@@ -411,6 +411,20 @@
     cwRev.r = { type: 'reversal', reverses: 'carry_c', date: '2026-12-02' };
     var cwRevW = cwUnder(C.closingWrites(cwInput({ ledger: { sam: cwRev } })), 'ledger/F26/sam/');
     eq('closingWrites: a reversed carry gets a fresh key (the ledger never overwrites)', Object.keys(cwRevW), ['carry_c_2']);
+    // The sheet copy keyed duplicate rows c, c_2, c_3: the fresh key for c must not take c_2's carry key.
+    var cwSib = carryFixture();
+    cwSib.c_2 = { type: 'charge', item: 'Late fee', amount: 15, date: '2026-09-01', accruesLate: false };
+    cwSib.carry_c = { type: 'carried', chargeId: 'c', amount: 165, date: '2026-12-01', carriedTo: 'S27' };
+    cwSib.r = { type: 'reversal', reverses: 'carry_c', date: '2026-12-02' };
+    var cwSibBefore = C.ledgerSummary(JSON.parse(JSON.stringify(cwSib)), cwS, { asOf: '2026-12-14' });
+    var cwSibAll = C.closingWrites(cwInput({ ledger: { sam: JSON.parse(JSON.stringify(cwSib)) } })), cwSibW = cwUnder(cwSibAll, 'ledger/F26/sam/');
+    var cwSibOld = JSON.parse(JSON.stringify(cwSib));
+    Object.keys(cwSibW).forEach(function (k) { cwSibOld[k] = cwSibW[k]; });
+    eq('closingWrites: a fresh carry key never takes the carry key of a sibling charge',
+      [Object.keys(cwSibW).sort(), Object.keys(cwSibW).sort().map(function (k) { return cwSibW[k].chargeId; }),
+       Object.keys(cwSibW).some(function (k) { return k in cwSib; }), cwSibAll['ledger/S27/sam/balance_F26'].amount === cwSibBefore.balance,
+       C.ledgerSummary(cwSibOld, cwS, { asOf: '2026-12-14' }).balance, C.ledgerSummary(cwSibOld, cwS, { asOf: '2027-03-01' }).balance],
+      [['carry_c_2', 'carry_c_3'], ['c_2', 'c'], false, true, 0, 0]);
     function cwThrows(over) { try { C.closingWrites(cwInput(over)); return false; } catch (e) { return true; } }
     eq('closingWrites: refuses a bad term code, a missing time, or a carry with no officer or day',
       [cwThrows({ old: 'F2.6' }), cwThrows({ id: 'F26' }), cwThrows({ now: '' }), cwThrows({ me: {} }), cwThrows({ today: '' }), cwThrows({ me: {}, carry: false }), cwThrows({})],

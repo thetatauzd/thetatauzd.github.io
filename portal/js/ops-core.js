@@ -787,9 +787,16 @@
       var K = carryEntries(mine, input.settings, { asOf: today, date: today, fromTerm: old, fromLabel: input.fromLabel || old, toTerm: id, dueDate: input.dueDate || null });
       if (!(K.amount > 0.005)) return;
       safe(uid);
-      Object.keys(K.carried).forEach(function (k) {
+      // A fresh key must miss the ledger AND every other carried key of this brother: charges c and c_2 with a
+      // reversed carry_c would otherwise both write carry_c_2, and one carried entry would be lost.
+      var carriedKeys = Object.keys(K.carried), taken = {};
+      Object.keys(mine).concat(carriedKeys).forEach(function (k) { taken[k] = true; });
+      carriedKeys.forEach(function (k) {
         var key = k, n = 2;
-        while (Object.prototype.hasOwnProperty.call(mine, key)) key = k + '_' + (n++);
+        if (Object.prototype.hasOwnProperty.call(mine, k)) {
+          while (Object.prototype.hasOwnProperty.call(taken, key)) key = k + '_' + (n++);
+          taken[key] = true;
+        }
         out['ledger/' + old + '/' + uid + '/' + safe(key)] = stamped(K.carried[k]);
       });
       out['ledger/' + id + '/' + uid + '/balance_' + old] = stamped(K.charge);
