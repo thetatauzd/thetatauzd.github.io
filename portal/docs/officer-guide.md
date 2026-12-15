@@ -33,7 +33,8 @@ This guide is public on GitHub. Never write a brother's name next to demerits, s
 **Lock In**: create the event with the **Lock In** type and take roll like any other. Everyone marked present gets 2
 demerits taken off, and missing it costs nothing. Brothers marked late or leaving early count as present. Never also
 enter an adjustment for it: that would credit it twice. A lock-in held before the new term is started counts in the
-old term.
+old term. The September 2026 lock-in was credited by hand from the old sheet; leave its event type as Other (changing
+it to Lock In would credit it twice).
 
 **If something goes wrong**
 - Your phone reloaded or locked: open the event again and say **OK** to "Restore it?". Your taps are kept on the phone

@@ -17,8 +17,9 @@ no page to settle it.
 ## Start of semester (Technology Chair + Standards Chair, the week before the first chapter)
 1. **User Management**: approve pending sign-ups. Set every returning member's status (Active / Co-op / Abroad /
    Alumni). Graduated last term → Alumni. Co-op or abroad and back → Active. Brothers initiated in the closing term
-   show **Pledged in** = that term (set when a pledge is made Active). Check it before Start in step 3: once the term
-   is closed it cannot be set for it.
+   show **Pledged in** = that term (set when a pledge is made Active). Check it before Start in step 3, including for
+   anyone initiated this term who signed up and was approved after initiation (approving does not set it): once the
+   term is closed it cannot be set for it.
 2. **User Management**: positions for the new exec board and chairs. Remove positions from people who left them.
 3. **Semester Setup → 1** (signed in as an admin: Regent, Vice-Regent, Standards Chair or Technology Chair; or the
    Treasurer). Start needs the settings capability; carrying balances and charging dues need finance, which every
@@ -49,7 +50,8 @@ no page to settle it.
 - When the Standards Chair changes, swap the admin role and the Firebase Owner seat the same week.
 
 ## Before Spring 2027 (steps for the owner)
-- Set **Pledged in** to F26 on User Management for the brothers initiated this fall, BEFORE pressing Start for S27.
+- Set **Pledged in** to F26 on User Management for the brothers initiated this fall, including any approved after
+  initiation, BEFORE pressing Start for S27.
 - Check every brother's status (graduates to Alumni) before Start.
 - Do not record a Lock In event until the redesign is live.
 

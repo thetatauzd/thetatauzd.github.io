@@ -90,6 +90,8 @@ Active, can only be the current term, and must be set BEFORE Semester Setup star
 **Lock In**: officers create the event with the **Lock In** type and take roll. Everyone marked present gets 2 demerits
 taken off in that event's term; missing it costs nothing. Late and leaving-early count as present. Never enter a hand
 adjustment for it (that would credit it twice). A lock-in held before the new term is started counts in the old term.
+The September 2026 lock-in was credited by hand from the old sheet; leave its event type as Other (changing it to Lock
+In would credit it twice).
 
 **Money** shows with thousands separators and no cents for whole dollars ($23,095).
 
