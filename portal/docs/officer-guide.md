@@ -119,7 +119,8 @@ does not carry into the next term.
 the demerits. To undo one, three steps: (1) reverse the buy-out payment; (2) **Waive** the buy-out charge (it cannot
 be reversed, so it would stay owed); (3) ask Standards to add the counter-adjustment.
 
-**Balances**: filter by owing, late, plan or clear. The tiles show Collected, Outstanding, Paid dues and Late.
+**Balances**: show everyone charged, owing, late, on a plan or paid up. The tiles show Collected, Outstanding, Dues paid
+and Late.
 **Export to Excel** gives you every balance. Keep the file in the exec-only Drive folder (it holds every excuse reason and
 photo, and every brother's demerits and balances), never a folder brothers can open.
 

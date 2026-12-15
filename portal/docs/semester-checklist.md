@@ -67,8 +67,9 @@ no page to settle it.
    two-person limit applies. When the Standards Chair changes, swap the admin role and the Owner seat the same week.
 4. GitHub → thetatauzd organisation → People: make them Owners. Domain registrar for thetatauzd.org: add them and
    check the renewal date.
-5. Google Drive: transfer ownership of the old Tracker archive, the Budget sheet, the Forms and the Apps Script
-   projects (RosterGateway; NewsletterGateway already belongs to the chapter Gmail account) to a chapter-owned account.
+5. Google Drive: transfer ownership of the old Tracker archive, the Budget sheet and the Forms to a chapter-owned
+   account. The Apps Script projects (RosterGateway and NewsletterGateway) already belong to the chapter Gmail account;
+   check it, nothing to move.
    The old Gateway web app is archived in Phase 7. Apps Script web apps run as their owner and stop if
    that account is deleted.
 6. The NEW admin (not the outgoing one) sets the outgoing admin's status to Alumni, removes the Technology Chair
