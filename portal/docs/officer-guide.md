@@ -236,7 +236,7 @@ and the sections follow what your capability may read.
   roll number. **Pledged in** holds a new initiate's pledge rules: it is set automatically when a pledge is made
   Active, can only be the current term, and must be set BEFORE Semester Setup starts the next term.
 - **Portal Links**: change the home-page links (the Suggestion Box and Standards forms, etc.). The excuse and service
-  tiles open the site's own forms; paste new Google Form links only for the Suggestion Box and the Standards forms.
+  links open the site's own forms; the home page draws no icons, so there is nothing to pick; paste new Google Form links only for the Suggestion Box and the Standards forms.
 - After changing what a position can do on Chapter Settings, press **Recompute permissions from positions** on User
   Management (or re-save each holder). Until then they keep their old permissions.
 - **Newsletters**: publish an issue (Drive link), **Send me a test**, then **Email subscribers** (about 100 emails a

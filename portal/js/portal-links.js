@@ -30,21 +30,20 @@
 
   function move(arr, i, d) { var j = i + d; if (j < 0 || j >= arr.length) return; var t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
 
+  // Home no longer draws icons, so there is no Icon column; a link keeps whatever icon it already has (toSections).
   function render() {
-    var iconOpts = Object.keys(L.ICONS).sort();
     $('pl-sections').innerHTML = model.map(function (sec, si) {
       return '<div class="req-card" data-si="' + si + '"><div class="req-actions" style="margin:0 0 0.5rem;">' +
         '<input class="field s-title" value="' + esc(sec.title) + '" placeholder="Section title" style="font-weight:600; max-width:280px;">' +
         '<button type="button" class="btn-text s-up" title="Move section up">↑</button><button type="button" class="btn-text s-down" title="Move section down">↓</button>' +
         '<button type="button" class="btn-text s-del" style="color:var(--bad);">remove section</button></div>' +
-        '<div class="table-scroll"><table class="admin-table"><thead><tr><th></th><th>Label</th><th>Link</th><th>Icon</th><th>Who sees it</th><th>Hide</th><th></th></tr></thead><tbody>' +
+        '<div class="table-scroll"><table class="admin-table"><thead><tr><th></th><th>Label</th><th>Link</th><th>Who sees it</th><th>Hide</th><th></th></tr></thead><tbody>' +
         sec.links.map(function (l, li) {
           var bad = l.url && !L.safeUrl(l.url);
           return '<tr data-li="' + li + '"><td style="white-space:nowrap;"><button type="button" class="btn-text l-up">↑</button><button type="button" class="btn-text l-down">↓</button></td>' +
             '<td><input class="field l-label" value="' + esc(l.label) + '" style="margin:0; min-width:150px;"></td>' +
             '<td><input class="field l-url" value="' + esc(l.url) + '" placeholder="https://… or a portal page like tracker" style="margin:0; min-width:220px;' + (bad ? ' border-color:var(--bad);' : '') + '"></td>' +
-            '<td style="white-space:nowrap;"><span class="l-icon-preview" style="display:inline-block; width:22px; height:22px; vertical-align:middle; color:var(--maroon);">' + L.iconSvg(l.icon) + '</span> <select class="field l-icon" style="margin:0; max-width:120px;">' + iconOpts.map(function (k) { return '<option' + (k === l.icon ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('') + '</select></td>' +
-            '<td><select class="field l-aud" style="margin:0;">' + Object.keys(L.AUDIENCES).map(function (k) { return '<option value="' + k + '"' + (k === l.audience ? ' selected' : '') + '>' + esc(L.AUDIENCES[k]) + '</option>'; }).join('') + '</select></td>' +
+            '<td><select class="field l-aud" style="margin:0; min-width:11rem;">' + Object.keys(L.AUDIENCES).map(function (k) { return '<option value="' + k + '"' + (k === l.audience ? ' selected' : '') + '>' + esc(L.AUDIENCES[k]) + '</option>'; }).join('') + '</select></td>' +
             '<td><input type="checkbox" class="l-hidden"' + (l.hidden ? ' checked' : '') + '></td>' +
             '<td><button type="button" class="btn-text l-del" style="color:var(--bad);">remove</button></td></tr>';
         }).join('') + '</tbody></table></div>' +
@@ -62,7 +61,6 @@
         var li = +tr.getAttribute('data-li'), l = sec.links[li];
         tr.querySelector('.l-label').addEventListener('input', function () { l.label = this.value; preview(); });
         tr.querySelector('.l-url').addEventListener('input', function () { l.url = this.value; this.style.borderColor = l.url && !L.safeUrl(l.url) ? 'var(--bad)' : ''; preview(); });
-        tr.querySelector('.l-icon').addEventListener('change', function () { l.icon = this.value; tr.querySelector('.l-icon-preview').innerHTML = L.iconSvg(l.icon); preview(); });
         tr.querySelector('.l-aud').addEventListener('change', function () { l.audience = this.value; preview(); });
         tr.querySelector('.l-hidden').addEventListener('change', function () { l.hidden = this.checked; preview(); });
         tr.querySelector('.l-up').addEventListener('click', function () { move(sec.links, li, -1); render(); });

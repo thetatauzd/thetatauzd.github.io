@@ -55,7 +55,7 @@ Active, can only be the current term, and must be set BEFORE Semester Setup star
 
 | Page | What it does |
 |---|---|
-| Portal home | One "Your standing" card with four rows (Demerits, Standing, Balance due, Service hours); link tiles (Portal Links); chapter calendar; officers also see Officer tools |
+| Portal home | One "Your standing" card with four rows (Demerits, Standing, Balance due, Service hours); three quick actions (Request an excuse, Log service hours, Voting); links (Portal Links); chapter calendar; officers also see Officer tools |
 | My Tracker | Standing, demerit history, attendance, dues and fees, service hours, pledge progress, **Past terms** (read-only, opens as `tracker?term=F26`; appears once a term has closed) |
 | Request an excuse | Absent, arriving late or leaving early; send 24 hours before; sickness: the bylaws ask for a doctor's note, a photo of it is optional; take it back while pending. Active and Pledge only |
 | Log service hours | Event name typed, up to 24 hours, not a future date, not before the term started, a photo or who vouches. Active and Pledge only |
@@ -82,7 +82,7 @@ Active, can only be the current term, and must be set BEFORE Semester Setup star
 | Page | What it does |
 |---|---|
 | User Management | Approve sign-ups; status, positions, rename, roll number, **Pledged in**; Make or Remove admin; Recompute permissions from positions. Members are listed in sections by roll number |
-| Portal Links | Home tiles, who sees them, the chapter calendar link |
+| Portal Links | Home links (label, address, who sees them, hide), the chapter calendar link |
 | Newsletters | Publish an issue (Drive link), **Send me a test**, **Email subscribers** (about 100 emails a day) |
 | Website | The public rush page: open or close, titles, GroupMe and interest form, poster and event cards |
 | Standards, Regent View, Session History | Secret-ballot voting sessions, the projector board, past results and Excel export |
