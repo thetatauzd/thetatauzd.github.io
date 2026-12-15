@@ -277,6 +277,10 @@
     var liTlFacts = liFacts({ li1: { u: { present: true } }, li2: { u: { present: true } } }, { adjustments: { a: { points: 3, reason: 'Late' } } });
     var liTl = C.demeritTimeline('u', liTlFacts, {}), liDem = C.computeDemerits('u', liTlFacts, {});
     eq('lock in: the timeline sums to the total', [liTl.total, liDem.total, liTl.lines.filter(function (l) { return l.label === 'Attended: Lock In Dec'; })[0].points, liTl.lines.filter(function (l) { return l.kind === 'credit'; }).length], [-1, -1, -2, 2]);
+    // Review fixes: a missed credit-only event is not called unexcused; a hand credit warning lives in the page text
+    var liMiss = C.computeDemerits('u', liFacts({ li1: { u: { present: false } } }), {}), liMissTl = C.demeritTimeline('u', liFacts({ li1: { u: { present: false } } }), {});
+    eq('lock in: a missed lock-in is flagged noPenalty and not worded unexcused', [liMiss.total, liMiss.perType.lockin.noPenalty, liMissTl.lines[0].label, liMissTl.lines[0].detail, liMissTl.lines[0].points], [0, true, 'Missed: Lock In Dec', 'No penalty for missing a lock in', 0]);
+    eq('lock in: noPenalty is false for a type that charges', [C.computeDemerits('u', { events: { c1: { title: 'Chapter', type: 'chapter', recorded: true } }, attendance: { c1: { u: { present: false } } } }, {}).perType.chapter.noPenalty], [false]);
     var liSheet = C.termSettings(C.withDefaults({ sheetPolicy: { term: 'F26', eventTypes: { chapter: { unexcused: 2 } } } }), 'F26', null);
     eq('lock in: F26 settings with the sheet event types still include lockin', [liSheet.eventTypes.lockin.attended, liSheet.eventTypes.lockin.label], [-2, 'Lock In']);
 

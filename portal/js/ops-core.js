@@ -320,7 +320,7 @@
       var type = s.eventTypes[ev.type] ? ev.type : 'other';
       var mark = markFor(facts.attendance, eid, uid);
       if (!mark) return;
-      if (mark.present && !Number(s.eventTypes[type].attended)) return;
+      if (mark.present && !Number(s.eventTypes[type].attended)) return;   // present marks are only counted (perType.attended) for types that carry `attended`
       var t = byType[type] || (byType[type] = { unexcused: 0, excused: 0, attended: 0, unexcusedEvents: [], excusedEvents: [] });
       if (mark.present) { t.attended++; return; }
       if (excused[eid]) { t.excused++; t.excusedEvents.push(eid); }
@@ -336,7 +336,7 @@
       var d = chargeable * (def.unexcused || 0) + t.excused * (def.excused || 0);
       var credit = t.attended * (Number(def.attended) || 0);
       attendanceCredit += credit;
-      perType[type] = { label: def.label, unexcused: t.unexcused, excused: t.excused, attended: t.attended, credit: credit, free: def.freePerTerm || 0, demerits: d,
+      perType[type] = { label: def.label, unexcused: t.unexcused, excused: t.excused, attended: t.attended, credit: credit, noPenalty: !def.unexcused && !def.excused && !!Number(def.attended), free: def.freePerTerm || 0, demerits: d,
         unexcusedEvents: t.unexcusedEvents, excusedEvents: t.excusedEvents };
       attendanceDemerits += d;
       if (type === 'chapter') { chapterDemerits += d; chapterAbsences = t.unexcused; }
@@ -417,6 +417,10 @@
       }
       if (excused[eid]) {
         lines.push({ date: ev.date || null, order: 1, kind: 'excused', eventId: eid, label: 'Excused absence: ' + ev.title, detail: def.excused ? 'An excused ' + def.label.toLowerCase() + ' still costs ' + def.excused : def.label, points: def.excused || 0 });
+        return;
+      }
+      if (!def.unexcused && !def.excused && Number(def.attended)) {   // credit-only type (Lock In): missing it is not a penalty
+        lines.push({ date: ev.date || null, order: 1, kind: 'free', eventId: eid, label: 'Missed: ' + ev.title, detail: 'No penalty for missing a ' + def.label.toLowerCase(), points: 0 });
         return;
       }
       var free = def.freePerTerm || 0;

@@ -89,7 +89,7 @@ reasons for you and admins only.
 4. Sickness: the "no doctor's note" pill means the bylaws want a note.
 5. "Unlisted event": pick the real event in **Link to an event…** before approving, or the approval can't count.
 
-**Adjustments**: always give a reason. Credits are negative (Lock In −2), hearing demerits positive.
+**Adjustments**: always give a reason. Credits are negative (sober monitoring), hearing demerits positive. Do not enter Lock In attendance: it is credited automatically from the roll call.
 
 **Undo**
 - A ruling: *Decided* tab → **Change to approved/denied**.

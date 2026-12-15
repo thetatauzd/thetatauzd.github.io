@@ -67,7 +67,7 @@
       var evs = C.values(facts.events).filter(function (e) { return e.recorded; }).sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
       $('m-att').innerHTML = evs.length ? evs.map(function (ev) {
         var m = attendance[ev.key] && attendance[ev.key][uid];
-        var cell = !m ? '<span style="color:#999;">not on roll call</span>' : (m.present ? pill('Present', 'good') + ((S.eventTypes[ev.type] || {}).attended ? ' <span style="color:#999;">' + S.eventTypes[ev.type].attended + '</span>' : '') : (excMap[ev.key] ? pill('Excused', 'good') : pill('Absent', 'bad')));
+        var cell = !m ? '<span style="color:#999;">not on roll call</span>' : (m.present ? pill('Present', 'good') + ((S.eventTypes[ev.type] || {}).attended ? ' <span style="color:#999;">' + S.eventTypes[ev.type].attended + '</span>' : '') : (excMap[ev.key] ? pill('Excused', 'good') : pill('Absent', (S.eventTypes[ev.type] || {}).attended && !(S.eventTypes[ev.type].unexcused || S.eventTypes[ev.type].excused) ? '' : 'bad')));
         return '<tr><td>' + esc(ev.title) + '</td><td>' + esc(fmtDate(ev.date)) + '</td><td>' + esc((S.eventTypes[ev.type] || S.eventTypes.other).label) + '</td><td>' + cell + '</td></tr>';
       }).join('') : '<tr><td colspan="4" class="section-empty">No attendance taken yet.</td></tr>';
     }
