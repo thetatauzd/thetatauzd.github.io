@@ -141,13 +141,14 @@ Promise.resolve()
     eq('blank: a blank minor that is not stored is left out (no null leaf)', 'memberProfiles/BR1/minor' in u, false);
   })
   // ── 5. Resume bank ──
-  .then(function () { return send('BR1', { profile: { resumeBankOk: false } }, BR); })
-  .then(function () {
+  .then(function () { return send('BR1', { profile: { resumeBankOk: false, resumeUrl: read('memberProfiles/BR1/resumeUrl') } }, BR); })
+  .then(function (r) {
+    eq('resume: unticking while sending the stored link back is accepted', r.error, undefined);
     var u = lastUpdate();
     eq('resume: unticking the bank writes resumeUrl null in the same update', [u['memberProfiles/BR1/resumeBankOk'], u['memberProfiles/BR1/resumeUrl'], 'memberProfiles/BR1/resumeUrl' in u], [false, null, true]);
     eq('resume: nothing of the link is stored after', [read('memberProfiles/BR1/resumeUrl'), read('memberProfiles/BR1/resumeBankOk')], [null, false]);
     return send('BR1', { profile: { resumeBankOk: false, resumeUrl: 'https://drive.example.com/r9' } }, BR);
-  }).then(function (r) { eq('resume: a link typed with the bank unticked is dropped, nothing to write', [r.error, updates.length], [undefined, 6]); return send('BR1', { profile: { resumeBankOk: true, resumeUrl: 'http://drive.example.com/r9' } }, BR); })
+  }).then(function (r) { eq('resume: a new link typed with the bank unticked is refused, not dropped', [/Tick OK for the resume bank/.test(r.error || ''), updates.length], [true, 6]); return send('BR1', { profile: { resumeBankOk: true, resumeUrl: 'http://drive.example.com/r9' } }, BR); })
   .then(function () { eq('resume: ticking with a link stores https', [read('memberProfiles/BR1/resumeUrl'), read('memberProfiles/BR1/resumeBankOk')], ['https://drive.example.com/r9', true]); return send('BR1', { profile: { resumeBankOk: true, resumeUrl: '' } }, BR); })
   .then(function () { eq('resume: ticked with the link cleared removes the link', [read('memberProfiles/BR1/resumeUrl'), read('memberProfiles/BR1/resumeBankOk')], [null, true]); })
   // ── 6. An officer enters it for the brother ──
@@ -186,7 +187,8 @@ Promise.resolve()
     }, Promise.resolve());
   })
   .then(function () { reset(); return send('BR1', { update: {} }, BR); })
-  .then(function (r) { eq('an update without a status is refused', /status/.test(r.error || ''), true); return send('../x', { record: {} }, BR); })
+  .then(function (r) { eq('an update without a status is accepted (pledges), writes submittedAt only', [r.error, Object.keys(read('updates/F26/BR1') || {})], [undefined, ['submittedAt']]); return send('BR1', { update: { status: 'pnm' } }, BR); })
+  .then(function (r) { eq('a pnm status is still refused', /status/.test(r.error || ''), true); return send('../x', { record: {} }, BR); })
   .then(function (r) { eq('a brother key with a slash is refused', !!r.error, true); return M.send('BR1', 'fall', {}, BR).then(null, function (e) { return { error: e.message }; }); })
   .then(function (r) { eq('a term that is not a code is refused', /Term/.test(r.error || ''), true); })
   // ── 8. Normalising ──

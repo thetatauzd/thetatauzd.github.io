@@ -134,12 +134,15 @@
   }
 
   /** The profile's resume pair: the link only lives while the bank OK is ticked, and goes in the same update. */
-  function resumeLeaves(out, base, input, stored) {
+  function resumeLeaves(out, base, input, stored, checkOnly) {
     var touched = (own(input, 'resumeBankOk') && input.resumeBankOk !== undefined) || (own(input, 'resumeUrl') && input.resumeUrl !== undefined);
     if (!touched) return 0;
     var bank = own(input, 'resumeBankOk') && input.resumeBankOk !== undefined ? input.resumeBankOk === true : stored.resumeBankOk === true;
     var url = own(input, 'resumeUrl') && input.resumeUrl !== undefined ? input.resumeUrl : stored.resumeUrl;
     var cleanUrl = bank ? resumeUrl(url) : null;
+    if (!bank && !isBlank(url) && !checkOnly && resumeUrl(url) !== (isBlank(stored.resumeUrl) ? null : resumeUrl(stored.resumeUrl))) {
+      fail('Tick OK for the resume bank to save your resume link, or clear the link.');
+    }
     var oldUrl = isBlank(stored.resumeUrl) ? null : stored.resumeUrl, n = 0;
     if (cleanUrl !== oldUrl) { out[base + '/resumeUrl'] = cleanUrl; n++; }
     var oldBank = stored.resumeBankOk === undefined ? null : stored.resumeBankOk;
@@ -150,8 +153,12 @@
 
   function cleanUpdate(u) {
     u = obj(u);
-    if (!own(STATUSES, u.status)) fail('Choose your status for the semester.');
-    var out = { status: u.status };
+    var out = {};
+    // Pledges are asked for an update but see no status section, so a missing status is fine; a wrong one is not.
+    if (u.status !== undefined && u.status !== null && u.status !== '') {
+      if (!own(STATUSES, u.status)) fail('Choose your status for the semester.');
+      out.status = u.status;
+    }
     var a = obj(u.away), away = {};
     var w = text('Where you will be', a.where, 200), o = text('Company or school', a.org, 200),
       ld = date('Leave date', a.leaveDate), rd = date('Return date', a.returnDate), dist = text('Distance from Columbia', a.distance, 200);
@@ -191,7 +198,7 @@
       if (clean.record) RECORD_FIELDS.forEach(function (f) { if (own(clean.record, f[0]) && clean.record[f[0]] !== undefined) f[1](clean.record[f[0]]); });
       if (clean.profile) {
         PROFILE_FIELDS.forEach(function (f) { if (own(clean.profile, f[0]) && clean.profile[f[0]] !== undefined) f[1](clean.profile[f[0]]); });
-        resumeLeaves({}, profBase, clean.profile, {});
+        resumeLeaves({}, profBase, clean.profile, {}, true);
       }
       return Promise.all([
         clean.record ? read(recBase) : null,
