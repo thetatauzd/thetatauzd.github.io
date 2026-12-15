@@ -424,9 +424,14 @@
     return cur.pledgedIn && TERM_RE.test(String(cur.pledgedIn)) ? cur.pledgedIn : null;
   }
 
-  /** Upgrade a legacy users/{uid} record (role only) to status + positions + perms. */
+  /**
+   * Upgrade a legacy users/{uid} record (role only) to status + positions + perms. A stored setAdmin is dropped:
+   * it is only ever an instruction in an admin's save (saveUser), and the database rules refuse it in any write,
+   * admins included, so writing it back would fail the whole Upgrade records update.
+   */
   function upgradeUser(user, settings) {
     var u = clone(user || {});
+    delete u.setAdmin;
     var role = u.role || 'pending';
     if (!u.status) u.status = role === 'pending' ? 'pending' : 'active';
     if (!u.positions) {

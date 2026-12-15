@@ -306,6 +306,9 @@
     eq('perms: a stored false beats a default true', C.permsFor({ treasurer: true }, { positions: { treasurer: { perms: { finance: true, settings: false } } } }), { finance: true, tree: true });
     var up = C.upgradeUser({ role: 'regent', name: 'X' }, S);
     eq('upgradeUser: regent → active + regent position + settings perm', [up.status, up.positions.regent, up.perms.settings, up.role], ['active', true, true, 'regent']);
+    // The rules refuse a stored setAdmin, admins included, so Upgrade records must never write one back.
+    var upPend = C.upgradeUser({ role: 'pending', name: 'Rowan Vale', setAdmin: true }, S), upMem = C.upgradeUser({ role: 'brother', name: 'Milo Brandt', setAdmin: false }, S);
+    eq('upgradeUser: a stored setAdmin is dropped (pending sign-up and member)', ['setAdmin' in upPend, upPend.status, upPend.role, 'setAdmin' in upMem, upMem.role], [false, 'pending', 'pending', false, 'brother']);
     eq('isActiveStatus: coop is not active', C.isActiveStatus('coop', S), false);
     // Task 7d: a new brother keeps pledge rules (pledge hours, no brother dues, no roll-over) for the term he pledged.
     eq('pledgeRules: a pledge has them in any term',

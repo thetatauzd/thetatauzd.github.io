@@ -32,7 +32,7 @@ function has(str, part) { return typeof str === 'string' && str.indexOf(part) !=
 
 var R = JSON.parse(fs.readFileSync(path.join(repo, FILE), 'utf8')).rules;
 
-// ── main's rules file, the one that is live (deploy 2) ──
+// ── main's rules file (the base this branch is compared with; once a branch is published, main is the live one) ──
 function mainRules() {
   var refs = ['main', 'origin/main'];
   for (var i = 0; i < refs.length; i++) {
@@ -181,16 +181,20 @@ LOCKED.forEach(function (p) {
   var rule = at(POS, ['$pos', 'perms', p, '.validate']);
   ok('settings/positions/$pos/perms/' + p + ': only an admin may change it', has(rule, "child('role').val() === 'admin'") && has(rule, 'newData.val() === data.val()'));
 });
-var guard = at(POS, ['$pos', 'perms', 'settings', '.validate']);
-function permOk(who, before, after) { return evalRule(guard, { uid: who, root: ROOT, data: before, newData: after, vars: { $pos: 'treasurer' } }); }
-ok('Guard: a non-admin saving an unchanged true passes', permOk('TR1', true, true));
-ok('Guard: a non-admin saving an unchanged false passes', permOk('TR1', false, false));
-ok('Guard: a non-admin granting (false to true) is refused', !permOk('TR1', false, true));
-ok('Guard: a non-admin taking away (true to false) is refused', !permOk('TR1', true, false));
-ok('Guard: a non-admin writing false on a new position (nothing stored) passes', permOk('TR1', undefined, false));
-ok('Guard: a non-admin writing true on a new position is refused', !permOk('TR1', undefined, true));
-ok('Guard: a non-admin writing a string is refused', !permOk('TR1', true, 'true'));
-ok('Guard: an admin may grant and take away', permOk('AD1', false, true) && permOk('AD1', true, false) && permOk('AD1', undefined, true));
+// Each of the four leaf rules is evaluated (a typo in one of them must fail here, not only in the first).
+LOCKED.forEach(function (p) {
+  var guard = at(POS, ['$pos', 'perms', p, '.validate']);
+  function permOk(who, before, after) { return evalRule(guard, { uid: who, root: ROOT, data: before, newData: after, vars: { $pos: 'treasurer' } }); }
+  var g = 'Guard (' + p + '): ';
+  ok(g + 'a non-admin saving an unchanged true passes', permOk('TR1', true, true));
+  ok(g + 'a non-admin saving an unchanged false passes', permOk('TR1', false, false));
+  ok(g + 'a non-admin granting (false to true) is refused', !permOk('TR1', false, true));
+  ok(g + 'a non-admin taking away (true to false) is refused', !permOk('TR1', true, false));
+  ok(g + 'a non-admin writing false on a new position (nothing stored) passes', permOk('TR1', undefined, false));
+  ok(g + 'a non-admin writing true on a new position is refused', !permOk('TR1', undefined, true));
+  ok(g + 'a non-admin writing a string is refused', !permOk('TR1', true, 'true'));
+  ok(g + 'an admin may grant and take away', permOk('AD1', false, true) && permOk('AD1', true, false) && permOk('AD1', undefined, true));
+});
 ok('Other position fields stay with settings holders (no guard on label, group, order)', !at(POS, ['$pos', 'label']) && !at(POS, ['$pos', 'group']) && !at(POS, ['$pos', 'order']));
 
 // ── 5. Locked nodes ──
@@ -250,6 +254,199 @@ ok('Photo: 400000 characters pass, one more is refused', (function () {
   return photoOk(head + new Array(400001 - head.length).join('A')) && !photoOk(head + new Array(400002 - head.length).join('A'));
 })());
 ok('Photo: deleting passes (the brother takes his photo back)', evalRule(photoRule, { uid: 'BR1', root: ROOT, newData: undefined }));
+
+// ── 9. Whole writes, judged the way Firebase does: a .write on the path from the root must grant (the first one
+// that does), and every .validate on that path and in the new data below it must pass, with newData the merged
+// result of the whole multi-path update. .validate never runs where the new value is empty (a delete). Used for
+// what a single rule cannot show: taking a capability away by deleting it, a term's saved policy, the shape of an
+// adjustment. The real OpsCore builds the Semester Start and Save positions payloads. ──
+var OpsCore = (function () {
+  var box = { console: console, Date: Date, JSON: JSON, Math: Math, Object: Object, Array: Array, String: String, Number: Number, RegExp: RegExp,
+    isFinite: isFinite, isNaN: isNaN, parseFloat: parseFloat, parseInt: parseInt };
+  box.window = box;
+  vm.runInNewContext(fs.readFileSync(path.join(repo, 'portal', 'js', 'ops-core.js'), 'utf8'), box, { filename: 'ops-core.js' });
+  return box.OpsCore;
+})();
+function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
+function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+function segs(p) { return String(p).split('/').filter(Boolean); }
+function getAt(tree, ps) {
+  var cur = tree;
+  for (var i = 0; i < ps.length; i++) { if (!isObj(cur)) return undefined; cur = cur[ps[i]]; }
+  return cur === null ? undefined : cur;
+}
+function prune(v) {   // the database keeps no null and no empty object
+  if (v === null || v === undefined) return undefined;
+  if (!isObj(v)) return v;
+  var out = {}, any = false;
+  Object.keys(v).forEach(function (k) { var c = prune(v[k]); if (c !== undefined) { out[k] = c; any = true; } });
+  return any ? out : undefined;
+}
+function setAt(tree, ps, value) {
+  var top = clone(tree) || {}, cur = top;
+  for (var i = 0; i < ps.length - 1; i++) { if (!isObj(cur[ps[i]])) cur[ps[i]] = {}; cur = cur[ps[i]]; }
+  cur[ps[ps.length - 1]] = clone(value);
+  return prune(top) || {};
+}
+/** A snapshot of `tree` at path ps that also has parent(). */
+function tsnap(tree, ps) {
+  var v = getAt(tree, ps), present = v !== undefined;
+  var s = {
+    val: function () { return present ? clone(v) : null; },
+    exists: function () { return present; },
+    child: function (p) { return tsnap(tree, ps.concat(segs(p))); },
+    parent: function () { return tsnap(tree, ps.slice(0, -1)); },
+    hasChild: function (p) { return s.child(p).exists(); },
+    hasChildren: function (ks) {
+      if (!isObj(v)) return false;
+      for (var i = 0; ks && i < ks.length; i++) if (!s.child(ks[i]).exists()) return false;
+      return true;
+    },
+    isString: function () { return typeof v === 'string'; },
+    isNumber: function () { return typeof v === 'number'; },
+    isBoolean: function () { return typeof v === 'boolean'; }
+  };
+  return s;
+}
+function evalAt(rule, auth, oldRoot, newRoot, ps, vars) {
+  if (typeof rule === 'boolean') return rule;
+  var box = { auth: auth, root: tsnap(oldRoot, []), data: tsnap(oldRoot, ps), newData: tsnap(newRoot, ps) };
+  Object.keys(vars).forEach(function (k) { box[k] = vars[k]; });
+  try { return vm.runInNewContext(PRELUDE + '\n(' + rule + ')', box) === true; } catch (e) { return false; }   // an error refuses
+}
+function ruleChild(node, key) {   // a named key wins over a $wildcard sibling
+  if (!isObj(node)) return null;
+  if (key.charAt(0) !== '$' && Object.prototype.hasOwnProperty.call(node, key)) return { node: node[key], bind: null };
+  var w = Object.keys(node).filter(function (k) { return k.charAt(0) === '$'; })[0];
+  return w ? { node: node[w], bind: w } : null;
+}
+/** Would the database take this update? writes: { path: value } at the root; who: a uid of db.users or null.
+ * Returns { ok, why: the rules that refused it }. */
+function judge(db, who, writes) {
+  var auth = who ? { uid: who, token: { email: who.toLowerCase() + '@example.com' } } : null;
+  var newRoot = db, why = [];
+  Object.keys(writes).forEach(function (p) { newRoot = setAt(newRoot, segs(p), writes[p]); });
+  function refuse(r) { if (why.indexOf(r) === -1) why.push(r); }
+  function below(node, vars, ps) {
+    var v = getAt(newRoot, ps);
+    if (!isObj(v)) return;
+    Object.keys(v).forEach(function (k) {
+      var m = ruleChild(node, k); if (!m || !isObj(m.node)) return;
+      var cv = vars, cps = ps.concat([k]);
+      if (m.bind) { cv = clone(vars); cv[m.bind] = k; }
+      if (m.node['.validate'] !== undefined && !evalAt(m.node['.validate'], auth, db, newRoot, cps, cv)) refuse('/' + cps.join('/') + ' .validate');
+      below(m.node, cv, cps);
+    });
+  }
+  Object.keys(writes).forEach(function (p) {
+    var ps = segs(p), node = R, vars = {}, granted = false;
+    for (var i = 0; i <= ps.length && isObj(node); i++) {
+      var here = ps.slice(0, i);
+      if (!granted && node['.write'] !== undefined && evalAt(node['.write'], auth, db, newRoot, here, vars)) granted = true;
+      if (node['.validate'] !== undefined && getAt(newRoot, here) !== undefined && !evalAt(node['.validate'], auth, db, newRoot, here, vars)) refuse('/' + here.join('/') + ' .validate');
+      if (i === ps.length) { below(node, vars, here); break; }
+      var m = ruleChild(node, ps[i]);
+      if (!m) break;
+      if (m.bind) { vars = clone(vars); vars[m.bind] = ps[i]; }
+      node = m.node;
+    }
+    if (!granted) refuse('no .write grants /' + ps.join('/'));
+  });
+  return { ok: why.length === 0, why: why };
+}
+/** ok() for a write that must pass. */
+function allows(name, db, who, writes) { var r = judge(db, who, writes); ok(name, r.ok, r.why.join('; ')); }
+/** ok() for a write that must be refused, by the rule named (so a refusal for another reason does not count). */
+function refuses(name, db, who, writes, byRule) {
+  var r = judge(db, who, writes);
+  ok(name, !r.ok && r.why.indexOf(byRule) !== -1, r.ok ? 'allowed' : 'refused by ' + r.why.join('; ') + ', not by ' + byRule);
+}
+
+var STAMP = '2026-12-15T12:00:00.000Z';
+function audit(uid) { return { createdBy: uid, createdByName: 'x', createdAt: STAMP }; }
+function withAudit(o, uid) { var a = audit(uid); Object.keys(a).forEach(function (k) { o[k] = a[k]; }); return o; }
+/** settings/positions as Save positions stores it: every position, every capability but admin written out. */
+function savedPositions() {
+  var D = clone(OpsCore.withDefaults({}).positions), out = {};
+  Object.keys(D).forEach(function (k) {
+    var perms = {};
+    OpsCore.PERMS.filter(function (x) { return x !== 'admin'; }).forEach(function (x) { perms[x] = !!(D[k].perms || {})[x]; });
+    out[k] = { label: D[k].label, group: D[k].group, order: D[k].order || 0, perms: perms };
+  });
+  out.scribe.perms.tree = false;   // an admin turned this one off (the default is true)
+  return out;
+}
+function world() {
+  return {
+    users: clone(ROOT.users),
+    settings: { currentTerm: 'F26', positions: savedPositions() },
+    terms: { F26: { label: 'Fall 2026', status: 'active', startDate: '2026-08-20' } },
+    ledger: { F26: { BR1: { dues_F26: withAudit({ type: 'charge', item: 'Dues', amount: 250, dueDate: '2026-09-15', date: '2026-09-01', accruesLate: true }, 'TR1') } } },
+    adjustments: { F26: { BR1: { a1: withAudit({ points: 3, reason: 'Late to chapter', date: '2026-11-03', enteredBy: 'x' }, 'SB1') } } }
+  };
+}
+var W0 = world();
+var PP = 'settings/positions/';
+
+// 9a. The capability guard catches removals too: a key or the whole perms map deleted, or perms replaced.
+var POS_RULE = '/settings/positions/regent .validate';
+refuses('Guard: a non-admin deleting a capability (regent settings, true to nothing) is refused', W0, 'TR1', (function () { var w = {}; w[PP + 'regent/perms/settings'] = null; return w; })(), POS_RULE);
+refuses('Guard: a non-admin deleting a stored false whose default is true (scribe tree) is refused', W0, 'TR1', (function () { var w = {}; w[PP + 'scribe/perms/tree'] = null; return w; })(), '/settings/positions/scribe .validate');
+refuses('Guard: a non-admin deleting a position\'s whole perms map is refused', W0, 'TR1', (function () { var w = {}; w[PP + 'regent/perms'] = null; return w; })(), POS_RULE);
+refuses('Guard: a non-admin replacing perms with { finance: true } is refused', W0, 'TR1', (function () { var w = {}; w[PP + 'regent/perms'] = { finance: true }; return w; })(), POS_RULE);
+refuses('Guard: a non-admin replacing a position without its perms is refused', W0, 'TR1', (function () { var w = {}; w[PP + 'regent'] = { label: 'Regent', group: 'officer', order: 1 }; return w; })(), POS_RULE);
+refuses('Guard: a non-admin adding a position with tree true is refused', W0, 'TR1', (function () { var w = {}; w[PP + 'house_manager'] = { label: 'House Manager', perms: { tree: true } }; return w; })(), '/settings/positions/house_manager .validate');
+allows('Guard: an admin may delete a capability', W0, 'AD1', (function () { var w = {}; w[PP + 'regent/perms/settings'] = null; return w; })());
+allows('Guard: an admin may replace perms', W0, 'AD1', (function () { var w = {}; w[PP + 'regent/perms'] = { finance: true }; return w; })());
+allows('Guard: a non-admin may change a label', W0, 'TR1', (function () { var w = {}; w[PP + 'treasurer/label'] = 'Treasurer (Finance)'; return w; })());
+allows('Guard: a non-admin may add a position with the guarded boxes false, or with no perms', W0, 'TR1', (function () {
+  var w = {}; w[PP + 'house_manager'] = { label: 'House Manager', group: 'chair', order: 60, perms: { finance: true, settings: false, standards: false, tree: false } };
+  w[PP + 'social_media_chair'] = { label: 'Social Media Chair', group: 'chair', order: 61 }; return w; })());
+allows('Guard: a non-admin may still delete a whole position (accepted, documented)', W0, 'TR1', (function () { var w = {}; w[PP + 'scribe'] = null; return w; })());
+(function () {   // Save positions as a non-admin sends it: the whole table, locked boxes as stored, one label and one free box changed
+  var next = savedPositions();
+  next.treasurer.label = 'Treasurer (Finance)'; next.social_chair.perms.finance = true;
+  next.house_manager = { label: 'House Manager', group: 'chair', order: 60, perms: { finance: false, attendance: false, standards: false, service: false, pledges: false, settings: false, tree: false } };
+  var w = {}; w['settings/positions'] = next;
+  w['settings/history/-Nfix1'] = { group: 'positions', before: W0.settings.positions, after: next, changedBy: 'TR1', changedByName: 'x', changedAt: STAMP, note: '' };
+  allows('Guard: a non-admin Save positions (page payload, with a new position) passes', W0, 'TR1', w);
+})();
+
+// 9b. A term's saved policy (terms/{term}/policy wins over settings/sheetPolicy in OpsCore.termSettings) is written
+// once, by the update that closes the term (Semester Start); after that only an admin may change it.
+var TERM_RULE = '/terms/F26/policy .validate';
+function closedF26() { var w = world(); w.terms.F26.status = 'closed'; w.terms.F26.closedAt = STAMP; w.terms.F26.policy = { policy: { service: { extraHourErases: 0 } }, savedAt: STAMP }; return w; }
+refuses('Term policy: a non-admin writing F26\'s policy while F26 is open is refused', W0, 'TR1', { 'terms/F26/policy': { savedAt: STAMP } }, TERM_RULE);
+refuses('Term policy: a non-admin overwriting a closed term\'s policy is refused', closedF26(), 'TR1', { 'terms/F26/policy': { savedAt: STAMP } }, TERM_RULE);
+refuses('Term policy: a non-admin writing a policy for a closed term that has none is refused', (function () { var w = closedF26(); delete w.terms.F26.policy; return w; })(), 'TR1', { 'terms/F26/policy': { savedAt: STAMP } }, TERM_RULE);
+allows('Term policy: an admin may still write one', closedF26(), 'AD1', { 'terms/F26/policy': { savedAt: STAMP } });
+function semesterStart(who) {   // semester.js startTerm, with the real OpsCore.closingWrites
+  var w = {};
+  w['terms/F26/status'] = 'closed'; w['terms/F26/closedAt'] = STAMP;
+  w['terms/S27'] = { label: 'S27', startDate: '2027-01-12', endDate: null, duesDueDate: '2027-02-01', status: 'active', createdBy: who, createdAt: STAMP };
+  w['settings/currentTerm'] = 'S27';
+  var closing = clone(OpsCore.closingWrites({ old: 'F26', id: 'S27', today: '2026-12-15', now: STAMP, me: { uid: who, name: 'x' },
+    settings: OpsCore.termSettings(OpsCore.withDefaults({}), 'F26', null), directory: {}, ledger: W0.ledger.F26, carry: true, dueDate: '2027-02-01' }));
+  Object.keys(closing).forEach(function (p) { w[p] = closing[p]; });
+  return w;
+}
+allows('Term policy: Semester Start by the Treasurer (finance + settings) saves F26\'s policy', W0, 'TR1', semesterStart('TR1'));
+allows('Term policy: Semester Start by an admin saves F26\'s policy', W0, 'AD1', semesterStart('AD1'));
+allows('Term policy: Charge dues still writes the term\'s due date', W0, 'TR1', { 'terms/F26/duesDueDate': '2026-12-20', 'terms/F26/duesChargedAt': STAMP });
+
+// 9c. Adjustment entries carry their points (a number) and their author, like ledger entries.
+var ADJ_RULE = '/adjustments/F26/BR1/a9 .validate';
+allows('Adjustments: the Demerits page push passes', W0, 'SB1', { 'adjustments/F26/BR1/-Nfix2': withAudit({ points: -2, reason: 'Credit', date: '2026-12-15', enteredBy: 'x' }, 'SB1') });
+allows('Adjustments: a negative adjustment (-12) passes', W0, 'SB1', { 'adjustments/F26/BR1/-Nfix3': withAudit({ points: -12, reason: 'Credit', date: '2026-12-15', enteredBy: 'x' }, 'SB1') });
+allows('Adjustments: the buy-out (ledger charge, payment and adjustment in one update) passes', W0, 'TR1', {
+  'ledger/F26/BR1/buyout_k': withAudit({ type: 'charge', item: 'Buy-out', amount: 50, dueDate: '2026-12-15', date: '2026-12-15', accruesLate: false, demeritsIfLate: 0 }, 'TR1'),
+  'ledger/F26/BR1/buyout_k_pay': withAudit({ type: 'payment', chargeId: 'buyout_k', amount: 50, date: '2026-12-15', method: 'buyout' }, 'TR1'),
+  'adjustments/F26/BR1/buyout_k': withAudit({ points: -10, reason: 'Buy-out paid', date: '2026-12-15', enteredBy: 'x' }, 'TR1') });
+refuses('Adjustments: one signed as another officer (createdBy not the writer) is refused', W0, 'TR1', { 'adjustments/F26/BR1/a9': withAudit({ points: 15, reason: 'x', date: '2026-12-15', enteredBy: 'x' }, 'SB1') }, ADJ_RULE);
+refuses('Adjustments: a bare number is refused', W0, 'SB1', { 'adjustments/F26/BR1/a9': 99 }, ADJ_RULE);
+refuses('Adjustments: points as text is refused', W0, 'SB1', { 'adjustments/F26/BR1/a9': withAudit({ points: '5', reason: 'x', date: '2026-12-15', enteredBy: 'x' }, 'SB1') }, ADJ_RULE);
+refuses('Adjustments: one without createdAt is refused', W0, 'SB1', { 'adjustments/F26/BR1/a9': { points: 2, reason: 'x', createdBy: 'SB1' } }, ADJ_RULE);
+refuses('Adjustments: overwriting is still refused, admins included', W0, 'AD1', { 'adjustments/F26/BR1/a1': withAudit({ points: 0, reason: 'x', date: '2026-12-15', enteredBy: 'x' }, 'AD1') }, 'no .write grants /adjustments/F26/BR1/a1');
 
 console.log('');
 console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
