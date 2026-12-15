@@ -48,6 +48,7 @@ brother dues and no service roll-over into the next term. The next term they are
 change. `OpsCore.pledgeRules(entry, term)` is the one rule: true when `entry.status === 'pnm'` or
 `entry.pledgedIn === term`. It decides requirements, dues and roll-over only; voting, links, roster membership and
 the Marshal's pledge list still go by status.
+- A pending sign-up carries `requestedStatus` (`active`, `pnm` or `alumnus`; the sign-up page makes the person choose). It is a request, not a status: the rules only let a self-written record carry `status: 'pending'`, and they accept the extra field. `OpsCore.signupRequest(record)` maps it (missing or unknown means `active`; a pledge may leave the roll number blank). Approve preselects it and saves `requestedStatus: null`, so it is gone once approved.
 - `pledgedIn` lives on `users/{uid}` and is copied to `directory/{uid}` (the officer pages read the directory; the
   Marshal's `pledges` capability cannot write users, and the Treasurer and Service Chair cannot read `pledges/`).
 - `saveUser` stores what `OpsCore.pledgedInAfter(cur, patch, currentTerm)` gives: the current term when the status

@@ -252,7 +252,7 @@
   /**
    * Register new brother (create/update user record with role pending). Call after Google sign-in.
    */
-  function registerBrother(uid, email, name, rollNumber) {
+  function registerBrother(uid, email, name, rollNumber, requestedStatus) {
     if (!db) return Promise.reject(new Error('Database not loaded'));
     const ref = db.ref('users/' + uid);
     return ref.once('value').then(function(snap) {
@@ -263,6 +263,7 @@
         email: email || '',
         name: name || '',
         rollNumber: rollNumber || '',
+        requestedStatus: (requestedStatus === 'pnm' || requestedStatus === 'alumnus') ? requestedStatus : 'active',
         role: 'pending',
         createdAt: new Date().toISOString()
       });

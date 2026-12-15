@@ -25,6 +25,7 @@
   <main class="portal-container">
     <div class="portal-card pending-message">
       <h2>Waiting for approval</h2>
+      <p id="asked-for" class="hidden"></p>
       <p>Your registration has been submitted. An admin will approve your account soon. You’ll be able to access the brother portal and voting after that.</p>
       <p>If you have questions, contact the Regent or Standards.</p>
     </div>
@@ -41,6 +42,13 @@
         if (!profile) return;
         PortalAuth.revealPage();
         document.getElementById('user-email').textContent = profile.email || '';
+        var kinds = { active: 'an active brother', pnm: 'a pledge (PNM)', alumnus: 'an alumnus' };
+        firebase.database().ref('users/' + profile.uid + '/requestedStatus').once('value').then(function(snap) {
+          if (!Object.prototype.hasOwnProperty.call(kinds, snap.val())) return;
+          var asked = document.getElementById('asked-for');
+          asked.textContent = 'You asked to join as ' + kinds[snap.val()] + '.';
+          asked.classList.remove('hidden');
+        }).catch(function() {});
 
         // Watch for role change in real time — redirect as soon as admin approves
         var db = firebase.database();

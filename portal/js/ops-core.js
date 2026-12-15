@@ -995,6 +995,21 @@
     return Math.ceil(activeCount * frac);
   }
 
+  // ── Sign-up request ──
+
+  var SIGNUP_KINDS = {
+    active: { label: 'Active brother', rollRequired: true },
+    pnm: { label: 'Pledge (PNM)', rollRequired: false },
+    alumnus: { label: 'Alumnus', rollRequired: true }
+  };
+
+  /** The category a pending sign-up asked for. Old records and junk mean 'active'. */
+  function signupRequest(record) {
+    var v = record && record.requestedStatus;
+    var key = (typeof v === 'string' && Object.prototype.hasOwnProperty.call(SIGNUP_KINDS, v)) ? v : 'active';
+    return { status: key, label: SIGNUP_KINDS[key].label, rollRequired: SIGNUP_KINDS[key].rollRequired };
+  }
+
   global.OpsCore = {
     SCHEMA_VERSION: SCHEMA_VERSION,
     PERMS: PERMS,
@@ -1058,6 +1073,7 @@
     closingWrites: closingWrites,
     startConflict: startConflict,
     pledgeReadiness: pledgeReadiness,
-    quorum: quorum
+    quorum: quorum,
+    signupRequest: signupRequest
   };
 })(typeof window !== 'undefined' ? window : this);

@@ -437,6 +437,19 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   font-family: inherit;
 }
 
+.login-card .reg-kind { border: 0; margin: 0 0 1rem; padding: 0; min-width: 0; }
+.login-card .reg-kind legend { font-weight: 600; padding: 0; margin-bottom: 0.25rem; }
+.login-card .reg-kind-row {
+  display: flex; align-items: center; gap: 0.75rem;
+  min-height: 44px; margin: 0 0 0.5rem; padding: 0.5rem 1rem;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper);
+  font-weight: 400; cursor: pointer;
+}
+.login-card .reg-kind-row input { width: 20px; height: 20px; margin: 0; flex: 0 0 auto; accent-color: var(--maroon); }
+.login-card .reg-kind-row:has(input:checked) { border-color: var(--maroon); background: var(--parchment); }
+.login-card .reg-kind-row:has(input:focus-visible) { outline: 2px solid var(--maroon); outline-offset: 2px; }
+.login-card .reg-kind-hint { font-size: 0.875rem; color: var(--muted); margin: -0.25rem 0 1rem; }
+
 .login-card label {
   display: block;
   margin-bottom: 0.25rem;
@@ -2144,3 +2157,6 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 @media (min-width: 769px) {
   #bal-list .pay-form { grid-template-columns: repeat(6, minmax(0, 4.5rem)); }   /* a 27rem form; its rule still runs the box's width */
 }
+
+/* User Management: what a pending sign-up asked for */
+.asked-for { font-size: 0.875rem; font-weight: 400; color: var(--muted); }

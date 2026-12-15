@@ -228,7 +228,7 @@ and the sections follow what your capability may read.
 
 ## Technology Chair (admin)
 
-- **User Management**: approve sign-ups, set statuses (the confirm box explains what each one means), edit positions
+- **User Management**: approve sign-ups (each row says what the person asked for on the sign-up page: Active brother, Pledge (PNM) or Alumnus; the Approve menu starts on that choice, and you can change it), set statuses (the confirm box explains what each one means), edit positions
   after elections, **rename** people. Members are listed in sections (Active, Co-op & Abroad, Pledges, Alumni), each by
   roll number. **Pledged in** holds a new initiate's pledge rules: it is set automatically when a pledge is made
   Active, can only be the current term, and must be set BEFORE Semester Setup starts the next term.

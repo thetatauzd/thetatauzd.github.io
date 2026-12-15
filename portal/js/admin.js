@@ -73,10 +73,12 @@
 
   function pendingRow(uid, u) {
     var tr = document.createElement('tr');
+    var ask = C.signupRequest(u);
+    function opt(v, label) { return '<option value="' + v + '"' + (ask.status === v ? ' selected' : '') + '>' + label + '</option>'; }
     tr.innerHTML =
-      '<td>' + esc(u.name || '—') + '</td><td>' + esc(u.email || '—') + '</td>' +
+      '<td>' + esc(u.name || '—') + '<div class="asked-for">Asked for: ' + esc(ask.label) + '</div></td><td>' + esc(u.email || '—') + '</td>' +
       '<td><input type="text" class="roll-input" data-uid="' + uid + '" value="' + esc(u.rollNumber || '') + '" placeholder="—"><span class="roll-saved hidden" data-for="' + uid + '">saved</span></td>' +
-      '<td><select class="approve-as" data-uid="' + uid + '"><option value="active">Active brother</option><option value="pnm">Pledge</option><option value="alumnus">Alumnus</option></select></td>' +
+      '<td><select class="approve-as" data-uid="' + uid + '">' + opt('active', 'Active brother') + opt('pnm', 'Pledge') + opt('alumnus', 'Alumnus') + '</select></td>' +
       '<td><button type="button" class="btn btn-primary btn-small btn-approve" data-uid="' + uid + '" style="margin:0 0.25rem 0 0;">Approve</button>' +
       '<button type="button" class="btn-delete-user" data-uid="' + uid + '" data-name="' + esc(u.name || u.email || uid) + '">Delete</button></td>';
     return tr;
@@ -200,7 +202,7 @@
         var uid = this.getAttribute('data-uid');
         var as = document.querySelector('.approve-as[data-uid="' + uid + '"]').value;
         btn.disabled = true;
-        PortalOps.saveUser(uid, { status: as }, me).catch(function(err) { btn.disabled = false; alert(err.message || 'Failed to approve.'); });
+        PortalOps.saveUser(uid, { status: as, requestedStatus: null }, me).catch(function(err) { btn.disabled = false; alert(err.message || 'Failed to approve.'); });
       });
     });
 
