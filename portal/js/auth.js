@@ -35,7 +35,8 @@
   }
 
   /**
-   * Fetch user profile from Realtime Database. Returns { name, rollNumber, role } or null.
+   * Fetch user profile from Realtime Database. Returns { name, rollNumber, role, status, pledgedIn, ... } or null.
+   * pledgedIn: the term a new brother pledged (OpsCore.pledgeRules), or null.
    */
   function getUserProfile(uid) {
     return new Promise(function(resolve) {
@@ -47,7 +48,7 @@
         .then(function(snap) {
           const val = snap.val();
           resolve(val ? { name: val.name, rollNumber: val.rollNumber || '', role: val.role || 'pending', email: val.email,
-            status: val.status || (val.role === 'pending' ? 'pending' : 'active'),
+            status: val.status || (val.role === 'pending' ? 'pending' : 'active'), pledgedIn: val.pledgedIn || null,
             positions: val.positions || {}, perms: val.perms || {} } : null);
         })
         .catch(function() { resolve(null); });
@@ -71,7 +72,7 @@
           currentUserProfile = {
             uid: user.uid, email: user.email, name: profile.name,
             rollNumber: profile.rollNumber || '', role: profile.role,
-            status: profile.status, positions: profile.positions, perms: profile.perms
+            status: profile.status, pledgedIn: profile.pledgedIn, positions: profile.positions, perms: profile.perms
           };
         } else {
           currentUserProfile = {

@@ -23,6 +23,21 @@
     }).join('') + '</select>';
   }
 
+  /**
+   * "Pledged in": the term a new brother pledged (OpsCore.pledgeRules: in that term he has the pledge service hours,
+   * no brother dues and no roll-over). Shown for active brothers and for anyone who has one, so it can be cleared.
+   * The choices are none, the current term and the one before, plus a stored older term so it still shows.
+   */
+  function pledgedSelect(uid, u) {
+    if (u.status !== 'active' && !u.pledgedIn) return '';
+    var cur = PortalOps.currentTerm(), terms = [cur, C.prevTerm(cur)].filter(Boolean);
+    if (u.pledgedIn && terms.indexOf(u.pledgedIn) === -1) terms.push(u.pledgedIn);
+    return '<label class="pledged-in">Pledged in <select class="pledged-select" data-uid="' + uid + '" aria-label="Term pledged">' +
+      '<option value="">none</option>' + terms.map(function(t) {
+        return '<option value="' + esc(t) + '"' + (u.pledgedIn === t ? ' selected' : '') + '>' + esc(t) + '</option>';
+      }).join('') + '</select></label>';
+  }
+
   function positionChips(positions) {
     var keys = Object.keys(positions || {}).filter(function(k) { return positions[k]; });
     var defs = keys.map(function(k) { return settings.positions[k] || { label: k, order: 999 }; });
@@ -46,7 +61,7 @@
     tr.innerHTML =
       '<td><a class="member-name" href="member?uid=' + encodeURIComponent(uid) + '" title="Open their full record">' + esc(u.name || '—') + '</a> <button type="button" class="btn-text rename-btn" data-uid="' + uid + '">rename</button><span class="member-email">' + esc(u.email || '') + '</span></td>' +
       '<td><input type="text" class="roll-input" data-uid="' + uid + '" value="' + esc(u.rollNumber || '') + '" placeholder="—"><span class="roll-saved hidden" data-for="' + uid + '">saved</span></td>' +
-      '<td>' + statusSelect(uid, u.status || 'active') + '</td>' +
+      '<td>' + statusSelect(uid, u.status || 'active') + pledgedSelect(uid, u) + '</td>' +
       '<td><div class="pos-chips">' + positionChips(u.positions) + '<button type="button" class="pos-edit" data-uid="' + uid + '">' + (Object.keys(u.positions || {}).length ? 'Edit' : '+ Add') + '</button></div></td>' +
       '<td class="access-cell">' + accessCell(u) + '</td>' +
       '<td><button type="button" class="btn-delete-user" data-uid="' + uid + '" data-name="' + esc(u.name || u.email || uid) + '" style="background:#c62828;color:#fff;border:none;border-radius:4px;padding:0.3rem 0.6rem;font-size:0.8rem;cursor:pointer;">Delete</button></td>';
@@ -58,7 +73,7 @@
     tr.innerHTML =
       '<td>' + esc(u.name || '—') + '</td><td>' + esc(u.email || '—') + '</td>' +
       '<td><input type="text" class="roll-input" data-uid="' + uid + '" value="' + esc(u.rollNumber || '') + '" placeholder="—"><span class="roll-saved hidden" data-for="' + uid + '">saved</span></td>' +
-      '<td><select class="approve-as" data-uid="' + uid + '"><option value="active">Active brother</option><option value="pnm">PNM (pledge)</option><option value="alumnus">Alumnus</option></select></td>' +
+      '<td><select class="approve-as" data-uid="' + uid + '"><option value="active">Active brother</option><option value="pnm">Pledge</option><option value="alumnus">Alumnus</option></select></td>' +
       '<td><button type="button" class="btn btn-primary btn-small btn-approve" data-uid="' + uid + '" style="margin:0 0.25rem 0 0;">Approve</button>' +
       '<button type="button" class="btn-delete-user" data-uid="' + uid + '" data-name="' + esc(u.name || u.email || uid) + '" style="background:#c62828;color:#fff;border:none;border-radius:4px;padding:0.3rem 0.6rem;font-size:0.8rem;cursor:pointer;">Delete</button></td>';
     return tr;
@@ -71,7 +86,7 @@
     if (f === 'positions') return hasPos || u.role === 'admin';
     if (f === 'active') return u.status === 'active';
     if (f === 'pnm') return u.status === 'pnm';
-    if (f === 'other') return ['inactive', 'coop', 'abroad', 'alumnus', 'graduated'].indexOf(u.status) !== -1;
+    if (f === 'other') return ['coop', 'abroad', 'alumnus'].indexOf(u.status) !== -1;
     return true;
   }
 
@@ -138,12 +153,23 @@
         var uid = this.getAttribute('data-uid');
         var def = settings.statuses[this.value] || {};
         var u0 = users[uid] || {}, label = def.label || this.value;
-        if (!confirm('Change ' + (u0.name || 'this person') + ' to ' + label + '?\n' + (def.countsAsActive ? 'On roll call' : 'NOT on roll call') + ', ' + (def.chargedDues ? 'charged dues' : 'no dues') + ', ' + (def.votes ? 'votes' : 'cannot vote') + '. Takes effect at the next roll call.')) { this.value = u0.status || 'active'; return; }
+        // A pledge made active keeps pledge rules for the term he pledged (PortalOps.saveUser sets pledgedIn).
+        var initiated = u0.status === 'pnm' && this.value === 'active' ? '\nThey keep the pledge rules for ' + PortalOps.currentTerm() + ': the pledge service hours, no brother dues and no roll-over. Change it under Pledged in.' : '';
+        if (!confirm('Change ' + (u0.name || 'this person') + ' to ' + label + '?\n' + (def.countsAsActive ? 'On roll call' : 'NOT on roll call') + ', ' + (def.chargedDues ? 'charged dues' : 'no dues') + ', ' + (def.votes ? 'votes' : 'cannot vote') + '. Takes effect at the next roll call.' + initiated)) { this.value = u0.status || 'active'; return; }
         // Takes effect from the next roll call: earlier attendance stays as it was recorded.
         var patch = { status: this.value, statusEffective: new Date().toISOString().slice(0, 10) };
-        if (['inactive', 'coop', 'abroad'].indexOf(this.value) !== -1) patch.inactiveSince = patch.statusEffective;
+        if (['coop', 'abroad'].indexOf(this.value) !== -1) patch.inactiveSince = patch.statusEffective;
         this.title = (def.label || this.value) + ': ' + (def.countsAsActive ? 'on roll call' : 'not on roll call') + ', ' + (def.chargedDues ? 'charged dues' : 'no dues') + ', ' + (def.votes ? 'votes' : 'does not vote');
         PortalOps.saveUser(uid, patch, me).catch(function(err) { alert(err.message || 'Failed to update status.'); });
+      });
+    });
+
+    document.querySelectorAll('.pledged-select').forEach(function(sel) {
+      sel.addEventListener('change', function() {
+        var uid = this.getAttribute('data-uid'), u0 = users[uid] || {}, t = this.value, who = u0.name || 'this person';
+        if (!confirm(t ? 'Give ' + who + ' the pledge rules for ' + t + '?\nIn ' + t + ' they have the pledge service hours, no brother dues and no roll-over. They stay an active brother and vote.'
+          : 'Take the pledge rules away from ' + who + '?\nThey get the brother service hours and dues for every term.')) { this.value = u0.pledgedIn || ''; return; }
+        PortalOps.saveUser(uid, { pledgedIn: t || null }, me).catch(function(err) { sel.value = u0.pledgedIn || ''; alert(err.message || 'Failed to save the pledge term.'); });
       });
     });
 

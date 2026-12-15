@@ -116,6 +116,8 @@
   // ── New term ──
 
   function brothers(n) { return n === 1 ? '1 brother' : n + ' brothers'; }
+  /** Pays brother dues in term t: a status charged dues, and not on pledge rules there (the Treasurer's rule). */
+  function paysDues(d, t) { return C.isChargedStatus(d.status, S) && !C.pledgeRules(d, t); }
 
   /** "Still open in F26: …", each count linked to the page that settles it. Zero counts are left out. */
   function openItemsHtml(o) {
@@ -152,10 +154,11 @@
       var carry = [];
       Object.keys(all.directory).forEach(function (uid) {
         var d = all.directory[uid]; if (!C.isActiveStatus(d.status, S)) return;
-        var r = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), TS, { pnm: d.status === 'pnm', asOf: today });   // a pledge owes the pledge hours
+        // A new brother in the term he pledged is on pledge rules: computeDemerits carries nothing for him, so he is left out.
+        var r = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), TS, { pnm: C.pledgeRules(d, term), asOf: today });
         if (r.serviceShortfallNext > 0) carry.push({ uid: uid, name: d.name, points: r.serviceShortfallNext, hours: r.service.approvedHours, events: r.service.distinctEvents });
       });
-      var active = Object.keys(all.directory).filter(function (u) { return C.isChargedStatus(all.directory[u].status, S); }).length;
+      var active = Object.keys(all.directory).filter(function (u) { return paysDues(all.directory[u], id); }).length;
       var open = C.openItems({ ledger: all.ledger, excuseFlags: all.excuseFlags, service: all.service }, TS, { asOf: today });
       preview = { id: id, carry: carry, active: active, open: open, all: all, TS: TS };
       $('nt-preview').innerHTML = openItemsHtml(open) +
@@ -222,7 +225,7 @@
       if (conflict) throw new Error(conflict);
       if (chargeDues) {
         Object.keys(dir).forEach(function (uid) {
-          if (!C.isChargedStatus(dir[uid].status, S)) return;
+          if (!paysDues(dir[uid], id)) return;
           updates['ledger/' + id + '/' + uid + '/dues_' + id] = { type: 'charge', item: 'Dues', amount: S.policy.dues.amount, dueDate: $('nt-due').value, date: today, accruesLate: true, demeritsIfLate: S.policy.dues.demeritsIfLate || 0, createdBy: me.uid, createdByName: me.name || '', createdAt: now };
         });
         updates['terms/' + id].duesChargedAt = now;   // inside the term object: a multi-path update may not hold a path and its child

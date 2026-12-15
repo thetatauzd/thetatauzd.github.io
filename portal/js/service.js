@@ -17,6 +17,8 @@
   function name(uid) { var d = all.directory[uid]; return d ? d.name : uid; }
   function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(t) + '</span>'; }
   function isPnm(uid) { return (all.directory[uid] || {}).status === 'pnm'; }
+  /** A new brother in the term he pledged: active, but owes the pledge hours (OpsCore.pledgeRules). */
+  function isNewBrother(uid) { var d = all.directory[uid] || {}; return d.status !== 'pnm' && C.pledgeRules(d, term); }
 
   /** The first load failed (network, rules, a bug): say so at the top of the page; the details go to the console. */
   function loadFailed(err) {
@@ -108,7 +110,7 @@
     var q = ($('pg-search').value || '').trim().toLowerCase(), f = $('pg-filter').value;
     $('pg-term').textContent = term;
     var uids = people(function (d) { return f === 'pnm' ? d.status === 'pnm' : C.isActiveStatus(d.status, S); });
-    var rows = uids.map(function (uid) { var s = C.serviceSummary((all.service || {})[uid], S, { pnm: isPnm(uid) }); return { uid: uid, name: name(uid), s: s }; });
+    var rows = uids.map(function (uid) { var s = C.serviceSummary((all.service || {})[uid], S, { pnm: C.pledgeRules(all.directory[uid], term) }); return { uid: uid, name: name(uid), s: s }; });
     var met = rows.filter(function (r) { return r.s.met; }).length;
     $('pg-req').textContent = (f === 'pnm' ? S.policy.service.pnmHours + ' h / ' + S.policy.service.pnmEvents : S.policy.service.hoursRequired + ' h / ' + S.policy.service.eventsRequired) + ' events';
     $('pg-met').textContent = met; $('pg-short').textContent = rows.length - met;
@@ -120,7 +122,7 @@
       return true;
     }).sort(function (a, b) { return (a.s.approvedHours - b.s.approvedHours) || a.name.localeCompare(b.name); });
     $('pg-tbody').innerHTML = shown.length ? shown.map(function (r) {
-      return '<tr><td><a href="member?uid=' + encodeURIComponent(r.uid) + '">' + esc(r.name) + '</a></td><td>' + r.s.approvedHours + '</td><td>' + (r.s.pendingHours || '—') + '</td><td>' + r.s.distinctEvents + ' / ' + r.s.eventsRequired + '</td><td>' + (r.s.met ? pill('met', 'good') : pill(r.s.hoursShort + ' h' + (r.s.eventsShort ? ' · ' + r.s.eventsShort + ' ev' : ''), 'warn')) + '</td><td>' + (r.s.shortfallDemerits ? '+' + r.s.shortfallDemerits : '0') + '</td></tr>';
+      return '<tr><td><a href="member?uid=' + encodeURIComponent(r.uid) + '">' + esc(r.name) + '</a>' + (isNewBrother(r.uid) ? ' ' + pill('New brother · ' + r.s.hoursRequired + ' h') : '') + '</td><td>' + r.s.approvedHours + '</td><td>' + (r.s.pendingHours || '—') + '</td><td>' + r.s.distinctEvents + ' / ' + r.s.eventsRequired + '</td><td>' + (r.s.met ? pill('met', 'good') : pill(r.s.hoursShort + ' h' + (r.s.eventsShort ? ' · ' + r.s.eventsShort + ' ev' : ''), 'warn')) + '</td><td>' + (r.s.shortfallDemerits ? '+' + r.s.shortfallDemerits : '0') + '</td></tr>';
     }).join('') : '<tr><td colspan="6" class="section-empty">Nobody matches.</td></tr>';
   }
 

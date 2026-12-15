@@ -62,7 +62,7 @@
     });
 
     // My requests
-    var dem = C.computeDemerits(me.uid, facts, S, { pnm: me.status === 'pnm' });
+    var dem = C.computeDemerits(me.uid, facts, S, { pnm: C.pledgeRules(me, term) });
     var free = C.freeAbsences(dem, S);
     $('x-free').textContent = free.left + ' of ' + free.allowed + ' free chapter absences left';
     var mine = C.values(facts.excuses).sort(function (a, b) { return (b.submittedAt || 0) - (a.submittedAt || 0); });

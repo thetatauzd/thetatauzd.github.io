@@ -35,6 +35,11 @@
       .then(function (r) { all = r; S = all.settings; termRec = all.termRecord || {}; renderAll(); });
   }
 
+  /** Pays brother dues this term: a status charged dues, and not on pledge rules (a new brother is not charged in the term he pledged). */
+  function paysDues(p) { return C.isChargedStatus(p.status, S) && !C.pledgeRules(p, term); }
+  /** Active now but on pledge rules this term: a new brother in the term he pledged (row chip "New brother"). */
+  function newBrother(p) { return p.status !== 'pnm' && C.pledgeRules(p, term); }
+
   function people(filterFn) {
     return Object.keys(all.directory).filter(function (uid) { return all.directory[uid].status !== 'pending' && (!filterFn || filterFn(all.directory[uid])); })
       .sort(function (a, b) { return name(a).localeCompare(name(b)); });
@@ -54,7 +59,7 @@
     if (!$('tr-due').value) $('tr-due').value = termRec.duesDueDate || '';
     var charged = 0, eligible = 0;
     people().forEach(function (uid) {
-      if (!C.isChargedStatus(all.directory[uid].status, S)) return;
+      if (!paysDues(all.directory[uid])) return;
       eligible++;
       if (C.duesCharge(C.ledgerSummary(all.ledger[uid] || {}, S), 'brother')) charged++;
     });
@@ -68,7 +73,7 @@
     var due = $('tr-due').value;
     if (!due) return setStatus('tr-status', 'Set the due date first.', 'error');
     var isPnm = kind === 'pnm';
-    var targets = people(function (p) { return isPnm ? p.status === 'pnm' : C.isChargedStatus(p.status, S); });
+    var targets = people(function (p) { return isPnm ? p.status === 'pnm' : paysDues(p); });
     var key = (isPnm ? 'pnmdues_' : 'dues_') + term;
     var updates = {}, n = 0, skipped = 0;
     var reversedN = 0;
@@ -144,8 +149,9 @@
     people().forEach(function (uid) {
       var led = C.ledgerSummary(all.ledger[uid], S);
       if (!led.charges.length) return;
-      var dem = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), S, { pnm: all.directory[uid].status === 'pnm' });   // a pledge owes the pledge hours, as on My Tracker
-      out.push({ uid: uid, name: name(uid), roll: C.rollKey(all.directory[uid].rollNumber), status: all.directory[uid].status, led: led, dem: dem });
+      var d = all.directory[uid];
+      var dem = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), S, { pnm: C.pledgeRules(d, term) });   // a pledge, or a new brother in the term he pledged, owes the pledge hours, as on My Tracker
+      out.push({ uid: uid, name: name(uid), roll: C.rollKey(d.rollNumber), status: d.status, pays: paysDues(d), isNew: newBrother(d), led: led, dem: dem });
     });
     return out;
   }
@@ -156,8 +162,8 @@
     var collected = 0, outstanding = 0, duesPaid = 0, duesTotal = 0, lateCount = 0;
     rows.forEach(function (r) {
       collected += r.led.totalPaid; outstanding += r.led.balance;
-      // Same base as the "Already charged" note: only brothers whose status pays dues
-      var dues = C.isChargedStatus(r.status, S) ? C.duesCharge(r.led, 'brother') : null;
+      // Same base as the "Already charged" note: only brothers who pay brother dues this term (paysDues)
+      var dues = r.pays ? C.duesCharge(r.led, 'brother') : null;
       if (dues) { duesTotal++; if (dues.settled) duesPaid++; }
       if (r.led.charges.some(function (c) { return c.status === 'late'; })) lateCount++;
     });
@@ -215,7 +221,7 @@
     var overNote = over ? '<div class="rd rd--warn">Overpaid ' + money(r.led.overpaid) + '. Refund it, or reverse the payment and record it again on what they owe.</div>' : '';
     var buyout = r.dem.standing === 'bad' && r.dem.buyout ? '<div class="rd rd--bad"><p class="charge-bad">Bad standing · buy-out ' + money(r.dem.buyout) + ' resets ' + r.dem.total + ' demerits to 0</p><button type="button" class="btn secondary btn-block act" data-a="buyout" data-uid="' + esc(r.uid) + '" data-amount="' + r.dem.buyout + '" data-total="' + r.dem.total + '">Record buy-out paid</button></div>' : '';
     return '<details class="cand bal-row" data-uid="' + esc(r.uid) + '"><summary>' +
-      '<span class="bal-row-name">' + esc(r.name) + (r.roll ? ' <span class="bal-row-roll">#' + esc(r.roll) + '</span>' : '') + (C.isActiveStatus(r.status, S) ? '' : ' ' + pill(r.status)) + '</span>' +
+      '<span class="bal-row-name">' + esc(r.name) + (r.roll ? ' <span class="bal-row-roll">#' + esc(r.roll) + '</span>' : '') + (C.isActiveStatus(r.status, S) ? '' : ' ' + pill(r.status)) + (r.isNew ? ' ' + pill('New brother') : '') + '</span>' +
       '<span class="bal-row-total ' + (r.led.balance > 0 ? 'is-owing' : 'is-clear') + '">' + money(r.led.balance) + '</span>' +
       '<span class="bal-row-chips">' + chips + '</span></summary>' +
       '<div class="bal-row-body">' + overNote + body + buyout + '</div></details>';

@@ -70,7 +70,7 @@ settings/mode   { source: 'sheet' | 'site',              -- missing or unreadabl
 4. **Append-only money and discipline.** Ledger entries and adjustments are never edited; add a `reversal` or a correcting entry. Every officer write carries `createdBy`, `createdByName`, `createdAt` (`PortalOps.audit`).
 5. **Legacy `role` string stays.** Older pages and the voting rules key on `users/{uid}/role`. It is recomputed by `OpsCore.roleFor` on every save:
    - a hand-made admin (role `admin`, no `adminVia`: **Make admin** on User Management, which saves with `setAdmin: true`) stays admin until an admin presses **Remove admin** (`setAdmin: false`; `setAdmin` is never stored);
-   - **the Regent, the Vice-Regent and the Standards Chair are admins while they hold the position** (`OpsCore.ADMIN_POSITIONS`, owner's call 2026-11-30), stored as `role: 'admin'` with `adminVia: 'position'`. Removing the position, or a status of pending, pnm, inactive, alumnus or graduated, takes it away at the next save. The list is in code, not Chapter Settings, so a `perms/settings` holder cannot grant admin;
+   - **the Regent, the Vice-Regent and the Standards Chair are admins while they hold the position** (`OpsCore.ADMIN_POSITIONS`, owner's call 2026-11-30), stored as `role: 'admin'` with `adminVia: 'position'`. Removing the position, or a status of pending, pnm or alumnus, takes it away at the next save. The list is in code, not Chapter Settings, so a `perms/settings` holder cannot grant admin;
    - otherwise `OpsCore.legacyRole`: standards_chair → `standards`; regent → `regent`; recruitment_chair → `rush_chair`; status pnm → `pnm`; pending → `pending`; else `brother`.
    A role only changes when an admin saves the person on User Management (or presses its refresh-everyone button).
 
@@ -80,17 +80,40 @@ settings/mode   { source: 'sheet' | 'site',              -- missing or unreadabl
 users/{uid}          { email, name, rollNumber, createdAt,
                        role, adminVia ('position' when admin comes from the Regent/Vice-Regent/Standards Chair position),
                        status, inactiveSince, sortOrder, notes,
+                       pledgedIn ('F26': the term a new brother pledged; see "Pledge rules" below),
                        positions: { treasurer: true }, perms: { finance: true, settings: true },
                        updatedBy, updatedAt }
-directory/{uid}      { name, rollNumber, status, positions, sortOrder }   -- no emails; every member may read
+directory/{uid}      { name, rollNumber, status, positions, sortOrder, pledgedIn }   -- no emails; every member may read;
+                                                                  -- pledgedIn only when set
 roster/{roll}        { name }                                             -- sign-up autofill (child reads only)
 rosterByName/{key}   { roll, name }                                       -- key = OpsCore.nameKey(name)
 statusHistory/{uid}/{id}  { from, to, effective, by, byName, at }                   -- appended by saveUser on every status change
 meta/schemaVersion   2
 ```
-Statuses (`settings/statuses`): `pending, active, coop, abroad, inactive, pnm, alumnus, graduated`. Each has `countsAsActive` (on roll call, quorum, "active brothers"), `chargedDues`, `votes`. Every non-pending status can sign in. Only `active` votes. A status change takes effect at the next roll call: attendance only counts events where the person has a mark, and roll call only writes marks for people whose status `countsAsActive` that night.
+Statuses (`settings/statuses`): `pending, active, coop, abroad, pnm, alumnus` (labels Pending approval, Active, Co-op, Abroad, Pledge, Alumni; `inactive` and `graduated` were removed in December 2026, when nobody held them). Each has `countsAsActive` (on roll call, quorum, "active brothers"), `chargedDues`, `votes`. Every non-pending status can sign in. Only `active` votes. A status change takes effect at the next roll call: attendance only counts events where the person has a mark, and roll call only writes marks for people whose status `countsAsActive` that night.
 
 Write path: `PortalOps.saveUser(uid, patch, profile)` — recomputes perms and role, mirrors `directory/`, `roster/`, `rosterByName/` in one multi-path update. `PortalOps.migrateUsers` upgrades old role-only records (idempotent).
+
+**Pledge rules** (owner's decision, December 2026). New initiates are full brothers from the day they are made
+active (they vote, are on roll call and the Demerits roster, and see brother links), but for the ONE term they
+pledged they keep the pledge rules: the pledge service requirement (`policy.service.pnmHours` / `pnmEvents`), no
+brother dues and no service roll-over into the next term. The next term they are regular actives, with no status
+change. `OpsCore.pledgeRules(entry, term)` is the one rule: true when `entry.status === 'pnm'` or
+`entry.pledgedIn === term`. It decides requirements, dues and roll-over only; voting, links, roster membership and
+the Marshal's pledge list still go by status.
+- `pledgedIn` lives on `users/{uid}` and is copied to `directory/{uid}` (the officer pages read the directory; the
+  Marshal's `pledges` capability cannot write users, and the Treasurer and Service Chair cannot read `pledges/`).
+- `saveUser` sets `pledgedIn` to the current term when the status goes from `pnm` to `active` and the patch does not
+  set it. An admin can set or clear it on User Management ("Pledged in": none, the current term or the one before).
+  A value that is not a term code is refused.
+- Where it is used: every `computeDemerits` / `serviceSummary` call for the current term passes
+  `pnm: pledgeRules(entry, term)` (My Tracker, Home, member page, Demerits, Treasurer, Semester Setup preview,
+  excuse and service pages); past terms keep `pnmInTerm`. Under pledge rules `serviceSummary` gives
+  `shortfallDemerits` 0 and so `computeDemerits` gives `serviceShortfallNext` 0: nothing rolls over, and Semester
+  Setup's preview and Start leave them out. The Treasurer's "brothers who pay dues" and "Charge dues to all active"
+  skip them ("Charge PNM dues" is status `pnm` only) and their row has a "New brother" chip; the Service Hours
+  progress row shows the pledge requirement with the same chip. `closingWrites` saves them in `terms/{old}/pnm`, so
+  past views compute that term with the pledge rules.
 
 ## Settings
 
@@ -109,7 +132,8 @@ settings/sheetAliases/{nameKey} { name, uid } | { name, ignore: true }   -- shee
 terms/{termId}                  { label, startDate, endDate, duesDueDate, duesChargedAt, status: active|closed, source?: 'sheet', ...audit }
 terms/{termId}/policy           { eventTypes, policy, savedAt }   -- the numbers the term was run with, written when the term
                                                                -- closes; OpsCore.termSettings lays it over current settings.
-terms/{termId}/pnm              { <uid>: true }                  -- who was a pledge that term. Written when Semester Setup
+terms/{termId}/pnm              { <uid>: true }                  -- who was on pledge rules that term (pledges, and new
+                                                               -- brothers who pledged in it). Written when Semester Setup
                                                                -- closes the term; readable by members like the rest of `terms`.
                                                                -- Past views (My Tracker, member page) use it for "was a PNM in
                                                                -- that term"; a term closed before this existed has none, so they
@@ -120,7 +144,7 @@ terms/{termId}/pnmSaved         true                             -- written with
 ```
 `settings/` is readable by every approved member and writable by admins and `perms/settings` holders, so
 `sheetPolicy` and `sheetAliases` must never hold anything personal beyond a name.
-Defaults come from the Fall 2026 bylaws, the Standards Board procedures and the tracker's Config tab. Notable: chapter meetings cost 2 unexcused with 2 free per term; voting chapters 5; rush events 2; initiation and philanthropy 7 (excused still 2); committee meetings 1. Warning at 7, bad standing at 10. Buy-out $50 at 10 demerits, +$25 per further 5, cap $125. Service: 12 hours / 3 events for brothers (owner's choice; bylaws say 8), 8 / 3 for PNMs; 1 demerit per hour short and 2 per event short, applied next term. Dues $250, late one day after due date, $5 per week for two weeks then $10 per week.
+Defaults come from the Fall 2026 bylaws, the Standards Board procedures and the tracker's Config tab. Notable: chapter meetings cost 2 unexcused with 2 free per term; voting chapters 5; rush events 2; initiation and philanthropy 7 (excused still 2); committee meetings 1. Warning at 7, bad standing at 10. Buy-out $50 at 10 demerits, +$25 per further 5, cap $125. Service: 12 hours / 3 events for brothers (owner's choice; bylaws say 8), 8 / 3 for PNMs and for new brothers in the term they pledged (pledge rules); 1 demerit per hour short and 2 per event short, applied next term (never under pledge rules). Dues $250, late one day after due date, $5 per week for two weeks then $10 per week.
 
 ## Attendance, excuses, demerits (per term)
 
@@ -141,7 +165,7 @@ adjustments/{term}/{uid}/{id}           { points, reason, enteredBy, date, ...au
 rollover/{term}/{uid}                   { points, from, note, ...audit }
 standing/{term}/{uid}                   { override: good|warning|bad|null, reason, setBy, setAt }
 ```
-`PortalOps.saveAttendance(term, eventId, marks, profile)` writes both attendance shapes and flips `recorded`. **No mark on a recorded event means the person was not on roll call (PNM, co-op, abroad, inactive, joined later) and the event is skipped**; an explicit `present: false` is an absence.
+`PortalOps.saveAttendance(term, eventId, marks, profile)` writes both attendance shapes and flips `recorded`. **No mark on a recorded event means the person was not on roll call (pledge, co-op, abroad, alumni, joined later) and the event is skipped**; an explicit `present: false` is an absence.
 
 Excuse flow: `excuse.html` → `PortalOps.submitExcuses` (one request per ticked event, shared photos) → Standards Board queue → `PortalOps.decideExcuse` (writes the excuse and its flag; decisions can be changed) → when roll is taken an absent + approved `absent`-kind request is charged the type's `excused` rate. `late`/`leaveEarly` requests never excuse an absence; those people are marked present. `OpsCore.excuseTiming` applies the 24-hour rule (`policy.attendance.excuseHoursBefore`, event `time` or `defaultEventTime`).
 
@@ -383,10 +407,11 @@ service date checks (`OpsCore.serviceDateProblem`) always have a lower bound in 
   waiting (Standards Board), service entries waiting (Service Hours), each linked to its page; zero counts are left
   out, and nothing open reads "Nothing is still open in {term}."
 - the roll-overs, for every status that counts as active: `serviceShortfallNext` from `OpsCore.computeDemerits` as
-  of today, with the pledge requirement for a brother whose status is `pnm` (before December 2026 a pledge was
-  measured against the brother requirement);
-- how many brothers would be charged dues (with no Dues due date: "Set a Dues due date to charge dues to the N
-  brothers who pay them.");
+  of today with `pnm: OpsCore.pledgeRules(entry, closing term)`. A new brother in the term he pledged is on pledge
+  rules, which carry nothing, so he is left out (before December 2026 a pledge was measured against the brother
+  requirement);
+- how many brothers would be charged dues in the new term: statuses with `chargedDues`, less anyone on pledge rules
+  in the new term (with no Dues due date: "Set a Dues due date to charge dues to the N brothers who pay them.");
 - what happens to the balances owed: "N brothers owe $X in {old}; ticked, their balances move to {new} as one charge
   each." or, with the carry box off, "... their balances will stay in {old}." This line follows the boxes.
 
@@ -405,7 +430,8 @@ is not carried) and writes ONE multi-path update:
 2. From `OpsCore.closingWrites` (pure, tested in `ops-tests.html`), for the closing term:
    - `terms/{old}/policy = { eventTypes, policy, savedAt }`: the numbers the term was run with, so a later settings
      change does not change its totals;
-   - `terms/{old}/pnm = { uid: true }` for every brother whose status is `pnm` at the close (null when none) and
+   - `terms/{old}/pnm = { uid: true }` for every brother on pledge rules in the closing term at the close
+     (`OpsCore.pledgeRules`: status `pnm`, or `pledgedIn === old`; null when none) and
      `terms/{old}/pnmSaved = true`;
    - when "Carry unpaid balances into the new term" is ticked, for each brother who owes on the close day (`today`,
      the local day): `ledger/{old}/{uid}/carry_{chargeKey}` `carried` entries (the fixed amount each charge owes that
@@ -422,7 +448,7 @@ is not carried) and writes ONE multi-path update:
 3. `terms/{next}` (`label`, dates, `duesDueDate`, `status: 'active'`, `duesChargedAt` when dues are charged) and
    `settings/currentTerm = next`.
 4. `rollover/{next}/{uid} = { points, from, note }` for each roll-over in the preview (when ticked).
-5. `ledger/{next}/{uid}/dues_{next}` for every status with `chargedDues` (when ticked and a dues date is set).
+5. `ledger/{next}/{uid}/dues_{next}` for every status with `chargedDues`, less anyone on pledge rules in the new term (when ticked and a dues date is set).
 
 No path is inside another (`terms/{old}/…` children sit beside `status` and `closedAt`; `duesChargedAt` goes inside
 the new term object). The ledger never overwrites, so `dues_{next}`, `balance_{old}` and the `carry_` keys are new
@@ -442,8 +468,9 @@ Why the module looks the way it does. Change these only on purpose.
 - Excuse reasons and photos are readable only by the brother, the Standards Chair and admins; everyone else uses
   `excuseFlags`. The Regent does not hold the `standards` capability. Admins (the Regent and Vice Regent among
   them) can read reasons and photos.
-- Statuses: active, co-op, abroad, inactive, alumni and PNM all keep portal access; only active brothers are on roll
-  call, pay dues and vote (editable in Chapter Settings). No attendance mark on a recorded event = not on roll call.
+- Statuses: active, co-op, abroad, alumni and pledge all keep portal access; only active brothers are on roll
+  call, pay dues and vote (editable in Chapter Settings). A new brother pays no brother dues in the term he pledged
+  (pledge rules). No attendance mark on a recorded event = not on roll call.
 - A late fee is money owed, not a demerit trigger: once the principal is paid the fee stops growing and is still owed;
   payment demerits follow the principal only.
 - "Reset at the start of a semester" = Semester Setup: start a new term code, then bulk-schedule events.

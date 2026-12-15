@@ -77,15 +77,20 @@
   /** Names/roll/status/positions for every non-pending member; readable by any member. */
   function loadDirectory() { return db.ref('directory').once('value').then(function (s) { return s.val() || {}; }); }
 
+  /** The public part of a user for directory/{uid}. pledgedIn (a new brother's pledge term, OpsCore.pledgeRules) only when set. */
   function directoryEntry(u) {
-    return { name: u.name || '', rollNumber: u.rollNumber || '', status: u.status || 'active', positions: u.positions || {}, sortOrder: u.sortOrder || 0 };
+    var e = { name: u.name || '', rollNumber: u.rollNumber || '', status: u.status || 'active', positions: u.positions || {}, sortOrder: u.sortOrder || 0 };
+    if (u.pledgedIn) e.pledgedIn = u.pledgedIn;
+    return e;
   }
 
   /**
    * Save membership fields for one user. Recomputes perms and the legacy role
    * and mirrors the public part into directory/ in the same write.
-   * patch may contain: name, rollNumber, status, positions, sortOrder, inactiveSince, notes,
-   * and statusEffective ('YYYY-MM-DD', not stored on the user) for the status history row.
+   * patch may contain: name, rollNumber, status, positions, sortOrder, inactiveSince, notes, pledgedIn (a term
+   * code like 'F26', or null to clear it), and statusEffective ('YYYY-MM-DD', not stored on the user) for the
+   * status history row. A pledge made active (pnm -> active) without pledgedIn in the patch gets
+   * pledgedIn = the current term, so he keeps pledge rules for the term he pledged (OpsCore.pledgeRules).
    * A status change is also appended to statusHistory/{uid}. It takes effect at the next
    * roll call: attendance only counts events where the person was marked.
    */
@@ -102,6 +107,9 @@
       delete next.setAdmin;
       if (!next.positions) next.positions = {};
       if (!next.status) next.status = cur.role === 'pending' ? 'pending' : 'active';
+      if (cur.status === 'pnm' && next.status === 'active' && !Object.prototype.hasOwnProperty.call(patch || {}, 'pledgedIn')) next.pledgedIn = currentTerm();
+      if (!next.pledgedIn) delete next.pledgedIn;
+      else if (!/^[FS]\d{2}$/.test(String(next.pledgedIn))) throw new Error('Pledged in must be a term code like F26.');
       next.perms = C.permsFor(next.positions, settings);
       // Admin: hand-made admins stay admin; the Regent, Vice-Regent and Standards Chair are admin
       // while they hold the position (OpsCore.roleFor).
@@ -115,7 +123,6 @@
       updates['users/' + uid] = next;
       var before = cur.status || (cur.role === 'pending' ? 'pending' : (cur.role ? 'active' : ''));
       if (before !== next.status) {
-        if (next.status === 'inactive' && !next.inactiveSince) next.inactiveSince = effective;
         updates['statusHistory/' + uid + '/' + db.ref().push().key] = { from: before || null, to: next.status, effective: effective,
           by: profile.uid, byName: profile.name || profile.email || '', at: new Date().toISOString() };
       }

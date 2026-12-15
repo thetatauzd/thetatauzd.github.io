@@ -20,7 +20,8 @@
     .admin-table input.roll-input:focus { border-color: #FFCC33; background: #fffde7; outline: none; }
     .roll-saved { color: #2e7d32; font-size: 0.78rem; margin-left: 0.35rem; }
     .section-empty { color: #999; padding: 0.75rem 0; }
-    .admin-table select.status-select { padding: 0.3rem 0.4rem; border: 1px solid #ddd; border-radius: 5px; font: inherit; font-size: 0.85rem; }
+    .admin-table select.status-select, .admin-table select.pledged-select { padding: 0.3rem 0.4rem; border: 1px solid #ddd; border-radius: 5px; font: inherit; font-size: 0.85rem; }
+    .pledged-in { display: block; margin-top: 0.35rem; font-size: 0.75rem; color: #666; white-space: nowrap; }
     .pos-chips { display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; }
     .pos-chip { background: #fffde7; border: 1px solid #FFCC33; color: #8B0000; border-radius: 10px; padding: 0.05rem 0.5rem; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
     .pos-edit { background: none; border: 1px solid #ddd; border-radius: 5px; padding: 0.15rem 0.5rem; font-size: 0.75rem; cursor: pointer; color: #555; }
@@ -83,7 +84,7 @@
   <main class="portal-container standards-main ops-section">
     <div class="portal-card" id="card-migrate" style="display:none; border:2px solid #FFCC33;">
       <h2>Upgrade member records</h2>
-      <p class="step-hint">Some accounts still use the old single role. Upgrading gives everyone a status (active, inactive, co-op, alumnus, PNM), a set of positions, and permissions derived from those positions. Nothing is lost; the old role is kept in sync automatically.</p>
+      <p class="step-hint">Some accounts still use the old single role. Upgrading gives everyone a status (active, co-op, abroad, alumni, pledge), a set of positions, and permissions derived from those positions. Nothing is lost; the old role is kept in sync automatically.</p>
       <button type="button" class="btn btn-primary btn-small" id="btn-migrate">Upgrade <span id="migrate-count"></span> records</button>
       <span id="migrate-status" class="step-hint"></span>
     </div>
@@ -99,7 +100,7 @@
 
     <div class="portal-card" id="card-pending">
       <h2>Pending approval <span class="count-pill" id="count-pending"></span></h2>
-      <p class="step-hint">New registrations. Approving makes them an <strong>active brother</strong>; choose PNM instead for a pledge.</p>
+      <p class="step-hint">New registrations. Approving makes them an <strong>active brother</strong>; choose Pledge instead for someone still pledging.</p>
       <div class="table-scroll"><table class="admin-table">
         <thead><tr><th>Name</th><th>Email</th><th>Roll #</th><th>Approve as</th><th></th></tr></thead>
         <tbody id="tbody-pending"></tbody>
@@ -114,11 +115,11 @@
           <option value="">Everyone</option>
           <option value="positions">Officers &amp; chairs</option>
           <option value="active">Active brothers</option>
-          <option value="pnm">PNMs</option>
-          <option value="other">Co-op / abroad / inactive / alumni</option>
+          <option value="pnm">Pledges</option>
+          <option value="other">Co-op / abroad / alumni</option>
         </select>
       </div>
-      <p class="step-hint">Status controls dues, quorum and voting. Positions grant what each person can do on the site (permissions are shown under the name). Roll numbers are digits only.</p>
+      <p class="step-hint">Status controls dues, quorum and voting. <strong>Pledged in</strong> gives a new brother the pledge rules for the term he pledged: the pledge service hours, no brother dues and no roll-over. It is set when a pledge is made active. Positions grant what each person can do on the site (permissions are shown under the name). Roll numbers are digits only.</p>
       <div class="table-scroll"><table class="admin-table" id="members-table">
         <thead><tr><th>Name</th><th>Roll #</th><th>Status</th><th>Positions</th><th>Access</th><th></th></tr></thead>
         <tbody id="tbody-members"></tbody>

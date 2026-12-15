@@ -28,7 +28,7 @@
     var rec = terms[t] && typeof terms[t] === 'object' ? terms[t] : null;
     // Everything this term needs is computed here and handed to render(), so a quick switch of terms cannot mix two.
     // A closed term's late fees stop on the day it closed (local day), not today.
-    var ctx = { S: PortalOps.termSettings(siteS, t, rec), asOf: C.closeDay(rec), pnmRec: rec };
+    var ctx = { S: PortalOps.termSettings(siteS, t, rec), asOf: C.closeDay(rec), pnmRec: rec, term: t };
     termLabels = {};
     Object.keys(terms).forEach(function (k) { termLabels[k] = (terms[k] && terms[k].label) || k; });
     return Promise.all([
@@ -43,7 +43,8 @@
 
   function render(ctx, d) {
     var S = ctx.S, asOfOpts = ctx.asOf ? { asOf: ctx.asOf } : {};
-    var isPnm = C.pnmInTerm(ctx.pnmRec, uid, person.status);
+    // A closed term answers from its saved pledge list; an open one from pledgeRules (a pledge, or a new brother in the term he pledged).
+    var isPnm = C.isClosedTerm(ctx.pnmRec) ? C.pnmInTerm(ctx.pnmRec, uid, person.status) : C.pledgeRules(person, ctx.term);
     var attendance = {};
     Object.keys(d.att.val || {}).forEach(function (eid) { attendance[eid] = {}; attendance[eid][uid] = d.att.val[eid]; });
     var excusedEvents = {};

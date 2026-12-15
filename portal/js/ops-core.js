@@ -55,10 +55,8 @@
       active:    { label: 'Active',           order: 1, countsAsActive: true,  chargedDues: true,  votes: true },
       coop:      { label: 'Co-op',            order: 2, countsAsActive: false, chargedDues: false, votes: false },
       abroad:    { label: 'Abroad',           order: 3, countsAsActive: false, chargedDues: false, votes: false },
-      inactive:  { label: 'Inactive',         order: 4, countsAsActive: false, chargedDues: false, votes: false },
-      pnm:       { label: 'PNM (pledge)',     order: 5, countsAsActive: false, chargedDues: false, votes: false },
-      alumnus:   { label: 'Alumni',           order: 6, countsAsActive: false, chargedDues: false, votes: false },
-      graduated: { label: 'Graduated',        order: 7, countsAsActive: false, chargedDues: false, votes: false }
+      pnm:       { label: 'Pledge',           order: 5, countsAsActive: false, chargedDues: false, votes: false },
+      alumnus:   { label: 'Alumni',           order: 6, countsAsActive: false, chargedDues: false, votes: false }
     },
     eventTypes: {
       chapter:      { label: 'Chapter Meeting',   order: 1, unexcused: 2, excused: 0, freePerTerm: 2, source: 'Bylaws Art. II Sec. 11: two absences from weekly meetings per semester' },
@@ -257,6 +255,18 @@
     return !!(def && def.chargedDues);
   }
 
+  /**
+   * Pledge rules for one term: true for a pledge (status 'pnm') and for a new brother in the term he pledged
+   * (entry.pledgedIn === term). Under them a brother owes the pledge service requirement (policy.service.pnmHours,
+   * pnmEvents), pays no brother dues and rolls no service shortfall into the next term. They decide requirements,
+   * dues and roll-over only: voting, links, roster membership and the Marshal's pledge list still go by status.
+   * entry: a directory entry or profile ({ status, pledgedIn }); term: a term id like 'F26'.
+   */
+  function pledgeRules(entry, term) {
+    if (!entry) return false;
+    return entry.status === 'pnm' || (!!entry.pledgedIn && entry.pledgedIn === term);
+  }
+
   /** Upgrade a legacy users/{uid} record (role only) to status + positions + perms. */
   function upgradeUser(user, settings) {
     var u = clone(user || {});
@@ -279,7 +289,7 @@
   /**
    * This person's mark for an event, or null. Roll call writes a mark for
    * everyone on the roll that night, so NO mark means "was not on roll call"
-   * (PNM, co-op, abroad, inactive, joined later) and the event is skipped.
+   * (pledges, co-op, abroad, alumni, joined later) and the event is skipped.
    */
   function markFor(attendance, eventId, uid) {
     var ev = attendance && attendance[eventId];
@@ -527,6 +537,10 @@
 
   // ── Service hours ──
 
+  /**
+   * One brother's service for a term. opts.pnm: he is on pledge rules (pledgeRules): the pledge requirement
+   * (pnmHours, pnmEvents), and no shortfall demerits, because pledge rules roll nothing into the next term.
+   */
   function serviceSummary(entries, settings, opts) {
     var p = withDefaults(settings).policy.service;
     opts = opts || {};
@@ -553,7 +567,7 @@
       hoursShort: hoursShort, eventsShort: eventsShort,
       extraHours: Math.max(0, approved - hoursRequired),
       met: hoursShort === 0 && eventsShort === 0,
-      shortfallDemerits: hoursShort * p.perHourShort + eventsShort * p.perEventShort,
+      shortfallDemerits: opts.pnm ? 0 : hoursShort * p.perHourShort + eventsShort * p.perEventShort,
       entries: list
     };
   }
@@ -826,7 +840,8 @@
   /**
    * Everything Semester Setup's Start writes for the CLOSING term, as { path: value } for its one multi-path update:
    *   terms/{old}/policy    { eventTypes, policy, savedAt: now }: the numbers the term ran with (input.settings)
-   *   terms/{old}/pnm       { uid: true } for each directory entry whose status is 'pnm' at the close; null when none
+   *   terms/{old}/pnm       { uid: true } for each directory entry on pledge rules in the closing term (pledgeRules: a
+   *                         pledge, or a new brother who pledged in it) at the close; null when none
    *   terms/{old}/pnmSaved  true (Firebase drops an empty map; see pnmInTerm)
    * and, when input.carry, for each brother in input.ledger who owes on input.today (carryEntries): the carried
    * entries in ledger/{old}/{uid} and one ledger/{id}/{uid}/balance_{old} charge, each with createdBy, createdByName
@@ -847,7 +862,7 @@
     var s = withDefaults(input.settings), out = {};
     out['terms/' + old + '/policy'] = { eventTypes: clone(s.eventTypes), policy: clone(s.policy), savedAt: now };
     var dir = input.directory || {}, pnm = {}, pledges = 0;
-    Object.keys(dir).forEach(function (uid) { if ((dir[uid] || {}).status === 'pnm') { pnm[safe(uid)] = true; pledges++; } });
+    Object.keys(dir).forEach(function (uid) { if (pledgeRules(dir[uid], old)) { pnm[safe(uid)] = true; pledges++; } });
     out['terms/' + old + '/pnm'] = pledges ? pnm : null;
     out['terms/' + old + '/pnmSaved'] = true;
     if (!input.carry) return out;
@@ -934,6 +949,7 @@
     roleFor: roleFor,
     isActiveStatus: isActiveStatus,
     isChargedStatus: isChargedStatus,
+    pledgeRules: pledgeRules,
     upgradeUser: upgradeUser,
     computeDemerits: computeDemerits,
     demeritTimeline: demeritTimeline,

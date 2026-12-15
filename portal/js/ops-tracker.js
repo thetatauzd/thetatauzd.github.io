@@ -106,7 +106,7 @@
   function renderAll(opts) {
     opts = opts || {};
     var asOf = opts.asOf, past = !!opts.past, yet = past ? '' : ' yet';
-    var S = past ? PortalOps.termSettings(siteSettings, term, terms[term]) : facts.settings, isPnm = past ? C.pnmInTerm(terms[term], me.uid, me.status) : me.status === 'pnm';
+    var S = past ? PortalOps.termSettings(siteSettings, term, terms[term]) : facts.settings, isPnm = past ? C.pnmInTerm(terms[term], me.uid, me.status) : C.pledgeRules(me, term);   // a pledge, or a new brother in the term he pledged
     var dem = C.computeDemerits(me.uid, facts, S, { pnm: isPnm, asOf: asOf });
     var led = C.ledgerSummary(facts.ledger, S, { asOf: asOf });
     var svc = dem.service;
@@ -126,7 +126,7 @@
     var erases = Number((p.service || {}).extraHourErases) || 0;
     $('st-explain').textContent = 'Warning at ' + p.warningThreshold + ', bad standing at ' + p.badStandingThreshold + '.' +
       (erases > 0 ? ' Each service hour past ' + svc.hoursRequired + ' erases ' + demeritsWord(erases) + '.' : '') +
-      ' A buy-out fine resets you to 0.' + (past ? '' : ' Service shortfalls are added next term.');
+      ' A buy-out fine resets you to 0.' + (past || isPnm ? '' : ' Service shortfalls are added next term.');   // pledge rules carry none
     var kv = [['Carried in from last term', dem.rolloverPoints]];
     Object.keys(dem.perType).forEach(function (t) {
       var x = dem.perType[t];
@@ -205,7 +205,7 @@
     $('svc-events').textContent = svc.distinctEvents + ' of ' + svc.eventsRequired;
     $('svc-explain').textContent = svc.met ? 'Requirement met.' + (erases > 0 ? ' Each extra approved hour erases ' + demeritsWord(erases) + '.' : '') :
       (past ? 'Ended ' + svc.hoursShort + ' hour' + (svc.hoursShort === 1 ? '' : 's') + ' short' + (svc.eventsShort ? ' and ' + svc.eventsShort + ' event' + (svc.eventsShort === 1 ? '' : 's') + ' short' : '') + '.' :
-        'Still need ' + svc.hoursShort + ' hour' + (svc.hoursShort === 1 ? '' : 's') + (svc.eventsShort ? ' and ' + svc.eventsShort + ' more event' + (svc.eventsShort === 1 ? '' : 's') : '') + '. Falling short adds ' + svc.shortfallDemerits + ' demerits next term.');
+        'Still need ' + svc.hoursShort + ' hour' + (svc.hoursShort === 1 ? '' : 's') + (svc.eventsShort ? ' and ' + svc.eventsShort + ' more event' + (svc.eventsShort === 1 ? '' : 's') : '') + '.' + (svc.shortfallDemerits ? ' Falling short adds ' + svc.shortfallDemerits + ' demerits next term.' : ''));
     var entries = svc.entries.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
     // One row per entry: the event with its chips stacked at the right, then "Oct 15 | 4 hours", then any review note
     $('svc-tbody').innerHTML = entries.length ? entries.map(function (e) {
@@ -216,7 +216,7 @@
     }).join('') : '<li class="section-empty">Nothing logged' + yet + ' this term.</li>';
 
     // Pledge (current term only)
-    var showPledge = isPnm && !past;
+    var showPledge = me.status === 'pnm' && !past;   // the initiation checklist is for pledges, not for a new brother on pledge rules
     $('card-pledge').classList.toggle('hidden', !showPledge);
     if (showPledge) {
       PortalOps.db.ref('pledges/' + me.uid).once('value').then(function (s) {
@@ -286,7 +286,7 @@
     return PortalOps.loadSettings().then(function () {
       return PortalOps.loadMyFacts(PortalOps.currentTerm(), profile.uid);
     }).then(function (f) {
-      var dem = C.computeDemerits(profile.uid, f, f.settings, { pnm: profile.status === 'pnm' });
+      var dem = C.computeDemerits(profile.uid, f, f.settings, { pnm: C.pledgeRules(profile, PortalOps.currentTerm()) });
       var led = C.ledgerSummary(f.ledger, f.settings);
       var svc = dem.service;
       setTile('stat-balance', money(led.balance), led.balance > 0.005 ? 'stat-owing' : 'stat-clear');

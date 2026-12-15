@@ -47,7 +47,7 @@
       var d = all.directory[uid];
       return includeInactive ? d.status !== 'pnm' : C.isActiveStatus(d.status, S);
     }).map(function (uid) {
-      var r = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), S);
+      var r = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), S, { pnm: C.pledgeRules(all.directory[uid], term) });   // a new brother owes the pledge hours in the term he pledged
       r.name = name(uid); r.roll = C.rollKey(all.directory[uid].rollNumber); r.status = all.directory[uid].status;
       return r;
     });
@@ -141,7 +141,7 @@
     return list;
   }
   function excEvent(x) { return x.eventId ? ((all.events || {})[x.eventId] || { title: x.eventId, missing: true }) : { title: x.eventText || 'Unlisted event', date: x.eventDate, unlisted: true }; }
-  function demFor(uid) { return demCache[uid] || (demCache[uid] = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), S, { pnm: (all.directory[uid] || {}).status === 'pnm' })); }
+  function demFor(uid) { return demCache[uid] || (demCache[uid] = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), S, { pnm: C.pledgeRules(all.directory[uid], term) })); }
 
   /**
    * One request: a 44px tick box (pending, editors only), then the name with the kind and status chips, the event,

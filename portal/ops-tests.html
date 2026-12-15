@@ -139,6 +139,11 @@
     eq('service: only entries the chair ticks count as events, same event once', svcEv.distinctEvents, 1);
     var pnmSvc = C.serviceSummary({}, S, { pnm: true });
     eq('PNM service requirement 8 hours / 3 events', [pnmSvc.hoursRequired, pnmSvc.eventsRequired], [8, 3]);
+    // Task 7d: pledge rules roll nothing into the next term (Semester Setup's Start rolls over only what computeDemerits carries).
+    var pnmShort = C.serviceSummary({ s1: { hours: 2, eventName: 'Habitat', date: '2026-09-19', status: 'approved' } }, S, { pnm: true });
+    eq('service: pledge rules still show the hours and events short, but carry no shortfall demerits', [pnmShort.hoursShort, pnmShort.eventsShort, pnmShort.met, pnmShort.shortfallDemerits], [6, 3, false, 0]);
+    eq('computeDemerits: pledge rules carry nothing into the next term; a brother short of everything carries 12 + 6',
+      [C.computeDemerits('u', { events: {}, service: {} }, S, { pnm: true }).serviceShortfallNext, C.computeDemerits('u', { events: {}, service: {} }, S).serviceShortfallNext], [0, 18]);
     var extra = C.computeDemerits('u', { events: {}, service: { s1: { hours: 15, eventId: 'a', status: 'approved' } } }, S);
     eq('3 extra hours erase 3 demerits', extra.serviceCredit, -3);
 
@@ -240,6 +245,22 @@
     var up = C.upgradeUser({ role: 'regent', name: 'X' }, S);
     eq('upgradeUser: regent → active + regent position + settings perm', [up.status, up.positions.regent, up.perms.settings, up.role], ['active', true, true, 'regent']);
     eq('isActiveStatus: coop is not active', C.isActiveStatus('coop', S), false);
+    // Task 7d: a new brother keeps pledge rules (pledge hours, no brother dues, no roll-over) for the term he pledged.
+    eq('pledgeRules: a pledge has them in any term',
+      [C.pledgeRules({ status: 'pnm' }, 'F26'), C.pledgeRules({ status: 'pnm' }, 'S27'), C.pledgeRules({ status: 'pnm', pledgedIn: 'F26' }, 'S27')], [true, true, true]);
+    eq('pledgeRules: an active brother who pledged in F26 has them in F26, not in S27',
+      [C.pledgeRules({ status: 'active', pledgedIn: 'F26' }, 'F26'), C.pledgeRules({ status: 'active', pledgedIn: 'F26' }, 'S27')], [true, false]);
+    eq('pledgeRules: an active brother without pledgedIn, a missing term, a null or missing entry',
+      [C.pledgeRules({ status: 'active' }, 'F26'), C.pledgeRules({ status: 'active' }), C.pledgeRules(null, 'F26'), C.pledgeRules(undefined, 'F26')], [false, false, false, false]);
+    eq('statuses: Active, Co-op, Abroad, Alumni, with Pledge and Pending approval kept; no inactive or graduated',
+      C.sortByOrder(C.values(C.withDefaults({}).statuses)).map(function (s) { return s.key + ': ' + s.label; }),
+      ['pending: Pending approval', 'active: Active', 'coop: Co-op', 'abroad: Abroad', 'pnm: Pledge', 'alumnus: Alumni']);
+    eq('isActiveStatus and isChargedStatus are unchanged for the kept statuses',
+      ['pending', 'active', 'coop', 'abroad', 'pnm', 'alumnus'].map(function (st) { return [C.isActiveStatus(st, S), C.isChargedStatus(st, S)]; }),
+      [[false, false], [true, true], [false, false], [false, false], [false, false], [false, false]]);
+    eq('isActiveStatus and isChargedStatus: a missing status is active; a removed one (inactive, graduated) is neither',
+      [C.isActiveStatus(undefined, S), C.isChargedStatus(undefined, S), C.isActiveStatus('inactive', S), C.isChargedStatus('inactive', S), C.isActiveStatus('graduated', S), C.isChargedStatus('graduated', S)],
+      [true, true, false, false, false, false]);
     eq('rollKey: 415X! → 415', C.rollKey('415X!'), '415');
     eq('nameKey: Luis Ortega Jr. → luis_ortega_jr', C.nameKey('Luis Ortega Jr.'), 'luis_ortega_jr');
     eq('termName: F26 → Fall 2026, S27 → Spring 2027', [C.termName('F26'), C.termName('S27')], ['Fall 2026', 'Spring 2027']);
@@ -407,6 +428,11 @@
       [{ sam: true, jordan: true }, true, true, 8, true, '2026-12-14T17:00:00.000Z']);
     var cwNone = C.closingWrites(cwInput({ directory: { taylor: { status: 'active' }, alex: { status: 'alumnus' } } }));
     eq('closingWrites: no pledges stores pnm null and pnmSaved true', ['terms/F26/pnm' in cwNone, cwNone['terms/F26/pnm'], cwNone['terms/F26/pnmSaved']], [true, null, true]);
+    // Task 7d: Riley Quinn pledged in F26 and is active now, so past views of F26 compute him as a pledge. Morgan Hale pledged in S26.
+    var cwNew = C.closingWrites(cwInput({ directory: { sam: { status: 'pnm' }, riley: { status: 'active', pledgedIn: 'F26' }, morgan: { status: 'active', pledgedIn: 'S26' }, taylor: { status: 'active' } } }));
+    eq('closingWrites: an active brother who pledged in the closing term is saved as one of its pledges; one who pledged earlier is not',
+      [cwNew['terms/F26/pnm'], cwNew['terms/F26/pnmSaved'], C.pnmInTerm({ status: 'closed', closedAt: '2026-12-14T17:00:00.000Z', pnmSaved: true, pnm: cwNew['terms/F26/pnm'] }, 'riley', 'active')],
+      [{ sam: true, riley: true }, true, true]);
     var cwBefore = C.ledgerSummary(carryFixture(), cwS, { asOf: '2026-12-14' });
     var cwSamOld = carryFixture(), cwSamNew = cwUnder(cw, 'ledger/F26/sam/');
     Object.keys(cwSamNew).forEach(function (k) { cwSamOld[k] = cwSamNew[k]; });
