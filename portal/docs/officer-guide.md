@@ -6,7 +6,7 @@ Technology Chair to check your position on User Management. New to the exec? Rea
 
 The site is the record. Every number it uses (demerits per event, thresholds, dues, late fees, service requirement)
 comes from **Chapter Settings**, so the site always follows the bylaws as they are written there. Each closed term
-keeps the numbers it was run with, and brothers see their own past terms on My Tracker.
+keeps the numbers it was run with, and brothers see their own past terms on Stats.
 
 Every exec position (Regent, Vice-Regent, Treasurer, Scribe, Corresponding Secretary, Marshal, Standards Chair)
 holds every capability, so every exec officer can open every Chapter Ops page and read excuse reasons and photos.
@@ -259,7 +259,7 @@ and the sections follow what your capability may read.
 
 ## Every brother and PNM
 
-- **My Tracker**: standing, demerits with a dated history, free chapter absences left,
+- **Stats**: standing, demerits with a dated history, free chapter absences left,
   attendance, dues and fees, service hours, pledge progress for PNMs, and **Past terms** (from Spring 2027). The portal
   home shows one "Your standing" card with four rows: Demerits, Standing, Balance due, Service hours.
 - **Request an excuse**: tick every event it covers. For partial absences choose *Arriving late* or *Leaving early*

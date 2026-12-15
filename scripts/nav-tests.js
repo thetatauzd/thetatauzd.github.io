@@ -177,14 +177,14 @@ ok('buildMenus source assigns navSheetHtml(profile) to #nav-sheet', /getElementB
 var added = src.slice(src.indexOf('function escHtml'), src.indexOf('global.PortalAuth'));
 ok('the new menu code is plain ES5', added.length > 0 && !/=>|`|^\s*(let|const|class)\s/m.test(added));
 
-// Timeline header (My Tracker, member page): 13px label, wraps at spaces only, narrower number columns under 360px.
+// Timeline header (Stats, member page): 13px label, wraps at spaces only, narrower number columns under 360px.
 var css = require('fs').readFileSync(require('path').join(__dirname, '..', 'portal', 'css', 'portal.css'), 'utf8');
 var tlPhone = css.slice(css.indexOf('@media (max-width: 600px) {\n  .ops-section .timeline li'), css.indexOf('/* Roll call'));
 ok('timeline header keeps the 13px label size on phones', !/tl-head[^}]*font-size/.test(tlPhone));
 ok('timeline header never breaks inside a word', !/overflow-wrap:\s*anywhere/.test(tlPhone));
 ok('timeline columns are narrowed at 360px and under', /@media \(max-width: 360px\) \{\s*\.ops-section \.timeline li \{ grid-template-columns: 3\.6rem minmax\(0, 1fr\) 3\.2rem 2\.8rem/.test(tlPhone));
 
-// Shared heritage patterns (Task 3 hand-offs, first used by My Tracker).
+// Shared heritage patterns (Task 3 hand-offs, first used by Stats).
 function rule(sel) { var i = css.indexOf('\n' + sel + ' {'); return i < 0 ? '' : css.slice(i, css.indexOf('}', i) + 1); }
 var statValue = rule('.stat-tile .stat-value');
 var plain = /font-size:\s*([\d.]+)rem;(?:\s*\/\*[^*]*\*\/)?\s*font-size:\s*clamp\([^)]*cqi/.exec(statValue);
@@ -228,14 +228,14 @@ ok('Treasurer: at 360px and under the amount box gets half the pay form or more 
 // The page is called Demerits (the address stays standards-board); "Standards Board" stays for the chapter body.
 ok('Demerits: the menu label, page title and header say Demerits', /href: 'standards-board', label: 'Demerits'/.test(src) && /<title>Brother Portal \u2013 Demerits<\/title>/.test(sbHtml) && /<h1 class="page-title">Demerits<\/h1>/.test(sbHtml));
 
-// Menu labels are sentence case; "My Tracker" and "Demerits" are names. My Tracker says the same in the menu, tab and header.
+// Menu labels are sentence case; "Stats" and "Demerits" are names. Stats says the same in the menu, tab and header.
 var navLabels = all(/label: '([^']*)'/g, src.slice(src.indexOf('var NAV = {'), src.indexOf('function visibleNav')));
-var NAMES = ['My Tracker', 'Demerits', 'Chapter Ops', 'Voting', 'Standards', 'Treasurer', 'Marshal', 'Attendance', 'Newsletters', 'Website'];
+var NAMES = ['Stats', 'Demerits', 'Chapter Ops', 'Voting', 'Standards', 'Treasurer', 'Marshal', 'Attendance', 'Newsletters', 'Website'];
 var titleCase = navLabels.filter(function (l) { return NAMES.indexOf(l) === -1 && /\s[A-Z]/.test(l.replace(/\bPortal home\b/, '')); });
 eq('menu labels are sentence case (names aside)', titleCase, []);
 ok('menu labels include the sentence-case ones', ['Family tree', 'Event timer', 'Service hours', 'Semester setup', 'Chapter settings', 'User management', 'Portal links'].every(function (l) { return navLabels.indexOf(l) !== -1; }));
 var trHtml = fs.readFileSync(path.join(root, 'portal/tracker.html'), 'utf8');
-ok('My Tracker: the menu label, tab title and header say My Tracker', /href: 'tracker', label: 'My Tracker'/.test(src) && /<title>My Tracker<\/title>/.test(trHtml) && /<h1>My Tracker<\/h1>/.test(trHtml) && !/Theta Tau Tracker/.test(trHtml + src));
+ok('Stats: the menu label, tab title and header say Stats', /href: 'tracker', label: 'Stats'/.test(src) && /<title>Stats<\/title>/.test(trHtml) && /<h1>Stats<\/h1>/.test(trHtml) && !/Theta Tau Tracker/.test(trHtml + src));
 
 console.log('');
 console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');

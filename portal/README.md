@@ -116,7 +116,7 @@ portal/
 ├── chapter-results.html  # Chapter-friendly results view (pass/fail, no percentages)
 ├── timer.html            # Synchronized event timer
 ├── newsletters-admin.html # Upload & manage chapter newsletters (admin only)
-├── tracker.html          # My Tracker: standing, demerits, attendance, dues, service,
+├── tracker.html          # Stats: standing, demerits, attendance, dues, service,
 │                         #   pledge progress, Past terms (js/ops-tracker.js)
 ├── tracker-preview.html  # Redirect to tracker (old bookmarks)
 ├── excuse.html, log-service.html   # Brothers' excuse and service-hours forms (active and pledge)
@@ -144,7 +144,7 @@ portal/
     ├── timer.js            # Synchronized timer logic
     ├── ops-core.js         # Chapter Ops math (pure): demerits, dues, late fees, service, pledges
     ├── ops-db.js           # Chapter Ops Firebase glue (PortalOps)
-    ├── ops-tracker.js      # My Tracker and the home tiles
+    ├── ops-tracker.js      # Stats and the home tiles
     ├── roster.js           # Sign-up autofill (ROSTER_GATEWAY_URL)
     ├── attendance.js, standards-board.js, treasurer.js, service.js, marshal.js, semester.js, settings.js,
     │   member.js, excuse.js, log-service.js    # one script per Chapter Ops page
@@ -161,7 +161,7 @@ Sign-in is **Google only**. After signing in for the first time, brothers comple
 | Role | Access |
 |---|---|
 | `pending` | Waiting screen only. Auto-redirects to portal home the instant an admin approves. |
-| `brother` (and `pnm`, `standards`, `regent`) | Portal home, voting, results, My Tracker, family tree. |
+| `brother` (and `pnm`, `standards`, `regent`) | Portal home, voting, results, Stats, family tree. |
 | `rush_chair` | All above + Event Timer controls. |
 | `admin` | Full access: all pages, Standards and Regent View, session history, user management, timer controls. The Regent, Vice-Regent and Standards Chair are admins while they hold the position; the Technology Chair is made admin by hand. |
 
@@ -183,7 +183,7 @@ Attendance, excuses, demerits, dues, service hours and pledges. The full referen
 the start and end of each semester are in [`docs/semester-checklist.md`](docs/semester-checklist.md). The 2027 exec's
 guide is [`docs/exec-handover.md`](docs/exec-handover.md).
 
-**The site is the record** (since December 2026; one-way). Brothers use My Tracker and the site's excuse and service
+**The site is the record** (since December 2026; one-way). Brothers use Stats and the site's excuse and service
 forms. Officers work on the Chapter Ops pages. Fall 2026 keeps the retired sheet's numbers in `settings/sheetPolicy`:
 never delete it. Each closed term keeps its own numbers in `terms/{term}/policy`.
 

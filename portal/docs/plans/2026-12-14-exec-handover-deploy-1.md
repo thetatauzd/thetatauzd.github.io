@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Deploy 1 of the approved design: brothers see site numbers everywhere (My Tracker, past terms, home
+**Goal:** Deploy 1 of the approved design: brothers see site numbers everywhere (Stats, past terms, home
 tiles), every Tracker-sheet link is gone from the portal, every page works at 375px, and the audit bugs are fixed.
 
 **Architecture:** New math goes into the pure `portal/js/ops-core.js` with tests first. A new term-settings rule
@@ -191,11 +191,11 @@ Phases 1 to 4. Phases 5 to 7 (restyle, docs, rules publish, off-site steps) get 
 - [ ] **Step 2:** `semester.js`: `TS = PortalOps.termSettings(S, term, all.termRecord)`; delete the `TS.sheetRules`
   sentence at 138. `member.js:26`: pass the selected term's record from the `terms` it already loads (line 133).
 - [ ] **Step 3:** Verify: `node scripts/ops-tests.js` all OK. In Chrome on `/portal/standards-board`,
-  `PortalTotalsCheck.compare('F26', '2026-12-14')` → `differ: []`. Open My Tracker, Standards Board, Treasurer,
+  `PortalTotalsCheck.compare('F26', '2026-12-14')` → `differ: []`. Open Stats, Standards Board, Treasurer,
   Service and Semester Setup (Preview only): no console errors.
 - [ ] **Step 4:** Commit: `Term settings: a closed term's saved numbers, then F26's sheet numbers, then current`.
 
-### Task 3: My Tracker on site data, with past terms
+### Task 3: Stats on site data, with past terms
 
 **Files:**
 - Modify: `portal/tracker.html` (replace the body), `portal/tracker-preview.html` (becomes a redirect)
@@ -240,7 +240,7 @@ Phases 1 to 4. Phases 5 to 7 (restyle, docs, rules publish, off-site steps) get 
   shows Standing, Demerit history, Attendance, Dues & fees, Service hours; `#card-past` is hidden (no closed term
   exists yet); `/portal/tracker?term=F26` renders like the current view (F26 is the current term, so not a past
   view); no console errors.
-- [ ] **Step 5:** Commit: `My Tracker reads the site, with past terms at the bottom; the preview URL redirects`.
+- [ ] **Step 5:** Commit: `Stats reads the site, with past terms at the bottom; the preview URL redirects`.
 
 ### Task 4: Home tiles from site data; Home without the sheet
 
@@ -282,7 +282,7 @@ Phases 1 to 4. Phases 5 to 7 (restyle, docs, rules publish, off-site steps) get 
   `attendance`, `marshal`, `service`, `settings`, `standards-board`, `timer`, `treasurer`; `newsletters-admin.html:187`
 - Modify: `portal/portal-links.html:41`
 
-- [ ] **Step 1:** `auth.js`: remove the `form`/`siteOnly`/`sheetOnly` docs and keys, the "My Tracker (preview)"
+- [ ] **Step 1:** `auth.js`: remove the `form`/`siteOnly`/`sheetOnly` docs and keys, the "Stats (preview)"
   entry, the "Refresh from sheet" (`import`) entry, `initialHref` (use `it.href`), the `data-form`,
   `data-site-href`, `data-site-only`, `data-sheet-only` and `class="hidden"` attributes in `navItemsHtml`,
   `withOpsMode`, `applyModeToMenus`, its call and its export. Semester Setup must show in the menu for
@@ -503,8 +503,8 @@ Phases 1 to 4. Phases 5 to 7 (restyle, docs, rules publish, off-site steps) get 
   a −1 "test" correction; log a 1-hour "test" service entry as the owner and approve it with 0 hours and "counts as a service event"
   unticked, so no total changes; save Chapter Settings
   with no change; run Semester Setup Preview. Roll call and excuses: create a test event, mark the owner present,
-  file and withdraw a test excuse, then delete the event. Check My Tracker after each step.
-- [ ] **Step 4:** Non-officer check: the owner (or a brother) signs in as a non-officer and opens Home, My Tracker,
+  file and withdraw a test excuse, then delete the event. Check Stats after each step.
+- [ ] **Step 4:** Non-officer check: the owner (or a brother) signs in as a non-officer and opens Home, Stats,
   `excuse`, `log-service` and a vote with a code. This needs the owner; ask them.
 - [ ] **Step 5:** Commit: `Cache number to v=51`. Deploy 1 is ready to merge; merging and pushing wait for the owner.
 
