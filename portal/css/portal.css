@@ -1236,6 +1236,7 @@ body {
   #card-attendance .admin-table { display: table; white-space: normal; overflow-x: visible; }
   #card-attendance .admin-table th, #card-attendance .admin-table td { padding: 0.6rem 0.4rem; white-space: normal; overflow-wrap: anywhere; }
   #card-attendance .att-you { width: 1%; }
+  #card-attendance .att-you, #card-attendance .att-you * { white-space: nowrap; overflow-wrap: normal; }   /* the mark stays on one line; the event name wraps instead */
   #card-attendance .att-you .pill, #card-attendance .att-you span { font-size: 0.78rem; }
 }
 
