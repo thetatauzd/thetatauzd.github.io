@@ -885,6 +885,21 @@
     return yy === 0 ? null : 'F' + (yy < 11 ? '0' : '') + (yy - 1);
   }
 
+  /** The term after this one: F26 -> S27, S27 -> F27. null for anything that is not a term code, or past F98. */
+  function nextTerm(id) {
+    var m = TERM_RE.exec(String(id));
+    if (!m) return null;
+    var yy = Number(m[2]);
+    if (m[1] === 'S') return 'F' + m[2];
+    return yy >= 99 ? null : 'S' + (yy + 1 < 10 ? '0' : '') + (yy + 1);
+  }
+
+  /** The default day an update window opens for a term: Jan 1 for a Spring term, Aug 1 for a Fall term, of its year ('' for junk). */
+  function termStartDay(id) {
+    var m = TERM_RE.exec(String(id));
+    return m ? '20' + m[2] + (m[1] === 'S' ? '-01-01' : '-08-01') : '';
+  }
+
   /**
    * The settings to compute a term with. A saved term policy ({ eventTypes, policy }) is laid over a deep copy;
    * else settings.sheetPolicy when it is for this term; else settings itself.
@@ -1115,6 +1130,21 @@
   var UPDATE_ASKED = { active: true, coop: true, abroad: true, pnm: true };
   /** Statuses a brother may send in his update (the users key for Alumni is 'alumnus'). */
   var UPDATE_STATUSES = { active: true, coop: true, abroad: true, alumnus: true };
+
+  /**
+   * How many brothers were asked for an update and how many have one: { asked, sent }. directory: uid -> { status };
+   * updates: updates/{term} (uid -> update). Asked means active, co-op, abroad or pledge; alumni and pending sign-ups are not counted.
+   */
+  function updateCounts(directory, updates) {
+    var dir = isObj(directory) ? directory : {}, ups = isObj(updates) ? updates : {}, out = { asked: 0, sent: 0 };
+    Object.keys(dir).forEach(function (uid) {
+      var st = dir[uid] && dir[uid].status;
+      if (typeof st !== 'string' || !own(UPDATE_ASKED, st)) return;
+      out.asked++;
+      if (hasUpdate(ups[uid])) out.sent++;
+    });
+    return out;
+  }
 
   /** True when an update node holds anything (an empty object from a missing node is not an update). */
   function hasUpdate(update) { return !!update && (typeof update !== 'object' || Object.keys(update).length > 0); }
@@ -1448,6 +1478,9 @@
     ledgerSummary: ledgerSummary,
     termOrder: termOrder,
     prevTerm: prevTerm,
+    nextTerm: nextTerm,
+    termStartDay: termStartDay,
+    updateCounts: updateCounts,
     termSettings: termSettings,
     hasTermRecords: hasTermRecords,
     serviceDateProblem: serviceDateProblem,

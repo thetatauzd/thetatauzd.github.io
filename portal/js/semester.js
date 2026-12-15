@@ -243,6 +243,53 @@
     }).catch(function (err) { setStatus('nt-status', err.message || 'Failed.', 'error'); btn.disabled = false; });
   }
 
+  // ── Brother updates (the update window) ──
+
+  var buTerm = null;
+
+  /** One plain sentence about the newest window and how many brothers have sent. Counts only what was read; a failed read says so. */
+  function renderWindow() {
+    var el = $('bu-current'), now = Date.now();
+    var read = function (path) { return PortalOps.db.ref(path).once('value').then(function (s) { return s.val(); }); };
+    read('updateWindows').then(function (all) {
+      all = all || {};
+      var terms = Object.keys(all).filter(function (t) { return /^[FS]\d{2}$/.test(t); }).sort(C.termOrder);
+      if (!terms.length) { el.textContent = 'No update window has been opened yet.'; return; }
+      var t = terms[terms.length - 1], w = all[t] || {};
+      var state = C.openUpdateTerm(all, now) === t ? 'open now' : (typeof w.closesAtMs === 'number' && w.closesAtMs <= now ? 'closed' : (typeof w.opensAtMs === 'number' && w.opensAtMs > now ? 'not open yet' : 'closed'));
+      var line = 'Latest window: ' + t + ', opens ' + (w.opensAt ? fmtDate(w.opensAt) : 'on a day not recorded') + ', ' + state + '.';
+      return Promise.all([read('updates/' + t), PortalOps.loadDirectory()]).then(function (r) {
+        var n = C.updateCounts(r[1], r[0]);
+        el.textContent = line + ' ' + n.sent + ' of ' + n.asked + ' brothers have sent an update (counting active, co-op, abroad and pledge brothers; alumni and pending sign-ups are not counted).';
+      }).catch(function () { el.textContent = line + ' The number who have sent cannot be read right now.'; });
+    }).catch(function () { el.textContent = 'The update windows cannot be read yet, so there is nothing to show here. Everything else on this page works as usual.'; });
+  }
+
+  function openWindowNow() {
+    var day = $('bu-opens').value;
+    if (!buTerm) return setStatus('bu-status', 'There is no next semester to open.', 'error');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return setStatus('bu-status', 'Pick the day the window opens.', 'error');
+    if (!confirm('Open the ' + C.termName(buTerm) + ' update window on ' + fmtDate(day) + '? Any earlier window closes when this one opens.')) return;
+    var btn = $('btn-open-window'); btn.disabled = true; setStatus('bu-status', 'Opening…');
+    PortalMembers.openWindow(buTerm, day, { uid: me.uid, name: me.name || '' }).then(function () {
+      PortalOps.logChange(term, 'updates', buTerm, 'Opened the ' + buTerm + ' update window on ' + day, me);
+      setStatus('bu-status', 'The ' + buTerm + ' window is set to open on ' + fmtDate(day) + '.', 'success');
+      renderWindow();
+    }).catch(function (err) { setStatus('bu-status', (err && err.message) || 'Could not open the window.', 'error'); }).then(function () { btn.disabled = false; });
+  }
+
+  function initUpdates() {
+    if (!PortalOps.hasPerm(me, 'settings')) return;   // hasPerm is true for an admin
+    buTerm = C.nextTerm(term);
+    $('bu-term').textContent = buTerm || '';
+    $('bu-cur').textContent = term;
+    $('bu-opens').value = C.termStartDay(buTerm);
+    $('btn-open-window').disabled = !buTerm;
+    $('btn-open-window').addEventListener('click', openWindowNow);
+    $('card-updates').classList.remove('hidden');
+    renderWindow();
+  }
+
   // ── Photos ──
 
   function renderPhotos() {
@@ -329,7 +376,7 @@
       ['nt-dues', 'nt-carry', 'nt-due'].forEach(function (k) { $(k).addEventListener('change', renderPreviewLine); });
       $('nt-due').addEventListener('input', renderPreviewLine);
       $('btn-start-term').addEventListener('click', startTerm);
-      renderDrafts(); renderPhotos();
+      renderDrafts(); renderPhotos(); initUpdates();
       PortalOps.db.ref('events/' + term).on('value', function (snap) { events = snap.val() || {}; renderEvents(); });
       $('page-status').classList.add('hidden'); $('page-body').classList.remove('hidden');
     }).catch(function (err) { $('page-status').textContent = (err && err.message) || 'Could not load.'; });

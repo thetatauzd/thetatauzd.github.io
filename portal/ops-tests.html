@@ -412,6 +412,13 @@
 
     // ── Terms, carried balances, open items, service dates (exec handover) ──
     eq('term order: S26 < F26 < S27 < F27', ['F27', 'S27', 'F26', 'S26'].sort(C.termOrder), ['S26', 'F26', 'S27', 'F27']);
+    eq('nextTerm: S27 -> F27, F26 -> S27, F99 -> S100 is refused, junk -> null', [C.nextTerm('S27'), C.nextTerm('F26'), C.nextTerm('F99'), C.nextTerm('junk')], ['F27', 'S27', null, null]);
+    eq('nextTerm is the inverse of prevTerm', [C.prevTerm(C.nextTerm('F26')), C.prevTerm(C.nextTerm('S27'))], ['F26', 'S27']);
+    eq('termStartDay: a Spring term opens Jan 1, a Fall term Aug 1, of its year; junk is empty', [C.termStartDay('S27'), C.termStartDay('F27'), C.termStartDay('F05'), C.termStartDay('x')], ['2027-01-01', '2027-08-01', '2005-08-01', '']);
+    var ucDir = { a: { status: 'active' }, b: { status: 'coop' }, c: { status: 'abroad' }, d: { status: 'pnm' }, e: { status: 'alumnus' }, f: { status: 'pending' }, g: { status: 'active' } };
+    eq('updateCounts: counts the asked statuses (active, co-op, abroad, pledge) and those with an update; alumni and pending are left out',
+      [C.updateCounts(ucDir, { a: { status: 'active' }, d: { submittedAt: 'x' }, e: { status: 'alumnus' }, zz: { status: 'active' } })], [{ asked: 5, sent: 2 }]);
+    eq('updateCounts: no updates and nothing at all give zero', [C.updateCounts(ucDir, null), C.updateCounts(null, null)], [{ asked: 5, sent: 0 }, { asked: 0, sent: 0 }]);
     eq('prevTerm: S27 → F26, F26 → S26, junk → null', [C.prevTerm('S27'), C.prevTerm('F26'), C.prevTerm('junk')], ['F26', 'S26', null]);
     var tsSettings = C.withDefaults({ sheetPolicy: { term: 'F26', policy: { service: { hoursRequired: 8 } } } });
     function TS(term, tp) { return C.termSettings(tsSettings, term, tp); }

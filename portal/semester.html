@@ -59,6 +59,19 @@
         <p class="step-hint" id="sm-summary"></p>
       </div>
 
+      <div class="portal-card hidden" id="card-updates">
+        <h2>Brother updates <span class="count-pill" id="bu-term"></span></h2>
+        <p class="step-hint">Opening the window asks every active, co-op, abroad and pledge brother to send a short update the next time he signs in. A new window closes the earlier one. The code is the semester after <span id="bu-cur"></span>, so it cannot be mistyped.</p>
+        <p class="step-hint" id="bu-current" aria-live="polite">Checking…</p>
+        <div class="add-row">
+          <div style="flex:0 0 170px;"><label class="field-label" for="bu-opens">Opens on</label><input id="bu-opens" class="field" type="date"></div>
+        </div>
+        <div class="req-actions">
+          <button type="button" class="btn btn-primary btn-small tap" id="btn-open-window">Open the window</button>
+        </div>
+        <p class="status-line" id="bu-status"></p>
+      </div>
+
       <div class="live-grid live-grid--forms-left">
       <div class="live-side">
 
@@ -143,6 +156,7 @@
   <script src="js/auth.js?v=57"></script>
   <script src="js/ops-core.js?v=57"></script>
   <script src="js/ops-db.js?v=57"></script>
+  <script src="js/members-db.js?v=57"></script>
   <script src="js/semester.js?v=57"></script>
 </body>
 </html>
