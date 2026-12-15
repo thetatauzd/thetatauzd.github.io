@@ -88,17 +88,20 @@
    * and statusEffective ('YYYY-MM-DD', not stored on the user) for the status history row.
    * A status change is also appended to statusHistory/{uid}. It takes effect at the next
    * roll call: attendance only counts events where the person was marked.
+   * A pending record was written by the person signing up, so only its name, email, roll, created time
+   * and requested category are kept (OpsCore.pendingBase): approving him gives only what the admin chose.
    */
   function saveUser(uid, patch, profile) {
     return Promise.all([loadSettings(), db.ref('users/' + uid).once('value')]).then(function (r) {
       var settings = r[0];
       var cur = r[1].val() || {};
-      var next = Object.assign({}, cur, patch || {});
+      var base = C.pendingBase(cur);
+      var next = Object.assign({}, base, patch || {});
       var effective = next.statusEffective || C.ymd(new Date());
       delete next.statusEffective;
       // patch.setAdmin true / false: an admin made them admin, or removed the admin they were given
-      // by hand (OpsCore.roleFor). It is an instruction, not a stored field.
-      var grant = typeof next.setAdmin === 'boolean' ? next.setAdmin : undefined;
+      // by hand (OpsCore.roleFor). It is an instruction read only from the admin's save, never stored.
+      var grant = patch && typeof patch.setAdmin === 'boolean' ? patch.setAdmin : undefined;
       delete next.setAdmin;
       if (!next.positions) next.positions = {};
       if (!next.status) next.status = cur.role === 'pending' ? 'pending' : 'active';

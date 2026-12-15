@@ -238,6 +238,20 @@
     return { role: legacyRole(plain), adminVia: null };
   }
 
+  /**
+   * The stored record an admin's save builds on (PortalOps.saveUser). The person signing up writes his own
+   * record while it is pending (database rules), so from a pending record only the sign-up's own fields are
+   * taken: anything else he wrote there (setAdmin, adminVia, positions, perms, ...) is dropped, and approving
+   * him gives only what the admin chose. A missing field stays missing. Any other record is copied whole.
+   */
+  var PENDING_FIELDS = ['email', 'name', 'rollNumber', 'createdAt', 'requestedStatus'];
+  function pendingBase(cur) {
+    var src = cur || {}, out = {};
+    var keys = src.role === 'pending' ? PENDING_FIELDS : Object.keys(src);
+    keys.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(src, k)) out[k] = src[k]; });
+    return out;
+  }
+
   function isActiveStatus(status, settings) {
     var s = withDefaults(settings);
     var def = s.statuses[status || 'active'];
@@ -910,6 +924,7 @@
     ADMIN_POSITIONS: ADMIN_POSITIONS,
     adminByPosition: adminByPosition,
     roleFor: roleFor,
+    pendingBase: pendingBase,
     isActiveStatus: isActiveStatus,
     isChargedStatus: isChargedStatus,
     upgradeUser: upgradeUser,

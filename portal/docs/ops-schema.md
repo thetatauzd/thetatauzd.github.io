@@ -69,7 +69,7 @@ settings/mode   { source: 'sheet' | 'site',              -- missing or unreadabl
 3. **Terms.** Operational nodes are keyed by term (`F26`, `S27`). `settings/currentTerm` names the live one. Rollover copies only what policy says carries forward (service shortfall demerits).
 4. **Append-only money and discipline.** Ledger entries and adjustments are never edited; add a `reversal` or a correcting entry. Every officer write carries `createdBy`, `createdByName`, `createdAt` (`PortalOps.audit`).
 5. **Legacy `role` string stays.** Older pages and the voting rules key on `users/{uid}/role`. It is recomputed by `OpsCore.roleFor` on every save:
-   - a hand-made admin (role `admin`, no `adminVia`: **Make admin** on User Management, which saves with `setAdmin: true`) stays admin until an admin presses **Remove admin** (`setAdmin: false`; `setAdmin` is never stored);
+   - a hand-made admin (role `admin`, no `adminVia`: **Make admin** on User Management, which saves with `setAdmin: true`) stays admin until an admin presses **Remove admin** (`setAdmin: false`). `setAdmin` is an instruction read only from the admin's save (the patch), never from the stored record, and it is never stored;
    - **the Regent, the Vice-Regent and the Standards Chair are admins while they hold the position** (`OpsCore.ADMIN_POSITIONS`, owner's call 2026-11-30), stored as `role: 'admin'` with `adminVia: 'position'`. Removing the position, or a status of pending, pnm, inactive, alumnus or graduated, takes it away at the next save. The list is in code, not Chapter Settings, so a `perms/settings` holder cannot grant admin;
    - otherwise `OpsCore.legacyRole`: standards_chair → `standards`; regent → `regent`; recruitment_chair → `rush_chair`; status pnm → `pnm`; pending → `pending`; else `brother`.
    A role only changes when an admin saves the person on User Management (or presses its refresh-everyone button).
@@ -91,6 +91,8 @@ meta/schemaVersion   2
 Statuses (`settings/statuses`): `pending, active, coop, abroad, inactive, pnm, alumnus, graduated`. Each has `countsAsActive` (on roll call, quorum, "active brothers"), `chargedDues`, `votes`. Every non-pending status can sign in. Only `active` votes. A status change takes effect at the next roll call: attendance only counts events where the person has a mark, and roll call only writes marks for people whose status `countsAsActive` that night.
 
 Write path: `PortalOps.saveUser(uid, patch, profile)` — recomputes perms and role, mirrors `directory/`, `roster/`, `rosterByName/` in one multi-path update. `PortalOps.migrateUsers` upgrades old role-only records (idempotent).
+
+Approving a sign-up: the person signing up writes his own record while it is pending (the rules allow it), so when an admin saves a pending record (Approve, or a roll edit on the pending row) `saveUser` keeps only its name, email, roll, created time and requested category (`email`, `name`, `rollNumber`, `createdAt`, `requestedStatus`; `OpsCore.pendingBase`). Anything else he wrote there (`setAdmin`, `adminVia`, `positions`, `perms`, notes, dates) is dropped, so approval gives only the status the admin chose. Admin comes later, and only from an admin: **Make admin**, or assigning the Regent, Vice-Regent or Standards Chair position. Any other record is saved on top of the whole stored record.
 
 ## Settings
 

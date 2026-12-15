@@ -236,6 +236,23 @@
       C.roleFor({ role: 'admin', status: 'active' }, { role: 'admin', status: 'active', positions: { regent: true } }, false), { role: 'admin', adminVia: 'position' });
     eq('adminByPosition: a false or missing position does not count',
       [C.adminByPosition({ status: 'active', positions: { regent: false } }), C.adminByPosition({ status: 'active' }), C.adminByPosition(null)], [false, false, false]);
+
+    // ── Approving a sign-up: the person signing up writes his own pending record, so saveUser takes only the
+    // sign-up's own fields from it (scripts/saveuser-tests.js runs the whole save) ──
+    var planted = { email: 'rowan.vale@example.com', name: 'Rowan Vale', rollNumber: '901', createdAt: '2026-12-15T00:00:00.000Z', requestedStatus: 'active',
+      role: 'pending', status: 'pending', setAdmin: true, adminVia: 'position', positions: { regent: true }, perms: { admin: true, finance: true },
+      pledgedIn: 'F20', notes: 'planted', sortOrder: -1, statusEffective: '2020-01-01' };
+    eq('pendingBase: a pending record keeps only email, name, roll, created time and requested category',
+      C.pendingBase(planted), { email: 'rowan.vale@example.com', name: 'Rowan Vale', rollNumber: '901', createdAt: '2026-12-15T00:00:00.000Z', requestedStatus: 'active' });
+    eq('pendingBase: ... and drops setAdmin, adminVia, positions, perms, role, status, pledgedIn and every other key',
+      ['setAdmin', 'adminVia', 'positions', 'perms', 'role', 'status', 'pledgedIn', 'notes', 'sortOrder', 'statusEffective'].filter(function (k) { return k in C.pendingBase(planted); }), []);
+    eq('pendingBase: a missing sign-up field stays missing', C.pendingBase({ role: 'pending', name: 'Milo Brandt', setAdmin: true }), { name: 'Milo Brandt' });
+    eq('pendingBase: the pending record itself is not changed', [planted.setAdmin, planted.positions.regent, planted.role], [true, true, 'pending']);
+    var held = { name: 'Milo Brandt', role: 'admin', status: 'active', positions: { regent: true }, adminVia: 'position', notes: 'kept', sortOrder: 3 };
+    var heldCopy = C.pendingBase(held);
+    eq('pendingBase: any other record is copied whole', heldCopy, held);
+    eq('pendingBase: ... into a new object', heldCopy !== held, true);
+    eq('pendingBase: no record gives an empty object', [C.pendingBase(null), C.pendingBase(undefined)], [{}, {}]);
     eq('perms: a stored false beats a default true', C.permsFor({ treasurer: true }, { positions: { treasurer: { perms: { finance: true, settings: false } } } }), { finance: true, tree: true });
     var up = C.upgradeUser({ role: 'regent', name: 'X' }, S);
     eq('upgradeUser: regent → active + regent position + settings perm', [up.status, up.positions.regent, up.perms.settings, up.role], ['active', true, true, 'regent']);
