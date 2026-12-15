@@ -60,8 +60,8 @@
           : '<input id="' + id + '" class="field" ' + (f[2] === 'list' ? 'value="' + esc((v || []).join(', ')) + '"' : 'type="number" step="' + (f[2] === 'int' ? '1' : 'any') + '" value="' + esc(v) + '"') + '>';
         return '<div style="flex:1 1 200px;"><label class="field-label" for="' + id + '">' + esc(f[1]) + '</label>' + input + '</div>';
       }).join('');
-      return '<section class="setup-step"><h3>' + esc(g.title) + ' <span class="step-hint" style="margin:0; font-weight:400;">' + esc(g.source) + '</span></h3><div class="add-row">' + inputs + '</div>' +
-        '<div class="add-row" style="align-items:center; margin-top:0.5rem;"><button type="button" class="btn btn-primary btn-small pol-save" data-g="' + g.key + '" style="margin:0;">Save ' + esc(g.title.toLowerCase()) + '</button><span class="status-line" id="pol-status-' + g.key + '" style="margin:0;"></span></div></section>';
+      return '<section class="setup-step"><h3>' + esc(g.title) + ' <span class="step-hint group-source" style="margin:0; font-weight:400;">' + esc(g.source) + '</span></h3><div class="add-row">' + inputs + '</div>' +
+        '<div class="add-row" style="align-items:center; margin-top:0.5rem;"><button type="button" class="btn btn-primary btn-small pol-save" data-g="' + g.key + '" style="margin:0;">Save ' + esc(/^[A-Z]+$/.test(g.title) ? g.title : g.title.toLowerCase()) + '</button><span class="status-line" id="pol-status-' + g.key + '" style="margin:0;"></span></div></section>';
     }).join('');
     $('policy-groups').querySelectorAll('.pol-save').forEach(function (b) { b.addEventListener('click', function () { savePolicyGroup(this.getAttribute('data-g')); }); });
   }

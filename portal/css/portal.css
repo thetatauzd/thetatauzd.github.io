@@ -1434,7 +1434,9 @@ main.ops-section { max-width: 1500px; }
 .ops-section .step-hint { font-size: 1rem; color: var(--muted); margin: 0.25rem 0 0.5rem; line-height: 1.45; }
 .ops-section .setup-step { padding: 1.1rem 0 0.4rem; border-top: 1px solid var(--line); }
 .ops-section .setup-step:first-of-type { border-top: none; padding-top: 0.25rem; }
-.ops-section .setup-step h3 { display: flex; align-items: center; gap: 0.6rem; font-size: 1.05rem; margin-bottom: 0.5rem; color: var(--maroon); }
+.ops-section .setup-step h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; font-size: 1.05rem; margin-bottom: 0.5rem; color: var(--maroon); }
+/* Chapter settings: the group title on its own line, its bylaw source under it */
+.ops-section .setup-step h3 > .group-source { flex-basis: 100%; }
 .ops-section .step-num { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--maroon); color: #fff; font-size: 0.875rem; font-weight: 700; flex-shrink: 0; }
 .ops-section .option-presets { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.75rem 0; }
 .ops-section .option-preset-btn { padding: 0.5rem 1rem; margin: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--text); cursor: pointer; font-size: 0.9375rem; font-weight: 600; font-family: inherit; transition: border-color 150ms, background-color 150ms; }
@@ -1459,6 +1461,7 @@ main.ops-section { max-width: 1500px; }
 .ops-section .count-pill.bad { background: var(--bad-bg); color: var(--bad); }
 .ops-section .count-pill.info { background: var(--info-bg); color: var(--info); }
 .ops-section .count-pill.waived { background: var(--waived-bg); color: var(--waived); }
+.ops-section .count-pill:empty { display: none; }   /* a pill with nothing in it yet (Marshal's Readiness count) is not a grey dash */
 .ops-section .connected-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
 .ops-section .connected-head .field { max-width: 260px; padding: 0.45rem 0.7rem; font-size: 1rem; }
 .ops-section .brother-list { list-style: none; padding: 0; margin: 0.5rem 0 0; max-height: 560px; overflow-y: auto; }
