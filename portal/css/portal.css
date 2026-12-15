@@ -1625,8 +1625,9 @@ main.ops-section { max-width: 1500px; }
 @media (max-width: 600px) {
   .ops-section .timeline li { grid-template-columns: 4.2rem minmax(0, 1fr) 3.4rem 3.4rem; gap: 0.4rem; }
   .ops-section .timeline li.tl-head { letter-spacing: 0; }
-  .ops-section .timeline li.tl-head { font-size: 0.6875rem; }
-  .ops-section .timeline li.tl-head span { overflow-wrap: anywhere; }
+}
+@media (max-width: 360px) {
+  .ops-section .timeline li { grid-template-columns: 3.6rem minmax(0, 1fr) 3.2rem 2.8rem; gap: 0.3rem; }
 }
 
 /* Roll call: thumb-sized buttons for a loud room */
