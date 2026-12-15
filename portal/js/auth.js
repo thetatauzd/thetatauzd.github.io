@@ -374,6 +374,27 @@
     }).join('');
   }
 
+  /** Text for innerHTML (a name is typed by the brother at registration). */
+  function escHtml(s) {
+    return String(s).replace(/[&<>"']/g, function(c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  /**
+   * The phone Menu sheet: the laptop menus in one list. The person's own pages under their name, then
+   * Chapter Ops when it holds a page they can open, then Admin only for role 'admin' (visibleNav('admin')
+   * has no filter of its own; on laptops the Admin dropdown stays hidden for everyone else), then Sign out.
+   */
+  function navSheetHtml(profile) {
+    var html = '<div class="dd-section-label">' + escHtml(profile.name || profile.email || 'Brother') + '</div>' +
+      navItemsHtml(visibleNav('me', profile));
+    var ops = visibleNav('ops', profile);
+    if (ops.some(function(it) { return it.href; })) html += '<div class="dd-section-label">Chapter Ops</div>' + navItemsHtml(ops);
+    if (profile.role === 'admin') html += '<div class="dd-section-label">Admin</div>' + navItemsHtml(visibleNav('admin', profile));
+    return html + '<div class="dd-divider"></div><button type="button" class="dd-signout">Sign out</button>';
+  }
+
   function buildMenus(profile) {
     var meMenu = document.getElementById('dd-menu');
     if (meMenu) meMenu.innerHTML = navItemsHtml(visibleNav('me', profile)) + '<div class="dd-divider"></div><button type="button" class="dd-signout" id="btn-signout">Sign out</button>';
@@ -381,6 +402,61 @@
     if (opsMenu) opsMenu.innerHTML = navItemsHtml(visibleNav('ops', profile));
     var adminMenu = document.getElementById('admin-dd-menu');
     if (adminMenu) adminMenu.innerHTML = navItemsHtml(visibleNav('admin', profile));
+    var sheet = document.getElementById('nav-sheet');
+    if (sheet) sheet.innerHTML = navSheetHtml(profile);
+  }
+
+  /**
+   * Phones (768px and under, see portal.css): one Menu button in place of the three dropdowns. It opens
+   * #nav-sheet, a full-width list under the header. Both go inside the header, so the auth wall hides them
+   * and the 5 voting pages need no new markup. Made once per page; buildMenus fills the list.
+   * Closed by the button, Escape, a tap outside (a see-through backdrop) or a link in it.
+   */
+  function makeNavSheet() {
+    var header = document.querySelector('.portal-header');
+    var info = header && header.querySelector('.user-info');
+    if (!info) return;
+
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'nav-menu-btn';
+    btn.className = 'nav-menu-btn';
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', 'nav-sheet');
+    btn.innerHTML = 'Menu<span class="nav-menu-icon" aria-hidden="true"></span>';
+    info.appendChild(btn);
+
+    var backdrop = document.createElement('div');
+    backdrop.className = 'nav-sheet-backdrop';
+    header.appendChild(backdrop);
+
+    var sheet = document.createElement('div');
+    sheet.id = 'nav-sheet';
+    sheet.className = 'nav-sheet';
+    sheet.setAttribute('role', 'navigation');
+    sheet.setAttribute('aria-label', 'Portal menu');
+    header.appendChild(sheet);
+
+    function isOpen() { return sheet.classList.contains('open'); }
+    function setOpen(open, refocus) {
+      sheet.classList.toggle('open', open);
+      backdrop.classList.toggle('open', open);
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) {
+        var first = sheet.querySelector('a, button');
+        if (first) first.focus();
+      } else if (refocus) {
+        btn.focus();
+      }
+    }
+    btn.addEventListener('click', function() { setOpen(!isOpen(), true); });
+    backdrop.addEventListener('click', function() { setOpen(false, true); });
+    sheet.addEventListener('click', function(e) {
+      if (e.target.closest && e.target.closest('a')) setOpen(false, false);
+    });
+    document.addEventListener('keydown', function(e) {
+      if (isOpen() && (e.key === 'Escape' || e.key === 'Esc')) setOpen(false, true);
+    });
   }
 
   /**
@@ -397,6 +473,7 @@
     var nameEl = document.getElementById('user-name');
     if (nameEl) nameEl.textContent = profile.name || profile.email || 'Brother';
 
+    if (!document.getElementById('nav-sheet')) makeNavSheet();
     buildMenus(profile);
 
     if (role === 'admin') {
@@ -426,12 +503,13 @@
       });
     });
 
-    var signoutBtn = document.getElementById('btn-signout');
-    if (signoutBtn) {
+    var sheetEl = document.getElementById('nav-sheet');
+    [document.getElementById('btn-signout'), sheetEl && sheetEl.querySelector('.dd-signout')].forEach(function(signoutBtn) {
+      if (!signoutBtn) return;
       signoutBtn.addEventListener('click', function() {
         signOut().then(function() { window.location.href = 'login'; });
       });
-    }
+    });
   }
 
   global.PortalAuth = {
@@ -447,6 +525,7 @@
     hasPerm: hasPerm,
     isOfficer: isOfficer,
     visibleNav: visibleNav,
+    navSheetHtml: navSheetHtml,
     signInWithGoogle: signInWithGoogle,
     signOut: signOut,
     registerBrother: registerBrother,

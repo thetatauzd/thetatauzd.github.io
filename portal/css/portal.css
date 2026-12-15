@@ -47,10 +47,13 @@ body {
   min-height: 100vh;
 }
 
+/* ── Header: maroon band, 2px gold line; laptop menus on the right, one Menu sheet on phones (768px and under) ── */
 .portal-header {
-  background: linear-gradient(135deg, var(--color-maroon) 0%, var(--color-maroon-dark) 100%);
+  position: relative;            /* anchors the phone Menu sheet; no z-index, so the voting End-session overlay (999) stays on top */
+  background: var(--header-band);
+  border-bottom: 2px solid var(--gold);
   color: #fff;
-  padding: 1rem 1.5rem;
+  padding: 0.75rem 1.5rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -61,7 +64,8 @@ body {
 .portal-header .header-brand {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.5rem;
+  min-width: 0;
 }
 
 .portal-header .header-brand img {
@@ -71,12 +75,18 @@ body {
   border-radius: 4px;
 }
 
+/* The crest is a 44px tap target; the negative margin keeps the crest itself on the page edge */
 .portal-header .header-brand .logo-link {
   display: flex;
   align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  margin-left: -6px;
   text-decoration: none;
   opacity: 0.9;
-  transition: opacity 0.15s;
+  transition: opacity 150ms;
 }
 
 .portal-header .header-brand .logo-link:hover {
@@ -85,8 +95,10 @@ body {
 
 .portal-header h1 {
   font-family: var(--font-serif);
-  font-size: 1.25rem;
+  font-size: 1.375rem;
   font-weight: 700;
+  line-height: 1.2;
+  min-width: 0;
 }
 
 .portal-header a {
@@ -97,30 +109,34 @@ body {
 .portal-header .user-info {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.5rem;
+  min-width: 0;
 }
 
 .portal-header .nav-dropdown {
   position: relative;
 }
 
+/* Laptop toggles (Chapter Ops, Admin, the name): outlined in 30% white, filled 30% white on hover or open */
 .portal-header .nav-dropdown-toggle {
-  background: rgba(255,255,255,0.12);
+  background: transparent;
   color: #fff;
-  border: 1px solid rgba(255,255,255,0.3);
-  border-radius: 6px;
-  padding: 0.4rem 0.9rem;
-  font-size: 0.9rem;
-  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: var(--radius);
+  min-height: 44px;
+  padding: 0 0.85rem;
+  font: 600 0.95rem/1.2 var(--font-sans);
   cursor: pointer;
-  font-family: inherit;
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.4rem;
+  transition: background-color 150ms, border-color 150ms;
 }
 
-.portal-header .nav-dropdown-toggle:hover {
-  background: rgba(255,255,255,0.2);
+.portal-header .nav-dropdown-toggle:hover,
+.portal-header .nav-dropdown.open .nav-dropdown-toggle {
+  background: rgba(255, 255, 255, 0.3);
+  border-color: rgba(255, 255, 255, 0.5);
 }
 
 .portal-header .nav-dropdown-toggle::after {
@@ -131,43 +147,32 @@ body {
   margin-left: 2px;
 }
 
-.portal-header .nav-dropdown-toggle--admin {
-  background: var(--color-gold);
-  color: var(--color-maroon);
-  border-color: var(--color-gold-dark);
-  font-weight: 600;
+.portal-header #user-name {
+  max-width: 14em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.portal-header .nav-dropdown-toggle--admin:hover {
-  background: var(--color-gold-dark);
-}
-
-.portal-header .nav-dropdown-toggle--admin::after {
-  border-top-color: var(--color-maroon);
-}
-
+/* Menus: paper, 1px line, 6px radius; they slide 8px into place */
 .portal-header .nav-dropdown-menu {
   display: none;
   position: absolute;
   right: 0;
-  top: calc(100% + 4px);
-  background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.2);
-  min-width: 180px;
+  top: calc(100% + 6px);
+  background: var(--paper);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: 0 8px 24px rgba(42, 13, 13, 0.12);
+  padding: 0.25rem 0;
+  min-width: 200px;
   max-width: calc(100vw - 1.5rem);
   z-index: 100;
   overflow: hidden;
 }
 
-/* The admin dropdown sits left of the profile one, so its menu opens rightward
-   to avoid running off the left edge of narrow screens. */
-.portal-header .nav-dropdown-toggle--ops {
-  background: transparent;
-  color: var(--color-gold);
-  border: 1.5px solid var(--color-gold);
-}
-.nav-dropdown-toggle--ops:hover { background: rgba(255, 204, 51, 0.15); }
+/* The Chapter Ops and Admin dropdowns sit left of the name one, so their menus open rightward */
 #ops-dropdown .nav-dropdown-menu { left: 0; right: auto; min-width: 200px; }
 
 #admin-dropdown .nav-dropdown-menu {
@@ -177,57 +182,83 @@ body {
 
 .portal-header .nav-dropdown.open .nav-dropdown-menu {
   display: block;
+  animation: nav-menu-in 200ms var(--ease-menu);
+}
+
+@keyframes nav-menu-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: none; }
 }
 
 .portal-header .nav-dropdown-menu a,
-.portal-header .nav-dropdown-menu button {
+.portal-header .nav-dropdown-menu button,
+.portal-header .nav-sheet a,
+.portal-header .nav-sheet button {
   display: block;
   width: 100%;
-  padding: 0.6rem 1rem;
-  color: #333;
+  padding: 0.55rem 1rem;
+  color: var(--ink);
   text-decoration: none;
-  font-size: 0.9rem;
+  font: 400 1rem/1.35 var(--font-sans);
   border: none;
   background: none;
   text-align: left;
   cursor: pointer;
-  font-family: inherit;
 }
 
 .portal-header .nav-dropdown-menu a:hover,
-.portal-header .nav-dropdown-menu button:hover {
-  background: #f0f0f0;
+.portal-header .nav-dropdown-menu button:hover,
+.portal-header .nav-sheet a:hover,
+.portal-header .nav-sheet button:hover {
+  background: var(--parchment);
 }
 
-.portal-header .nav-dropdown-menu .dd-divider {
+.portal-header .nav-dropdown-menu .dd-divider,
+.portal-header .nav-sheet .dd-divider {
   height: 1px;
-  background: #eee;
-  margin: 0;
+  background: var(--line);
+  margin: 0.25rem 0;
 }
 
-.portal-header .nav-dropdown-menu .dd-section-label {
+.portal-header .nav-dropdown-menu .dd-section-label,
+.portal-header .nav-sheet .dd-section-label {
   padding: 0.6rem 1rem 0.3rem;
   margin-top: 0.3rem;
-  border-top: 1px solid #eee;
-  font-size: 0.7rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.8125rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #999;
+  color: var(--muted);
 }
 
-.portal-header .nav-dropdown-menu .dd-signout {
-  color: #c62828;
+.portal-header .nav-sheet .dd-section-label:first-child {
+  margin-top: 0;
+  border-top: 0;
+}
+
+.portal-header .nav-dropdown-menu .dd-signout,
+.portal-header .nav-sheet .dd-signout {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+/* Phone Menu button and sheet: made by auth.js initNav, shown only at 768px and under (see the mobile block) */
+.portal-header .nav-menu-btn,
+.portal-header .nav-sheet,
+.portal-header .nav-sheet-backdrop {
+  display: none;
 }
 
 .portal-header .btn {
   display: inline-block;
+  flex-shrink: 0;
   padding: 0.5rem 1rem;
-  border-radius: 6px;
-  font-weight: 600;
+  border-radius: var(--radius);
+  font: 600 0.95rem/1.2 var(--font-sans);
+  white-space: nowrap;
   cursor: pointer;
   border: none;
-  font-size: 0.95rem;
 }
 
 .portal-header .btn-primary {
@@ -238,7 +269,24 @@ body {
 .portal-header .btn-ghost {
   background: transparent;
   color: #fff;
-  border: 1px solid rgba(255,255,255,0.5);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  transition: background-color 150ms;
+}
+
+.portal-header .btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* Keyboard focus: gold on the maroon band (maroon would not show), maroon again inside the paper menus */
+.portal-header :focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.portal-header .nav-dropdown-menu :focus-visible,
+.portal-header .nav-sheet :focus-visible {
+  outline: 2px solid var(--maroon);
+  outline-offset: -2px;
 }
 
 .portal-container {
@@ -1007,59 +1055,115 @@ body {
 
 /* ── Mobile ── */
 @media (max-width: 768px) {
+  /* One row: crest + title (up to two lines) + Menu. The three laptop dropdowns give way to the Menu sheet. */
   .portal-header {
     padding: 0.75rem 1rem;
     gap: 0.5rem;
   }
 
-  .portal-header h1 {
-    font-size: 1rem;
-    line-height: 1.25;
-  }
-
-  /* Brand takes the first row, controls sit right-aligned on the second —
-     the full title plus both dropdowns will not fit on one phone-width row. */
   .portal-header .header-brand {
-    gap: 0.5rem;
-    min-width: 0;
-    flex: 1 1 100%;
+    flex: 1 1 10rem;
   }
 
-  .portal-header .header-brand img {
-    height: 28px;
-    width: 28px;
-    flex-shrink: 0;
+  .portal-header h1 {
+    margin: 0;
+    font-size: 1.125rem;
+    line-height: 1.2;
+    text-align: left;
+    overflow: hidden;
+    overflow-wrap: break-word;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 
   .portal-header .user-info {
-    gap: 0.5rem;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    max-width: 100%;
+    flex: 0 1 auto;
     margin-left: auto;
   }
 
-  .portal-header .nav-dropdown-toggle {
-    padding: 0.5rem 0.7rem;
-    font-size: 0.85rem;
+  .portal-header .user-info > .nav-dropdown {
+    display: none;
   }
 
-  /* Keep the menu button compact — the name can be long */
-  .portal-header #user-name {
-    max-width: 8ch;
+  /* pending.html: the email gives way before the title does */
+  .portal-header #user-email {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .portal-header .nav-dropdown-menu {
-    min-width: 200px;
+  /* login.html "Back to site": a 44px tap area */
+  .portal-header > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 
-  .portal-header .nav-dropdown-menu a,
-  .portal-header .nav-dropdown-menu button {
-    padding: 0.85rem 1rem;
-    font-size: 0.95rem;
+  .portal-header .nav-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0 0.75rem;
+    background: rgba(255, 255, 255, 0.3);
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    border-radius: var(--radius);
+    color: #fff;
+    font: 600 0.9375rem/1 var(--font-sans);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 150ms;
+  }
+
+  .portal-header .nav-menu-btn:hover,
+  .portal-header .nav-menu-btn[aria-expanded="true"] {
+    background: rgba(255, 255, 255, 0.4);
+  }
+
+  /* Three bars, drawn in CSS */
+  .portal-header .nav-menu-icon {
+    width: 16px;
+    height: 2px;
+    border-radius: 1px;
+    background: currentColor;
+    box-shadow: 0 -5px 0 currentColor, 0 5px 0 currentColor;
+  }
+
+  /* The sheet hangs under the gold line, full width. Its z-index stays below the voting End-session overlay (999). */
+  .portal-header .nav-sheet.open {
+    display: block;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 2px);
+    z-index: 160;
+    background: var(--paper);
+    color: var(--text);
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 12px 24px rgba(42, 13, 13, 0.14);
+    padding: 0.25rem 0 0.5rem;
+    animation: nav-menu-in 200ms var(--ease-menu);
+  }
+
+  .portal-header .nav-sheet a,
+  .portal-header .nav-sheet button {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 0.5rem 1rem;
+  }
+
+  /* See-through: a tap anywhere outside the sheet closes it */
+  .portal-header .nav-sheet-backdrop.open {
+    display: block;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 150;
   }
 
   .portal-container {
@@ -1143,10 +1247,6 @@ body {
 }
 
 @media (max-width: 480px) {
-  .portal-header h1 {
-    font-size: 0.9rem;
-  }
-
   .portal-nav-grid {
     grid-template-columns: 1fr;
   }
