@@ -1862,6 +1862,12 @@ main.ops-section { max-width: 1500px; }
 
 /* Visible keyboard focus everywhere */
 :focus-visible { outline: 2px solid var(--maroon); outline-offset: 2px; }
+/* On the maroon Regent page and the dark Timer page a maroon ring would vanish: gold there, maroon again on the white card */
+.regent-screen :focus-visible, .timer-screen :focus-visible { outline-color: var(--gold); }
+.regent-screen .portal-card :focus-visible { outline-color: var(--maroon); }
+
+/* Checkboxes and radios on portal pages tick in maroon, not the browser's blue (voting pages keep theirs) */
+:where(.ops-section, .link-scope, .login-card, .pos-panel) :where(input[type="checkbox"], input[type="radio"]) { accent-color: var(--maroon); }
 
 /* Auth wall spinner: cream, not grey. The wall's own style block loads after this file, so beat its specificity. */
 html .auth-spinner { background: var(--cream); }
