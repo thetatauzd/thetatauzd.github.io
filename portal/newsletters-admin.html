@@ -134,6 +134,10 @@
       font-family: inherit;
       max-width: 15rem;
     }
+    /* On a phone the select goes under its label, so it stays inside the card */
+    @media (max-width: 768px) {
+      .nl-row-photo .nl-photo-select { display: block; width: 100%; margin-top: 0.25rem; }
+    }
     .nl-subscribers-summary {
       margin: 0;
       font-weight: 600;

@@ -1605,6 +1605,8 @@ main.ops-section { max-width: 1500px; }
 .ops-section .pick-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 .ops-section .pick-sub { font-size: 0.8125rem; color: var(--muted); }
 .ops-section .photo-add { display: inline-flex; margin: 0; cursor: pointer; }
+/* The file input is hidden inside its "Add a photo" label: the label shows the keyboard focus */
+.ops-section .photo-add:focus-within { outline: 2px solid var(--maroon); outline-offset: 2px; }
 .ops-section .photo-preview { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.6rem; }
 .ops-section .photo-chip { position: relative; width: 84px; height: 84px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: var(--parchment); display: flex; align-items: center; justify-content: center; font-size: 0.75rem; color: var(--muted); }
 .ops-section .photo-chip img { width: 100%; height: 100%; object-fit: cover; }
@@ -1680,7 +1682,8 @@ main.ops-section { max-width: 1500px; }
 .ft-summary { margin: 0.4rem 0 0.6rem; }
 .ft-search-results { position: absolute; left: 0; right: 0; top: calc(100% + 4px); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: 0 6px 20px rgba(42, 13, 13, 0.12); z-index: 30; max-height: 300px; overflow-y: auto; }
 .ft-search-results button { display: flex; justify-content: space-between; gap: 0.6rem; width: 100%; text-align: left; border: none; background: none; padding: 0.55rem 0.8rem; font: inherit; font-size: 0.92rem; cursor: pointer; border-bottom: 1px solid var(--line); }
-.ft-search-results button:hover, .ft-search-results button:focus { background: var(--maroon-50); outline: none; }
+.ft-search-results button:hover, .ft-search-results button:focus { background: var(--maroon-50); }
+.ft-search-results button:focus-visible { outline-offset: -2px; }   /* the maroon ring sits inside the list, not clipped by it */
 .ft-search-results button span { color: var(--muted); font-size: 0.8125rem; white-space: nowrap; }
 .ft-nohit { padding: 0.55rem 0.8rem; font-size: 0.85rem; }
 .ft-stage { position: relative; height: calc(100vh - 215px); min-height: 360px; background: var(--cream); border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
