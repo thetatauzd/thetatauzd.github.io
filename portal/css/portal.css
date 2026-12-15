@@ -2006,8 +2006,8 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 .treasurer-page .check-line { margin-top: 0.5rem; }
 .treasurer-page .check-line input, #fee-list input[type="checkbox"] { width: 20px; height: 20px; margin: 0; accent-color: var(--maroon); }
 
-/* Dues: the amounts as ledger rows, the late-fee rule under them, then the due date and two full-width buttons */
-.treasurer-page .card-note { margin: 0.75rem 0 1rem; }
+/* Dues: the amounts as ledger rows, the late-fee rule under them (the shared .card-note), then the due date and two
+   full-width buttons */
 .btn-stack { display: grid; gap: 0.75rem; margin-top: 1rem; }
 #tr-dues-note { margin: 1rem 0 0; }
 #tr-dues-note:empty { display: none; }
@@ -2059,13 +2059,16 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 .charge-bad { margin: 0 0 0.75rem; font-size: 0.9375rem; font-weight: 600; color: var(--bad); }
 /* "reverse" and "reverse charge": quiet text buttons, 44px tall at every width */
 #bal-list .btn-text { flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 44px; }
-/* Payment form: amount (a third) and method, Record payment full width, Payment plan and Waive halves; stacked under 361px */
+/* Payment form: amount (a third) and method, Record payment full width, Payment plan and Waive halves. Under 361px the
+   amount and method split the row in halves (a third of a 320px form cuts off the owed amount, its placeholder) and
+   Payment plan and Waive stack. */
 #bal-list .pay-form { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.5rem; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
 #bal-list .pay-amt { grid-column: span 2; font-variant-numeric: tabular-nums lining-nums; }
 #bal-list .pay-method { grid-column: span 4; }
 #bal-list .pay-record { grid-column: span 6; }
 #bal-list .pay-half { grid-column: span 3; padding-left: 0.5rem; padding-right: 0.5rem; }
 @media (max-width: 360px) {
+  #bal-list .pay-amt, #bal-list .pay-method { grid-column: span 3; }
   #bal-list .pay-half { grid-column: span 6; }
 }
 @media (min-width: 769px) {

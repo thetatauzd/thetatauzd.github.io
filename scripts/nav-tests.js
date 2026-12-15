@@ -218,6 +218,12 @@ var trCss = trStart < 0 ? '' : css.slice(trStart, trEnd < 0 ? css.length : trEnd
 var trSelectors = trCss.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\{[^{}]*\}/g, '{}').split(/[{},]/).map(function (s) { return s.trim(); }).filter(function (s) { return /\.(cand|rd|rchip)\b/.test(s); });
 ok('Treasurer: the .cand / .rd looks are scoped to #bal-list (settings, service and the voting History page keep theirs)', trCss.length > 0 && trSelectors.length > 0 && trSelectors.every(function (s) { return s.indexOf('#bal-list ') === 0; }));
 ok('Treasurer: no .rchip left in its templates (the voting History page owns that look)', trJs.indexOf('rchip') === -1);
+// The amount box shows the amount owed as its placeholder (Record payment records it when the box is blank). At 320px a
+// third of the pay form (68px) cuts off "15240.5", so at 360px and under the amount gets at least half the form.
+var payPhoneAt = trCss.indexOf('@media (max-width: 360px) {\n  #bal-list .pay-');
+var payPhone = payPhoneAt < 0 ? '' : trCss.slice(payPhoneAt, trCss.indexOf('\n}', payPhoneAt));
+function paySpan(cls) { var m = new RegExp('#bal-list \\.' + cls + '\\b[^{]*\\{ grid-column: span (\\d)').exec(payPhone); return m ? Number(m[1]) : 0; }
+ok('Treasurer: at 360px and under the amount box gets half the pay form or more (the owed amount stays readable)', paySpan('pay-amt') >= 3 && paySpan('pay-method') >= 3 && (paySpan('pay-amt') + paySpan('pay-method') === 6 || paySpan('pay-amt') === 6));
 
 console.log('');
 console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
