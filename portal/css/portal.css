@@ -459,6 +459,8 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
 :where(.portal-container:not(.ops-section):not(.standards-main):not(.link-scope)) .btn.secondary { background: var(--paper); color: var(--maroon); border-color: var(--maroon); }
 :where(.portal-container:not(.ops-section):not(.standards-main):not(.link-scope)) .btn.secondary:hover { background: var(--maroon-50); }
 :where(.portal-container:not(.ops-section):not(.standards-main):not(.link-scope)) .btn:disabled { opacity: 0.5; cursor: default; }
+/* History's Delete is a plain button, not a .btn: size it like the .btn buttons beside it in the session card */
+.session-actions .delete-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; font-family: var(--font-sans); font-weight: 600; }
 
 /* Voting – large tap targets */
 .vote-options {
@@ -1744,8 +1746,11 @@ main.ops-section { max-width: 1500px; }
    own class styles them (nav rows, member names, past-term rows, the LinkedIn link) and buttons are left out. :where()
    keeps the specificity at zero, so any styled link wins. .link-scope is the same for the two admin pages that are not
    .ops-section. */
-:where(.portal-container, .ops-section, .link-scope) a:where(:not(.btn, .member-name, .past-row, .ft-linkedin, .link-list a)) { color: var(--maroon); text-decoration: underline; text-underline-offset: 2px; }
-:where(.portal-container, .ops-section, .link-scope) a:where(:not(.btn, .member-name, .past-row, .ft-linkedin, .link-list a)):where(:hover) { color: var(--maroon-700); }
+:where(.ops-section, .link-scope) a:where(:not(.btn, .member-name, .past-row, .ft-linkedin, .link-list a)) { color: var(--maroon); text-decoration: underline; text-underline-offset: 2px; }
+:where(.ops-section, .link-scope) a:where(:not(.btn, .member-name, .past-row, .ft-linkedin, .link-list a)):where(:hover) { color: var(--maroon-700); }
+/* The left-out links keep no underline at rest (the browser default would show through); member names underline on hover */
+:where(.ops-section, .link-scope) a:where(.member-name, .past-row, .ft-linkedin) { text-decoration: none; }
+:where(.ops-section, .link-scope) a.member-name:where(:hover) { text-decoration: underline; }
 
 /* ══════════════════════════════════════════════════════════════════════════
    Heritage patterns shared by the redesigned pages (new class names: nothing else defines them, so they are not scoped)
