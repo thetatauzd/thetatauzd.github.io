@@ -55,6 +55,15 @@ ok('brother: no Officer guide', h.indexOf('officer-guide') === -1);
 ok('brother: a Sign out button without a second #btn-signout id',
   /<button type="button" class="dd-signout">Sign out<\/button>$/.test(h) && h.indexOf('btn-signout') === -1);
 
+// The Semester update link: only while a window is open and he is asked (the takeover sets profile.updateTerm).
+eq('brother with an open update window: Semester update right after Portal home',
+  hrefs(A.navSheetHtml({ role: 'member', name: 'Alex Example', status: 'active', updateTerm: 'S27' })), ['/portal', 'update'].concat(ME.slice(1)));
+ok('the link reads Semester update', A.navSheetHtml({ role: 'member', name: 'Alex Example', updateTerm: 'S27' }).indexOf('<a href="update">Semester update</a>') !== -1);
+eq('no open window (no updateTerm): no Semester update link, for a brother or an admin',
+  [hrefs(A.navSheetHtml({ role: 'member', name: 'Alex Example', updateTerm: null })).indexOf('update'), navHrefs('me', { role: 'admin' }).indexOf('update')], [-1, -1]);
+eq('admin with an open window: the link too, laptop menu and phone sheet alike',
+  [navHrefs('me', { role: 'admin', updateTerm: 'S27' }).indexOf('update'), hrefs(A.navSheetHtml({ role: 'admin', name: 'Jordan Admin', updateTerm: 'S27' })).indexOf('update')], [1, 1]);
+
 // Empty perms and positions are still a plain brother.
 eq('brother with empty perms and positions: same list',
   hrefs(A.navSheetHtml({ role: 'member', name: 'Alex Example', perms: { finance: false }, positions: {} })), ME);

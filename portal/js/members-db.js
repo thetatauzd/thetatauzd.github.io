@@ -3,13 +3,14 @@
  * Depends on ops-core.js and firebase-config.js. Pages call these; the rules are in firebase-database.rules.json
  * and the layout is in portal/docs/ops-schema.md.
  *
- *   load(uid, term)                  -> { record, profile, photo, update, marks, windowRec }   ({} when missing or denied)
+ *   load(uid, term)                  -> { record, profile, photo, update, marks, windowRec }   ({} when missing, denied or a bad key)
  *   send(uid, term, parts, me)       -> one multi-path update (record, profile, photo, update, marks)
  *   openWindow(term, opensAt, me)    -> opens the update window and closes the previous open one
  *   loadTerm(term)                   -> { updates, marks, records, profiles, earlyAlum, windowRec } for officers
  *
  * send() cleans and checks every field BEFORE it writes: the database refuses a whole multi-path update when one
- * leaf is wrong, so a bad field is named here, in plain words, and nothing is written.
+ * leaf is wrong, so a bad field is named here, in plain words, and nothing is written. Such an error carries
+ * field: true (he can fix it); any other rejection (a refused read or write, a page problem) does not.
  */
 (function (global) {
   'use strict';
@@ -23,14 +24,26 @@
   var PHOTO_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+\/]+=*$/;
   var PHOTO_MAX_CHARS = 90000;   // the rule's limit on the data URL
 
-  function fail(msg) { throw new Error(msg); }
+  /** A value he typed is wrong: the error names the field and carries field: true (he can fix it and send again). */
+  function fail(msg) { var e = new Error(msg); e.field = true; throw e; }
+  /** Not his doing (a page sent something the data layer does not take): no field flag. */
+  function bug(msg) { throw new Error(msg); }
   function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
   function isBlank(v) { return v === undefined || v === null || String(v).trim() === ''; }
   function keyOk(k) { return typeof k === 'string' && k !== '' && !/[.#$\[\]\/]/.test(k); }
 
-  /** Safe read: the value, or null when missing, denied or offline. */
+  /** Safe read for pages that only show data: the value, or null when missing, denied or offline. */
   function read(path) {
     return db().ref(path).once('value').then(function (s) { return s.val(); }, function () { return null; });
+  }
+  /**
+   * Strict read for the write paths (send, openWindow): the value, or null when missing; a refused or failed read
+   * rejects, so a write is never worked out against "nothing stored" when the stored data could not be seen.
+   */
+  function readStrict(path, what) {
+    return db().ref(path).once('value').then(function (s) { return s.val(); }, function () {
+      throw new Error('Could not read ' + what + ', so nothing was saved. Check your connection and try again.');
+    });
   }
   function obj(v) { return v && typeof v === 'object' ? v : {}; }
 
@@ -97,8 +110,16 @@
     return out;
   }
 
+  /** Refuses any key the data layer does not know (a typo in a page would otherwise drop what the brother typed). */
+  function onlyKeys(o, allowed, where) {
+    Object.keys(o).forEach(function (k) {
+      if (allowed.indexOf(k) === -1) bug('The form sent a field the site does not know: ' + where + k + '.');
+    });
+  }
+
   function photoPart(p) {
     if (!p || typeof p !== 'object') fail('Photo is not a picture.');
+    onlyKeys(p, ['data', 'w', 'h', 'bytes'], 'photo.');
     var d = typeof p.data === 'string' ? p.data : '';
     if (!PHOTO_RE.test(d)) fail('Photo must be a JPEG picture.');
     if (d.length > PHOTO_MAX_CHARS) fail('Photo is too big. Choose a smaller picture.');
@@ -116,6 +137,10 @@
   var PROFILE_FIELDS = [['major', function (v) { return text('Major', v, 200); }], ['minor', function (v) { return text('Minor', v, 200); }],
     ['gradTerm', gradTerm], ['bio', function (v) { return text('Bio', v, 1000); }], ['linkedin', linkedin],
     ['societies', function (v) { return text('Societies', v, 1000); }]];
+  function names(fields) { return fields.map(function (f) { return f[0]; }); }
+  var RECORD_KEYS = names(RECORD_FIELDS), PROFILE_KEYS = names(PROFILE_FIELDS).concat(['resumeBankOk', 'resumeUrl']);
+  var PART_KEYS = ['record', 'profile', 'photo', 'update'], UPDATE_KEYS = ['status', 'away', 'earlyAlum'];
+  var AWAY_KEYS = ['where', 'org', 'leaveDate', 'returnDate', 'distance'];
 
   /**
    * Leaf writes for a record or profile against what is stored. Only fields that changed are written, a blank
@@ -153,6 +178,8 @@
 
   function cleanUpdate(u) {
     u = obj(u);
+    onlyKeys(u, UPDATE_KEYS, 'update.');
+    if (u.earlyAlum !== undefined && typeof u.earlyAlum !== 'boolean') bug('The Early Alumnus request must be ticked or not ticked.');
     var out = {};
     // Pledges are asked for an update but see no status section, so a missing status is fine; a wrong one is not.
     if (u.status !== undefined && u.status !== null && u.status !== '') {
@@ -160,6 +187,7 @@
       out.status = u.status;
     }
     var a = obj(u.away), away = {};
+    onlyKeys(a, AWAY_KEYS, 'away.');
     var w = text('Where you will be', a.where, 200), o = text('Company or school', a.org, 200),
       ld = date('Leave date', a.leaveDate), rd = date('Return date', a.returnDate), dist = text('Distance from Columbia', a.distance, 200);
     if (w !== null) away.where = w;
@@ -181,10 +209,13 @@
    */
   function send(uid, term, parts, me) {
     try {
-      if (!keyOk(uid)) fail('Brother is missing.');
-      if (!TERM_RE.test(String(term))) fail('Term must be a code like F26.');
-      if (!me || !keyOk(me.uid)) fail('Sign in again to send.');
+      if (!keyOk(uid)) bug('Brother is missing.');
+      if (!TERM_RE.test(String(term))) bug('Term must be a code like F26.');
+      if (!me || !keyOk(me.uid)) bug('Sign in again to send.');
       parts = obj(parts);
+      onlyKeys(parts, PART_KEYS, '');
+      if (parts.record !== undefined) onlyKeys(obj(parts.record), RECORD_KEYS, 'record.');
+      if (parts.profile !== undefined) onlyKeys(obj(parts.profile), PROFILE_KEYS, 'profile.');
       var clean = {
         record: parts.record === undefined ? null : obj(parts.record),
         profile: parts.profile === undefined ? null : obj(parts.profile),
@@ -201,9 +232,9 @@
         resumeLeaves({}, profBase, clean.profile, {}, true);
       }
       return Promise.all([
-        clean.record ? read(recBase) : null,
-        clean.profile ? read(profBase) : null,
-        clean.photo !== undefined ? read(photoPath) : null
+        clean.record ? readStrict(recBase, 'your saved contact details') : null,
+        clean.profile ? readStrict(profBase, 'your saved profile') : null,
+        clean.photo !== undefined ? readStrict(photoPath, 'your saved photo') : null
       ]).then(function (stored) {
         var rec = obj(stored[0]), prof = obj(stored[1]), ph = obj(stored[2]);
         if (clean.record && leaves(paths, recBase, RECORD_FIELDS, clean.record, rec)) {
@@ -234,18 +265,25 @@
     } catch (e) { return Promise.reject(e); }
   }
 
-  /** What is stored for one brother and term. Every part is {} when missing or when the rules refuse the read. */
+  /**
+   * What is stored for one brother and term. Every part is {} when missing or when the rules refuse the read. A bad
+   * brother key gives all {} and reads nothing (never a whole node); a bad or missing term gives {} for the update,
+   * marks and window and reads none of them (updates/{uid} is not a term), while his info still loads.
+   */
   function load(uid, term) {
+    if (!keyOk(uid)) return Promise.resolve({ record: {}, profile: {}, photo: {}, update: {}, marks: {}, windowRec: {} });
+    var t = TERM_RE.test(String(term)) ? term : null;
     return Promise.all([
       read('memberRecords/' + uid), read('memberProfiles/' + uid), read('memberPhotos/' + uid),
-      read('updates/' + term + '/' + uid), read('updateMarks/' + term + '/' + uid), read('updateWindows/' + term)
+      t ? read('updates/' + t + '/' + uid) : null, t ? read('updateMarks/' + t + '/' + uid) : null, t ? read('updateWindows/' + t) : null
     ]).then(function (r) {
       return { record: obj(r[0]), profile: obj(r[1]), photo: obj(r[2]), update: obj(r[3]), marks: obj(r[4]), windowRec: obj(r[5]) };
     });
   }
 
-  /** Everything the officers' Brother updates screen needs for a term, by uid. Every part is {} when unreadable. */
+  /** Everything the officers' Brother updates screen needs for a term, by uid. Every part is {} when unreadable or the term is bad. */
   function loadTerm(term) {
+    if (!TERM_RE.test(String(term))) return Promise.resolve({ updates: {}, marks: {}, records: {}, profiles: {}, earlyAlum: {}, windowRec: {} });
     return Promise.all([
       read('updates/' + term), read('updateMarks/' + term), read('memberRecords'), read('memberProfiles'),
       read('earlyAlum/' + term), read('updateWindows/' + term)
@@ -261,12 +299,12 @@
    */
   function openWindow(term, opensAt, me) {
     try {
-      if (!TERM_RE.test(String(term))) fail('Term must be a code like F26.');
+      if (!TERM_RE.test(String(term))) bug('Term must be a code like F26.');
       var day = date('Opening day', opensAt);
       if (!day) fail('Opening day must be a date like 2027-01-15.');
-      if (!me || !keyOk(me.uid)) fail('Sign in again to open the window.');
+      if (!me || !keyOk(me.uid)) bug('Sign in again to open the window.');
       var m = DATE_RE.exec(day), ms = new Date(+m[1], +m[2] - 1, +m[3]).getTime();
-      return read('updateWindows').then(function (all) {
+      return readStrict('updateWindows', 'the update windows').then(function (all) {
         all = obj(all);
         var u = {}, base = 'updateWindows/' + term;
         u[base + '/opensAt'] = day;

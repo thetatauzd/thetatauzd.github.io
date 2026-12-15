@@ -2196,3 +2196,27 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 
 /* User Management: what a pending sign-up asked for */
 .asked-for { font-size: 0.875rem; font-weight: 400; color: var(--muted); }
+
+/* ── Semester update (update.html) ──
+   One reading column (760px): the page head (the semester, his name and roll), This semester (brothers only: the
+   status choices, the away details for co-op and abroad, the Early Alumnus request), then Your info with Send at its
+   end. Fields run the width of their card under 13px caps labels, like the Treasurer's forms. */
+.ops-section.update-page { max-width: calc(var(--reading-max) + 3rem); }
+.update-page .banner { margin: 0 0 1rem; }
+.update-page .card-note { margin-top: 0; }
+.ops-section.update-page .field { max-width: none; }
+.update-page .field-label { margin: 1rem 0 0.375rem; font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.update-page .up-set { min-width: 0; margin: 0; padding: 0; border: 0; }
+.update-page .up-set legend { margin-top: 0; padding: 0; }
+.update-page .up-choices { max-height: none; overflow: visible; }
+.update-page .pick-list input[type="radio"] { width: 1.15rem; height: 1.15rem; flex: 0 0 auto; margin: 0; }
+.update-page .check-line { margin-top: 0.5rem; }
+.update-page .check-line input { width: 20px; height: 20px; margin: 0; flex: 0 0 auto; }
+.update-page .up-early { margin-top: 1rem; }
+.update-page textarea.field { min-height: 6rem; resize: vertical; }
+/* The photo: a 96px square (the 192px picture), Add or Change, and Remove under it */
+.up-photo-row { display: flex; align-items: center; gap: 1rem; }
+.up-photo { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; width: 96px; height: 96px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--parchment); font-size: 0.8125rem; color: var(--muted); }
+.up-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.up-photo-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; min-width: 0; }
+.update-page .up-continue { margin-top: 0.75rem; }

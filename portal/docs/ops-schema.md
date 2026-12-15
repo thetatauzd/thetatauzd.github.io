@@ -192,8 +192,8 @@ pledgeAttendance/{classId}/{meetingId}/{uid} { present, markedBy, markedAt }
 ## Brother updates (member records)
 
 Each semester every brother (active, co-op, abroad) and every pledge sends an update: his status for the semester, an
-Early Alumnus request and his info. The math is pure in `ops-core.js` (`mustSendUpdate`, `isUpdateExempt`,
-`nextStatus`, `statusChanges`, `brotherListDiff`, `earlyAlumEntries`, `duesStatusFlag`, `gradTermFromText`,
+Early Alumnus request and his info. The math is pure in `ops-core.js` (`mustSendUpdate`, `openUpdateTerm`,
+`isUpdateExempt`, `updateReturnPath`, `nextStatus`, `statusChanges`, `brotherListDiff`, `earlyAlumEntries`, `duesStatusFlag`, `gradTermFromText`,
 `gradText`). `members` is the capability ("Member records").
 
 ```
@@ -225,11 +225,21 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
 - **The window.** The rules cannot read a date string, so `opensAtMs` is the opening moment in ms. A brother may write
   his own `updates/{term}/{uid}` only while `opensAtMs <= now` and (`closesAtMs` is missing or `now < closesAtMs`), by
   the server clock. That is the same test as `OpsCore.mustSendUpdate`, so a brother the takeover sends to the update
-  page can always send it (`scripts/rules-check.js` checks that they agree). The takeover runs on the phone's clock,
-  which can be off from the server's (a phone set a day ahead sees the window open a day early): correct it with
-  `.info/serverTimeOffset`, and if a send is still refused, the page lets him go on rather than holding him there.
+  page can always send it (`scripts/rules-check.js` checks that they agree). The takeover and the update page use the
+  server's clock too (the phone's clock plus `.info/serverTimeOffset`), so a phone set a day ahead changes nothing.
   Opening the next term's window writes the previous one's `closesAtMs` in the same update. A `members` holder or an
   admin can write an update at any time.
+- **The takeover** (`requireAuth` in `js/auth.js`): on every page that is not exempt (`OpsCore.isUpdateExempt`: the
+  update page, sign-in, pending and the voting pages, whatever the query; checked before anything is fetched, so the
+  voting pages never load `ops-core.js`), it reads `updateWindows` and the server clock, picks the newest open window
+  (`OpsCore.openUpdateTerm`) and, for a brother or pledge it asks, his `updates/{term}/{uid}`. When
+  `OpsCore.mustSendUpdate` says so it calls `location.replace('update?return=' + encodeURIComponent(path))`. Any
+  error, refused read, junk value or a wait over 4 s lets the page load. Pages without `ops-core.js` load it on demand
+  with the page's own `?v=` (read from its `auth.js` tag). The update page follows `?return=` only to a portal page on
+  this site (`OpsCore.updateReturnPath`). If it cannot load, or the database refuses his send, it says so, offers
+  "Go on to the portal" and sets `sessionStorage['updateSkip:' + uid]` (`PortalAuth.letThroughUpdate`): that tab is
+  not sent back, a new tab asks again. A field he typed wrong is named and does not let him through
+  (`PortalMembers.send` marks it `err.field`). `scripts/takeover-tests.js` pins all of this.
 - **Officer marks** live in `updateMarks`, not in the update, so a brother's own save of `updates/{term}/{uid}` can
   never wipe them. A brother reads his own marks and never writes them.
   `enteredBy`, `appliedBy` and `brotherList/sentBy` must be the writer's uid or keep the value already stored, and
@@ -319,7 +329,7 @@ When it is live, replace "pending" with the date, and update the "not published 
 
 ## Photos (no Firebase Storage)
 
-`js/ops-photos.js` (`PortalPhotos`) shrinks a picture in the browser (longest edge 1600 px, JPEG, ≤ ~210 KB) and stores it as a data URL under `proof/{excuse|service}/{term}/{uid}/{photoId}`. Requests keep only `photoIds`, so lists stay small and a photo downloads only when opened. About 30–40 MB per semester against the free plan's 1 GB; Semester Setup zips and clears closed semesters. Images only (photograph or screenshot a document).
+`js/ops-photos.js` (`PortalPhotos`) shrinks a picture in the browser (longest edge 1600 px, JPEG, ≤ ~210 KB) and stores it as a data URL under `proof/{excuse|service}/{term}/{uid}/{photoId}`. `PortalPhotos.square(file, 192, 90000)` makes the square thumbnail of the family tree and the profile photo (`memberPhotos`), and refuses a picture it cannot get under the limit. Requests keep only `photoIds`, so lists stay small and a photo downloads only when opened. About 30–40 MB per semester against the free plan's 1 GB; Semester Setup zips and clears closed semesters. Images only (photograph or screenshot a document).
 
 ## Portal home links
 
@@ -358,6 +368,8 @@ The three header menus are built by `NAV` in `js/auth.js`. Every page ships empt
 - `officer: true`: officers only (`PortalAuth.isOfficer`: admin, `users/{uid}/positions` exists, or any
   `users/{uid}/perms/*` is true).
 - `section: 'Label'`: a heading line inside a menu (the Admin menu's Voting group).
+- `updateOpen: true`: only while a semester update window is open and he is asked (`profile.updateTerm`, set by the
+  takeover; the Semester update link). Not shown on the exempt pages, which read nothing.
 
 `PortalAuth.visibleNav(group, profile)` gives the entries one person sees (the home page's officer card uses it).
 Regent View and Standards are admin-only.
@@ -380,6 +392,7 @@ Regent View and Standards are admin-only.
 | standards, regent, history | admin | voting sessions, projector board, session history |
 | timer | everyone views; `rush_chair` and admin control | synced countdown |
 | voting | everyone; only `active` votes | enter the session code |
+| update | brothers and pledges (own); admin and `members` with `?uid=` | the semester update: status (brothers), away details, Early Alumnus request, profile, private details, photo; the takeover sends him here (`?return=`) |
 | family-tree | every approved member (standing and notes: officers; edit: `tree`, exec by default) | big/little lineage: search, families, person cards, PNG export, editor, restore from a backup file (admin, empty tree) |
 
 ## Term rollover (Semester Setup page)

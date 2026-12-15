@@ -717,6 +717,30 @@
     eq('isUpdateExempt: every other page is not',
       ex(['/portal/tracker', '/portal/', '/portal', '/portal/index.html', '/portal/brother-updates', '/portal/standards-board', '/portal/treasurer.html', '/portal/update-x', '', null]),
       [false, false, false, false, false, false, false, false, false, false]);
+    // ── Brother updates: the newest open window (the takeover and the update page) ──
+    var ouWins = { F26: { opensAtMs: 100, closesAtMs: 500 }, S27: { opensAtMs: 500 }, F27: { opensAtMs: 9000 } };
+    function ou(now) { return C.openUpdateTerm(ouWins, now); }
+    eq('openUpdateTerm: the newest window open at that moment (each closes when the next one opens)',
+      [ou(99), ou(100), ou(499), ou(500), ou(8999), ou(9000)], [null, 'F26', 'F26', 'S27', 'S27', 'F27']);
+    eq('openUpdateTerm: two windows open at once gives the newer term, whatever the key order',
+      [C.openUpdateTerm({ S27: { opensAtMs: 2 }, F26: { opensAtMs: 1 } }, 10), C.openUpdateTerm({ F27: { opensAtMs: 1 }, S27: { opensAtMs: 2 } }, 10)], ['S27', 'F27']);
+    eq('openUpdateTerm: a closed newer window leaves an older open one', C.openUpdateTerm({ F26: { opensAtMs: 1 }, S27: { opensAtMs: 2, closesAtMs: 5 } }, 10), 'F26');
+    eq('openUpdateTerm: no windows, junk keys, junk windows or a junk time give null',
+      [C.openUpdateTerm({}, 10), C.openUpdateTerm(null, 10), C.openUpdateTerm({ fall: { opensAtMs: 1 }, S27: { opensAtMs: '1' }, F27: null, S28: { opensAtMs: 1, closesAtMs: 'later' } }, 10), ou(NaN), ou('600'), ou(undefined)],
+      [null, null, null, null, null, null]);
+    eq('openUpdateTerm: the term it picks is one mustSendUpdate sends an active brother to, at the same moment',
+      [100, 499, 500, 9000].map(function (now) { var t = ou(now); return C.mustSendUpdate({ status: 'active' }, ouWins[t], null, now); }), [true, true, true, true]);
+    // ── Brother updates: where the update page goes after Send (?return= from the takeover) ──
+    function rp(list) { return list.map(function (p) { return C.updateReturnPath(p); }); }
+    eq('updateReturnPath: a portal page on this site keeps its query and hash',
+      rp(['/portal/tracker', '/portal/tracker?term=F26', '/portal/', '/portal', '/portal?x=1', '/portal/voting?code=AB12#top', '/portal/member?uid=-Nx_1']),
+      ['/portal/tracker', '/portal/tracker?term=F26', '/portal/', '/portal', '/portal?x=1', '/portal/voting?code=AB12#top', '/portal/member?uid=-Nx_1']);
+    eq('updateReturnPath: another site, another folder, a way out of the folder, a script or junk goes to the portal home',
+      rp(['https://evil.example.com/portal/', '//evil.example.com/portal/x', '/\\evil.example.com/portal', 'javascript:alert(1)', '/portalx', '/portal/../index.html', '/portal/%2e%2e/x', '/portal/%2E%2e/x',
+        '/portal\\..\\x', '/portal/tr acker', '/portal/x\ny', '/portal/x\u0001', 'tracker', '/', '', null, undefined, 42, { toString: function () { return '/portal/x'; } }]),
+      ['/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/']);
+    eq('updateReturnPath: never back to the update page itself (no loop)',
+      rp(['/portal/update', '/portal/update.html', '/portal/update?return=%2Fportal%2Ftracker', '/portal/update/', '/portal/UPDATE']), ['/portal/', '/portal/', '/portal/', '/portal/', '/portal/']);
     // ── Brother updates: the status each brother starts a term with ──
     var nsApproved = { decision: 'approved', meetingDate: '2027-01-18' }, nsDenied = { decision: 'denied', meetingDate: '2027-01-18' };
     eq('nextStatus: an approved Early Alumnus becomes Alumni, whatever his update says',

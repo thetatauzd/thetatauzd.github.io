@@ -106,6 +106,8 @@
 
   /**
    * Require auth and non-pending. Resolve with profile or redirect to login/pending.
+   * Then the semester update takeover (updateTakeover, below): a brother who must send this semester's update is
+   * sent to the update page first, and the promise stays unresolved while the browser leaves.
    */
   function requireAuth(opts) {
     opts = opts || {};
@@ -136,7 +138,13 @@
             allowQuery: true,
             forcePortalHome: opts.forcePortalHome === true
           });
-          resolve(profile);
+          updateTakeover(profile).then(function (term) {
+            if (!term) { resolve(profile); return; }
+            var l = global.location;
+            l.replace('update?return=' + encodeURIComponent(l.pathname + l.search + l.hash));
+            // The wall stays up while the browser leaves; if it has not left after a while, the page loads anyway.
+            setTimeout(function () { resolve(profile); }, LEAVE_WAIT_MS);
+          });
         });
       });
     });
@@ -324,10 +332,12 @@
    *   perm: shown to holders of any listed capability (admins always)
    *   roles: shown to those legacy roles
    *   officer: shown to officers only (see isOfficer)
+   *   updateOpen: shown while a semester update window is open and he is asked (profile.updateTerm, set by the takeover)
    */
   var NAV = {
     me: [
       { href: '/portal', label: 'Portal home' },
+      { href: 'update', label: 'Semester update', updateOpen: true },
       { href: 'voting', label: 'Voting' },
       { href: 'tracker', label: 'Stats' },
       { href: 'excuse', label: 'Request an excuse' },
@@ -364,6 +374,7 @@
       if (it.perm && !it.perm.some(function(p) { return hasPerm(profile, p); })) return false;
       if (it.roles && it.roles.indexOf((profile && profile.role) || '') === -1) return false;
       if (it.officer && !isOfficer(profile)) return false;
+      if (it.updateOpen && !(profile && profile.updateTerm)) return false;
       return true;
     });
   }
@@ -531,6 +542,109 @@
     });
   }
 
+  // ── Semester update takeover ──
+  // A brother (active, co-op, abroad) or pledge who has not sent this semester's update is sent to the update page
+  // before any other portal page (OpsCore.mustSendUpdate). It never locks anyone out: an exempt page (the update
+  // page, sign-in, pending, the voting pages) is left alone before anything is fetched, and a read that fails, is
+  // refused (the rules not yet published), returns junk or takes longer than UPDATE_WAIT_MS lets the page load.
+  // Times are the database server's (.info/serverTimeOffset): the rules judge his own send by that clock.
+
+  var UPDATE_WAIT_MS = 4000;     // the longest the takeover holds a page
+  var LEAVE_WAIT_MS = 10000;     // after location.replace, the page loads anyway if the browser has not left
+  // The exempt pages, checked before ops-core.js loads, so the voting pages (which do not load it) fetch nothing.
+  // OpsCore.isUpdateExempt is the rule and has the same list; scripts/takeover-tests.js keeps the two in step.
+  var UPDATE_EXEMPT_PAGES = ['update', 'login', 'pending', 'voting', 'standards', 'regent', 'history', 'chapter-results'];
+  var SKIP_KEY = 'updateSkip:';
+  var opsCoreLoading = null;
+
+  /** A page's name: the last path part, lower case, without .html, a query, a hash or a trailing slash. */
+  function pageName(pathname) {
+    var parts = String(pathname == null ? '' : pathname).split(/[?#]/)[0].toLowerCase().split('/').filter(Boolean);
+    return (parts[parts.length - 1] || '').replace(/\.html$/, '');
+  }
+
+  /** The cache number on this page's own auth.js tag ('57'), so a script loaded on demand is the one the page would load. */
+  function pageVersion() {
+    var tags = document.getElementsByTagName('script');
+    for (var i = 0; i < tags.length; i++) {
+      var m = /(?:^|\/)js\/auth\.js\?v=(\d+)/.exec(tags[i].getAttribute('src') || '');
+      if (m) return m[1];
+    }
+    return '';
+  }
+
+  /** OpsCore, loading /portal/js/ops-core.js on a page that does not load it. Rejects when it cannot be loaded. */
+  function loadOpsCore() {
+    if (global.OpsCore) return Promise.resolve(global.OpsCore);
+    if (!opsCoreLoading) {
+      opsCoreLoading = new Promise(function (resolve, reject) {
+        var v = pageVersion(), s = document.createElement('script');
+        s.src = '/portal/js/ops-core.js' + (v ? '?v=' + v : '');
+        s.onload = function () { if (global.OpsCore) resolve(global.OpsCore); else reject(new Error('ops-core.js did not load.')); };
+        s.onerror = function () { opsCoreLoading = null; reject(new Error('ops-core.js could not be loaded.')); };
+        (document.head || document.body).appendChild(s);
+      });
+    }
+    return opsCoreLoading;
+  }
+
+  /** Now in ms by the database server's clock (the rules' now): this device's clock plus .info/serverTimeOffset. */
+  function serverNow() {
+    return db.ref('.info/serverTimeOffset').once('value').then(function (s) {
+      var off = s.val();
+      if (typeof off !== 'number' || !isFinite(off)) throw new Error('The server time could not be read.');
+      return Date.now() + off;
+    });
+  }
+
+  /**
+   * The newest open update window by the server clock: { term, windowRec, nowMs }, term and windowRec null when none
+   * is open. Rejects when a read fails (the takeover then lets the page load; the update page says it could not load
+   * and lets him go on).
+   */
+  function openUpdate() {
+    return loadOpsCore().then(function (C) {
+      return Promise.all([db.ref('updateWindows').once('value'), serverNow()]).then(function (r) {
+        var windows = r[0].val(), nowMs = r[1], term = C.openUpdateTerm(windows, nowMs);
+        return { term: term, windowRec: term ? windows[term] : null, nowMs: nowMs };
+      });
+    });
+  }
+
+  /**
+   * The update page calls this when it cannot take his update (the database refused it, or the page could not
+   * load): this tab is not sent back to it again, so a broken form never holds him. A new tab asks again.
+   */
+  function letThroughUpdate(uid) {
+    try { global.sessionStorage.setItem(SKIP_KEY + uid, '1'); } catch (e) {}
+  }
+  function letThrough(uid) {
+    try { return global.sessionStorage.getItem(SKIP_KEY + uid) === '1'; } catch (e) { return false; }
+  }
+
+  /**
+   * Resolves the term this person must send an update for, or null (the page loads). Never rejects and never takes
+   * longer than UPDATE_WAIT_MS. Sets profile.updateTerm while a window is open and he is asked (the menu link).
+   */
+  function updateTakeover(profile) {
+    return new Promise(function (resolve) {
+      var done = false;
+      var timer = setTimeout(function () { finish(null); }, UPDATE_WAIT_MS);
+      function finish(term) { if (done) return; done = true; clearTimeout(timer); resolve(term || null); }
+      if (!profile || profile.role === 'pending' || UPDATE_EXEMPT_PAGES.indexOf(pageName(global.location.pathname)) !== -1) { finish(null); return; }
+      openUpdate().then(function (open) {
+        var C = global.OpsCore;
+        if (done || !open.term || C.isUpdateExempt(global.location.pathname)) return null;
+        if (!C.mustSendUpdate(profile, open.windowRec, null, open.nowMs)) return null;   // not asked (alumni)
+        profile.updateTerm = open.term;
+        if (letThrough(profile.uid)) return null;
+        return db.ref('updates/' + open.term + '/' + profile.uid).once('value').then(function (s) {
+          return C.mustSendUpdate(profile, open.windowRec, s.val(), open.nowMs) ? open.term : null;
+        });
+      }).then(finish, function () { finish(null); });
+    });
+  }
+
   global.PortalAuth = {
     getAuth: getAuth,
     setPersistence: setPersistence,
@@ -550,6 +664,9 @@
     signOut: signOut,
     registerBrother: registerBrother,
     initNav: initNav,
-    revealPage: revealPage
+    revealPage: revealPage,
+    serverNow: serverNow,
+    openUpdate: openUpdate,
+    letThroughUpdate: letThroughUpdate
   };
 })(typeof window !== 'undefined' ? window : this);

@@ -13,6 +13,7 @@ var vm = require('vm');
 
 var root = path.join(__dirname, '..');
 var pass = 0, fail = 0;
+function ok(name, cond) { eq(name, !!cond, true); }
 function eq(name, got, want) {
   var g = JSON.stringify(got), w = JSON.stringify(want);
   if (g === w) { pass++; console.log('OK — ' + name); }
@@ -155,6 +156,44 @@ settle().then(function () {
   var o3 = body.children[body.children.length - 1];
   eq('wire: pressing a loaded photo opens it', [o3.className, o3.children[0].tagName, o3.children[0].src], ['photo-overlay', 'IMG', GOOD]);
 
+}).then(function () {
+  // ── square: a centred square JPEG no bigger than the limit (the family tree photo and the profile photo) ──
+  // A fake picture (1600 x 1200) and a fake canvas whose JPEG length comes from size(width, quality).
+  var size = null, drawn = [], type = 'image/jpeg';
+  sandbox.URL = { createObjectURL: function () { return 'blob:x'; }, revokeObjectURL: function () {} };
+  sandbox.Image = function () {
+    var im = this;
+    Object.defineProperty(im, 'src', { set: function () { setTimeout(function () { im.naturalWidth = im.width = 1600; im.naturalHeight = im.height = 1200; im.onload(); }, 0); } });
+  };
+  var makeEl = document.createElement;
+  document.createElement = function (tag) {
+    if (tag !== 'canvas') return makeEl(tag);
+    var c = { width: 0, height: 0 };
+    c.getContext = function () { return { fillRect: function () {}, drawImage: function () { drawn.push({ w: c.width, args: [].slice.call(arguments, 1) }); } }; };
+    c.toDataURL = function (t, q) { return 'data:' + type + ';base64,' + new Array(size(c.width, q) + 1).join('A'); };
+    return c;
+  };
+  var FILE = { type: 'image/jpeg' };
+  function attempt() { return P.square(FILE, 192, 90000).then(function (r) { return r; }, function (e) { return { error: e.message }; }); }
+  ok('PortalPhotos.square exists', typeof P.square === 'function');
+  if (typeof P.square !== 'function') return;
+  size = function (w, q) { return w > 192 ? 1000 : Math.round(200000 * q); };   // fits at quality 0.44 (88000 + the 23-character prefix)
+  return attempt().then(function (r) {
+    eq('square: lowers the quality until the data URL is at most 90000 characters', [r.data.length <= 90000, r.data.length, r.w, r.h, r.bytes], [true, 23 + 88000, 192, 192, Math.round((23 + 88000) * 0.75)]);
+    var sq = drawn.filter(function (d) { return d.w === 192; })[0];
+    eq('square: cuts the middle square out of the picture and draws it at 192 px', sq && sq.args, [200, 0, 1200, 1200, 0, 0, 192, 192]);
+    eq('square: the result is a plain JPEG data URL', P.isPhotoData(r.data), true);
+    size = function (w, q) { return w > 192 ? 1000 : Math.round(500000 * q); };     // never fits
+    return attempt();
+  }).then(function (r) {
+    eq('square: a picture that never gets under the limit is refused, not saved too big', [!!r.error, r.data], [true, undefined]);
+    size = function () { return 1000; }; type = 'image/png';                          // a browser without JPEG
+    return attempt();
+  }).then(function (r) {
+    eq('square: a browser that makes a PNG instead is refused (the rules take JPEG only)', [!!r.error, r.data], [true, undefined]);
+    document.createElement = makeEl;
+  });
+}).then(function () {
   console.log('');
   console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
   process.exit(fail ? 1 : 0);

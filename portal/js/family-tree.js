@@ -480,7 +480,8 @@
       var f = this.files && this.files[0]; this.value = '';
       if (!f) return;
       setStatus('fe-msg', 'Shrinking the photo…');
-      squareThumb(f).then(function (data) {
+      global.PortalPhotos.square(f, T.LIMITS.photoSide, T.LIMITS.photoChars).then(function (p) {
+        var data = p.data;
         newPhoto = data; removePhoto = false;
         var pv = $('fe-photo-preview'); pv.style.backgroundImage = 'url(' + data + ')'; pv.textContent = '';
         $('fe-photo-remove').classList.remove('hidden'); setStatus('fe-msg', '');
@@ -540,26 +541,6 @@
   }
   function history(action, memberId, name, before, after) {
     return { action: action, memberId: memberId, name: name || '', before: before || null, after: after || null, by: me.uid, byName: me.name || me.email || '', at: new Date().toISOString() };
-  }
-
-  /** Any picture → square 192 px JPEG data URL small enough for the rules. */
-  function squareThumb(file) {
-    return global.PortalPhotos.compress(file).then(function (p) {
-      return new Promise(function (resolve, reject) {
-        var img = new Image();
-        img.onload = function () {
-          var side = T.LIMITS.photoSide, s = Math.min(img.width, img.height);
-          var c = document.createElement('canvas'); c.width = side; c.height = side;
-          var ctx = c.getContext('2d');
-          ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, side, side);
-          var q = 0.84, data = c.toDataURL('image/jpeg', q);
-          while (data.length > T.LIMITS.photoChars && q > 0.3) { q -= 0.1; data = c.toDataURL('image/jpeg', q); }
-          resolve(data);
-        };
-        img.onerror = function () { reject(new Error('Could not read that picture.')); };
-        img.src = p.data;
-      });
-    });
   }
 
   // ── Search, family, me ──

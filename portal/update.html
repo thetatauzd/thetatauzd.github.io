@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brother Portal – Semester update</title>
+  <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="css/portal.css?v=57">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <style id="auth-wall">.auth-pending>header,.auth-pending>main,.auth-pending>.portal-container{display:none!important}.auth-spinner{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f5f5f5;z-index:9999}.auth-spinner .sp{width:40px;height:40px;border:4px solid #eee;border-top-color:#8B0000;border-radius:50%;animation:authspin .7s linear infinite}@keyframes authspin{to{transform:rotate(360deg)}}</style>
+</head>
+<body class="auth-pending">
+  <div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div>
+  <header class="portal-header">
+    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>Semester update</h1></div>
+    <div class="user-info">
+      <div class="nav-dropdown hidden" id="ops-dropdown">
+        <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--ops" id="ops-dd-toggle">Chapter Ops</button>
+        <div class="nav-dropdown-menu" id="ops-dd-menu"></div>
+      </div>
+      <div class="nav-dropdown hidden" id="admin-dropdown">
+        <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--admin" id="admin-dd-toggle">Admin</button>
+        <div class="nav-dropdown-menu" id="admin-dd-menu"></div>
+      </div>
+      <div class="nav-dropdown" id="nav-dropdown">
+        <button type="button" class="nav-dropdown-toggle" id="dd-toggle"><span id="user-name">Menu</span></button>
+        <div class="nav-dropdown-menu" id="dd-menu"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- One reading column. The status card shows for brothers (active, co-op, abroad) while a window is open; pledges
+       and anyone not asked see only "Your info". js/update.js fills and sends it. -->
+  <main class="portal-container ops-section update-page">
+    <div class="page-head">
+      <h1 class="page-title" id="up-title">Semester update</h1>
+      <p class="page-title-term" id="up-who"></p>
+      <span class="title-rule" aria-hidden="true"></span>
+    </div>
+    <p id="page-status" class="step-hint" role="status">Loading…</p>
+    <p class="cta-hint up-continue hidden" id="up-continue-top"><a href="/portal/" id="up-continue-top-link">Go on to the portal</a></p>
+
+    <div id="page-body" class="hidden">
+      <p class="banner hidden" id="up-entering"></p>
+      <p class="card-note" id="up-intro"></p>
+
+      <section class="portal-card hidden" id="card-status" aria-labelledby="up-status-h">
+        <h2 id="up-status-h">This semester</h2>
+        <fieldset class="up-set">
+          <legend class="field-label" id="up-status-legend">Your status</legend>
+          <ul class="pick-list up-choices" id="up-status">
+            <li><label><input type="radio" name="up-status" value="active"><span class="pick-main"><span>Active</span><span class="pick-sub">In Columbia and taking part in the chapter</span></span></label></li>
+            <li><label><input type="radio" name="up-status" value="coop"><span class="pick-main"><span>Co-op</span><span class="pick-sub">Away on a co-op or internship</span></span></label></li>
+            <li><label><input type="radio" name="up-status" value="abroad"><span class="pick-main"><span>Abroad</span><span class="pick-sub">Studying abroad</span></span></label></li>
+            <li><label><input type="radio" name="up-status" value="alumnus"><span class="pick-main"><span>Graduating, becoming Alumni</span><span class="pick-sub">Done with school before this semester</span></span></label></li>
+          </ul>
+        </fieldset>
+
+        <div class="hidden" id="up-away">
+          <h3 class="sub-head">While you are away</h3>
+          <label class="field-label" for="up-where">Where you will be</label>
+          <input id="up-where" class="field" maxlength="200" placeholder="City and state, or country" autocomplete="off">
+          <label class="field-label" for="up-org">Company or school</label>
+          <input id="up-org" class="field" maxlength="200" autocomplete="off">
+          <div class="field-pair">
+            <div><label class="field-label" for="up-leave">Leave date</label><input id="up-leave" class="field" type="date"></div>
+            <div><label class="field-label" for="up-return">Return date</label><input id="up-return" class="field" type="date"></div>
+          </div>
+          <label class="field-label" for="up-distance">Distance from Columbia</label>
+          <input id="up-distance" class="field" maxlength="200" placeholder="About 100 miles" autocomplete="off">
+        </div>
+
+        <label class="check-line up-early" id="up-early-line"><input type="checkbox" id="up-early"> <span id="up-early-text">Request Early Alumnus status (needs a chapter vote)</span></label>
+      </section>
+
+      <section class="portal-card" id="card-info" aria-labelledby="up-info-h">
+        <h2 id="up-info-h">Your info</h2>
+        <p class="card-sub">Brothers see your profile. Only you, exec and admins see your GPA, phone, emails and birthday.</p>
+
+        <h3 class="sub-head">Profile</h3>
+        <div class="up-photo-row">
+          <div class="up-photo" id="up-photo-box"><img id="up-photo-img" class="hidden" alt="Your profile photo"><span id="up-photo-none">No photo</span></div>
+          <div class="up-photo-actions">
+            <label class="btn secondary photo-add" for="up-photo-file"><span id="up-photo-add">Add a photo</span><input type="file" id="up-photo-file" accept="image/*" class="visually-hidden"></label>
+            <button type="button" class="btn-text tap hidden" id="up-photo-remove">Remove photo</button>
+          </div>
+        </div>
+        <label class="field-label" for="up-major">Major</label>
+        <input id="up-major" class="field" maxlength="200" autocomplete="off">
+        <label class="field-label" for="up-minor">Minor</label>
+        <input id="up-minor" class="field" maxlength="200" autocomplete="off">
+        <label class="field-label" for="up-grad">Graduation</label>
+        <input id="up-grad" class="field" maxlength="40" placeholder="Spring 2028" autocomplete="off">
+        <label class="field-label" for="up-linkedin">LinkedIn</label>
+        <input id="up-linkedin" class="field" type="url" maxlength="200" placeholder="linkedin.com/in/yourname" autocomplete="off" inputmode="url">
+        <label class="field-label" for="up-societies">Technical societies</label>
+        <input id="up-societies" class="field" maxlength="1000" placeholder="ASME, IEEE" autocomplete="off">
+        <label class="field-label" for="up-bio">Bio</label>
+        <textarea id="up-bio" class="field" rows="4" maxlength="1000"></textarea>
+        <label class="field-label" for="up-resume">Resume link</label>
+        <input id="up-resume" class="field" type="url" maxlength="500" placeholder="A Google Drive link anyone can view" autocomplete="off" inputmode="url">
+        <label class="check-line"><input type="checkbox" id="up-resume-ok"> OK for the resume bank (brothers can open it)</label>
+
+        <h3 class="sub-head">Private</h3>
+        <div class="field-pair">
+          <div><label class="field-label" for="up-gpa">GPA</label><input id="up-gpa" class="field" maxlength="10" inputmode="decimal" placeholder="3.50" autocomplete="off"></div>
+          <div><label class="field-label" for="up-birthday">Birthday</label><input id="up-birthday" class="field" type="date"></div>
+        </div>
+        <label class="field-label" for="up-phone">Phone</label>
+        <input id="up-phone" class="field" type="tel" maxlength="200" autocomplete="tel">
+        <label class="field-label" for="up-school-email">School email</label>
+        <input id="up-school-email" class="field" type="email" maxlength="200" autocomplete="off">
+        <label class="field-label" for="up-personal-email">Personal email</label>
+        <input id="up-personal-email" class="field" type="email" maxlength="200" autocomplete="email">
+
+        <div class="cta-block">
+          <button type="button" class="btn btn-block" id="btn-send">Send</button>
+          <p class="status-line" id="up-status-line" role="status"></p>
+          <p class="cta-hint up-continue hidden" id="up-continue"><a href="/portal/" id="up-continue-link">Go on to the portal</a></p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+  <script src="js/firebase-config.js?v=57"></script>
+  <script src="js/auth.js?v=57"></script>
+  <script src="js/ops-core.js?v=57"></script>
+  <script src="js/ops-photos.js?v=57"></script>
+  <script src="js/members-db.js?v=57"></script>
+  <script src="js/update.js?v=57"></script>
+</body>
+</html>

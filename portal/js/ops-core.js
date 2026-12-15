@@ -1127,21 +1127,48 @@
    */
   function mustSendUpdate(entry, windowRec, update, nowMs) {
     if (!entry || typeof entry.status !== 'string' || !own(UPDATE_ASKED, entry.status)) return false;
+    return windowOpen(windowRec, nowMs) && !hasUpdate(update);
+  }
+
+  /** True while an update window is open at nowMs: opensAtMs <= nowMs, and no closesAtMs or nowMs < closesAtMs (the rules' test). */
+  function windowOpen(windowRec, nowMs) {
     if (!windowRec || typeof windowRec.opensAtMs !== 'number' || typeof nowMs !== 'number' || !isFinite(nowMs)) return false;
     if (!(windowRec.opensAtMs <= nowMs)) return false;
     var closes = windowRec.closesAtMs;
-    if (closes != null && !(typeof closes === 'number' && nowMs < closes)) return false;
-    return !hasUpdate(update);
+    return closes == null || (typeof closes === 'number' && nowMs < closes);
+  }
+
+  /**
+   * The term of the newest update window open at nowMs (updateWindows: { term: windowRec }), or null. A window stays
+   * open until the next one opens, so this is the semester the takeover and the update page ask about.
+   */
+  function openUpdateTerm(windows, nowMs) {
+    var open = Object.keys(isObj(windows) ? windows : {}).filter(function (t) { return TERM_RE.test(t) && windowOpen(windows[t], nowMs); });
+    return open.length ? open.sort(termOrder)[open.length - 1] : null;
   }
 
   /** Pages the takeover never replaces: the update page itself, sign-in, pending, and the voting pages (a live vote must never be blocked). */
   var UPDATE_EXEMPT = { update: true, login: true, pending: true, voting: true, standards: true, regent: true, history: true, 'chapter-results': true };
 
-  /** True for a page the takeover leaves alone, by its last path part, with or without .html, a query, a hash or a trailing slash. */
-  function isUpdateExempt(pathname) {
+  /** A page's name from its path: the last path part, lower case, without .html, a query, a hash or a trailing slash. */
+  function pageName(pathname) {
     var parts = String(pathname == null ? '' : pathname).split(/[?#]/)[0].toLowerCase().split('/').filter(Boolean);
-    var page = (parts[parts.length - 1] || '').replace(/\.html$/, '');
-    return own(UPDATE_EXEMPT, page);
+    return (parts[parts.length - 1] || '').replace(/\.html$/, '');
+  }
+
+  /** True for a page the takeover leaves alone, by its last path part, with or without .html, a query, a hash or a trailing slash. */
+  function isUpdateExempt(pathname) { return own(UPDATE_EXEMPT, pageName(pathname)); }
+
+  /**
+   * Where the update page goes after Send: the ?return= value when it is a portal page on this site ('/portal' or
+   * '/portal/...', with its query and hash), never the update page itself; anything else goes to '/portal/'.
+   * Refused: another site ('//host', 'https://'), a backslash, a space or control character, and '..' or '%2e'
+   * (a way out of the folder).
+   */
+  function updateReturnPath(raw) {
+    var s = typeof raw === 'string' ? raw : '';
+    if (!/^\/portal(?:[\/?#]|$)/.test(s) || /[\\\s\u0000-\u001f\u007f]|\.\.|%2e/i.test(s)) return '/portal/';
+    return pageName(s) === 'update' ? '/portal/' : s;
   }
 
   /** nextStatus with the reason: why is 'early alumnus', 'update', 'graduated', or null when the status stays. */
@@ -1424,7 +1451,9 @@
     gradTermFromText: gradTermFromText,
     gradText: gradText,
     mustSendUpdate: mustSendUpdate,
+    openUpdateTerm: openUpdateTerm,
     isUpdateExempt: isUpdateExempt,
+    updateReturnPath: updateReturnPath,
     nextStatus: nextStatus,
     statusChanges: statusChanges,
     brotherListDiff: brotherListDiff,

@@ -29,6 +29,7 @@ var store = {};
 var pushes = 0;
 var denied = [];      // paths whose read the rules refuse
 var updates = [];     // every multi-path update sent, as { path: value }
+var reads = [];       // every path read with once()
 function parts(p) { return String(p || '').split('/').filter(Boolean); }
 function clean(v, where) {
   if (Buffer.byteLength(String(where), 'utf8') > 768) throw new Error('key path longer than 768 bytes at ' + String(where).slice(0, 40) + '...');
@@ -56,6 +57,7 @@ function ref(p) {
   p = p || '';
   return {
     once: function () {
+      reads.push(parts(p).join('/'));
       if (denied.some(function (d) { var q = parts(p).join('/'); return q === d || q.indexOf(d + '/') === 0 || d.indexOf(q + '/') === 0 && q === ''; })) return Promise.reject(new Error('PERMISSION_DENIED: ' + p));
       var v = read(p); return Promise.resolve({ val: function () { return v; }, exists: function () { return v !== null; } }); },
     push: function () { return { key: 'k' + (++pushes) }; },
@@ -90,7 +92,7 @@ var OFF = { uid: 'OFF', name: 'Test Officer' };
 var JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
 var JPEG2 = 'data:image/jpeg;base64,/9j/4AAQSkZJRgAB';
 var PHOTO = { data: JPEG, w: 192, h: 192, bytes: 30 };
-function reset() { store = {}; denied = []; updates = []; }
+function reset() { store = {}; denied = []; updates = []; reads = []; }
 function lastUpdate() { return updates.length ? updates[updates.length - 1] : null; }
 function sorted(o) { return Object.keys(o || {}).sort(); }
 function send(uid, parts, me) { return M.send(uid, 'F26', parts, me).then(function (r) { return r; }, function (e) { return { error: String(e && e.message || e) }; }); }
@@ -242,6 +244,104 @@ Promise.resolve()
   .then(function () { eq('openWindow: with no earlier window writes only the new one', sorted(lastUpdate()).filter(function (k) { return k.indexOf('closesAtMs') !== -1; }), []); return M.openWindow('S27', 'January', OFF).then(null, function (e) { return e.message; }); })
   .then(function (m) { eq('openWindow: a bad day is refused by name', /Opening day/.test(m), true); return M.openWindow('spring', '2027-01-04', OFF).then(null, function (e) { return e.message; }); })
   .then(function (m) { eq('openWindow: a bad term is refused', /Term/.test(m), true); })
+  // ── 13. Write paths read strictly: a read that fails refuses the send, never diffs against nothing ──
+  .then(function () {
+    reset();
+    store = { memberRecords: { BR1: { phone: '803-555-0101', gpa: 3.1 } } };
+    denied = ['memberRecords'];
+    return send('BR1', { record: { phone: '', gpa: '' }, update: { status: 'active' } }, BR);
+  }).then(function (r) {
+    eq('strict read: a refused read of his record refuses the whole send and writes nothing', [!!r.error, updates.length, read('memberRecords/BR1/phone')], [true, 0, '803-555-0101']);
+    eq('strict read: the error says the saved info could not be read', /could not read/i.test(r.error || ''), true);
+    denied = ['memberProfiles']; return send('BR1', { profile: { major: 'Physics' } }, BR);
+  }).then(function (r) {
+    eq('strict read: a refused read of his profile refuses the send', [!!r.error, updates.length], [true, 0]);
+    denied = ['memberPhotos']; return send('BR1', { photo: PHOTO }, BR);
+  }).then(function (r) {
+    eq('strict read: a refused read of his photo refuses the send', [!!r.error, updates.length], [true, 0]);
+    reset();
+    store = { updateWindows: { F26: { opensAt: '2026-12-01', opensAtMs: 5000 } } };
+    denied = ['updateWindows'];
+    return M.openWindow('S27', '2027-01-04', OFF).then(function () { return {}; }, function (e) { return { error: e.message }; });
+  }).then(function (r) {
+    eq('strict read: openWindow with the windows unreadable writes nothing (it would leave the old one open)', [!!r.error, updates.length, read('updateWindows/F26/closesAtMs')], [true, 0, null]);
+  })
+  // ── 14. load and loadTerm with a bad brother or term key ──
+  .then(function () {
+    reset();
+    store = { memberRecords: { BR1: { phone: '1' } }, memberProfiles: { BR1: { major: 'x' } }, updates: { BR1: { status: 'active' } }, updateWindows: { F26: { opensAtMs: 1 } } };
+    return Promise.all([M.load('', 'F26'), M.load('a/b', 'F26'), M.load(null, 'F26'), M.load(undefined, 'F26')]);
+  }).then(function (r) {
+    var empty = { record: {}, profile: {}, photo: {}, update: {}, marks: {}, windowRec: {} };
+    eq('load: a missing or bad brother key gives all {} and reads nothing (never a whole node)', [r, reads], [[empty, empty, empty, empty], []]);
+    return Promise.all([M.load('BR1', 'fall'), M.load('BR1', ''), M.load('BR1', null)]);
+  }).then(function (r) {
+    eq('load: a bad or missing term gives {} for the update, marks and window and still loads his info',
+      r.map(function (x) { return [x.update, x.marks, x.windowRec, x.record.phone, x.profile.major]; }), [[{}, {}, {}, '1', 'x'], [{}, {}, {}, '1', 'x'], [{}, {}, {}, '1', 'x']]);
+    eq('load: no read under a bad term (updates/BR1 is not term BR1)', reads.filter(function (p) { return /^(updates|updateMarks|updateWindows)/.test(p); }), []);
+    reads = [];
+    return Promise.all([M.loadTerm('fall'), M.loadTerm(''), M.loadTerm(null)]);
+  }).then(function (r) {
+    var empty = { updates: {}, marks: {}, records: {}, profiles: {}, earlyAlum: {}, windowRec: {} };
+    eq('loadTerm: a bad or missing term gives all {} and reads nothing', [r, reads], [[empty, empty, empty], []]);
+  })
+  // ── 15. Unknown keys and a non-boolean earlyAlum are refused by name, nothing written ──
+  .then(function () {
+    var bad = [
+      ['a part the data layer does not know', { graduation: 'Spring 2028' }, /graduation/],
+      ['a record field', { record: { gpa2: '3' } }, /gpa2/],
+      ['a profile field', { profile: { graduation: 'Spring 2028' } }, /graduation/],
+      ['a profile photo field (the photo is its own part)', { profile: { photo: JPEG } }, /photo/],
+      ['an update field', { update: { status: 'active', enteredBy: 'OFF' } }, /enteredBy/],
+      ['an away field', { update: { status: 'coop', away: { city: 'Greenville' } } }, /city/],
+      ['earlyAlum as text', { update: { status: 'active', earlyAlum: 'true' } }, /Early Alumnus/],
+      ['earlyAlum as a number', { update: { status: 'active', earlyAlum: 1 } }, /Early Alumnus/],
+      ['earlyAlum null', { update: { status: 'active', earlyAlum: null } }, /Early Alumnus/]
+    ];
+    return bad.reduce(function (p, b) {
+      return p.then(function () {
+        reset();
+        return send('BR1', b[1], BR).then(function (r) { eq('refused by name: ' + b[0], [b[2].test(r.error || ''), updates.length, reads], [true, 0, []]); });
+      });
+    }, Promise.resolve());
+  })
+  // ── 16. A field he can fix is marked (err.field); a page bug or a refused read is not (the page lets him go on) ──
+  .then(function () {
+    reset();
+    function why(uid, term, parts) { return M.send(uid, term, parts, BR).then(function () { return 'sent'; }, function (e) { return [e.message.slice(0, 12), e.field === true]; }); }
+    return Promise.all([
+      why('BR1', 'F26', { record: { gpa: 'abc' } }), why('BR1', 'F26', { profile: { linkedin: 'example.com/x' } }), why('BR1', 'F26', { update: { status: 'pnm' } }),
+      why('BR1', 'F26', { photo: { data: 'data:image/png;base64,AA', w: 1, h: 1, bytes: 1 } }),
+      why('BR1', 'F26', { profile: { graduation: 'x' } }), why('BR1', 'F26', { update: { earlyAlum: 'yes' } }), why('BR1', 'fall', {}), why('a/b', 'F26', {})
+    ]).then(function (r) {
+      eq('err.field: GPA, LinkedIn, status and photo problems are fields he can fix', r.slice(0, 4).map(function (x) { return x[1]; }), [true, true, true, true]);
+      eq('err.field: an unknown key, a non-boolean earlyAlum, a bad term or brother are not (a page problem)', r.slice(4).map(function (x) { return x[1]; }), [false, false, false, false]);
+      denied = ['memberRecords'];
+      return why('BR1', 'F26', { record: { phone: '1' } });
+    }).then(function (r) { eq('err.field: a refused read is not a field', r[1], false); });
+  })
+  // ── 17. The shapes update.js sends (every box as typed text, blanks included) pass as they are ──
+  .then(function () {
+    reset();
+    var page = {
+      record: { gpa: '3.2', phone: '803-555-0100', schoolEmail: 'rv@example.edu', personalEmail: 'rowan@example.com', birthday: '2004-03-09' },
+      profile: { major: 'Example Engineering', minor: 'Math', linkedin: 'https://www.linkedin.com/in/example', societies: 'ASME', bio: 'Hello there', resumeUrl: 'https://drive.example.com/r', gradTerm: 'Spring 2028', resumeBankOk: true },
+      update: { status: 'coop', earlyAlum: true, away: { where: 'Greenville, SC', org: 'Example Works', leaveDate: '2027-01-05', returnDate: '2027-05-01', distance: 'About 100 miles' } }
+    };
+    return send('BR1', page, BR).then(function (r) {
+      eq('page shape: a brother\'s co-op update with every field is accepted', [r.error, read('updates/F26/BR1/status'), read('updates/F26/BR1/earlyAlum'), read('memberProfiles/BR1/gradTerm'), read('memberRecords/BR1/gpa')], [undefined, 'coop', true, 'S28', 3.2]);
+      var blank = { record: { gpa: '', phone: '', schoolEmail: '', personalEmail: '', birthday: '' },
+        profile: { major: '', minor: '', linkedin: '', societies: '', bio: '', resumeUrl: '', gradTerm: '', resumeBankOk: false }, update: {} };
+      return send('PN1', blank, { uid: 'PN1', name: 'Pat Example' });
+    }).then(function (r) {
+      eq('page shape: a pledge with every box blank sends only his update (no null to a record that does not exist)', [r.error, sorted(lastUpdate())], [undefined, ['updates/F26/PN1']]);
+      return send('BR1', { record: page.record, profile: page.profile, update: { status: 'alumnus', earlyAlum: false } }, BR);
+    }).then(function (r) {
+      eq('page shape: Graduating replaces the whole update (no away left, no request)', [r.error, read('updates/F26/BR1/status'), read('updates/F26/BR1/away'), read('updates/F26/BR1/earlyAlum')], [undefined, 'alumnus', null, null]);
+    });
+  })
+  .then(function () { reset(); return send('BR1', { update: { status: 'active', earlyAlum: false } }, BR); })
+  .then(function (r) { eq('earlyAlum false is accepted and stores no request', [r.error, 'earlyAlum' in (read('updates/F26/BR1') || {})], [undefined, false]); })
   .then(function () {
     console.log('');
     console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
