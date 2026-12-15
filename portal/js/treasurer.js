@@ -9,6 +9,7 @@
   var C = global.OpsCore;
   var esc = C.esc, money = C.money, fmtDate = C.fmtDate;
   var me = null, S = null, term = null, all = null, termRec = null;
+  var earlyAlum = null;   // earlyAlum/{term} (the Early Alumnus decisions), or null when it cannot be read (finance alone cannot)
   var feeSel = {};
 
   function $(id) { return document.getElementById(id); }
@@ -31,12 +32,19 @@
   }
 
   function reload() {
-    return PortalOps.loadTermFacts(term, ['ledger', 'adjustments', 'standing', 'events', 'attendance', 'excuseFlags', 'rollover', 'service'])
-      .then(function (r) { all = r; S = all.settings; termRec = all.termRecord || {}; renderAll(); });
+    return Promise.all([
+      PortalOps.loadTermFacts(term, ['ledger', 'adjustments', 'standing', 'events', 'attendance', 'excuseFlags', 'rollover', 'service']),
+      // The decisions keep an approved Early Alumnus with a $0 fee out of Charge dues; without them his fee does it.
+      PortalOps.db.ref('earlyAlum/' + term).once('value').then(function (s) { return s.val() || {}; }, function () { return null; })
+    ]).then(function (r) { all = r[0]; earlyAlum = r[1]; S = all.settings; termRec = all.termRecord || {}; renderAll(); });
   }
 
   /** Pays brother dues this term: a status charged dues, and not on pledge rules (a new brother is not charged in the term he pledged). */
   function paysDues(p) { return C.paysDues(p, term, S); }
+  /** An approved Early Alumnus this term pays his fee, never brother dues (OpsCore.earlyAlumApproved, the rule Start uses). */
+  function isEarlyAlum(uid) { return C.earlyAlumApproved(earlyAlum && earlyAlum[uid], C.ledgerSummary(all.ledger[uid] || {}, S)); }
+  /** Pays brother dues this term and is not an approved Early Alumnus. */
+  function pays(uid) { return paysDues(all.directory[uid]) && !isEarlyAlum(uid); }
   /** Not a pledge but on pledge rules this term (pledgedIn is this term; a co-op or any other non-pledge status counts): the row chip "New brother". */
   function newBrother(p) { return p.status !== 'pnm' && C.pledgeRules(p, term); }
 
@@ -59,7 +67,7 @@
     if (!$('tr-due').value) $('tr-due').value = termRec.duesDueDate || '';
     var charged = 0, eligible = 0;
     people().forEach(function (uid) {
-      if (!paysDues(all.directory[uid])) return;
+      if (!pays(uid)) return;
       eligible++;
       if (C.duesCharge(C.ledgerSummary(all.ledger[uid] || {}, S), 'brother')) charged++;
     });
@@ -73,7 +81,12 @@
     var due = $('tr-due').value;
     if (!due) return setStatus('tr-status', 'Set the due date first.', 'error');
     var isPnm = kind === 'pnm';
-    var targets = people(function (p) { return isPnm ? p.status === 'pnm' : paysDues(p); });
+    var eaSkipped = 0;
+    var targets = people(function (p) { return isPnm ? p.status === 'pnm' : paysDues(p); }).filter(function (uid) {
+      if (isPnm || !isEarlyAlum(uid)) return true;
+      eaSkipped++;   // an approved Early Alumnus pays his fee instead (Start skips him too)
+      return false;
+    });
     var key = (isPnm ? 'pnmdues_' : 'dues_') + term;
     var updates = {}, n = 0, skipped = 0;
     var reversedN = 0;
@@ -98,7 +111,8 @@
     }
     if (!confirm('Charge ' + money(isPnm ? d.pnmAmount : d.amount) + ' to ' + n + ' ' + (isPnm ? 'PNM' : 'active brother') + (n === 1 ? '' : 's') + ', due ' + fmtDate(due) + '?' +
       (skipped ? '\n' + (skipped === 1 ? '1 already has a dues charge this term and is skipped.' : skipped + ' already have a dues charge this term. They are skipped.') : '') +
-      (reversedN ? '\n' + (reversedN === 1 ? '1 had their dues reversed and is skipped.' : reversedN + ' had their dues reversed. They are skipped.') : ''))) return;
+      (reversedN ? '\n' + (reversedN === 1 ? '1 had their dues reversed and is skipped.' : reversedN + ' had their dues reversed. They are skipped.') : '') +
+      (eaSkipped ? '\n' + (eaSkipped === 1 ? '1 approved Early Alumnus pays the Early Alumnus fee instead and is skipped.' : eaSkipped + ' approved Early Alumni pay the Early Alumnus fee instead. They are skipped.') : ''))) return;
     updates['terms/' + term + '/duesDueDate'] = due;
     if (!isPnm) updates['terms/' + term + '/duesChargedAt'] = new Date().toISOString();
     PortalOps.db.ref().update(updates).then(function () {
@@ -152,7 +166,7 @@
       var d = all.directory[uid];
       var dem = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), S, { pnm: C.pledgeRules(d, term) });   // a pledge, or a new brother in the term he pledged, owes the pledge hours, as on Stats
       // flag: brother dues charged while his status no longer pays them ('reverse' or 'refund', OpsCore.duesStatusFlag)
-      out.push({ uid: uid, name: name(uid), roll: C.rollKey(d.rollNumber), status: d.status, pays: paysDues(d), isNew: newBrother(d), led: led, dem: dem, flag: C.duesStatusFlag(led, d.status, S) });
+      out.push({ uid: uid, name: name(uid), roll: C.rollKey(d.rollNumber), status: d.status, pays: pays(uid), isNew: newBrother(d), led: led, dem: dem, flag: C.duesStatusFlag(led, d.status, S) });
     });
     return out;
   }

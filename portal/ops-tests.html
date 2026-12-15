@@ -972,6 +972,14 @@
     eq('statusesToApply: an update counts from statusAt (when his status answer last changed), not from a later re-send; with no readable statusAt, from submittedAt',
       C.statusesToApply(saChanges, saUps, null, null, saHist),
       [{ uid: 'c', from: 'coop', to: 'active', why: 'update', since: '2027-01-15T10:00:00.000Z' }, { uid: 'e', from: 'active', to: 'abroad', why: 'update', since: '2027-01-21T10:00:00.000Z' }]);
+    // statusAt is never after the send it came with (PortalMembers.send sets it to that send's time or keeps an earlier
+    // one), so a later statusAt (a value typed into the database, a wrong clock) counts from submittedAt and never beats
+    // a later change by hand.
+    var fuChanges = [{ uid: 'e', from: 'active', to: 'abroad', why: 'update' }, { uid: 'f', from: 'active', to: 'coop', why: 'update' }];
+    var fuUps = { e: { status: 'abroad', statusAt: '2027-06-01T00:00:00.000Z', submittedAt: '2026-12-05T15:00:00.000Z' }, f: { status: 'coop', statusAt: '2026-12-20T00:00:00.000Z', submittedAt: 'junk' } };
+    var fuHist = { e: { h1: { at: '2026-12-08T15:00:00.000Z' } }, f: { h1: { at: '2026-12-08T15:00:00.000Z' } } };
+    eq('statusesToApply: an update counts from the earlier of statusAt and submittedAt, so a statusAt after his send never beats a later change by hand',
+      C.statusesToApply(fuChanges, fuUps, null, null, fuHist), [{ uid: 'f', from: 'active', to: 'coop', why: 'update', since: '2026-12-20T00:00:00.000Z' }]);
     // ── Semester Setup's Start: the statuses it applies for the new term, and who it charges dues ──
     var ssDir = {
       a: { name: 'Avery Quill', status: 'active' },    // sends Co-op
@@ -1022,6 +1030,25 @@
       [C.startDuesPayers(sdDir, null, null, 'S27', C.withDefaults({})), C.startDuesPayers(null, sdChanges, sdEa, 'S27', C.withDefaults({}))], [['a', 'c', 'd', 'e', 'f', 'h'], []]);
     eq('startDuesPayers: a status Chapter Settings charges dues for follows the settings (Co-op charged here)',
       C.startDuesPayers({ a: { status: 'active' } }, [{ uid: 'a', from: 'active', to: 'coop', why: 'update' }], null, 'S27', C.withDefaults({ statuses: { coop: { label: 'Co-op', chargedDues: true } } })), ['a']);
+    // The one rule for "approved Early Alumnus, so no brother dues", shared by Start and the Treasurer's Charge dues.
+    var eaRev = { type: 'reversal', reverses: 'earlyalum_S27', date: '2027-01-15' };
+    eq('earlyAlumApproved: his decision says approved, or his ledger for the term holds an unreversed Early Alumnus fee (a denial reverses it); else false',
+      [C.earlyAlumApproved({ decision: 'approved' }, null), C.earlyAlumApproved({ decision: 'denied' }, null), C.earlyAlumApproved(null, C.ledgerSummary({ earlyalum_S27: eaFee() }, eaS)),
+        C.earlyAlumApproved(null, C.ledgerSummary({ earlyalum_S27: eaFee(), r1: eaRev }, eaS)), C.earlyAlumApproved(null, C.ledgerSummary({ dues_S27: eaDues() }, eaS)),
+        C.earlyAlumApproved(null, null), C.earlyAlumApproved({ decision: 'Approved' }, null), C.earlyAlumApproved('approved', null)],
+      [true, false, true, false, false, false, false, false]);
+    // Start never takes away the last admin: the records it would store decide who is still admin.
+    var adUsers = { a: { role: 'admin', adminVia: 'position', status: 'active', positions: { regent: true } }, b: { role: 'brother', status: 'active' }, c: { role: 'admin', status: 'active' }, d: null };
+    eq('adminsAfter: the uids still admin once the new records replace theirs (a Regent made Alumni is no longer one); by uid',
+      [C.adminsAfter(adUsers, { a: { role: 'brother', status: 'alumnus' } }), C.adminsAfter(adUsers, { a: { role: 'brother' }, c: { role: 'brother' } }),
+        C.adminsAfter({ a: adUsers.a }, { b: { role: 'admin' } }), C.adminsAfter(adUsers, null), C.adminsAfter(null, null)],
+      [['c'], [], ['a', 'b'], ['a', 'c'], []]);
+    // "Graduating, becoming Alumni" from a brother whose profile says he graduates later: the preview flags it.
+    function abg(to, why, grad) { return C.alumniBeforeGrad({ uid: 'a', from: 'active', to: to, why: why }, grad === undefined ? null : { gradTerm: grad }, 'S27'); }
+    eq('alumniBeforeGrad: his own update makes him Alumni in or before the term his profile says he graduates: that term; else null',
+      [abg('alumnus', 'update', 'S29'), abg('alumnus', 'update', 'S27'), abg('alumnus', 'update', 'F26'), abg('alumnus', 'early alumnus', 'S29'), abg('alumnus', 'graduated', 'S29'),
+        abg('coop', 'update', 'S29'), abg('alumnus', 'update'), abg('alumnus', 'update', ''), abg('alumnus', 'update', 's29'), C.alumniBeforeGrad(null, { gradTerm: 'S29' }, 'S27')],
+      ['S29', 'S27', null, null, null, null, null, null, null, null]);
     // earlyAlumDecision: the whole decision as the page writes it, in one update (Review Focus 4)
     var edNow = '2027-01-20T15:00:00.000Z', edMe = { uid: 'EX1', name: 'Riley Officer' };
     function edIn(extra) {
@@ -1081,6 +1108,11 @@
       [Object.keys(edUndoNoFee.writes), edUndoNoFee.feeReversal, edUndoNoFee.duesStayReversed,
         Object.keys(C.earlyAlumDecision(edIn({ decision: 'denied', prior: edPrior, ledger: { earlyalum_S27: eaFee(), r9: { type: 'reversal', reverses: 'earlyalum_S27', date: '2027-01-15' } } })).writes)],
       [['earlyAlum/S27/u1'], null, false, ['earlyAlum/S27/u1']]);
+    // Approved before the term started, so Start charged him no dues; denied later: he has no dues charge at all.
+    var edUndoSkipped = C.earlyAlumDecision(edIn({ decision: 'denied', prior: edPrior, ledger: { earlyalum_S27: eaFee() }, me: { uid: 'AD1', name: 'Jordan Admin' } }));
+    eq('earlyAlumDecision: a denial after an approval when he has no dues charge in the term at all (Start skips an approved Early Alumnus): the fee is reversed and noDuesCharge tells the page',
+      [edUndoSkipped.feeReversal && edUndoSkipped.feeReversal.reverses, edUndoSkipped.duesStayReversed, edUndoSkipped.noDuesCharge, edUndo.noDuesCharge, edUndoNoFee.noDuesCharge, edDeny.noDuesCharge, edUnpaid.noDuesCharge],
+      ['earlyalum_S27', false, true, false, false, false, false]);
     eq('earlyAlumDecision: a denial after a denial (another meeting date) and an approval after a denial are allowed',
       [Object.keys(C.earlyAlumDecision(edIn({ decision: 'denied', prior: { decision: 'denied', meetingDate: '2027-01-11' }, ledger: null })).writes),
         Object.keys(C.earlyAlumDecision(edIn({ prior: { decision: 'denied', meetingDate: '2027-01-11' } })).writes)],

@@ -20,7 +20,10 @@
  *   - the export: members and admins only (the page), text a spreadsheet could run made safe, refused when a part
  *     cannot be read; brother-typed text is escaped in the page;
  *   - Treasurer: the "Charged dues, now Co-op" chip and the "Dues to fix" filter; the page is the same when every new
- *     node's read is refused (it reads none of them).
+ *     node's read is refused (of them it reads only earlyAlum/{term}); Charge dues never charges an approved Early
+ *     Alumnus (by his decision, or by his Early Alumnus fee when the decisions cannot be read);
+ *   - before the term starts the list is exactly Start's (startStatusChanges), "Graduating" before the graduation term
+ *     on his profile is flagged; a denial after an approval with no dues charge in the term says to charge them.
  * Every name, roll, phone and email is invented.
  * Usage: node scripts/brother-updates-tests.js
  */
@@ -413,6 +416,12 @@ t(function () { return buPage(ADMIN, world('S27')).then(function (p) {
       [p.db.log.updates.length - n0, rec.decision, keys.length, rev && [rev.type, rev.reverses, rev.createdBy], Object.keys(u).some(function (k) { return k.indexOf('users/') === 0; }), 'feeChargeKey' in rec],
       [1, 'denied', 1, ['reversal', 'earlyalum_S27', 'AD1'], false, false]);
     eq('change to denied: the confirm says to set his status on User Management', /User Management/.test(p.log.confirms[p.log.confirms.length - 1]), true);
+    // He had no S27 dues charge at all (as when he was approved before Start, which charges an approved Early Alumnus
+    // no dues): after the denial he owes none until the Treasurer charges them, so the officer is told.
+    eq('change to denied with no dues charge in the term: the confirm and the line after say to charge his dues on the Treasurer page',
+      [p.log.confirms[p.log.confirms.length - 1].split('\n').slice(-1)[0], p.text('ea-status')],
+      ['He has no Spring 2027 dues charge: if he owes dues, charge them on the Treasurer page once his status pays them.',
+        'Recorded: Drew Elm is denied Early Alumnus. His Early Alumnus fee is reversed. He has no Spring 2027 dues charge: charge them on the Treasurer page if he owes them.']);
     // Apply U5's co-op update.
     n0 = p.db.log.updates.length;
     p.q('#apply-list .apply-btn')[0].fire('click');
@@ -517,6 +526,28 @@ t(function () { return buPage(ADMIN, world('F26')).then(function (p) {
     eq('before Start: the fee goes to the S27 ledger, due 30 days after the term\'s first day at the earliest (never late before the Treasurer can see it)',
       [p.db.read('ledger/S27/U1/earlyalum_S27').dueDate, FEE_DUE >= '2027-01-31', p.db.read('ledger/F26')], [FEE_DUE, true, null]);
   });
+}); });
+
+// ── 5a. Before the term starts the list is exactly what Start applies (OpsCore.startStatusChanges): an update older than
+// a later change by hand is left out, as Start leaves it out; "Graduating" before his profile's term is flagged ──
+t(function () {
+  var w = world('F26');
+  w.statusHistory.U5.h2 = { from: 'coop', to: 'active', at: '2026-12-11T12:00:00.000Z', by: 'AD1' };   // set by hand after his Dec 10 update
+  w.updates.S27.U8 = { status: 'alumnus', submittedAt: SENT };                                          // "Graduating", but his profile says S28
+  return buPage(ADMIN, w).then(function (p) {
+    var start = p.C.startStatusChanges(w.directory, w.updates.S27, w.memberProfiles, null, w.updateMarks.S27, w.statusHistory, 'S27').map(function (c) { return c.uid; });
+    eq('before Start: the list is what Start applies (Emery Gale\'s update is older than a change by hand, so it is left out)',
+      [p.applyRows(), start, p.text('bu-changes')], [['Harper <b>Jun</b> #508 -> Alumni', 'Indigo Kade #509 -> Alumni'], ['U8', 'U9'], '2']);
+    var li = queryAll(p.$('apply-list'), 'li.stack-row')[0];
+    eq('before Start: "Graduating" before his profile\'s graduation term is flagged, as in the Start preview',
+      [li.querySelectorAll('.chip--warn').length, li.querySelectorAll('.stack-row-meta span').length, (li.querySelector('.stack-row-note') || { textContent: '' }).textContent],
+      [1, 2, 'His profile says he graduates in Spring 2028. Leaving before graduation is an Early Alumnus vote with its fee: check with him before Start.']);
+    eq('before Start: no other row is flagged', queryAll(p.$('apply-list'), 'li.stack-row').slice(1).map(function (x) { return !!x.querySelector('.stack-row-note') || x.querySelectorAll('.chip--warn').length > 0; }), [false]);
+  });
+});
+t(function () { return buPage(MEMBERS_ONLY, world('F26'), ['ledger', 'statusHistory']).then(function (p) {
+  eq('before Start, members only (no status history): the changes at Start cannot be listed, and the hint says so',
+    [p.applyRows(), /cannot be read with your access/.test(p.text('apply-hint')), p.text('bu-changes')], [[], true, '—']);
 }); });
 
 // ── 5b. A page left open (a phone, two officers): Apply and the decisions read his data again, before the confirm and
@@ -708,7 +739,35 @@ t(function () { return trPage(trWorld()).then(function (p) {
   eq('Treasurer: the "Dues to fix" filter lists only the flagged brothers', rows(p), ['U2', 'U9']);
   eq('Treasurer: the filter is offered', p.q('#bal-filter option').map(function (o) { return o.getAttribute('value') + ':' + o.textContent; }).indexOf('duesfix:Dues to fix') !== -1, true);
   return trPage(trWorld(), NEW_NODES).then(function (p2) {
-    eq('Treasurer: with every new node refused the page is the same (it reads none of them)', [rows(p2), all.length > 0, p2.hidden('page-status'), p2.db.log.reads.some(function (r) { return NEW_NODES.some(function (n) { return r.indexOf(n) === 0; }); })], [all, true, true, false]);
+    eq('Treasurer: with every new node refused the page is the same (of them it reads only earlyAlum/S27, and a refusal there changes nothing)',
+      [rows(p2), all.length > 0, p2.hidden('page-status'), p2.db.log.reads.filter(function (r) { return NEW_NODES.some(function (n) { return r.indexOf(n) === 0; }); })], [all, true, true, ['earlyAlum/S27']]);
+  });
+}); });
+// Charge dues never charges an approved Early Alumnus (OpsCore.earlyAlumApproved, the rule Start uses): by his decision
+// when it can be read, else by his unreversed Early Alumnus fee. U4: approved with his fee; U8: approved, a $0 fee.
+function eaTrWorld() {
+  var w = world('S27');
+  w.ledger.S27.U4 = { earlyalum_S27: { type: 'charge', item: 'Early Alumnus fee', amount: 90, dueDate: DUE, date: '2027-01-02', accruesLate: true, demeritsIfLate: 0, createdBy: 'AD1', createdAt: SENT } };
+  w.earlyAlum = { S27: { U4: { decision: 'approved', meetingDate: '2026-12-12', decidedBy: 'AD1', decidedAt: SENT }, U8: { decision: 'approved', meetingDate: '2026-12-12', decidedBy: 'AD1', decidedAt: SENT } } };
+  return w;
+}
+function chargeDuesOn(p) {
+  p.$('tr-due').value = DUE;
+  p.$('btn-charge-dues').fire('click');
+  return flush().then(function () {
+    var u = p.db.log.updates[p.db.log.updates.length - 1] || {};
+    return Object.keys(u).filter(function (k) { return /\/dues_S27$/.test(k); }).map(function (k) { return k.split('/')[2]; }).sort();
+  });
+}
+t(function () { return trPage(eaTrWorld()).then(function (p) {
+  eq('Treasurer: the dues note leaves the approved Early Alumni out of who pays dues', p.text('tr-dues-note'), 'Already charged this term: 4 of 5 brothers who pay dues.');
+  return chargeDuesOn(p).then(function (charged) {
+    eq('Treasurer: Charge dues skips both approved Early Alumni and says so', [charged, /2 approved Early Alumni pay the Early Alumnus fee instead\. They are skipped\./.test(p.log.confirms[0])], [['U5'], true]);
+  });
+}); });
+t(function () { return trPage(eaTrWorld(), ['earlyAlum']).then(function (p) {
+  return chargeDuesOn(p).then(function (charged) {
+    eq('Treasurer, the decisions cannot be read: his Early Alumnus fee still keeps U4 out (U8, with a $0 fee, cannot be told apart)', charged, ['U5', 'U8']);
   });
 }); });
 

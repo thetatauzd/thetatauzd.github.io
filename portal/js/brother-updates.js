@@ -4,15 +4,18 @@
  * member records and profiles (PortalMembers.loadTerm). It shows:
  *   - the counts: sent, not sent yet, Early Alumnus requests to decide, status changes;
  *   - tab Status:
- *       the status changes. Before the term starts: the ones Start applies (OpsCore.statusChanges), nothing to do here.
- *       While it is the current term: the ones still to apply (OpsCore.statusesToApply: an update or an approval dated
- *       after his last status change); Apply is admin only and goes through PortalOps.saveUser with the applied mark
- *       (updateMarks appliedAt, appliedBy) in the same update.
+ *       the status changes. Before the term starts: exactly the ones Start applies (OpsCore.startStatusChanges, as the
+ *       Start preview), nothing to do here. While it is the current term: the ones still to apply
+ *       (OpsCore.statusesToApply: an update or an approval dated after his last status change); Apply is admin only and
+ *       goes through PortalOps.saveUser with the applied mark (updateMarks appliedAt, appliedBy) in the same update.
+ *       Both need the status history; without it the list says it cannot be read with his access. "Graduating" before
+ *       the graduation term on his profile is flagged (OpsCore.alumniBeforeGrad).
  *       The Early Alumnus requests: Approve for admins and holders of members and finance, Deny for admins and members
  *       holders; after a decision only an admin can change it. OpsCore.earlyAlumDecision builds the decision and its
  *       ledger entries for ONE update; when an admin approves in the current term his status (Alumni) goes in that same
  *       update through PortalOps.saveUser. If his dues were already paid nothing is reversed and the page says what the
- *       Treasurer must do.
+ *       Treasurer must do. A denial after an approval says when he has no dues charge in the term at all (approved
+ *       before Start, which charges an approved Early Alumnus no dues), so the Treasurer charges them.
  *       Everyone's status now, what his update says, and what comes next.
  *   - tab Not sent yet, with a link to fill one in for him while the window is open;
  *   - tab Brother List ("Changes for the Brother List"), read when the tab is first opened: for each brother who sent an
@@ -109,7 +112,7 @@
       $('bu-term').textContent = C.termName(T);
       return Promise.all([
         M.loadTerm(T),
-        phase === 'during' ? readOrDenied('statusHistory') : null,
+        phase !== 'after' ? readOrDenied('statusHistory') : null,
         A.hasPerm(me, 'finance') ? readOrDenied('ledger/' + T) : null
       ]).then(function (r2) {
         data = r2[0];
@@ -123,15 +126,14 @@
   }
 
   /**
-   * The status changes this screen lists, or null when they cannot be worked out (a part could not be read, or a later
-   * term has started). Before the term starts: what Start will apply. During it: what is still to apply.
+   * The status changes this screen lists, or null when they cannot be worked out (a part could not be read, the status
+   * history among them, or a later term has started). Before the term starts: exactly what Start will apply
+   * (OpsCore.startStatusChanges, as the Start preview). During it: what is still to apply.
    */
   function changeList() {
-    if (phase === 'after' || !canRead('profiles') || !canRead('earlyAlum')) return null;
-    var all = C.statusChanges(dir, data.updates, data.profiles, data.earlyAlum, T);
-    if (phase === 'before') return all;
-    if (!canRead('marks') || !history) return null;
-    return C.statusesToApply(all, data.updates, data.earlyAlum, data.marks, history);
+    if (phase === 'after' || !canRead('profiles') || !canRead('earlyAlum') || !canRead('marks') || !history) return null;
+    if (phase === 'before') return C.startStatusChanges(dir, data.updates, data.profiles, data.earlyAlum, data.marks, history, T);
+    return C.statusesToApply(C.statusChanges(dir, data.updates, data.profiles, data.earlyAlum, T), data.updates, data.earlyAlum, data.marks, history);
   }
 
   function eaRows() { return canRead('earlyAlum') ? C.earlyAlumRequests(dir, data.updates, data.earlyAlum) : null; }
@@ -174,8 +176,8 @@
     $('apply-h').textContent = phase === 'before' ? 'Changes at the start of ' + C.termName(T) : 'Status changes to apply';
     var hint;
     if (phase === 'after') hint = 'A later semester has started, so nothing is applied from these updates.';
-    else if (!changes) hint = phase === 'during' && (historyDenied || !canRead('marks'))
-      ? 'The status history cannot be read with your access, so the changes to apply cannot be listed here. An admin sees them.'
+    else if (!changes) hint = historyDenied || !canRead('marks')
+      ? 'The status history cannot be read with your access, so the ' + (phase === 'before' ? 'changes at Start' : 'changes to apply') + ' cannot be listed here. An admin sees them.'
       : 'Part of the updates cannot be read yet, so the status changes cannot be worked out.';
     else if (phase === 'before') hint = 'Start on Semester Setup applies these when ' + C.termName(T) + ' starts. Nothing to do here.';
     else hint = 'Each one comes from an update sent, or an Early Alumnus approval, after his status last changed.' +
@@ -183,10 +185,13 @@
     $('apply-hint').textContent = hint;
     if (!changes) { $('apply-list').innerHTML = ''; return; }
     $('apply-list').innerHTML = changes.length ? changes.map(function (c) {
+      // "Graduating" before the graduation term on his profile: leaving early is an Early Alumnus vote (as the Start preview shows it)
+      var grad = C.alumniBeforeGrad(c, data.profiles[c.uid], T);
       var meta = '<span>Now ' + esc(statusLabel(c.from)) + '</span><span>' + esc(C.cap(WHY[c.why] || c.why)) + (c.since ? ' ' + esc(C.shortDate(c.since)) : '') + '</span>';
+      var note = grad ? '<p class="stack-row-note">His profile says he graduates in ' + esc(C.termName(grad)) + '. Leaving before graduation is an Early Alumnus vote with its fee: check with him before ' + (phase === 'before' ? 'Start' : 'you apply it') + '.</p>' : '';
       var btn = phase === 'during' && isAdmin() ? '<div class="bu-actions"><button type="button" class="btn apply-btn" data-uid="' + esc(c.uid) + '">Apply</button></div>' : '';
-      return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + who(c.uid) + '</span><span class="stack-row-key">' + pill(statusLabel(c.to), 'info') + '</span></div>' +
-        '<div class="stack-row-meta">' + meta + '</div>' + btn + '</li>';
+      return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + who(c.uid) + '</span><span class="stack-row-key">' + pill(statusLabel(c.to), grad ? 'warn' : 'info') + '</span></div>' +
+        '<div class="stack-row-meta">' + meta + '</div>' + note + btn + '</li>';
     }).join('') : '<li class="section-empty">' + (phase === 'before' ? 'No status changes at Start.' : 'Nothing to apply.') + '</li>';
   }
 
@@ -440,12 +445,21 @@
       if (out.feeReversal) lines.push('This reverses his unpaid Early Alumnus fee.');
       if (out.duesStayReversed) lines.push('His ' + t + ' dues charge is reversed and stays reversed: charge his dues again on the Treasurer page if he owes them.');
       if (prior && prior.decision === 'approved') lines.push('If his status was changed to Alumni, set it again on User Management.');
+      if (noDues(out)) lines.push('He has no ' + t + ' dues charge: if he owes dues, charge them on the Treasurer page once his status pays them.');
     }
     return lines;
   }
 
+  /**
+   * A denial after an approval, in the current term, and he has no dues charge in it at all: Start charges an approved
+   * Early Alumnus no dues, so one approved before Start owes none now unless the Treasurer charges them. (Before the
+   * term starts, Start charges him by his status.)
+   */
+  function noDues(out) { return !!out.noDuesCharge && phase === 'during'; }
+
   function doneLine(uid, decision, out, statusNow) {
-    if (decision === 'denied') return 'Recorded: ' + name(uid) + ' is denied Early Alumnus.' + (out.feeReversal ? ' His Early Alumnus fee is reversed.' : '');
+    if (decision === 'denied') return 'Recorded: ' + name(uid) + ' is denied Early Alumnus.' + (out.feeReversal ? ' His Early Alumnus fee is reversed.' : '') +
+      (noDues(out) ? ' He has no ' + C.termName(T) + ' dues charge: charge them on the Treasurer page if he owes them.' : '');
     return 'Recorded: ' + name(uid) + ' is approved for Early Alumnus.' + (out.fee ? ' The fee of ' + C.money(out.fee.amount) + ' is charged.' : '') +
       (out.duesReversal ? ' His unpaid dues are reversed.' : '') + (statusNow ? ' He is now Alumni.' : '') +
       (phase === 'before' && (out.fee || out.duesReversal) ? ' The ' + C.termName(T) + ' entries show on the Treasurer page once ' + C.termName(T) + ' starts.' : '');

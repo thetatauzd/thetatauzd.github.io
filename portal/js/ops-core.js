@@ -1465,8 +1465,9 @@
    * The status changes an admin still has to apply during a semester (after Start), from changes (statusChanges for
    * the current term): only those that come from something dated after his last status change, that is an update
    * (why 'update': its statusAt, the time his status answer last changed, which PortalMembers.send keeps when he sends
-   * the same status again; submittedAt when statusAt is missing or unreadable) or an approved Early Alumnus (its
-   * decidedAt), sent after his last statusHistory
+   * the same status again; submittedAt when statusAt is missing or unreadable, or when it is later than submittedAt,
+   * which a real send never gives: a statusAt typed into the database or set by a wrong clock never beats a later
+   * change by hand) or an approved Early Alumnus (its decidedAt), sent after his last statusHistory
    * entry (`at`) and after the status was last applied from an update (updateMarks appliedAt). Without that, an old
    * answer would undo a later change an admin made by hand. A graduation ('graduated') is applied at Start, never here.
    * Each kept change gets `since` (the time it comes from). updates, earlyAlum, marks: by uid for the term; history:
@@ -1477,8 +1478,10 @@
     var out = [];
     (changes || []).forEach(function (c) {
       var src = null;
-      if (c.why === 'update') src = isObj(updates[c.uid]) ? (timeMs(updates[c.uid].statusAt) !== null ? updates[c.uid].statusAt : updates[c.uid].submittedAt) : null;
-      else if (c.why === 'early alumnus') src = isObj(earlyAlum[c.uid]) && earlyAlum[c.uid].decision === 'approved' ? earlyAlum[c.uid].decidedAt : null;
+      if (c.why === 'update') {
+        var up = isObj(updates[c.uid]) ? updates[c.uid] : {}, sa = timeMs(up.statusAt), sub = timeMs(up.submittedAt);
+        src = sa !== null && (sub === null || sa <= sub) ? up.statusAt : up.submittedAt;
+      } else if (c.why === 'early alumnus') src = isObj(earlyAlum[c.uid]) && earlyAlum[c.uid].decision === 'approved' ? earlyAlum[c.uid].decidedAt : null;
       var t = timeMs(src);
       if (t === null) return;
       var applied = timeMs(isObj(marks[c.uid]) ? marks[c.uid].appliedAt : null);
@@ -1509,17 +1512,54 @@
   /**
    * The uids Start charges brother dues for newTerm, in directory order: his status in newTerm (the `to` of his entry in
    * changes, else his directory status) pays dues (paysDues: a status with chargedDues, not on pledge rules in newTerm),
-   * and never a brother whose Early Alumnus request for newTerm is approved (earlyAlum/{newTerm}/{uid}.decision), even
-   * when his status change was left out. changes: startStatusChanges; earlyAlum: by uid; any may be null.
+   * and never a brother whose Early Alumnus request for newTerm is approved (earlyAlum/{newTerm}/{uid}.decision,
+   * earlyAlumApproved), even when his status change was left out. changes: startStatusChanges; earlyAlum: by uid; any
+   * may be null.
    */
   function startDuesPayers(directory, changes, earlyAlum, newTerm, settings) {
     var dir = isObj(directory) ? directory : {}, ea = isObj(earlyAlum) ? earlyAlum : {}, to = {};
     (changes || []).forEach(function (c) { if (isObj(c) && typeof c.uid === 'string' && typeof c.to === 'string') to[c.uid] = c.to; });
     return Object.keys(dir).filter(function (uid) {
       var d = dir[uid];
-      if (!isObj(d) || (isObj(ea[uid]) && ea[uid].decision === 'approved')) return false;
+      if (!isObj(d) || earlyAlumApproved(ea[uid], null)) return false;
       return paysDues({ status: own(to, uid) ? to[uid] : d.status, pledgedIn: d.pledgedIn }, newTerm, settings);
     });
+  }
+
+  /**
+   * The one rule for "an approved Early Alumnus in this term, so he pays the Early Alumnus fee and never brother dues",
+   * shared by Start (startDuesPayers) and the Treasurer's Charge dues: his decision (earlyAlum/{term}/{uid}, when it can
+   * be read; null otherwise) is 'approved', or his ledgerSummary for the term (null when not given) holds an unreversed
+   * Early Alumnus fee (an approval charges it; a denial reverses it). The ledger alone serves a finance holder who
+   * cannot read the decisions.
+   */
+  function earlyAlumApproved(eaRec, summary) {
+    if (isObj(eaRec) && eaRec.decision === 'approved') return true;
+    return !!summary && (summary.charges || []).some(function (c) { return c && c.item === EARLY_ALUM_ITEM; });
+  }
+
+  /**
+   * The uids that are admin (role 'admin') once next ({ uid: the users record a write stores, as PortalOps.userWrites
+   * builds it: role recomputed, so a Regent made Alumni is no longer admin }) replaces those records in users (users/
+   * as stored now), sorted. Start refuses to leave the portal with none.
+   */
+  function adminsAfter(users, next) {
+    var all = {};
+    [users, next].forEach(function (m) { Object.keys(isObj(m) ? m : {}).forEach(function (uid) { all[uid] = m[uid]; }); });
+    return Object.keys(all).filter(function (uid) { return isObj(all[uid]) && all[uid].role === 'admin'; }).sort();
+  }
+
+  /**
+   * A status change that needs a look before it is applied: his own update makes him Alumni (to 'alumnus', why
+   * 'update') while memberProfiles/{uid}.gradTerm says he graduates in newTerm or later. Leaving before graduation is
+   * an Early Alumnus vote with its fee, so the pages show the clash. Returns that graduation term, else null (no
+   * profile or no graduation term on it: nothing to compare).
+   */
+  function alumniBeforeGrad(change, profile, newTerm) {
+    if (!isObj(change) || change.to !== 'alumnus' || change.why !== 'update') return null;
+    var grad = isObj(profile) ? profile.gradTerm : null;
+    if (!TERM_RE.test(String(grad)) || !TERM_RE.test(String(newTerm))) return null;
+    return termOrder(grad, newTerm) >= 0 ? grad : null;
   }
 
   /**
@@ -1538,7 +1578,9 @@
    * Returns { writes, fee (the fee entry or null), duesReversal, dues ({ key, amount, paid, waived, lateFee, owed } of
    * his chapter dues of this term, dues_{term}, or null), duesKept (his dues stay charged: the page shows the
    * Treasurer what to do), otherDues (earlyAlumEntries': fees named "... dues" that stay), feeReversal,
-   * duesStayReversed (a denial after an approval: his dues_{term} charge is reversed in the ledger and stays so) }.
+   * duesStayReversed (a denial after an approval: his dues_{term} charge is reversed in the ledger and stays so),
+   * noDuesCharge (a denial after an approval: he has no dues_{term} charge at all, reversed or not, as when he was
+   * approved before Start, which charges no dues to an approved Early Alumnus) }.
    * Throws, so nothing is written, on a bad input, a meeting date after today, approving him twice, earlyAlumEntries'
    * refusals, or a fee to undo that has a payment or carry on it.
    */
@@ -1569,7 +1611,7 @@
     var base = 'ledger/' + term + '/' + uid + '/';
     var record = { decision: input.decision, meetingDate: input.meetingDate, decidedBy: me.uid, decidedByName: who, decidedAt: now };
     if (typeof input.requestedAt === 'string' && input.requestedAt && input.requestedAt.length <= 200) record.requestedAt = input.requestedAt;
-    var writes = {}, out = { writes: writes, fee: null, duesReversal: null, dues: null, duesKept: false, otherDues: [], feeReversal: null, duesStayReversed: false };
+    var writes = {}, out = { writes: writes, fee: null, duesReversal: null, dues: null, duesKept: false, otherDues: [], feeReversal: null, duesStayReversed: false, noDuesCharge: false };
     writes['earlyAlum/' + term + '/' + uid] = record;
 
     if (input.decision === 'approved') {
@@ -1601,6 +1643,8 @@
       // Read from the ledger, not from the last record: an approval after a denial reverses nothing (the dues are
       // already reversed), so its record holds no duesReversalKey, yet the dues stay reversed.
       out.duesStayReversed = keyReversed(ledger, 'dues_' + term);
+      // Approved before the term started: Start charged him no dues (startDuesPayers), so he may have none at all.
+      out.noDuesCharge = !out.duesStayReversed && !termDuesCharge(ledgerSummary(ledger, input.settings, { asOf: today }), term);
     }
     return out;
   }
@@ -1759,6 +1803,9 @@
     statusesToApply: statusesToApply,
     startStatusChanges: startStatusChanges,
     startDuesPayers: startDuesPayers,
+    earlyAlumApproved: earlyAlumApproved,
+    adminsAfter: adminsAfter,
+    alumniBeforeGrad: alumniBeforeGrad,
     earlyAlumDecision: earlyAlumDecision,
     sheetCell: sheetCell,
     pledgeReadiness: pledgeReadiness,

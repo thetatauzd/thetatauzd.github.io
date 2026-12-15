@@ -12,12 +12,15 @@
  *     updateMarks/{new}/{uid} appliedAt, appliedBy, appliedByName, appliedStatus for each change, beside the closing
  *     writes; dues by the new statuses, never to an approved Early Alumnus; an earlyalum_* entry is left alone; an
  *     officer's earlier mark (enteredBy) stays;
- *   - a non-admin starter (settings, finance, members): the list with "An admin applies these on the Brother updates
- *     page" and its link, and a Start with no users, directory, statusHistory or updateMarks path, dues still by the
- *     new statuses;
+ *   - a non-admin starter (settings, finance, members): while statuses change only an admin can start (no Start
+ *     button, and a Start pressed anyway writes nothing), so the statuses, the dues Start charges and the Treasurer page
+ *     never disagree; with no status change he starts, with no users, directory, statusHistory or updateMarks path;
  *   - a read that is refused or fails: a calm "cannot be read" line, Start changes no status and charges no dues; a
  *     read that fails only at Start stops Start (nothing written);
- *   - Start reads the statuses again, so a change made after the preview (a change by hand, a new update) decides;
+ *   - Start reads the statuses again and stops (nothing written, Preview again) when the changes or the dues differ
+ *     from the preview, so it never changes what the officer was not shown;
+ *   - an update that makes a brother Alumni before the graduation term on his profile is flagged in the preview;
+ *   - Start never leaves the portal with no admin;
  *   - userWrites gives the same users, directory and statusHistory paths saveUser writes.
  * Every name and roll is invented.
  * Usage: node scripts/semester-start-tests.js
@@ -352,7 +355,9 @@ t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
     eq('admin preview: the Start button shows and nothing is written', [p.hidden('btn-start-term'), p.text('nt-status'), p.db.log.updates.length], [false, '', 0]);
     eq('admin preview: the status changes for Spring 2027, by name: an update, a graduation, an Early Alumnus approval; not one older than a change by hand',
       p.rows(), ROWS);
-    eq('admin preview: the lead says Start changes them', /^4 statuses change at the start of Spring 2027, .* Start changes them and logs each in his status history\.$/.test(p.text('nt-st-line')), true);
+    eq('admin preview: the lead says Start changes them, and how to keep a graduate\'s status',
+      [/^4 statuses change at the start of Spring 2027, .* Start changes them and logs each in his status history\. A graduation comes from the graduation term on his profile: to keep his status, fill in his update on the Brother updates page before Start\.$/.test(p.text('nt-st-line')),
+        p.q('#nt-st-line a').map(function (a) { return a.getAttribute('href'); })], [true, ['/portal/brother-updates']]);
     eq('admin preview: dues go by the new statuses (not to Co-op, a graduate, an Early Alumnus or a pledge)',
       p.text('nt-duesline').trim(), '4 brothers would be charged dues of $250, going by the S27 statuses.');
     return p.start();
@@ -394,28 +399,52 @@ t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
   });
 }); });
 
-// ── 2. A non-admin starter (settings, finance and members): the list, no status written, dues by the new statuses ──
+// ── 2. A non-admin starter (settings, finance and members). Only an admin may write users, so while statuses change
+// only an admin can start: Start changes them and charges dues by them in one step, and the Treasurer page (which
+// goes by the stored statuses) never disagrees with what Start charged, nor misses a graduation Start left. ──
+var EXEC_HELD = 'Only an admin can change statuses, so only an admin can start Spring 2027: Start changes them and charges dues by them in one step. Ask the Regent, the Vice-Regent or the Standards Chair to start it.';
 t(function () { return page({ me: EXEC, world: world() }).then(function (p) {
   return p.preview().then(function () {
-    var line = p.text('nt-st-line'), links = p.q('#nt-st-line a').map(function (a) { return a.getAttribute('href') + ' ' + a.textContent; });
+    var line = p.text('nt-st-line');
     eq('exec preview: the same four changes', p.rows(), ROWS);
-    eq('exec preview: "An admin applies these on the Brother updates page", with the link, and graduations on User Management',
-      [/Only an admin can change statuses, so Start leaves them as they are\. An admin applies these on the Brother updates page, and sets the graduations on User Management\. Dues follow the new statuses\.$/.test(line), links],
-      [true, ['/portal/brother-updates Brother updates', 'admin User Management']]);
-    eq('exec preview: dues by the new statuses', p.text('nt-duesline').trim(), '4 brothers would be charged dues of $250, going by the S27 statuses.');
+    eq('exec preview: only an admin can start while statuses change, and there is no Start button',
+      [line.slice(line.indexOf('Only an admin'), line.indexOf(' A graduation comes')), p.hidden('btn-start-term')], [EXEC_HELD, true]);
+    return p.start();   // the hidden button pressed anyway (a stale page, the console)
+  }).then(function () {
+    eq('exec Start pressed anyway: no confirm, nothing written, the reason shown, statuses and dues unchanged',
+      [p.log.confirms.length, p.db.log.updates.length, p.text('nt-status'), p.$('nt-status').className, p.db.read('settings/currentTerm'), p.db.read('ledger/S27/U2')],
+      [0, 0, EXEC_HELD, 'status-line error', 'F26', null]);
+  });
+}); });
+function quietWorld() {   // no update, no graduation passed; only U9's Early Alumnus approval, left out by a later change by hand
+  var w = world();
+  w.updates = { S27: {} }; w.memberProfiles = {}; w.updateMarks = {};
+  w.earlyAlum = { S27: { U9: w.earlyAlum.S27.U9 } };
+  delete w.ledger.S27;
+  return w;
+}
+t(function () { return page({ me: EXEC, world: quietWorld() }).then(function (p) {
+  return p.preview().then(function () {
+    eq('exec, no status changes: the preview says so and offers Start', [p.text('nt-st-line'), p.hidden('btn-start-term')], ['No status changes at the start of Spring 2027.', false]);
     return p.start();
   }).then(function () {
     var u = p.startUpdate();
-    eq('exec Start: ONE update, success, the line says an admin applies them',
-      [p.db.log.updates.length, !!u, p.text('nt-status')], [1, true, 'Started S27. An admin applies the status changes on the Brother updates page. Now schedule its events.']);
-    eq('exec Start: no users, directory, statusHistory or updateMarks path (the rules refuse users to non-admins)',
-      [keys(u, 'users/'), keys(u, 'directory/'), keys(u, 'statusHistory/'), keys(u, 'updateMarks/')], [[], [], [], []]);
-    eq('exec Start: the confirm does not promise status changes', / It also changes/.test(p.log.confirms[0]), false);
-    eq('exec Start: statuses unchanged', ['U1', 'U2', 'U3', 'U4'].map(function (uid) { return p.db.read('users/' + uid + '/status'); }), ['active', 'coop', 'active', 'active']);
-    eq('exec Start: dues still go by the new statuses', duesPaths(u), DUES_AT_START);
-    eq('exec Start: the officer\'s mark is untouched', p.db.read('updateMarks/S27/U1'), { enteredBy: 'EX1', enteredByName: 'Riley Exec', enteredAt: SENT });
+    eq('exec, no status changes: ONE update, success, no users, directory, statusHistory or updateMarks path',
+      [p.db.log.updates.length, !!u, p.text('nt-status'), keys(u, 'users/'), keys(u, 'directory/'), keys(u, 'statusHistory/'), keys(u, 'updateMarks/')],
+      [1, true, 'Started S27. Now schedule its events.', [], [], [], []]);
+    eq('exec, no status changes: dues to everyone whose status pays, never the approved Early Alumnus (U9)',
+      duesPaths(u), ['ledger/S27/U1/dues_S27', 'ledger/S27/U10/dues_S27', 'ledger/S27/U3/dues_S27', 'ledger/S27/U4/dues_S27', 'ledger/S27/U5/dues_S27', 'ledger/S27/U8/dues_S27']);
   });
 }); });
+
+t(function () {
+  var w = quietWorld(); w.updates.S27.U1 = { status: 'coop', statusAt: SENT, submittedAt: SENT };
+  return page({ me: ADMIN, world: w }).then(function (p) {
+    return p.preview().then(function () {
+      eq('one change: the lead speaks of it alone', p.text('nt-st-line'), '1 status changes at the start of Spring 2027, from the brothers\' updates, Early Alumnus approvals and graduations. Start changes it and logs it in his status history.');
+    });
+  });
+});
 
 // ── 3. A part that cannot be read: a calm line, no statuses, no dues ──
 t(function () { return page({ me: ADMIN, world: world(), denied: NEW_NODES }).then(function (p) {
@@ -437,8 +466,8 @@ t(function () { return page({ me: ADMIN, world: world(), denied: NEW_NODES }).th
   t(function () { return page({ me: ADMIN, world: world(), denied: [one] }).then(function (p) {
     return p.preview().then(function () { return p.start(); }).then(function () {
       var u = p.startUpdate();
-      eq('only ' + one + ' refused: "cannot be read", and Start writes no status and no dues',
-        [/cannot be read right now/.test(p.text('nt-st-line')), keys(u, 'users/'), duesPaths(u)], [true, [], []]);
+      eq('only ' + one + ' refused: "cannot be read", and Start runs with no status, no dues and no duesChargedAt',
+        [/cannot be read right now/.test(p.text('nt-st-line')), !!u, keys(u, 'users/'), duesPaths(u), !!u && 'duesChargedAt' in u['terms/S27']], [true, true, [], [], false]);
     });
   }); });
 });
@@ -449,9 +478,13 @@ t(function () { return page({ me: ADMIN, world: (function () { var w = world(); 
   });
 }); });
 
-// ── 4. Start reads the statuses again: a change made after the preview decides ──
+// ── 4. Start reads the statuses again and never changes what the officer was not shown: when the changes or the dues
+// differ from the preview it stops (nothing written) and asks for a new Preview, which then shows the fresh list ──
+var STALE_PREVIEW = 'What Start changes in S27 is different now from the preview, so nothing was started. Press Preview again.';
 t(function () {
-  var later = function (m, db) {
+  var once = false, later = function (m, db) {
+    if (once) return true;
+    once = true;
     var now = new Date().toISOString(), r = db.firebase.database();
     // An admin set Blake Fenn to Abroad by hand after the preview; Harper Jun sent an update (Abroad).
     r.ref('users/U2/status').set('abroad'); r.ref('directory/U2/status').set('abroad');
@@ -461,11 +494,132 @@ t(function () {
   };
   return page({ me: ADMIN, world: world(), confirm: later }).then(function (p) {
     return p.preview().then(function () { return p.start(); }).then(function () {
+      eq('stale preview: Start stops, nothing written, the reason shown, Start can be pressed again',
+        [p.db.log.updates.length, p.text('nt-status'), p.$('nt-status').className, p.$('btn-start-term').disabled, p.db.read('settings/currentTerm'), p.db.read('users/U8/status')],
+        [0, STALE_PREVIEW, 'status-line error', false, 'F26', 'active']);
+      return p.preview();
+    }).then(function () {
+      eq('stale preview: Preview again shows the fresh list (Harper Jun\'s new update; not Blake Fenn\'s older one)',
+        p.rows(), ['Avery Quill -> Co-op | Now Active | His update Dec 10', 'Casey Dune -> Alumni | Now Active | Graduation passed',
+          'Drew Elm -> Alumni | Now Active | Early Alumnus approved Dec 12', 'Harper Jun -> Abroad | Now Active | His update ' + p.C.shortDate(new Date().toISOString())]);
+      return p.start();
+    }).then(function () {
       var u = p.startUpdate();
-      eq('stale preview: Start applies the fresh list (Harper Jun\'s new update; not Blake Fenn\'s older one)',
-        [keys(u, 'users/'), p.db.read('users/U2/status'), p.db.read('users/U8/status'), p.db.read('updateMarks/S27/U8/appliedStatus')],
-        [['users/U1', 'users/U3', 'users/U4', 'users/U8'], 'abroad', 'abroad', 'abroad']);
-      eq('stale preview: dues by the fresh statuses', duesPaths(u), ['ledger/S27/U10/dues_S27', 'ledger/S27/U5/dues_S27']);
+      eq('stale preview: after a new Preview, Start applies that list, and dues follow it',
+        [keys(u, 'users/'), p.db.read('users/U8/status'), duesPaths(u)],
+        [['users/U1', 'users/U3', 'users/U4', 'users/U8'], 'abroad', ['ledger/S27/U10/dues_S27', 'ledger/S27/U5/dues_S27']]);
+    });
+  });
+});
+// The preview listed no change; an update arrives while the confirm is open (or the tab sat for an hour).
+t(function () {
+  var w = world(); w.updates = { S27: {} }; w.earlyAlum = {}; w.memberProfiles = {}; w.updateMarks = {};
+  var late = function (m, db) { var now = new Date().toISOString(); db.firebase.database().ref('updates/S27/U2').set({ status: 'alumnus', statusAt: now, submittedAt: now }); return true; };
+  return page({ me: ADMIN, world: w, confirm: late }).then(function (p) {
+    return p.preview().then(function () {
+      eq('none in the preview: it says so', p.text('nt-st-line'), 'No status changes at the start of Spring 2027.');
+      return p.start();
+    }).then(function () {
+      eq('none in the preview, one at Start: nothing written, Preview again', [p.db.log.updates.length, p.text('nt-status'), p.db.read('users/U2/status')], [0, STALE_PREVIEW, 'coop']);
+    });
+  });
+});
+// Four in the preview; one more update and one more Early Alumnus approval land before Start.
+t(function () {
+  var late = function (m, db) {
+    var now = new Date().toISOString(), r = db.firebase.database();
+    r.ref('updates/S27/U10').set({ status: 'abroad', statusAt: now, submittedAt: now });
+    r.ref('earlyAlum/S27/U8').set({ decision: 'approved', meetingDate: '2026-12-14', decidedBy: 'AD1', decidedByName: 'Jordan Admin', decidedAt: now });
+    return true;
+  };
+  return page({ me: ADMIN, world: world(), confirm: late }).then(function (p) {
+    return p.preview().then(function () { return p.start(); }).then(function () {
+      eq('four in the preview, six at Start: nothing written, Preview again', [p.db.log.updates.length, p.text('nt-status')], [0, STALE_PREVIEW]);
+    });
+  });
+});
+// The list is the same but who pays dues is not: an admin set Harper Jun (no update) to Co-op by hand during the confirm.
+function handCoop(db) {
+  var r = db.firebase.database();
+  r.ref('users/U8/status').set('coop'); r.ref('directory/U8/status').set('coop');
+  r.ref('statusHistory/U8/hand').set({ from: 'active', to: 'coop', at: new Date().toISOString() });
+  return true;
+}
+t(function () {
+  return page({ me: ADMIN, world: world(), confirm: function (m, db) { return handCoop(db); } }).then(function (p) {
+    return p.preview().then(function () { return p.start(); }).then(function () {
+      eq('same changes, different dues: nothing written, Preview again', [p.db.log.updates.length, p.text('nt-status')], [0, STALE_PREVIEW]);
+    });
+  });
+});
+t(function () {
+  return page({ me: ADMIN, world: world(), confirm: function (m, db) { return handCoop(db); } }).then(function (p) {
+    return p.preview({ dues: false }).then(function () { return p.start(); }).then(function () {
+      eq('dues unticked: a change in who would pay does not stop Start (it charges no dues)', [p.db.log.updates.length, keys(p.startUpdate(), 'users/').length], [1, 4]);
+    });
+  });
+});
+
+// ── 4b. "Graduating, becoming Alumni" from a brother whose profile says he graduates later: flagged in the preview ──
+t(function () {
+  var w = world();
+  w.updates.S27.U8 = { status: 'alumnus', statusAt: SENT, submittedAt: SENT };
+  w.memberProfiles.U8 = { gradTerm: 'S29' };
+  return page({ me: ADMIN, world: w }).then(function (p) {
+    return p.preview().then(function () {
+      var lis = p.q('#nt-st-list li.stack-row');
+      var li = lis.filter(function (x) { return /Harper Jun/.test(x.querySelector('.stack-row-title').textContent); })[0];
+      var others = lis.filter(function (x) { return x !== li; });
+      eq('graduating before his profile\'s graduation term: the row says so, with a warning chip and a note',
+        [p.rows().filter(function (r) { return /Harper/.test(r); }), li.querySelectorAll('.chip--warn').length, (li.querySelector('.stack-row-note') || { textContent: '' }).textContent],
+        [['Harper Jun -> Alumni | Now Active | His update Dec 10'], 1,
+          'His profile says he graduates in Spring 2029. Leaving before graduation is an Early Alumnus vote with its fee: check with him before Start.']);
+      eq('graduating before his profile\'s graduation term: no other row is flagged',
+        others.map(function (x) { return !!x.querySelector('.stack-row-note') || x.querySelectorAll('.chip--warn').length > 0; }), [false, false, false, false]);
+    });
+  });
+});
+
+// ── 4c. Start never leaves the portal with no admin ──
+t(function () {
+  var w = world();
+  var REG = { uid: 'RG1', name: 'Rowan Regent', email: 'rg1@example.com', role: 'admin', adminVia: 'position', status: 'active', positions: { regent: true }, perms: { admin: true } };
+  w.users.RG1 = { name: 'Rowan Regent', rollNumber: '520', email: 'rg1@example.com', role: 'admin', adminVia: 'position', status: 'active', positions: { regent: true }, perms: { admin: true } };
+  w.directory.RG1 = person('Rowan Regent', '520', 'active', { positions: { regent: true } });
+  delete w.users.AD1;
+  w.memberProfiles.RG1 = { gradTerm: 'F26' };
+  return page({ me: REG, world: w }).then(function (p) {
+    return p.preview().then(function () { return p.start(); }).then(function () {
+      eq('the only admin, a Regent whose graduation passed: nothing written, the reason shown',
+        [p.db.log.updates.length, p.text('nt-status'), p.db.read('users/RG1/role'), p.db.read('settings/currentTerm')],
+        [0, 'Start would leave the portal with no admin (Rowan Regent would no longer be one), so nothing was started. Make another brother an admin on User Management first.', 'admin', 'F26']);
+    });
+  });
+});
+t(function () {
+  var w = world();
+  w.users.AD1.positions = { regent: true }; w.users.AD1.adminVia = 'position';
+  w.directory.AD1 = person('Jordan Admin', '530', 'active', { positions: { regent: true } });
+  w.users.AD2 = { name: 'Sam Hand', role: 'admin', status: 'active', perms: { admin: true } };   // a hand-made admin stays one
+  w.memberProfiles.AD1 = { gradTerm: 'F26' };
+  return page({ me: ADMIN, world: w }).then(function (p) {
+    return p.preview().then(function () { return p.start(); }).then(function () {
+      eq('the Regent graduates but a hand-made admin stays: Start goes ahead',
+        [p.db.log.updates.length, p.db.read('users/AD1/status'), p.db.read('users/AD1/role'), p.db.read('users/AD2/role')], [1, 'alumnus', 'regent', 'admin']);   // 'regent': the legacy role, not admin
+    });
+  });
+});
+
+// ── 4d. A statusAt later than his send (typed into the database, or a wrong clock) never beats a later change by hand ──
+t(function () {
+  var w = world();
+  w.updates.S27.U5 = { status: 'abroad', statusAt: '2027-06-01T00:00:00.000Z', submittedAt: '2026-12-05T15:00:00.000Z' };
+  return page({ me: ADMIN, world: w }).then(function (p) {
+    return p.preview().then(function () {
+      eq('statusAt after the send: the preview leaves Emery Gale out (the change by hand on Dec 8 came after his Dec 5 answer)', p.rows(), ROWS);
+      return p.start();
+    }).then(function () {
+      eq('statusAt after the send: he stays Active and pays dues', [p.db.read('users/U5/status'), duesPaths(p.startUpdate()).indexOf('ledger/S27/U5/dues_S27') !== -1], ['active', true]);
     });
   });
 });
