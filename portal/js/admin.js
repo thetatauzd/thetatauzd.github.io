@@ -26,13 +26,14 @@
   /**
    * "Pledged in": the term a new brother pledged (OpsCore.pledgeRules: in that term he has the pledge service hours,
    * no brother dues and no roll-over). Shown for active brothers and for anyone who has one, so it can be cleared.
-   * The choices are none, the current term and the one before, plus a stored older term so it still shows.
+   * The choices are none and the current term, plus a stored other term so it still shows. An earlier term is not
+   * offered: it is closed, and closed terms go by the pledges they saved when they closed (OpsCore.pledgedInAfter).
    */
   function pledgedSelect(uid, u) {
     if (u.status !== 'active' && !u.pledgedIn) return '';
-    var cur = PortalOps.currentTerm(), terms = [cur, C.prevTerm(cur)].filter(Boolean);
+    var terms = [PortalOps.currentTerm()];
     if (u.pledgedIn && terms.indexOf(u.pledgedIn) === -1) terms.push(u.pledgedIn);
-    return '<label class="pledged-in">Pledged in <select class="pledged-select" data-uid="' + uid + '" aria-label="Term pledged">' +
+    return '<label class="pledged-in">Pledged in <select class="pledged-select" data-uid="' + uid + '">' +
       '<option value="">none</option>' + terms.map(function(t) {
         return '<option value="' + esc(t) + '"' + (u.pledgedIn === t ? ' selected' : '') + '>' + esc(t) + '</option>';
       }).join('') + '</select></label>';

@@ -267,6 +267,30 @@
     return entry.status === 'pnm' || (!!entry.pledgedIn && entry.pledgedIn === term);
   }
 
+  /**
+   * The pledgedIn to store when an admin saves a user (PortalOps.saveUser): a term code, or null for none. Throws to
+   * refuse the save. cur: the stored users/{uid} record; patch: the admin's patch; current: the current term id.
+   *  - The patch sets it: null or '' clears it; the stored value sent back unchanged is kept; otherwise only the current
+   *    term is taken. A closed term saved its pledges in terms/{t}/pnm when it closed (closingWrites), so a value for
+   *    it would change nothing, and a later term has not started. A value that is not a term code is refused.
+   *  - A pending sign-up keeps none: the rules let a pending user write his own record, so a value there is his own.
+   *  - A pledge made active (pnm -> active) gets the current term.
+   *  - Otherwise the stored value, dropped when it is not a term code (so it never blocks an approval or a rename).
+   */
+  function pledgedInAfter(cur, patch, current) {
+    cur = cur || {}; patch = patch || {};
+    if (Object.prototype.hasOwnProperty.call(patch, 'pledgedIn')) {
+      var v = patch.pledgedIn;
+      if (v === null || v === undefined || v === '') return null;
+      if (!TERM_RE.test(String(v))) throw new Error('Pledged in must be a term code like F26.');
+      if (v === cur.pledgedIn || v === current) return v;
+      throw new Error('Pledged in can only be the current term, ' + current + ': a closed term already saved its list of pledges.');
+    }
+    if (cur.status === 'pending' || (!cur.status && cur.role === 'pending')) return null;
+    if (cur.status === 'pnm' && (patch.status || cur.status) === 'active') return current;
+    return cur.pledgedIn && TERM_RE.test(String(cur.pledgedIn)) ? cur.pledgedIn : null;
+  }
+
   /** Upgrade a legacy users/{uid} record (role only) to status + positions + perms. */
   function upgradeUser(user, settings) {
     var u = clone(user || {});
@@ -950,6 +974,7 @@
     isActiveStatus: isActiveStatus,
     isChargedStatus: isChargedStatus,
     pledgeRules: pledgeRules,
+    pledgedInAfter: pledgedInAfter,
     upgradeUser: upgradeUser,
     computeDemerits: computeDemerits,
     demeritTimeline: demeritTimeline,

@@ -148,12 +148,14 @@ After the switch:
 This semester: the Marshal page is read-only, and pledge records are not copied from the sheet.
 
 After the switch:
-1. After bid day, make sure every PNM is approved as **PNM** on User Management (ask the Technology Chair).
+1. After bid day, make sure every PNM is approved as **Pledge** on User Management (ask the Technology Chair).
 2. **Create class**: label, start date, target initiation, one line per meeting (`Meeting 1, 2026-09-08`).
 3. Each meeting: pick it under *Meeting attendance*, mark people, **Save attendance**.
 4. Tick the national and chapter exams as they pass. *Readiness* shows hours, events, weeks and exams.
 5. At initiation press **initiated**, then tell the Technology Chair to set them **Active** the same night. Until
-   then they aren't on roll call, don't pay brother dues and can't vote.
+   then they aren't on roll call, don't pay brother dues and can't vote. Setting them Active also sets **Pledged in**
+   to the current term: they vote and are on roll call from then on, but keep the pledge service hours and pay no
+   brother dues until the term closes.
 
 ---
 

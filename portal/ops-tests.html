@@ -261,6 +261,30 @@
     eq('isActiveStatus and isChargedStatus: a missing status is active; a removed one (inactive, graduated) is neither',
       [C.isActiveStatus(undefined, S), C.isChargedStatus(undefined, S), C.isActiveStatus('inactive', S), C.isChargedStatus('inactive', S), C.isActiveStatus('graduated', S), C.isChargedStatus('graduated', S)],
       [true, true, false, false, false, false]);
+    // Task 7d fixes: the pledgedIn PortalOps.saveUser stores (cur = the stored users/{uid}, patch = the admin's patch).
+    function pia(cur, patch, current) { try { return C.pledgedInAfter(cur, patch, current); } catch (e) { return 'refused: ' + e.message; } }
+    eq('pledgedInAfter: a pledge made active gets the current term, unless the patch says none or a status other than Active',
+      [pia({ status: 'pnm' }, { status: 'active' }, 'F26'), pia({ status: 'pnm' }, { status: 'active', pledgedIn: null }, 'F26'), pia({ status: 'pnm' }, { status: 'alumnus' }, 'F26'), pia({ status: 'pnm' }, { name: 'Quinn Ashby' }, 'F26')],
+      ['F26', null, null, null]);
+    eq('pledgedInAfter: a save that does not set it keeps the stored term, an earlier one too; none stays none',
+      [pia({ status: 'active', pledgedIn: 'F26' }, { name: 'Riley Quinn' }, 'F26'), pia({ status: 'active', pledgedIn: 'F26' }, { rollNumber: '601' }, 'S27'), pia({ status: 'active' }, { status: 'active' }, 'F26'), pia({ status: 'active' }, undefined, 'F26')],
+      ['F26', 'F26', null, null]);
+    eq('pledgedInAfter: the admin sets the current term or clears it (null or empty); the stored term sent back unchanged is kept',
+      [pia({ status: 'active' }, { pledgedIn: 'F26' }, 'F26'), pia({ status: 'active', pledgedIn: 'F26' }, { pledgedIn: null }, 'F26'), pia({ status: 'active', pledgedIn: 'F26' }, { pledgedIn: '' }, 'F26'), pia({ status: 'active', pledgedIn: 'S26' }, { pledgedIn: 'S26' }, 'F26')],
+      ['F26', null, null, 'S26']);
+    eq('pledgedInAfter: any other term is refused: a closed term already saved its pledges, a later one has not started',
+      [pia({ status: 'active' }, { pledgedIn: 'S26' }, 'F26'), pia({ status: 'active', pledgedIn: 'F26' }, { pledgedIn: 'S27' }, 'F26')],
+      ['refused: Pledged in can only be the current term, F26: a closed term already saved its list of pledges.', 'refused: Pledged in can only be the current term, F26: a closed term already saved its list of pledges.']);
+    eq('pledgedInAfter: a value that is not a term code is refused',
+      [pia({ status: 'active' }, { pledgedIn: 'fall' }, 'F26'), pia({ status: 'active' }, { pledgedIn: 'f26' }, 'F26')],
+      ['refused: Pledged in must be a term code like F26.', 'refused: Pledged in must be a term code like F26.']);
+    eq('pledgedInAfter: a pending sign-up never keeps a pledgedIn written on their own record (approved as Active or Pledge, or renamed)',
+      [pia({ role: 'pending', status: 'pending', pledgedIn: 'F26' }, { status: 'active' }, 'F26'), pia({ role: 'pending', status: 'pending', pledgedIn: 'S27' }, { status: 'active' }, 'F26'),
+       pia({ role: 'pending', status: 'pending', pledgedIn: 'F26' }, { status: 'pnm' }, 'F26'), pia({ role: 'pending', pledgedIn: 'F26' }, { status: 'active' }, 'F26'), pia({ role: 'pending', status: 'pending', pledgedIn: 'F26' }, { name: 'Sage Morrow' }, 'F26')],
+      [null, null, null, null, null]);
+    eq('pledgedInAfter: a stored value that is not a term code is dropped, so Approve and a rename still work',
+      [pia({ role: 'pending', status: 'pending', pledgedIn: 'fall' }, { status: 'active' }, 'F26'), pia({ status: 'active', pledgedIn: 'f26' }, { name: 'Emery Lane' }, 'F26'), pia({ status: 'active', pledgedIn: 26 }, { rollNumber: '602' }, 'F26')],
+      [null, null, null]);
     eq('rollKey: 415X! → 415', C.rollKey('415X!'), '415');
     eq('nameKey: Luis Ortega Jr. → luis_ortega_jr', C.nameKey('Luis Ortega Jr.'), 'luis_ortega_jr');
     eq('termName: F26 → Fall 2026, S27 → Spring 2027', [C.termName('F26'), C.termName('S27')], ['Fall 2026', 'Spring 2027']);

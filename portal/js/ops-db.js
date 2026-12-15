@@ -87,10 +87,11 @@
   /**
    * Save membership fields for one user. Recomputes perms and the legacy role
    * and mirrors the public part into directory/ in the same write.
-   * patch may contain: name, rollNumber, status, positions, sortOrder, inactiveSince, notes, pledgedIn (a term
-   * code like 'F26', or null to clear it), and statusEffective ('YYYY-MM-DD', not stored on the user) for the
+   * patch may contain: name, rollNumber, status, positions, sortOrder, inactiveSince, notes, pledgedIn (the current
+   * term, or null to clear it), and statusEffective ('YYYY-MM-DD', not stored on the user) for the
    * status history row. A pledge made active (pnm -> active) without pledgedIn in the patch gets
-   * pledgedIn = the current term, so he keeps pledge rules for the term he pledged (OpsCore.pledgeRules).
+   * pledgedIn = the current term, so he keeps pledge rules for the term he pledged (OpsCore.pledgeRules);
+   * OpsCore.pledgedInAfter decides the stored value and refuses any other term.
    * A status change is also appended to statusHistory/{uid}. It takes effect at the next
    * roll call: attendance only counts events where the person was marked.
    */
@@ -107,9 +108,9 @@
       delete next.setAdmin;
       if (!next.positions) next.positions = {};
       if (!next.status) next.status = cur.role === 'pending' ? 'pending' : 'active';
-      if (cur.status === 'pnm' && next.status === 'active' && !Object.prototype.hasOwnProperty.call(patch || {}, 'pledgedIn')) next.pledgedIn = currentTerm();
+      // pnm -> active gets the current term; only the current term can be set; a pending sign-up keeps none (OpsCore.pledgedInAfter).
+      next.pledgedIn = C.pledgedInAfter(cur, patch, currentTerm());
       if (!next.pledgedIn) delete next.pledgedIn;
-      else if (!/^[FS]\d{2}$/.test(String(next.pledgedIn))) throw new Error('Pledged in must be a term code like F26.');
       next.perms = C.permsFor(next.positions, settings);
       // Admin: hand-made admins stay admin; the Regent, Vice-Regent and Standards Chair are admin
       // while they hold the position (OpsCore.roleFor).

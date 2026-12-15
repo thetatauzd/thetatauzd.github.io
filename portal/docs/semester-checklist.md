@@ -16,7 +16,9 @@ are a read-only preview of a copy of the sheet. So this semester:
 
 ## Start of semester (Technology Chair + Standards Chair, the week before the first chapter)
 1. **User Management**: approve pending sign-ups. Set every returning member's status (Active / Co-op / Abroad /
-   Inactive / Alumni). Graduated last term → Alumni. Co-op or abroad and back → Active.
+   Alumni). Graduated last term → Alumni. Co-op or abroad and back → Active. Brothers initiated in the closing term
+   show **Pledged in** = that term (set when a pledge is made Active). Check it before Start in step 3: once the term
+   is closed it cannot be set for it.
 2. **User Management**: positions for the new exec board and chairs. Remove positions from people who left them.
 3. **Semester Setup → 1** (signed in as the Standards Chair or an admin; if anyone still owes money, the Treasurer or
    an admin presses Start, because only finance access carries unpaid balances into the new term): new term code

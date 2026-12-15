@@ -103,9 +103,14 @@ change. `OpsCore.pledgeRules(entry, term)` is the one rule: true when `entry.sta
 the Marshal's pledge list still go by status.
 - `pledgedIn` lives on `users/{uid}` and is copied to `directory/{uid}` (the officer pages read the directory; the
   Marshal's `pledges` capability cannot write users, and the Treasurer and Service Chair cannot read `pledges/`).
-- `saveUser` sets `pledgedIn` to the current term when the status goes from `pnm` to `active` and the patch does not
-  set it. An admin can set or clear it on User Management ("Pledged in": none, the current term or the one before).
-  A value that is not a term code is refused.
+- `saveUser` stores what `OpsCore.pledgedInAfter(cur, patch, currentTerm)` gives: the current term when the status
+  goes from `pnm` to `active` and the patch does not set it; none for a pending sign-up (the rules let a pending user
+  write his own record, so a `pledgedIn` there is his own, and Approve drops it); the stored value otherwise, dropped
+  when it is not a term code (so it never blocks an approval or a rename). An admin can set or clear it on User
+  Management ("Pledged in": none or the current term; a stored other term still shows). A patch may set only the
+  current term (or send the stored value back unchanged): a closed term goes by the `terms/{t}/pnm` list it saved
+  when it closed, so a value for it would change nothing. Set it before Semester Setup's Start closes the term. A
+  value that is not a term code is refused.
 - Where it is used: every `computeDemerits` / `serviceSummary` call for the current term passes
   `pnm: pledgeRules(entry, term)` (My Tracker, Home, member page, Demerits, Treasurer, Semester Setup preview,
   excuse and service pages); past terms keep `pnmInTerm`. Under pledge rules `serviceSummary` gives

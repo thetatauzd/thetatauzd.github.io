@@ -23,7 +23,7 @@
       var out = {};
       Object.keys(all.directory || {}).forEach(function (uid) {
         var facts = PortalOps.factsFor(term, uid, all);
-        var pnm = (all.directory[uid] || {}).status === 'pnm';
+        var pnm = OpsCore.pledgeRules(all.directory[uid], term);   // the pages' rule: pledges, and new brothers in the term they pledged
         var d = OpsCore.computeDemerits(uid, facts, all.settings, { pnm: pnm, asOf: asOf });
         var l = OpsCore.ledgerSummary(facts.ledger, all.settings, { asOf: asOf });
         out[uid] = [d.total, d.standing, l.balance, (d.service || {}).approvedHours];
