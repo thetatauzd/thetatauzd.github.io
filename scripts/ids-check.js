@@ -55,6 +55,7 @@ function idHelpers(code) {
   var re = /(?:function\s+([\w$]+)|(?:var|let|const)\s+([\w$]+)\s*=\s*function\s*[\w$]*)\s*\(\s*([\w$]+)/g;
   while ((m = re.exec(code))) {
     var name = m[1] || m[2], param = m[3];
+    if (name === '$') continue; // already covered by the $('x') pattern
     var open = code.indexOf('{', m.index + m[0].length);
     if (open < 0) continue;
     var depth = 0, i = open;
