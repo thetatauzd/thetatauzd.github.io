@@ -781,6 +781,15 @@ refuses('Marks: any other field is refused', BW, 'MB1', one('updateMarks/F26/BR1
 refuses('Marks: a brother cannot write his own marks', BW, 'BR2', one('updateMarks/F26/BR2/appliedAt', STAMP), 'no .write grants /updateMarks/F26/BR2/appliedAt');
 refuses('Marks: a brother cannot delete his own marks', BW, 'BR2', one('updateMarks/F26/BR2', null), 'no .write grants /updateMarks/F26/BR2');
 refuses('Marks: the Treasurer (no members) cannot write them', BW, 'TR1', one('updateMarks/F26/BR1/appliedAt', STAMP), 'no .write grants /updateMarks/F26/BR1/appliedAt');
+allows('Marks: an officer may re-write an entered-by mark with his own uid', BW, 'MB1', one('updateMarks/F26/BR1/enteredBy', 'MB1'));
+refuses('Marks: enteredBy cannot name another brother', BW, 'MB1', one('updateMarks/F26/BR1/enteredBy', 'BR2'), '/updateMarks/F26/BR1/enteredBy .validate');
+allows('Marks: an officer keeps the stored enteredBy of another officer (same value)', BW, 'AD1', one('updateMarks/F26/BR2/enteredBy', 'MB1'));
+refuses('Marks: an admin cannot change the stored enteredBy to a third uid', BW, 'AD1', one('updateMarks/F26/BR2/enteredBy', 'EX1'), '/updateMarks/F26/BR2/enteredBy .validate');
+refuses('Marks: appliedBy cannot name another brother', BW, 'MB1', one('updateMarks/F26/BR1/appliedBy', 'AD1'), '/updateMarks/F26/BR1/appliedBy .validate');
+allows('Marks: appliedBy keeps its stored value', BW, 'MB1', one('updateMarks/F26/BR2/appliedBy', 'AD1'));
+refuses('Marks: brotherList sentBy cannot name another brother', BW, 'MB1', one('updateMarks/F26/BR1/brotherList', { sentAt: STAMP, sentBy: 'AD1', fields: { major: 'x' } }), '/updateMarks/F26/BR1/brotherList/sentBy .validate');
+allows('Marks: brotherList sentBy keeps its stored value', BW, 'AD1', one('updateMarks/F26/BR2/brotherList/sentBy', 'MB1'));
+refuses('Marks: brotherList fields must be a set of fields, not text', BW, 'MB1', one('updateMarks/F26/BR1/brotherList', { sentAt: STAMP, sentBy: 'MB1', fields: 'major' }), '/updateMarks/F26/BR1/brotherList/fields .validate');
 (function () {   // a brother's own save of his whole update leaves the marks node exactly as it was
   var db = withWindow(WIN['open (opened yesterday)']), before = JSON.stringify(db.updateMarks.F26.BR2);
   var r = judge(db, 'BR2', one('updates/F26/BR2', upd({ status: 'abroad' })));

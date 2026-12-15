@@ -1,0 +1,247 @@
+#!/usr/bin/env node
+/**
+ * Runs the real portal/js/members-db.js (PortalMembers, with the real OpsCore) against an in-memory stand-in for
+ * firebase.database(): multi-path update with ancestor-path refusal, undefined and empty values refused, and
+ * paths whose read is denied. Checks that send writes exactly the expected paths and shapes, that a brother's own
+ * send never touches updateMarks, that an officer's adds the entered-by marks, that the photo is written only when
+ * it changed, that a bad field refuses the whole send by name, that load survives denied reads, and that
+ * openWindow closes the previous open window.
+ * Never touches the live database. Every name is invented.
+ * Usage: node scripts/members-db-tests.js
+ */
+'use strict';
+var fs = require('fs');
+var path = require('path');
+var vm = require('vm');
+
+var root = path.join(__dirname, '..');
+var pass = 0, fail = 0;
+function eq(name, got, want) {
+  var g = JSON.stringify(got), w = JSON.stringify(want);
+  if (g === w) { pass++; console.log('OK — ' + name); }
+  else { fail++; console.log('FAIL — ' + name + '\n  got  ' + g + '\n  want ' + w); }
+}
+
+// ── An in-memory firebase.database(): once, push, update and set on plain paths. Like Firebase, it refuses
+// undefined and a key path longer than 768 bytes, drops nulls and empty objects, drops empty path segments
+// ('rosterByName/' is 'rosterByName'), and refuses an update where one path is an ancestor of another. ──
+var store = {};
+var pushes = 0;
+var denied = [];      // paths whose read the rules refuse
+var updates = [];     // every multi-path update sent, as { path: value }
+function parts(p) { return String(p || '').split('/').filter(Boolean); }
+function clean(v, where) {
+  if (Buffer.byteLength(String(where), 'utf8') > 768) throw new Error('key path longer than 768 bytes at ' + String(where).slice(0, 40) + '...');
+  if (v === undefined) throw new Error('undefined value at ' + where + ' (Firebase refuses it)');
+  if (v === null || typeof v !== 'object') return v;
+  var out = {}, any = false;
+  Object.keys(v).forEach(function (k) {
+    var c = clean(v[k], where + '/' + k);
+    if (c !== null) { out[k] = c; any = true; }
+  });
+  return any ? out : null;
+}
+function read(p) {
+  var cur = store, ps = parts(p);
+  for (var i = 0; i < ps.length; i++) { if (cur == null) return null; cur = cur[ps[i]]; }
+  return cur === undefined ? null : JSON.parse(JSON.stringify(cur));
+}
+function write(p, v) {
+  var cur = store, ps = parts(p), last = ps[ps.length - 1];
+  for (var i = 0; i < ps.length - 1; i++) { if (cur[ps[i]] == null) cur[ps[i]] = {}; cur = cur[ps[i]]; }
+  var c = clean(v, p);
+  if (c === null) delete cur[last]; else cur[last] = c;
+}
+function ref(p) {
+  p = p || '';
+  return {
+    once: function () {
+      if (denied.some(function (d) { var q = parts(p).join('/'); return q === d || q.indexOf(d + '/') === 0 || d.indexOf(q + '/') === 0 && q === ''; })) return Promise.reject(new Error('PERMISSION_DENIED: ' + p));
+      var v = read(p); return Promise.resolve({ val: function () { return v; }, exists: function () { return v !== null; } }); },
+    push: function () { return { key: 'k' + (++pushes) }; },
+    update: function (u) {
+      var full = Object.keys(u).map(function (k) { return parts((p ? p + '/' : '') + k).join('/'); });
+      var sorted = full.slice().sort();
+      for (var i = 0; i + 1 < sorted.length; i++) {
+        var a = sorted[i], b = sorted[i + 1];
+        if (a === b || a === '' || b.indexOf(a + '/') === 0) throw new Error('Reference.update failed: path /' + a + ' is an ancestor of /' + b);
+      }
+      Object.keys(u).forEach(function (k, j) { clean(u[k], full[j]); });
+      updates.push(JSON.parse(JSON.stringify(u, function (k, v) { return v === undefined ? '__undef' : v; })));   // all or nothing, like Firebase
+      Object.keys(u).forEach(function (k) { write((p ? p + '/' : '') + k, u[k]); });
+      return Promise.resolve();
+    },
+    set: function (v) { write(p, v); return Promise.resolve(); }
+  };
+}
+
+var sandbox = { console: console, Date: Date, JSON: JSON, Math: Math, Object: Object, Array: Array, String: String, Number: Number, RegExp: RegExp, Promise: Promise, Error: Error, isFinite: isFinite, isNaN: isNaN, parseFloat: parseFloat, parseInt: parseInt };
+sandbox.window = sandbox;
+sandbox.firebase = { database: function () { return { ref: ref }; } };
+var context = vm.createContext(sandbox);
+function load(rel) { vm.runInContext(fs.readFileSync(path.join(root, rel), 'utf8'), context, { filename: rel }); }
+load('portal/js/ops-core.js');
+load('portal/js/members-db.js');
+var M = sandbox.PortalMembers;
+
+// ── Fixtures (invented people) ──
+var BR = { uid: 'BR1', name: 'Rowan Vale' };
+var OFF = { uid: 'OFF', name: 'Test Officer' };
+var JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+var JPEG2 = 'data:image/jpeg;base64,/9j/4AAQSkZJRgAB';
+var PHOTO = { data: JPEG, w: 192, h: 192, bytes: 30 };
+function reset() { store = {}; denied = []; updates = []; }
+function lastUpdate() { return updates.length ? updates[updates.length - 1] : null; }
+function sorted(o) { return Object.keys(o || {}).sort(); }
+function send(uid, parts, me) { return M.send(uid, 'F26', parts, me).then(function (r) { return r; }, function (e) { return { error: String(e && e.message || e) }; }); }
+function full() {
+  return {
+    record: { gpa: '3.5', phone: '(803) 555-0101', personalEmail: 'rowan@example.com', schoolEmail: 'rv@example.com', birthday: '2004-02-29' },
+    profile: { major: 'Mechanical Engineering', minor: '', gradTerm: 'Spring 2028', bio: 'Hello', linkedin: 'linkedin.com/in/rowan', societies: 'ASME', resumeBankOk: true, resumeUrl: 'drive.example.com/r1' },
+    photo: PHOTO,
+    update: { status: 'coop', away: { where: 'Greenville', org: 'Example Works', leaveDate: '2027-01-05', returnDate: '2027-05-01', distance: '100 miles' } }
+  };
+}
+
+Promise.resolve()
+  // ── 1. A brother's own send ──
+  .then(function () { reset(); return send('BR1', full(), BR); })
+  .then(function (r) {
+    var u = lastUpdate();
+    eq('brother send: writes the record leaves, the profile leaves, the photo and the update, and nothing else',
+      sorted(u).filter(function (k) { return !/\/(updatedAt|updatedBy|source)$/.test(k); }),
+      ['memberPhotos/BR1', 'memberProfiles/BR1/bio', 'memberProfiles/BR1/gradTerm', 'memberProfiles/BR1/linkedin', 'memberProfiles/BR1/major', 'memberProfiles/BR1/resumeBankOk',
+       'memberProfiles/BR1/resumeUrl', 'memberProfiles/BR1/societies', 'memberRecords/BR1/birthday', 'memberRecords/BR1/gpa', 'memberRecords/BR1/personalEmail',
+       'memberRecords/BR1/phone', 'memberRecords/BR1/schoolEmail', 'updates/F26/BR1']);
+    eq('brother send: never touches updateMarks', sorted(u).filter(function (k) { return k.indexOf('updateMarks') === 0; }), []);
+    eq('brother send: stored shapes (gpa a number, term code, https links, blank minor not stored)',
+      [read('memberRecords/BR1/gpa'), read('memberProfiles/BR1/gradTerm'), read('memberProfiles/BR1/linkedin'), read('memberProfiles/BR1/resumeUrl'), read('memberProfiles/BR1/resumeBankOk'), read('memberProfiles/BR1/minor')],
+      [3.5, 'S28', 'https://www.linkedin.com/in/rowan', 'https://drive.example.com/r1', true, null]);
+    eq('brother send: author stamps are the writer uid', [read('memberRecords/BR1/updatedBy'), read('memberProfiles/BR1/updatedBy'), read('memberPhotos/BR1/by')], ['BR1', 'BR1', 'BR1']);
+    eq('brother send: the photo shape', sorted(read('memberPhotos/BR1')), ['by', 'bytes', 'createdAt', 'data', 'h', 'w']);
+    var up = read('updates/F26/BR1');
+    eq('brother send: the update has status, away, submittedAt and no earlyAlum', [up.status, sorted(up.away), typeof up.submittedAt, 'earlyAlum' in up], ['coop', ['distance', 'leaveDate', 'org', 'returnDate', 'where'], 'string', false]);
+    eq('brother send: result lists the paths', r.paths.length, Object.keys(u).length);
+  })
+  // ── 2. The photo is written only when it changed ──
+  .then(function () { return send('BR1', { photo: PHOTO }, BR); })
+  .then(function () { eq('photo: the same picture sent again writes nothing', updates.length, 1); return send('BR1', { photo: { data: JPEG2, w: 10, h: 10, bytes: 9 } }, BR); })
+  .then(function () { eq('photo: a different picture writes memberPhotos/BR1 only', [updates.length, sorted(lastUpdate())], [2, ['memberPhotos/BR1']]); return send('BR1', { photo: null }, BR); })
+  .then(function () { eq('photo: null removes it', [sorted(lastUpdate()), read('memberPhotos/BR1')], [['memberPhotos/BR1'], null]); return send('BR1', { photo: null }, BR); })
+  .then(function () { eq('photo: removing a photo that is not stored writes nothing', updates.length, 3); })
+  // ── 3. An unchanged record writes nothing; a change writes only the changed leaf and the stamps ──
+  .then(function () { return send('BR1', { record: full().record, profile: full().profile }, BR); })
+  .then(function () { eq('unchanged: the same record and profile sent again write nothing', updates.length, 3); return send('BR1', { record: { phone: '803-555-0199' } }, BR); })
+  .then(function () { eq('changed: one field writes that leaf and the stamps', sorted(lastUpdate()), ['memberRecords/BR1/phone', 'memberRecords/BR1/source', 'memberRecords/BR1/updatedAt', 'memberRecords/BR1/updatedBy']); })
+  // ── 4. Blank fields remove stored values and write nothing when nothing is stored ──
+  .then(function () { return send('BR1', { record: { gpa: '', birthday: '' }, profile: { bio: '', minor: '' } }, BR); })
+  .then(function () {
+    var u = lastUpdate();
+    eq('blank: removes stored gpa, birthday and bio with null', [u['memberRecords/BR1/gpa'], u['memberRecords/BR1/birthday'], u['memberProfiles/BR1/bio']], [null, null, null]);
+    eq('blank: a blank minor that is not stored is left out (no null leaf)', 'memberProfiles/BR1/minor' in u, false);
+  })
+  // ── 5. Resume bank ──
+  .then(function () { return send('BR1', { profile: { resumeBankOk: false } }, BR); })
+  .then(function () {
+    var u = lastUpdate();
+    eq('resume: unticking the bank writes resumeUrl null in the same update', [u['memberProfiles/BR1/resumeBankOk'], u['memberProfiles/BR1/resumeUrl'], 'memberProfiles/BR1/resumeUrl' in u], [false, null, true]);
+    eq('resume: nothing of the link is stored after', [read('memberProfiles/BR1/resumeUrl'), read('memberProfiles/BR1/resumeBankOk')], [null, false]);
+    return send('BR1', { profile: { resumeBankOk: false, resumeUrl: 'https://drive.example.com/r9' } }, BR);
+  }).then(function (r) { eq('resume: a link typed with the bank unticked is dropped, nothing to write', [r.error, updates.length], [undefined, 6]); return send('BR1', { profile: { resumeBankOk: true, resumeUrl: 'http://drive.example.com/r9' } }, BR); })
+  .then(function () { eq('resume: ticking with a link stores https', [read('memberProfiles/BR1/resumeUrl'), read('memberProfiles/BR1/resumeBankOk')], ['https://drive.example.com/r9', true]); return send('BR1', { profile: { resumeBankOk: true, resumeUrl: '' } }, BR); })
+  .then(function () { eq('resume: ticked with the link cleared removes the link', [read('memberProfiles/BR1/resumeUrl'), read('memberProfiles/BR1/resumeBankOk')], [null, true]); })
+  // ── 6. An officer enters it for the brother ──
+  .then(function () { reset(); return send('BR2', { record: { phone: '803-555-0102' }, update: { status: 'active', earlyAlum: true } }, OFF); })
+  .then(function () {
+    var u = lastUpdate();
+    eq('officer send: adds the entered-by marks in updateMarks', [u['updateMarks/F26/BR2/enteredBy'], u['updateMarks/F26/BR2/enteredByName'], typeof u['updateMarks/F26/BR2/enteredAt']], ['OFF', 'Test Officer', 'string']);
+    eq('officer send: the stamps carry the officer uid and the update the early alumnus request', [read('memberRecords/BR2/updatedBy'), read('updates/F26/BR2/earlyAlum'), read('updates/F26/BR2/status')], ['OFF', true, 'active']);
+    eq('officer send: no marks other than the entered-by ones', sorted(u).filter(function (k) { return k.indexOf('updateMarks') === 0; }), ['updateMarks/F26/BR2/enteredAt', 'updateMarks/F26/BR2/enteredBy', 'updateMarks/F26/BR2/enteredByName']);
+    store.updateMarks.F26.BR2.appliedAt = '2026-12-20T00:00:00.000Z';
+    return send('BR2', { update: { status: 'alumnus' } }, OFF);
+  }).then(function () { eq('officer send: an existing applied mark survives a later send', read('updateMarks/F26/BR2/appliedAt'), '2026-12-20T00:00:00.000Z'); })
+  // ── 7. A bad field refuses the whole send, by name, before any write ──
+  .then(function () {
+    var bad = [
+      ['LinkedIn', { profile: { linkedin: 'https://example.com/in/x' } }, /LinkedIn/],
+      ['LinkedIn scheme', { profile: { linkedin: 'javascript:alert(1)' } }, /LinkedIn/],
+      ['resume scheme', { profile: { resumeBankOk: true, resumeUrl: 'ftp://x.example.com/r' } }, /Resume/],
+      ['graduation', { profile: { gradTerm: 'someday' } }, /Graduation/],
+      ['gpa high', { record: { gpa: '4.5' } }, /GPA/],
+      ['gpa text', { record: { gpa: 'abc' } }, /GPA/],
+      ['birthday', { record: { birthday: '03/09/2004' } }, /Birthday/],
+      ['birthday not real', { record: { birthday: '2004-02-31' } }, /Birthday/],
+      ['leave date', { update: { status: 'coop', away: { leaveDate: 'Jan 5' } } }, /Leave date/],
+      ['status', { update: { status: 'pnm' } }, /status/],
+      ['phone long', { record: { phone: new Array(202).join('9') } }, /Phone/],
+      ['photo not jpeg', { photo: { data: 'data:image/png;base64,AAAA', w: 1, h: 1, bytes: 1 } }, /Photo/],
+      ['photo size', { photo: { data: 'data:image/jpeg;base64,' + new Array(90001).join('A'), w: 1, h: 1, bytes: 1 } }, /Photo/]
+    ];
+    return bad.reduce(function (p, b) {
+      return p.then(function () {
+        reset(); var before = updates.length;
+        var parts = full(); Object.keys(b[1]).forEach(function (k) { parts[k] = b[1][k]; });
+        return send('BR1', parts, BR).then(function (r) { eq('bad field refuses the whole send, naming it: ' + b[0], [b[2].test(r.error || ''), updates.length - before, store], [true, 0, {}]); });
+      });
+    }, Promise.resolve());
+  })
+  .then(function () { reset(); return send('BR1', { update: {} }, BR); })
+  .then(function (r) { eq('an update without a status is refused', /status/.test(r.error || ''), true); return send('../x', { record: {} }, BR); })
+  .then(function (r) { eq('a brother key with a slash is refused', !!r.error, true); return M.send('BR1', 'fall', {}, BR).then(null, function (e) { return { error: e.message }; }); })
+  .then(function (r) { eq('a term that is not a code is refused', /Term/.test(r.error || ''), true); })
+  // ── 8. Normalising ──
+  .then(function () { reset(); return send('BR1', { profile: { linkedin: 'HTTP://m.LinkedIn.com/in/rowan?x=1', gradTerm: 'May 2028' }, record: { gpa: 4, phone: '  803 555  ' } }, BR); })
+  .then(function () {
+    eq('normalise: LinkedIn http and m. become https www, host lower-case', read('memberProfiles/BR1/linkedin'), 'https://www.linkedin.com/in/rowan?x=1');
+    eq('normalise: graduation words become a term code; gpa 4 and trimmed phone', [read('memberProfiles/BR1/gradTerm'), read('memberRecords/BR1/gpa'), read('memberRecords/BR1/phone')], ['S28', 4, '803 555  '.trim()]);
+    return send('BR1', { profile: { linkedin: 'de.linkedin.com/in/rowan' } }, BR);
+  }).then(function () { eq('normalise: a country host becomes www', read('memberProfiles/BR1/linkedin'), 'https://www.linkedin.com/in/rowan'); })
+  // ── 9. Fresh record with only blanks writes no leaves (no null to a record that does not exist) ──
+  .then(function () { reset(); return send('BR3', { record: { gpa: '', phone: '' }, profile: { bio: '' }, update: { status: 'active' } }, { uid: 'BR3', name: 'Self' }); })
+  .then(function () { eq('blank on nothing stored: only the update path is written', sorted(lastUpdate()), ['updates/F26/BR3']); })
+  // ── 10. load ──
+  .then(function () {
+    reset();
+    store = { memberRecords: { BR1: { phone: '1' } }, memberProfiles: { BR1: { major: 'x' } }, updates: { F26: { BR1: { status: 'active', submittedAt: 't' } } }, updateWindows: { F26: { opensAt: '2026-12-01', opensAtMs: 1 } } };
+    return M.load('BR1', 'F26');
+  }).then(function (r) {
+    eq('load: returns each part and {} for the missing ones', r, { record: { phone: '1' }, profile: { major: 'x' }, photo: {}, update: { status: 'active', submittedAt: 't' }, marks: {}, windowRec: { opensAt: '2026-12-01', opensAtMs: 1 } });
+    denied = ['memberRecords', 'updateMarks', 'updateWindows'];
+    return M.load('BR1', 'F26');
+  }).then(function (r) {
+    eq('load: a denied read gives {} and never rejects', [r.record, r.marks, r.windowRec, r.profile.major], [{}, {}, {}, 'x']);
+    denied = ['memberRecords', 'memberProfiles', 'memberPhotos', 'updates', 'updateMarks', 'updateWindows'];
+    return M.load('BR1', 'F26');
+  }).then(function (r) { eq('load: everything denied gives all {}', r, { record: {}, profile: {}, photo: {}, update: {}, marks: {}, windowRec: {} }); })
+  // ── 11. loadTerm ──
+  .then(function () {
+    reset();
+    store = { updates: { F26: { BR1: { status: 'active' } } }, updateMarks: { F26: { BR1: { enteredBy: 'OFF' } } }, memberRecords: { BR1: { phone: '1' } }, memberProfiles: { BR1: { major: 'x' } }, earlyAlum: { F26: { BR1: { decision: 'denied' } } }, updateWindows: { F26: { opensAtMs: 1 } } };
+    return M.loadTerm('F26');
+  }).then(function (r) {
+    eq('loadTerm: all six parts', r, { updates: { BR1: { status: 'active' } }, marks: { BR1: { enteredBy: 'OFF' } }, records: { BR1: { phone: '1' } }, profiles: { BR1: { major: 'x' } }, earlyAlum: { BR1: { decision: 'denied' } }, windowRec: { opensAtMs: 1 } });
+    denied = ['memberRecords', 'updates'];
+    return M.loadTerm('F26');
+  }).then(function (r) { eq('loadTerm: denied parts are {}', [r.records, r.updates, r.profiles], [{}, {}, { BR1: { major: 'x' } }]); })
+  // ── 12. openWindow ──
+  .then(function () {
+    reset();
+    store = { updateWindows: { F25: { opensAt: '2025-12-01', opensAtMs: 1000 }, S26: { opensAt: '2026-01-05', opensAtMs: 2000, closesAtMs: 3000 }, F26: { opensAt: '2026-12-01', opensAtMs: 5000 } } };
+    return M.openWindow('S27', '2027-01-04', OFF);
+  }).then(function () {
+    var ms = new Date(2027, 0, 4).getTime(), w = read('updateWindows/S27');
+    eq('openWindow: writes opensAt and a numeric opensAtMs', [w.opensAt, w.opensAtMs, w.createdBy, w.createdByName, typeof w.createdAt], ['2027-01-04', ms, 'OFF', 'Test Officer', 'string']);
+    eq('openWindow: closes the previous open window with closesAtMs', read('updateWindows/F26/closesAtMs'), ms);
+    eq('openWindow: closes an older window that was left open too, and leaves a closed one alone', [read('updateWindows/F25/closesAtMs'), read('updateWindows/S26/closesAtMs')], [ms, 3000]);
+    eq('openWindow: one update, no closesAtMs on the new window', [updates.length, 'closesAtMs' in w], [1, false]);
+    return M.openWindow('S27', '2027-01-06', OFF);
+  }).then(function () { eq('openWindow: opening the same term again leaves other windows closed as they were', [read('updateWindows/F26/closesAtMs'), read('updateWindows/S27/opensAt')], [new Date(2027, 0, 4).getTime(), '2027-01-06']); })
+  .then(function () { reset(); return M.openWindow('S27', '2027-01-04', OFF); })
+  .then(function () { eq('openWindow: with no earlier window writes only the new one', sorted(lastUpdate()).filter(function (k) { return k.indexOf('closesAtMs') !== -1; }), []); return M.openWindow('S27', 'January', OFF).then(null, function (e) { return e.message; }); })
+  .then(function (m) { eq('openWindow: a bad day is refused by name', /Opening day/.test(m), true); return M.openWindow('spring', '2027-01-04', OFF).then(null, function (e) { return e.message; }); })
+  .then(function (m) { eq('openWindow: a bad term is refused', /Term/.test(m), true); })
+  .then(function () {
+    console.log('');
+    console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
+    process.exit(fail ? 1 : 0);
+  }).catch(function (err) { console.error(err); process.exit(2); });

@@ -480,19 +480,20 @@
           ".read": "auth != null && auth.uid === $uid",
           ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('members').val() === true)",
           ".validate": "$term.matches(/^[FS][0-9][0-9]$/) && newData.hasChildren()",
-          "enteredBy":     { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "enteredBy":     { ".validate": "newData.isString() && newData.val().length <= 200 && (newData.val() === auth.uid || newData.val() === data.val())" },
           "enteredByName": { ".validate": "newData.isString() && newData.val().length <= 200" },
           "enteredAt":     { ".validate": "newData.isString() && newData.val().length <= 200" },
           "appliedAt":     { ".validate": "newData.isString() && newData.val().length <= 200" },
-          "appliedBy":     { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "appliedBy":     { ".validate": "newData.isString() && newData.val().length <= 200 && (newData.val() === auth.uid || newData.val() === data.val())" },
           "appliedByName": { ".validate": "newData.isString() && newData.val().length <= 200" },
           "appliedStatus": { ".validate": "newData.isString() && newData.val().length <= 200" },
           "brotherList": {
             ".validate": "newData.hasChildren()",
             "sentAt":     { ".validate": "newData.isString() && newData.val().length <= 200" },
-            "sentBy":     { ".validate": "newData.isString() && newData.val().length <= 200" },
+            "sentBy":     { ".validate": "newData.isString() && newData.val().length <= 200 && (newData.val() === auth.uid || newData.val() === data.val())" },
             "sentByName": { ".validate": "newData.isString() && newData.val().length <= 200" },
             "fields": {
+              ".validate": "newData.hasChildren()",
               "$f": { ".validate": "$f.matches(/^(major|minor|graduation|phone|schoolEmail|personalEmail)$/) && newData.isString() && newData.val().length <= 200" }
             },
             "$other": { ".validate": false }

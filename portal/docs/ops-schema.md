@@ -232,6 +232,10 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   admin can write an update at any time.
 - **Officer marks** live in `updateMarks`, not in the update, so a brother's own save of `updates/{term}/{uid}` can
   never wipe them. A brother reads his own marks and never writes them.
+  `enteredBy`, `appliedBy` and `brotherList/sentBy` must be the writer's uid or keep the value already stored, and
+  `brotherList/fields` must hold at least one field. `portal/js/members-db.js` (`PortalMembers`) is the only code that
+  reads and writes these nodes: `send` cleans every field and names a bad one before it writes anything, writes only
+  what changed, writes the photo only when it changed, and adds the `enteredBy` marks only when an officer sends.
 - **Resume bank.** A resume link is kept only while `resumeBankOk` is true. The test sits on the whole profile
   (`memberProfiles/{uid}` `.validate`), because a removed field runs no rule of its own: unticking (`false`) or
   removing `resumeBankOk` (`null`) while a link is stored is refused, for officers too. The page removes `resumeUrl`
