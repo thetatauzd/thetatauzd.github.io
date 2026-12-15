@@ -236,6 +236,68 @@
       C.roleFor({ role: 'admin', status: 'active' }, { role: 'admin', status: 'active', positions: { regent: true } }, false), { role: 'admin', adminVia: 'position' });
     eq('adminByPosition: a false or missing position does not count',
       [C.adminByPosition({ status: 'active', positions: { regent: false } }), C.adminByPosition({ status: 'active' }), C.adminByPosition(null)], [false, false, false]);
+
+    // ── Approving a sign-up: the person signing up writes his own pending record, so saveUser takes only the
+    // sign-up's own fields from it (scripts/saveuser-tests.js runs the whole save) ──
+    var planted = { email: 'rowan.vale@example.com', name: 'Rowan Vale', rollNumber: '901', createdAt: '2026-12-15T00:00:00.000Z', requestedStatus: 'active',
+      role: 'pending', status: 'pending', setAdmin: true, adminVia: 'position', positions: { regent: true }, perms: { admin: true, finance: true },
+      pledgedIn: 'F20', notes: 'planted', sortOrder: -1, statusEffective: '2020-01-01' };
+    eq('pendingBase: a pending record keeps only email, name, roll, created time and requested category',
+      C.pendingBase(planted), { email: 'rowan.vale@example.com', name: 'Rowan Vale', rollNumber: '901', createdAt: '2026-12-15T00:00:00.000Z', requestedStatus: 'active' });
+    eq('pendingBase: ... and drops setAdmin, adminVia, positions, perms, role, status, pledgedIn and every other key',
+      ['setAdmin', 'adminVia', 'positions', 'perms', 'role', 'status', 'pledgedIn', 'notes', 'sortOrder', 'statusEffective'].filter(function (k) { return k in C.pendingBase(planted); }), []);
+    eq('pendingBase: a missing sign-up field stays missing', C.pendingBase({ role: 'pending', name: 'Milo Brandt', setAdmin: true }), { name: 'Milo Brandt' });
+    eq('pendingBase: the pending record itself is not changed', [planted.setAdmin, planted.positions.regent, planted.role], [true, true, 'pending']);
+    var held = { name: 'Milo Brandt', role: 'admin', status: 'active', positions: { regent: true }, adminVia: 'position', notes: 'kept', sortOrder: 3 };
+    var heldCopy = C.pendingBase(held);
+    eq('pendingBase: any other record is copied whole', heldCopy, held);
+    eq('pendingBase: ... into a new object', heldCopy !== held, true);
+    eq('pendingBase: no record gives an empty object', [C.pendingBase(null), C.pendingBase(undefined)], [{}, {}]);
+    eq('pendingBase: a sign-up field is kept only when it is text (a number, true or an object is dropped)',
+      C.pendingBase({ role: 'pending', name: 12345, email: { role: 'admin' }, rollNumber: 901, createdAt: true, requestedStatus: { perms: { admin: true }, role: 'admin' } }), {});
+
+    // ── The sign-up autofill (roster/{roll} gives a name, rosterByName/{key} gives a roll). saveUser reads the entries
+    // OpsCore.rosterReads names, then writes OpsCore.rosterUpdates: another brother's entry is never replaced or removed ──
+    eq('rosterNameKey: a name gives its nameKey', C.rosterNameKey('Rowan Vale'), 'rowan_vale');
+    eq('rosterNameKey: no key for a name with no a-z or 0-9 (it would be the whole rosterByName node) or one too long for a key',
+      ['!!!', '\u2014', 'Иван Петров', '李明', '', null, new Array(2001).join('x')].map(function (n) { return C.rosterNameKey(n); }), ['', '', '', '', '', '', '']);
+    var newbie = { role: 'pending', name: 'Rowan Vale', rollNumber: '901' };
+    var approvedNewbie = { name: 'Rowan Vale', rollNumber: '901', status: 'active' };
+    eq('rosterReads: approving reads his roll entry and his name entry', C.rosterReads(newbie, approvedNewbie), ['roster/901', 'rosterByName/rowan_vale']);
+    eq('rosterUpdates: empty entries are written', C.rosterUpdates(newbie, approvedNewbie, {}),
+      { 'roster/901': { name: 'Rowan Vale' }, 'rosterByName/rowan_vale': { roll: '901', name: 'Rowan Vale' } });
+    eq('rosterReads and rosterUpdates: a record that stays pending adds nothing to the autofill',
+      [C.rosterReads(newbie, { name: 'Rowan Vale', rollNumber: '902', status: 'pending' }), C.rosterUpdates(newbie, { name: 'Rowan Vale', rollNumber: '902', status: 'pending' }, {})], [[], {}]);
+    eq('rosterUpdates: a name with no a-z or 0-9 gets only its roll entry',
+      C.rosterUpdates({ role: 'pending', name: '!!!', rollNumber: '901' }, { name: '!!!', rollNumber: '901', status: 'active' }, {}), { 'roster/901': { name: '!!!' } });
+    eq('rosterUpdates: a sign-up with another brother\'s roll leaves that brother\'s roll entry',
+      C.rosterUpdates({ role: 'pending', name: 'Rowan Vale', rollNumber: '101' }, { name: 'Rowan Vale', rollNumber: '101', status: 'active' }, { 'roster/101': { name: 'Avery Holt' } }),
+      { 'rosterByName/rowan_vale': { roll: '101', name: 'Rowan Vale' } });
+    eq('rosterUpdates: a sign-up with another brother\'s name leaves that brother\'s name entry',
+      C.rosterUpdates({ role: 'pending', name: 'Avery Holt', rollNumber: '901' }, { name: 'Avery Holt', rollNumber: '901', status: 'active' }, { 'rosterByName/avery_holt': { roll: '101', name: 'Avery Holt' } }),
+      { 'roster/901': { name: 'Avery Holt' } });
+    eq('rosterUpdates: a sign-up that copied another brother\'s name and roll cannot claim them as his own while pending',
+      C.rosterUpdates({ role: 'pending', name: 'Avery Holt', rollNumber: '101' }, { name: 'Avery Holt', rollNumber: '901', status: 'active' },
+        { 'roster/901': null, 'rosterByName/avery_holt': { roll: '101', name: 'Avery Holt' } }),
+      { 'roster/901': { name: 'Avery Holt' } });
+    var milo = { role: 'brother', status: 'active', name: 'Milo Brandt', rollNumber: '903' };
+    var miloEntries = { 'roster/903': { name: 'Milo Brandt' }, 'rosterByName/milo_brandt': { roll: '903', name: 'Milo Brandt' } };
+    eq('rosterReads: a rename also reads the old name entry',
+      C.rosterReads(milo, { name: 'Milo Brandt Jr', rollNumber: '903', status: 'active' }), ['roster/903', 'rosterByName/milo_brandt_jr', 'rosterByName/milo_brandt']);
+    eq('rosterUpdates: a rename rewrites his own roll entry and moves his name entry',
+      C.rosterUpdates(milo, { name: 'Milo Brandt Jr', rollNumber: '903', status: 'active' }, miloEntries),
+      { 'roster/903': { name: 'Milo Brandt Jr' }, 'rosterByName/milo_brandt_jr': { roll: '903', name: 'Milo Brandt Jr' }, 'rosterByName/milo_brandt': null });
+    eq('rosterUpdates: a roll change rewrites his own name entry',
+      C.rosterUpdates(milo, { name: 'Milo Brandt', rollNumber: '950', status: 'active' }, miloEntries),
+      { 'roster/950': { name: 'Milo Brandt' }, 'rosterByName/milo_brandt': { roll: '950', name: 'Milo Brandt' } });
+    eq('rosterUpdates: a rename never removes another brother\'s name entry',
+      C.rosterUpdates({ role: 'brother', status: 'active', name: 'Avery Holt', rollNumber: '901' }, { name: 'Rowan Q Vale', rollNumber: '901', status: 'active' },
+        { 'roster/901': { name: 'Avery Holt' }, 'rosterByName/avery_holt': { roll: '101', name: 'Avery Holt' } }),
+      { 'roster/901': { name: 'Rowan Q Vale' }, 'rosterByName/rowan_q_vale': { roll: '901', name: 'Rowan Q Vale' } });
+    eq('rosterUpdates: a save of a member with another brother\'s roll leaves that brother\'s roll entry',
+      C.rosterUpdates({ role: 'brother', status: 'active', name: 'Rowan Vale', rollNumber: '101' }, { name: 'Rowan Vale', rollNumber: '101', status: 'active' },
+        { 'roster/101': { name: 'Avery Holt' }, 'rosterByName/rowan_vale': { roll: '101', name: 'Rowan Vale' } }),
+      { 'rosterByName/rowan_vale': { roll: '101', name: 'Rowan Vale' } });
     eq('perms: a stored false beats a default true', C.permsFor({ treasurer: true }, { positions: { treasurer: { perms: { finance: true, settings: false } } } }), { finance: true, tree: true });
     var up = C.upgradeUser({ role: 'regent', name: 'X' }, S);
     eq('upgradeUser: regent → active + regent position + settings perm', [up.status, up.positions.regent, up.perms.settings, up.role], ['active', true, true, 'regent']);

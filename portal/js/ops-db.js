@@ -88,20 +88,27 @@
    * and statusEffective ('YYYY-MM-DD', not stored on the user) for the status history row.
    * A status change is also appended to statusHistory/{uid}. It takes effect at the next
    * roll call: attendance only counts events where the person was marked.
+   * A pending record was written by the person signing up, so only its name, email, roll, created time
+   * and requested category are kept, and only as text (OpsCore.pendingBase): approving him gives only what
+   * the admin chose. The requested category is dropped once he is no longer pending.
+   * The sign-up autofill (roster/, rosterByName/) follows OpsCore.rosterUpdates: it reads the entries first
+   * and never replaces or removes another brother's entry.
    */
   function saveUser(uid, patch, profile) {
     return Promise.all([loadSettings(), db.ref('users/' + uid).once('value')]).then(function (r) {
       var settings = r[0];
       var cur = r[1].val() || {};
-      var next = Object.assign({}, cur, patch || {});
+      var base = C.pendingBase(cur);
+      var next = Object.assign({}, base, patch || {});
       var effective = next.statusEffective || C.ymd(new Date());
       delete next.statusEffective;
       // patch.setAdmin true / false: an admin made them admin, or removed the admin they were given
-      // by hand (OpsCore.roleFor). It is an instruction, not a stored field.
-      var grant = typeof next.setAdmin === 'boolean' ? next.setAdmin : undefined;
+      // by hand (OpsCore.roleFor). It is an instruction read only from the admin's save, never stored.
+      var grant = patch && typeof patch.setAdmin === 'boolean' ? patch.setAdmin : undefined;
       delete next.setAdmin;
       if (!next.positions) next.positions = {};
       if (!next.status) next.status = cur.role === 'pending' ? 'pending' : 'active';
+      if (next.status !== 'pending') delete next.requestedStatus;   // a sign-up's request, gone once approved
       next.perms = C.permsFor(next.positions, settings);
       // Admin: hand-made admins stay admin; the Regent, Vice-Regent and Standards Chair are admin
       // while they hold the position (OpsCore.roleFor).
@@ -121,14 +128,14 @@
       }
       if (next.status === 'pending') updates['directory/' + uid] = null;
       else updates['directory/' + uid] = directoryEntry(next);
-      // Roster lookup for sign-up autofill.
-      var rk = C.rollKey(next.rollNumber);
-      if (cur.name && C.nameKey(cur.name) !== C.nameKey(next.name)) updates['rosterByName/' + C.nameKey(cur.name)] = null;   // renamed: drop the old autofill key
-      if (rk && next.name) {
-        updates['roster/' + rk] = { name: next.name };
-        updates['rosterByName/' + C.nameKey(next.name)] = { roll: rk, name: next.name };
-      }
-      return db.ref().update(updates).then(function () { return next; });
+      // Roster lookup for sign-up autofill: read the entries this save would touch, then write only his own.
+      var reads = C.rosterReads(cur, next);
+      return Promise.all(reads.map(function (p) { return db.ref(p).once('value').then(function (s) { return s.val(); }); })).then(function (vals) {
+        var found = {};
+        reads.forEach(function (p, i) { found[p] = vals[i]; });
+        Object.assign(updates, C.rosterUpdates(cur, next, found));
+        return db.ref().update(updates).then(function () { return next; });
+      });
     });
   }
 
@@ -150,11 +157,13 @@
         var up = C.upgradeUser(u, settings);
         up.updatedBy = profile.uid; up.updatedAt = new Date().toISOString();
         updates['users/' + uid] = up;
-        if (up.status !== 'pending') updates['directory/' + uid] = directoryEntry(up);
-        var rk = C.rollKey(up.rollNumber);
-        if (rk && up.name) {
-          updates['roster/' + rk] = { name: up.name };
-          updates['rosterByName/' + C.nameKey(up.name)] = { roll: rk, name: up.name };
+        // An old member record adds its directory and autofill entries. A pending sign-up adds neither: his
+        // name and roll are whatever he typed, and saveUser adds them when an admin approves him.
+        if (up.status !== 'pending') {
+          updates['directory/' + uid] = directoryEntry(up);
+          var rk = C.rollKey(up.rollNumber), nk = C.rosterNameKey(up.name);
+          if (rk && up.name) updates['roster/' + rk] = { name: up.name };
+          if (rk && nk) updates['rosterByName/' + nk] = { roll: rk, name: up.name };
         }
         count++;
       });
