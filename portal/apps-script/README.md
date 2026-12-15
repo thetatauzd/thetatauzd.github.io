@@ -13,13 +13,10 @@ They verify callers differently, and the reason matters:
 - The **Roster** gateway can't check a portal account, because someone signing up
   has no portal account yet, which is the entire point of it. So it verifies the
   Firebase token directly with Google instead. A valid Google sign-in is required;
-  a portal account is not.
-
-The roster gateway never returns Phone or Email, and has no "list everyone"
-action — every call is one exact match, so it can't be used to pull the roll down
-in bulk.
-
-The **Newsletter** gateway's `subscribe` is open to anyone (it can only add an
+  a portal account is not. It never returns Phone or Email, and has no "list
+  everyone" action: every call is one exact match, so it can't be used to pull the
+  roll down in bulk.
+- The **Newsletter** gateway's `subscribe` is open to anyone (it can only add an
 address), and `unsubscribe` needs the secret token from that person's email. Its
 `notify` and `status` check that the caller is an admin in the Realtime Database. See
 [Newsletter sign-up gateway](#newsletter-sign-up-gateway) below.
@@ -38,7 +35,22 @@ Apps Script project, so there is nothing to preserve — paste it straight into
    - Execute as: **Me**
    - Who has access: **Anyone**
 4. Authorize when prompted.
-5. Copy the `/exec` URL — it goes into the sign-up page as `ROSTER_GATEWAY_URL`.
+5. Copy the `/exec` URL. It lives in `portal/js/roster.js` as `ROSTER_GATEWAY_URL` (line 18). After changing it, bump
+   the `?v=` number on every page that loads `roster.js` (see CLAUDE.md → Every change).
+6. Set `FIREBASE_API_KEY` at the top of the script to the project's web key (the same key as
+   `portal/js/firebase-config.js`; the key restriction is in `portal/README.md` → Firebase Setup, step 8).
+
+## Who owns it
+
+The roster Apps Script project is owned by the chapter Gmail account, the same chapter-owned account that owns
+the Newsletter gateway below. Apps Script runs as its owner and stops if that account is deleted, so it must never
+belong to a graduating brother's own account. The Brother List spreadsheet it reads is shared with that account.
+
+## Redeploy after a change
+
+After any edit to `RosterGateway.gs`: **Deploy → Manage deployments → edit (pencil) → Version: New version →
+Deploy**. That keeps the same `/exec` URL. Never use "New deployment": it makes a new URL and sign-up autofill stops
+until `roster.js` is changed.
 
 ## Expected columns
 
@@ -74,7 +86,7 @@ require a sign-in token, and it deliberately returns nothing but a number.
 
 # Newsletter sign-up gateway
 
-A third gateway, separate from the two above. It has its own Google Sheet and its
+The second gateway, separate from the roster one. It has its own Google Sheet and its
 own Apps Script project. The file is [`NewsletterGateway.gs`](NewsletterGateway.gs).
 
 It runs two buttons:

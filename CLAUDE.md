@@ -26,7 +26,8 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
 - **The site is the record** (since December 2026; `settings/mode/source` is `'site'`, and the switch is one-way).
   The Fall 2026 Tracker sheet is retired and the code that copied it was removed. Brothers use My Tracker
   (`tracker.html` + `js/ops-tracker.js`); the old `tracker-preview` address redirects there. Fall 2026 keeps the
-  sheet's own numbers in `settings/sheetPolicy` (term F26): never delete it, or F26 totals change.
+  sheet's own numbers in `settings/sheetPolicy` (term F26): never delete it, or F26 totals change. No sheet sync, switch
+  back or Google Form fallback may come back. Each closed term keeps its own numbers in `terms/{term}/policy`.
 - Family tree standing (`familyTree/private`: resigned/removed, notes) is for officers only. Never put it back in
   `familyTree/members` or in a picture or file brothers can get.
 - Commits: plain messages. No Co-Authored-By or other trailers.
@@ -37,12 +38,20 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
   open `portal/ops-tests.html`: every line must say OK. Add a test for every new rule.
 - Numbers (thresholds, fees, event types, positions, statuses) live in `settings/` and are edited on the Chapter
   Settings page; the defaults are `OpsCore.DEFAULTS`.
-- Rules check capabilities (`users/{uid}/perms`: finance, attendance, standards, service, pledges, settings), never
-  position names. Positions map to capabilities in Chapter Settings.
+- Rules check capabilities (`users/{uid}/perms`: finance, attendance, standards, service, pledges, settings, tree),
+  never position names. Positions map to capabilities in Chapter Settings; only an admin may grant settings, standards
+  or tree. Every exec position (Regent, Vice-Regent, Treasurer, Scribe, Corresponding Secretary, Marshal, Standards
+  Chair) holds every capability there (owner's decision, December 2026). The page called Demerits is
+  `standards-board.html`.
+- Statuses: Active, Co-op, Abroad, Alumni, plus Pledge and Pending approval in the background. A new initiate is a full
+  brother but keeps pledge rules for the term he pledged (`pledgedIn`, set on User Management, only the current term,
+  BEFORE Semester Setup starts the next term). The Lock In event type gives -2 to everyone marked present: never also
+  enter an adjustment for it.
 - INVARIANT: every capability whose pages compute a demerit total (standards, finance, settings) can read all of
   `PortalOps.DEMERIT_NODES`. A page that WRITES a computed total (rollover, buy-out) calls
   `PortalOps.requireReadable(all)` first.
-- The ledger and adjustments are append-only. Fix mistakes with a reversal or a correcting entry, never by editing.
+- The ledger and adjustments are append-only in code (the rules enforce it for the ledger; the Phase 7 rules, not yet
+  published, do the same for adjustments). Fix mistakes with a reversal or a correcting entry, never by editing.
 - Database keys must not contain `. # $ [ ] /`: use `OpsCore.nameKey` (ops) or `PortalDb.ballotKey` (voting).
 - Excuse reasons and photos are readable only by the brother, holders of the `standards` capability and admins. Since
   December 2026 every exec position holds every capability (owner's decision), so all of exec can read them; other
@@ -52,20 +61,28 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
   `portal/js/portal-links-core.js`. "Officer" means admin, any position, or any capability (`PortalAuth.isOfficer`).
 
 ## Every change
-1. Work on a branch. GitHub Pages deploys `main` only.
+1. Work on a branch and ship it through a GitHub pull request. GitHub Pages deploys `main` only.
 2. If any portal JS or CSS changed, bump the cache number on every page. Pages can carry different numbers, so set
    them all to one new number above the highest: `grep -oh '?v=[0-9]*' portal/*.html | sort -t= -k2 -n | tail -1`,
-   then e.g. `sed -i '' -E 's/\?v=[0-9]+/?v=33/g' portal/*.html`. Also check `grep -n "?v=" portal/js/*.js`: if a script loads another one with a `?v=`, bump that too.
+   then `sed -i '' -E 's/\?v=[0-9]+/?v=NEW/g' portal/*.html` with NEW as that number. Also check `grep -n "?v=" portal/js/*.js`: if a script loads another one with a `?v=`, bump that too.
    Without this, phones keep the old files and the fix looks broken.
 3. Run locally: `python3 dev-server.py 8080` → http://localhost:8080/portal/ and
    http://localhost:8080/portal/ops-tests.html. Local pages use the live database. Also run
    `node scripts/ops-tests.js` and every other `scripts/*tests.js`, and `node scripts/ids-check.js` (every id a page
-   script looks up must exist in the page).
+   script looks up must exist in the page). For a CSS or markup change also run `scripts/layout-check.js` in a signed-in
+   tab at 375 and 1366 (no sideways scroll, inputs 16px, taps 44px). For a change to how totals are computed, run
+   `scripts/totals-check.js` (`save`, then `compare`) so the F26 totals stay the same.
 4. Test with a NON-admin account as well as an admin one.
 5. After merging, load the live page with `?cb=<anything>` to skip the CDN cache.
 
 ## Docs
 - `portal/docs/ops-schema.md`: data, rules, design decisions.
 - `portal/docs/officer-guide.md`: how each officer uses their page.
-- `portal/docs/semester-checklist.md`: start and end of semester, elections, the switch from the sheet to the site,
-  admin succession.
+- `portal/docs/semester-checklist.md`: start and end of semester, elections, admin succession.
+- `portal/docs/exec-handover.md`: every page by role, the yearly calendar, owner-only steps, known gaps. Start here.
+- `portal/docs/specs/` and `portal/docs/plans/`: design specs and build plans.
+
+## Look
+The portal's Collegiate heritage tokens (maroon, gold only on maroon, cream and paper surfaces) are the `:root` block at
+the top of `portal/css/portal.css`; fonts are Libre Baskerville and Source Sans 3. Phones: inputs 16px, taps 44px, no
+sideways scroll at 375px, wide tables use `.stack-table`. Money shows as $1,234 (cents only when not whole).

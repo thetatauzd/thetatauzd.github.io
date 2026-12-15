@@ -2,6 +2,8 @@
 
 The Brother Portal is a Firebase-backed private member portal for active brothers of Theta Tau Zeta Delta. It lives in the `/portal/` directory and is hosted on GitHub Pages alongside the main site, no server required.
 
+New exec: start with [`docs/exec-handover.md`](docs/exec-handover.md) (every page by role, the yearly calendar, owner-only steps, known gaps).
+
 ---
 
 ## Table of Contents
@@ -17,8 +19,9 @@ The Brother Portal is a Firebase-backed private member portal for active brother
 9. [Database Schema](#database-schema)
 10. [Session History & Export](#session-history--export)
 11. [Event Timer](#event-timer)
-12. [Newsletters](#newsletters)
-13. [What to Update](#what-to-update)
+12. [Website settings (rush page)](#website-settings-rush-page)
+13. [Newsletters](#newsletters)
+14. [What to Update](#what-to-update)
 
 ---
 
@@ -77,6 +80,10 @@ Rules are in `firebase-database.rules.json` at the repo root. Key principles:
 - `sessionHistory` is readable and writable only by `admin`.
 - Connected brothers presence node (`connectedBrothers/$uid`) is writable only by that UID, readable only by that UID, used for kick detection.
 - `newsletters` is publicly readable (powers the public `/newsletter` page) but writable only by `admin`.
+- Chapter Ops, family tree and site nodes check capabilities (`users/{uid}/perms`), not roles: see
+  [`docs/ops-schema.md`](docs/ops-schema.md) → Rules summary and Locked nodes. The Phase 7 hardening (locked
+  `settings/mode`, `sheetPolicy`, `sheetAliases` and `imports`; append-only adjustments; no whole-term ledger delete;
+  a rules guard on who may grant settings, standards and tree) is planned and **not published yet**.
 
 **Publish the rules only with `scripts/publish-rules.sh`.** The live rules must never lose a node: an older copy of
 this file (for example from before Chapter Ops) silently removes rules and can let any Google account make itself admin.
@@ -90,6 +97,7 @@ scripts/publish-rules.sh "site,familyTree"  # name every top-level node you mean
 It stops without publishing if the file would remove a live node, touch a node you did not name, or drop the
 `users/$uid` guard that keeps new sign-ups from making themselves admin. It prints every changed rule, asks before
 publishing, and checks afterwards that the live rules equal the file. Never paste the file into the console instead.
+It needs the Firebase CLI logged in as a Firebase project Owner (see `docs/exec-handover.md` → Owner-only steps).
 
 ---
 
@@ -108,19 +116,21 @@ portal/
 ├── chapter-results.html  # Chapter-friendly results view (pass/fail, no percentages)
 ├── timer.html            # Synchronized event timer
 ├── newsletters-admin.html # Upload & manage chapter newsletters (admin only)
-├── tracker.html          # Theta Tau Tracker: a brother's own row, read live from the Tracker sheet (js/tracker.js)
-├── tracker-preview.html  # Officers: the site's My Tracker computed from the sheet copy (js/ops-tracker.js)
-├── excuse.html, log-service.html   # Site forms (sheet mode: a notice and a button to the Google Form)
-├── attendance, standards-board, treasurer, service, marshal, member, semester, settings .html
-│                         # Chapter Ops officer pages (read-only previews while the sheet is the record)
+├── tracker.html          # My Tracker (menu: Theta Tau Tracker): standing, demerits, attendance, dues, service,
+│                         #   pledge progress, Past terms (js/ops-tracker.js)
+├── tracker-preview.html  # Redirect to tracker (old bookmarks)
+├── excuse.html, log-service.html   # Brothers' excuse and service-hours forms (active and pledge)
+├── attendance, standards-board (menu: Demerits), treasurer, service, marshal, member, semester, settings .html
+│                         # Chapter Ops officer pages (member = Member Record, opened from names)
 ├── family-tree.html      # Big/little family tree
 ├── portal-links.html, site-admin.html   # Admin: home page links, public rush page
 ├── ops-tests.html       # Test page (pure code, invented names)
-├── docs/                 # ops-schema.md, officer-guide.md, semester-checklist.md (not served on the site)
+├── docs/                 # exec-handover.md, officer-guide.md, semester-checklist.md, ops-schema.md, specs/, plans/ (not served)
 ├── apps-script/          # RosterGateway.gs (sign-up autofill), NewsletterGateway.gs, setup README
 │
 ├── css/
-│   └── portal.css        # All portal styles (colors, layout, components)
+│   └── portal.css        # All portal styles: Collegiate heritage tokens at the top; shared header, cards,
+│                         #   ledger rows, stat tiles, chips, .stack-table
 │
 └── js/
     ├── firebase-config.js  # Firebase project config, EDIT THIS with your keys
@@ -133,7 +143,12 @@ portal/
     ├── newsletters.js      # Newsletter upload/list/delete logic
     ├── timer.js            # Synchronized timer logic
     ├── ops-core.js         # Chapter Ops math (pure): demerits, dues, late fees, service, pledges
-    ├── ops-db.js           # Chapter Ops Firebase glue (PortalOps), including the preview helpers
+    ├── ops-db.js           # Chapter Ops Firebase glue (PortalOps)
+    ├── ops-tracker.js      # My Tracker and the home tiles
+    ├── roster.js           # Sign-up autofill (ROSTER_GATEWAY_URL)
+    ├── attendance.js, standards-board.js, treasurer.js, service.js, marshal.js, semester.js, settings.js,
+    │   member.js, excuse.js, log-service.js    # one script per Chapter Ops page
+    ├── site-admin.js       # Admin → Website (rush page)
     └── family-tree-core.js, family-tree.js, portal-links-core.js, ops-photos.js, …
 ```
 
@@ -146,18 +161,18 @@ Sign-in is **Google only**. After signing in for the first time, brothers comple
 | Role | Access |
 |---|---|
 | `pending` | Waiting screen only. Auto-redirects to portal home the instant an admin approves. |
-| `brother` (and `pnm`, `standards`, `regent`) | Portal home, voting, results, Theta Tau Tracker, family tree. |
+| `brother` (and `pnm`, `standards`, `regent`) | Portal home, voting, results, Theta Tau Tracker (My Tracker), family tree. |
 | `rush_chair` | All above + Event Timer controls. |
-| `admin` | Full access: all pages, Standards and Regent View, session history, user management, timer controls. |
+| `admin` | Full access: all pages, Standards and Regent View, session history, user management, timer controls. The Regent, Vice-Regent and Standards Chair are admins while they hold the position; the Technology Chair is made admin by hand. |
 
 Role is stored in `users/{uid}/role` in the Realtime Database. It is recomputed from status and positions when an
-admin saves someone on User Management (`OpsCore.legacyRole`). The Standards and Regent View pages are admin-only, as
+admin saves someone on User Management (`OpsCore.roleFor`; `legacyRole` is its fallback). The Standards and Regent View pages are admin-only, as
 they were before Chapter Ops, whatever the role says.
 
 Chapter Ops pages are opened by capabilities (`users/{uid}/perms`, derived from positions) instead of roles. An
 **officer** is an admin, anyone with a position, or anyone with a capability set to true (`PortalAuth.isOfficer`).
-Officers see the Chapter Ops menu, the "Officer preview" card on the home page and `tracker-preview`. Menus are built
-from `NAV` in `js/auth.js`.
+Officers see the Chapter Ops menu and the **Officer tools** card on the home page. Menus are built from `NAV` in
+`js/auth.js`.
 
 ---
 
@@ -165,26 +180,30 @@ from `NAV` in `js/auth.js`.
 
 Attendance, excuses, demerits, dues, service hours and pledges. The full reference is
 [`docs/ops-schema.md`](docs/ops-schema.md); the how-to for each officer is [`docs/officer-guide.md`](docs/officer-guide.md);
-the start, end and cut-over steps are in [`docs/semester-checklist.md`](docs/semester-checklist.md).
+the start and end of each semester are in [`docs/semester-checklist.md`](docs/semester-checklist.md). The 2027 exec's
+guide is [`docs/exec-handover.md`](docs/exec-handover.md).
 
-**Fall 2026: the Tracker sheet is the record.** `settings/mode/source` is `'sheet'` (or missing):
-- Brothers keep today's live Theta Tau Tracker (`tracker`, Gateway.gs action `me`) and the Google Forms.
-- Officers see the Chapter Ops pages as a read-only preview of a copy of the sheet. No page writes tracker data.
-(Removed December 2026: the sheet copy, Refresh from sheet and the import page. Deploy 2 rewrites this section.)
-- At the cut-over (planned for Spring 2027) an admin refreshes one last time and switches the source on Chapter
-  Settings. From then on the site is the record.
+**The site is the record** (since December 2026; one-way). Brothers use My Tracker and the site's excuse and service
+forms. Officers work on the Chapter Ops pages. Fall 2026 keeps the retired sheet's numbers in `settings/sheetPolicy`:
+never delete it. Each closed term keeps its own numbers in `terms/{term}/policy`.
 
 **Tests** (none of them touch Firebase):
 ```
 node scripts/ops-tests.js           # OpsCore; also run every other scripts/*tests.js
+node scripts/ids-check.js           # every id a page script looks up exists in the page
 # in a browser, with python3 dev-server.py 8080 running:
 #   http://localhost:8080/portal/ops-tests.html   OpsCore and FamilyTreeCore; every line must say OK
+# in a signed-in tab (load the script with a script tag; usage is in each file's header comment):
+#   scripts/layout-check.js   layout at 375 and 1366 px (overflow, inputs, taps)
+#   scripts/totals-check.js   Fall 2026 totals unchanged (save, then compare)
 ```
+There is no Firebase emulator, so write paths are tested on the live database with "test" entries that are reversed
+right after.
 
 **This repository is public**, and GitHub Pages serves every file on `main` except what `_config.yml` excludes
 (`CLAUDE.md`, `AGENTS.md`, `portal/docs/`, and the tooling: READMEs, `portal/apps-script/`, `scripts/`, the test
-pages, `dev-server.py` and the Firebase files). Excluded files are still public on GitHub. Never commit personal data: no brothers' names next to demerits,
-standing, money or notes, no phone numbers, private emails or student IDs, no export of the database, the Tracker
+page (`portal/ops-tests.html`), `dev-server.py` and the Firebase files). Excluded files are still public on GitHub. Never commit personal data: no brothers' names next to demerits,
+standing, money or notes, no phone numbers, private emails or student IDs, no export of the database, the retired Tracker
 sheet or the family tree poster file. Test fixtures use invented names.
 
 ---
@@ -371,9 +390,8 @@ link, upload the poster and one picture per event card, and reorder or remove ca
   the interest-form link and the next semester, and the page falls back to `js/rush-config.js`.
 - The poster and cards checked into `rush.html` belong to `staticCardsSemester` in `js/rush-config.js` (Fall 2026).
   They show only while the open title names that semester, so an old schedule never appears under a new title.
-- The first publish of these rules adds `site` (and `familyTree` from Chapter Ops):
-  `scripts/publish-rules.sh "site,familyTree"`. Until then saving fails with "permission denied" and the public page
-  uses the files.
+- The `site` and `familyTree` rules are live. A new top-level node needs its rule published with
+  `scripts/publish-rules.sh "<node>"` before saving works.
 
 ## Newsletters
 
@@ -406,5 +424,10 @@ If you'd rather have one-click file uploads instead of a Drive-link paste step, 
 | Embedded Google Calendar | **Admin → Portal Links** (calendar link); the fallback is the `<iframe>` in `portal/index.html` |
 | Portal home links (bylaws, forms, resources) | **Admin → Portal Links**; the built-in set is in `portal/js/portal-links-core.js` |
 | Header menus | `NAV` in `portal/js/auth.js` |
-| Chapter numbers (demerits, dues, service) | **Chapter Settings** (after the switch to the site); defaults in `OpsCore.DEFAULTS` |
+| Chapter numbers (demerits, dues, service) | **Chapter Settings**; defaults in `OpsCore.DEFAULTS`. Change them between semesters: a change re-computes the whole current term. |
+| New semester | **Semester Setup** (see `docs/semester-checklist.md`) |
+| Positions and what they may do | **Chapter Settings → Positions** (only an admin grants settings, standards, tree), then **User Management → Recompute permissions from positions** |
+| Member statuses, "Pledged in" | **User Management** |
+| Cache number after any JS or CSS change | `?v=` on every `portal/*.html` (see CLAUDE.md → Every change) |
+| Apps Script web app URLs | `ROSTER_GATEWAY_URL` in `portal/js/roster.js`, `NEWSLETTER_GATEWAY_URL` in `js/newsletter-config.js` |
 | Authorized sign-in domains | Firebase console → Authentication → Authorized domains |
