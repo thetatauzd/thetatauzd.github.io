@@ -60,7 +60,7 @@ the Marshal's pledge list still go by status.
   when it closed, so a value for it would change nothing. Set it before Semester Setup's Start closes the term. A
   value that is not a term code is refused.
 - Where it is used: every `computeDemerits` / `serviceSummary` call for the current term passes
-  `pnm: pledgeRules(entry, term)` (My Tracker, Home, member page, Demerits, Treasurer, Semester Setup preview,
+  `pnm: pledgeRules(entry, term)` (Stats, Home, member page, Demerits, Treasurer, Semester Setup preview,
   excuse and service pages); past terms keep `pnmInTerm`. Under pledge rules `serviceSummary` gives
   `shortfallDemerits` 0 and so `computeDemerits` gives `serviceShortfallNext` 0: nothing rolls over, and Semester
   Setup's preview and Start leave them out. The Treasurer's "brothers who pay dues" and "Charge dues to all active"
@@ -98,7 +98,7 @@ terms/{termId}/policy           { eventTypes, policy, savedAt }   -- the numbers
 terms/{termId}/pnm              { <uid>: true }                  -- who was on pledge rules that term (pledges, and new
                                                                -- brothers who pledged in it). Written when Semester Setup
                                                                -- closes the term; readable by members like the rest of `terms`.
-                                                               -- Past views (My Tracker, member page) use it for "was a PNM in
+                                                               -- Past views (Stats, member page) use it for "was a PNM in
                                                                -- that term"; a term closed before this existed has none, so they
                                                                -- fall back to the brother's current status.
 terms/{termId}/pnmSaved         true                             -- written with `pnm` at close. Firebase drops empty maps, so
@@ -294,7 +294,7 @@ Regent View and Standards are admin-only.
 | Page | Who | What |
 |---|---|---|
 | index (portal home) | everyone | the "Your standing" card (demerits, standing, balance due, service hours), three quick actions, links, calendar; officers also get the Officer tools card |
-| tracker | everyone | My Tracker (`js/ops-tracker.js`, menu "My Tracker"): standing, demerit history, attendance, dues and fees, service, pledge progress (PNMs), Past terms (`tracker?term=F26`, read-only) |
+| tracker | everyone | Stats (`js/ops-tracker.js`, menu "Stats"): standing, demerit history, attendance, dues and fees, service, pledge progress (PNMs), Past terms (`tracker?term=F26`, read-only) |
 | tracker-preview | everyone | redirect to `tracker` (adds `from=preview` so a cached old page cannot loop) |
 | excuse, log-service | everyone sees the page | Active and Pledge may submit (rules); other statuses are refused |
 | attendance | attendance, standards | events, roll call with excuse badges. Re-opening a recorded event shows only the roster saved that day |
@@ -317,7 +317,7 @@ without it both boxes are unticked and disabled, because one refused path fails 
 semester. The Treasurer can charge dues after you start."
 
 **Only Start carries balances.** Nothing carries them later, and the Treasurer page shows only the current term, so a
-balance left behind stays owed in the closed term (the brother still sees it under Past terms on My Tracker). When
+balance left behind stays owed in the closed term (the brother still sees it under Past terms on Stats). When
 the carry box is off (unticked, or no `finance`) and the preview found brothers who owe, Start's confirm adds "N
 brothers still owe $X in {old}. They will not be carried into {new}, and the Treasurer page will not show them."
 
@@ -412,7 +412,7 @@ Why the module looks the way it does. Change these only on purpose.
   data stays out of the repository; the tree is filled once from a private copy.
 - Service requirement default is 12 hours / 3 events (the Service Chair's target; bylaws say 8, editable). Fall 2026 uses 12 hours, stored with the rest of F26's numbers in `settings/sheetPolicy`.
 
-## My Tracker and Past terms
+## Stats and Past terms
 
 `tracker.html` (`js/ops-tracker.js`) reads the brother's own records for the current term. The **Past terms** card
 lists closed terms, newest first, and opens one as `tracker?term=F26`: read-only, loaded when opened from the brother's

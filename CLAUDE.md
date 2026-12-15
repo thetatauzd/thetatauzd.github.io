@@ -24,7 +24,7 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
   use invented names. `_config.yml` keeps `CLAUDE.md`, `AGENTS.md` and `portal/docs/` off thetatauzd.org, but they
   are still public on GitHub, so the same rule applies there.
 - **The site is the record** (since December 2026; `settings/mode/source` is `'site'`, and the switch is one-way).
-  The Fall 2026 Tracker sheet is retired and the code that copied it was removed. Brothers use My Tracker
+  The Fall 2026 Tracker sheet is retired and the code that copied it was removed. Brothers use Stats
   (`tracker.html` + `js/ops-tracker.js`); the old `tracker-preview` address redirects there. Fall 2026 keeps the
   sheet's own numbers in `settings/sheetPolicy` (term F26): never delete it, or F26 totals change. No sheet sync, switch
   back or Google Form fallback may come back. Each closed term keeps its own numbers in `terms/{term}/policy`.

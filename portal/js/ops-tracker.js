@@ -1,5 +1,5 @@
 /**
- * My Tracker (tracker.html): every member's own tracker, read from the portal database.
+ * Stats (tracker.html): every member's own tracker, read from the portal database.
  *
  * Standing, demerit history, attendance, dues and fees, service hours and (for PNMs) pledge progress for the
  * current term, computed by OpsCore from the brother's own records with the settings for that term
@@ -18,7 +18,7 @@
   var TERM_ID = /^[FS]\d{2}$/;
   var me = null, term = null, current = null, facts = null, terms = {};
   var pastLoaded = false;
-  var LOAD_FAILED = 'Could not load your tracker. Try again in a minute.';
+  var LOAD_FAILED = 'Could not load your stats. Try again in a minute.';
   var siteSettings = null;   // settings as stored; a term's own copy is PortalOps.termSettings(siteSettings, t, terms[t])
 
   function $(id) { return document.getElementById(id); }
@@ -80,7 +80,7 @@
         $('tracker-body').classList.remove('hidden');
       });
     }).catch(function (err) {
-      console.error('My Tracker failed', err);   // the details stay in the console; brothers see a plain line
+      console.error('Stats failed', err);   // the details stay in the console; brothers see a plain line
       $('tracker-status').textContent = LOAD_FAILED;
     });
     $('card-past').addEventListener('toggle', function () {
@@ -280,7 +280,7 @@
    */
   function renderHomeStats(profile) {
     var status = $('stat-status');
-    status.textContent = 'Loading your tracker...';
+    status.textContent = 'Loading your stats...';
     return PortalOps.loadSettings().then(function () {
       return PortalOps.loadMyFacts(PortalOps.currentTerm(), profile.uid);
     }).then(function (f) {

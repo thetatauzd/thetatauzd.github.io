@@ -30,7 +30,7 @@
     // A closed term's late fees stop on the day it closed (local day), not today.
     var ctx = { S: PortalOps.termSettings(siteS, t, rec), asOf: C.closeDay(rec), pnmRec: rec, term: t };
     termLabels = {};
-    Object.keys(terms).forEach(function (k) { termLabels[k] = C.termLabel(terms[k], k); });   // 'Spring 2027', as My Tracker says it
+    Object.keys(terms).forEach(function (k) { termLabels[k] = C.termLabel(terms[k], k); });   // 'Spring 2027', as Stats says it
     return Promise.all([
       read('events/' + t), read('myAttendance/' + t + '/' + uid), read('excuses/' + t + '/' + uid), read('excuseFlags/' + t),
       read('adjustments/' + t + '/' + uid), read('rollover/' + t + '/' + uid), read('ledger/' + t + '/' + uid),
@@ -93,7 +93,7 @@
       $('m-balance').textContent = money(led.balance) + ' due';
       $('m-ledger').innerHTML = led.charges.length ? led.charges.map(function (c) {
         var label = c.status === 'carried' ? 'Carried to ' + (c.carriedTo ? termLabels[c.carriedTo] || C.termLabel(null, c.carriedTo) : 'the next term') : c.status === 'plan' ? 'Payment plan' : c.status === 'fee' ? 'Late fee owed' : C.cap(c.status);
-        return '<tr><td>' + esc(c.item) + '</td><td class="stack-meta" data-label="Amount">' + money(c.amount) + '</td><td class="stack-meta" data-label="Due">' + esc(fmtDate(c.dueDate)) + '</td><td data-label="Status">' + esc(label) + (c.lateFee && !c.settled ? ' <span style="color:var(--bad); font-size:0.78rem;">+' + money(c.lateFee) + ' late</span>' : '') + '</td><td class="stack-key" data-label="Left">' + (c.settled ? money(0) : money(c.owed)) + '</td></tr>';   // settled: $0 left, as My Tracker shows it
+        return '<tr><td>' + esc(c.item) + '</td><td class="stack-meta" data-label="Amount">' + money(c.amount) + '</td><td class="stack-meta" data-label="Due">' + esc(fmtDate(c.dueDate)) + '</td><td data-label="Status">' + esc(label) + (c.lateFee && !c.settled ? ' <span style="color:var(--bad); font-size:0.78rem;">+' + money(c.lateFee) + ' late</span>' : '') + '</td><td class="stack-key" data-label="Left">' + (c.settled ? money(0) : money(c.owed)) + '</td></tr>';   // settled: $0 left, as Stats shows it
       }).join('') : '<tr><td colspan="5" class="section-empty">Nothing charged this term.</td></tr>';
     }
 

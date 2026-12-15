@@ -45,7 +45,7 @@
         "order": 1,
         "links": {
             "tracker": {
-                "label": "My Tracker",
+                "label": "Stats",
                 "url": "tracker",
                 "icon": "chart",
                 "order": 1,

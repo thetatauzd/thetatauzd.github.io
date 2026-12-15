@@ -149,7 +149,7 @@
       var led = C.ledgerSummary(all.ledger[uid], S);
       if (!led.charges.length) return;
       var d = all.directory[uid];
-      var dem = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), S, { pnm: C.pledgeRules(d, term) });   // a pledge, or a new brother in the term he pledged, owes the pledge hours, as on My Tracker
+      var dem = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), S, { pnm: C.pledgeRules(d, term) });   // a pledge, or a new brother in the term he pledged, owes the pledge hours, as on Stats
       out.push({ uid: uid, name: name(uid), roll: C.rollKey(d.rollNumber), status: d.status, pays: paysDues(d), isNew: newBrother(d), led: led, dem: dem });
     });
     return out;

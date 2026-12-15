@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Every portal page wears the approved "Collegiate heritage" look (My Tracker, Home, Standards Board and
+**Goal:** Every portal page wears the approved "Collegiate heritage" look (Stats, Home, Standards Board and
 Treasurer exactly as their Superdesign drafts, every other page through the shared stylesheet and header), and the docs
 tell the 2027 exec how the site really works.
 
@@ -160,7 +160,7 @@ source of truth: the approved Superdesign drafts saved locally (git-ignored) in 
 - [ ] **Step 5:** Verify: node suites, ids-check, layout check 23 pages at 320/375/1366, voting pages checked at 375
   and 1366 (no change beyond fonts, colors and `.portal-card`). Commit: `Heritage components and the ledger, chip, tile and stacked-table patterns`.
 
-### Task 4: My Tracker as the Ledger draft
+### Task 4: Stats as the Ledger draft
 
 **Files:**
 - Modify: `portal/tracker.html`, `portal/js/ops-tracker.js` (template strings only), `portal/css/portal.css`
@@ -177,7 +177,7 @@ source of truth: the approved Superdesign drafts saved locally (git-ignored) in 
   cards in a second column from 1024px when there is room; side cards use stacked rows (recon §6).
 - [ ] **Step 4:** Verify: ids-check; `/portal/tracker` and `/portal/tracker?term=F26` render the signed-in admin's
   numbers equal to before the task (read the tiles before and after); layout 320/375/1366; past view with in-memory
-  fake terms (no writes) renders the closed banner and a past row. Commit: `My Tracker in the heritage Ledger layout`.
+  fake terms (no writes) renders the closed banner and a past row. Commit: `Stats in the heritage Ledger layout`.
 
 ### Task 5: Home as the Home draft
 
@@ -189,14 +189,14 @@ source of truth: the approved Superdesign drafts saved locally (git-ignored) in 
 - [ ] **Step 1:** Follow `.superdesign/recon/home.md`: serif greeting "Hi, <first name>" with an italic "<term label> ·
   <status label>" line and the double rule; "Your standing" card as `.ledger` rows (Demerits, Standing chip, Balance
   due, Service hours as "10 of 12") whose rows keep `.stat-value` children (`setTile` needs them) and a 44px maroon "Open
-  My Tracker" button replacing the "See full tracker" link; three quick actions (Request an excuse, Log service hours,
+  Stats" button replacing the "See full tracker" link; three quick actions (Request an excuse, Log service hours,
   Voting) as outlined buttons; Officer tools card (same `visibleNav('ops')` list); link sections as rows with a chevron
   (no descriptions: a new links field is out of scope); the Google Calendar embed in a heritage card (agenda mode on
   phones stays); coat of arms at the bottom.
 - [ ] **Step 2:** `index.html`'s `<main>` gets `ops-section` (or equivalent scoping) so the shared chips and buttons
   apply. Laptop from 1024px: two columns (left: standing, quick actions, officer tools; right: link sections), calendar
   full width below; content max 1120px.
-- [ ] **Step 3:** Verify: ids-check; Home numbers equal My Tracker's; "10 of 12" on one line at 320; a plain-brother
+- [ ] **Step 3:** Verify: ids-check; Home numbers equal Stats's; "10 of 12" on one line at 320; a plain-brother
   stub shows no officer card; layout 320/375/1366. Commit: `Home in the heritage layout`.
 
 ### Task 6: Standards Board as its draft

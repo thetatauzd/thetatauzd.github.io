@@ -131,7 +131,7 @@ No build step required. All files are static HTML/CSS/JS.
 
 A private, Firebase-backed member portal lives at `/portal/`. It requires a USC Google or personal Gmail account and admin approval to access. Full setup and technical documentation in **`portal/README.md`**.
 
-Features: Google Sign-In, role-based access, live voting system (rush bids, motions, PNM votes), session history, Excel export, synchronized event timer, embedded chapter calendar, the family tree and newsletters. **Chapter Ops** is the chapter's record: My Tracker (demerits, dues, service, standing, past terms), the excuse and service-hours forms, and the officer pages (Attendance, Demerits, Treasurer, Service Hours, Marshal, Semester Setup, Chapter Settings). A new exec starts with **`portal/docs/exec-handover.md`**.
+Features: Google Sign-In, role-based access, live voting system (rush bids, motions, PNM votes), session history, Excel export, synchronized event timer, embedded chapter calendar, the family tree and newsletters. **Chapter Ops** is the chapter's record: Stats (demerits, dues, service, standing, past terms), the excuse and service-hours forms, and the officer pages (Attendance, Demerits, Treasurer, Service Hours, Marshal, Semester Setup, Chapter Settings). A new exec starts with **`portal/docs/exec-handover.md`**.
 
 ---
 
