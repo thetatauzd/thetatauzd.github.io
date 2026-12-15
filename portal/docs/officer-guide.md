@@ -36,7 +36,7 @@ What each page shows this semester:
 | Page | You can see | Not this semester |
 |---|---|---|
 | Attendance | each event's marks from the sheet as Present/Absent, with excuse letters and a count | adding events, roll call, saving |
-| Standards Board | the dashboard, excuse requests with their rulings (reasons: Standards Chair and admins only), adjustments, roll-over | approving, denying, adjustments, standing overrides |
+| Demerits | the dashboard, excuse requests with their rulings (reasons: Standards Chair and admins only), adjustments, roll-over | approving, denying, adjustments, standing overrides |
 | Treasurer | dues, balances with history, late fees, **Export to Excel** | charges, payments, plans, waivers, reversals, buy-outs |
 | Service Hours | entries waiting for approval, progress, the week board | approving, bulk credit |
 | Member record | one person's record, the parts your position may read | editing service entries |
@@ -76,9 +76,9 @@ This semester: take attendance on the Tracker sheet. The Attendance page shows t
 
 ---
 
-## Standards Chair: Standards Board
+## Standards Chair: Demerits
 
-This semester: rule on excuses and enter adjustments on the Tracker sheet. The Standards Board shows the copy, with
+This semester: rule on excuses and enter adjustments on the Tracker sheet. The Demerits page shows the copy, with
 reasons for you and admins only.
 
 **Every week** (after the switch)
@@ -161,7 +161,7 @@ After the switch:
 
 ## Regent / Vice-Regent
 
-- **Standards Board** (menu → Chapter Ops) shows every total and standing, read-only. Excuse reasons stay with the Standards
+- **Demerits** (menu → Chapter Ops) shows every total and standing, read-only. Excuse reasons stay with the Standards
   Chair and the admins (the Regent and Vice Regent among them), so you may see them; other officers never do.
 - After the switch: **Semester Setup** step 2 schedules the semester's events.
 - **Chapter Settings**: change numbers only after a chapter vote, and write the bylaw section in the note. It is
