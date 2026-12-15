@@ -6,8 +6,12 @@
  *  - no top-level node of main's rules file is dropped, and the users/$uid guard text scripts/publish-rules.sh
  *    requires is still there;
  *  - each Phase 7 change is present (structure and key expressions), and the new expressions give the expected
- *    answer for the writes the pages make (evaluated here with a small stand-in for root, data and newData).
- * Every uid and email is invented.
+ *    answer for the writes the pages make (evaluated here with a small stand-in for root, data and newData);
+ *  - the seven Brother updates nodes (memberRecords, memberProfiles, memberPhotos, updates, updateMarks,
+ *    updateWindows, earlyAlum): each .read and .write names the intended capabilities (never a position), only
+ *    memberProfiles, memberPhotos and updateWindows are readable by every approved member, and the reads and writes
+ *    the pages make are judged (the update window against a fixed `now`, agreeing with OpsCore.mustSendUpdate).
+ * Every uid, name, phone and email is invented.
  * Usage: node scripts/rules-check.js     (exit 1 when a check fails; no dependencies)
  */
 'use strict';
@@ -308,9 +312,11 @@ function tsnap(tree, ps) {
   };
   return s;
 }
+/** The server time rules see as `now` (ms). Fixed so the update window checks do not depend on the clock. */
+var NOW = Date.parse('2026-12-15T12:00:00.000Z');
 function evalAt(rule, auth, oldRoot, newRoot, ps, vars) {
   if (typeof rule === 'boolean') return rule;
-  var box = { auth: auth, root: tsnap(oldRoot, []), data: tsnap(oldRoot, ps), newData: tsnap(newRoot, ps) };
+  var box = { auth: auth, now: NOW, root: tsnap(oldRoot, []), data: tsnap(oldRoot, ps), newData: tsnap(newRoot, ps) };
   Object.keys(vars).forEach(function (k) { box[k] = vars[k]; });
   try { return vm.runInNewContext(PRELUDE + '\n(' + rule + ')', box) === true; } catch (e) { return false; }   // an error refuses
 }
@@ -353,6 +359,21 @@ function judge(db, who, writes) {
     if (!granted) refuse('no .write grants /' + ps.join('/'));
   });
   return { ok: why.length === 0, why: why };
+}
+/** Would the database let `who` read path p? Like Firebase: the first .read on the way down from the root that grants
+ * it allows it (a grant cascades to everything below); a rule further down never grants a read of its parent. */
+function canRead(db, who, p) {
+  var auth = who ? { uid: who, token: { email: who.toLowerCase() + '@example.com' } } : null;
+  var ps = segs(p), node = R, vars = {};
+  for (var i = 0; i <= ps.length && isObj(node); i++) {
+    if (node['.read'] !== undefined && evalAt(node['.read'], auth, db, db, ps.slice(0, i), vars)) return true;
+    if (i === ps.length) break;
+    var m = ruleChild(node, ps[i]);
+    if (!m) break;
+    if (m.bind) { vars = clone(vars); vars[m.bind] = ps[i]; }
+    node = m.node;
+  }
+  return false;
 }
 /** ok() for a write that must pass. */
 function allows(name, db, who, writes) { var r = judge(db, who, writes); ok(name, r.ok, r.why.join('; ')); }
@@ -447,6 +468,392 @@ refuses('Adjustments: a bare number is refused', W0, 'SB1', { 'adjustments/F26/B
 refuses('Adjustments: points as text is refused', W0, 'SB1', { 'adjustments/F26/BR1/a9': withAudit({ points: '5', reason: 'x', date: '2026-12-15', enteredBy: 'x' }, 'SB1') }, ADJ_RULE);
 refuses('Adjustments: one without createdAt is refused', W0, 'SB1', { 'adjustments/F26/BR1/a9': { points: 2, reason: 'x', createdBy: 'SB1' } }, ADJ_RULE);
 refuses('Adjustments: overwriting is still refused, admins included', W0, 'AD1', { 'adjustments/F26/BR1/a1': withAudit({ points: 0, reason: 'x', date: '2026-12-15', enteredBy: 'x' }, 'AD1') }, 'no .write grants /adjustments/F26/BR1/a1');
+
+// ── 10. Brother updates: seven new nodes. First the rule text (who each .read and .write names), then the reads and
+// writes the pages make, judged as above. Capabilities only, never positions; members = member records. ──
+var BU_NODES = ['memberRecords', 'memberProfiles', 'memberPhotos', 'updates', 'updateMarks', 'updateWindows', 'earlyAlum'];
+var BU_OPEN = ['memberProfiles', 'memberPhotos', 'updateWindows'];   // the only new nodes every approved member may read
+var T_ADMIN = "root.child('users').child(auth.uid).child('role').val() === 'admin'";
+var T_APPROVED = "(root.child('users').child(auth.uid).exists() && root.child('users').child(auth.uid).child('role').val() !== 'pending')";
+var T_SELF = 'auth.uid === $uid';
+/** The capabilities a rule checks (perms/x === true), sorted. */
+function capsIn(rule) {
+  var out = [], re = /child\('perms'\)\.child\('([A-Za-z]+)'\)\.val\(\) === true/g, m;
+  while ((m = re.exec(String(rule)))) if (out.indexOf(m[1]) === -1) out.push(m[1]);
+  return out.sort();
+}
+/** The legacy role names a rule compares with. */
+function rolesIn(rule) {
+  var out = [], re = /child\('role'\)\.val\(\) [!=]== '([A-Za-z_]+)'/g, m;
+  while ((m = re.exec(String(rule)))) if (out.indexOf(m[1]) === -1) out.push(m[1]);
+  return out.sort();
+}
+/** Every .read and .write under a node, as 'path/.read' relative to it. */
+function grantsUnder(node) {
+  var out = {};
+  (function walk(n, p) {
+    Object.keys(n).forEach(function (k) {
+      if (k === '.read' || k === '.write') out[(p ? p + '/' : '') + k] = n[k];
+      else if (isObj(n[k])) walk(n[k], (p ? p + '/' : '') + k);
+    });
+  })(node || {}, '');
+  return out;
+}
+// The intended grants: admin, the capabilities named, self ($uid), approved member (non-pending).
+var BU_SHAPE = {
+  memberRecords: {
+    '.read': { admin: true, caps: ['members'] },
+    '$uid/.read': { self: true },
+    '$uid/.write': { admin: true, caps: ['members'], self: true, approved: true }
+  },
+  memberProfiles: {
+    '.read': { approved: true },
+    '$uid/.write': { admin: true, caps: ['members'], self: true, approved: true }
+  },
+  memberPhotos: {
+    '.read': { approved: true },
+    '$uid/.write': { admin: true, caps: ['members'], self: true, approved: true }
+  },
+  updates: {
+    '$term/.read': { admin: true, caps: ['members'] },
+    '$term/$uid/.read': { self: true },
+    '$term/$uid/.write': { admin: true, caps: ['members'], self: true, approved: true }
+  },
+  updateMarks: {
+    '$term/.read': { admin: true, caps: ['members'] },
+    '$term/$uid/.read': { self: true },
+    '$term/$uid/.write': { admin: true, caps: ['members'] }
+  },
+  updateWindows: {
+    '.read': { approved: true },
+    '$term/.write': { admin: true, caps: ['settings'] }
+  },
+  earlyAlum: {
+    '$term/.read': { admin: true, caps: ['members'] },
+    '$term/$uid/.read': { self: true },
+    '$term/$uid/.write': { admin: true, caps: ['members'] }
+  }
+};
+BU_NODES.forEach(function (n) {
+  var node = R[n], want = BU_SHAPE[n], got = grantsUnder(node);
+  ok(n + ': the node exists', isObj(node));
+  ok(n + ': its .read and .write rules sit exactly at ' + Object.keys(want).join(', '),
+    JSON.stringify(Object.keys(got).sort()) === JSON.stringify(Object.keys(want).sort()), 'found ' + Object.keys(got).join(', '));
+  Object.keys(want).forEach(function (p) {
+    var rule = got[p], w = want[p], name = n + '/' + p;
+    ok(name + ' needs a signed-in user', has(rule, 'auth != null'));
+    ok(name + (w.admin ? ' lets admins in' : ' does not name admins'), has(rule, T_ADMIN) === !!w.admin);
+    ok(name + ' checks the capabilities [' + (w.caps || []).join(', ') + ']', JSON.stringify(capsIn(rule)) === JSON.stringify(w.caps || []), 'found [' + capsIn(rule).join(', ') + ']');
+    ok(name + (w.self ? ' lets the brother himself in' : ' has no self branch'), has(rule, T_SELF) === !!w.self);
+    ok(name + (w.approved ? ' needs an approved member' : ' does not open to every approved member'), has(rule, T_APPROVED) === !!w.approved);
+    ok(name + ' names no position and no role but admin or pending', !has(rule, "child('positions')") &&
+      rolesIn(rule).every(function (r) { return r === 'admin' || r === 'pending'; }), 'roles: ' + rolesIn(rule).join(', '));
+  });
+});
+ok('updates: the brother\'s own write checks the window (opensAtMs, closesAtMs, now)', ['updateWindows', 'opensAtMs', 'closesAtMs', 'now'].every(function (x) {
+  return has(at(R, ['updates', '$term', '$uid', '.write']), x);
+}));
+ok('earlyAlum: a members holder cannot change a recorded decision (the write looks at data.child(\'decision\'))',
+  has(at(R, ['earlyAlum', '$term', '$uid', '.write']), "data.child('decision').exists()"));
+ok('memberProfiles has .indexOn ["resumeBankOk"] (the Resume bank query)', JSON.stringify(at(R, ['memberProfiles', '.indexOn'])) === '["resumeBankOk"]');
+// Every .read under a new node, judged: only the three open nodes name the approved-member clause, and none is a bare
+// "signed in" or true.
+BU_NODES.forEach(function (n) {
+  var reads = grantsUnder(R[n]), open = BU_OPEN.indexOf(n) !== -1;
+  Object.keys(reads).filter(function (p) { return /\.read$/.test(p); }).forEach(function (p) {
+    var rule = reads[p];
+    if (!open) ok(n + '/' + p + ' is not readable by every approved member', !has(rule, T_APPROVED));
+    ok(n + '/' + p + ' is never open to anyone signed in', rule !== true && String(rule).replace(/\s/g, '') !== 'auth!=null');
+  });
+});
+
+// The invented world: an admin (AD1), a Treasurer with finance and settings but not members (TR1), a members-only
+// holder (MB1), an exec with every capability who is not an admin (EX1), plain brothers BR1 and BR2, a pledge (PN1) and
+// a pending sign-up (PD1). Phones are 555 numbers and every email is @example.com.
+var DAY = 24 * 3600 * 1000;
+function buWorld() {
+  var w = world();
+  w.users.BR2 = { role: 'brother', status: 'active' };
+  w.users.MB1 = { role: 'brother', status: 'active', perms: { members: true } };
+  w.users.EX1 = { role: 'brother', status: 'active', perms: { finance: true, attendance: true, standards: true, service: true, pledges: true, settings: true, tree: true, members: true } };
+  w.users.PN1 = { role: 'pnm', status: 'pnm' };
+  w.users.PD1 = { role: 'pending', status: 'pending' };
+  w.updateWindows = { F26: { opensAt: '2026-08-01', opensAtMs: Date.UTC(2026, 7, 1, 4), createdBy: 'AD1', createdByName: 'x', createdAt: STAMP } };
+  w.memberRecords = { BR2: { gpa: 3.2, phone: '803-555-0102', personalEmail: 'bravo.two@example.com', schoolEmail: 'b2@example.com', birthday: '2004-03-09', updatedAt: STAMP, updatedBy: 'BR2', source: 'update-F26' } };
+  w.memberProfiles = { BR2: { major: 'Civil Engineering', gradTerm: 'S28', resumeBankOk: true, resumeUrl: 'https://drive.example.com/r2', updatedAt: STAMP, updatedBy: 'BR2' } };
+  w.memberPhotos = { BR2: { data: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==', w: 192, h: 192, bytes: 30, createdAt: STAMP, by: 'BR2' } };
+  w.updates = { F26: { BR2: { status: 'coop', away: { where: 'Greenville', org: 'Example Works', leaveDate: '2027-01-05', returnDate: '2027-05-01', distance: '100 miles' }, earlyAlum: false, submittedAt: STAMP } } };
+  w.updateMarks = { F26: { BR2: { enteredBy: 'MB1', enteredByName: 'x', enteredAt: STAMP, appliedAt: STAMP, appliedBy: 'AD1', appliedByName: 'x', appliedStatus: 'coop',
+    brotherList: { sentAt: STAMP, sentBy: 'MB1', sentByName: 'x', fields: { phone: '803-555-0102', major: 'Civil Engineering' } } } } };
+  w.earlyAlum = { F26: { BR2: { requestedAt: STAMP, decision: 'approved', meetingDate: '2026-12-07', decidedBy: 'MB1', decidedByName: 'x', decidedAt: STAMP, feeChargeKey: 'earlyalum_F26' } } };
+  return w;
+}
+var BW = buWorld();
+function withWindow(win) { var w = buWorld(); if (win === null) delete w.updateWindows.F26; else w.updateWindows.F26 = win; return w; }
+function one(p, v) { var o = {}; o[p] = v; return o; }
+
+// 10a. Reads. A plain brother reads only his own private nodes; profiles, photos and windows are for every approved member.
+['memberRecords', 'memberRecords/BR2', 'memberRecords/BR2/gpa', 'memberRecords/BR2/phone', 'memberRecords/BR2/personalEmail', 'memberRecords/BR2/schoolEmail', 'memberRecords/BR2/birthday',
+  'updates', 'updates/F26', 'updates/F26/BR2', 'updates/F26/BR2/away', 'updateMarks', 'updateMarks/F26', 'updateMarks/F26/BR2', 'updateMarks/F26/BR2/brotherList',
+  'earlyAlum', 'earlyAlum/F26', 'earlyAlum/F26/BR2'].forEach(function (p) {
+  ok('Read: a plain brother cannot read ' + p, !canRead(BW, 'BR1', p));
+  ok('Read: a pledge cannot read ' + p, !canRead(BW, 'PN1', p));
+  ok('Read: the Treasurer (finance, settings, no members) cannot read ' + p, !canRead(BW, 'TR1', p));
+});
+['memberRecords/BR1', 'memberRecords/BR1/gpa', 'updates/F26/BR1', 'updateMarks/F26/BR1', 'earlyAlum/F26/BR1'].forEach(function (p) {
+  ok('Read: the brother reads his own ' + p, canRead(BW, 'BR1', p));
+});
+['memberRecords', 'memberRecords/BR2', 'updates/F26', 'updateMarks/F26', 'earlyAlum/F26', 'memberProfiles', 'memberPhotos', 'updateWindows'].forEach(function (p) {
+  ok('Read: a members holder reads ' + p, canRead(BW, 'MB1', p));
+  ok('Read: an admin reads ' + p, canRead(BW, 'AD1', p));
+});
+['memberProfiles', 'memberProfiles/BR2', 'memberPhotos', 'memberPhotos/BR2', 'updateWindows', 'updateWindows/F26'].forEach(function (p) {
+  ok('Read: a plain brother reads ' + p, canRead(BW, 'BR1', p));
+  ok('Read: a pledge reads ' + p, canRead(BW, 'PN1', p));
+  ok('Read: a pending sign-up cannot read ' + p, !canRead(BW, 'PD1', p));
+  ok('Read: nobody signed out reads ' + p, !canRead(BW, null, p));
+});
+// The same probe for every new node: below each, a plain brother reaches nothing of another brother's except the open three.
+BU_NODES.forEach(function (n) {
+  var probes = [n, n + '/BR2', n + '/F26', n + '/F26/BR2', n + '/BR2/x', n + '/F26/BR2/x'];
+  var reached = probes.filter(function (p) { return canRead(BW, 'BR1', p); });
+  if (BU_OPEN.indexOf(n) === -1) ok('Read: ' + n + ' gives a plain brother nothing of another brother\'s', reached.length === 0, 'reached ' + reached.join(', '));
+  else ok('Read: ' + n + ' is readable by a plain brother (meant to be)', reached.length > 0);
+});
+
+// 10b. memberRecords (private: GPA, phone, emails, birthday).
+var REC = { gpa: 3.45, phone: '(803) 555-0101', personalEmail: 'alpha.one@example.com', schoolEmail: 'a1@example.com', birthday: '2005-01-31', updatedAt: STAMP, updatedBy: 'BR1', source: 'update-S27' };
+function rec(extra, by) { var r = clone(REC); if (by) r.updatedBy = by; Object.keys(extra || {}).forEach(function (k) { r[k] = extra[k]; }); return r; }
+var RECV = '/memberRecords/BR1/';
+allows('Records: a brother saves his own record', BW, 'BR1', one('memberRecords/BR1', rec()));
+allows('Records: a pledge saves his own record', BW, 'PN1', one('memberRecords/PN1', rec({}, 'PN1')));
+allows('Records: a brother changes one field of his record', BW, 'BR2', one('memberRecords/BR2/phone', '803-555-0199'));
+allows('Records: a brother clears one field (null)', BW, 'BR2', one('memberRecords/BR2/birthday', null));
+allows('Records: a members holder saves another brother\'s record', BW, 'MB1', one('memberRecords/BR1', rec({}, 'MB1')));
+allows('Records: an admin saves another brother\'s record (the import)', BW, 'AD1', one('memberRecords/BR1', rec({ source: 'form-F26-import' }, 'AD1')));
+allows('Records: a members holder deletes a record', BW, 'MB1', one('memberRecords/BR2', null));
+refuses('Records: a brother cannot write another brother\'s record', BW, 'BR1', one('memberRecords/BR2', rec({}, 'BR1')), 'no .write grants /memberRecords/BR2');
+refuses('Records: a brother cannot delete his whole record', BW, 'BR2', one('memberRecords/BR2', null), 'no .write grants /memberRecords/BR2');
+refuses('Records: a pending sign-up cannot write his record', BW, 'PD1', one('memberRecords/PD1', rec({}, 'PD1')), 'no .write grants /memberRecords/PD1');
+refuses('Records: the Treasurer (no members) cannot write another brother\'s record', BW, 'TR1', one('memberRecords/BR1', rec({}, 'TR1')), 'no .write grants /memberRecords/BR1');
+refuses('Records: nobody signed out writes one', BW, null, one('memberRecords/BR1', rec()), 'no .write grants /memberRecords/BR1');
+refuses('Records: no whole-node write (a members holder cannot replace every record at once)', BW, 'MB1', one('memberRecords', {}), 'no .write grants /memberRecords');
+allows('Records: GPA 0 passes', BW, 'BR1', one('memberRecords/BR1', rec({ gpa: 0 })));
+allows('Records: GPA 4 passes', BW, 'BR1', one('memberRecords/BR1', rec({ gpa: 4 })));
+refuses('Records: GPA above 4 is refused', BW, 'BR1', one('memberRecords/BR1', rec({ gpa: 4.01 })), RECV + 'gpa .validate');
+refuses('Records: GPA below 0 is refused', BW, 'BR1', one('memberRecords/BR1', rec({ gpa: -0.1 })), RECV + 'gpa .validate');
+refuses('Records: GPA as text is refused', BW, 'BR1', one('memberRecords/BR1', rec({ gpa: '3.5' })), RECV + 'gpa .validate');
+['phone', 'personalEmail', 'schoolEmail', 'source', 'updatedAt'].forEach(function (f) {
+  allows('Records: ' + f + ' of 200 characters passes', BW, 'BR1', one('memberRecords/BR1/' + f, new Array(201).join('x')));
+  refuses('Records: ' + f + ' of 201 characters is refused', BW, 'BR1', one('memberRecords/BR1/' + f, new Array(202).join('x')), RECV + f + ' .validate');
+  refuses('Records: ' + f + ' as a number is refused', BW, 'BR1', one('memberRecords/BR1/' + f, 8035550101), RECV + f + ' .validate');
+});
+refuses('Records: a birthday not written YYYY-MM-DD is refused', BW, 'BR1', one('memberRecords/BR1', rec({ birthday: '1/31/2005' })), RECV + 'birthday .validate');
+allows('Records: an empty birthday passes (a blank field)', BW, 'BR1', one('memberRecords/BR1', rec({ birthday: '' })));
+refuses('Records: updatedBy another uid is refused', BW, 'BR1', one('memberRecords/BR1', rec({ updatedBy: 'AD1' })), RECV + 'updatedBy .validate');
+refuses('Records: any other field is refused', BW, 'BR1', one('memberRecords/BR1', rec({ studentId: '000' })), RECV + 'studentId .validate');
+refuses('Records: a bare value instead of a record is refused', BW, 'BR1', one('memberRecords/BR1', 'x'), '/memberRecords/BR1 .validate');
+
+// 10c. memberProfiles (every approved member reads them: the Family Tree card and the Resume bank).
+var PROF = { major: 'Mechanical Engineering', minor: 'Mathematics', gradTerm: 'S28', bio: 'Builds things.', linkedin: 'https://www.linkedin.com/in/alpha-one',
+  societies: 'ASME, Example Society', resumeBankOk: true, resumeUrl: 'https://drive.example.com/file/a1', updatedAt: STAMP, updatedBy: 'BR1', source: 'update-S27' };
+function prof(extra) { var r = clone(PROF); Object.keys(extra || {}).forEach(function (k) { if (extra[k] === undefined) delete r[k]; else r[k] = extra[k]; }); return r; }
+var PROFV = '/memberProfiles/BR1/';
+allows('Profiles: a brother saves his own profile', BW, 'BR1', one('memberProfiles/BR1', prof()));
+allows('Profiles: a pledge saves his own profile', BW, 'PN1', one('memberProfiles/PN1', prof({ updatedBy: 'PN1' })));
+allows('Profiles: a members holder saves another brother\'s profile', BW, 'MB1', one('memberProfiles/BR1', prof({ updatedBy: 'MB1' })));
+refuses('Profiles: a brother cannot write another brother\'s profile', BW, 'BR1', one('memberProfiles/BR2/bio', 'x'), 'no .write grants /memberProfiles/BR2/bio');
+refuses('Profiles: a brother cannot delete his whole profile', BW, 'BR2', one('memberProfiles/BR2', null), 'no .write grants /memberProfiles/BR2');
+refuses('Profiles: a pending sign-up cannot write one', BW, 'PD1', one('memberProfiles/PD1', prof({ updatedBy: 'PD1' })), 'no .write grants /memberProfiles/PD1');
+refuses('Profiles: the Treasurer (no members) cannot write another brother\'s', BW, 'TR1', one('memberProfiles/BR1', prof({ updatedBy: 'TR1' })), 'no .write grants /memberProfiles/BR1');
+allows('Profiles: a bio of 1000 characters passes', BW, 'BR1', one('memberProfiles/BR1', prof({ bio: new Array(1001).join('x') })));
+refuses('Profiles: a bio of 1001 characters is refused', BW, 'BR1', one('memberProfiles/BR1', prof({ bio: new Array(1002).join('x') })), PROFV + 'bio .validate');
+['major', 'minor'].forEach(function (f) {
+  refuses('Profiles: ' + f + ' of 201 characters is refused', BW, 'BR1', one('memberProfiles/BR1', prof(one(f, new Array(202).join('x')))), PROFV + f + ' .validate');
+});
+refuses('Profiles: societies of 1001 characters is refused', BW, 'BR1', one('memberProfiles/BR1', prof({ societies: new Array(1002).join('x') })), PROFV + 'societies .validate');
+refuses('Profiles: graduation written as words is refused (a term code like S28)', BW, 'BR1', one('memberProfiles/BR1', prof({ gradTerm: 'Spring 2028' })), PROFV + 'gradTerm .validate');
+allows('Profiles: an empty graduation passes', BW, 'BR1', one('memberProfiles/BR1', prof({ gradTerm: '' })));
+refuses('Profiles: a LinkedIn link elsewhere is refused', BW, 'BR1', one('memberProfiles/BR1', prof({ linkedin: 'https://example.com/in/a1' })), PROFV + 'linkedin .validate');
+refuses('Profiles: a LinkedIn link over http is refused', BW, 'BR1', one('memberProfiles/BR1', prof({ linkedin: 'http://www.linkedin.com/in/a1' })), PROFV + 'linkedin .validate');
+allows('Profiles: linkedin.com without www passes', BW, 'BR1', one('memberProfiles/BR1', prof({ linkedin: 'https://linkedin.com/in/a1' })));
+allows('Profiles: an empty LinkedIn passes', BW, 'BR1', one('memberProfiles/BR1', prof({ linkedin: '' })));
+refuses('Profiles: a resume link without "OK for the resume bank" is refused', BW, 'BR1', one('memberProfiles/BR1', prof({ resumeBankOk: undefined })), PROFV + 'resumeUrl .validate');
+refuses('Profiles: a resume link with resumeBankOk false is refused', BW, 'BR1', one('memberProfiles/BR1', prof({ resumeBankOk: false })), PROFV + 'resumeBankOk .validate');
+allows('Profiles: no resume and resumeBankOk false passes', BW, 'BR1', one('memberProfiles/BR1', prof({ resumeBankOk: false, resumeUrl: undefined })));
+allows('Profiles: unticking the resume bank removes the link in the same update', BW, 'BR2', { 'memberProfiles/BR2/resumeBankOk': false, 'memberProfiles/BR2/resumeUrl': null });
+refuses('Profiles: unticking while the stored link stays is refused', BW, 'BR2', one('memberProfiles/BR2/resumeBankOk', false), '/memberProfiles/BR2/resumeBankOk .validate');
+refuses('Profiles: a resume link that is not https is refused', BW, 'BR1', one('memberProfiles/BR1', prof({ resumeUrl: 'javascript:alert(1)' })), PROFV + 'resumeUrl .validate');
+refuses('Profiles: resumeBankOk as text is refused', BW, 'BR1', one('memberProfiles/BR1', prof({ resumeBankOk: 'yes', resumeUrl: undefined })), PROFV + 'resumeBankOk .validate');
+refuses('Profiles: the photo is not stored in the profile (memberPhotos)', BW, 'BR1', one('memberProfiles/BR1', prof({ photo: 'data:image/jpeg;base64,/9j/' })), PROFV + 'photo .validate');
+refuses('Profiles: GPA is not stored in the profile (private, memberRecords)', BW, 'BR1', one('memberProfiles/BR1', prof({ gpa: 3.5 })), PROFV + 'gpa .validate');
+refuses('Profiles: a phone is not stored in the profile (private, memberRecords)', BW, 'BR1', one('memberProfiles/BR1', prof({ phone: '803-555-0101' })), PROFV + 'phone .validate');
+refuses('Profiles: updatedBy another uid is refused', BW, 'BR1', one('memberProfiles/BR1', prof({ updatedBy: 'MB1' })), PROFV + 'updatedBy .validate');
+refuses('Profiles: a bare value instead of a profile is refused', BW, 'BR1', one('memberProfiles/BR1', 'x'), '/memberProfiles/BR1 .validate');
+
+// 10d. memberPhotos (one square JPEG per brother, the family tree's shape and limit).
+var HEAD = 'data:image/jpeg;base64,';
+function photo(data, extra) { var p = { data: data, w: 192, h: 192, bytes: 30, createdAt: STAMP, by: 'BR1' }; Object.keys(extra || {}).forEach(function (k) { p[k] = extra[k]; }); return p; }
+var PHV = '/memberPhotos/BR1/data .validate';
+allows('Photos: a brother saves his own photo', BW, 'BR1', one('memberPhotos/BR1', photo(HEAD + '/9j/4AAQSkZJRgABAQ==')));
+allows('Photos: a brother removes his own photo', BW, 'BR2', one('memberPhotos/BR2', null));
+allows('Photos: a members holder saves one for a brother', BW, 'MB1', one('memberPhotos/BR1', photo(HEAD + '/9j/', { by: 'MB1' })));
+refuses('Photos: a brother cannot write another brother\'s photo', BW, 'BR1', one('memberPhotos/BR2', photo(HEAD + '/9j/')), 'no .write grants /memberPhotos/BR2');
+refuses('Photos: a pending sign-up cannot write one', BW, 'PD1', one('memberPhotos/PD1', photo(HEAD + '/9j/', { by: 'PD1' })), 'no .write grants /memberPhotos/PD1');
+allows('Photos: 90000 characters pass', BW, 'BR1', one('memberPhotos/BR1', photo(HEAD + new Array(90001 - HEAD.length).join('A'))));
+refuses('Photos: 90001 characters are refused', BW, 'BR1', one('memberPhotos/BR1', photo(HEAD + new Array(90002 - HEAD.length).join('A'))), PHV);
+refuses('Photos: markup after the prefix is refused', BW, 'BR1', one('memberPhotos/BR1', photo(HEAD + '"><img src=x onerror=alert(1)>')), PHV);
+refuses('Photos: a PNG is refused', BW, 'BR1', one('memberPhotos/BR1', photo('data:image/png;base64,iVBORw0KGgo=')), PHV);
+refuses('Photos: the prefix alone is refused', BW, 'BR1', one('memberPhotos/BR1', photo(HEAD)), PHV);
+refuses('Photos: a photo without data is refused', BW, 'BR1', one('memberPhotos/BR1', { w: 192, h: 192, createdAt: STAMP, by: 'BR1' }), '/memberPhotos/BR1 .validate');
+refuses('Photos: a bare data URL (not the { data } shape) is refused', BW, 'BR1', one('memberPhotos/BR1', HEAD + '/9j/'), '/memberPhotos/BR1 .validate');
+refuses('Photos: any other field is refused', BW, 'BR1', one('memberPhotos/BR1', photo(HEAD + '/9j/', { note: 'x' })), '/memberPhotos/BR1/note .validate');
+refuses('Photos: by another uid is refused', BW, 'BR1', one('memberPhotos/BR1', photo(HEAD + '/9j/', { by: 'AD1' })), '/memberPhotos/BR1/by .validate');
+
+// 10e. updates/{term}/{uid}: the brother's own answer, only while updateWindows/{term} is open by the server clock.
+var UPD = { status: 'active', earlyAlum: false, submittedAt: STAMP };
+function upd(extra) { var u = clone(UPD); Object.keys(extra || {}).forEach(function (k) { if (extra[k] === undefined) delete u[k]; else u[k] = extra[k]; }); return u; }
+var UPV = '/updates/F26/BR1/';
+var NO_GRANT = 'no .write grants /updates/F26/BR1';
+var WIN = {
+  'open (opened yesterday)': { opensAt: '2026-12-14', opensAtMs: NOW - DAY },
+  'open (closes tomorrow)': { opensAt: '2026-12-14', opensAtMs: NOW - DAY, closesAtMs: NOW + DAY },
+  'not open yet (opens tomorrow)': { opensAt: '2026-12-16', opensAtMs: NOW + DAY },
+  'closed (closed an hour ago)': { opensAt: '2026-08-01', opensAtMs: NOW - 100 * DAY, closesAtMs: NOW - 3600 * 1000 },
+  'closed (closes this very ms)': { opensAt: '2026-08-01', opensAtMs: NOW - 100 * DAY, closesAtMs: NOW },
+  'opening this very ms': { opensAt: '2026-12-15', opensAtMs: NOW },
+  'missing': null,
+  'without opensAtMs (only the date)': { opensAt: '2026-12-14' }
+};
+Object.keys(WIN).forEach(function (label) {
+  var db = withWindow(WIN[label]);
+  // The rule and the takeover (OpsCore.mustSendUpdate) must agree: a brother sent to the update page can always send
+  // it, and a brother the page cannot send for is never sent there.
+  var open = OpsCore.mustSendUpdate({ status: 'active' }, WIN[label], null, NOW);
+  var r = judge(db, 'BR1', one('updates/F26/BR1', upd()));
+  ok('Updates: window ' + label + ': the brother may send his own update exactly when the takeover asks for it (' + (open ? 'open' : 'shut') + ')',
+    r.ok === open, r.ok ? 'allowed' : r.why.join('; '));
+  if (!open) refuses('Updates: window ' + label + ': his send is refused by the write rule', db, 'BR1', one('updates/F26/BR1', upd()), NO_GRANT);
+  allows('Updates: window ' + label + ': a members holder may still enter one for him', db, 'MB1', one('updates/F26/BR1', upd()));
+  allows('Updates: window ' + label + ': an admin may still enter one for him', db, 'AD1', one('updates/F26/BR1', upd()));
+});
+var OPEN = withWindow(WIN['open (opened yesterday)']);
+['active', 'coop', 'abroad', 'pnm'].forEach(function (st) {   // every status the takeover asks can send
+  var db = clone(OPEN); db.users.BR1.status = st; if (st === 'pnm') db.users.BR1.role = 'pnm';
+  ok('Updates: the takeover asks a brother with status ' + st + ' and the rules let him send', OpsCore.mustSendUpdate({ status: st }, db.updateWindows.F26, null, NOW) &&
+    judge(db, 'BR1', one('updates/F26/BR1', st === 'pnm' ? upd({ status: undefined, earlyAlum: undefined }) : upd())).ok);
+});
+allows('Updates: he changes his answer later in the semester (one field)', OPEN, 'BR2', one('updates/F26/BR2/status', 'abroad'));
+allows('Updates: a co-op answer with the away details passes', OPEN, 'BR1', one('updates/F26/BR1', upd({ status: 'coop', away: { where: 'Charlotte', org: 'Example Co', leaveDate: '2027-01-04', returnDate: '2027-05-07', distance: '90 miles' } })));
+allows('Updates: an Early Alumnus request passes', OPEN, 'BR1', one('updates/F26/BR1', upd({ status: 'active', earlyAlum: true })));
+allows('Updates: the Alumni answer (status alumnus) passes', OPEN, 'BR1', one('updates/F26/BR1', upd({ status: 'alumnus' })));
+refuses('Updates: status "alumni" is refused (the users key is alumnus)', OPEN, 'BR1', one('updates/F26/BR1', upd({ status: 'alumni' })), UPV + 'status .validate');
+refuses('Updates: status pnm is refused (initiation changes it, not the update)', OPEN, 'BR1', one('updates/F26/BR1', upd({ status: 'pnm' })), UPV + 'status .validate');
+refuses('Updates: an update without submittedAt is refused', OPEN, 'BR1', one('updates/F26/BR1', upd({ submittedAt: undefined })), '/updates/F26/BR1 .validate');
+refuses('Updates: earlyAlum as text is refused', OPEN, 'BR1', one('updates/F26/BR1', upd({ earlyAlum: 'yes' })), UPV + 'earlyAlum .validate');
+refuses('Updates: a leave date not written YYYY-MM-DD is refused', OPEN, 'BR1', one('updates/F26/BR1', upd({ status: 'coop', away: { leaveDate: 'January' } })), UPV + 'away/leaveDate .validate');
+refuses('Updates: another away field is refused', OPEN, 'BR1', one('updates/F26/BR1', upd({ status: 'coop', away: { salary: '1' } })), UPV + 'away/salary .validate');
+refuses('Updates: away as plain text (not the details) is refused', OPEN, 'BR1', one('updates/F26/BR1', upd({ status: 'coop', away: 'Charlotte' })), UPV + 'away .validate');
+refuses('Updates: away of 201 characters is refused', OPEN, 'BR1', one('updates/F26/BR1', upd({ status: 'coop', away: { org: new Array(202).join('x') } })), UPV + 'away/org .validate');
+['enteredBy', 'appliedAt', 'appliedBy', 'brotherList'].forEach(function (f) {   // officer marks live in updateMarks
+  refuses('Updates: ' + f + ' is not stored in the update (it lives in updateMarks)', OPEN, 'MB1', one('updates/F26/BR1', upd(one(f, f === 'brotherList' ? { sentAt: STAMP } : 'MB1'))), UPV + f + ' .validate');
+});
+refuses('Updates: a brother cannot send another brother\'s update, even with the window open', OPEN, 'BR1', one('updates/F26/BR2', upd()), 'no .write grants /updates/F26/BR2');
+refuses('Updates: a brother cannot delete his update', OPEN, 'BR2', one('updates/F26/BR2', null), 'no .write grants /updates/F26/BR2');
+refuses('Updates: a pending sign-up cannot send one', OPEN, 'PD1', one('updates/F26/PD1', upd()), 'no .write grants /updates/F26/PD1');
+refuses('Updates: the Treasurer (no members) cannot enter one for a brother', OPEN, 'TR1', one('updates/F26/BR1', upd()), NO_GRANT);
+refuses('Updates: a brother cannot write a term with no window (S27 before it opens)', OPEN, 'BR1', one('updates/S27/BR1', upd()), 'no .write grants /updates/S27/BR1');
+refuses('Updates: a key that is not a term code is refused, admins included', OPEN, 'AD1', one('updates/2026/BR1', upd()), '/updates/2026/BR1 .validate');
+refuses('Updates: no whole-term write (a members holder cannot replace a term at once)', OPEN, 'MB1', one('updates/F26', {}), 'no .write grants /updates/F26');
+
+// 10f. updateMarks (officer marks; a brother's own send can never touch them).
+allows('Marks: a members holder marks an update entered for a brother', BW, 'MB1', { 'updateMarks/F26/BR1/enteredBy': 'MB1', 'updateMarks/F26/BR1/enteredByName': 'x', 'updateMarks/F26/BR1/enteredAt': STAMP });
+allows('Marks: an admin marks a status applied', BW, 'AD1', { 'updateMarks/F26/BR1/appliedAt': STAMP, 'updateMarks/F26/BR1/appliedBy': 'AD1', 'updateMarks/F26/BR1/appliedByName': 'x', 'updateMarks/F26/BR1/appliedStatus': 'coop' });
+allows('Marks: a members holder records the Brother List fields sent', BW, 'MB1', one('updateMarks/F26/BR1/brotherList', { sentAt: STAMP, sentBy: 'MB1', sentByName: 'x', fields: { major: 'Mechanical Engineering', graduation: 'Spring 2028', phone: '(803) 555-0101', schoolEmail: 'a1@example.com', personalEmail: 'alpha.one@example.com', minor: 'Mathematics' } }));
+refuses('Marks: a Brother List field that is not one of the six is refused', BW, 'MB1', one('updateMarks/F26/BR1/brotherList', { sentAt: STAMP, sentBy: 'MB1', fields: { name: 'x' } }), '/updateMarks/F26/BR1/brotherList/fields/name .validate');
+refuses('Marks: any other field is refused', BW, 'MB1', one('updateMarks/F26/BR1/note', 'x'), '/updateMarks/F26/BR1/note .validate');
+refuses('Marks: a brother cannot write his own marks', BW, 'BR2', one('updateMarks/F26/BR2/appliedAt', STAMP), 'no .write grants /updateMarks/F26/BR2/appliedAt');
+refuses('Marks: a brother cannot delete his own marks', BW, 'BR2', one('updateMarks/F26/BR2', null), 'no .write grants /updateMarks/F26/BR2');
+refuses('Marks: the Treasurer (no members) cannot write them', BW, 'TR1', one('updateMarks/F26/BR1/appliedAt', STAMP), 'no .write grants /updateMarks/F26/BR1/appliedAt');
+(function () {   // a brother's own save of his whole update leaves the marks node exactly as it was
+  var db = withWindow(WIN['open (opened yesterday)']), before = JSON.stringify(db.updateMarks.F26.BR2);
+  var r = judge(db, 'BR2', one('updates/F26/BR2', upd({ status: 'abroad' })));
+  var after = setAt(db, segs('updates/F26/BR2'), upd({ status: 'abroad' }));
+  ok('Marks: a brother\'s own save of his whole update passes and leaves his marks untouched', r.ok && JSON.stringify(after.updateMarks.F26.BR2) === before, r.why.join('; '));
+})();
+
+// 10g. The sends the update page makes (PortalMembers.send): one multi-path update.
+function brotherSend(uid, extra) {
+  var w = {};
+  w['memberRecords/' + uid] = rec({}, uid);
+  w['memberProfiles/' + uid] = prof({ updatedBy: uid });
+  w['memberPhotos/' + uid] = photo(HEAD + '/9j/4AAQ', { by: uid });
+  w['updates/F26/' + uid] = upd();
+  Object.keys(extra || {}).forEach(function (k) { w[k] = extra[k]; });
+  return w;
+}
+allows('Send: a brother\'s own send (record, profile, photo, update) passes while the window is open', OPEN, 'BR1', brotherSend('BR1'));
+refuses('Send: the same send with the window closed is refused as a whole (the update part)', withWindow(WIN['closed (closed an hour ago)']), 'BR1', brotherSend('BR1'), NO_GRANT);
+refuses('Send: a brother\'s send that tries to set his own marks is refused as a whole', OPEN, 'BR1', brotherSend('BR1', { 'updateMarks/F26/BR1/enteredBy': 'BR1' }), 'no .write grants /updateMarks/F26/BR1/enteredBy');
+(function () {   // an officer enters it for him: the same paths with the officer as author, plus the entered-by mark
+  var w = {};
+  w['memberRecords/BR1'] = rec({}, 'MB1'); w['memberProfiles/BR1'] = prof({ updatedBy: 'MB1' }); w['memberPhotos/BR1'] = photo(HEAD + '/9j/', { by: 'MB1' });
+  w['updates/F26/BR1'] = upd(); w['updateMarks/F26/BR1/enteredBy'] = 'MB1'; w['updateMarks/F26/BR1/enteredByName'] = 'x'; w['updateMarks/F26/BR1/enteredAt'] = STAMP;
+  allows('Send: a members holder enters a brother\'s update for him (with the entered-by mark), window closed', withWindow(WIN['closed (closed an hour ago)']), 'MB1', w);
+})();
+
+// 10h. updateWindows (Semester Setup: admin or settings).
+var WINREC = { opensAt: '2027-01-01', opensAtMs: Date.UTC(2027, 0, 1, 5), createdBy: 'AD1', createdByName: 'x', createdAt: STAMP };
+function win(extra, by) { var r = clone(WINREC); if (by) r.createdBy = by; Object.keys(extra || {}).forEach(function (k) { if (extra[k] === undefined) delete r[k]; else r[k] = extra[k]; }); return r; }
+allows('Windows: an admin opens S27 and closes F26 in one update', BW, 'AD1', { 'updateWindows/S27': win(), 'updateWindows/F26/closesAtMs': WINREC.opensAtMs });
+allows('Windows: a settings holder (the Treasurer) opens one', BW, 'TR1', one('updateWindows/S27', win({}, 'TR1')));
+refuses('Windows: a members-only holder cannot open one', BW, 'MB1', one('updateWindows/S27', win({}, 'MB1')), 'no .write grants /updateWindows/S27');
+refuses('Windows: a plain brother cannot open or move one', BW, 'BR1', one('updateWindows/F26/closesAtMs', NOW + DAY), 'no .write grants /updateWindows/F26/closesAtMs');
+refuses('Windows: no whole-node write', BW, 'AD1', one('updateWindows', {}), 'no .write grants /updateWindows');
+refuses('Windows: a window without opensAtMs is refused (rules cannot read a date string)', BW, 'AD1', one('updateWindows/S27', win({ opensAtMs: undefined })), '/updateWindows/S27 .validate');
+refuses('Windows: opensAtMs as text is refused', BW, 'AD1', one('updateWindows/S27', win({ opensAtMs: '1798779600000' })), '/updateWindows/S27/opensAtMs .validate');
+refuses('Windows: closesAtMs as text is refused', BW, 'AD1', one('updateWindows/F26/closesAtMs', 'now'), '/updateWindows/F26/closesAtMs .validate');
+refuses('Windows: an opening day not written YYYY-MM-DD is refused', BW, 'AD1', one('updateWindows/S27', win({ opensAt: 'Jan 1' })), '/updateWindows/S27/opensAt .validate');
+refuses('Windows: a key that is not a term code is refused', BW, 'AD1', one('updateWindows/spring', win()), '/updateWindows/spring .validate');
+refuses('Windows: any other field is refused', BW, 'AD1', one('updateWindows/S27', win({ note: 'x' })), '/updateWindows/S27/note .validate');
+
+// 10i. earlyAlum/{term}/{uid}: written at the decision (members or admin); after that only an admin changes it.
+var EA = { requestedAt: STAMP, decision: 'approved', meetingDate: '2026-12-14', decidedBy: 'MB1', decidedByName: 'x', decidedAt: STAMP, feeChargeKey: 'earlyalum_F26', duesReversalKey: 'rev_dues_F26' };
+function ea(extra, by) { var r = clone(EA); if (by) r.decidedBy = by; Object.keys(extra || {}).forEach(function (k) { if (extra[k] === undefined) delete r[k]; else r[k] = extra[k]; }); return r; }
+var EAV = '/earlyAlum/F26/BR1/';
+allows('Early Alumnus: a members holder records an approval', BW, 'MB1', one('earlyAlum/F26/BR1', ea()));
+allows('Early Alumnus: a members holder records a denial (no money keys)', BW, 'MB1', one('earlyAlum/F26/BR1', ea({ decision: 'denied', feeChargeKey: undefined, duesReversalKey: undefined })));
+allows('Early Alumnus: a second fee key (earlyalum_F26_2, the first was reversed) passes', BW, 'MB1', one('earlyAlum/F26/BR1', ea({ feeChargeKey: 'earlyalum_F26_2' })));
+allows('Early Alumnus: an admin records one', BW, 'AD1', one('earlyAlum/F26/BR1', ea({}, 'AD1')));
+refuses('Early Alumnus: a members holder cannot change a recorded decision', BW, 'MB1', one('earlyAlum/F26/BR2/decision', 'denied'), 'no .write grants /earlyAlum/F26/BR2/decision');
+refuses('Early Alumnus: a members holder cannot replace a recorded decision', BW, 'MB1', one('earlyAlum/F26/BR2', ea({}, 'MB1')), 'no .write grants /earlyAlum/F26/BR2');
+refuses('Early Alumnus: a members holder cannot delete a recorded decision', BW, 'MB1', one('earlyAlum/F26/BR2', null), 'no .write grants /earlyAlum/F26/BR2');
+allows('Early Alumnus: an admin may change a recorded decision', BW, 'AD1', one('earlyAlum/F26/BR2', ea({ decision: 'denied', feeChargeKey: undefined }, 'AD1')));
+allows('Early Alumnus: an admin may delete a recorded decision', BW, 'AD1', one('earlyAlum/F26/BR2', null));
+refuses('Early Alumnus: a brother cannot record his own', BW, 'BR1', one('earlyAlum/F26/BR1', ea({}, 'BR1')), 'no .write grants /earlyAlum/F26/BR1');
+refuses('Early Alumnus: the Treasurer (finance, no members) cannot record one', BW, 'TR1', one('earlyAlum/F26/BR1', ea({}, 'TR1')), 'no .write grants /earlyAlum/F26/BR1');
+refuses('Early Alumnus: a decision other than approved or denied is refused', BW, 'MB1', one('earlyAlum/F26/BR1', ea({ decision: 'maybe' })), EAV + 'decision .validate');
+refuses('Early Alumnus: a decision without the meeting date is refused', BW, 'MB1', one('earlyAlum/F26/BR1', ea({ meetingDate: undefined })), '/earlyAlum/F26/BR1 .validate');
+refuses('Early Alumnus: a record without a decision is refused (it is created at the decision)', BW, 'MB1', one('earlyAlum/F26/BR1', ea({ decision: undefined })), '/earlyAlum/F26/BR1 .validate');
+refuses('Early Alumnus: a meeting date not written YYYY-MM-DD is refused', BW, 'MB1', one('earlyAlum/F26/BR1', ea({ meetingDate: 'Dec 14' })), EAV + 'meetingDate .validate');
+refuses('Early Alumnus: decidedBy another uid is refused', BW, 'MB1', one('earlyAlum/F26/BR1', ea({}, 'AD1')), EAV + 'decidedBy .validate');
+refuses('Early Alumnus: a fee key that is not this term\'s Early Alumnus fee is refused', BW, 'MB1', one('earlyAlum/F26/BR1', ea({ feeChargeKey: 'dues_F26' })), EAV + 'feeChargeKey .validate');
+refuses('Early Alumnus: another term\'s fee key is refused', BW, 'MB1', one('earlyAlum/F26/BR1', ea({ feeChargeKey: 'earlyalum_S27' })), EAV + 'feeChargeKey .validate');
+refuses('Early Alumnus: any other field is refused', BW, 'MB1', one('earlyAlum/F26/BR1', ea({ amount: 90 })), EAV + 'amount .validate');
+refuses('Early Alumnus: a key that is not a term code is refused, admins included', BW, 'AD1', one('earlyAlum/fall/BR1', ea({}, 'AD1')), '/earlyAlum/fall/BR1 .validate');
+(function () {   // the approval as the page writes it: the decision and the money in one update, by an exec (members + finance)
+  var e = OpsCore.earlyAlumEntries(BW.ledger.F26.BR1, OpsCore.withDefaults({}), { term: 'F26', date: '2026-12-15', meetingDate: '2026-12-14' });
+  var w = {};
+  w['earlyAlum/F26/BR1'] = ea({ feeChargeKey: e.chargeKey, duesReversalKey: 'rev_dues_F26' }, 'EX1');
+  w['ledger/F26/BR1/' + e.chargeKey] = withAudit(clone(e.charge), 'EX1');
+  if (e.reversal) w['ledger/F26/BR1/rev_dues_F26'] = withAudit(clone(e.reversal), 'EX1');
+  ok('Early Alumnus: the fixture approval has a fee and a dues reversal', !!e.charge && !!e.reversal);
+  allows('Early Alumnus: an exec (members and finance) records the approval with the fee and the dues reversal in one update', BW, 'EX1', w);
+  refuses('Early Alumnus: a members-only holder cannot write the money (ledger needs finance), so the whole approval is refused', BW, 'MB1',
+    (function () { var m = {}; Object.keys(w).forEach(function (k) { m[k] = w[k]; }); m['earlyAlum/F26/BR1'] = ea({ feeChargeKey: e.chargeKey }, 'MB1');
+      m['ledger/F26/BR1/' + e.chargeKey] = withAudit(clone(e.charge), 'MB1'); if (e.reversal) m['ledger/F26/BR1/rev_dues_F26'] = withAudit(clone(e.reversal), 'MB1'); return m; })(),
+    'no .write grants /ledger/F26/BR1/' + e.chargeKey);
+})();
 
 console.log('');
 console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');

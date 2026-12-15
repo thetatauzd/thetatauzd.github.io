@@ -397,6 +397,143 @@
         }
       }
     },
+    "memberRecords": {
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('members').val() === true)",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && ((auth.uid === $uid && (root.child('users').child(auth.uid).exists() && root.child('users').child(auth.uid).child('role').val() !== 'pending') && newData.exists()) || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('members').val() === true)",
+        ".validate": "newData.hasChildren()",
+        "gpa":           { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4" },
+        "phone":         { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "personalEmail": { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "schoolEmail":   { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "birthday":      { ".validate": "newData.isString() && (newData.val() === '' || newData.val().matches(/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/))" },
+        "updatedAt":     { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "updatedBy":     { ".validate": "newData.val() === auth.uid" },
+        "source":        { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "$other":        { ".validate": false }
+      }
+    },
+    "memberProfiles": {
+      ".read": "auth != null && (root.child('users').child(auth.uid).exists() && root.child('users').child(auth.uid).child('role').val() !== 'pending')",
+      ".indexOn": [
+        "resumeBankOk"
+      ],
+      "$uid": {
+        ".write": "auth != null && ((auth.uid === $uid && (root.child('users').child(auth.uid).exists() && root.child('users').child(auth.uid).child('role').val() !== 'pending') && newData.exists()) || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('members').val() === true)",
+        ".validate": "newData.hasChildren()",
+        "major":        { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "minor":        { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "gradTerm":     { ".validate": "newData.isString() && (newData.val() === '' || newData.val().matches(/^[FS][0-9][0-9]$/))" },
+        "bio":          { ".validate": "newData.isString() && newData.val().length <= 1000" },
+        "linkedin":     { ".validate": "newData.isString() && newData.val().length <= 200 && (newData.val() === '' || newData.val().matches(/^https:\\/\\/(www\\.)?linkedin\\.com\\//))" },
+        "societies":    { ".validate": "newData.isString() && newData.val().length <= 1000" },
+        "resumeUrl":    { ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val() === '' || (newData.val().beginsWith('https://') && newData.parent().child('resumeBankOk').val() === true))" },
+        "resumeBankOk": { ".validate": "newData.isBoolean() && (newData.val() === true || !newData.parent().child('resumeUrl').exists() || newData.parent().child('resumeUrl').val() === '')" },
+        "updatedAt":    { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "updatedBy":    { ".validate": "newData.val() === auth.uid" },
+        "source":       { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "$other":       { ".validate": false }
+      }
+    },
+    "memberPhotos": {
+      ".read": "auth != null && (root.child('users').child(auth.uid).exists() && root.child('users').child(auth.uid).child('role').val() !== 'pending')",
+      "$uid": {
+        ".write": "auth != null && ((auth.uid === $uid && (root.child('users').child(auth.uid).exists() && root.child('users').child(auth.uid).child('role').val() !== 'pending')) || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('members').val() === true)",
+        ".validate": "newData.hasChildren(['data'])",
+        "data":      { ".validate": "newData.isString() && newData.val().length <= 90000 && newData.val().matches(/^data:image\\/jpeg;base64,[A-Za-z0-9+\\/]+=*$/)" },
+        "w":         { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "h":         { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "bytes":     { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "createdAt": { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "by":        { ".validate": "newData.val() === auth.uid" },
+        "$other":    { ".validate": false }
+      }
+    },
+    "updates": {
+      "$term": {
+        ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('members').val() === true)",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && ((auth.uid === $uid && (root.child('users').child(auth.uid).exists() && root.child('users').child(auth.uid).child('role').val() !== 'pending') && newData.exists() && root.child('updateWindows').child($term).child('opensAtMs').isNumber() && root.child('updateWindows').child($term).child('opensAtMs').val() <= now && (!root.child('updateWindows').child($term).child('closesAtMs').exists() || (root.child('updateWindows').child($term).child('closesAtMs').isNumber() && root.child('updateWindows').child($term).child('closesAtMs').val() > now))) || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('members').val() === true)",
+          ".validate": "$term.matches(/^[FS][0-9][0-9]$/) && newData.hasChildren(['submittedAt'])",
+          "status":      { ".validate": "newData.isString() && newData.val().matches(/^(active|coop|abroad|alumnus)$/)" },
+          "away": {
+            ".validate": "newData.hasChildren()",
+            "where":      { ".validate": "newData.isString() && newData.val().length <= 200" },
+            "org":        { ".validate": "newData.isString() && newData.val().length <= 200" },
+            "leaveDate":  { ".validate": "newData.isString() && (newData.val() === '' || newData.val().matches(/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/))" },
+            "returnDate": { ".validate": "newData.isString() && (newData.val() === '' || newData.val().matches(/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/))" },
+            "distance":   { ".validate": "newData.isString() && newData.val().length <= 200" },
+            "$other":     { ".validate": false }
+          },
+          "earlyAlum":   { ".validate": "newData.isBoolean()" },
+          "submittedAt": { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "$other":      { ".validate": false }
+        }
+      }
+    },
+    "updateMarks": {
+      "$term": {
+        ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('members').val() === true)",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('members').val() === true)",
+          ".validate": "$term.matches(/^[FS][0-9][0-9]$/) && newData.hasChildren()",
+          "enteredBy":     { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "enteredByName": { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "enteredAt":     { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "appliedAt":     { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "appliedBy":     { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "appliedByName": { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "appliedStatus": { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "brotherList": {
+            ".validate": "newData.hasChildren()",
+            "sentAt":     { ".validate": "newData.isString() && newData.val().length <= 200" },
+            "sentBy":     { ".validate": "newData.isString() && newData.val().length <= 200" },
+            "sentByName": { ".validate": "newData.isString() && newData.val().length <= 200" },
+            "fields": {
+              "$f": { ".validate": "$f.matches(/^(major|minor|graduation|phone|schoolEmail|personalEmail)$/) && newData.isString() && newData.val().length <= 200" }
+            },
+            "$other": { ".validate": false }
+          },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    "updateWindows": {
+      ".read": "auth != null && (root.child('users').child(auth.uid).exists() && root.child('users').child(auth.uid).child('role').val() !== 'pending')",
+      "$term": {
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('settings').val() === true)",
+        ".validate": "$term.matches(/^[FS][0-9][0-9]$/) && newData.hasChildren(['opensAt', 'opensAtMs'])",
+        "opensAt":       { ".validate": "newData.isString() && newData.val().matches(/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/)" },
+        "opensAtMs":     { ".validate": "newData.isNumber()" },
+        "closesAtMs":    { ".validate": "newData.isNumber()" },
+        "createdBy":     { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "createdByName": { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "createdAt":     { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "$other":        { ".validate": false }
+      }
+    },
+    "earlyAlum": {
+      "$term": {
+        ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('members').val() === true)",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (root.child('users').child(auth.uid).child('perms').child('members').val() === true && !data.child('decision').exists()))",
+          ".validate": "$term.matches(/^[FS][0-9][0-9]$/) && newData.hasChildren(['decision', 'meetingDate'])",
+          "requestedAt":     { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "decision":        { ".validate": "newData.isString() && (newData.val() === 'approved' || newData.val() === 'denied')" },
+          "meetingDate":     { ".validate": "newData.isString() && newData.val().matches(/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/)" },
+          "decidedBy":       { ".validate": "newData.val() === auth.uid" },
+          "decidedByName":   { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "decidedAt":       { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "feeChargeKey":    { ".validate": "newData.isString() && (newData.val() === 'earlyalum_' + $term || (newData.val().beginsWith('earlyalum_' + $term + '_') && newData.val().length <= 60))" },
+          "duesReversalKey": { ".validate": "newData.isString() && newData.val().length <= 60" },
+          "$other":          { ".validate": false }
+        }
+      }
+    },
     "site": {
       ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin'",
       "rush": {

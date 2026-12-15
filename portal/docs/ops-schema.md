@@ -189,6 +189,60 @@ pledgeAttendance/{classId}/{meetingId}/{uid} { present, markedBy, markedAt }
 ```
 `OpsCore.pledgeReadiness` checks hours, events, weeks and exams against `policy.pledge`. `createClass` refuses a label whose key already exists.
 
+## Brother updates (member records)
+
+Each semester every brother (active, co-op, abroad) and every pledge sends an update: his status for the semester, an
+Early Alumnus request and his info. The math is pure in `ops-core.js` (`mustSendUpdate`, `isUpdateExempt`,
+`nextStatus`, `statusChanges`, `brotherListDiff`, `earlyAlumEntries`, `duesStatusFlag`, `gradTermFromText`,
+`gradText`). `members` is the capability ("Member records").
+
+```
+memberRecords/{uid}       { gpa (number 0 to 4), phone, personalEmail, schoolEmail, birthday 'YYYY-MM-DD',
+                            updatedAt, updatedBy (the writer's uid), source ('update-S27', 'form-F26-import') }
+                            -- PRIVATE: only the brother, members holders and admins read it
+memberProfiles/{uid}      { major, minor, gradTerm 'S28', bio (<= 1000), linkedin 'https://(www.)linkedin.com/...',
+                            societies (<= 1000), resumeUrl 'https://...' (<= 500, only while resumeBankOk is true),
+                            resumeBankOk (boolean), updatedAt, updatedBy (the writer's uid), source }
+                            -- every approved member reads it (Family Tree card, Resume bank); .indexOn resumeBankOk
+memberPhotos/{uid}        { data: 'data:image/jpeg;base64,...' (<= 90000), w: 192, h: 192, bytes, createdAt, by (the writer's uid) }
+                            -- the family tree photo's shape and limit, kept apart so listing profiles downloads no photo
+updates/{term}/{uid}      { status: active|coop|abroad|alumnus, away: { where, org, leaveDate, returnDate, distance },
+                            earlyAlum (true: he asks for Early Alumnus), submittedAt (required) }
+updateMarks/{term}/{uid}  { enteredBy, enteredByName, enteredAt,                    -- an officer filled it in for him
+                            appliedAt, appliedBy, appliedByName, appliedStatus,     -- his status was applied
+                            brotherList: { sentAt, sentBy, sentByName,
+                                           fields: { major|minor|graduation|phone|schoolEmail|personalEmail: value sent } } }
+updateWindows/{term}      { opensAt 'YYYY-MM-DD', opensAtMs (number, required), closesAtMs (number),
+                            createdBy, createdByName, createdAt }
+earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 'YYYY-MM-DD' (both required),
+                            decidedBy (the writer's uid), decidedByName, decidedAt,
+                            feeChargeKey ('earlyalum_{term}', or 'earlyalum_{term}_2' when that key is taken), duesReversalKey }
+```
+- Every node lists its fields; the rules refuse any other field. Short text is at most 200 characters. `updatedBy`,
+  `by` and `decidedBy` must be the uid of whoever writes them.
+- A blank field is removed (written as `null`). An empty string is also accepted for `birthday`, `gradTerm`,
+  `linkedin`, `resumeUrl` and the away dates, so a blank form field never refuses a whole send. GPA has no blank: remove it.
+- **The window.** The rules cannot read a date string, so `opensAtMs` is the opening moment in ms. A brother may write
+  his own `updates/{term}/{uid}` only while `opensAtMs <= now` and (`closesAtMs` is missing or `now < closesAtMs`), by
+  the server clock. That is the same test as `OpsCore.mustSendUpdate`, so a brother the takeover sends to the update
+  page can always send it (`scripts/rules-check.js` checks that they agree). The takeover runs on the phone's clock,
+  which can be off from the server's (a phone set a day ahead sees the window open a day early): correct it with
+  `.info/serverTimeOffset`, and if a send is still refused, the page lets him go on rather than holding him there.
+  Opening the next term's window writes the previous one's `closesAtMs` in the same update. A `members` holder or an
+  admin can write an update at any time.
+- **Officer marks** live in `updateMarks`, not in the update, so a brother's own save of `updates/{term}/{uid}` can
+  never wipe them. A brother reads his own marks and never writes them.
+- **Early Alumnus.** His request is `updates/{term}/{uid}/earlyAlum: true`. `earlyAlum/{term}/{uid}` is written at
+  the decision (`members` or admin); after that only an admin may change or delete it. Approving also writes his
+  ledger entries, which need `finance` (or admin): one refused path refuses the whole update.
+- An approved member (not a pending sign-up) may write his own record and profile but never delete the whole node;
+  he may remove his own photo.
+- **Not published yet.** These seven nodes are in `firebase-database.rules.json` but not on the live database. The
+  owner publishes them with `scripts/publish-rules.sh
+  "memberRecords,memberProfiles,memberPhotos,updates,updateMarks,updateWindows,earlyAlum"` (plus the Phase 7 list if
+  that is still unpublished). Until then every read of them is refused, and the pages must treat a refused read as
+  "nothing there" (never lock a brother out).
+
 ## Bookkeeping
 
 ```
@@ -215,6 +269,12 @@ imports/...                retired Refresh-from-sheet reports (F26): old mismatc
 | familyTree/members, photos, meta | every approved member | admin or `perms/tree` (exec by default); members may not hold `status` or `note`; name ≤ 80, roll a number, LinkedIn URL only; photo ≤ 90k chars JPEG data URL |
 | familyTree/private | the exec board: admin or `perms/tree` (chairs do not have it) | admin or `perms/tree`; `status` resigned or removed, `note` ≤ 1000, nothing else |
 | familyTree/history | officers (same as private): before/after copies hold standing | admin or `perms/tree`, append-only |
+| memberRecords (GPA, phone, emails, birthday) | **the brother, `members`, admin only**; no other brother | the brother (approved; never the whole node deleted), `members`, admin |
+| memberProfiles, memberPhotos | every approved member | the brother (approved), `members`, admin; profile: never the whole node deleted by the brother |
+| updates/{term}/{uid} | the brother, `members`, admin | the brother while `updateWindows/{term}` is open by the server clock, `members`, admin |
+| updateMarks/{term}/{uid} | the brother, `members`, admin | `members`, admin |
+| updateWindows | every approved member | admin, `settings` |
+| earlyAlum/{term}/{uid} | the brother, `members`, admin | `members`, admin; once a decision is recorded, admin only |
 | site/rush | **anyone, signed in or not** (the public rush page reads `/site/rush.json` over plain HTTPS, about 1 KB) | admin only (Admin → Website, `portal/site-admin.html`). Text only. Validated children: isOpen (required), nextSemester ≤ 60, rushTitle ≤ 80, subtitle/ctaLine ≤ 200, rushLinkUrl/interestFormUrl `https://` ≤ 500, heroAlt ≤ 200, updatedAt, events/0-9 {title (required) ≤ 80, detail ≤ 160, inviteOnly}. Never personal data: no names or emails. |
 | site/rushPictures | **anyone, signed in or not** (the rush page fetches `/site/rushPictures.json` only while rush is open) | admin only, written in the same update as site/rush. hero and events/0-9 (same index as site/rush/events), each a full JPEG data URL ≤ 100k chars. Closing rush needs no cleanup: a closed page never downloads them. |
 | ledger entries | | never overwritten (`!data.exists()`), must carry createdBy = auth.uid. On the live rules an admin can still delete a whole term (`ledger/$termId` `.write`); Phase 7 removes that rule |
