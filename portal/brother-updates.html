@@ -34,7 +34,8 @@
 
   <!-- The officers' screen for the semester updates (admin or the members capability). One column: the counts, then
        the tabs. Status holds the changes to apply (or those Start will apply), the Early Alumnus requests and everyone's
-       status; Not sent yet lists who still owes an update. js/brother-updates.js fills it. -->
+       status; Not sent yet lists who still owes an update; Brother List sends the changes to the Brother List.
+       js/brother-updates.js fills it. -->
   <main class="portal-container ops-section bu-page">
     <p class="status-line error hidden" id="page-status" role="alert"></p>
     <div class="page-head">
@@ -58,6 +59,7 @@
         <div class="seg bu-tabs" id="bu-tabs" role="tablist" aria-label="Brother updates">
           <button type="button" role="tab" id="tab-status" aria-controls="panel-status" aria-selected="true" class="selected">Status</button>
           <button type="button" role="tab" id="tab-notsent" aria-controls="panel-notsent" aria-selected="false" tabindex="-1">Not sent yet</button>
+          <button type="button" role="tab" id="tab-list" aria-controls="panel-list" aria-selected="false" tabindex="-1">Brother List</button>
         </div>
         <button type="button" class="btn secondary" id="btn-export">Export to Excel</button>
       </div>
@@ -97,6 +99,23 @@
           <ul class="stack-list" id="notsent-list"></ul>
         </div>
       </section>
+
+      <!-- Changes for the Brother List: what differs between each update and his Brother List row (read through the
+           RosterGateway Apps Script, rowsFor), a tick per cell, and one button that writes the ticked cells
+           (updateRows). Read when the tab is first opened. -->
+      <section id="panel-list" role="tabpanel" aria-labelledby="tab-list" class="hidden">
+        <div class="portal-card bl-card">
+          <h2>Changes for the Brother List</h2>
+          <p class="step-hint" id="list-hint"></p>
+          <p class="banner hidden" id="list-msg" role="alert"></p>
+          <div id="list-body"></div>
+          <div class="bu-actions bl-bar">
+            <button type="button" class="btn hidden" id="btn-list-send" disabled>Update Brother List (0 selected)</button>
+            <button type="button" class="btn secondary hidden" id="btn-list-load">Check the Brother List again</button>
+          </div>
+          <p class="status-line" id="list-status" role="status"></p>
+        </div>
+      </section>
     </div>
 
     <footer class="page-foot">
@@ -115,6 +134,7 @@
   <script src="js/ops-core.js?v=57"></script>
   <script src="js/ops-db.js?v=57"></script>
   <script src="js/members-db.js?v=57"></script>
+  <script src="js/roster.js?v=57"></script>
   <script src="js/brother-updates.js?v=57"></script>
 </body>
 </html>

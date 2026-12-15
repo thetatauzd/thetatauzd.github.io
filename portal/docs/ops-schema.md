@@ -253,8 +253,8 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   writes anything, writes only what changed, writes the photo only when it changed, and adds the `enteredBy` marks only
   when an officer sends. `send` also stamps `statusAt` on an update with a status: the stored `statusAt` (or the stored
   `submittedAt`) when the status is the same as the stored update's, else now, so re-sending only to fix a company
-  name does not make an old answer new again. The Brother updates screen (below) writes `earlyAlum` and the `applied*`
-  marks.
+  name does not make an old answer new again. The Brother updates screen (below) writes `earlyAlum`, the `applied*`
+  marks and the `brotherList` marks.
 - **Resume bank.** A resume link is kept only while `resumeBankOk` is true. The test sits on the whole profile
   (`memberProfiles/{uid}` `.validate`), because a removed field runs no rule of its own: unticking (`false`) or
   removing `resumeBankOk` (`null`) while a link is stored is refused, for officers too. The page removes `resumeUrl`
@@ -269,7 +269,7 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   "Brother updates" in Chapter Ops) works on the newest window's term. It reads that term through
   `PortalMembers.loadTerm`, whose `denied` list names every part it could not read: a refused read shows a plain
   "cannot be read yet" line, never a count or a list. Tabs: Status (the status changes, the Early Alumnus requests,
-  everyone's status) and Not sent yet; Export to Excel (every update with his info; `OpsCore.sheetCell` puts an
+  everyone's status), Not sent yet and Brother List; Export to Excel (every update with his info; `OpsCore.sheetCell` puts an
   apostrophe before text that starts with `= + - @`).
   - Status changes: before the term starts, the changes Start applies (`statusChanges`), nothing to do on the page.
     While it is the current term, `statusesToApply`: an update (its `statusAt`, else its `submittedAt`) or an Early
@@ -296,6 +296,21 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
     refund or record it." The confirm names what the reversal removes (what he owed, late fees included). An admin may
     change a decision: approved to denied reverses the unpaid fee in the same update (refused while anything is paid or
     carried on it); his dues stay reversed (read from the ledger) and his status is set on User Management.
+  - Brother List ("Changes for the Brother List"), read when the tab is first opened, never automatic. The page asks
+    the RosterGateway Apps Script (`portal/apps-script/RosterGateway.gs`, through `PortalRoster` in `js/roster.js`)
+    for its version first: below 2 (or an "Unknown action" reply) it says "The Brother List script needs the new
+    version (owner step)." and asks nothing more. Then `rowsFor` with the roll numbers of the brothers who sent an
+    update (pledges left out; a sender with no roll number, or two accounts with one roll, is listed as not matched
+    and never sent). For each matched row `OpsCore.brotherListDiff(record, profile, row)` lists the cells that
+    differ, each with a box ticked by default; a roll on 0 or 2+ rows of the list is listed as not matched. "Update
+    Brother List (N selected)" confirms, then sends the ticked cells in one `updateRows` call, each with `from` (what
+    the page showed): the script writes a cell only when it still shows `from`, so a cell changed since comes back
+    `changed since` and is not written. Each cell shows its result. Then one update writes
+    `updateMarks/{term}/{uid}/brotherList` = { sentAt, sentBy (the officer), sentByName, fields: { field: value } } for
+    each brother with a cell written (the fields written that time). A brother with nothing left to change and a mark
+    is listed as already sent; one who edits again later shows only the new differences. Sheet values are escaped.
+    The script answers only admins and `members` holders (it reads the caller's own `users/{uid}` with his token) and
+    returns contact details only for portal accounts' roll numbers; see `portal/apps-script/README.md`.
   - The Treasurer page flags brother dues charged to a status that no longer pays them (`duesStatusFlag`): a chip
     "Charged dues, now Co-op", a note on what to do, and the Balances filter "Dues to fix". It reads no new node.
 - An approved member (not a pending sign-up) may write his own record and profile but never delete the whole node;

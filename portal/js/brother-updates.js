@@ -15,6 +15,12 @@
  *       Treasurer must do.
  *       Everyone's status now, what his update says, and what comes next.
  *   - tab Not sent yet, with a link to fill one in for him while the window is open;
+ *   - tab Brother List ("Changes for the Brother List"), read when the tab is first opened: for each brother who sent an
+ *     update, OpsCore.brotherListDiff of his record and profile against his Brother List row (PortalRoster.rowsFor,
+ *     RosterGateway.gs), a box per cell, ticked; "Update Brother List (N selected)" sends the ticked cells
+ *     (PortalRoster.updateRows), shows each cell's result, and records what was written in
+ *     updateMarks/{T}/{uid}/brotherList (sentAt, sentBy, sentByName, fields). Until the owner deploys version 2 of the
+ *     script, the tab says so and writes nothing;
  *   - Export to Excel (every update with his info; text that a spreadsheet could run is made safe, OpsCore.sheetCell).
  * A read that is refused or fails (the rules for these nodes may not be published yet) shows a plain "cannot be read"
  * line, never a count or a list that looks real. Every value a brother typed is escaped before it goes in the page.
@@ -24,13 +30,13 @@
 (function (global) {
   'use strict';
 
-  var C = global.OpsCore, A = global.PortalAuth, P = global.PortalOps, M = global.PortalMembers;
+  var C = global.OpsCore, A = global.PortalAuth, P = global.PortalOps, M = global.PortalMembers, R = global.PortalRoster;
   var esc = C.esc;
   var TREASURER = 'Dues already paid: reverse the payment and the charge on the Treasurer page, then refund or record it.';
   var STALE_STATUS = 'His status changed since this page loaded. Reload the page.';
   var STALE_EA = 'His Early Alumnus request or decision changed since this page loaded. Reload the page.';
   var WHY = { update: 'his update', graduated: 'graduation passed', 'early alumnus': 'Early Alumnus approved' };
-  var TABS = ['status', 'notsent'];
+  var TABS = ['status', 'notsent', 'list'];
 
   var me = null, S = null, current = null;
   var T = null, windows = {}, dir = {}, data = null, history = null, historyDenied = false, ledger = null;
@@ -443,6 +449,228 @@
       (phase === 'before' && (out.fee || out.duesReversal) ? ' The ' + C.termName(T) + ' entries show on the Treasurer page once ' + C.termName(T) + ' starts.' : '');
   }
 
+  // ── Changes for the Brother List (RosterGateway rowsFor and updateRows) ──
+
+  var LIST_LABEL = { major: 'Major', minor: 'Minor', graduation: 'Graduation', phone: 'Phone', schoolEmail: 'School email', personalEmail: 'Personal email' };
+  var LIST_RESULT = {
+    updated: ['Updated', 'good'],
+    same: ['Already the same', 'info'],
+    'changed since': ['Changed since you looked: not written', 'warn'],
+    'no column': ['No column for it: not written', 'warn']
+  };
+  var bl = null;          // the tab, once opened: { state: 'unread'|'loading'|'old'|'error'|'ready'|'sent', items, notes, sent, missing, msg }
+  var listBusy = false;
+
+  /** The digits of a roll number, leading zeros dropped (the gateway's rollCore): 0505 and 505 are the same roll. */
+  function rollCore(v) { return String(v === null || v === undefined ? '' : v).replace(/\D/g, '').replace(/^0+(?=\d)/, ''); }
+  function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
+  function byName(a, b) { var x = name(a.uid).toLowerCase(), y = name(b.uid).toLowerCase(); return x < y ? -1 : x > y ? 1 : (a.uid < b.uid ? -1 : 1); }
+
+  /** Who the tab checks: every brother who sent an update for T. Pledges are left out: no roll number until initiation. */
+  function listSenders() {
+    return everyoneUids().filter(function (uid) { return hasUpdate(data.updates[uid]) && (dir[uid] || {}).status !== 'pnm'; });
+  }
+
+  /**
+   * Reads the Brother List rows of the senders and works out the changes. The script's version comes first: an older
+   * live copy has no rowsFor, so the tab says it needs the new version and asks it nothing more. Rolls that cannot be
+   * matched to one row (none on his account, two accounts with one roll, none or 2+ rows on the list) are listed as
+   * notes and never sent.
+   */
+  function loadList() {
+    if (listBusy) return;
+    setStatus('list-status', '');
+    if (['records', 'profiles', 'marks'].some(function (p) { return !canRead(p); })) {
+      bl = { state: 'unread', msg: 'Part of the updates cannot be read yet, so the changes for the Brother List cannot be worked out.' };
+      return renderList();
+    }
+    var notes = [], ask = [], byCore = {};
+    listSenders().forEach(function (uid) {
+      var roll = String((dir[uid] || {}).rollNumber || '').trim(), core = rollCore(roll);
+      if (!core) return notes.push({ uid: uid, text: 'No roll number on his portal account, so he cannot be matched to a Brother List row.' });
+      (byCore[core] = byCore[core] || []).push({ uid: uid, roll: roll });
+    });
+    Object.keys(byCore).forEach(function (core) {
+      var g = byCore[core];
+      if (g.length === 1) return ask.push(g[0]);
+      g.forEach(function (x) { notes.push({ uid: x.uid, text: 'Another portal account has roll number ' + core + ', so nothing is sent for him. Fix it on User Management.' }); });
+    });
+    bl = { state: 'loading', items: [], notes: notes, sent: [], missing: [] };
+    listBusy = true;
+    renderList();
+    R.version().then(function (v) {
+      if (v < R.LIST_VERSION) { var e = new Error(R.OLD_SCRIPT); e.code = 'old-script'; throw e; }
+      return ask.length ? R.rowsFor(ask.map(function (x) { return x.roll; })) : [];
+    }).then(function (rows) {
+      var byRoll = {};
+      rows.forEach(function (r) { if (r && typeof r === 'object' && typeof r.roll === 'string') byRoll[r.roll] = r; });
+      ask.forEach(function (x) {
+        var row = byRoll[x.roll];
+        if (!row) return notes.push({ uid: x.uid, text: 'The Brother List script did not answer for roll #' + x.roll + '. Check the Brother List again.' });
+        if (row.result === 'ambiguous') return notes.push({ uid: x.uid, text: 'Roll #' + x.roll + ' is on ' + (Number(row.count) || 2) + ' rows of the Brother List, so nothing is sent for him. Fix the roll numbers there.' });
+        if (row.found !== true) return notes.push({ uid: x.uid, text: 'Roll #' + x.roll + ' is not on the Brother List.' });
+        (Array.isArray(row.missing) ? row.missing : []).forEach(function (f) { if (LIST_LABEL[f] && bl.missing.indexOf(f) === -1) bl.missing.push(f); });
+        var mark = (data.marks[x.uid] || {}).brotherList;
+        mark = mark && typeof mark === 'object' && mark.sentAt ? mark : null;
+        var diff = C.brotherListDiff(data.records[x.uid], data.profiles[x.uid], row);
+        if (diff.length) {
+          bl.items.push({ uid: x.uid, roll: x.roll, listName: String(row.name || ''), mark: mark, result: null, count: 0,
+            changes: diff.map(function (d) { return { field: d.field, from: d.from, to: d.to, ticked: true, result: null }; }) });
+        } else if (mark) {
+          bl.sent.push({ uid: x.uid, mark: mark });
+        }
+      });
+      bl.items.sort(byName);
+      bl.notes.sort(byName);
+      bl.sent.sort(byName);
+      bl.state = 'ready';
+    }, function (err) {
+      bl.state = err && err.code === 'old-script' ? 'old' : 'error';
+      bl.msg = err && err.code === 'old-script' ? R.OLD_SCRIPT : ((err && err.message) || 'Could not read the Brother List.');
+    }).then(function () { listBusy = false; renderList(); });
+  }
+
+  function ticked() {
+    var n = 0;
+    ((bl && bl.items) || []).forEach(function (it) { it.changes.forEach(function (c) { if (c.ticked) n++; }); });
+    return n;
+  }
+
+  /** The send button's count and the two buttons' visibility. */
+  function renderListBar() {
+    var st = bl ? bl.state : '', n = ticked(), send = $('btn-list-send');
+    send.textContent = 'Update Brother List (' + n + ' selected)';
+    send.disabled = listBusy || st !== 'ready' || !n;
+    show('btn-list-send', st === 'ready' && bl.items.length > 0);
+    show('btn-list-load', !listBusy && (st === 'ready' || st === 'sent' || st === 'error' || st === 'old'));
+  }
+
+  function changeHtml(it, i, c, j) {
+    var res = c.result && LIST_RESULT[c.result], chip = '';
+    if (res) chip = pill(res[0], res[1]);
+    else if (bl.state === 'sent' && !it.result) chip = c.ticked ? pill('No answer: check again', 'warn') : pill('Not ticked: not sent');
+    var from = c.from ? '<span class="bl-from">' + esc(c.from) + '</span>' : '<span class="bl-from bl-empty">empty</span>';
+    return '<li class="bl-change"><label class="check-line bl-field"><input type="checkbox" class="bl-tick" data-i="' + i + '" data-j="' + j + '"' +
+      (c.ticked ? ' checked' : '') + (bl.state !== 'ready' || listBusy ? ' disabled' : '') + '><span class="bl-text"><span class="bl-name">' + esc(LIST_LABEL[c.field] || c.field) +
+      '</span> ' + from + ' <span class="bl-to-word">to</span> <span class="bl-to">' + esc(c.to) + '</span></span></label>' + (chip ? '<div class="bl-result">' + chip + '</div>' : '') + '</li>';
+  }
+
+  function itemHtml(it, i) {
+    var key = '';
+    if (it.result === 'not found') key = pill('Not on the list now: not written', 'bad');
+    else if (it.result === 'ambiguous') key = pill('On ' + (it.count || 2) + ' rows now: not written', 'bad');
+    var meta = ['On the Brother List as ' + (it.listName || 'no name')];
+    if (it.mark) meta.push('Last sent ' + C.shortDate(it.mark.sentAt) + (it.mark.sentByName ? ' by ' + it.mark.sentByName : ''));
+    return '<li class="stack-row bl-row" data-uid="' + esc(it.uid) + '"><div class="stack-row-head"><span class="stack-row-title">' + who(it.uid) + '</span>' +
+      (key ? '<span class="stack-row-key">' + key + '</span>' : '') + '</div><div class="stack-row-meta">' + meta.map(function (m) { return '<span>' + esc(m) + '</span>'; }).join('') +
+      '</div><ul class="bl-fields">' + it.changes.map(function (c, j) { return changeHtml(it, i, c, j); }).join('') + '</ul></li>';
+  }
+
+  function renderList() {
+    var st = bl.state, body = '';
+    $('list-hint').textContent = st === 'loading' ? 'Reading the Brother List…' : (st === 'ready' || st === 'sent'
+      ? 'Each change compares his update with his row on the Brother List. Untick anything that should not go there, then update. Only the ticked cells are written, and only where the Brother List still shows what you see here.'
+      : '');
+    $('list-msg').textContent = st === 'unread' || st === 'old' || st === 'error' ? bl.msg : '';
+    show('list-msg', st === 'unread' || st === 'old' || st === 'error');
+    if (st === 'ready' || st === 'sent') {
+      if (bl.missing.length) body += '<p class="card-note">The Brother List has no column for ' + esc(bl.missing.map(function (f) { return LIST_LABEL[f]; }).join(', ')) + ', so it is left out.</p>';
+      body += bl.items.length ? '<ul class="stack-list bl-list" id="list-items">' + bl.items.map(itemHtml).join('') + '</ul>'
+        : '<p class="section-empty">Nothing to change: every brother who sent an update matches his Brother List row' + (bl.notes.length ? ', apart from those below.' : '.') + '</p>';
+      if (bl.notes.length) {
+        body += '<h3 class="bl-sub">Not matched</h3><ul class="stack-list bl-notes">' + bl.notes.map(function (n) {
+          return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + who(n.uid) + '</span></div><p class="stack-row-note">' + esc(n.text) + '</p></li>';
+        }).join('') + '</ul>';
+      }
+      if (bl.sent.length) {
+        body += '<h3 class="bl-sub">Already sent</h3><ul class="stack-list bl-sent">' + bl.sent.map(function (x) {
+          var fields = Object.keys(x.mark.fields || {}).filter(function (f) { return LIST_LABEL[f]; }).map(function (f) { return LIST_LABEL[f]; });
+          return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + who(x.uid) + '</span><span class="stack-row-key">' + pill('Sent', 'good') + '</span></div>' +
+            '<div class="stack-row-meta"><span>' + esc(C.shortDate(x.mark.sentAt) + (x.mark.sentByName ? ' by ' + x.mark.sentByName : '')) + '</span>' + (fields.length ? '<span>' + esc(fields.join(', ')) + '</span>' : '') + '</div></li>';
+        }).join('') + '</ul>';
+      }
+    }
+    $('list-body').innerHTML = body;
+    renderListBar();
+  }
+
+  function onTick(e) {
+    var t = e.target;
+    if (!t || !t.classList || !t.classList.contains('bl-tick') || !bl || bl.state !== 'ready' || listBusy) return;
+    var it = bl.items[Number(t.getAttribute('data-i'))], c = it && it.changes[Number(t.getAttribute('data-j'))];
+    if (c) c.ticked = !!t.checked;
+    renderListBar();
+  }
+
+  /**
+   * updateMarks/{T}/{uid}/brotherList for each brother with a cell written: { sentAt, sentBy (me), sentByName, fields
+   * { field: value written } }, all in one update. Resolves with null, or with the error when it was refused.
+   */
+  function saveListMarks(byUid) {
+    var uids = Object.keys(byUid);
+    if (!uids.length) return Promise.resolve(null);
+    var now = new Date().toISOString(), u = {};
+    uids.forEach(function (uid) { u['updateMarks/' + T + '/' + uid + '/brotherList'] = { sentAt: now, sentBy: me.uid, sentByName: myName(), fields: byUid[uid] }; });
+    return P.db.ref().update(u).then(function () {
+      uids.forEach(function (uid) { data.marks[uid] = data.marks[uid] || {}; data.marks[uid].brotherList = u['updateMarks/' + T + '/' + uid + '/brotherList']; });
+      return null;
+    }, function (err) { return err || new Error('refused'); });
+  }
+
+  /** What the update did, in one status line. */
+  function listDoneLine(n, people, marksErr) {
+    var parts = ['Updated ' + plural(n.updated, 'cell') + (n.updated ? ' for ' + plural(people, 'brother') : '') + ' on the Brother List.'];
+    if (n.same) parts.push(plural(n.same, 'cell') + ' already showed the new value.');
+    if (n['changed since']) parts.push(plural(n['changed since'], 'cell') + ' changed on the Brother List since you looked and ' + (n['changed since'] === 1 ? 'was' : 'were') + ' not written: check the Brother List again.');
+    if (n['no column']) parts.push(plural(n['no column'], 'cell') + ' had no column on the Brother List.');
+    if (n.rows) parts.push(plural(n.rows, 'brother') + ' no longer matched one row, so nothing was written for ' + (n.rows === 1 ? 'him.' : 'them.'));
+    if (n.unknown) parts.push(plural(n.unknown, 'cell') + ' got no answer: check the Brother List again.');
+    if (marksErr) parts.push('The page could not record what was sent (' + (/permission/i.test(String(marksErr.message || marksErr.code || '')) ? 'the database refused it' : 'it did not save') + '), so it will not show as sent here.');
+    return parts.join(' ');
+  }
+
+  /** Sends every ticked cell in one updateRows call, then shows each cell's result and records what was written. */
+  function sendList() {
+    if (listBusy || !bl || bl.state !== 'ready') return;
+    var rows = [], cells = 0;
+    bl.items.forEach(function (it) {
+      var fields = {}, k = 0;
+      it.changes.forEach(function (c) { if (c.ticked) { fields[c.field] = { to: c.to, from: c.from }; k++; } });
+      if (k) { rows.push({ roll: it.roll, fields: fields }); cells += k; }
+    });
+    if (!cells) return;
+    if (!global.confirm('Write ' + plural(cells, 'change') + ' for ' + plural(rows.length, 'brother') + ' to the Brother List? Only the ticked cells are written, and only where the Brother List still shows what this page shows.')) return;
+    listBusy = true;
+    renderList();
+    setStatus('list-status', 'Updating the Brother List…');
+    var n = { updated: 0, same: 0, 'changed since': 0, 'no column': 0, rows: 0, unknown: 0 }, marks = {}, people = 0;
+    R.updateRows(rows).then(function (results) {
+      var byRoll = {};
+      results.forEach(function (r) { if (r && typeof r === 'object' && typeof r.roll === 'string') byRoll[r.roll] = r; });
+      bl.items.forEach(function (it) {
+        var r = byRoll[it.roll];
+        if (!it.changes.some(function (c) { return c.ticked; })) return;
+        if (r && (r.result === 'not found' || r.result === 'ambiguous')) { it.result = r.result; it.count = Number(r.count) || 0; n.rows++; return; }
+        var fields = (r && r.fields && typeof r.fields === 'object') ? r.fields : {}, wrote = {}, any = false;
+        it.changes.forEach(function (c) {
+          if (!c.ticked) return;
+          c.result = LIST_RESULT[fields[c.field]] ? fields[c.field] : null;
+          if (!c.result) n.unknown++; else n[c.result]++;
+          if (c.result === 'updated') { wrote[c.field] = c.to; any = true; }
+        });
+        if (any) { marks[it.uid] = wrote; people++; }
+      });
+      bl.state = 'sent';
+      return saveListMarks(marks).then(function (marksErr) {
+        var bad = marksErr || n['changed since'] || n.rows || n.unknown;
+        setStatus('list-status', listDoneLine(n, people, marksErr), bad ? 'error' : 'success');
+      });
+    }).catch(function (err) {
+      if (err && err.code === 'old-script') { bl.state = 'old'; bl.msg = R.OLD_SCRIPT; setStatus('list-status', ''); return; }
+      setStatus('list-status', ((err && err.message) || 'The Brother List could not be updated.') + ' Check the Brother List again to see what it shows now.', 'error');
+    }).then(function () { listBusy = false; renderList(); });
+  }
+
   // ── Export to Excel (members and admins: the page is theirs only) ──
 
   var EXPORT_HEAD = ['Name', 'Roll', 'Status now', 'Sent', 'Status sent', 'Where', 'Company or school', 'Leave date', 'Return date', 'Distance from Columbia',
@@ -484,6 +712,7 @@
       show('panel-' + t, on);
       if (on && focus) tab.focus();
     });
+    if (id === 'list' && !bl) loadList();   // the Brother List is read the first time its tab opens
   }
 
   function wire() {
@@ -505,6 +734,9 @@
     });
     $('everyone-search').addEventListener('input', filterEveryone);
     $('btn-export').addEventListener('click', exportXlsx);
+    $('list-body').addEventListener('change', onTick);
+    $('btn-list-send').addEventListener('click', sendList);
+    $('btn-list-load').addEventListener('click', loadList);
   }
 
   function init() {

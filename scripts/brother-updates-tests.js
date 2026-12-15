@@ -33,7 +33,8 @@ var root = path.join(__dirname, '..');
 function src(rel) { return fs.readFileSync(path.join(root, rel), 'utf8'); }
 var BU_HTML = src('portal/brother-updates.html'), TR_HTML = src('portal/treasurer.html');
 var CORE = src('portal/js/ops-core.js'), OPSDB = src('portal/js/ops-db.js'), MEMBERS = src('portal/js/members-db.js');
-var BU_JS = src('portal/js/brother-updates.js'), TR_JS = src('portal/js/treasurer.js');
+var BU_JS = src('portal/js/brother-updates.js'), TR_JS = src('portal/js/treasurer.js'), ROSTER_JS = src('portal/js/roster.js');
+var GW = require('./lib/roster-gateway-world.js');
 var pass = 0, fail = 0;
 function eq(name, got, want) {
   var g = JSON.stringify(got), w = JSON.stringify(want);
@@ -143,7 +144,7 @@ function parseInto(doc, top0, html) {
 
 // ── An in-memory firebase.database(): once (refused under a denied path), push, update (all or nothing, no ancestor
 // paths, no undefined), set. Every update is kept, in order. ──
-function makeDb(world, denied) {
+function makeDb(world, denied, refuseWrites) {
   var store = JSON.parse(JSON.stringify(world || {})), pushes = 0, log = { updates: [], reads: [] };
   function parts(p) { return String(p || '').split('/').filter(Boolean); }
   function clean(v, where) {
@@ -189,6 +190,9 @@ function makeDb(world, denied) {
           if (sorted[i] === sorted[i + 1] || sorted[i + 1].indexOf(sorted[i] + '/') === 0) return Promise.reject(new Error('ancestor path ' + sorted[i]));
         }
         try { Object.keys(u).forEach(function (k, j) { clean(u[k], full[j]); }); } catch (e) { return Promise.reject(e); }
+        if ((refuseWrites || []).some(function (d) { return full.some(function (q) { return q === d || q.indexOf(d + '/') === 0; }); })) {
+          var pe = new Error('PERMISSION_DENIED: Permission denied'); pe.code = 'PERMISSION_DENIED'; return Promise.reject(pe);
+        }
         log.updates.push(JSON.parse(JSON.stringify(u)));
         Object.keys(u).forEach(function (k) { write((p ? p + '/' : '') + k, u[k]); });
         return Promise.resolve();
@@ -202,8 +206,9 @@ function makeDb(world, denied) {
 /**
  * Loads a page for real. opts.html, opts.scripts (page scripts after ops-core, ops-db and members-db), opts.me (the
  * signed-in profile), opts.world (the database), opts.denied (paths whose read the rules refuse), opts.confirm (the
- * answer to every confirm, or a function (message, db) that answers it, to change the database while it is open).
- * Resolves once the page has loaded.
+ * answer to every confirm, or a function (message, db) that answers it, to change the database while it is open),
+ * opts.refuseWrites (paths whose writes the rules refuse), opts.fetch (the browser's fetch: the Brother List script)
+ * and opts.idToken (the signed-in user's token). Every fetch is kept in log.fetches. Resolves once the page has loaded.
  */
 function page(opts) {
   var doc = { readyState: 'complete', activeElement: null, listeners: {} };
@@ -215,13 +220,20 @@ function page(opts) {
   doc.querySelectorAll = function (sel) { return queryAll(rootEl, sel); };
   doc.createElement = function (tag) { return new El(doc, tag, {}); };
   doc.addEventListener = function () {};
-  var db = makeDb(opts.world, opts.denied);
-  var log = { confirms: [], files: [], alerts: [] };
+  var db = makeDb(opts.world, opts.denied, opts.refuseWrites);
+  var log = { confirms: [], files: [], alerts: [], fetches: [] };
+  db.firebase.auth = function () { return { currentUser: { uid: opts.me.uid, getIdToken: function () { return Promise.resolve(opts.idToken || 'no-token'); } } }; };
   var me = opts.me;
   var ctx = {
     console: { log: function () {}, error: function () {}, warn: function () {} }, Promise: Promise, JSON: JSON, Object: Object, Array: Array, String: String,
     Number: Number, RegExp: RegExp, Math: Math, Date: Date, Error: Error, isFinite: isFinite, isNaN: isNaN, parseFloat: parseFloat, parseInt: parseInt,
     encodeURIComponent: encodeURIComponent, document: doc, firebase: db.firebase,
+    fetch: function (url, o) {
+      var body = null;
+      try { body = JSON.parse(o && o.body); } catch (e) { body = null; }
+      log.fetches.push({ url: url, method: o && o.method, body: body });
+      return opts.fetch ? opts.fetch(url, o) : Promise.reject(new TypeError('Failed to fetch (no gateway in this test)'));
+    },
     confirm: function (m) { log.confirms.push(m); return typeof opts.confirm === 'function' ? opts.confirm(m, db) : opts.confirm !== false; },
     alert: function (m) { log.alerts.push(m); }, prompt: function () { return null; },
     PortalAuth: {
@@ -273,8 +285,9 @@ function flush() {
   var n = 0;
   return new Promise(function (resolve) { (function tick() { if (++n > 8) return resolve(); setImmediate(tick); })(); });
 }
+var BU_SCRIPTS = [['portal/js/roster.js', ROSTER_JS], ['portal/js/brother-updates.js', BU_JS]];
 function buPage(me, world, denied, confirmAnswer) {
-  return page({ html: BU_HTML, scripts: [['portal/js/brother-updates.js', BU_JS]], me: me, world: world, denied: denied, confirm: confirmAnswer });
+  return page({ html: BU_HTML, scripts: BU_SCRIPTS, me: me, world: world, denied: denied, confirm: confirmAnswer });
 }
 
 // ── The invented chapter ──
@@ -332,6 +345,7 @@ function t(fn) { chain = chain.then(fn); }
 // ── 1. An admin in the current term (S27 started) ──
 t(function () { return buPage(ADMIN, world('S27')).then(function (p) {
   eq('admin: the page shows, no "cannot be read" line', [p.hidden('bu-body'), p.hidden('bu-unread'), p.hidden('bu-loading')], [false, true, true]);
+  eq('the page does not call the Brother List script until its tab is opened', p.log.fetches.length, 0);
   eq('admin: the term and the counts (8 asked: 7 brothers and a pledge; 7 sent)', [p.text('bu-term'), p.text('bu-sent'), p.text('bu-sent-hint'), p.text('bu-notsent')], ['Spring 2027', '7', 'of 8 asked', '1']);
   eq('admin: four Early Alumnus requests to decide, each with Approve and Deny',
     [p.text('bu-ea-open'), ['U1', 'U2', 'U3', 'U4'].map(p.eaButtons)], ['4', [['approved:Approve', 'denied:Deny'], ['approved:Approve', 'denied:Deny'], ['approved:Approve', 'denied:Deny'], ['approved:Approve', 'denied:Deny']]]);
@@ -696,6 +710,243 @@ t(function () { return trPage(trWorld()).then(function (p) {
   return trPage(trWorld(), NEW_NODES).then(function (p2) {
     eq('Treasurer: with every new node refused the page is the same (it reads none of them)', [rows(p2), all.length > 0, p2.hidden('page-status'), p2.db.log.reads.some(function (r) { return NEW_NODES.some(function (n) { return r.indexOf(n) === 0; }); })], [all, true, true, false]);
   });
+}); });
+
+// ── 9. Changes for the Brother List: the real roster.js and RosterGateway.gs (on a fake Brother List) ──
+var OLD_SCRIPT = 'The Brother List script needs the new version (owner step).';
+function listWorld() {
+  var w = world('S27');
+  w.directory.U10 = person('Jordan Lake', '', 'active');               // sent an update, no roll number on his account
+  w.users.U10 = { name: 'Jordan Lake', status: 'active', role: 'brother' };
+  w.updates.S27.U10 = { status: 'active', submittedAt: SENT };
+  w.memberProfiles.U1 = { major: 'Civil Engineering', gradTerm: 'S27' };
+  w.memberRecords.U1 = { phone: '8035550101', schoolEmail: 'aquill@school.example', personalEmail: 'avery.q@example.com' };
+  w.memberProfiles.U2 = { major: 'Civil Engineering', minor: 'Physics', gradTerm: 'S28' };
+  w.memberProfiles.U3 = { major: 'Data Science' };                     // roll 503 is on two rows: never sent
+  w.memberProfiles.U4 = { major: 'Data Science' };                     // roll 504 is not on the list
+  w.memberRecords.U5 = { phone: '803-555-0115' };
+  w.updateMarks.S27.U9.brotherList = { sentAt: '2026-12-12T15:00:00.000Z', sentBy: 'AD1', sentByName: 'Jordan Admin', fields: { graduation: 'Fall 2026' } };
+  return w;
+}
+/** The Brother List the gateway sees (row 1 is the header). U8's row carries markup in its name and Major. */
+function listSheet() {
+  return [GW.HEADER.slice(),
+    ['Alpha', 501, 'Avery Quill', 'Mechanical Engineering', '', 'Spring 2027', '', '803-555-0101', 'aquill@school.example', ''],
+    ['Alpha', '502', 'Blake Fenn', 'Civil Engineering', 'Mathematics', 'May 2028', '', '', '', ''],
+    ['Beta', 503, 'Casey Dune', 'Electrical Engineering', '', '', '', '', '', ''],
+    ['Beta', '503', 'Casey Dune', 'Electrical Engineering', '', '', '', '', '', ''],
+    ['Gamma', '0505', 'Emery Gale', 'Biomedical Engineering', '', '', '', 8035550105, '', ''],
+    ['Gamma', '508X', '<img src=x onerror=alert(1)>Harper Jun', '<b>Old</b> Major', '', 'Spring 2028', '', '(803) 555-0108', 'U8@School.Example', ''],
+    ['Delta', 509, 'Indigo Kade', 'Undeclared', '', 'Fall 2026', '', '', '', '']];
+}
+function gatewayFor(w, me, sheet) {
+  var gw = GW.makeWorld({ brotherList: sheet || listSheet(), directory: JSON.parse(JSON.stringify(w.directory)) });
+  gw.tok = gw.user(me.uid, { name: me.name, role: me.role, status: 'active', perms: me.perms });
+  return gw;
+}
+/** The browser's fetch, answered by the gateway in its sandbox: a plain-text POST with no query string, as Apps Script gets it. */
+function gwFetch(gw) {
+  return function (url, o) {
+    if (!o || o.method !== 'POST' || String(url).indexOf('?') !== -1) return Promise.reject(new Error('not a plain POST to the /exec URL'));
+    var out = JSON.parse(gw.ctx.doPost({ postData: { contents: o.body }, parameter: {} }).getContent());
+    return Promise.resolve({ json: function () { return Promise.resolve(out); } });
+  };
+}
+/** A live copy older than version 2: its ping has no version (or says pingVersion) and it knows no rowsFor or updateRows. */
+function oldFetch(pingVersion) {
+  return function (url, o) {
+    var b = JSON.parse(o.body);
+    var out = b.action === 'ping' ? { ok: true, rows: 7, tab: 'BrotherList', headerRow: 1, tabsSeen: ['BrotherList'] } : { ok: false, error: 'Unknown action: ' + b.action };
+    if (b.action === 'ping' && pingVersion) out.version = pingVersion;
+    return Promise.resolve({ json: function () { return Promise.resolve(out); } });
+  };
+}
+/** The page with the Brother List tab opened (clicked). extra: { denied, confirm, refuseWrites, fetch }. */
+function listPage(me, w, gw, extra) {
+  extra = extra || {};
+  return page({ html: BU_HTML, scripts: BU_SCRIPTS, me: me, world: w, denied: extra.denied, confirm: extra.confirm, refuseWrites: extra.refuseWrites,
+    fetch: extra.fetch || gwFetch(gw), idToken: gw ? gw.tok : 'tok.none' }).then(function (p) {
+    p.$('tab-list').fire('click');
+    return flush().then(function () { return p; });
+  });
+}
+function listRows(p) {
+  return p.q('#list-items li.bl-row').map(function (li) {
+    return [li.querySelector('.stack-row-title').textContent].concat(li.querySelectorAll('.bl-change').map(function (c) {
+      return [c.querySelector('.bl-name').textContent, c.querySelector('.bl-from').textContent, c.querySelector('.bl-to').textContent];
+    }));
+  });
+}
+function listChips(p) {
+  return p.q('#list-items li.bl-row').map(function (li) { return li.querySelectorAll('.bl-change').map(function (c) { var x = c.querySelector('.chip'); return x ? x.textContent : ''; }); });
+}
+function boxes(p) { return p.q('#list-body .bl-tick'); }
+function actions(p) { return p.log.fetches.map(function (f) { return f.body && f.body.action; }); }
+function changed(before, after) {   // cells of the fake Brother List that differ, as 'row:Header'
+  var a = JSON.parse(before), b = JSON.parse(after), out = [];
+  for (var r = 0; r < Math.max(a.length, b.length); r++) {
+    var ra = a[r] || [], rb = b[r] || [];
+    for (var c = 0; c < Math.max(ra.length, rb.length); c++) {
+      if (JSON.stringify(ra[c] || ['', '', '']) !== JSON.stringify(rb[c] || ['', '', ''])) out.push((r + 1) + ':' + GW.HEADER[c]);
+    }
+  }
+  return out;
+}
+
+t(function () {
+  return listPage(MEMBERS_ONLY, listWorld(), null, { fetch: oldFetch(0) }).then(function (p) {
+    eq('old script (version 1): the tab says it needs the new version (owner step)', [p.hidden('list-msg'), p.text('list-msg')], [false, OLD_SCRIPT]);
+    eq('old script: only a ping went out, with no sign-in token in it', p.log.fetches.map(function (f) { return [f.method, f.body.action, 'idToken' in f.body]; }), [['POST', 'ping', false]]);
+    eq('old script: no boxes, no update button, nothing written; it can be checked again after the redeploy',
+      [boxes(p).length, p.hidden('btn-list-send'), p.db.log.updates.length, p.hidden('btn-list-load')], [0, true, 0, false]);
+  });
+});
+t(function () {
+  return listPage(MEMBERS_ONLY, listWorld(), null, { fetch: oldFetch(2) }).then(function (p) {
+    eq('a copy whose rowsFor is an unknown action: the same owner-step line, no updateRows, nothing written',
+      [p.text('list-msg'), actions(p), boxes(p).length, p.hidden('btn-list-send'), p.db.log.updates.length], [OLD_SCRIPT, ['ping', 'rowsFor'], 0, true, 0]);
+  });
+});
+t(function () {
+  return listPage(MEMBERS_ONLY, listWorld(), null, { fetch: function () { return Promise.reject(new TypeError('Failed to fetch')); } }).then(function (p) {
+    eq('the script cannot be reached: says so, nothing written', [p.text('list-msg'), boxes(p).length, p.db.log.updates.length, p.hidden('btn-list-load')],
+      ['Could not reach the Brother List script. Check your connection and try again.', 0, 0, false]);
+  });
+});
+t(function () {
+  return listPage(MEMBERS_ONLY, listWorld(), null, { denied: ['updateMarks'], fetch: function () { throw new Error('must not be called'); } }).then(function (p) {
+    eq('the officer marks cannot be read: one calm line, the script is not asked', [p.text('list-msg'), p.log.fetches.length],
+      ['Part of the updates cannot be read yet, so the changes for the Brother List cannot be worked out.', 0]);
+  });
+});
+
+t(function () {
+  var w = listWorld(), gw = gatewayFor(w, MEMBERS_ONLY), snapBefore = null;
+  return listPage(MEMBERS_ONLY, w, gw).then(function (p) {
+    var rf = p.log.fetches[1];
+    eq('asks: ping (no token), then rowsFor with his token in the body, never in the URL',
+      [actions(p), 'idToken' in p.log.fetches[0].body, rf.body.idToken === gw.tok, p.log.fetches.every(function (f) { return f.method === 'POST' && String(f.url).indexOf('?') === -1; })], [['ping', 'rowsFor'], false, true, true]);
+    eq('rowsFor asks the roll numbers of the brothers who sent an update (none for a pledge or a sender with no roll)', rf.body.rolls, ['501', '502', '503', '504', '505', '508', '509']);
+    eq('the changes per brother, by name: Brother List value, then his update (formatting-only phone and email differences left out)', listRows(p), [
+      ['Avery Quill #501', ['Major', 'Mechanical Engineering', 'Civil Engineering'], ['Personal email', 'empty', 'avery.q@example.com']],
+      ['Blake Fenn #502', ['Minor', 'Mathematics', 'Physics']],
+      ['Emery Gale #505', ['Phone', '8035550105', '803-555-0115']],
+      ['Harper <b>Jun</b> #508', ['Major', '<b>Old</b> Major', 'Example Engineering']]]);
+    eq('every box is ticked by default; the button counts them',
+      [boxes(p).every(function (b) { return b.checked; }), boxes(p).length, p.text('btn-list-send'), p.$('btn-list-send').disabled, p.hidden('btn-list-send')], [true, 5, 'Update Brother List (5 selected)', false, false]);
+    var harper = p.q('#list-items li.bl-row')[3];
+    eq('every sheet value is escaped: the row\'s name and the old Major show as text, never as elements',
+      [harper.querySelector('.stack-row-meta').textContent, p.q('#list-body img').length, p.q('#list-body b').length],
+      ['On the Brother List as <img src=x onerror=alert(1)>Harper Jun', 0, 0]);
+    eq('not matched: a roll on 2 rows, a roll not on the list, no roll number (nothing offered for them)',
+      p.q('#list-body .bl-notes li').map(function (li) { return li.querySelector('.stack-row-title').textContent + ': ' + li.querySelector('.stack-row-note').textContent; }),
+      ['Casey Dune #503: Roll #503 is on 2 rows of the Brother List, so nothing is sent for him. Fix the roll numbers there.',
+        'Drew Elm #504: Roll #504 is not on the Brother List.',
+        'Jordan Lake: No roll number on his portal account, so he cannot be matched to a Brother List row.']);
+    var sent = p.q('#list-body .bl-sent li');
+    eq('already sent, nothing new: listed with the officer and the fields', [sent.length, sent[0].querySelector('.stack-row-title').textContent, /by Jordan Admin/.test(sent[0].textContent), /Graduation/.test(sent[0].textContent)],
+      [1, 'Indigo Kade #509', true, true]);
+    // The officer unticks Blake's minor; meanwhile someone edits Emery's phone on the Brother List.
+    var blake = boxes(p)[2];
+    blake.checked = false;
+    blake.fire('change');
+    eq('unticking a box: the count follows', p.text('btn-list-send'), 'Update Brother List (4 selected)');
+    gw.list.cellAt(6, 8).v = '803-555-0199';
+    snapBefore = gw.list.snapshot();
+    p.$('btn-list-send').fire('click');
+    return flush().then(function () {
+      var up = p.log.fetches[2];
+      eq('the confirm counts the ticked cells and brothers', p.log.confirms[p.log.confirms.length - 1],
+        'Write 4 changes for 3 brothers to the Brother List? Only the ticked cells are written, and only where the Brother List still shows what this page shows.');
+      eq('updateRows sends exactly the ticked cells, each with what the page showed (from)', [up.body.action, up.body.rows], ['updateRows', [
+        { roll: '501', fields: { major: { to: 'Civil Engineering', from: 'Mechanical Engineering' }, personalEmail: { to: 'avery.q@example.com', from: '' } } },
+        { roll: '505', fields: { phone: { to: '803-555-0115', from: '8035550105' } } },
+        { roll: '508', fields: { major: { to: 'Example Engineering', from: '<b>Old</b> Major' } } }]]);
+      eq('the Brother List: only the ticked cells that still showed what the officer saw were written (not the unticked minor, not the phone changed since)',
+        changed(snapBefore, gw.list.snapshot()), ['2:Major', '2:Personal Email', '7:Major']);
+      eq('results per cell', listChips(p), [['Updated', 'Updated'], ['Not ticked: not sent'], ['Changed since you looked: not written'], ['Updated']]);
+      eq('after the update: boxes locked, no second press; it can be checked again', [boxes(p).every(function (b) { return b.disabled; }), p.hidden('btn-list-send'), p.hidden('btn-list-load')], [true, true, false]);
+      var u = p.lastUpdate();
+      eq('one update records what was written for each brother with a cell written (not Emery, nothing written; not Blake, unticked)',
+        [p.db.log.updates.length, Object.keys(u).sort()], [1, ['updateMarks/S27/U1/brotherList', 'updateMarks/S27/U8/brotherList']]);
+      var m = u['updateMarks/S27/U1/brotherList'];
+      eq('the mark: sentAt, sentBy (him), sentByName, and only the fields written, with their values',
+        [typeof m.sentAt, m.sentBy, m.sentByName, m.fields], ['string', 'MB1', 'Morgan Records', { major: 'Civil Engineering', personalEmail: 'avery.q@example.com' }]);
+      eq('the status line says what happened',
+        p.text('list-status'), 'Updated 3 cells for 2 brothers on the Brother List. 1 cell changed on the Brother List since you looked and was not written: check the Brother List again.');
+      locksCleanGw(gw);
+      p.$('btn-list-load').fire('click');
+      return flush();
+    }).then(function () {
+      eq('checked again: only what still differs (Blake\'s unticked minor; Emery\'s phone, from its new value)', listRows(p), [
+        ['Blake Fenn #502', ['Minor', 'Mathematics', 'Physics']],
+        ['Emery Gale #505', ['Phone', '803-555-0199', '803-555-0115']]]);
+      eq('checked again: the brothers sent show as sent', p.q('#list-body .bl-sent li .stack-row-title').map(function (x) { return x.textContent; }),
+        ['Avery Quill #501', 'Harper <b>Jun</b> #508', 'Indigo Kade #509']);
+      // He edits his update again later: he comes back with only the new difference.
+      var w2 = listWorld();
+      w2.updateMarks = p.db.read('updateMarks');
+      w2.memberProfiles.U1.major = 'Systems Engineering';
+      return listPage(MEMBERS_ONLY, w2, gw);
+    }).then(function (p2) {
+      eq('a brother who edits again reappears with only the new difference, and when he was last sent',
+        [listRows(p2)[0], /Last sent .* by Morgan Records/.test(p2.q('#list-items li.bl-row')[0].querySelector('.stack-row-meta').textContent)],
+        [['Avery Quill #501', ['Major', 'Civil Engineering', 'Systems Engineering']], true]);
+    });
+  });
+});
+function locksCleanGw(gw) {
+  eq('the gateway released its lock and saved before it', [gw.lock.held, gw.lock.unsaved, gw.lock.writesOutsideLock], [0, 0, 0]);
+}
+t(function () {
+  var w = listWorld(), gw = gatewayFor(w, ADMIN), snap = null;
+  return listPage(ADMIN, w, gw, { confirm: false }).then(function (p) {
+    eq('an admin sees the same changes', listRows(p).length, 4);
+    snap = gw.snapshot();
+    p.$('btn-list-send').fire('click');
+    return flush().then(function () {
+      eq('a cancelled confirm: no updateRows, nothing written, boxes still open', [actions(p), gw.snapshot() === snap, p.db.log.updates.length, boxes(p).every(function (b) { return !b.disabled; })],
+        [['ping', 'rowsFor'], true, 0, true]);
+    });
+  });
+});
+t(function () {
+  var w = listWorld(), gw = gatewayFor(w, MEMBERS_ONLY), snap = null;
+  return listPage(MEMBERS_ONLY, w, gw).then(function (p) {
+    gw.lock.fail = true;
+    snap = gw.snapshot();
+    p.$('btn-list-send').fire('click');
+    return flush().then(function () {
+      eq('the script is busy: its message, nothing written, no mark, the boxes stay open to try again',
+        [p.text('list-status'), gw.snapshot() === snap, p.db.log.updates.length, boxes(p).every(function (b) { return !b.disabled; }), p.$('btn-list-send').disabled],
+        ['Someone else is updating the Brother List right now. Try again in a minute. Check the Brother List again to see what it shows now.', true, 0, true, false]);
+    });
+  });
+});
+t(function () {
+  var w = listWorld(), gw = gatewayFor(w, MEMBERS_ONLY), snap = null;
+  return listPage(MEMBERS_ONLY, w, gw, { refuseWrites: ['updateMarks'] }).then(function (p) {
+    snap = gw.list.snapshot();
+    p.$('btn-list-send').fire('click');
+    return flush().then(function () {
+      eq('the mark is refused: the Brother List was still written, and the line says the send could not be recorded',
+        [changed(snap, gw.list.snapshot()).length, /could not record what was sent \(the database refused it\)/.test(p.text('list-status')), p.db.read('updateMarks/S27/U1/brotherList')], [5, true, null]);
+    });
+  });
+});
+t(function () {
+  var w = listWorld();
+  w.directory.U10.rollNumber = '0501';   // two portal accounts with one roll
+  var gw = gatewayFor(w, MEMBERS_ONLY);
+  return listPage(MEMBERS_ONLY, w, gw).then(function (p) {
+    eq('two portal accounts with one roll number: neither is asked or offered; both are named',
+      [p.log.fetches[1].body.rolls.indexOf('501'), listRows(p).map(function (r) { return r[0]; }).indexOf('Avery Quill #501'),
+        p.q('#list-body .bl-notes li').filter(function (li) { return /Another portal account has roll number 501/.test(li.textContent); }).length], [-1, -1, 2]);
+  });
+});
+t(function () { return buPage(MEMBERS_ONLY, listWorld()).then(function (p) {
+  p.$('bu-tabs').fire('keydown', { key: 'ArrowLeft' });
+  eq('the arrow keys reach the third tab (Brother List) and show its panel', [p.$('tab-list').getAttribute('aria-selected'), p.hidden('panel-list'), p.hidden('panel-status')], ['true', false, true]);
 }); });
 
 chain.then(function () {
