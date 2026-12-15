@@ -9,8 +9,9 @@ no page to settle it.
 1. Treasurer: record every payment, refund or re-record any Overpaid credit, and decide on the carry. Balances not
    carried stay owed in the closed term. Standards: rule on every pending excuse (they cannot carry). Service Chair:
    approve or deny every pending entry.
-2. Demerits → **Download term backup (JSON)** → save to the chapter Drive folder "Portal backups/<term>".
-3. Treasurer → **Export to Excel** → same folder.
+2. Demerits → **Download term backup (JSON)** → save to the exec-only Drive folder "Portal backups/<term>" (it holds
+   every excuse reason and photo, and every brother's demerits and balances), never a folder brothers can open.
+3. Treasurer → **Export to Excel** → the same exec-only folder.
 4. Family Tree → Export picture → **Download a backup file** (once a semester; officers-only Drive folder).
 
 ## Start of semester (Technology Chair + Standards Chair, the week before the first chapter)
@@ -32,8 +33,9 @@ no page to settle it.
    **Create these events**.
 5. **Treasurer**: confirm dues were charged, or charge them when the national invoice arrives.
 6. **Marshal**: create the pledge class after bid day.
-7. **Semester Setup → 3** (admin): download the zip of the closed semester's photos to the chapter Drive, then
-   **Clear photos**.
+7. **Semester Setup → 3** (admin): download the zip of the closed semester's photos to the exec-only Drive folder
+   "Portal backups/<term>" (it holds every excuse reason and photo, and every brother's demerits and balances), never a
+   folder brothers can open, then **Clear photos**.
 8. **Chapter Settings**: change numbers only if the bylaws changed. Write the bylaw section in the note.
 
 ## Officer change (elections)

@@ -111,7 +111,7 @@ adjustment for it (that would credit it twice). A lock-in held before the new te
   positions; swap the Firebase Owner seat for the Standards Chair the same week.
 - **Week before the first chapter of each semester**: follow `semester-checklist.md`: statuses and positions, settle the
   old term, Semester Setup Preview then Start (code S27 or F27, start date required), schedule events, dues, photos zip
-  and clear, Chapter Settings only if the bylaws changed.
+  (to the same exec-only folder) and clear, Chapter Settings only if the bylaws changed.
 - **National invoice** (Oct 15 for fall, Mar 1 for spring): the Treasurer sets the due date and presses Charge dues.
   Dues are late the day after the due date, then $5, $5, then $10 a week.
 - **Weekly**: the Scribe takes roll; Standards rules on excuses; the Service Chair approves hours.
@@ -120,7 +120,8 @@ adjustment for it (that would credit it twice). A lock-in held before the new te
 - **Initiation**: the Marshal presses initiated, an admin sets them Active (this sets **Pledged in**), add the littles on
   the Family Tree, download the tree backup.
 - **End of semester**: no pending excuses or service; balances and credits settled; Demerits term backup (JSON) and
-  Treasurer Excel to the chapter Drive folder "Portal backups/<term>"; family tree backup.
+  Treasurer Excel to the exec-only Drive folder "Portal backups/<term>" (it holds every excuse reason and photo, and
+  every brother's demerits and balances), never a folder brothers can open; family tree backup.
 - **Before the Technology Chair graduates**: admin succession in `semester-checklist.md`.
 - **Yearly**: the domain renewal date (registrar); Firebase Owners and GitHub organisation Owners are current.
 

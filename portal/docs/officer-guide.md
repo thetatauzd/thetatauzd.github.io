@@ -66,7 +66,8 @@ Lock In attendance: it is credited automatically from the roll call.
 **Roll-over from last term**: edit a brother's roll-over number when last term's count was wrong. The edit is logged.
 This is also where you correct a late service entry approved after the new term started.
 
-**Download term backup (JSON)** at the end of each term, to the chapter Drive.
+**Download term backup (JSON)** at the end of each term, to the exec-only Drive folder (it holds every excuse reason and
+photo, and every brother's demerits and balances), never a folder brothers can open.
 
 **Before the semester starts**: rule on every pending excuse. Excuses cannot carry over, and this page shows the current
 term only.
@@ -118,7 +119,8 @@ the demerits. To undo one, three steps: (1) reverse the buy-out payment; (2) **W
 be reversed, so it would stay owed); (3) ask Standards to add the counter-adjustment.
 
 **Balances**: filter by owing, late, plan or clear. The tiles show Collected, Outstanding, Paid dues and Late.
-**Export to Excel** gives you every balance.
+**Export to Excel** gives you every balance. Keep the file in the exec-only Drive folder (it holds every excuse reason and
+photo, and every brother's demerits and balances), never a folder brothers can open.
 
 **End of term**: record every payment, refund or re-record any overpaid credit, and settle balances. Only
 **Start the semester** carries unpaid balances forward (it needs the finance capability, which every exec holds). The
@@ -181,7 +183,8 @@ Open it with the settings capability (step 1) or the attendance capability (step
 - The new term code must be new and later than the current one, and the start date is required.
 - Without the finance capability the dues and carry boxes are off.
 - **Start the semester** has no undo.
-- Step 3 (zip and clear old photos) is admin only.
+- Step 3 (zip and clear old photos) is admin only. Save the zip to the exec-only Drive folder (it holds every excuse
+  reason and photo, and every brother's demerits and balances), never a folder brothers can open.
 
 ## Chapter Settings
 
