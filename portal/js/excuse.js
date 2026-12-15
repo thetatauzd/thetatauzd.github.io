@@ -101,7 +101,7 @@
     var el = $('x-timing');
     if (!targets().length) { el.textContent = ''; return; }
     el.innerHTML = late.length
-      ? '<strong style="color:#8a5a00;">Heads up:</strong> ' + esc(late.join(', ')) + (late.length === 1 ? ' is' : ' are') + ' less than ' + hours + ' hours away (or already happened). You can still send it; Standards decides case by case.'
+      ? '<strong style="color:var(--warn);">Heads up:</strong> ' + esc(late.join(', ')) + (late.length === 1 ? ' is' : ' are') + ' less than ' + hours + ' hours away (or already happened). You can still send it; Standards decides case by case.'
       : 'On time: more than ' + hours + ' hours ahead.';
   }
 

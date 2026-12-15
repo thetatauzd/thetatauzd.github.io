@@ -508,7 +508,7 @@
       tr.appendChild(el('td', '', uploadedAt));
 
       var actions = el('td', 'actions');
-      var view = el('a', '', 'View');
+      var view = el('a', 'tap', 'View');
       view.href = item.fileURL || '';
       view.target = '_blank';
       view.rel = 'noopener';

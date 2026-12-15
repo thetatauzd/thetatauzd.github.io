@@ -55,13 +55,17 @@
   </header>
 
   <main class="portal-container ops-section">
+    <div class="page-head">
+      <h1 class="page-title">Attendance</h1>
+      <span class="title-rule" aria-hidden="true"></span>
+    </div>
     <p class="status-line error hidden" id="page-status" role="alert"></p>
     <div class="live-grid">
     <div class="live-side">
       <div class="portal-card">
         <h2>Events <span class="count-pill" id="ev-term"></span></h2>
         <p class="step-hint">Only events that can give or take demerits belong here: chapters, voting chapters, rush events, initiation, philanthropy, committee meetings. Click one to take attendance. To lay out a whole term at once use <a href="semester">Semester Setup</a>.</p>
-        <div class="table-scroll"><table class="admin-table"><thead><tr><th>Event</th><th>Date</th><th>Type</th><th>Present</th></tr></thead><tbody id="ev-tbody"></tbody></table></div>
+        <div class="table-scroll"><table class="admin-table stack-table"><thead><tr><th>Event</th><th>Date</th><th>Type</th><th>Present</th></tr></thead><tbody id="ev-tbody"></tbody></table></div>
         <details class="panel-collapse" id="ev-add"><summary>Add an event</summary>
           <div class="add-row">
             <div><label class="field-label" for="ev-title">Title</label><input id="ev-title" class="field" placeholder="e.g. Chapter 4"></div>

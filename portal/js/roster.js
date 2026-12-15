@@ -92,8 +92,8 @@
     function say(msg, kind) {
       if (!statusEl) return;
       statusEl.textContent = msg || '';
-      statusEl.style.color = kind === 'error' ? '#c62828'
-        : (kind === 'ok' ? '#2e7d32' : '#666');
+      statusEl.style.color = kind === 'error' ? 'var(--bad)'
+        : (kind === 'ok' ? 'var(--good)' : 'var(--muted)');
       statusEl.classList.toggle('hidden', !msg);
     }
 

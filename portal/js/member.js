@@ -68,8 +68,8 @@
       var evs = C.values(facts.events).filter(function (e) { return e.recorded; }).sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
       $('m-att').innerHTML = evs.length ? evs.map(function (ev) {
         var m = attendance[ev.key] && attendance[ev.key][uid];
-        var cell = !m ? '<span style="color:#999;">not on roll call</span>' : (m.present ? pill('Present', 'good') + ((S.eventTypes[ev.type] || {}).attended ? ' <span style="color:#999;">' + S.eventTypes[ev.type].attended + '</span>' : '') : (excMap[ev.key] ? pill('Excused', 'good') : pill('Absent', (S.eventTypes[ev.type] || {}).attended && !(S.eventTypes[ev.type].unexcused || S.eventTypes[ev.type].excused) ? '' : 'bad')));
-        return '<tr><td>' + esc(ev.title) + '</td><td>' + esc(fmtDate(ev.date)) + '</td><td>' + esc((S.eventTypes[ev.type] || S.eventTypes.other).label) + '</td><td>' + cell + '</td></tr>';
+        var cell = !m ? '<span style="color:var(--muted);">not on roll call</span>' : (m.present ? pill('Present', 'good') + ((S.eventTypes[ev.type] || {}).attended ? ' <span style="color:var(--muted);">' + S.eventTypes[ev.type].attended + '</span>' : '') : (excMap[ev.key] ? pill('Excused', 'good') : pill('Absent', (S.eventTypes[ev.type] || {}).attended && !(S.eventTypes[ev.type].unexcused || S.eventTypes[ev.type].excused) ? '' : 'bad')));
+        return '<tr><td>' + esc(ev.title) + '</td><td class="stack-meta">' + esc(fmtDate(ev.date)) + '</td><td class="stack-meta">' + esc((S.eventTypes[ev.type] || S.eventTypes.other).label) + '</td><td class="stack-key">' + cell + '</td></tr>';
       }).join('') : '<tr><td colspan="4" class="section-empty">No attendance taken yet.</td></tr>';
     }
     show('sec-timeline', canStanding); show('sec-attendance', canStanding);
@@ -92,7 +92,7 @@
       $('m-balance').textContent = money(led.balance) + ' due';
       $('m-ledger').innerHTML = led.charges.length ? led.charges.map(function (c) {
         var label = c.status === 'plan' ? 'Payment plan' : c.status === 'fee' ? 'Late fee owed' : c.status.charAt(0).toUpperCase() + c.status.slice(1);
-        return '<tr><td>' + esc(c.item) + '</td><td>' + money(c.amount) + '</td><td>' + esc(fmtDate(c.dueDate)) + '</td><td>' + esc(label) + (c.lateFee && !c.settled ? ' <span style="color:#c62828; font-size:0.78rem;">+' + money(c.lateFee) + ' late</span>' : '') + '</td><td>' + (c.settled ? '—' : money(c.owed)) + '</td></tr>';
+        return '<tr><td>' + esc(c.item) + '</td><td class="stack-meta" data-label="Amount">' + money(c.amount) + '</td><td class="stack-meta" data-label="Due">' + esc(fmtDate(c.dueDate)) + '</td><td data-label="Status">' + esc(label) + (c.lateFee && !c.settled ? ' <span style="color:var(--bad); font-size:0.78rem;">+' + money(c.lateFee) + ' late</span>' : '') + '</td><td class="stack-key" data-label="Left">' + (c.settled ? '—' : money(c.owed)) + '</td></tr>';
       }).join('') : '<tr><td colspan="5" class="section-empty">Nothing charged this term.</td></tr>';
     }
 

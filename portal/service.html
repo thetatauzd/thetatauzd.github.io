@@ -55,6 +55,10 @@
   </header>
 
   <main class="portal-container ops-section">
+    <div class="page-head">
+      <h1 class="page-title">Service hours</h1>
+      <span class="title-rule" aria-hidden="true"></span>
+    </div>
     <p class="status-line error hidden" id="page-status" role="alert"></p>
     <div class="live-grid">
     <div class="live-main">
@@ -76,7 +80,7 @@
           <div class="stat-tile stat-owing"><div class="stat-label">Short</div><div class="stat-value" id="pg-short">—</div></div>
           <div class="stat-tile"><div class="stat-label">Approved hours</div><div class="stat-value" id="pg-total">—</div></div>
         </div>
-        <div class="table-scroll"><table class="admin-table"><thead><tr><th>Name</th><th>Approved</th><th>Pending</th><th>Events</th><th>Left</th><th>Next term</th></tr></thead><tbody id="pg-tbody"></tbody></table></div>
+        <div class="table-scroll"><table class="admin-table stack-table"><thead><tr><th>Name</th><th>Approved</th><th>Pending</th><th>Events</th><th>Left</th><th>Next term</th></tr></thead><tbody id="pg-tbody"></tbody></table></div>
         <p class="step-hint">"Next term" is the demerits a shortfall would add at rollover (1 per hour, 2 per event short, per the Standards Board procedures).</p>
       </div>
     </div>
@@ -85,7 +89,7 @@
         <h2>This week <span class="count-pill" id="wk-label"></span></h2>
         <p class="step-hint" style="margin-top:0;">Approved hours by the date the service was done. Use the arrows to look at other weeks.</p>
         <div class="req-actions" style="margin:0 0 0.5rem;"><button type="button" class="btn ghost btn-small" id="wk-prev">← Earlier</button><button type="button" class="btn ghost btn-small" id="wk-next">Later →</button></div>
-        <div class="table-scroll"><table class="admin-table"><thead><tr><th>#</th><th>Name</th><th>Hours</th><th>What</th></tr></thead><tbody id="wk-tbody"></tbody></table></div>
+        <div class="table-scroll"><table class="admin-table stack-table"><thead><tr><th>Name</th><th>Hours</th><th>Rank</th><th>What</th></tr></thead><tbody id="wk-tbody"></tbody></table></div>
       </div>
       <div class="portal-card">
         <h2>Credit hours in bulk</h2>

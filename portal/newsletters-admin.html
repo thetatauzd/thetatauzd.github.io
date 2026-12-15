@@ -15,7 +15,7 @@
     .newsletter-form label {
       display: block;
       margin-bottom: 0.25rem;
-      font-weight: 500;
+      font-weight: 600;
     }
     .newsletter-form input[type="text"],
     .newsletter-form input[type="month"],
@@ -24,8 +24,8 @@
       width: 100%;
       padding: 0.65rem 0.85rem;
       margin-bottom: 1rem;
-      border: 1px solid #ddd;
-      border-radius: 8px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
       font-size: 1rem;
       font-family: inherit;
     }
@@ -34,8 +34,8 @@
       resize: vertical;
     }
     .newsletter-form button[type="submit"] {
-      background: var(--color-gold);
-      color: var(--color-maroon);
+      background: var(--maroon);
+      color: #fff;
       border: none;
       border-radius: 8px;
       padding: 0.75rem 1.5rem;
@@ -49,33 +49,33 @@
     }
     .newsletter-form-status {
       margin-top: 0.75rem;
-      font-size: 0.9rem;
+      font-size: 0.9375rem;
     }
-    .newsletter-form-status.error { color: #c62828; }
-    .newsletter-form-status.success { color: #2e7d32; }
+    .newsletter-form-status.error { color: var(--bad); }
+    .newsletter-form-status.success { color: var(--good); }
 
     #newsletters-admin-table td.actions {
       white-space: nowrap;
     }
     .btn-delete-newsletter {
-      background: #c62828;
+      background: var(--bad);
       color: #fff;
       border: none;
-      border-radius: 4px;
-      padding: 0.3rem 0.6rem;
-      font-size: 0.8rem;
+      border-radius: var(--radius);
+      padding: 0.3rem 0.75rem;
+      font-size: 0.9375rem;
       cursor: pointer;
     }
 
     /* Email subscribers */
     .btn-email-subscribers {
-      background: var(--color-gold);
-      color: var(--color-maroon);
+      background: var(--maroon);
+      color: #fff;
       border: none;
-      border-radius: 4px;
-      padding: 0.3rem 0.6rem;
+      border-radius: var(--radius);
+      padding: 0.3rem 0.75rem;
       margin-right: 0.5rem;
-      font-size: 0.8rem;
+      font-size: 0.9375rem;
       font-weight: 600;
       font-family: inherit;
       cursor: pointer;
@@ -85,13 +85,13 @@
       cursor: not-allowed;
     }
     .btn-email-test {
-      background: #fff;
-      color: var(--color-maroon);
-      border: 1px solid var(--color-maroon);
-      border-radius: 4px;
+      background: var(--paper);
+      color: var(--maroon);
+      border: 1px solid var(--maroon);
+      border-radius: var(--radius);
       padding: 0.25rem 0.55rem;
       margin-right: 0.5rem;
-      font-size: 0.8rem;
+      font-size: 0.9375rem;
       font-weight: 600;
       font-family: inherit;
       cursor: pointer;
@@ -104,11 +104,11 @@
     .newsletter-form .nl-photo-select {
       width: 100%;
       padding: 0.65rem 0.85rem;
-      border: 1px solid #ddd;
-      border-radius: 8px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
       font-size: 1rem;
       font-family: inherit;
-      background: #fff;
+      background: var(--paper);
     }
     .nl-photo-preview {
       display: block;
@@ -116,45 +116,45 @@
       max-width: 300px;
       height: auto;
       margin: 0.5rem 0 1rem;
-      border-radius: 6px;
+      border-radius: var(--radius);
     }
     .nl-form-hint {
       margin: -0.75rem 0 1rem;
-      font-size: 0.85rem;
-      color: #666;
+      font-size: 0.9375rem;
+      color: var(--muted);
     }
     .nl-row-photo {
       display: block;
       margin-top: 0.35rem;
-      font-size: 0.85rem;
-      color: #555;
+      font-size: 0.9375rem;
+      color: var(--muted);
     }
     .nl-row-photo .nl-photo-select {
-      font-size: 0.85rem;
+      font-size: 1rem;
       font-family: inherit;
       max-width: 15rem;
     }
     .nl-subscribers-summary {
       margin: 0;
-      font-weight: 500;
+      font-weight: 600;
     }
-    .nl-subscribers-summary.muted { color: #666; font-weight: 400; }
-    .nl-subscribers-summary.error { color: #c62828; }
+    .nl-subscribers-summary.muted { color: var(--muted); font-weight: 400; }
+    .nl-subscribers-summary.error { color: var(--bad); }
     .nl-mail-note {
       margin-top: 0.35rem;
-      font-size: 0.85rem;
-      color: #555;
+      font-size: 0.9375rem;
+      color: var(--muted);
       white-space: normal;
       min-width: 14rem;
       max-width: 26rem;
     }
     .nl-mail-note:empty { display: none; }
-    .nl-mail-note.error { color: #c62828; }
-    .nl-mail-note.success { color: #2e7d32; }
+    .nl-mail-note.error { color: var(--bad); }
+    .nl-mail-note.success { color: var(--good); }
     .nl-notify-offer {
       margin-top: 1rem;
       padding-top: 1rem;
-      border-top: 1px solid #eee;
+      border-top: 1px solid var(--line);
     }
     .nl-notify-offer .nl-offer-text { margin: 0 0 0.5rem; }
     .nl-notify-offer .btn-email-subscribers,
@@ -162,6 +162,8 @@
       padding: 0.6rem 1.1rem;
       font-size: 0.95rem;
     }
+      .btn-delete-newsletter, .btn-email-subscribers, .btn-email-test { min-height: 44px; }
+    @media (min-width: 769px) { .btn-delete-newsletter, .btn-email-subscribers, .btn-email-test { min-height: 0; } }
   </style>
 </head>
 <body class="auth-pending">
@@ -208,18 +210,22 @@
   </header>
 
   <main class="portal-container">
+    <div class="page-head">
+      <h1 class="page-title">Newsletters</h1>
+      <span class="title-rule" aria-hidden="true"></span>
+    </div>
     <div class="portal-card">
       <h2>Email list</h2>
-      <p>People sign up on the public <a href="/newsletter" target="_blank" rel="noopener">Newsletters page</a>. After you publish an issue, press <strong>Send me a test</strong> to get the email yourself first, then <strong>Email subscribers</strong>. The email shows the issue's title, month, description and photo, and its button opens the issue on the Newsletters page. Every email has an unsubscribe link: it opens the Newsletters page, where the person presses Unsubscribe.</p>
+      <p>People sign up on the public <a class="tap" href="/newsletter" target="_blank" rel="noopener">Newsletters page</a>. After you publish an issue, press <strong>Send me a test</strong> to get the email yourself first, then <strong>Email subscribers</strong>. The email shows the issue's title, month, description and photo, and its button opens the issue on the Newsletters page. Every email has an unsubscribe link: it opens the Newsletters page, where the person presses Unsubscribe.</p>
       <p class="nl-subscribers-summary muted" id="nl-subscribers-summary">Loading the subscriber list...</p>
     </div>
 
     <div class="portal-card">
       <h2>Publish a newsletter</h2>
       <p>
-        1. Upload the newsletter PDF to <a href="https://drive.google.com" target="_blank" rel="noopener">Google Drive</a> (chapter shared drive works well).<br>
+        1. Upload the newsletter PDF to <a class="tap" href="https://drive.google.com" target="_blank" rel="noopener">Google Drive</a> (chapter shared drive works well).<br>
         2. Right-click the file → Share → General access → <strong>"Anyone with the link"</strong> (Viewer).<br>
-        3. Copy the link and paste it below. It goes live on the public <a href="/newsletter" target="_blank" rel="noopener">Newsletters page</a> immediately.
+        3. Copy the link and paste it below. It goes live on the public <a class="tap" href="/newsletter" target="_blank" rel="noopener">Newsletters page</a> immediately.
       </p>
       <form id="newsletter-form" class="newsletter-form">
         <label for="nl-title">Title</label>

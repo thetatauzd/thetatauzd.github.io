@@ -36,7 +36,7 @@
     $('ev-count').textContent = list.length + ' events';
     $('ev-tbody').innerHTML = list.length ? list.map(function (ev) {
       var def = S.eventTypes[ev.type] || S.eventTypes.other;
-      return '<tr><td><strong>' + esc(ev.title) + '</strong></td><td>' + esc(fmtDate(ev.date)) + '</td><td>' + esc(ev.time || '') + '</td><td>' + esc(def.label) + '</td><td>' + (ev.recorded ? 'taken' : '<span style="color:#999;">not yet</span>') + '</td>' +
+      return '<tr><td><strong>' + esc(ev.title) + '</strong></td><td class="stack-meta">' + esc(fmtDate(ev.date)) + '</td><td class="stack-meta">' + esc(ev.time || '') + '</td><td class="stack-meta">' + esc(def.label) + '</td><td class="stack-key">' + (ev.recorded ? 'taken' : '<span style="color:var(--muted);">not yet</span>') + '</td>' +
         '<td>' + (ev.recorded ? '' : '<button type="button" class="btn-text ev-del" data-id="' + esc(ev.key) + '">remove</button>') + '</td></tr>';
     }).join('') : '<tr><td colspan="6" class="section-empty">Nothing scheduled yet.</td></tr>';
     $('ev-tbody').querySelectorAll('.ev-del').forEach(function (b) {
@@ -59,7 +59,7 @@
         '<td><input class="field d-date" type="date" value="' + esc(d.date || '') + '" style="margin:0;"></td>' +
         '<td><input class="field d-time" type="time" value="' + esc(d.time || '') + '" style="margin:0;"></td>' +
         '<td><select class="field d-type" style="margin:0;">' + opts.map(function (t) { return '<option value="' + esc(t.key) + '"' + (t.key === d.type ? ' selected' : '') + '>' + esc(t.label) + '</option>'; }).join('') + '</select></td>' +
-        '<td class="d-worth" style="white-space:nowrap; color:#666; font-size:0.85rem;">' + esc(worth(d.type)) + '</td>' +
+        '<td class="d-worth" style="white-space:nowrap; color:var(--muted); font-size:0.9375rem;">' + esc(worth(d.type)) + '</td>' +
         '<td><button type="button" class="btn-text d-del">remove</button></td></tr>';
     }).join('') : '<tr><td colspan="6" class="section-empty">Nothing in the list. Fill in the weekly meetings above or add a row.</td></tr>';
     $('draft-tbody').querySelectorAll('tr[data-i]').forEach(function (tr) {
