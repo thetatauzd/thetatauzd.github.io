@@ -202,7 +202,20 @@
     eq('pledge: fresh PNM not ready', pr2.ready, false);
 
     // People.
-    eq('perms: treasurer → finance + settings + tree', C.permsFor({ treasurer: true }, S), { finance: true, settings: true, tree: true });
+    eq('perms: treasurer → every capability but admin (every exec position holds all of them)', C.permsFor({ treasurer: true }, S),
+      { finance: true, attendance: true, standards: true, service: true, pledges: true, settings: true, tree: true, members: true });
+    eq('members is a capability', [C.PERMS.indexOf('members') !== -1, C.PERM_LABELS.members], [true, 'Member records']);
+    eq('only admins grant members (the guard list)', C.ADMIN_ONLY_PERMS, ['settings', 'standards', 'tree', 'members']);
+    eq('the guard list holds only capabilities', C.ADMIN_ONLY_PERMS.every(function (p) { return C.PERMS.indexOf(p) !== -1; }), true);
+    eq('every exec position holds every capability but admin', ['regent', 'vice_regent', 'scribe', 'treasurer', 'corresponding_secretary', 'marshal', 'standards_chair'].every(function (k) {
+      return C.PERMS.filter(function (p) { return p !== 'admin'; }).every(function (p) { return C.DEFAULTS.positions[k].perms[p] === true; }); }), true);
+    // Save positions as a non-admin: a locked box keeps what is stored (nothing stored: nothing sent), a free box follows its checkbox.
+    eq('positionPermsToSave: a locked box sends its stored value, or nothing when none is stored',
+      C.positionPermsToSave({ finance: true, members: true, tree: false }, { finance: false, members: false, tree: true, settings: true, service: true }, { members: true, tree: true, settings: true }),
+      { finance: false, members: true, tree: false, service: true });
+    eq('positionPermsToSave: an admin (nothing locked) writes every box, false included',
+      C.positionPermsToSave({}, { finance: false, members: true }, {}), { finance: false, members: true });
+    eq('positionPermsToSave: no stored perms at all, all locked: nothing is sent', C.positionPermsToSave(undefined, { members: true }, { members: true }), {});
     eq('legacyRole: standards chair → standards', C.legacyRole({ status: 'active', positions: { standards_chair: true, treasurer: true } }), 'standards');
     eq('legacyRole: plain active → brother', C.legacyRole({ status: 'active', positions: {} }), 'brother');
     eq('legacyRole: pnm', C.legacyRole({ status: 'pnm' }), 'pnm');
@@ -303,7 +316,7 @@
       C.rosterUpdates({ role: 'brother', status: 'active', name: 'Rowan Vale', rollNumber: '101' }, { name: 'Rowan Vale', rollNumber: '101', status: 'active' },
         { 'roster/101': { name: 'Avery Holt' }, 'rosterByName/rowan_vale': { roll: '101', name: 'Rowan Vale' } }),
       { 'rosterByName/rowan_vale': { roll: '101', name: 'Rowan Vale' } });
-    eq('perms: a stored false beats a default true', C.permsFor({ treasurer: true }, { positions: { treasurer: { perms: { finance: true, settings: false } } } }), { finance: true, tree: true });
+    eq('perms: a stored false beats a default true', C.permsFor({ treasurer: true }, { positions: { treasurer: { perms: { finance: true, settings: false } } } }), { finance: true, attendance: true, standards: true, service: true, pledges: true, tree: true, members: true });
     var up = C.upgradeUser({ role: 'regent', name: 'X' }, S);
     eq('upgradeUser: regent → active + regent position + settings perm', [up.status, up.positions.regent, up.perms.settings, up.role], ['active', true, true, 'regent']);
     // The rules refuse a stored setAdmin, admins included, so Upgrade records must never write one back.

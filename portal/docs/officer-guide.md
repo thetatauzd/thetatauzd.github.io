@@ -172,7 +172,7 @@ Treasurer page does not show the closed term, so anything left behind stays owed
 - **Semester Setup** step 2 schedules the semester's events.
 - **Chapter Settings**: change numbers only between semesters and after a chapter vote, and write the bylaw section in
   the note. A change re-computes the whole current term; closed terms keep their saved numbers. Only an admin can tick
-  `settings`, `standards` or `tree` for a position.
+  `settings`, `standards`, `tree` or `members` for a position.
 
 ---
 

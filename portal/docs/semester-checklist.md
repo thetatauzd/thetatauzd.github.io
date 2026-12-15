@@ -42,7 +42,7 @@ no page to settle it.
 ## Officer change (elections)
 - User Management → edit positions on the old and the new holder. Permissions update the next time each person loads
   a page.
-- Only an admin can give a position `settings`, `standards` or `tree` (Chapter Settings → Positions). If the chapter
+- Only an admin can give a position `settings`, `standards`, `tree` or `members` (Chapter Settings → Positions). If the chapter
   changed what a position may do, press **Recompute permissions from positions** on User Management afterwards. Until then their stored permissions are the old ones.
 - After initiation: the Marshal or any exec officer adds the new class to the Family Tree (menu → Family tree →
   open each big → + Add a little). Export a picture for the chapter Instagram and download a backup file.

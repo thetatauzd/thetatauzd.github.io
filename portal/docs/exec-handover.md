@@ -17,25 +17,25 @@ Details for each officer are in `officer-guide.md`; the start and end of every s
   (User Management → Edit → **Make admin**). Nobody can remove their own admin.
 - **Officers** are admins, anyone with a position, or anyone with a capability. They see the Chapter Ops menu (on a
   phone: Menu → Chapter Ops) and the **Officer tools** card on the portal home.
-- **Capabilities** open pages: `finance`, `attendance`, `standards`, `service`, `pledges`, `settings`, `tree`. Pages
+- **Capabilities** open pages: `finance`, `attendance`, `standards`, `service`, `pledges`, `settings`, `tree`, `members` (member records). Pages
   check capabilities, never position names. Positions are mapped to capabilities in **Chapter Settings → Positions**,
   and an admin presses **Recompute permissions from positions** on User Management afterwards.
 - **Every exec position holds every capability** (owner's decision, December 2026), so all of exec can open every
   Chapter Ops page and read excuse reasons and photos. Other officers see only who is excused. The built-in defaults in
-  `OpsCore.DEFAULTS` are narrower (they apply only where nothing is saved), so Chapter Settings is the place to check.
-  Only an admin can give a position `settings`, `standards` or `tree`.
+  `OpsCore.DEFAULTS` now match (they apply only where nothing is saved), so Chapter Settings is still the place to check.
+  Only an admin can give a position `settings`, `standards`, `tree` or `members`.
 
 Default map, before the chapter's own settings:
 
 | Position | Default capabilities |
 |---|---|
-| Regent | settings, tree (admin by position) |
-| Vice-Regent | settings, attendance, tree (admin by position) |
-| Scribe | attendance, tree |
-| Treasurer | finance, settings, tree |
-| Corresponding Secretary | tree |
-| Marshal | pledges, tree |
-| Standards Chair | standards, attendance, settings, tree (admin by position) |
+| Regent | finance, attendance, standards, service, pledges, settings, tree, members (admin by position) |
+| Vice-Regent | finance, attendance, standards, service, pledges, settings, tree, members (admin by position) |
+| Scribe | finance, attendance, standards, service, pledges, settings, tree, members |
+| Treasurer | finance, attendance, standards, service, pledges, settings, tree, members |
+| Corresponding Secretary | finance, attendance, standards, service, pledges, settings, tree, members |
+| Marshal | finance, attendance, standards, service, pledges, settings, tree, members |
+| Standards Chair | finance, attendance, standards, service, pledges, settings, tree, members (admin by position) |
 | Community Service Chair | service |
 | Technology Chair | settings (admin by hand) |
 | Other chairs, Standards Class Rep | none |

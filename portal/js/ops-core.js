@@ -15,7 +15,11 @@
   var SCHEMA_VERSION = 2;
 
   /** Capabilities the database rules understand. Positions map onto these. */
-  var PERMS = ['finance', 'attendance', 'standards', 'service', 'pledges', 'settings', 'tree', 'admin'];   // tree: edit the family tree
+  var PERMS = ['finance', 'attendance', 'standards', 'service', 'pledges', 'settings', 'tree', 'members', 'admin'];   // tree: edit the family tree; members: member records (brother updates)
+  /** Names the positions editor shows where the key alone is unclear. */
+  var PERM_LABELS = { members: 'Member records' };
+  /** Capabilities only an admin may grant (the database rules guard the same four; Chapter Settings locks their boxes). */
+  var ADMIN_ONLY_PERMS = ['settings', 'standards', 'tree', 'members'];
 
   /**
    * Default settings, seeded from the Fall 2026 bylaws, the Standards Board
@@ -24,14 +28,14 @@
    */
   var DEFAULTS = {
     positions: {
-      // Every exec officer may edit the family tree (perm `tree`); chairs get it from Chapter Settings if wanted.
-      regent:                  { label: 'Regent',                  group: 'officer', order: 1,  perms: { settings: true, tree: true } },   // not standards: excuse reasons stay with the Standards Chair
-      vice_regent:             { label: 'Vice-Regent',             group: 'officer', order: 2,  perms: { settings: true, attendance: true, tree: true } },
-      scribe:                  { label: 'Scribe',                  group: 'officer', order: 3,  perms: { attendance: true, tree: true } },
-      treasurer:               { label: 'Treasurer',               group: 'officer', order: 4,  perms: { finance: true, settings: true, tree: true } },
-      corresponding_secretary: { label: 'Corresponding Secretary', group: 'officer', order: 5,  perms: { tree: true } },
-      marshal:                 { label: 'Marshal',                 group: 'officer', order: 6,  perms: { pledges: true, tree: true } },
-      standards_chair:         { label: 'Standards Chair',         group: 'officer', order: 7,  perms: { standards: true, attendance: true, settings: true, tree: true } },
+      // Every exec position holds every capability (owner's decision, December 2026); chairs get theirs from Chapter Settings.
+      regent:                  { label: 'Regent',                  group: 'officer', order: 1,  perms: { finance: true, attendance: true, standards: true, service: true, pledges: true, settings: true, tree: true, members: true } },
+      vice_regent:             { label: 'Vice-Regent',             group: 'officer', order: 2,  perms: { finance: true, attendance: true, standards: true, service: true, pledges: true, settings: true, tree: true, members: true } },
+      scribe:                  { label: 'Scribe',                  group: 'officer', order: 3,  perms: { finance: true, attendance: true, standards: true, service: true, pledges: true, settings: true, tree: true, members: true } },
+      treasurer:               { label: 'Treasurer',               group: 'officer', order: 4,  perms: { finance: true, attendance: true, standards: true, service: true, pledges: true, settings: true, tree: true, members: true } },
+      corresponding_secretary: { label: 'Corresponding Secretary', group: 'officer', order: 5,  perms: { finance: true, attendance: true, standards: true, service: true, pledges: true, settings: true, tree: true, members: true } },
+      marshal:                 { label: 'Marshal',                 group: 'officer', order: 6,  perms: { finance: true, attendance: true, standards: true, service: true, pledges: true, settings: true, tree: true, members: true } },
+      standards_chair:         { label: 'Standards Chair',         group: 'officer', order: 7,  perms: { finance: true, attendance: true, standards: true, service: true, pledges: true, settings: true, tree: true, members: true } },
       standards_rep:           { label: 'Standards Class Rep',     group: 'board',   order: 8,  perms: {} },
       academic_chair:          { label: 'Academic Chair',          group: 'chair',   order: 20, perms: {} },
       brotherhood_chair:       { label: 'Brotherhood Chair',       group: 'chair',   order: 21, perms: {} },
@@ -1100,9 +1104,27 @@
     return { status: key, label: SIGNUP_KINDS[key].label, rollRequired: SIGNUP_KINDS[key].rollRequired };
   }
 
+  /**
+   * The perms map Save positions writes for one position. rawPerms is what is STORED (not defaults-merged),
+   * checked says which boxes are ticked, locked which boxes this officer may not change (only an admin grants
+   * those). A free box writes its tick, false included (or a default true comes back). A locked box writes its
+   * stored value, and nothing when none is stored, so a non-admin save never differs from the database there.
+   */
+  function positionPermsToSave(rawPerms, checked, locked) {
+    var raw = rawPerms || {}, out = {};
+    Object.keys(checked || {}).forEach(function (p) {
+      if (locked && locked[p]) { if (typeof raw[p] === 'boolean') out[p] = raw[p]; }
+      else out[p] = !!checked[p];
+    });
+    return out;
+  }
+
   global.OpsCore = {
     SCHEMA_VERSION: SCHEMA_VERSION,
     PERMS: PERMS,
+    PERM_LABELS: PERM_LABELS,
+    ADMIN_ONLY_PERMS: ADMIN_ONLY_PERMS,
+    positionPermsToSave: positionPermsToSave,
     DEFAULTS: DEFAULTS,
     withDefaults: withDefaults,
     values: values,

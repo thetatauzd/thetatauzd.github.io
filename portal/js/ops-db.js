@@ -27,6 +27,7 @@
       settingsCache = C.withDefaults({ positions: v.positions, statuses: v.statuses, eventTypes: v.eventTypes, policy: v.policy });
       settingsCache.currentTerm = termCache || guessTerm();
       settingsCache.sheetPolicy = v.sheetPolicy || null;
+      settingsCache.rawPositions = v.positions || {};   // as stored, without defaults (Save positions compares against it)
       return settingsCache;
     });
   }
