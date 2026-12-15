@@ -23,10 +23,30 @@ function eq(name, got, want) {
 /** Loads admin.js on a fresh fake page and resolves with render(users) for that page. */
 function page() {
   var els = {};
-  function el(id) {
-    return els[id] || (els[id] = { id: id, innerHTML: '', textContent: '', value: '', style: {}, children: [],
+  // A fake element: enough for admin.js to fill tables and keep the Show select's options (the "Show: Other"
+  // option is added or removed by value, ahead of the "positions" option).
+  function node(props) {
+    var n = { innerHTML: '', textContent: '', value: '', className: '', style: {}, children: [],
       classList: { add: function () {}, remove: function () {}, toggle: function () {} },
-      addEventListener: function () {}, appendChild: function (c) { this.children.push(c); return c; } });
+      setAttribute: function () {}, addEventListener: function () {},
+      appendChild: function (c) { this.children.push(c); return c; },
+      insertBefore: function (c, ref) { var i = this.children.indexOf(ref); this.children.splice(i < 0 ? this.children.length : i, 0, c); return c; },
+      removeChild: function (c) { var i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); return c; },
+      querySelector: function (sel) {
+        var m = /^option\[value="([^"]*)"\]$/.exec(sel);
+        if (!m) return null;
+        for (var i = 0; i < this.children.length; i++) if (this.children[i].value === m[1]) return this.children[i];
+        return null;
+      } };
+    Object.keys(props || {}).forEach(function (k) { n[k] = props[k]; });
+    return n;
+  }
+  function el(id) {
+    if (els[id]) return els[id];
+    els[id] = node({ id: id });
+    // The Show select as admin.html has it: everyone, the four groups, then officers and chairs.
+    if (id === 'member-filter') ['', 'active', 'coop', 'pnm', 'alumni', 'positions'].forEach(function (v) { els[id].appendChild(node({ value: v })); });
+    return els[id];
   }
   var listener = null;
   var sandbox = {
@@ -35,7 +55,7 @@ function page() {
     document: {
       readyState: 'complete', addEventListener: function () {},
       getElementById: el, querySelectorAll: function () { return []; }, querySelector: function () { return null; },
-      createElement: function () { return { setAttribute: function () {}, classList: { add: function () {} }, innerHTML: '' }; }
+      createElement: function () { return node(); }
     },
     firebase: { database: function () { return { ref: function () { return { on: function (ev, cb) { listener = cb; } }; } }; } }
   };
@@ -44,7 +64,8 @@ function page() {
   vm.runInContext(read('portal/js/ops-core.js'), context, { filename: 'portal/js/ops-core.js' });
   var settings = sandbox.OpsCore.withDefaults({});
   sandbox.PortalAuth = { requireAdmin: function () { return Promise.resolve({ uid: 'ADMIN', name: 'Test Admin', role: 'admin' }); }, initNav: function () {} };
-  sandbox.PortalOps = { loadSettings: function () { return Promise.resolve(settings); }, needsUpgrade: function (u) { return !(u && u.status); } };
+  sandbox.PortalOps = { loadSettings: function () { return Promise.resolve(settings); }, needsUpgrade: function (u) { return !(u && u.status); },
+    currentTerm: function () { return 'F26'; } };
   vm.runInContext(read('portal/js/admin.js'), context, { filename: 'portal/js/admin.js' });
   return new Promise(function (r) { setTimeout(r, 20); }).then(function () {
     if (!listener) throw new Error('admin.js did not listen to users');
@@ -52,8 +73,11 @@ function page() {
       ['count-pending', 'count-members', 'tbody-pending', 'tbody-members'].forEach(function (id) { delete els[id]; });
       try { listener({ val: function () { return users; } }); }
       catch (e) { return 'threw: ' + e.message; }
+      // Member rows only: the section heads ("Active 3") are rows too, with the class group-row.
       return { pending: el('count-pending').textContent, members: el('count-members').textContent,
-        pendingRows: el('tbody-pending').children.length, memberRows: el('tbody-members').children.length };
+        pendingRows: el('tbody-pending').children.length,
+        memberRows: el('tbody-members').children.filter(function (tr) { return tr.className !== 'group-row'; }).length,
+        show: el('member-filter').children.map(function (o) { return o.value; }).join(',') };
     };
   });
 }
@@ -68,7 +92,8 @@ function users(pendingName) {
   };
 }
 
-var WANT = { pending: 2, members: 3, pendingRows: 2, memberRows: 3 };
+var SHOW = ',active,coop,pnm,alumni,positions';
+var WANT = { pending: 2, members: 3, pendingRows: 2, memberRows: 3, show: SHOW };
 page().then(function (render) {
   eq('User Management lists two pending sign-ups and three members', render(users('Rowan Vale')), WANT);
   eq('a pending name that is a number does not stop the page', render(users(12345)), WANT);
@@ -76,6 +101,10 @@ page().then(function (render) {
   eq('a pending name that is an object does not stop the page', render(users({ first: 'Rowan', last: 'Vale' })), WANT);
   var noName = users('x'); delete noName.NEW.name;
   eq('a pending sign-up with no name is listed', render(noName), WANT);
+  var odd = users('Rowan Vale'); odd.B2.status = 'retired';
+  eq('a member with an unknown status is listed, and Show offers Other before Officers', render(odd),
+    { pending: 2, members: 3, pendingRows: 2, memberRows: 3, show: ',active,coop,pnm,alumni,other,positions' });
+  eq('Show drops Other again once nobody needs it', render(users('Rowan Vale')), WANT);
 }).then(function () {
   console.log('');
   console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
