@@ -445,6 +445,75 @@
     return out;
   }
 
+  // ── A brother's own profile on his card (memberProfiles, sent on his semester update) ──
+  // These three use OpsCore (rollKey, gradText, httpsUrl, linkedinUrl): every page and test that loads this file loads
+  // ops-core.js first.
+
+  /**
+   * Ids grouped by roll number (OpsCore.rollKey: the first number, leading zeros and office signs dropped):
+   * { '42': ['b'] }. rollOf(value) gives the roll to read; a value with no roll is left out.
+   */
+  function byRollKey(map, rollOf) {
+    var out = {}, rk = global.OpsCore.rollKey;
+    Object.keys(map || {}).forEach(function (id) {
+      var v = map[id];
+      if (!v || typeof v !== 'object') return;
+      var r = rollOf(v);
+      var key = typeof r === 'string' || typeof r === 'number' ? rk(r) : '';
+      if (key) (out[key] = out[key] || []).push(id);
+    });
+    return out;
+  }
+
+  /**
+   * Tree member id -> account uid, matched by roll number: members is familyTree/members, directory is
+   * directory/{uid} ({ rollNumber, status, ... }). Only a roll that exactly one account (not a pending one) and
+   * exactly one tree member hold matches. A shared roll, or none, matches nobody: the card then shows the tree's
+   * values only (never a guess).
+   */
+  function profileUids(members, directory) {
+    var dir = {}, out = {};
+    Object.keys(directory || {}).forEach(function (uid) {
+      var d = directory[uid];
+      if (d && typeof d === 'object' && d.status !== 'pending') dir[uid] = d;
+    });
+    var accounts = byRollKey(dir, function (d) { return d.rollNumber; });
+    var tree = byRollKey(members, function (m) { return m.roll; });
+    Object.keys(tree).forEach(function (key) {
+      if (tree[key].length === 1 && accounts[key] && accounts[key].length === 1) out[tree[key][0]] = accounts[key][0];
+    });
+    return out;
+  }
+
+  /** The Me button: the id of the one tree member with this roll number (the same rule), or null (none, or two). */
+  function memberByRoll(members, rollNumber) {
+    var key = typeof rollNumber === 'string' || typeof rollNumber === 'number' ? global.OpsCore.rollKey(rollNumber) : '';
+    var ids = key ? byRollKey(members, function (m) { return m.roll; })[key] : null;
+    return ids && ids.length === 1 ? ids[0] : null;
+  }
+
+  /**
+   * What a person's card shows: the tree member's record with his profile's values over it where they are present
+   * and valid: major, minor (text), graduation (a term code, in words: OpsCore.gradText), LinkedIn (linkedin.com
+   * only), plus bio, technical societies and the resume link (https, and only while resumeBankOk is true). Name,
+   * roll, class, family, offices, standing and notes always come from the tree. A bad LinkedIn left in the tree is
+   * dropped too. profile null, undefined or junk: the tree's values. Changes neither argument.
+   */
+  function cardView(member, profile) {
+    var C = global.OpsCore, out = Object.assign({}, member || {});
+    var p = profile && typeof profile === 'object' ? profile : {};
+    function text(v, max) { return typeof v === 'string' && v.trim() && v.length <= max ? v.trim() : ''; }
+    var major = text(p.major, 200), minor = text(p.minor, 200), grad = C.gradText(p.gradTerm), linkedin = C.linkedinUrl(p.linkedin);
+    if (major) out.major = major;
+    if (minor) out.minor = minor;
+    if (grad) out.grad = grad;
+    out.linkedin = linkedin || C.linkedinUrl(out.linkedin);
+    out.bio = text(p.bio, 1000);
+    out.societies = text(p.societies, 1000);
+    out.resumeUrl = p.resumeBankOk === true ? C.httpsUrl(p.resumeUrl) : '';
+    return out;
+  }
+
   /** Counts for the summary line: members, families, classes, photos. */
   function stats(idx, classes) {
     var fams = families(idx), photos = 0, cls = {};
@@ -488,6 +557,7 @@
     index: index, descendants: descendants, rootOf: rootOf, wouldCycle: wouldCycle, families: families, isSingle: isSingle, singles: singles, relations: relations,
     layout: layout, search: search, validate: validate, cleanRecord: cleanRecord, stats: stats,
     PRIVATE_FIELDS: PRIVATE_FIELDS, splitMember: splitMember, mergeMember: mergeMember, splitAll: splitAll, mergeAll: mergeAll,
-    viewMembers: viewMembers, isOfficer: isOfficer, restorePlan: restorePlan, backupFile: backupFile
+    viewMembers: viewMembers, isOfficer: isOfficer, restorePlan: restorePlan, backupFile: backupFile,
+    profileUids: profileUids, memberByRoll: memberByRoll, cardView: cardView
   };
 })(typeof window !== 'undefined' ? window : this);

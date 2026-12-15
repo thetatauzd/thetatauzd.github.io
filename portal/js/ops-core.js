@@ -1144,6 +1144,44 @@
   /** A graduation term in words for the Brother List ('S28' -> 'Spring 2028'); '' for anything that is not a term code. */
   function gradText(term) { return TERM_RE.test(String(term)) ? termName(term) : ''; }
 
+  /**
+   * A profile link shown to brothers (Family Tree card, Resume bank), trimmed, when it is a plain https web address:
+   * 'https://', then a host of letters, digits, dots and hyphens with at least one dot (no user part, no port), then
+   * nothing or a path, query or hash. A space, a control character or a backslash anywhere refuses it. Else ''.
+   * The rules check only the prefix, so a page shows a stored link only through this.
+   */
+  function httpsUrl(v) {
+    if (typeof v !== 'string') return '';
+    var s = v.trim();
+    if (/[\s\u0000-\u001f\u007f\\]/.test(s)) return '';
+    var m = /^https:\/\/([^\/?#]*)([\/?#].*)?$/i.exec(s);
+    return m && /^[a-z0-9\-]+(\.[a-z0-9\-]+)+$/i.test(m[1]) ? s : '';
+  }
+  /** httpsUrl on linkedin.com or one of its subdomains (www., uk.), else ''. */
+  function linkedinUrl(v) {
+    var s = httpsUrl(v);
+    var host = s ? /^https:\/\/([^\/?#]*)/i.exec(s)[1].toLowerCase() : '';
+    return host === 'linkedin.com' || /\.linkedin\.com$/.test(host) ? s : '';
+  }
+
+  /**
+   * The Resume bank: [{ uid, name, major, grad, linkedin, resumeUrl }] by name. profiles: memberProfiles (the
+   * resumeBankOk query); directory: directory/{uid}. A row needs resumeBankOk === true, an https resume link and a
+   * name in the directory (no pending account). Only these fields: never a phone, an email, a status or a bio.
+   */
+  function resumeBankRows(profiles, directory) {
+    var dir = isObj(directory) ? directory : {}, rows = [];
+    Object.keys(isObj(profiles) ? profiles : {}).forEach(function (uid) {
+      var p = profiles[uid], d = dir[uid];
+      if (!isObj(p) || p.resumeBankOk !== true || !isObj(d) || d.status === 'pending') return;
+      var name = typeof d.name === 'string' ? d.name.trim() : '', url = httpsUrl(p.resumeUrl);
+      if (!name || !url) return;
+      rows.push({ uid: uid, name: name, major: typeof p.major === 'string' ? p.major.trim() : '', grad: gradText(p.gradTerm),
+        linkedin: linkedinUrl(p.linkedin), resumeUrl: url });
+    });
+    return rows.sort(function (a, b) { return a.name.localeCompare(b.name) || (a.uid < b.uid ? -1 : a.uid > b.uid ? 1 : 0); });
+  }
+
   /** Statuses asked for a semester update: brothers (active, co-op, abroad) and pledges. Alumni and pending sign-ups are not. */
   var UPDATE_ASKED = { active: true, coop: true, abroad: true, pnm: true };
   /** Statuses a brother may send in his update (the users key for Alumni is 'alumnus'). */
@@ -1786,6 +1824,9 @@
     startConflict: startConflict,
     gradTermFromText: gradTermFromText,
     gradText: gradText,
+    httpsUrl: httpsUrl,
+    linkedinUrl: linkedinUrl,
+    resumeBankRows: resumeBankRows,
     mustSendUpdate: mustSendUpdate,
     openUpdateTerm: openUpdateTerm,
     isUpdateExempt: isUpdateExempt,

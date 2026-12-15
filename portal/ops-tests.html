@@ -703,6 +703,44 @@
       gt(['2029', 'junk', '', null, 'Spring', 'Spring 2027 or 2028', 'Fall 2027 or Spring 2028', '13/2028', 'constructor 2028', 'Spring 20281']), [null, null, null, null, null, null, null, null, null, null]);
     eq('gradText: the term in words; empty for anything that is not a term code', [C.gradText('S28'), C.gradText('F26'), C.gradText(''), C.gradText('junk'), C.gradText(null)], ['Spring 2028', 'Fall 2026', '', '', '']);
     eq('gradText and gradTermFromText go both ways', [C.gradTermFromText(C.gradText('F27')), C.gradTermFromText(C.gradText('S30'))], ['F27', 'S30']);
+    // ── Profile links shown to brothers (Family Tree card, Resume bank): https web addresses only ──
+    eq('httpsUrl: a plain https address comes back trimmed',
+      [C.httpsUrl('https://drive.google.com/file/d/abc/view'), C.httpsUrl(' https://example.com '), C.httpsUrl('https://docs.example.org/a?b=1#c'), C.httpsUrl('HTTPS://Example.com/x')],
+      ['https://drive.google.com/file/d/abc/view', 'https://example.com', 'https://docs.example.org/a?b=1#c', 'HTTPS://Example.com/x']);
+    eq('httpsUrl: anything else is empty (http, javascript:, data:, no host, a user part, a port, spaces, a backslash, not text)',
+      ['http://example.com/', 'javascript:alert(1)', 'data:text/html,x', 'https://', 'https:///x', 'https://localhost/x', 'https://evil.example@example.com/',
+        'https://example.com:8080/', 'https://example.com/a b', 'https://exa mple.com/', 'https://example.com\\@evil.example/', 'https://exam%2eple.com/', '//example.com/', 'example.com', '', null, 42, { href: 'https://example.com/' }].map(C.httpsUrl),
+      ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '']);
+    eq('linkedinUrl: linkedin.com and its subdomains, any case in the host',
+      [C.linkedinUrl('https://www.linkedin.com/in/pat-example'), C.linkedinUrl('https://linkedin.com/in/pat'), C.linkedinUrl('https://uk.linkedin.com/in/pat'), C.linkedinUrl('https://WWW.LinkedIn.com/in/pat')],
+      ['https://www.linkedin.com/in/pat-example', 'https://linkedin.com/in/pat', 'https://uk.linkedin.com/in/pat', 'https://WWW.LinkedIn.com/in/pat']);
+    eq('linkedinUrl: look-alike hosts and other addresses are empty',
+      ['https://linkedin.com.evil.example/in/pat', 'https://evillinkedin.com/in/pat', 'https://www.linkedin.co/in/pat', 'https://www.linkedin.com@evil.example/', 'http://www.linkedin.com/in/pat',
+        'javascript://www.linkedin.com/%0Aalert(1)', 'https://drive.google.com/x', '', null].map(C.linkedinUrl),
+      ['', '', '', '', '', '', '', '', '']);
+    var rbProfiles = {
+      u1: { resumeBankOk: true, resumeUrl: 'https://drive.google.com/r1', major: 'Mechanical Engineering', gradTerm: 'S28', linkedin: 'https://www.linkedin.com/in/riley-sample', bio: 'not shown', societies: 'ASME' },
+      u2: { resumeBankOk: true, resumeUrl: 'https://example.org/cv.pdf', major: ' Computer Science ', gradTerm: 'junk', linkedin: 'https://linkedin.com.evil.example/in/x' },
+      u3: { resumeBankOk: 'true', resumeUrl: 'https://example.org/3' },
+      u4: { resumeBankOk: true, resumeUrl: 'javascript:alert(1)' },
+      u5: { resumeBankOk: true },
+      u6: { resumeBankOk: true, resumeUrl: 'https://example.org/6' },
+      u7: { resumeBankOk: true, resumeUrl: 'https://example.org/7' },
+      u8: { resumeBankOk: true, resumeUrl: 'https://example.org/8' },
+      u9: { resumeBankOk: false, resumeUrl: 'https://example.org/9' },
+      u10: 'junk'
+    };
+    var rbDir = {
+      u1: { name: 'Riley Sample', rollNumber: '501', status: 'active', positions: { scribe: true } },
+      u2: { name: 'Avery Example', rollNumber: '502', status: 'coop' },
+      u3: { name: 'Third Person' }, u4: { name: 'Fourth Person' }, u5: { name: 'Fifth Person' },
+      u6: { name: '  ' }, u8: { name: 'Pending Person', status: 'pending' }, u9: { name: 'Ninth Person' }, u10: { name: 'Tenth Person' }
+    };
+    eq('resumeBankRows: only an OK (true) with an https resume link and a name in the directory, by name; name, major, graduation, LinkedIn and the link only',
+      C.resumeBankRows(rbProfiles, rbDir),
+      [{ uid: 'u2', name: 'Avery Example', major: 'Computer Science', grad: '', linkedin: '', resumeUrl: 'https://example.org/cv.pdf' },
+        { uid: 'u1', name: 'Riley Sample', major: 'Mechanical Engineering', grad: 'Spring 2028', linkedin: 'https://www.linkedin.com/in/riley-sample', resumeUrl: 'https://drive.google.com/r1' }]);
+    eq('resumeBankRows: nothing read gives no rows', [C.resumeBankRows(null, rbDir), C.resumeBankRows(rbProfiles, null), C.resumeBankRows({}, {})], [[], [], []]);
     // ── Brother updates: who is sent to the update page (the takeover) ──
     var muWin = { opensAtMs: 1000 };
     function mu(entry, win, update, now) { return C.mustSendUpdate(entry, win === undefined ? muWin : win, update, now === undefined ? 2000 : now); }
@@ -1253,6 +1291,48 @@
     var again = T.restorePlan(forOfficers);
     eq('tree backup: restoring an officer backup gives the same private part', again.priv, { g: { status: 'removed', note: 'Name withheld' } });
     eq('tree backup: restoring an officer backup gives the same public records', again.members.g, T.cleanRecord(T.splitMember(gone).member));
+
+    // ── Family tree card: a brother's own profile (memberProfiles, sent on his semester update) over the tree's values ──
+    // Accounts match tree members by roll number with OpsCore.rollKey's rule (the first number, leading zeros dropped).
+    var ptTree = {
+      a: { name: 'Ava Lindqvist', roll: 1 }, b: { name: 'Ben Okafor', roll: 42 }, c: { name: 'Cal Dimitrov', roll: 55 },
+      d: { name: 'Theo Marsh', roll: 80 }, e: { name: 'Erin Castillo' }, f: { name: 'Fay Twin', roll: 90 }, g: { name: 'Gil Twin', roll: 90 }
+    };
+    var ptDir = {
+      uA: { name: 'Ava L', rollNumber: '0001' }, uB: { name: 'Ben O', rollNumber: '42X!' }, uC1: { name: 'Cal D', rollNumber: '55' }, uC2: { name: 'Someone Else', rollNumber: '055' },
+      uE: { name: 'Erin C', rollNumber: '' }, uF: { name: 'Fay T', rollNumber: '90' }, uP: { name: 'Pending P', rollNumber: '80', status: 'pending' }, uJ: 'junk'
+    };
+    eq('tree profiles: an account matches the tree member with its roll (first number, leading zeros dropped, office signs ignored)', T.profileUids(ptTree, ptDir), { a: 'uA', b: 'uB' });
+    eq('tree profiles: a roll two accounts share, a roll two tree members share, no roll, or a pending account matches nobody (never guess)',
+      ['c', 'd', 'e', 'f', 'g'].map(function (id) { return T.profileUids(ptTree, ptDir)[id] || null; }), [null, null, null, null, null]);
+    eq('tree profiles: nothing read gives no matches', [T.profileUids(ptTree, null), T.profileUids(null, ptDir)], [{}, {}]);
+    eq('tree Me: the one tree member with his roll (same rule), else nobody',
+      [T.memberByRoll(ptTree, '42Z!'), T.memberByRoll(ptTree, '001'), T.memberByRoll(ptTree, 42), T.memberByRoll(ptTree, '90'), T.memberByRoll(ptTree, '7'), T.memberByRoll(ptTree, ''), T.memberByRoll(ptTree, null)],
+      ['b', 'a', 'b', null, null, null, null]);
+    var treeCard = { id: 'b', name: 'Ben Okafor', fullName: 'Benjamin Okafor', roll: 42, pledgeClass: 'Beta', bigId: 'a', major: 'Chemical Engineering', minor: 'Math', grad: 'May 2027',
+      roles: 'Scribe - 2025', linkedin: 'https://www.linkedin.com/in/ben-tree', offices: { scribe: 'past' }, status: 'resigned', note: 'Officers only' };
+    var benProfile = { major: 'Biomedical Engineering', minor: 'Chemistry', gradTerm: 'F27', linkedin: 'https://uk.linkedin.com/in/ben-profile', bio: 'Builds robots.',
+      societies: 'BMES, IEEE', resumeUrl: 'https://drive.google.com/ben', resumeBankOk: true, updatedBy: 'uB', source: 'update-S27',
+      name: 'Not His Name', roll: 7, status: 'removed', note: 'forged', fullName: 'Forged Name', offices: { regent: 'current' } };
+    var cv = T.cardView(treeCard, benProfile);
+    eq('tree card: his profile wins for major, minor, graduation and LinkedIn, and adds bio, societies and the resume link',
+      [cv.major, cv.minor, cv.grad, cv.linkedin, cv.bio, cv.societies, cv.resumeUrl], ['Biomedical Engineering', 'Chemistry', 'Fall 2027', 'https://uk.linkedin.com/in/ben-profile', 'Builds robots.', 'BMES, IEEE', 'https://drive.google.com/ben']);
+    eq('tree card: name, roll, class, family, offices, roles, standing and note always come from the tree (a profile cannot set them)',
+      [cv.id, cv.name, cv.fullName, cv.roll, cv.pledgeClass, cv.bigId, cv.roles, cv.offices, cv.status, cv.note],
+      ['b', 'Ben Okafor', 'Benjamin Okafor', 42, 'Beta', 'a', 'Scribe - 2025', { scribe: 'past' }, 'resigned', 'Officers only']);
+    eq('tree card: no profile (none matched, not read yet, refused) shows the tree values', [T.cardView(treeCard, null), T.cardView(treeCard, undefined), T.cardView(treeCard, 'junk')].map(function (v) {
+      return [v.major, v.minor, v.grad, v.linkedin, v.bio, v.societies, v.resumeUrl];
+    }), [0, 1, 2].map(function () { return ['Chemical Engineering', 'Math', 'May 2027', 'https://www.linkedin.com/in/ben-tree', '', '', '']; }));
+    eq('tree card: blank or bad profile values fall back to the tree (graduation not a term code, a look-alike or http LinkedIn, text that is not text)',
+      (function () { var v = T.cardView(treeCard, { major: '   ', minor: 5, gradTerm: 'Spring 2028', linkedin: 'https://linkedin.com.evil.example/in/x', bio: { x: 1 }, societies: ' ' }); return [v.major, v.minor, v.grad, v.linkedin, v.bio, v.societies]; })(),
+      ['Chemical Engineering', 'Math', 'May 2027', 'https://www.linkedin.com/in/ben-tree', '', '']);
+    eq('tree card: the resume link only with the resume bank OK (true) and https',
+      [T.cardView(treeCard, { resumeUrl: 'https://drive.google.com/x' }).resumeUrl, T.cardView(treeCard, { resumeUrl: 'https://drive.google.com/x', resumeBankOk: 'true' }).resumeUrl,
+        T.cardView(treeCard, { resumeUrl: 'javascript:alert(1)', resumeBankOk: true }).resumeUrl, T.cardView(treeCard, { resumeUrl: 'http://example.com/cv', resumeBankOk: true }).resumeUrl], ['', '', '', '']);
+    eq('tree card: a bad LinkedIn left in the tree is dropped too', [T.cardView({ name: 'X', linkedin: 'javascript:alert(1)' }, null).linkedin, T.cardView({ name: 'X', linkedin: 'http://www.linkedin.com/in/x' }, null).linkedin], ['', '']);
+    eq('tree card: the graduation in words is OpsCore.gradText\'s', [T.cardView({}, { gradTerm: 'S28' }).grad, T.cardView({}, { gradTerm: 'F26' }).grad], [C.gradText('S28'), C.gradText('F26')]);
+    eq('tree card: neither the tree member nor the profile is changed', (function () {
+      var m = { name: 'A', major: 'X' }, p = { major: 'Y' }; T.cardView(m, p); return [m, p]; })(), [{ name: 'A', major: 'X' }, { major: 'Y' }]);
 
     // ── Family tree wheel zoom: the step follows the distance, not the number of events ──
     function r3(x) { return Math.round(x * 1000) / 1000; }

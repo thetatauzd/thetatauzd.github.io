@@ -223,6 +223,16 @@
   }
 
   /**
+   * A brother, not a pledge: every approved account whose status (or legacy role) is not 'pnm'; admins always.
+   * The Resume bank's test (menu and page), the same rule as the Portal Links audience "Brothers (not PNMs)".
+   */
+  function isBrother(profile) {
+    if (!profile) return false;
+    if (profile.role === 'admin') return true;
+    return profile.status !== 'pnm' && profile.role !== 'pnm';
+  }
+
+  /**
    * Sign in with Google. Returns promise.
    */
   function signInWithGoogle() {
@@ -333,6 +343,7 @@
    *   roles: shown to those legacy roles
    *   officer: shown to officers only (see isOfficer)
    *   updateOpen: shown while a semester update window is open and he is asked (profile.updateTerm, set by the takeover)
+   *   brothers: not shown to pledges (isBrother)
    */
   var NAV = {
     me: [
@@ -343,6 +354,7 @@
       { href: 'excuse', label: 'Request an excuse' },
       { href: 'log-service', label: 'Log service hours' },
       { href: 'family-tree', label: 'Family tree' },
+      { href: 'resume-bank', label: 'Resume bank', brothers: true },
       { href: 'timer', label: 'Event timer', roles: ['rush_chair', 'admin'] },
       { href: '/', label: 'Back to site' }
     ],
@@ -376,6 +388,7 @@
       if (it.roles && it.roles.indexOf((profile && profile.role) || '') === -1) return false;
       if (it.officer && !isOfficer(profile)) return false;
       if (it.updateOpen && !(profile && profile.updateTerm)) return false;
+      if (it.brothers && !isBrother(profile)) return false;
       return true;
     });
   }
@@ -658,6 +671,7 @@
     requirePerm: requirePerm,
     hasPerm: hasPerm,
     isOfficer: isOfficer,
+    isBrother: isBrother,
     visibleNav: visibleNav,
     navSheetHtml: navSheetHtml,
     makeNavSheet: makeNavSheet,

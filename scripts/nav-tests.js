@@ -35,7 +35,7 @@ function navHrefs(group, profile) {
   return A.visibleNav(group, profile).filter(function (it) { return it.href; }).map(function (it) { return it.href; });
 }
 var GUIDE = 'https://github.com/thetatauzd/thetatauzd.github.io/blob/main/portal/docs/officer-guide.md';
-var ME = ['/portal', 'voting', 'tracker', 'excuse', 'log-service', 'family-tree', '/'];
+var ME = ['/portal', 'voting', 'tracker', 'excuse', 'log-service', 'family-tree', 'resume-bank', '/'];
 var OPS = ['attendance', 'standards-board', 'treasurer', 'service', 'marshal', 'brother-updates', 'semester', 'settings', GUIDE];
 var ADMIN = ['admin', 'portal-links', 'newsletters-admin', 'site-admin', 'standards', 'regent', 'history'];
 
@@ -64,6 +64,19 @@ eq('no open window (no updateTerm): no Semester update link, for a brother or an
 eq('admin with an open window: the link too, laptop menu and phone sheet alike',
   [navHrefs('me', { role: 'admin', updateTerm: 'S27' }).indexOf('update'), hrefs(A.navSheetHtml({ role: 'admin', name: 'Jordan Admin', updateTerm: 'S27' })).indexOf('update')], [1, 1]);
 
+// The Resume bank: every approved member but pledges (the Portal Links audience "Brothers (not PNMs)"), admins always.
+ok('Resume bank: the link reads Resume bank, right after Family tree', A.navSheetHtml(brother).indexOf('<a href="family-tree">Family tree</a><a href="resume-bank">Resume bank</a>') !== -1);
+eq('Resume bank: not for a pledge (status pnm, or the legacy role pnm), laptop menu and phone sheet alike',
+  [navHrefs('me', { role: 'member', status: 'pnm' }).indexOf('resume-bank'), navHrefs('me', { role: 'pnm' }).indexOf('resume-bank'),
+    hrefs(A.navSheetHtml({ role: 'member', name: 'Parker Pledge', status: 'pnm' })).indexOf('resume-bank')], [-1, -1, -1]);
+eq('Resume bank: a pledge keeps every other page of his own', navHrefs('me', { role: 'member', status: 'pnm' }), ME.filter(function (x) { return x !== 'resume-bank'; }));
+eq('Resume bank: active, co-op, abroad and alumni see it, and an admin',
+  ['active', 'coop', 'abroad', 'alumnus'].map(function (st) { return navHrefs('me', { role: 'member', status: st }).indexOf('resume-bank') !== -1; })
+    .concat([navHrefs('me', { role: 'admin', status: 'pnm' }).indexOf('resume-bank') !== -1]), [true, true, true, true, true]);
+eq('Resume bank: PortalAuth.isBrother is the same test the page uses',
+  [A.isBrother({ role: 'member', status: 'active' }), A.isBrother({ role: 'member', status: 'pnm' }), A.isBrother({ role: 'pnm' }), A.isBrother({ role: 'admin', status: 'pnm' }), A.isBrother(null)],
+  [true, false, false, true, false]);
+
 // Empty perms and positions are still a plain brother.
 eq('brother with empty perms and positions: same list',
   hrefs(A.navSheetHtml({ role: 'member', name: 'Alex Example', perms: { finance: false }, positions: {} })), ME);
@@ -86,7 +99,7 @@ eq('position only: Chapter Ops holds the guide alone', hrefs(h), ME.concat([GUID
 
 // The legacy rush_chair role: the Event Timer, nothing else extra.
 h = A.navSheetHtml({ role: 'rush_chair', name: 'Rory Rush' });
-eq('rush chair: own pages plus the Event Timer', hrefs(h), ['/portal', 'voting', 'tracker', 'excuse', 'log-service', 'family-tree', 'timer', '/']);
+eq('rush chair: own pages plus the Event Timer', hrefs(h), ['/portal', 'voting', 'tracker', 'excuse', 'log-service', 'family-tree', 'resume-bank', 'timer', '/']);
 ok('rush chair: no Admin heading', labels(h).indexOf('Admin') === -1);
 
 // A role that only looks like admin is not admin.
@@ -97,7 +110,7 @@ ok('role "Admin" (wrong case): no Admin items', ADMIN.every(function (x) { retur
 var admin = { role: 'admin', name: 'Jordan Admin' };
 h = A.navSheetHtml(admin);
 eq('admin: own pages (with timer), all of Chapter Ops, all of Admin', hrefs(h),
-  ['/portal', 'voting', 'tracker', 'excuse', 'log-service', 'family-tree', 'timer', '/'].concat(OPS, ADMIN));
+  ['/portal', 'voting', 'tracker', 'excuse', 'log-service', 'family-tree', 'resume-bank', 'timer', '/'].concat(OPS, ADMIN));
 eq('admin: headings in order, Voting inside Admin', labels(h), ['Jordan Admin', 'Chapter Ops', 'Admin', 'Voting']);
 ok('admin: the Officer guide opens in a new tab', h.indexOf('<a href="' + GUIDE + '" target="_blank" rel="noopener">Officer guide</a>') !== -1);
 

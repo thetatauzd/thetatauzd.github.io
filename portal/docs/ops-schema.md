@@ -200,7 +200,7 @@ pledgeAttendance/{classId}/{meetingId}/{uid} { present, markedBy, markedAt }
 Each semester every brother (active, co-op, abroad) and every pledge sends an update: his status for the semester, an
 Early Alumnus request and his info. The math is pure in `ops-core.js` (`mustSendUpdate`, `openUpdateTerm`,
 `isUpdateExempt`, `portalPath`, `updateReturnPath`, `nextStatus`, `statusChanges`, `brotherListDiff`, `listText`, `listNameMatches`, `earlyAlumEntries`, `duesStatusFlag`, `termDuesCharge`, `gradTermFromText`,
-`gradText`, `updateCounts`, `updateNotSent`, `earlyAlumRequests`, `statusesToApply`, `startStatusChanges`, `startDuesPayers`, `earlyAlumApproved`, `adminsAfter`, `alumniBeforeGrad`, `earlyAlumDecision`, `sheetCell`). `members` is the capability
+`gradText`, `updateCounts`, `updateNotSent`, `earlyAlumRequests`, `statusesToApply`, `startStatusChanges`, `startDuesPayers`, `earlyAlumApproved`, `adminsAfter`, `alumniBeforeGrad`, `earlyAlumDecision`, `sheetCell`, `httpsUrl`, `linkedinUrl`, `resumeBankRows`). `members` is the capability
 ("Member records").
 
 ```
@@ -266,6 +266,14 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   (`memberProfiles/{uid}` `.validate`), because a removed field runs no rule of its own: unticking (`false`) or
   removing `resumeBankOk` (`null`) while a link is stored is refused, for officers too. The page removes `resumeUrl`
   in the same update.
+  The Resume bank page (`resume-bank.html`, `js/resume-bank.js`; every brother, not pledges: `PortalAuth.isBrother`)
+  reads `memberProfiles` through the `resumeBankOk` index (`equalTo(true)`) and the directory, and lists
+  `OpsCore.resumeBankRows`: only `resumeBankOk === true` with an https link (`OpsCore.httpsUrl`) and a name in the
+  directory; name, major, graduation (`OpsCore.gradText`), LinkedIn (`OpsCore.linkedinUrl`: linkedin.com or a
+  subdomain) and the resume link, opened in a new tab with `rel="noopener noreferrer"`. Never a phone, an email, a
+  status or a bio. Every value goes in as text. `scripts/resume-bank-tests.js` pins it.
+- **On the Family Tree card.** A tree member's card shows his profile over the tree's values
+  (`FamilyTreeCore.cardView`, below under Family tree).
 - **Early Alumnus.** His request is `updates/{term}/{uid}/earlyAlum: true`. `earlyAlum/{term}/{uid}` is written at
   the decision: a denial by `members` holders or admins, an approval only by admins or holders of both `members` and
   `finance`. Approving writes money, so a `members`-only approval is refused even when it is written without the
@@ -431,6 +439,16 @@ familyTree/history/{push} { action: add|edit|delete|import, memberId, name, befo
 ```
 Facts are only "who is whose big"; `js/family-tree-core.js` (pure, tested in `ops-tests.html`) turns them into families, rows per pledge class and a tidy layout, and refuses loops. `family-tree.html` draws it as pannable SVG (one finger pans, two pinch), exports the same drawing to PNG on a canvas (≤ 15 M pixels on iOS, so a phone exports one family at a time), and lets `tree` holders edit in a side panel / bottom sheet. Co-big (`big2Id`) draws a dashed line. `name` is the everyday name, `fullName` the Brother List's legal name; both are searchable, and every approved member can read both. Office signs follow the national list: Regent X, Vice Regent Y, Scribe V, Treasurer Z, Corresponding Secretary R, Marshal W, Inner Guard T, Outer Guard U; doubled = past, tripled = grand (`FamilyTreeCore.OFFICES`, `signs`, `parseSigns`). Photos: ~116 × 15 KB ≈ 1.7 MB in the database, loaded once after the pills draw. Deleting a member re-attaches their littles to the deleted member's big.
 
+**Profiles on the card.** A person's card shows his own profile from his semester update over the tree's values
+(`FamilyTreeCore.cardView`, pure): major, minor, graduation (a term code, in words), LinkedIn (linkedin.com or a
+subdomain), plus his bio, technical societies and the resume link he shared (https, only while `resumeBankOk` is true).
+Name, roll, class, family, offices, standing and notes always come from the tree, and a bad link is never shown. The
+account is found by roll number (`FamilyTreeCore.profileUids`: the directory's `rollNumber` and the tree's `roll`,
+both by `OpsCore.rollKey`, the first number); a roll that two accounts or two tree members share, or none, shows the
+tree's values only. The Me button finds you by the same rule (`FamilyTreeCore.memberByRoll`), then by name.
+`memberProfiles/{uid}` and `memberPhotos/{uid}` are read only when that card opens, one brother at a time, and kept for
+the visit; his photo is used only when it is a JPEG data URL (`PortalPhotos.isPhotoData`), else the tree photo.
+
 **Standing is for officers only.** Officers (`FamilyTreeCore.isOfficer`, the same rule as the read rule) load `familyTree/private` and see the black pill, the standing chip and the note. Everyone else never asks for it, and resigned or removed brothers are drawn like everyone else. Save and remove write `members/{id}` and `private/{id}` separately. A picture export draws everyone alike unless an officer picks "Black pills (officers only)". A backup file keeps standing in a separate `private` map, and only when an officer whose private copy loaded downloads it.
 
 **First fill.** The tree is filled once by an admin with **Restore from a backup file** while it is empty, using a private copy of the 2026 poster file (the Canva poster reconciled against the Drive Brother List) that is kept in an officers-only Drive folder and NEVER in this repository. `FamilyTreeCore.restorePlan` reads both file shapes (status/note inside each member, or a `private` map), lists anything the rules would refuse before writing, and the page writes members, the whole `private` node, meta and history in one update, then photos in chunks of 40. Until the familyTree rules are published, that update is refused as a whole and nothing is saved.
@@ -446,6 +464,8 @@ The three header menus are built by `NAV` in `js/auth.js`. Every page ships empt
 - `section: 'Label'`: a heading line inside a menu (the Admin menu's Voting group).
 - `updateOpen: true`: only while a semester update window is open and he is asked (`profile.updateTerm`, set by the
   takeover; the Semester update link). Not shown on the exempt pages, which read nothing.
+- `brothers: true`: not for pledges (`PortalAuth.isBrother`: status or legacy role `pnm`; admins always), the same rule
+  as the Portal Links audience "Brothers (not PNMs)" (the Resume bank).
 
 `PortalAuth.visibleNav(group, profile)` gives the entries one person sees (the home page's officer card uses it).
 Regent View and Standards are admin-only.
@@ -469,7 +489,8 @@ Regent View and Standards are admin-only.
 | timer | everyone views; `rush_chair` and admin control | synced countdown |
 | voting | everyone; only `active` votes | enter the session code |
 | update | brothers and pledges (own); admin and `members` with `?uid=` | the semester update: status (brothers), away details, Early Alumnus request, profile, private details, photo; the takeover sends him here (`?return=`) |
-| family-tree | every approved member (standing and notes: officers; edit: `tree`, exec by default) | big/little lineage: search, families, person cards, PNG export, editor, restore from a backup file (admin, empty tree) |
+| family-tree | every approved member (standing and notes: officers; edit: `tree`, exec by default) | big/little lineage: search, families, person cards (with his profile from the semester update), PNG export, editor, restore from a backup file (admin, empty tree) |
+| resume-bank | every brother (not pledges) | the resumes brothers shared on their semester update: name, major, graduation, LinkedIn, resume link |
 
 ## Term rollover (Semester Setup page)
 
