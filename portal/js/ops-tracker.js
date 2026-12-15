@@ -1,5 +1,5 @@
 /**
- * My Tracker (tracker.html): every member's Theta Tau Tracker, read from the portal database.
+ * My Tracker (tracker.html): every member's own tracker, read from the portal database.
  *
  * Standing, demerit history, attendance, dues and fees, service hours and (for PNMs) pledge progress for the
  * current term, computed by OpsCore from the brother's own records with the settings for that term
