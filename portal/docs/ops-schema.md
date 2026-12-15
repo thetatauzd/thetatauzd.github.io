@@ -34,12 +34,13 @@ directory/{uid}      { name, rollNumber, status, positions, sortOrder, pledgedIn
                                                                   -- pledgedIn only when set
 roster/{roll}        { name }                                             -- sign-up autofill (child reads only)
 rosterByName/{key}   { roll, name }                                       -- key = OpsCore.rosterNameKey(name) (none when empty or long)
-statusHistory/{uid}/{id}  { from, to, effective, by, byName, at }                   -- appended by saveUser on every status change
+statusHistory/{uid}/{id}  { from, to, effective, by, byName, at }                   -- appended on every status change (userWrites:
+                                                                                    -- saveUser, and an admin's Semester Start)
 meta/schemaVersion   2
 ```
 Statuses (`settings/statuses`): `pending, active, coop, abroad, pnm, alumnus` (labels Pending approval, Active, Co-op, Abroad, Pledge, Alumni; `inactive` and `graduated` were removed in December 2026, when nobody held them). Each has `countsAsActive` (on roll call, quorum, "active brothers"), `chargedDues`, `votes`. Every non-pending status can sign in. Only `active` votes. A status change takes effect at the next roll call: attendance only counts events where the person has a mark, and roll call only writes marks for people whose status `countsAsActive` that night.
 
-Write path: `PortalOps.saveUser(uid, patch, profile)`, which recomputes perms and role, mirrors `directory/`, `roster/`, `rosterByName/` in one multi-path update. `PortalOps.migrateUsers` upgrades old role-only records (idempotent).
+Write path: `PortalOps.saveUser(uid, patch, profile, extra)`, which recomputes perms and role, mirrors `directory/`, `roster/`, `rosterByName/` in one multi-path update. The users, directory and statusHistory paths come from `PortalOps.userWrites(uid, cur, patch, profile, settings)` (no reads, no write; the effective day is `patch.statusEffective`), which Semester Setup's Start also uses for the new term's statuses. `PortalOps.migrateUsers` upgrades old role-only records (idempotent).
 
 **Pledge rules** (owner's decision, December 2026). New initiates are full brothers from the day they are made
 active (they vote, are on roll call and the Demerits roster, and see brother links), but for the ONE term they
@@ -194,7 +195,7 @@ pledgeAttendance/{classId}/{meetingId}/{uid} { present, markedBy, markedAt }
 Each semester every brother (active, co-op, abroad) and every pledge sends an update: his status for the semester, an
 Early Alumnus request and his info. The math is pure in `ops-core.js` (`mustSendUpdate`, `openUpdateTerm`,
 `isUpdateExempt`, `portalPath`, `updateReturnPath`, `nextStatus`, `statusChanges`, `brotherListDiff`, `listText`, `listNameMatches`, `earlyAlumEntries`, `duesStatusFlag`, `termDuesCharge`, `gradTermFromText`,
-`gradText`, `updateCounts`, `updateNotSent`, `earlyAlumRequests`, `statusesToApply`, `earlyAlumDecision`, `sheetCell`). `members` is the capability
+`gradText`, `updateCounts`, `updateNotSent`, `earlyAlumRequests`, `statusesToApply`, `startStatusChanges`, `startDuesPayers`, `earlyAlumDecision`, `sheetCell`). `members` is the capability
 ("Member records").
 
 ```
@@ -211,7 +212,7 @@ updates/{term}/{uid}      { status: active|coop|abroad|alumnus, away: { where, o
                             earlyAlum (true: he asks for Early Alumnus), submittedAt (required),
                             statusAt (when his status answer last changed: kept when he sends the same status again) }
 updateMarks/{term}/{uid}  { enteredBy, enteredByName, enteredAt,                    -- an officer filled it in for him
-                            appliedAt, appliedBy, appliedByName, appliedStatus,     -- his status was applied
+                            appliedAt, appliedBy, appliedByName, appliedStatus,     -- his status was applied (Apply, or an admin's Start)
                             brotherList: { sentAt, sentBy, sentByName,              -- the last send
                                            fields: { major|minor|graduation|phone|schoolEmail|personalEmail: value sent } } }
                                            -- fields: every field written this term, the last value of each
@@ -272,7 +273,8 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   "cannot be read yet" line, never a count or a list. Tabs: Status (the status changes, the Early Alumnus requests,
   everyone's status), Not sent yet and Brother List; Export to Excel (every update with his info; `OpsCore.sheetCell` puts an
   apostrophe before text that starts with `= + - @`).
-  - Status changes: before the term starts, the changes Start applies (`statusChanges`), nothing to do on the page.
+  - Status changes: before the term starts, the changes Start applies (`statusChanges`; Start itself leaves out one already
+    applied or older than a later change by hand, `startStatusChanges`), nothing to do on the page.
     While it is the current term, `statusesToApply`: an update (its `statusAt`, else its `submittedAt`) or an Early
     Alumnus approval (its `decidedAt`) dated after his last `statusHistory` entry and after `updateMarks appliedAt`, so
     an old answer never undoes a change an admin made by hand; a passed graduation waits for Start. Apply is admin only:
@@ -483,8 +485,21 @@ service date checks (`OpsCore.serviceDateProblem`) always have a lower bound in 
   of today with `pnm: OpsCore.pledgeRules(entry, closing term)`. A new brother in the term he pledged is on pledge
   rules, which carry nothing, so he is left out (before December 2026 a pledge was measured against the brother
   requirement);
-- how many brothers would be charged dues in the new term: statuses with `chargedDues`, less anyone on pledge rules
-  in the new term (with no Dues due date: "Set a Dues due date to charge dues to the N brothers who pay them.");
+- the new term's status changes, `OpsCore.startStatusChanges` on `updates/{new}`, `memberProfiles`, `earlyAlum/{new}`,
+  `updateMarks/{new}` and `statusHistory`: an update (his status answer) or an approved Early Alumnus, less one already
+  applied (`appliedAt`) or older than a later `statusHistory` entry (a change by hand stays), and every passed
+  graduation (`gradTerm` before the new term, no status sent). Each row: his name, the new status, his status now and
+  why. An admin's Start changes them; for anyone else the line says "Only an admin can change statuses, so Start
+  leaves them as they are. An admin applies these on the Brother updates page, and sets the graduations on User
+  Management." (the rules let only an admin write `users`; the Brother updates page lists the updates and approvals,
+  never a graduation). When any of those reads is refused or fails (the rules not published, a settings holder without
+  `members`): "The status changes for {term} cannot be read right now, so Start changes no statuses.", and Start
+  charges no dues either (a failed read is never taken as "no changes");
+- how many brothers would be charged dues in the new term, by each brother's NEW status (`OpsCore.startDuesPayers`:
+  statuses with `chargedDues`, less anyone on pledge rules in the new term, and never a brother whose Early Alumnus
+  request for the new term is approved, even when his status change was left out); "..., going by the {new}
+  statuses." when any status changes (with no Dues due date: "Set a Dues due date to charge dues to the N brothers who
+  pay them.");
 - what happens to the balances owed: "N brothers owe $X in {old}; ticked, their balances move to {new} as one charge
   each." or, with the carry box off, "... their balances will stay in {old}." This line follows the boxes.
 
@@ -497,8 +512,10 @@ now exists ("{id} already exists. Pick the next semester's code.") or `currentTe
 loaded ("The current term is now {X}. Reload the page."; "{old} is already closed. Reload the page." if it was
 closed), so a stale preview cannot overwrite a started term or close a term twice. Preview runs the same check.
 
-**Start the semester** reads the directory and the closing term's ledger again (a payment recorded after the preview
-is not carried) and writes ONE multi-path update:
+**Start the semester** reads the directory, the closing term's ledger and the new term's status facts again (a payment
+recorded after the preview is not carried; a change by hand or an update sent after the preview decides; a status read
+that fails now stops Start with "The {new} status changes could not be read again, so nothing was started. Try
+again.") and writes ONE multi-path update:
 1. `terms/{old}/status = 'closed'`, `terms/{old}/closedAt = now` (ISO time).
 2. From `OpsCore.closingWrites` (pure, tested in `ops-tests.html`), for the closing term:
    - `terms/{old}/policy = { eventTypes, policy, savedAt }`: the numbers the term was run with, so a later settings
@@ -521,10 +538,20 @@ is not carried) and writes ONE multi-path update:
 3. `terms/{next}` (`label`, dates, `duesDueDate`, `status: 'active'`, `duesChargedAt` when dues are charged) and
    `settings/currentTerm = next`.
 4. `rollover/{next}/{uid} = { points, from, note }` for each roll-over in the preview (when ticked).
-5. `ledger/{next}/{uid}/dues_{next}` for every status with `chargedDues`, less anyone on pledge rules in the new term (when ticked and a dues date is set).
+5. `ledger/{next}/{uid}/dues_{next}` for every brother `OpsCore.startDuesPayers` gives: his status in the new term has
+   `chargedDues`, he is not on pledge rules there, and his Early Alumnus request for it is not approved (when ticked, a
+   dues date is set and the status facts could be read). An `earlyalum_*` fee already in `ledger/{next}` (a decision
+   made before Start) is left alone.
+6. An admin's Start only, for each `startStatusChanges` change (read again now): `PortalOps.userWrites` on his
+   `users/{uid}` read now (`users/{uid}`, `directory/{uid}`, a `statusHistory/{uid}` row with `effective` the new
+   term's start day) and `updateMarks/{next}/{uid}/appliedAt`, `appliedBy` (his uid), `appliedByName`, `appliedStatus`
+   as leaf paths (an officer's `enteredBy` mark stays), so the Brother updates page does not offer it again. A changed
+   brother with no `users` record stops Start ("The account of {name} cannot be found, so nothing was started.").
+   Anyone else's Start writes none of these paths (the rules would refuse the whole update).
 
 No path is inside another (`terms/{old}/…` children sit beside `status` and `closedAt`; `duesChargedAt` goes inside
-the new term object). The ledger never overwrites, so `dues_{next}`, `balance_{old}` and the `carry_` keys are new
+the new term object; the status writes are added through a check that throws, writing nothing, on a path that is
+already there or sits above or below another). The ledger never overwrites, so `dues_{next}`, `balance_{old}` and the `carry_` keys are new
 keys.
 
 ## Decisions (owner, 2026)

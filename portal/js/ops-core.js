@@ -1492,6 +1492,37 @@
   }
 
   /**
+   * The status changes Semester Setup's Start applies for newTerm: statusChanges(directory, updates, profiles,
+   * earlyAlum, newTerm) less an update or an Early Alumnus approval that statusesToApply leaves out (already applied,
+   * per updateMarks appliedAt, or older than a later statusHistory entry, so a change an admin made by hand stays),
+   * plus every graduation (statusesToApply never lists one: Start applies it). By name, like statusChanges; a kept
+   * update or approval carries `since`. updates, earlyAlum, marks: by uid for newTerm (updates/{newTerm},
+   * earlyAlum/{newTerm}, updateMarks/{newTerm}); profiles: memberProfiles; history: statusHistory; any may be null.
+   */
+  function startStatusChanges(directory, updates, profiles, earlyAlum, marks, history, newTerm) {
+    var all = statusChanges(directory, updates, profiles, earlyAlum, newTerm), kept = {};
+    statusesToApply(all, updates, earlyAlum, marks, history).forEach(function (c) { kept[c.uid] = c; });
+    return all.filter(function (c) { return c.why === 'graduated' || own(kept, c.uid); })
+      .map(function (c) { return own(kept, c.uid) ? kept[c.uid] : c; });
+  }
+
+  /**
+   * The uids Start charges brother dues for newTerm, in directory order: his status in newTerm (the `to` of his entry in
+   * changes, else his directory status) pays dues (paysDues: a status with chargedDues, not on pledge rules in newTerm),
+   * and never a brother whose Early Alumnus request for newTerm is approved (earlyAlum/{newTerm}/{uid}.decision), even
+   * when his status change was left out. changes: startStatusChanges; earlyAlum: by uid; any may be null.
+   */
+  function startDuesPayers(directory, changes, earlyAlum, newTerm, settings) {
+    var dir = isObj(directory) ? directory : {}, ea = isObj(earlyAlum) ? earlyAlum : {}, to = {};
+    (changes || []).forEach(function (c) { if (isObj(c) && typeof c.uid === 'string' && typeof c.to === 'string') to[c.uid] = c.to; });
+    return Object.keys(dir).filter(function (uid) {
+      var d = dir[uid];
+      if (!isObj(d) || (isObj(ea[uid]) && ea[uid].decision === 'approved')) return false;
+      return paysDues({ status: own(to, uid) ? to[uid] : d.status, pledgedIn: d.pledgedIn }, newTerm, settings);
+    });
+  }
+
+  /**
    * Everything one Early Alumnus decision writes, as { path: value } for ONE multi-path update (all or nothing):
    *   earlyAlum/{term}/{uid}             { decision, meetingDate, decidedBy (me.uid), decidedByName, decidedAt (now),
    *                                        requestedAt (when known), feeChargeKey (approved with a fee),
@@ -1726,6 +1757,8 @@
     updateNotSent: updateNotSent,
     earlyAlumRequests: earlyAlumRequests,
     statusesToApply: statusesToApply,
+    startStatusChanges: startStatusChanges,
+    startDuesPayers: startDuesPayers,
     earlyAlumDecision: earlyAlumDecision,
     sheetCell: sheetCell,
     pledgeReadiness: pledgeReadiness,

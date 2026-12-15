@@ -1,0 +1,536 @@
+#!/usr/bin/env node
+/**
+ * Semester Setup's Start applies the next semester's statuses (portal/semester.html + portal/js/semester.js), run for
+ * real in node on a small tree DOM built from the page, with the real ops-core.js, ops-db.js (PortalOps, its userWrites
+ * and saveUser) and members-db.js over an in-memory stand-in for firebase.database() (multi-path updates all or nothing,
+ * an update holding a path and its child refused, refused reads, push keys). PortalAuth and confirm are stubbed.
+ * Every write lands in the in-memory store; nothing touches the live database, and Start is never pressed on the site.
+ * Checks:
+ *   - the preview lists OpsCore.startStatusChanges for the new term (an update, an Early Alumnus approval, a passed
+ *     graduation), never a change older than a later change by hand, and counts dues on the NEW statuses;
+ *   - an admin's Start: ONE update holding users, directory and statusHistory (PortalOps.userWrites) and
+ *     updateMarks/{new}/{uid} appliedAt, appliedBy, appliedByName, appliedStatus for each change, beside the closing
+ *     writes; dues by the new statuses, never to an approved Early Alumnus; an earlyalum_* entry is left alone; an
+ *     officer's earlier mark (enteredBy) stays;
+ *   - a non-admin starter (settings, finance, members): the list with "An admin applies these on the Brother updates
+ *     page" and its link, and a Start with no users, directory, statusHistory or updateMarks path, dues still by the
+ *     new statuses;
+ *   - a read that is refused or fails: a calm "cannot be read" line, Start changes no status and charges no dues; a
+ *     read that fails only at Start stops Start (nothing written);
+ *   - Start reads the statuses again, so a change made after the preview (a change by hand, a new update) decides;
+ *   - userWrites gives the same users, directory and statusHistory paths saveUser writes.
+ * Every name and roll is invented.
+ * Usage: node scripts/semester-start-tests.js
+ */
+'use strict';
+var fs = require('fs');
+var path = require('path');
+var vm = require('vm');
+
+var root = path.join(__dirname, '..');
+function src(rel) { return fs.readFileSync(path.join(root, rel), 'utf8'); }
+var SEM_HTML = src('portal/semester.html');
+var CORE = src('portal/js/ops-core.js'), OPSDB = src('portal/js/ops-db.js'), MEMBERS = src('portal/js/members-db.js'), SEM_JS = src('portal/js/semester.js');
+var pass = 0, fail = 0;
+function eq(name, got, want) {
+  var g = JSON.stringify(got), w = JSON.stringify(want);
+  if (g === w) { pass++; console.log('OK: ' + name); }
+  else { fail++; console.log('FAIL: ' + name + '\n  got  ' + g + '\n  want ' + w); }
+}
+process.on('unhandledRejection', function (e) { fail++; console.log('FAIL: an unhandled rejection: ' + (e && e.stack || e)); });
+
+// ── A small tree DOM: elements and text, ids, classes, attributes, innerHTML both ways, events that bubble ──
+var VOID = { input: 1, img: 1, br: 1, meta: 1, link: 1, hr: 1, source: 1 };
+function decode(s) { return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'); }
+function encText(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function encAttr(s) { return encText(s).replace(/"/g, '&quot;'); }
+
+function Text(t) { this.nodeType = 3; this.data = t; this.parentNode = null; }
+function El(doc, tag, attrs) {
+  this.ownerDocument = doc; this.nodeType = 1; this.tagName = tag.toUpperCase(); this.attrs = attrs || {};
+  this.childNodes = []; this.parentNode = null; this.listeners = {};
+  this.value = this.attrs.value || ''; this.checked = 'checked' in this.attrs; this.disabled = 'disabled' in this.attrs;
+  this.validity = { badInput: false };
+}
+El.prototype = {
+  get id() { return this.attrs.id || ''; },
+  get className() { return this.attrs['class'] || ''; }, set className(v) { this.attrs['class'] = String(v); },
+  get type() { return (this.attrs.type || '').toLowerCase(); },
+  get textContent() { return this.childNodes.map(function (n) { return n.nodeType === 3 ? n.data : n.textContent; }).join(''); },
+  set textContent(v) { this.childNodes = []; if (v !== '' && v != null) this.appendChild(new Text(String(v))); },
+  get innerHTML() { return this.childNodes.map(serialize).join(''); },
+  set innerHTML(html) { var self = this; this.childNodes = []; parseInto(this.ownerDocument, self, String(html)); },
+  get classList() {
+    var self = this;
+    function list() { return self.className.split(/\s+/).filter(Boolean); }
+    function set(a) { self.className = a.join(' '); }
+    return {
+      contains: function (c) { return list().indexOf(c) !== -1; },
+      add: function (c) { var a = list(); if (a.indexOf(c) === -1) a.push(c); set(a); },
+      remove: function (c) { set(list().filter(function (x) { return x !== c; })); },
+      toggle: function (c, on) { var has = list().indexOf(c) !== -1; if (on === undefined) on = !has; if (on) this.add(c); else this.remove(c); return on; }
+    };
+  },
+  getAttribute: function (a) { return Object.prototype.hasOwnProperty.call(this.attrs, a) ? this.attrs[a] : null; },
+  setAttribute: function (a, v) { this.attrs[a] = String(v); },
+  removeAttribute: function (a) { delete this.attrs[a]; },
+  appendChild: function (c) { c.parentNode = this; this.childNodes.push(c); return c; },
+  get children() { return this.childNodes.filter(function (n) { return n.nodeType === 1; }); },
+  contains: function (n) { for (; n; n = n.parentNode) if (n === this) return true; return false; },
+  closest: function (sel) { for (var e = this; e && e.nodeType === 1; e = e.parentNode) if (matchSimple(e, sel)) return e; return null; },
+  querySelectorAll: function (sel) { return queryAll(this, sel); },
+  querySelector: function (sel) { return queryAll(this, sel)[0] || null; },
+  addEventListener: function (t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); },
+  fire: function (t, extra) {
+    var ev = { type: t, target: this, preventDefault: function () {} };
+    Object.keys(extra || {}).forEach(function (k) { ev[k] = extra[k]; });
+    for (var e = this; e; e = e.parentNode) (e.listeners[t] || []).slice().forEach(function (fn) { fn.call(e, ev); });
+  },
+  focus: function () { this.ownerDocument.activeElement = this; },
+  scrollIntoView: function () {}
+};
+function serialize(n) {
+  if (n.nodeType === 3) return encText(n.data);
+  var tag = n.tagName.toLowerCase();
+  var a = Object.keys(n.attrs).map(function (k) { return ' ' + k + '="' + encAttr(n.attrs[k]) + '"'; }).join('');
+  return '<' + tag + a + '>' + (VOID[tag] ? '' : n.childNodes.map(serialize).join('') + '</' + tag + '>');
+}
+function descendants(node, out) {
+  node.childNodes.forEach(function (c) { if (c.nodeType === 1) { out.push(c); descendants(c, out); } });
+  return out;
+}
+function matchSimple(el, sel) {
+  var m = /^([a-z0-9]*)((?:#[\w-]+|\.[\w-]+|\[[\w-]+="[^"]*"\])*)$/i.exec(sel.trim());
+  if (!m) throw new Error('selector not supported by the test DOM: ' + sel);
+  if (m[1] && el.tagName !== m[1].toUpperCase()) return false;
+  var parts = m[2].match(/#[\w-]+|\.[\w-]+|\[[\w-]+="[^"]*"\]/g) || [];
+  return parts.every(function (p) {
+    if (p[0] === '#') return el.id === p.slice(1);
+    if (p[0] === '.') return el.classList.contains(p.slice(1));
+    var a = /^\[([\w-]+)="([^"]*)"\]$/.exec(p);
+    return el.getAttribute(a[1]) === a[2];
+  });
+}
+function queryAll(scope, sel) {
+  var lists = sel.split(',').map(function (s) { return s.trim().split(/\s+/); });
+  return descendants(scope, []).filter(function (el) {
+    return lists.some(function (parts) {
+      if (!matchSimple(el, parts[parts.length - 1])) return false;
+      var i = parts.length - 2;
+      for (var a = el.parentNode; a && i >= 0 && a.nodeType === 1; a = a.parentNode) if (matchSimple(a, parts[i])) i--;
+      return i < 0;
+    });
+  });
+}
+function parseInto(doc, top0, html) {
+  html = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<script[\s\S]*?<\/script>/g, '');
+  var stack = [top0], re = /<(\/?)([a-zA-Z0-9]+)([^>]*)>|([^<]+)/g, m;
+  while ((m = re.exec(html))) {
+    var top = stack[stack.length - 1];
+    if (m[4] !== undefined) { if (m[4].trim()) top.appendChild(new Text(decode(m[4]))); continue; }
+    var tag = m[2].toLowerCase();
+    if (m[1]) { for (var i = stack.length - 1; i > 0; i--) if (stack[i].tagName === tag.toUpperCase()) { stack.length = i; break; } continue; }
+    var attrs = {}, a, are = /([\w:-]+)(?:="([^"]*)")?/g;
+    while ((a = are.exec(m[3]))) attrs[a[1]] = a[2] === undefined ? '' : decode(a[2]);
+    var el = new El(doc, tag, attrs);
+    top.appendChild(el);
+    if (!VOID[tag] && !/\/$/.test(m[3])) stack.push(el);
+  }
+}
+
+// ── An in-memory firebase.database(): once and on (a read refused under a denied path), push, update (all or nothing,
+// no ancestor paths, no undefined), set. Every update is kept, in order. ──
+function makeDb(world, denied, refuseWrites) {
+  var store = JSON.parse(JSON.stringify(world || {})), pushes = 0, log = { updates: [], reads: [] };
+  function parts(p) { return String(p || '').split('/').filter(Boolean); }
+  function clean(v, where) {
+    if (v === undefined) throw new Error('undefined value at ' + where + ' (Firebase refuses it)');
+    if (v === null || typeof v !== 'object') return v;
+    var out = {}, any = false;
+    Object.keys(v).forEach(function (k) { var c = clean(v[k], where + '/' + k); if (c !== null) { out[k] = c; any = true; } });
+    return any ? out : null;
+  }
+  function read(p) {
+    var cur = store, ps = parts(p);
+    for (var i = 0; i < ps.length; i++) { if (cur == null) return null; cur = cur[ps[i]]; }
+    return cur === undefined ? null : JSON.parse(JSON.stringify(cur));
+  }
+  function write(p, v) {
+    var cur = store, ps = parts(p), last = ps[ps.length - 1];
+    for (var i = 0; i < ps.length - 1; i++) { if (cur[ps[i]] == null || typeof cur[ps[i]] !== 'object') cur[ps[i]] = {}; cur = cur[ps[i]]; }
+    var c = clean(v, p);
+    if (c === null) delete cur[last]; else cur[last] = c;
+  }
+  function isDenied(p) {
+    var q = parts(p).join('/');
+    if (typeof denied === 'function') return denied(q, log);   // a refusal that depends on what happened so far
+    return (denied || []).some(function (d) { return q === d || q.indexOf(d + '/') === 0; });
+  }
+  function ref(p) {
+    p = p || '';
+    return {
+      once: function () {
+        log.reads.push(parts(p).join('/'));
+        if (isDenied(p)) { var e = new Error('PERMISSION_DENIED: Permission denied'); e.code = 'PERMISSION_DENIED'; return Promise.reject(e); }
+        var v = read(p); return Promise.resolve({ val: function () { return v; }, exists: function () { return v !== null; } });
+      },
+      on: function (ev, cb) { var v = read(p); cb({ val: function () { return v; } }); },
+      push: function (v) {
+        var k = 'k' + (++pushes);
+        if (v !== undefined) write((p ? p + '/' : '') + k, v);
+        var pr = Promise.resolve(); pr.key = k; return pr;
+      },
+      update: function (u) {
+        var full = Object.keys(u).map(function (k) { return parts((p ? p + '/' : '') + k).join('/'); });
+        var sorted = full.slice().sort();
+        for (var i = 0; i + 1 < sorted.length; i++) {
+          if (sorted[i] === sorted[i + 1] || sorted[i + 1].indexOf(sorted[i] + '/') === 0) return Promise.reject(new Error('ancestor path ' + sorted[i]));
+        }
+        try { Object.keys(u).forEach(function (k, j) { clean(u[k], full[j]); }); } catch (e) { return Promise.reject(e); }
+        if ((refuseWrites || []).some(function (d) { return full.some(function (q) { return q === d || q.indexOf(d + '/') === 0; }); })) {
+          var pe = new Error('PERMISSION_DENIED: Permission denied'); pe.code = 'PERMISSION_DENIED'; return Promise.reject(pe);
+        }
+        log.updates.push(JSON.parse(JSON.stringify(u)));
+        Object.keys(u).forEach(function (k) { write((p ? p + '/' : '') + k, u[k]); });
+        return Promise.resolve();
+      },
+      set: function (v) { write(p, v); return Promise.resolve(); }
+    };
+  }
+  return { firebase: { database: function () { return { ref: ref }; } }, read: read, log: log };
+}
+
+
+/**
+ * Loads Semester Setup for real. opts.me (the signed-in profile), opts.world (the database), opts.denied (paths whose
+ * read the rules refuse, or a function (path, log)), opts.confirm (the answer to every confirm, or a function
+ * (message, db) that answers it and may change the database while it is open). Resolves once the page has loaded.
+ */
+function page(opts) {
+  var doc = { readyState: 'complete', activeElement: null };
+  var rootEl = new El(doc, 'html', {});
+  parseInto(doc, rootEl, SEM_HTML.slice(SEM_HTML.indexOf('<body'), SEM_HTML.lastIndexOf('</body>')));
+  doc.getElementById = function (id) { return queryAll(rootEl, '#' + id)[0] || null; };
+  doc.querySelector = function (sel) { return queryAll(rootEl, sel)[0] || null; };
+  doc.querySelectorAll = function (sel) { return queryAll(rootEl, sel); };
+  doc.createElement = function (tag) { return new El(doc, tag, {}); };
+  doc.addEventListener = function () {};
+  var db = makeDb(opts.world, opts.denied);
+  var log = { confirms: [], alerts: [], timers: 0 };
+  var me = opts.me;
+  var ctx = {
+    console: { log: function () {}, error: function () {}, warn: function () {} }, Promise: Promise, JSON: JSON, Object: Object, Array: Array, String: String,
+    Number: Number, RegExp: RegExp, Math: Math, Date: Date, Error: Error, isFinite: isFinite, isNaN: isNaN, parseFloat: parseFloat, parseInt: parseInt,
+    encodeURIComponent: encodeURIComponent, document: doc, firebase: db.firebase,
+    confirm: function (m) { log.confirms.push(m); return typeof opts.confirm === 'function' ? opts.confirm(m, db) : opts.confirm !== false; },
+    alert: function (m) { log.alerts.push(m); },
+    setTimeout: function () { log.timers++; return 0; },   // the reload after Start
+    location: { reload: function () {} },
+    PortalAuth: {
+      requirePerm: function (perms) {
+        var list = Array.isArray(perms) ? perms : [perms];
+        return Promise.resolve(list.some(function (p) { return me.role === 'admin' || !!(me.perms && me.perms[p]); }) ? me : null);
+      },
+      initNav: function () {}
+    }
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(CORE, ctx, { filename: 'portal/js/ops-core.js' });
+  vm.runInContext(OPSDB, ctx, { filename: 'portal/js/ops-db.js' });
+  vm.runInContext(MEMBERS, ctx, { filename: 'portal/js/members-db.js' });
+  vm.runInContext(SEM_JS, ctx, { filename: 'portal/js/semester.js' });
+  function $(id) { return doc.getElementById(id); }
+  var pg = {
+    $: $, db: db, log: log, C: ctx.OpsCore, P: ctx.PortalOps,
+    text: function (id) { return $(id) ? $(id).textContent : null; },
+    hidden: function (id) { return $(id).classList.contains('hidden'); },
+    q: function (sel) { return queryAll(rootEl, sel); },
+    /** Fills the new term's boxes (S27, starting Jan 11, dues due Feb 1 unless given) and presses Preview. */
+    preview: function (o) {
+      o = o || {};
+      $('nt-id').value = 'S27'; $('nt-label').value = 'Spring 2027'; $('nt-start').value = '2027-01-11'; $('nt-end').value = '2027-05-07';
+      $('nt-due').value = o.due === undefined ? '2027-02-01' : o.due;
+      if (o.dues === false) { $('nt-dues').checked = false; }
+      $('btn-preview-term').fire('click');
+      return flush();
+    },
+    start: function () { $('btn-start-term').fire('click'); return flush(); },
+    /** The preview's status rows: "name -> new status | now ... | why". */
+    rows: function () {
+      return queryAll(rootEl, '#nt-st-list li.stack-row').map(function (li) {
+        return li.querySelector('.stack-row-title').textContent + ' -> ' + li.querySelector('.stack-row-key').textContent + ' | ' +
+          li.querySelectorAll('.stack-row-meta span').map(function (s) { return s.textContent; }).join(' | ');
+      });
+    },
+    /** Start's one update (the one that moves settings/currentTerm), or null. */
+    startUpdate: function () { return db.log.updates.filter(function (u) { return 'settings/currentTerm' in u; })[0] || null; }
+  };
+  return flush().then(function () { return pg; });
+}
+function flush() {
+  var n = 0;
+  return new Promise(function (resolve) { (function tick() { if (++n > 12) return resolve(); setImmediate(tick); })(); });
+}
+function keys(u, prefix) { return Object.keys(u || {}).filter(function (k) { return k.indexOf(prefix) === 0; }).sort(); }
+function duesPaths(u) { return keys(u, 'ledger/S27/').filter(function (k) { return /\/dues_S27$/.test(k); }); }
+function nested(u) {   // pairs where one path holds another (Firebase refuses the whole update)
+  var ks = Object.keys(u || {}).sort(), out = [];
+  for (var i = 0; i + 1 < ks.length; i++) if (ks[i] === ks[i + 1] || ks[i + 1].indexOf(ks[i] + '/') === 0) out.push(ks[i] + ' > ' + ks[i + 1]);
+  return out;
+}
+
+// ── The invented chapter, closing F26 and starting S27 ──
+var SENT = '2026-12-10T15:00:00.000Z';
+var ADMIN = { uid: 'AD1', name: 'Jordan Admin', email: 'ad1@example.com', role: 'admin', perms: { admin: true } };
+var EXEC = { uid: 'EX1', name: 'Riley Exec', email: 'ex1@example.com', role: 'brother', perms: { finance: true, attendance: true, standards: true, service: true, pledges: true, settings: true, tree: true, members: true } };
+var NEW_NODES = ['updates', 'updateMarks', 'earlyAlum', 'memberProfiles'];   // not readable until the owner publishes the rules
+function person(nm, roll, status, extra) {
+  var p = { name: nm, rollNumber: roll, status: status, positions: {}, sortOrder: 0 };
+  Object.keys(extra || {}).forEach(function (k) { p[k] = extra[k]; });
+  return p;
+}
+var EA_FEE = { type: 'charge', item: 'Early Alumnus fee', amount: 90, dueDate: '2027-01-31', date: '2026-12-12', accruesLate: true, demeritsIfLate: 0, createdBy: 'AD1', createdByName: 'Jordan Admin', createdAt: '2026-12-12T15:00:00.000Z' };
+function world() {
+  var dir = {
+    U1: person('Avery Quill', '501', 'active'),       // sends Co-op (an officer entered it): Co-op, no dues
+    U2: person('Blake Fenn', '502', 'coop'),          // sends Active: Active, dues
+    U3: person('Casey Dune', '503', 'active'),        // no update, graduated in F26: Alumni, no dues
+    U4: person('Drew Elm', '504', 'active'),          // Early Alumnus approved before Start (his fee is charged): Alumni, no dues
+    U5: person('Emery Gale', '505', 'active'),        // sent Abroad, then an admin set his status by hand: stays Active, dues
+    U6: person('Finley Hart', '506', 'pnm'),          // pledge: no change, no brother dues
+    U7: person('Gray Isles', '507', 'alumnus'),       // Alumni
+    U8: person('Harper Jun', '508', 'active'),        // graduates in S28, no update; owes F26 dues (carried): dues
+    U9: person('Indigo Kade', '509', 'active'),       // Early Alumnus approved, then set Active by hand: stays Active, still no dues
+    U10: person('Jules Lark', '510', 'active', { pledgedIn: 'F26' })   // initiated in F26: dues in S27
+  };
+  var users = {};
+  Object.keys(dir).forEach(function (uid) {
+    var d = dir[uid];
+    users[uid] = { name: d.name, rollNumber: d.rollNumber, status: d.status, role: d.status === 'pnm' ? 'pnm' : 'brother', email: uid.toLowerCase() + '@example.com', createdAt: '2025-09-01T12:00:00.000Z' };
+    if (d.pledgedIn) users[uid].pledgedIn = d.pledgedIn;
+  });
+  users.AD1 = { name: 'Jordan Admin', role: 'admin', status: 'active', perms: { admin: true } };
+  users.EX1 = { name: 'Riley Exec', role: 'brother', status: 'active', perms: EXEC.perms };
+  function rec(decidedAt) { return { decision: 'approved', meetingDate: decidedAt.slice(0, 10), decidedBy: 'AD1', decidedByName: 'Jordan Admin', decidedAt: decidedAt, requestedAt: '2026-12-01T15:00:00.000Z' }; }
+  var ea4 = rec('2026-12-12T15:00:00.000Z'); ea4.feeChargeKey = 'earlyalum_S27';
+  return {
+    settings: { currentTerm: 'F26', policy: { dues: { amount: 250, earlyAlumAmount: 90 } } },
+    terms: { F26: { label: 'Fall 2026', status: 'active', startDate: '2026-08-20', endDate: '2026-12-12' } },
+    users: users, directory: dir,
+    updateWindows: { S27: { opensAt: '2026-12-01', opensAtMs: Date.parse('2026-12-01T05:00:00.000Z'), createdBy: 'AD1', createdAt: SENT } },
+    updates: { S27: {
+      U1: { status: 'coop', away: { where: 'Greenville', org: 'Example Works', leaveDate: '2027-01-05', returnDate: '2027-05-01', distance: '100 miles' }, statusAt: SENT, submittedAt: SENT },
+      U2: { status: 'active', submittedAt: SENT },
+      U4: { status: 'active', earlyAlum: true, submittedAt: '2026-12-01T15:00:00.000Z' },
+      U5: { status: 'abroad', submittedAt: '2026-12-05T15:00:00.000Z' },
+      U9: { status: 'active', earlyAlum: true, submittedAt: '2026-12-01T15:00:00.000Z' }
+    } },
+    updateMarks: { S27: { U1: { enteredBy: 'EX1', enteredByName: 'Riley Exec', enteredAt: SENT } } },
+    memberProfiles: { U3: { gradTerm: 'F26', major: 'Example Engineering' }, U8: { gradTerm: 'S28' } },
+    earlyAlum: { S27: { U4: ea4, U9: rec('2026-12-02T15:00:00.000Z') } },
+    statusHistory: {
+      U5: { h1: { from: 'active', to: 'abroad', at: '2026-12-07T15:00:00.000Z' }, h2: { from: 'abroad', to: 'active', at: '2026-12-08T15:00:00.000Z' } },
+      U9: { h1: { from: 'alumnus', to: 'active', at: '2026-12-03T15:00:00.000Z' } }
+    },
+    ledger: {
+      F26: { U8: { dues_F26: { type: 'charge', item: 'Dues', amount: 250, dueDate: '2026-09-15', date: '2026-09-01', accruesLate: true, demeritsIfLate: 0, createdBy: 'TR1', createdAt: '2026-09-01T12:00:00.000Z' } } },
+      S27: { U4: { earlyalum_S27: EA_FEE } }
+    }
+  };
+}
+var DUES_AT_START = ['ledger/S27/U10/dues_S27', 'ledger/S27/U2/dues_S27', 'ledger/S27/U5/dues_S27', 'ledger/S27/U8/dues_S27'];
+var ROWS = ['Avery Quill -> Co-op | Now Active | His update Dec 10', 'Blake Fenn -> Active | Now Co-op | His update Dec 10',
+  'Casey Dune -> Alumni | Now Active | Graduation passed', 'Drew Elm -> Alumni | Now Active | Early Alumnus approved Dec 12'];
+
+var chain = Promise.resolve();
+function t(fn) { chain = chain.then(fn); }
+
+// ── 1. An admin: the preview, then Start applies the statuses in its one update ──
+t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
+  return p.preview().then(function () {
+    eq('admin preview: the Start button shows and nothing is written', [p.hidden('btn-start-term'), p.text('nt-status'), p.db.log.updates.length], [false, '', 0]);
+    eq('admin preview: the status changes for Spring 2027, by name: an update, a graduation, an Early Alumnus approval; not one older than a change by hand',
+      p.rows(), ROWS);
+    eq('admin preview: the lead says Start changes them', /^4 statuses change at the start of Spring 2027, .* Start changes them and logs each in his status history\.$/.test(p.text('nt-st-line')), true);
+    eq('admin preview: dues go by the new statuses (not to Co-op, a graduate, an Early Alumnus or a pledge)',
+      p.text('nt-duesline').trim(), '4 brothers would be charged dues of $250, going by the S27 statuses.');
+    return p.start();
+  }).then(function () {
+    var u0 = p.startUpdate(), u = u0 || {}, c = p.log.confirms[p.log.confirms.length - 1];
+    eq('admin Start: the confirm names the status changes', / It also changes 4 statuses as the preview lists\./.test(c), true);
+    eq('admin Start: ONE update, success', [p.db.log.updates.length, !!u0, /^Started S27\. 4 statuses changed\. Now schedule its events\.$/.test(p.text('nt-status')), p.$('nt-status').className], [1, true, true, 'status-line success']);
+    eq('admin Start: no path in the update holds another', nested(u), []);
+    eq('admin Start: users, directory and statusHistory for exactly the four changes',
+      [keys(u, 'users/'), keys(u, 'directory/'), keys(u, 'statusHistory/').map(function (k) { return k.split('/')[1]; })],
+      [['users/U1', 'users/U2', 'users/U3', 'users/U4'], ['directory/U1', 'directory/U2', 'directory/U3', 'directory/U4'], ['U1', 'U2', 'U3', 'U4']]);
+    eq('admin Start: the new statuses are stored, in users and the directory',
+      ['U1', 'U2', 'U3', 'U4', 'U5', 'U9'].map(function (uid) { return [p.db.read('users/' + uid + '/status'), p.db.read('directory/' + uid + '/status')]; }),
+      [['coop', 'coop'], ['active', 'active'], ['alumnus', 'alumnus'], ['alumnus', 'alumnus'], ['active', 'active'], ['active', 'active']]);
+    var u1 = p.db.read('users/U1');
+    eq('admin Start: his record keeps its other fields and is signed by the admin', [u1.name, u1.rollNumber, u1.email, u1.createdAt, u1.updatedBy, u1.role], ['Avery Quill', '501', 'u1@example.com', '2025-09-01T12:00:00.000Z', 'AD1', 'brother']);
+    var h = p.db.read('statusHistory/U1'), row = h && h[Object.keys(h)[0]];
+    eq('admin Start: the status history row: from, to, effective the first day of S27, by the admin',
+      row && [row.from, row.to, row.effective, row.by, row.byName, typeof row.at], ['active', 'coop', '2027-01-11', 'AD1', 'Jordan Admin', 'string']);
+    eq('admin Start: no history row for a change left out', [Object.keys(p.db.read('statusHistory/U5')).length, Object.keys(p.db.read('statusHistory/U9')).length], [2, 1]);
+    var m1 = p.db.read('updateMarks/S27/U1');
+    eq('admin Start: the applied mark (appliedBy is the admin) beside the officer\'s earlier mark, which stays',
+      [m1.appliedBy, m1.appliedByName, m1.appliedStatus, m1.appliedAt === u['updateMarks/S27/U1/appliedAt'], typeof m1.appliedAt, m1.enteredBy, m1.enteredByName],
+      ['AD1', 'Jordan Admin', 'coop', true, 'string', 'EX1', 'Riley Exec']);
+    eq('admin Start: an applied mark for each change, leaf paths only', keys(u, 'updateMarks/'),
+      ['U1', 'U2', 'U3', 'U4'].reduce(function (a, uid) { return a.concat(['appliedAt', 'appliedBy', 'appliedByName', 'appliedStatus'].map(function (f) { return 'updateMarks/S27/' + uid + '/' + f; })); }, []).sort());
+    eq('admin Start: dues by the new statuses, never an approved Early Alumnus (U4, U9)', duesPaths(u), DUES_AT_START);
+    eq('admin Start: the Early Alumnus fee in S27 is left alone, and nothing else is written for him or U9 in the ledger',
+      [p.db.read('ledger/S27/U4/earlyalum_S27'), keys(u, 'ledger/S27/U4/'), keys(u, 'ledger/S27/U9/')], [EA_FEE, [], []]);
+    eq('admin Start: the closing writes are still there (F26 closed, the carried balance, the new term with duesChargedAt)',
+      [p.db.read('terms/F26/status'), p.db.read('settings/currentTerm'), !!p.db.read('ledger/S27/U8/balance_F26'), typeof p.db.read('terms/S27/duesChargedAt'), p.db.read('terms/F26/pnm')],
+      ['closed', 'S27', true, 'string', { U6: true, U10: true }]);
+    var logged = p.db.read('changeLog/S27'), line = logged && logged[Object.keys(logged)[0]].detail;
+    eq('admin Start: the change log counts the statuses', /, 4 statuses changed$/.test(line), true);
+    // After Start the Brother updates screen (statusesToApply on the same data) has nothing left to apply.
+    var C = p.C, d = p.db.read('directory'), ups = p.db.read('updates/S27'), ea = p.db.read('earlyAlum/S27');
+    eq('after Start the Brother updates screen has nothing to apply',
+      C.statusesToApply(C.statusChanges(d, ups, p.db.read('memberProfiles'), ea, 'S27'), ups, ea, p.db.read('updateMarks/S27'), p.db.read('statusHistory')), []);
+  });
+}); });
+
+// ── 2. A non-admin starter (settings, finance and members): the list, no status written, dues by the new statuses ──
+t(function () { return page({ me: EXEC, world: world() }).then(function (p) {
+  return p.preview().then(function () {
+    var line = p.text('nt-st-line'), links = p.q('#nt-st-line a').map(function (a) { return a.getAttribute('href') + ' ' + a.textContent; });
+    eq('exec preview: the same four changes', p.rows(), ROWS);
+    eq('exec preview: "An admin applies these on the Brother updates page", with the link, and graduations on User Management',
+      [/Only an admin can change statuses, so Start leaves them as they are\. An admin applies these on the Brother updates page, and sets the graduations on User Management\. Dues follow the new statuses\.$/.test(line), links],
+      [true, ['/portal/brother-updates Brother updates', 'admin User Management']]);
+    eq('exec preview: dues by the new statuses', p.text('nt-duesline').trim(), '4 brothers would be charged dues of $250, going by the S27 statuses.');
+    return p.start();
+  }).then(function () {
+    var u = p.startUpdate();
+    eq('exec Start: ONE update, success, the line says an admin applies them',
+      [p.db.log.updates.length, !!u, p.text('nt-status')], [1, true, 'Started S27. An admin applies the status changes on the Brother updates page. Now schedule its events.']);
+    eq('exec Start: no users, directory, statusHistory or updateMarks path (the rules refuse users to non-admins)',
+      [keys(u, 'users/'), keys(u, 'directory/'), keys(u, 'statusHistory/'), keys(u, 'updateMarks/')], [[], [], [], []]);
+    eq('exec Start: the confirm does not promise status changes', / It also changes/.test(p.log.confirms[0]), false);
+    eq('exec Start: statuses unchanged', ['U1', 'U2', 'U3', 'U4'].map(function (uid) { return p.db.read('users/' + uid + '/status'); }), ['active', 'coop', 'active', 'active']);
+    eq('exec Start: dues still go by the new statuses', duesPaths(u), DUES_AT_START);
+    eq('exec Start: the officer\'s mark is untouched', p.db.read('updateMarks/S27/U1'), { enteredBy: 'EX1', enteredByName: 'Riley Exec', enteredAt: SENT });
+  });
+}); });
+
+// ── 3. A part that cannot be read: a calm line, no statuses, no dues ──
+t(function () { return page({ me: ADMIN, world: world(), denied: NEW_NODES }).then(function (p) {
+  return p.preview().then(function () {
+    eq('rules not published: the preview still works, with a calm "cannot be read" line and no list',
+      [p.hidden('btn-start-term'), p.text('nt-st-line'), p.rows()], [false, 'The status changes for Spring 2027 cannot be read right now, so Start changes no statuses.', []]);
+    eq('rules not published: the dues line says Start charges none', p.text('nt-duesline'),
+      ' Dues go by the S27 statuses, which cannot be read, so Start charges no dues. The Treasurer can charge them after you start.');
+    return p.start();
+  }).then(function () {
+    var u = p.startUpdate();
+    eq('rules not published: the confirm says so', /The S27 status changes cannot be read, so Start changes no statuses and charges no dues\./.test(p.log.confirms[0]), true);
+    eq('rules not published: Start closes F26 and starts S27, carries the balance, and writes no status, no dues, no duesChargedAt',
+      [!!u, p.db.read('settings/currentTerm'), !!p.db.read('ledger/S27/U8/balance_F26'), keys(u, 'users/'), keys(u, 'updateMarks/'), duesPaths(u), u && 'duesChargedAt' in u['terms/S27']],
+      [true, 'S27', true, [], [], [], false]);
+  });
+}); });
+['updates/S27', 'memberProfiles', 'earlyAlum/S27', 'updateMarks/S27', 'statusHistory'].forEach(function (one) {
+  t(function () { return page({ me: ADMIN, world: world(), denied: [one] }).then(function (p) {
+    return p.preview().then(function () { return p.start(); }).then(function () {
+      var u = p.startUpdate();
+      eq('only ' + one + ' refused: "cannot be read", and Start writes no status and no dues',
+        [/cannot be read right now/.test(p.text('nt-st-line')), keys(u, 'users/'), duesPaths(u)], [true, [], []]);
+    });
+  }); });
+});
+t(function () { return page({ me: ADMIN, world: (function () { var w = world(); delete w.updates; delete w.earlyAlum; delete w.memberProfiles; delete w.updateMarks; return w; })() }).then(function (p) {
+  return p.preview().then(function () {
+    eq('nothing sent and nothing passed (readable, empty): "No status changes", and dues to everyone whose status pays',
+      [p.text('nt-st-line'), p.rows(), p.text('nt-duesline').trim()], ['No status changes at the start of Spring 2027.', [], '7 brothers would be charged dues of $250.']);
+  });
+}); });
+
+// ── 4. Start reads the statuses again: a change made after the preview decides ──
+t(function () {
+  var later = function (m, db) {
+    var now = new Date().toISOString(), r = db.firebase.database();
+    // An admin set Blake Fenn to Abroad by hand after the preview; Harper Jun sent an update (Abroad).
+    r.ref('users/U2/status').set('abroad'); r.ref('directory/U2/status').set('abroad');
+    r.ref('statusHistory/U2/hand').set({ from: 'coop', to: 'abroad', at: now });
+    r.ref('updates/S27/U8').set({ status: 'abroad', statusAt: now, submittedAt: now });
+    return true;
+  };
+  return page({ me: ADMIN, world: world(), confirm: later }).then(function (p) {
+    return p.preview().then(function () { return p.start(); }).then(function () {
+      var u = p.startUpdate();
+      eq('stale preview: Start applies the fresh list (Harper Jun\'s new update; not Blake Fenn\'s older one)',
+        [keys(u, 'users/'), p.db.read('users/U2/status'), p.db.read('users/U8/status'), p.db.read('updateMarks/S27/U8/appliedStatus')],
+        [['users/U1', 'users/U3', 'users/U4', 'users/U8'], 'abroad', 'abroad', 'abroad']);
+      eq('stale preview: dues by the fresh statuses', duesPaths(u), ['ledger/S27/U10/dues_S27', 'ledger/S27/U5/dues_S27']);
+    });
+  });
+});
+
+// ── 5. A read that fails only at Start, or a record gone: nothing is written ──
+t(function () {
+  var refuse = false;
+  return page({ me: ADMIN, world: world(), denied: function (q) { return refuse && q === 'statusHistory'; }, confirm: function () { refuse = true; return true; } }).then(function (p) {
+    return p.preview().then(function () {
+      eq('read fails at Start: the preview had the list', p.rows().length, 4);
+      return p.start();
+    }).then(function () {
+      eq('read fails at Start: nothing written, the reason shown, Start can be pressed again',
+        [p.db.log.updates.length, p.text('nt-status'), p.$('nt-status').className, p.$('btn-start-term').disabled, p.db.read('settings/currentTerm')],
+        [0, 'The S27 status changes could not be read again, so nothing was started. Try again.', 'status-line error', false, 'F26']);
+    });
+  });
+});
+t(function () {
+  return page({ me: ADMIN, world: world(), confirm: function (m, db) { db.firebase.database().ref('users/U3').set(null); return true; } }).then(function (p) {
+    return p.preview().then(function () { return p.start(); }).then(function () {
+      eq('his account record is gone: nothing written, the reason shown',
+        [p.db.log.updates.length, p.text('nt-status'), p.db.read('settings/currentTerm')],
+        [0, 'The account of Casey Dune cannot be found, so nothing was started. Reload the page.', 'F26']);
+    });
+  });
+});
+t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
+  return p.preview({ dues: false }).then(function () { return p.start(); }).then(function () {
+    var u = p.startUpdate() || { 'terms/S27': { duesChargedAt: 'no update' } };
+    eq('dues unticked: the statuses are applied, no dues, no duesChargedAt', [keys(u, 'users/').length, duesPaths(u), 'duesChargedAt' in u['terms/S27']], [4, [], false]);
+  });
+}); });
+t(function () { return page({ me: ADMIN, world: world(), confirm: false }).then(function (p) {
+  return p.preview().then(function () { return p.start(); }).then(function () {
+    eq('a cancelled confirm writes nothing', [p.db.log.updates.length, p.db.read('users/U1/status')], [0, 'active']);
+  });
+}); });
+
+// ── 6. userWrites: the same users, directory and statusHistory paths saveUser writes ──
+t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
+  var P = p.P, cur = p.db.read('users/U2'), patch = { status: 'active', statusEffective: '2027-01-11' };
+  return P.loadSettings().then(function (S) {
+    var w = P.userWrites('U2', cur, patch, ADMIN, S);
+    return P.saveUser('U2', patch, ADMIN).then(function () {
+      var u = p.db.log.updates[p.db.log.updates.length - 1];
+      function norm(m) {
+        var o = {};
+        Object.keys(m).filter(function (k) { return !/^roster/.test(k); }).forEach(function (k) {
+          var v = JSON.parse(JSON.stringify(m[k]));
+          if (v && typeof v === 'object') { delete v.updatedAt; delete v.at; }
+          o[k.replace(/^statusHistory\/U2\/.+$/, 'statusHistory/U2/*')] = v;
+        });
+        return o;
+      }
+      eq('userWrites gives what saveUser writes for users, directory and statusHistory', norm(w), norm(u));
+      eq('userWrites: the three paths, the effective day from the patch', [Object.keys(w).map(function (k) { return k.replace(/\/[^/]+$/, '/*').replace(/^(users|directory)\/\*$/, '$1'); }), w['users/U2'].status, w[Object.keys(w)[1]].effective],
+        [['users', 'statusHistory/U2/*', 'directory'], 'active', '2027-01-11']);
+      eq('userWrites writes nothing itself', p.db.log.updates.length, 1);
+    });
+  });
+}); });
+
+chain.then(function () {
+  console.log('');
+  console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
+  process.exit(fail ? 1 : 0);
+}).catch(function (err) { console.error(err); process.exit(2); });

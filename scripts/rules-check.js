@@ -930,6 +930,41 @@ refuses('Early Alumnus: a key that is not a term code is refused, admins include
     merge(statusPaths('BR1', 'coop', 'MB1'), { 'updateMarks/F26/BR1/appliedAt': STAMP, 'updateMarks/F26/BR1/appliedBy': 'MB1' }), 'no .write grants /users/BR1');
 })();
 
+// 10k. Semester Setup's Start with the new term's statuses. An admin's Start holds each change the way the real
+// PortalOps.userWrites builds it (users, directory, a statusHistory row) and the applied mark, beside the closing writes
+// and the dues; a non-admin starter (finance and settings) sends no status, and the same status paths from him are refused.
+(function () {
+  var PortalOps = (function () {   // the real ops-db.js over a stand-in that only hands out push keys
+    var n = 0, box = { console: console, Date: Date, JSON: JSON, Math: Math, Object: Object, Array: Array, String: String, Number: Number, RegExp: RegExp,
+      isFinite: isFinite, isNaN: isNaN, parseFloat: parseFloat, parseInt: parseInt, Promise: Promise };
+    box.window = box;
+    box.firebase = { database: function () { return { ref: function () { return { push: function () { return { key: 'h' + (++n) }; } }; } }; } };
+    vm.createContext(box);
+    ['ops-core.js', 'ops-db.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(repo, 'portal', 'js', f), 'utf8'), box, { filename: f }); });
+    return box.PortalOps;
+  })();
+  function merge() { var o = {}; Array.prototype.forEach.call(arguments, function (x) { Object.keys(x).forEach(function (k) { o[k] = x[k]; }); }); return o; }
+  function start(who) {   // semesterStart plus the S27 dues, charged by the new statuses
+    var w = semesterStart(who);
+    w['terms/S27'].duesChargedAt = STAMP;
+    w['ledger/S27/BR1/dues_S27'] = withAudit({ type: 'charge', item: 'Dues', amount: 250, dueDate: '2027-02-01', date: '2026-12-15', accruesLate: true, demeritsIfLate: 0 }, who);
+    return w;
+  }
+  function statuses(who) {   // BR2 goes Co-op: userWrites and the applied mark, as startTerm adds them
+    var w = PortalOps.userWrites('BR2', clone(BW.users.BR2), { status: 'coop', statusEffective: '2027-01-12' }, { uid: who, name: 'x' }, OpsCore.withDefaults({}));
+    var m = 'updateMarks/S27/BR2/';
+    w[m + 'appliedAt'] = STAMP; w[m + 'appliedBy'] = who; w[m + 'appliedByName'] = 'x'; w[m + 'appliedStatus'] = 'coop';
+    return w;
+  }
+  var adminStatuses = statuses('AD1');
+  ok('Start statuses: userWrites gives users, a statusHistory row and directory for BR2',
+    Object.keys(adminStatuses).filter(function (k) { return k.indexOf('updateMarks/') !== 0; }).map(function (k) { return k.replace(/\/h\d+$/, '/*'); }).join(',') === 'users/BR2,statusHistory/BR2/*,directory/BR2');
+  allows('Start statuses: an admin\'s Start with the status changes and their applied marks in the one update passes', BW, 'AD1', merge(start('AD1'), adminStatuses));
+  allows('Start statuses: a non-admin\'s Start (finance and settings) without them passes, dues included', BW, 'TR1', start('TR1'));
+  refuses('Start statuses: the same Start by him with the status changes is refused as a whole (users is admin only)', BW, 'TR1', merge(start('TR1'), statuses('TR1')), 'no .write grants /users/BR2');
+  refuses('Start statuses: an applied mark signed as another officer is refused', BW, 'AD1', merge(start('AD1'), statuses('AD1'), { 'updateMarks/S27/BR2/appliedBy': 'EX1' }), '/updateMarks/S27/BR2/appliedBy .validate');
+})();
+
 console.log('');
 console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
 process.exit(fail ? 1 : 0);

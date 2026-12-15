@@ -972,6 +972,56 @@
     eq('statusesToApply: an update counts from statusAt (when his status answer last changed), not from a later re-send; with no readable statusAt, from submittedAt',
       C.statusesToApply(saChanges, saUps, null, null, saHist),
       [{ uid: 'c', from: 'coop', to: 'active', why: 'update', since: '2027-01-15T10:00:00.000Z' }, { uid: 'e', from: 'active', to: 'abroad', why: 'update', since: '2027-01-21T10:00:00.000Z' }]);
+    // ── Semester Setup's Start: the statuses it applies for the new term, and who it charges dues ──
+    var ssDir = {
+      a: { name: 'Avery Quill', status: 'active' },    // sends Co-op
+      b: { name: 'Blake Fenn', status: 'active' },     // sent Abroad, then an admin changed his status by hand
+      c: { name: 'Casey Dune', status: 'active' },     // no update, graduated in F26
+      d: { name: 'Drew Elm', status: 'active' },       // Early Alumnus approved
+      e: { name: 'Emery Gale', status: 'coop' },       // sent Active, already applied
+      f: { name: 'Finley Hart', status: 'pnm' },       // pledge
+      g: { name: 'Gray Isles', status: 'active' },     // sends Active: no change
+      h: { name: 'Harper Jun', status: 'active' },     // graduated in F26 but sends Active: his answer wins
+      j: null,
+      k: { name: 'Ash Brook', status: 'abroad' },      // sends Active (no statusAt): listed first by name
+      l: { name: 'Lane Moss', status: 'active' }       // Early Alumnus approved, then an admin changed his status by hand
+    };
+    var ssUps = { a: { status: 'coop', statusAt: '2026-12-10T10:00:00.000Z', submittedAt: '2026-12-11T10:00:00.000Z' }, b: { status: 'abroad', submittedAt: '2026-12-05T10:00:00.000Z' },
+      e: { status: 'active', submittedAt: '2026-12-09T10:00:00.000Z' }, g: { status: 'active', submittedAt: '2026-12-09T10:00:00.000Z' }, h: { status: 'active', submittedAt: '2026-12-03T10:00:00.000Z' },
+      k: { status: 'active', submittedAt: '2026-12-02T10:00:00.000Z' }, l: { earlyAlum: true, submittedAt: '2026-12-01T10:00:00.000Z' } };
+    var ssProfiles = { c: { gradTerm: 'F26' }, h: { gradTerm: 'F26' }, g: { gradTerm: 'S28' } };
+    var ssEa = { d: { decision: 'approved', decidedAt: '2026-12-12T10:00:00.000Z' }, l: { decision: 'approved', decidedAt: '2026-12-04T10:00:00.000Z' } };
+    var ssMarks = { e: { appliedAt: '2026-12-11T10:00:00.000Z', appliedBy: 'AD1' } };
+    var ssHist = { b: { h1: { at: '2026-12-08T10:00:00.000Z' } }, a: { h1: { at: '2026-09-01T10:00:00.000Z' } }, l: { h1: { at: '2026-12-06T10:00:00.000Z' } } };
+    eq('startStatusChanges: statusChanges for the new term, less an update or approval already applied or older than a later change by hand; every graduation; by name',
+      C.startStatusChanges(ssDir, ssUps, ssProfiles, ssEa, ssMarks, ssHist, 'S27'),
+      [{ uid: 'k', from: 'abroad', to: 'active', why: 'update', since: '2026-12-02T10:00:00.000Z' }, { uid: 'a', from: 'active', to: 'coop', why: 'update', since: '2026-12-10T10:00:00.000Z' },
+        { uid: 'c', from: 'active', to: 'alumnus', why: 'graduated' }, { uid: 'd', from: 'active', to: 'alumnus', why: 'early alumnus', since: '2026-12-12T10:00:00.000Z' }]);
+    eq('startStatusChanges: with no marks or history every change is listed; nothing given lists nothing',
+      [C.startStatusChanges(ssDir, ssUps, ssProfiles, ssEa, null, null, 'S27').map(function (c) { return c.uid; }), C.startStatusChanges(null, null, null, null, null, null, 'S27'),
+        C.startStatusChanges(ssDir, null, null, null, null, null, 'S27')],
+      [['k', 'a', 'b', 'c', 'd', 'e', 'l'], [], []]);
+    var sdDir = {
+      a: { name: 'Avery Quill', status: 'active' },                     // goes Co-op: no dues
+      b: { name: 'Blake Fenn', status: 'coop' },                        // comes back Active: dues
+      c: { name: 'Casey Dune', status: 'active' },                      // no change: dues
+      d: { name: 'Drew Elm', status: 'active' },                        // graduated: no dues
+      e: { name: 'Emery Gale', status: 'active' },                      // Early Alumnus approved, his change left out (a later change by hand): still no dues
+      f: { name: 'Finley Hart', status: 'active' },                     // Early Alumnus denied: dues
+      g: { name: 'Gray Isles', status: 'pnm' },                         // pledge: no brother dues
+      h: { name: 'Harper Jun', status: 'active', pledgedIn: 'F26' },    // initiated in F26: pays in S27
+      i: { name: 'Indigo Kade', status: 'active', pledgedIn: 'S27' },   // on pledge rules in S27: no dues
+      j: { name: 'Jules Lark', status: 'alumnus' },                     // Alumni: no dues
+      k: null
+    };
+    var sdChanges = [{ uid: 'a', from: 'active', to: 'coop', why: 'update' }, { uid: 'b', from: 'coop', to: 'active', why: 'update' }, { uid: 'd', from: 'active', to: 'alumnus', why: 'graduated' }];
+    var sdEa = { e: { decision: 'approved', decidedAt: '2026-12-04T10:00:00.000Z' }, f: { decision: 'denied', decidedAt: '2026-12-04T10:00:00.000Z' } };
+    eq('startDuesPayers: dues go by each brother\'s status in the new term; never an approved Early Alumnus, a pledge, or anyone on pledge rules there',
+      C.startDuesPayers(sdDir, sdChanges, sdEa, 'S27', C.withDefaults({})), ['b', 'c', 'f', 'h']);
+    eq('startDuesPayers: with no changes the current statuses decide; nothing given pays nothing',
+      [C.startDuesPayers(sdDir, null, null, 'S27', C.withDefaults({})), C.startDuesPayers(null, sdChanges, sdEa, 'S27', C.withDefaults({}))], [['a', 'c', 'd', 'e', 'f', 'h'], []]);
+    eq('startDuesPayers: a status Chapter Settings charges dues for follows the settings (Co-op charged here)',
+      C.startDuesPayers({ a: { status: 'active' } }, [{ uid: 'a', from: 'active', to: 'coop', why: 'update' }], null, 'S27', C.withDefaults({ statuses: { coop: { label: 'Co-op', chargedDues: true } } })), ['a']);
     // earlyAlumDecision: the whole decision as the page writes it, in one update (Review Focus 4)
     var edNow = '2027-01-20T15:00:00.000Z', edMe = { uid: 'EX1', name: 'Riley Officer' };
     function edIn(extra) {
