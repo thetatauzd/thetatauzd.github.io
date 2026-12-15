@@ -2078,6 +2078,8 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 @media (min-width: 1024px) {
   .ops-section.treasurer-page { padding-left: 2rem; padding-right: 2rem; }
   .ops-section .live-grid.live-grid--forms-left { grid-template-columns: 400px minmax(0, 1fr); }
+  /* Semester setup without the settings capability hides its only form card: the main column takes the width */
+  .ops-section .live-grid.live-grid--forms-left:has(> .live-side > .portal-card.hidden:only-child) { grid-template-columns: minmax(0, 1fr); }
 }
 /* Fields: full width of their card, 13px caps muted labels (the design system's label) */
 .ops-section.treasurer-page .field { max-width: none; }

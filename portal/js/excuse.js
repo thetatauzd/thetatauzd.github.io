@@ -15,7 +15,8 @@
 
   function $(id) { return document.getElementById(id); }
   function setStatus(msg, k) { var el = $('x-status'); el.textContent = msg || ''; el.className = 'status-line' + (k ? ' ' + k : ''); }
-  function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(t) + '</span>'; }
+  // Pills read in sentence case ("Approved", "Service event"), like My Tracker
+  function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(C.cap(t)) + '</span>'; }
   function statusCls(s) { return s === 'approved' ? 'good' : (s === 'denied' ? 'bad' : 'warn'); }
   var KIND_LABEL = { absent: 'Missing it', late: 'Arriving late', leaveEarly: 'Leaving early' };
 
