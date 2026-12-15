@@ -1064,6 +1064,211 @@
     return out;
   }
 
+  // ── Brother updates: graduation terms, who must send, next statuses, the Brother List diff, Early Alumnus money ──
+
+  function own(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); }
+  function isDay(v) { return /^\d{4}-\d{2}-\d{2}$/.test(String(v)) && ymd(v) === v; }
+  function addDays(day, n) {
+    var d = new Date(toDate(day).getTime());
+    d.setDate(d.getDate() + n);
+    return ymd(d);
+  }
+
+  /** Words that place a graduation in a half of the year: spring, summer and January to August are the S term, fall and September to December the F term. */
+  var GRAD_HALF = {
+    spring: 'S', summer: 'S', fall: 'F', autumn: 'F',
+    jan: 'S', january: 'S', feb: 'S', february: 'S', mar: 'S', march: 'S', apr: 'S', april: 'S', may: 'S',
+    jun: 'S', june: 'S', jul: 'S', july: 'S', aug: 'S', august: 'S',
+    sep: 'F', sept: 'F', september: 'F', oct: 'F', october: 'F', nov: 'F', november: 'F', dec: 'F', december: 'F'
+  };
+
+  /**
+   * The graduation term from free text (the Brother List's Graduation column, the Google Form): 'Spring 2028' and
+   * 'May 2028' -> 'S28'; 'Fall 2026', 'Autumn 2026' and 'December 2026' -> 'F26'. Also a term code ('s28') and a
+   * numeric month ('5/2028', '12/15/2026', '2028-05'). null when it cannot be told for sure: a year alone ('2029'),
+   * two different years, words for both halves, no 20xx year, or junk.
+   */
+  function gradTermFromText(text) {
+    var s = String(text == null ? '' : text).trim().toLowerCase(), m;
+    if ((m = /^([fs])(\d{2})$/.exec(s))) return m[1].toUpperCase() + m[2];
+    var month = 0, year = '';
+    if ((m = /^(20\d{2})-(\d{1,2})(?:-\d{1,2})?$/.exec(s))) { year = m[1]; month = +m[2]; }
+    else if ((m = /^(\d{1,2})\/(?:\d{1,2}\/)?(20\d{2})$/.exec(s))) { month = +m[1]; year = m[2]; }
+    if (year) return month >= 1 && month <= 12 ? (month <= 8 ? 'S' : 'F') + year.slice(2) : null;
+    var years = {};
+    (s.match(/\d+/g) || []).forEach(function (d) { if (/^20\d{2}$/.test(d)) years[d] = true; });
+    var found = Object.keys(years);
+    if (found.length !== 1) return null;
+    var half = null, conflict = false;
+    (s.match(/[a-z]+/g) || []).forEach(function (w) {
+      if (!own(GRAD_HALF, w)) return;
+      if (half && half !== GRAD_HALF[w]) conflict = true;
+      half = GRAD_HALF[w];
+    });
+    return half && !conflict ? half + found[0].slice(2) : null;
+  }
+
+  /** A graduation term in words for the Brother List ('S28' -> 'Spring 2028'); '' for anything that is not a term code. */
+  function gradText(term) { return TERM_RE.test(String(term)) ? termName(term) : ''; }
+
+  /** Statuses asked for a semester update: brothers (active, co-op, abroad) and pledges. Alumni and pending sign-ups are not. */
+  var UPDATE_ASKED = { active: true, coop: true, abroad: true, pnm: true };
+  /** Statuses a brother may send in his update (the users key for Alumni is 'alumnus'). */
+  var UPDATE_STATUSES = { active: true, coop: true, abroad: true, alumnus: true };
+
+  /** True when an update node holds anything (an empty object from a missing node is not an update). */
+  function hasUpdate(update) { return !!update && (typeof update !== 'object' || Object.keys(update).length > 0); }
+
+  /**
+   * True when the takeover sends this brother to the update page: the window is open (opensAtMs <= nowMs, and no
+   * closesAtMs or nowMs < closesAtMs), his status is asked (active, coop, abroad, pnm) and he has no update yet.
+   * entry: his directory entry or profile ({ status }); windowRec: updateWindows/{term}; update: updates/{term}/{uid};
+   * nowMs: the time in ms. Anything missing or not a number is false, so a read that fails never locks anyone out.
+   */
+  function mustSendUpdate(entry, windowRec, update, nowMs) {
+    if (!entry || typeof entry.status !== 'string' || !own(UPDATE_ASKED, entry.status)) return false;
+    if (!windowRec || typeof windowRec.opensAtMs !== 'number' || typeof nowMs !== 'number' || !isFinite(nowMs)) return false;
+    if (!(windowRec.opensAtMs <= nowMs)) return false;
+    var closes = windowRec.closesAtMs;
+    if (closes != null && !(typeof closes === 'number' && nowMs < closes)) return false;
+    return !hasUpdate(update);
+  }
+
+  /** Pages the takeover never replaces: the update page itself, sign-in, pending, and the voting pages (a live vote must never be blocked). */
+  var UPDATE_EXEMPT = { update: true, login: true, pending: true, voting: true, standards: true, regent: true, history: true, 'chapter-results': true };
+
+  /** True for a page the takeover leaves alone, by its last path part, with or without .html, a query, a hash or a trailing slash. */
+  function isUpdateExempt(pathname) {
+    var parts = String(pathname == null ? '' : pathname).split(/[?#]/)[0].toLowerCase().split('/').filter(Boolean);
+    var page = (parts[parts.length - 1] || '').replace(/\.html$/, '');
+    return own(UPDATE_EXEMPT, page);
+  }
+
+  /** nextStatus with the reason: why is 'early alumnus', 'update', 'graduated', or null when the status stays. */
+  function nextStatusWhy(entry, update, profile, newTerm, earlyAlumRec) {
+    var cur = entry.status || 'active';                         // a missing status counts as active (isActiveStatus)
+    if (cur === 'pending') return { status: cur, why: null };   // a sign-up is approved on User Management, never here
+    if (earlyAlumRec && earlyAlumRec.decision === 'approved') return { status: 'alumnus', why: 'early alumnus' };
+    if (cur === 'pnm') return { status: cur, why: null };       // initiation changes a pledge's status, not his update
+    var sent = update && typeof update.status === 'string' && own(UPDATE_STATUSES, update.status) ? update.status : null;
+    if (sent) return { status: sent, why: 'update' };
+    var grad = profile && profile.gradTerm;
+    if (TERM_RE.test(String(grad)) && TERM_RE.test(String(newTerm)) && termOrder(grad, newTerm) < 0) return { status: 'alumnus', why: 'graduated' };
+    return { status: cur, why: null };
+  }
+
+  /**
+   * The status a brother starts newTerm with: an approved Early Alumnus (earlyAlum/{term}/{uid}.decision 'approved')
+   * -> 'alumnus'; a pledge stays 'pnm'; else the status he sent in updates/{newTerm}/{uid} (active, coop, abroad,
+   * alumnus); else 'alumnus' when memberProfiles/{uid}.gradTerm is before newTerm; else his current status. An update
+   * with no known status counts as no answer. A pending sign-up stays pending. null when there is no entry.
+   */
+  function nextStatus(entry, update, profile, newTerm, earlyAlumRec) {
+    if (!entry) return null;
+    return nextStatusWhy(entry, update, profile, newTerm, earlyAlumRec).status;
+  }
+
+  /**
+   * Every brother in the directory whose status changes for newTerm: [{ uid, from, to, why }], why 'update',
+   * 'graduated' or 'early alumnus', sorted by name. updates, profiles and earlyAlum are maps by uid
+   * (updates/{newTerm}, memberProfiles, earlyAlum/{newTerm}); any may be null.
+   */
+  function statusChanges(directory, updates, profiles, earlyAlum, newTerm) {
+    directory = directory || {}; updates = updates || {}; profiles = profiles || {}; earlyAlum = earlyAlum || {};
+    var out = [];
+    Object.keys(directory).forEach(function (uid) {
+      var d = directory[uid];
+      if (!isObj(d)) return;
+      var from = d.status || 'active';
+      var n = nextStatusWhy(d, updates[uid], profiles[uid], newTerm, earlyAlum[uid]);
+      if (n.status !== from) out.push({ uid: uid, from: from, to: n.status, why: n.why });
+    });
+    function nm(uid) { return String(directory[uid].name || '').toLowerCase(); }
+    return out.sort(function (a, b) { return nm(a.uid) < nm(b.uid) ? -1 : nm(a.uid) > nm(b.uid) ? 1 : (a.uid < b.uid ? -1 : a.uid > b.uid ? 1 : 0); });
+  }
+
+  /** The Brother List fields the portal keeps, in column order. */
+  var BROTHER_LIST_FIELDS = ['major', 'minor', 'graduation', 'phone', 'schoolEmail', 'personalEmail'];
+
+  /**
+   * What to change on a brother's Brother List row: [{ field, from, to }] over major, minor, graduation (written as
+   * gradText(profile.gradTerm)), phone, schoolEmail, personalEmail. record: memberRecords/{uid}; profile:
+   * memberProfiles/{uid}; row: his row from RosterGateway rowsFor ({ major, ..., missing: [fields with no column] }).
+   * Values are compared trimmed; an empty new value never clears a filled cell; a Graduation cell that already reads
+   * as the same term ('May 2028' for S28) is left alone; a field in row.missing is skipped. `to` is trimmed; `from` is
+   * the cell as the sheet shows it, for the gateway's "changed since" check.
+   */
+  function brotherListDiff(record, profile, row) {
+    record = record || {}; profile = profile || {}; row = row || {};
+    var missing = Array.isArray(row.missing) ? row.missing : [];
+    var want = { major: profile.major, minor: profile.minor, graduation: gradText(profile.gradTerm), phone: record.phone, schoolEmail: record.schoolEmail, personalEmail: record.personalEmail };
+    var out = [];
+    BROTHER_LIST_FIELDS.forEach(function (f) {
+      if (missing.indexOf(f) !== -1) return;
+      var to = String(want[f] == null ? '' : want[f]).trim(), from = String(row[f] == null ? '' : row[f]);
+      if (!to || from.trim() === to) return;
+      if (f === 'graduation' && gradTermFromText(from) === profile.gradTerm) return;
+      out.push({ field: f, from: from, to: to });
+    });
+    return out;
+  }
+
+  /** The ledger item of the Early Alumnus fee. It must never contain "dues", or duesCharge would count it as brother dues. */
+  var EARLY_ALUM_ITEM = 'Early Alumnus fee';
+  /** Days from the decision to the fee's due date. */
+  var EARLY_ALUM_DUE_DAYS = 30;
+
+  /**
+   * The ledger entries for an approved Early Alumnus (audit fields are added by the caller):
+   *   reversal  { type 'reversal', reverses, date, note } of his brother-dues charge, only when it exists and can be
+   *             reversed (canReverseCharge: nothing paid on it); else null
+   *   charge    { type 'charge', item 'Early Alumnus fee', amount policy.dues.earlyAlumAmount, dueDate, date,
+   *             accruesLate true, demeritsIfLate policy.dues.demeritsIfLate }
+   *   paidDues  what he already paid on his dues. When above 0 nothing is reversed: the Treasurer reverses the payment
+   *             and the charge, then refunds or records the money (a reversed paid charge drops its payment from Collected)
+   *   chargeKey earlyalum_<term>, or a fresh key when that one is taken (a reversed fee; the ledger never overwrites)
+   * ledgerEntries: ledger/{term}/{uid}; opts { term, date (the decision day), meetingDate, dueDate (default 30 days
+   * after date) }, days as YYYY-MM-DD. Throws on a bad term or day, a fee setting that is not a number, or when he
+   * already has an unreversed Early Alumnus fee in the term.
+   */
+  function earlyAlumEntries(ledgerEntries, settings, opts) {
+    opts = opts || {};
+    var term = opts.term, date = opts.date;
+    if (!TERM_RE.test(String(term))) throw new Error('Early Alumnus entries need the term code, like S27.');
+    if (!isDay(date)) throw new Error('Early Alumnus entries need the decision day as YYYY-MM-DD.');
+    if (!isDay(opts.meetingDate)) throw new Error('Early Alumnus entries need the meeting date as YYYY-MM-DD.');
+    var dueDate = opts.dueDate == null || opts.dueDate === '' ? addDays(date, EARLY_ALUM_DUE_DAYS) : opts.dueDate;
+    if (!isDay(dueDate)) throw new Error('Early Alumnus entries need the due date as YYYY-MM-DD.');
+    var dues = withDefaults(settings).policy.dues, raw = dues.earlyAlumAmount;
+    var amount = typeof raw === 'number' ? raw : (typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN);
+    if (!isFinite(amount) || amount < 0) throw new Error('The Early Alumnus fee in Chapter Settings is not a number.');
+    var entries = ledgerEntries || {};
+    var sum = ledgerSummary(entries, settings, { asOf: date });
+    if (sum.charges.some(function (c) { return c.item === EARLY_ALUM_ITEM; })) throw new Error('He already has an Early Alumnus fee in ' + term + '.');
+    var c = duesCharge(sum, 'brother');
+    var reversal = c && canReverseCharge(c) ? { type: 'reversal', reverses: c.key, date: date, note: 'Early Alumnus approved ' + fmtDate(opts.meetingDate) } : null;
+    var charge = {
+      type: 'charge', item: EARLY_ALUM_ITEM, amount: amount, dueDate: dueDate, date: date,
+      accruesLate: true, demeritsIfLate: Number(dues.demeritsIfLate) || 0
+    };
+    var base = 'earlyalum_' + term, key = base, n = 2;
+    while (own(entries, key)) key = base + '_' + (n++);
+    return { reversal: reversal, charge: charge, paidDues: c ? Math.round((Number(c.paid) || 0) * 100) / 100 : 0, chargeKey: key };
+  }
+
+  /**
+   * What the Treasurer should do about a brother's dues once his status no longer pays them (summary: his
+   * ledgerSummary; status: his users status): 'refund' when anything is paid on his brother dues (reverse the
+   * payment, then the charge, then refund or record it), 'reverse' when the dues are still owed and can be reversed,
+   * else null (the status still pays, no brother-dues charge, or nothing is owed on it, as when waived).
+   */
+  function duesStatusFlag(summary, status, settings) {
+    var c = duesCharge(summary, 'brother');
+    if (!c || isChargedStatus(status, settings)) return null;
+    if ((Number(c.paid) || 0) > 0.005) return 'refund';
+    return canReverseCharge(c) && (Number(c.owed) || 0) > 0.005 ? 'reverse' : null;
+  }
+
   // ── Pledges ──
 
   function pledgeReadiness(pledge, serviceEntries, settings, opts) {
@@ -1188,6 +1393,15 @@
     carryEntries: carryEntries,
     closingWrites: closingWrites,
     startConflict: startConflict,
+    gradTermFromText: gradTermFromText,
+    gradText: gradText,
+    mustSendUpdate: mustSendUpdate,
+    isUpdateExempt: isUpdateExempt,
+    nextStatus: nextStatus,
+    statusChanges: statusChanges,
+    brotherListDiff: brotherListDiff,
+    earlyAlumEntries: earlyAlumEntries,
+    duesStatusFlag: duesStatusFlag,
     pledgeReadiness: pledgeReadiness,
     quorum: quorum,
     signupRequest: signupRequest

@@ -687,6 +687,137 @@
     eq('serviceHoursProblem: blank, text or a negative number asks for the hours', [C.serviceHoursProblem(''), C.serviceHoursProblem('abc'), C.serviceHoursProblem('-1'), C.serviceHoursProblem(null)],
       ['Enter the hours to approve (0 or more).', 'Enter the hours to approve (0 or more).', 'Enter the hours to approve (0 or more).', 'Enter the hours to approve (0 or more).']);
     eq('serviceHoursProblem: more than 24 hours asks to check the number', [C.MAX_SERVICE_HOURS, C.serviceHoursProblem('24.25'), C.serviceHoursProblem('100')], [24, 'More than 24 hours in one entry? Check the number.', 'More than 24 hours in one entry? Check the number.']);
+    // ── Brother updates: graduation terms (the Brother List's Graduation column is free text) ──
+    function gt(list) { return list.map(function (t) { return C.gradTermFromText(t); }); }
+    eq('gradTermFromText: a season or month and a year give the term', gt(['Spring 2028', 'May 2028', 'Fall 2026', 'Autumn 2026', 'December 2026']), ['S28', 'S28', 'F26', 'F26', 'F26']);
+    eq('gradTermFromText: summer and August are the spring term (done before fall); any case and spacing', gt([' summer 2027 ', 'AUGUST 2027', 'Sept 2027', 'May 10, 2028']), ['S27', 'S27', 'F27', 'S28']);
+    eq('gradTermFromText: a term code or a numeric date also works', gt(['S28', 'f26', '5/2028', '12/15/2026', '2028-05', '2026-12-15']), ['S28', 'F26', 'S28', 'F26', 'S28', 'F26']);
+    eq('gradTermFromText: a year alone, junk, two years or two halves is null (never guess)',
+      gt(['2029', 'junk', '', null, 'Spring', 'Spring 2027 or 2028', 'Fall 2027 or Spring 2028', '13/2028', 'constructor 2028', 'Spring 20281']), [null, null, null, null, null, null, null, null, null, null]);
+    eq('gradText: the term in words; empty for anything that is not a term code', [C.gradText('S28'), C.gradText('F26'), C.gradText(''), C.gradText('junk'), C.gradText(null)], ['Spring 2028', 'Fall 2026', '', '', '']);
+    eq('gradText and gradTermFromText go both ways', [C.gradTermFromText(C.gradText('F27')), C.gradTermFromText(C.gradText('S30'))], ['F27', 'S30']);
+    // ── Brother updates: who is sent to the update page (the takeover) ──
+    var muWin = { opensAtMs: 1000 };
+    function mu(entry, win, update, now) { return C.mustSendUpdate(entry, win === undefined ? muWin : win, update, now === undefined ? 2000 : now); }
+    eq('mustSendUpdate: active, co-op, abroad and pledges with no update must send', [mu({ status: 'active' }), mu({ status: 'coop' }), mu({ status: 'abroad' }), mu({ status: 'pnm' })], [true, true, true, true]);
+    eq('mustSendUpdate: alumni, pending sign-ups, no status and no entry are never asked', [mu({ status: 'alumnus' }), mu({ status: 'pending' }), mu({}), mu(null)], [false, false, false, false]);
+    eq('mustSendUpdate: not before the window opens, not once it closes',
+      [mu({ status: 'active' }, muWin, null, 999), mu({ status: 'active' }, muWin, null, 1000), mu({ status: 'active' }, { opensAtMs: 1000, closesAtMs: 1500 }), mu({ status: 'active' }, { opensAtMs: 1000, closesAtMs: 2000 }), mu({ status: 'active' }, { opensAtMs: 1000, closesAtMs: 2001 })],
+      [false, true, false, false, true]);
+    eq('mustSendUpdate: not once he has sent one (an empty node is not an update)',
+      [mu({ status: 'active' }, muWin, { status: 'active', submittedAt: '2027-01-02T10:00:00Z' }), mu({ status: 'pnm' }, muWin, { submittedAt: '2027-01-02T10:00:00Z' }), mu({ status: 'active' }, muWin, {}), mu({ status: 'active' }, muWin, null)],
+      [false, false, true, true]);
+    eq('mustSendUpdate: no window, a junk window or a junk time never sends anyone',
+      [mu({ status: 'active' }, null), mu({ status: 'active' }, {}), mu({ status: 'active' }, { opensAtMs: '1000' }), mu({ status: 'active' }, { opensAtMs: 1000, closesAtMs: 'soon' }), mu({ status: 'active' }, muWin, null, NaN), mu({ status: 'active' }, muWin, null, '2000')],
+      [false, false, false, false, false, false]);
+    function ex(list) { return list.map(function (p) { return C.isUpdateExempt(p); }); }
+    eq('isUpdateExempt: the update page, sign-in, pending and the voting pages, with .html, a query or a trailing slash',
+      ex(['/portal/voting?code=x', '/portal/update', '/portal/update.html', '/portal/update/', '/portal/login', '/portal/pending.html', '/portal/standards', '/portal/regent?x=1', '/portal/history', '/portal/chapter-results.html', '/portal/voting#top', '/portal/voting.html/']),
+      [true, true, true, true, true, true, true, true, true, true, true, true]);
+    eq('isUpdateExempt: every other page is not',
+      ex(['/portal/tracker', '/portal/', '/portal', '/portal/index.html', '/portal/brother-updates', '/portal/standards-board', '/portal/treasurer.html', '/portal/update-x', '', null]),
+      [false, false, false, false, false, false, false, false, false, false]);
+    // ── Brother updates: the status each brother starts a term with ──
+    var nsApproved = { decision: 'approved', meetingDate: '2027-01-18' }, nsDenied = { decision: 'denied', meetingDate: '2027-01-18' };
+    eq('nextStatus: an approved Early Alumnus becomes Alumni, whatever his update says',
+      [C.nextStatus({ status: 'active' }, { status: 'active' }, null, 'S27', nsApproved), C.nextStatus({ status: 'coop' }, null, null, 'S27', nsApproved)], ['alumnus', 'alumnus']);
+    eq('nextStatus: a pledge stays a pledge (initiation changes it)',
+      [C.nextStatus({ status: 'pnm' }, { status: 'active' }, { gradTerm: 'F26' }, 'S27'), C.nextStatus({ status: 'pnm' }, null, null, 'S27')], ['pnm', 'pnm']);
+    eq('nextStatus: his sent status (Active, Co-op, Abroad, Alumni)',
+      [C.nextStatus({ status: 'active' }, { status: 'coop' }, null, 'S27'), C.nextStatus({ status: 'active' }, { status: 'abroad' }, null, 'S27'), C.nextStatus({ status: 'active' }, { status: 'alumnus' }, null, 'S27'), C.nextStatus({ status: 'coop' }, { status: 'active' }, null, 'S27')],
+      ['coop', 'abroad', 'alumnus', 'active']);
+    eq('nextStatus: a sent status wins over a passed graduation (a fifth year); a denied request changes nothing',
+      [C.nextStatus({ status: 'active' }, { status: 'active' }, { gradTerm: 'F26' }, 'S27'), C.nextStatus({ status: 'active' }, { status: 'coop' }, null, 'S27', nsDenied)], ['active', 'coop']);
+    eq('nextStatus: no update and his graduation term is before the new term: Alumni',
+      [C.nextStatus({ status: 'active' }, null, { gradTerm: 'F26' }, 'S27'), C.nextStatus({ status: 'coop' }, {}, { gradTerm: 'S26' }, 'S27')], ['alumnus', 'alumnus']);
+    eq('nextStatus: otherwise unchanged (graduating this term or later, a junk graduation, no profile, already Alumni)',
+      [C.nextStatus({ status: 'active' }, null, { gradTerm: 'S27' }, 'S27'), C.nextStatus({ status: 'coop' }, null, { gradTerm: 'S28' }, 'S27'), C.nextStatus({ status: 'abroad' }, null, { gradTerm: 'Spring 2026' }, 'S27'), C.nextStatus({ status: 'active' }, null, null, 'S27'), C.nextStatus({ status: 'alumnus' }, null, { gradTerm: 'F26' }, 'S27'), C.nextStatus({ status: 'active' }, null, { gradTerm: 'F26' }, 'junk')],
+      ['active', 'coop', 'abroad', 'active', 'alumnus', 'active']);
+    eq('nextStatus: an update with no known status counts as no answer (the key is alumnus, not alumni)',
+      [C.nextStatus({ status: 'active' }, { status: 'alumni' }, null, 'S27'), C.nextStatus({ status: 'active' }, { status: 'alumni' }, { gradTerm: 'F26' }, 'S27'), C.nextStatus({ status: 'active' }, { earlyAlum: true }, null, 'S27')],
+      ['active', 'alumnus', 'active']);
+    eq('nextStatus: a pending sign-up stays pending; a missing status counts as active; no entry is null',
+      [C.nextStatus({ status: 'pending' }, { status: 'active' }, { gradTerm: 'F26' }, 'S27', nsApproved), C.nextStatus({}, null, null, 'S27'), C.nextStatus({}, { status: 'coop' }, null, 'S27'), C.nextStatus(null, null, null, 'S27')],
+      ['pending', 'active', 'coop', null]);
+    var scDir = {
+      u1: { name: 'Avery Quill', status: 'active' },     // sends Co-op
+      u2: { name: 'Blake Fenn', status: 'active' },      // sends Active: no change
+      u3: { name: 'Casey Moor', status: 'active' },      // no update, graduated in F26
+      u4: { name: 'Drew Tamsin', status: 'pnm' },        // pledge
+      u5: { name: 'Emery Vale', status: 'active' },      // Early Alumnus approved
+      u6: { name: 'Finley Rook', status: 'coop' },       // no update, no graduation
+      u7: { name: 'Gray Oakes', status: 'alumnus' },     // already Alumni
+      u8: null,
+      u9: { name: 'Ash Brook', status: 'abroad' }        // sends Active; listed first by name
+    };
+    var scUpdates = { u9: { status: 'active', submittedAt: '2027-01-03T12:00:00Z' }, u1: { status: 'coop' }, u2: { status: 'active' }, u4: {} };
+    var scProfiles = { u2: { gradTerm: 'S28' }, u3: { gradTerm: 'F26' }, u7: { gradTerm: 'S26' } };
+    eq('statusChanges: only the brothers whose status changes, with why, by name',
+      C.statusChanges(scDir, scUpdates, scProfiles, { u5: nsApproved, u2: nsDenied }, 'S27'),
+      [{ uid: 'u9', from: 'abroad', to: 'active', why: 'update' }, { uid: 'u1', from: 'active', to: 'coop', why: 'update' }, { uid: 'u3', from: 'active', to: 'alumnus', why: 'graduated' }, { uid: 'u5', from: 'active', to: 'alumnus', why: 'early alumnus' }]);
+    eq('statusChanges: nothing sent, nothing passed: no changes', [C.statusChanges(scDir, null, null, null, 'S27'), C.statusChanges(null, null, null, null, 'S27')], [[], []]);
+    // ── Brother updates: the changes for the Brother List row ──
+    var bdRecord = { phone: '8035550101', schoolEmail: 'aquill@school.example', personalEmail: '', gpa: 3.2 };
+    var bdProfile = { major: 'Mechanical Engineering', minor: ' Mathematics ', gradTerm: 'S28', bio: 'Hi' };
+    var bdRow = { roll: '901', found: true, name: 'Avery Quill', major: 'Mechanical Engineering ', minor: '', graduation: 'May 2028', phone: '803-555-0101', schoolEmail: 'aquill@school.example', personalEmail: 'avery@mail.example', missing: [] };
+    eq('brotherListDiff: only fields that differ, compared trimmed; an empty new value never clears a filled cell',
+      C.brotherListDiff(bdRecord, bdProfile, bdRow), [{ field: 'minor', from: '', to: 'Mathematics' }, { field: 'phone', from: '803-555-0101', to: '8035550101' }]);
+    eq('brotherListDiff: graduation is written as the term in words; a cell that reads as the same term is left alone',
+      [C.brotherListDiff({}, { gradTerm: 'S28' }, { graduation: '2028' }), C.brotherListDiff({}, { gradTerm: 'S28' }, { graduation: 'Spring 2028' }), C.brotherListDiff({}, { gradTerm: 'F27' }, { graduation: 'May 2028' }), C.brotherListDiff({}, { gradTerm: 'junk' }, { graduation: 'May 2028' })],
+      [[{ field: 'graduation', from: '2028', to: 'Spring 2028' }], [], [{ field: 'graduation', from: 'May 2028', to: 'Fall 2027' }], []]);
+    eq('brotherListDiff: from is the cell as the sheet shows it (the gateway checks it has not changed since)',
+      C.brotherListDiff({}, { major: 'Civil Engineering' }, { major: ' Mechanical Engineering ' }), [{ field: 'major', from: ' Mechanical Engineering ', to: 'Civil Engineering' }]);
+    eq('brotherListDiff: a column the sheet lacks is skipped; numbers compare as text; with no row every filled value is listed',
+      [C.brotherListDiff({ phone: '8035550101' }, { minor: 'Physics' }, { phone: 8035550101, minor: '', missing: ['minor'] }), C.brotherListDiff({ schoolEmail: 'x@school.example' }, { major: 'Chemistry' }, null), C.brotherListDiff(null, null, null)],
+      [[], [{ field: 'major', from: '', to: 'Chemistry' }, { field: 'schoolEmail', from: '', to: 'x@school.example' }], []]);
+    // ── Early Alumnus: the money entries when the chapter approves (Review Focus 4) ──
+    var eaS = C.withDefaults({ policy: { dues: { earlyAlumAmount: 75, demeritsIfLate: 2 } } });
+    var eaOpts = { term: 'S27', date: '2027-01-20', meetingDate: '2027-01-18', dueDate: '2027-02-19' };
+    // Factories, not shared objects: ledgerSummary stamps each entry with its key.
+    function eaDues() { return { type: 'charge', item: 'Dues', amount: 250, dueDate: '2027-02-01', date: '2027-01-10', accruesLate: true }; }
+    function eaPay(amount) { return { type: 'payment', chargeId: 'dues_S27', amount: amount, date: '2027-01-12', method: 'cash' }; }
+    function eaFee() { return { type: 'charge', item: 'Early Alumnus fee', amount: 75, dueDate: '2027-02-19', date: '2027-01-20', accruesLate: true, demeritsIfLate: 2 }; }
+    var eaUnpaid = C.earlyAlumEntries({ dues_S27: eaDues() }, eaS, eaOpts);
+    eq('earlyAlumEntries: dues unpaid: reverse the dues charge and charge the fee from settings',
+      eaUnpaid, { reversal: { type: 'reversal', reverses: 'dues_S27', date: '2027-01-20', note: 'Early Alumnus approved Jan 18, 2027' }, charge: eaFee(), paidDues: 0, chargeKey: 'earlyalum_S27' });
+    var eaPart = C.earlyAlumEntries({ dues_S27: eaDues(), p1: eaPay(100) }, eaS, eaOpts);
+    eq('earlyAlumEntries: dues partly paid: no reversal (the Treasurer reverses the payment first), the fee, and what he paid', [eaPart.reversal, eaPart.charge, eaPart.paidDues], [null, eaFee(), 100]);
+    var eaFull = C.earlyAlumEntries({ dues_S27: eaDues(), p1: eaPay(200), p2: eaPay(50) }, eaS, eaOpts);
+    eq('earlyAlumEntries: dues fully paid: no reversal, the fee, and all he paid', [eaFull.reversal, eaFull.charge, eaFull.paidDues], [null, eaFee(), 250]);
+    var eaNone = C.earlyAlumEntries({ fee_x: { type: 'charge', item: 'Formal', amount: 40, date: '2027-01-10' } }, eaS, eaOpts), eaEmpty = C.earlyAlumEntries(null, eaS, eaOpts);
+    eq('earlyAlumEntries: no dues charge: the fee only', [eaNone.reversal, eaNone.charge, eaNone.paidDues, eaEmpty.reversal, eaEmpty.charge, eaEmpty.paidDues], [null, eaFee(), 0, null, eaFee(), 0]);
+    eq('earlyAlumEntries: PNM dues and a dues charge already reversed are left alone',
+      [C.earlyAlumEntries({ pnmdues_S27: { type: 'charge', item: 'PNM dues', amount: 295, date: '2027-01-10' } }, eaS, eaOpts).reversal, C.earlyAlumEntries({ dues_S27: eaDues(), r1: { type: 'reversal', reverses: 'dues_S27', date: '2027-01-11' } }, eaS, eaOpts).reversal],
+      [null, null]);
+    var eaDefault = C.earlyAlumEntries({}, S, { term: 'S27', date: '2027-01-20', meetingDate: '2027-01-18' });
+    eq('earlyAlumEntries: the fee is the Chapter Settings amount ($90 by default), due 30 days after the decision when no due date is given',
+      [eaDefault.charge.amount, eaDefault.charge.dueDate, eaDefault.charge.demeritsIfLate, C.earlyAlumEntries({}, S, { term: 'F27', date: '2027-12-15', meetingDate: '2027-12-14' }).charge.dueDate],
+      [90, '2027-02-19', 0, '2028-01-14']);
+    eq('earlyAlumEntries: the fee key is earlyalum_<term>, or a fresh one after a reversed fee (the ledger never overwrites)',
+      [eaUnpaid.chargeKey, C.earlyAlumEntries({ earlyalum_S27: eaFee(), r1: { type: 'reversal', reverses: 'earlyalum_S27', date: '2027-01-21' } }, eaS, eaOpts).chargeKey],
+      ['earlyalum_S27', 'earlyalum_S27_2']);
+    function eaThrows(entries, opts, settings) { try { C.earlyAlumEntries(entries, settings || eaS, opts); return false; } catch (e) { return true; } }
+    eq('earlyAlumEntries: refuses a second fee, a bad term, a bad date and a fee setting that is not a number',
+      [eaThrows({ earlyalum_S27: eaFee() }, eaOpts), eaThrows({ fee_ea: eaFee() }, eaOpts), eaThrows({}, { term: 'S2.7', date: '2027-01-20', meetingDate: '2027-01-18' }), eaThrows({}, { term: 'S27', date: '2027-02-30', meetingDate: '2027-01-18' }),
+        eaThrows({}, { term: 'S27', date: '2027-01-20', meetingDate: '' }), eaThrows({}, { term: 'S27', date: '2027-01-20', meetingDate: '2027-01-18', dueDate: 'soon' }), eaThrows({}, eaOpts, C.withDefaults({ policy: { dues: { earlyAlumAmount: 'ninety' } } })), eaThrows({}, eaOpts)],
+      [true, true, true, true, true, true, true, false]);
+    var eaMsg = ''; try { C.earlyAlumEntries({ earlyalum_S27: eaFee() }, eaS, eaOpts); } catch (e) { eaMsg = e.message; }
+    eq('earlyAlumEntries: the second-fee refusal says so', eaMsg, 'He already has an Early Alumnus fee in S27.');
+    var eaAfter = dcSum({ dues_S27: eaDues(), r1: JSON.parse(JSON.stringify(eaUnpaid.reversal)), earlyalum_S27: eaFee() });
+    eq('the Early Alumnus fee is not dues: duesCharge ignores it, before and after the approval',
+      [C.duesCharge(dcSum({ earlyalum_S27: eaFee() }), 'brother'), C.duesCharge(dcSum({ earlyalum_S27: eaFee() }), 'pnm'), C.duesCharge(eaAfter, 'brother'), eaAfter.balance], [null, null, null, 75]);
+    // ── duesStatusFlag: dues charged to a brother whose status no longer pays them (the Treasurer page flags it) ──
+    function dsSum(extra) {
+      var e = { dues_S27: eaDues() };
+      Object.keys(extra || {}).forEach(function (k) { e[k] = extra[k]; });
+      return C.ledgerSummary(e, S, { asOf: '2027-01-25' });
+    }
+    eq('duesStatusFlag: unpaid dues, now Co-op or Alumni: reverse', [C.duesStatusFlag(dsSum(), 'coop', S), C.duesStatusFlag(dsSum(), 'alumnus', S)], ['reverse', 'reverse']);
+    eq('duesStatusFlag: paid or partly paid dues, now Abroad or Alumni: refund', [C.duesStatusFlag(dsSum({ p1: eaPay(250) }), 'abroad', S), C.duesStatusFlag(dsSum({ p1: eaPay(100) }), 'alumnus', S)], ['refund', 'refund']);
+    eq('duesStatusFlag: nothing to fix when the status still pays, there are no brother dues, or the dues were waived',
+      [C.duesStatusFlag(dsSum(), 'active', S), C.duesStatusFlag(dsSum(), undefined, S), C.duesStatusFlag(dsSum(), 'coop', C.withDefaults({ statuses: { coop: { chargedDues: true } } })), C.duesStatusFlag(C.ledgerSummary({}, S), 'coop', S),
+        C.duesStatusFlag(C.ledgerSummary({ pnmdues_S27: { type: 'charge', item: 'PNM dues', amount: 295, date: '2027-01-10' } }, S), 'coop', S), C.duesStatusFlag(dsSum({ w1: { type: 'waiver', chargeId: 'dues_S27', amount: 0, date: '2027-01-15' } }), 'coop', S), C.duesStatusFlag(null, 'coop', S)],
+      [null, null, null, null, null, null, null]);
     // ── Family tree (js/family-tree-core.js): a small chapter with one family of four and one loner ──
     var T = window.FamilyTreeCore;
     var tree = {
