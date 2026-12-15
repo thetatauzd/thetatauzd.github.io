@@ -22,7 +22,9 @@
  *     only, only for roll numbers that belong to portal accounts, and never PC or Executive Roles.
  *   - updateRows writes only Major, Minor(s), Graduation, Phone, School Email and Personal Email, only on the
  *     BrotherList tab. It never adds or deletes a row and never writes Roll Number, Name, PC or Executive Roles. It
- *     writes a cell only when the roll number matches exactly one row and the cell still shows what the officer saw.
+ *     writes a cell only when the roll number matches exactly one row, that row still carries the name the officer
+ *     saw, and the cell still shows what the officer saw. A value it does not take (empty, over 200 characters, more
+ *     than one line) is refused for that cell alone.
  *   - rowsFor and updateRows refuse GET: a GET would put the sign-in token in the URL and in Google's logs.
  *
  * HOW IT KNOWS THE CALLER IS REAL
@@ -75,6 +77,8 @@ var MAX_ROWS = 200;           // roll numbers in one rowsFor, rows in one update
 var MAX_VALUE_CHARS = 200;    // a value to write (the portal's own limit for these fields)
 var MAX_FROM_CHARS = 2000;    // what the officer saw in the cell
 var LOCK_WAIT_MS = 10000;
+// Characters that show nothing: a value made only of these (and spaces) is empty and never written.
+var INVISIBLE = /[\s\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u206a-\u206f\ufeff]/g;
 
 // -- Entry points -------------------------------------------------------------
 
@@ -208,7 +212,7 @@ function readDb(path, token, what, refused) {
   }
 }
 
-/** The roll numbers (rollCore) of portal accounts: directory/{uid}/rollNumber, a pending sign-up's left out. */
+/** The roll numbers (listRollKey) of portal accounts: directory/{uid}/rollNumber, a pending sign-up's left out. */
 function accountRolls(token) {
   var dir = readDb('directory', token, 'the portal directory',
     codedError('not-allowed', 'Your account cannot read the portal directory, so the Brother List cannot be matched.'));
@@ -217,8 +221,8 @@ function accountRolls(token) {
   Object.keys(dir).forEach(function (uid) {
     var d = dir[uid];
     if (!d || typeof d !== 'object' || d.status === 'pending') return;
-    var core = rollCore(typeof d.rollNumber === 'string' || typeof d.rollNumber === 'number' ? d.rollNumber : '');
-    if (core) out[core] = true;
+    var key = listRollKey(typeof d.rollNumber === 'string' || typeof d.rollNumber === 'number' ? d.rollNumber : '');
+    if (key) out[key] = true;
   });
   return out;
 }
@@ -249,6 +253,17 @@ function normalizeRoll(v) {
  */
 function rollCore(v) {
   return String(v === null || v === undefined ? '' : v).replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+}
+
+/**
+ * A roll number for the Brother List sync (rowsFor, updateRows): its first run of digits, leading zeros dropped, the
+ * same rule as the portal's OpsCore.rollKey. Office letters and anything after the number are ignored: "415X!" is 415,
+ * "0505" is 505, the text "396.0" is 396 (as lookup's normalizeRoll reads it), and a portal roll "501 (F23)" is 501.
+ * (lookup keeps rollCore, unchanged.)
+ */
+function listRollKey(v) {
+  var m = String(v === null || v === undefined ? '' : v).match(/\d+/);
+  return m ? m[0].replace(/^0+(?=\d)/, '') : '';
 }
 
 function normalizeName(v) {
@@ -419,24 +434,31 @@ function listReport() {
   }
 }
 
-/** The 0-based indexes of the rows under the header whose roll number is this one (office letters ignored). */
-function rowsWithRoll(list, core) {
+/** The 0-based indexes of the rows under the header whose roll number (listRollKey) is this one. A date or a tick box is no roll. */
+function rowsWithRoll(list, key) {
   var out = [];
   for (var i = list.headerRow; i < list.values.length; i++) {
-    if (rollCore(list.values[i][list.rollCol]) === core) out.push(i);
+    var v = list.values[i][list.rollCol];
+    if ((typeof v === 'string' || typeof v === 'number') && listRollKey(v) === key) out.push(i);
   }
   return out;
 }
 
-/** { roll (as sent, trimmed), core } or a bad-request error. */
-function cleanRoll(v) {
+/**
+ * { roll (as sent, trimmed), key, ok }. ok is false for a roll the Brother List cannot hold: no number of 1 to 6
+ * digits, or over 20 characters. A roll that is not text or a number is a bad request.
+ */
+function readRoll(v) {
   if (typeof v !== 'string' && typeof v !== 'number') throw codedError('bad-request', 'A roll number is missing.');
-  var roll = String(v).trim();
-  var core = rollCore(roll);
-  if (!roll || roll.length > 20 || !/^[0-9]{1,6}$/.test(core)) {
-    throw codedError('bad-request', 'That is not a roll number: ' + roll.slice(0, 20) + '.');
-  }
-  return { roll: roll, core: core };
+  var roll = String(v).trim(), key = listRollKey(roll);
+  return { roll: roll, key: key, ok: !!roll && roll.length <= 20 && /^[0-9]{1,6}$/.test(key) };
+}
+
+/** A roll to write: readRoll, or a bad-request error when the Brother List cannot hold it. */
+function cleanRoll(v) {
+  var r = readRoll(v);
+  if (!r.ok) throw codedError('bad-request', 'That is not a roll number: ' + r.roll.slice(0, 20) + '.');
+  return r;
 }
 
 function cleanList(v, what) {
@@ -450,18 +472,21 @@ function cleanList(v, what) {
  * -> { ok:true, rows: [one per roll asked, in order] }, each
  *    { roll, found:true, result:'found', name, missing: [fields with no column], major, minor, graduation, phone,
  *      schoolEmail, personalEmail }, or { roll, found:false, result:'not found' }, or
- *    { roll, found:false, result:'ambiguous', count } (the roll is on 2 or more rows: nothing from any of them).
+ *    { roll, found:false, result:'ambiguous', count } (the roll is on 2 or more rows: nothing from any of them), or
+ *    { roll, found:false, result:'bad roll' } (no number of 1 to 6 digits, or over 20 characters: only that roll).
  * Values are the cells as the Sheet shows them (display values), not trimmed, so updateRows can tell whether a cell
- * changed since. A roll number that belongs to no portal account is 'not found', whatever the Sheet holds.
+ * (or the row's name) changed since. A roll number that belongs to no portal account is 'not found', whatever the
+ * Sheet holds. Roll numbers match on listRollKey.
  */
 function rowsFor(rolls, token) {
-  var wanted = cleanList(rolls, 'roll number').map(cleanRoll);
+  var wanted = cleanList(rolls, 'roll number').map(readRoll);
   var accounts = accountRolls(token);
   var list = readList();
   return {
     ok: true,
     rows: wanted.map(function (w) {
-      var hits = accounts[w.core] === true ? rowsWithRoll(list, w.core) : [];
+      if (!w.ok) return { roll: w.roll, found: false, result: 'bad roll' };
+      var hits = accounts[w.key] === true ? rowsWithRoll(list, w.key) : [];
       if (hits.length > 1) return { roll: w.roll, found: false, result: 'ambiguous', count: hits.length };
       if (!hits.length) return { roll: w.roll, found: false, result: 'not found' };
       var i = hits[0];
@@ -474,24 +499,26 @@ function rowsFor(rolls, token) {
   };
 }
 
-/** A value to write: text, trimmed, 1 to MAX_VALUE_CHARS characters, one line. An empty value never clears a cell. */
+/**
+ * A value to write, trimmed: { to, bad }. bad is true when the Brother List does not take it: nothing visible in it (an
+ * empty value never clears a cell), over MAX_VALUE_CHARS characters, or a line break, tab or other control character.
+ * A bad value is refused for its cell alone ('bad value'). A value that is not text is a bad request.
+ */
 function cleanValue(v) {
   if (typeof v !== 'string') throw codedError('bad-request', 'Each value must be text.');
   var s = v.trim();
-  if (!s) throw codedError('bad-request', 'An empty value never clears a Brother List cell.');
-  if (s.length > MAX_VALUE_CHARS) throw codedError('bad-request', 'A value is longer than ' + MAX_VALUE_CHARS + ' characters.');
-  if (/[\u0000-\u001f\u007f]/.test(s)) throw codedError('bad-request', 'A value has a line break or a control character.');
-  return s;
+  return { to: s, bad: !s.replace(INVISIBLE, '') || s.length > MAX_VALUE_CHARS || /[\u0000-\u001f\u007f-\u009f]/.test(s) };
 }
 
 /** The rows of an updateRows request, checked whole before anything is read or written. */
 function cleanUpdateRows(rows) {
   var seen = {};
   return cleanList(rows, 'row').map(function (r) {
-    if (!r || typeof r !== 'object' || Array.isArray(r)) throw codedError('bad-request', 'Each row must be { roll, fields }.');
+    if (!r || typeof r !== 'object' || Array.isArray(r)) throw codedError('bad-request', 'Each row must be { roll, name, fields }.');
     var roll = cleanRoll(r.roll);
-    if (seen[roll.core]) throw codedError('bad-request', 'Roll ' + roll.roll + ' is in the request twice.');
-    seen[roll.core] = true;
+    if (seen[roll.key]) throw codedError('bad-request', 'Roll ' + roll.roll + ' is in the request twice.');
+    seen[roll.key] = true;
+    if (typeof r.name !== 'string' || r.name.length > MAX_FROM_CHARS) throw codedError('bad-request', 'Each row must say the name its row showed (name).');
     var f = r.fields;
     if (!f || typeof f !== 'object' || Array.isArray(f)) throw codedError('bad-request', 'Row ' + roll.roll + ' has no fields.');
     var keys = Object.keys(f);
@@ -505,19 +532,24 @@ function cleanUpdateRows(rows) {
       var v = f[k];
       if (!v || typeof v !== 'object' || Array.isArray(v)) throw codedError('bad-request', 'Each field must be { to, from }.');
       if (typeof v.from !== 'string' || v.from.length > MAX_FROM_CHARS) throw codedError('bad-request', 'Each field must say what the cell showed (from).');
-      fields[k] = { to: cleanValue(v.to), from: v.from };
+      var to = cleanValue(v.to);
+      fields[k] = { to: to.to, bad: to.bad, from: v.from };
     });
-    return { roll: roll.roll, core: roll.core, fields: fields };
+    return { roll: roll.roll, key: roll.key, name: r.name, fields: fields };
   });
 }
 
 /**
- * { action:'updateRows', idToken, rows: [{ roll, fields: { major: { to, from }, ... } }] } (at most MAX_ROWS)
+ * { action:'updateRows', idToken, rows: [{ roll, name, fields: { major: { to, from }, ... } }] } (at most MAX_ROWS);
+ * name is the row's Name as rowsFor showed it.
  * -> { ok:true, results: [one per row, in order] }, each { roll, result, fields }:
  *    result 'updated' (one row matched and at least one cell was written), 'skipped' (it matched, nothing written),
- *    'not found' (no row, or not a portal account's roll), 'ambiguous' (2 or more rows: nothing written; count);
- *    fields { field: 'updated' | 'same' (the cell already shows the new value) | 'changed since' (the cell no longer
- *    shows from: not written) | 'no column' }.
+ *    'not found' (no row, or not a portal account's roll), 'ambiguous' (2 or more rows: nothing written; count),
+ *    'changed since' (the row's Name is no longer the name sent, in any case or spacing: the roll may have moved to
+ *    another brother's row, so nothing is written on it);
+ *    fields { field: 'updated' | 'bad value' (a value the Brother List does not take, see cleanValue: not written) |
+ *    'no column' | 'same' (the cell already shows the new value) | 'changed since' (the cell no longer shows from: not
+ *    written) }.
  * Everything is read again inside the lock (rows can be sorted or inserted at any time), each cell is written on its
  * own (never a whole row), and the Sheet is flushed before the lock is released.
  */
@@ -530,13 +562,15 @@ function updateRows(rows, token) {
     var list = readList();
     var writes = [];
     var results = asked.map(function (r) {
-      var hits = accounts[r.core] === true ? rowsWithRoll(list, r.core) : [];
+      var hits = accounts[r.key] === true ? rowsWithRoll(list, r.key) : [];
       if (hits.length > 1) return { roll: r.roll, result: 'ambiguous', count: hits.length, fields: {} };
       if (!hits.length) return { roll: r.roll, result: 'not found', fields: {} };
       var i = hits[0], out = {}, wrote = false;
+      if (normalizeName(list.display[i][list.nameCol]) !== normalizeName(r.name)) return { roll: r.roll, result: 'changed since', fields: {} };
       LIST_FIELD_ORDER.forEach(function (f) {
         var want = r.fields[f];
         if (!want) return;
+        if (want.bad) { out[f] = 'bad value'; return; }
         var col = list.cols[f];
         if (col === -1) { out[f] = 'no column'; return; }
         var now = String(list.display[i][col]);

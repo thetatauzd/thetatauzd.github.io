@@ -826,6 +826,21 @@
     eq('brotherListDiff: a column the sheet lacks is skipped; numbers compare as text; with no row every filled value is listed',
       [C.brotherListDiff({ phone: '8035550101' }, { minor: 'Physics' }, { phone: 8035550101, minor: '', missing: ['minor'] }), C.brotherListDiff({ schoolEmail: 'x@school.example' }, { major: 'Chemistry' }, null), C.brotherListDiff(null, null, null)],
       [[], [{ field: 'major', from: '', to: 'Chemistry' }, { field: 'schoolEmail', from: '', to: 'x@school.example' }], []]);
+    eq('listText: a tab, a line break or a run of spaces becomes one space; zero-width and other invisible characters go; trimmed',
+      [C.listText('Mathematics\tPhysics'), C.listText(' Civil\r\n  Engineering '), C.listText('\u200b'), C.listText('a\u200bq@example.com\ufeff'), C.listText('Data\u00a0Science'), C.listText('x\u0001y'), C.listText(null), C.listText(42)],
+      ['Mathematics Physics', 'Civil Engineering', '', 'aq@example.com', 'Data Science', 'x y', '', '42']);
+    eq('brotherListDiff: a value with a tab is offered with one space (the Brother List takes one line); an invisible value is no value and never clears a cell',
+      [C.brotherListDiff({}, { minor: 'Mathematics\tPhysics' }, { minor: 'Mathematics' }), C.brotherListDiff({ personalEmail: '\u200b' }, { minor: '\u200b\u200c' }, { minor: 'Mathematics', personalEmail: 'a@example.com' })],
+      [[{ field: 'minor', from: 'Mathematics', to: 'Mathematics Physics' }], []]);
+    eq('brotherListDiff: a cell that differs only in spaces, tabs or invisible characters is not a change',
+      C.brotherListDiff({}, { major: 'Civil  Engineering', minor: 'Mathematics' }, { major: 'Civil\tEngineering', minor: 'Mathe\u200bmatics' }), []);
+    eq('listNameMatches: the Brother List row can be his when either last name (Jr and the like dropped) is a word of the other name',
+      [C.listNameMatches('Avery Quill', 'Avery Quill'), C.listNameMatches('Avery Quill', 'Quill, Avery J.'), C.listNameMatches('Robert Smith', 'Bob Smith'), C.listNameMatches('Avery Quill Jr.', 'avery  quill'),
+        C.listNameMatches('Casey Notreal-Longsurname', 'Casey Notreal Longsurname'), C.listNameMatches('Jos\u00e9 Garc\u00eda', 'Jose Garcia'), C.listNameMatches('Jose Garcia Lopez', 'Jose Garcia')],
+      [true, true, true, true, true, true, true]);
+    eq('listNameMatches: another brother\'s row (even with the same first name), or no name on either side, does not match',
+      [C.listNameMatches('Avery Quill', 'Quinn Other'), C.listNameMatches('Chris Adams', 'Chris Baker'), C.listNameMatches('Avery Quill', ''), C.listNameMatches('', 'Avery Quill'), C.listNameMatches(null, undefined)],
+      [false, false, false, false, false]);
     // ── Early Alumnus: the money entries when the chapter approves (Review Focus 4) ──
     var eaS = C.withDefaults({ policy: { dues: { earlyAlumAmount: 75, demeritsIfLate: 2 } } });
     var eaOpts = { term: 'S27', date: '2027-01-20', meetingDate: '2027-01-18', dueDate: '2027-02-19' };

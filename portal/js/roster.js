@@ -158,6 +158,7 @@
   // ── Brother List sync (RosterGateway version 2: admins and members holders) ──
 
   var OLD_SCRIPT = 'The Brother List script needs the new version (owner step).';
+  var LIST_MAX = 200;   // the script's MAX_ROWS: a longer list goes in parts of this many
 
   function rosterError(message, code) {
     var err = new Error(message);
@@ -204,20 +205,44 @@
     });
   }
 
-  /** The Brother List rows for these roll numbers: one answer per roll, in order (see RosterGateway.gs rowsFor). */
+  /**
+   * The Brother List rows for these roll numbers: one answer per roll, in order (see RosterGateway.gs rowsFor). More
+   * than LIST_MAX rolls are asked in parts, one after another; any part that fails fails the whole read.
+   */
   function rowsFor(rolls) {
-    return post({ action: 'rowsFor', rolls: rolls }, true).then(function (d) {
-      if (!Array.isArray(d.rows)) throw rosterError('The Brother List script sent back something unexpected. Try again.', 'bad-reply');
-      return d.rows;
-    });
+    var out = [];
+    function part(i) {
+      if (i >= rolls.length) return Promise.resolve(out);
+      return post({ action: 'rowsFor', rolls: rolls.slice(i, i + LIST_MAX) }, true).then(function (d) {
+        if (!Array.isArray(d.rows)) throw rosterError('The Brother List script sent back something unexpected. Try again.', 'bad-reply');
+        out = out.concat(d.rows);
+        return part(i + LIST_MAX);
+      });
+    }
+    return part(0);
   }
 
-  /** Writes the ticked cells: rows [{ roll, fields: { field: { to, from } } }] -> one result per row, in order. */
+  /**
+   * Writes the ticked cells: rows [{ roll, name, fields: { field: { to, from } } }] -> one result per row, in order.
+   * More than LIST_MAX rows go in parts, one after another. When a later part fails, the earlier parts were written:
+   * it resolves with their results, and the rows of the failed parts have none (the page says "no answer").
+   */
   function updateRows(rows) {
-    return post({ action: 'updateRows', rows: rows }, true).then(function (d) {
-      if (!Array.isArray(d.results)) throw rosterError('The Brother List script sent back something unexpected. Check the Brother List again.', 'bad-reply');
-      return d.results;
-    });
+    var out = [];
+    function part(i) {
+      if (i >= rows.length) return Promise.resolve(out);
+      return post({ action: 'updateRows', rows: rows.slice(i, i + LIST_MAX) }, true).then(function (d) {
+        if (!Array.isArray(d.results)) throw rosterError('The Brother List script sent back something unexpected. Check the Brother List again.', 'bad-reply');
+        return d.results;
+      }).then(function (results) {
+        out = out.concat(results);
+        return part(i + LIST_MAX);
+      }, function (err) {
+        if (!out.length) throw err;   // nothing written yet: the page shows the error
+        return out;
+      });
+    }
+    return part(0);
   }
 
   global.PortalRoster = {

@@ -92,7 +92,8 @@ Sign-up autofill reads only `Roll Number` and `Name`. It scans every tab and use
 BrotherList tab only, never another one.
 
 Roll numbers are matched on their digits, so `396`, `"396"`, `396.0` and `0396` match, and office letters such as
-`415X!` are ignored (the sheet keeps its own notation).
+`415X!` are ignored (the sheet keeps its own notation). The Brother List sync reads a roll as its first number, as the
+rest of the portal does (`OpsCore.rollKey`): the text `396.0` is 396 and a portal roll `501 (F23)` is 501.
 
 ## What it returns
 
@@ -114,12 +115,16 @@ script reads that record from the Realtime Database with the caller's own token.
   (Major, Minor(s), Graduation, Phone, School Email, Personal Email) as the Sheet shows them. **This is the one
   action that returns contact details, and it returns them to exec only** (admins and members holders), only for
   roll numbers that belong to portal accounts (the `directory`), never `PC` or `Executive Roles`. A roll on two or
-  more rows comes back `ambiguous`, with nothing from any of them.
-- **`updateRows { idToken, rows: [{ roll, fields: { major: { to, from }, ... } }] }`** writes only those cells of
-  the one row with that roll number. Each field comes back `updated`, `same` (the cell already shows it),
-  `changed since` (the cell no longer shows `from`, what the officer saw: not written) or `no column`; each row
-  `updated`, `skipped`, `not found` or `ambiguous` (2 or more rows: nothing written). It never adds or deletes a
-  row, never writes Roll Number, Name, PC or Executive Roles, and never clears a cell (an empty value is refused).
+  more rows comes back `ambiguous`, with nothing from any of them; a roll the list cannot hold (no number of 1 to 6
+  digits, or over 20 characters) comes back `bad roll` for that roll alone.
+- **`updateRows { idToken, rows: [{ roll, name, fields: { major: { to, from }, ... } }] }`** writes only those cells
+  of the one row with that roll number, and only while that row's Name is still `name` (what the officer saw, in
+  any case or spacing). Each field comes back `updated`, `same` (the cell already shows it), `changed since` (the
+  cell no longer shows `from`, what the officer saw: not written), `no column` or `bad value` (empty, over 200
+  characters, or more than one line: not written, the other cells still are); each row `updated`, `skipped`,
+  `not found`, `ambiguous` (2 or more rows: nothing written) or `changed since` (the row now has another name, so
+  the roll may have moved to another brother: nothing written). It never adds or deletes a row, never writes Roll
+  Number, Name, PC or Executive Roles, and never clears a cell (an empty value is refused).
   It works under a lock and saves (flush) before letting go. Each cell is set to plain text first, so a phone keeps
   its digits and leading zero and text that starts with `=`, `+`, `-` or `@` stays text, never a formula.
 

@@ -17,10 +17,12 @@
  *   - tab Not sent yet, with a link to fill one in for him while the window is open;
  *   - tab Brother List ("Changes for the Brother List"), read when the tab is first opened: for each brother who sent an
  *     update, OpsCore.brotherListDiff of his record and profile against his Brother List row (PortalRoster.rowsFor,
- *     RosterGateway.gs), a box per cell, ticked; "Update Brother List (N selected)" sends the ticked cells
- *     (PortalRoster.updateRows), shows each cell's result, and records what was written in
- *     updateMarks/{T}/{uid}/brotherList (sentAt, sentBy, sentByName, fields). Until the owner deploys version 2 of the
- *     script, the tab says so and writes nothing;
+ *     RosterGateway.gs), a box per cell, ticked (unticked, and flagged, when his row carries another brother's name:
+ *     OpsCore.listNameMatches); "Update Brother List (N selected)" sends the ticked cells with the name each row
+ *     showed (PortalRoster.updateRows), shows each cell's result, and records what was written in
+ *     updateMarks/{T}/{uid}/brotherList (sentAt, sentBy, sentByName of the last send; fields: every field written this
+ *     term, field by field, so an earlier send stays). Until the owner deploys version 2 of the script, the tab says so
+ *     and writes nothing;
  *   - Export to Excel (every update with his info; text that a spreadsheet could run is made safe, OpsCore.sheetCell).
  * A read that is refused or fails (the rules for these nodes may not be published yet) shows a plain "cannot be read"
  * line, never a count or a list that looks real. Every value a brother typed is escaped before it goes in the page.
@@ -456,13 +458,13 @@
     updated: ['Updated', 'good'],
     same: ['Already the same', 'info'],
     'changed since': ['Changed since you looked: not written', 'warn'],
-    'no column': ['No column for it: not written', 'warn']
+    'no column': ['No column for it: not written', 'warn'],
+    'bad value': ['Not a value the Brother List takes: not written', 'warn']
   };
+  var NO_ROSTER = 'The page could not load its Brother List code. Reload the page and try again.';
   var bl = null;          // the tab, once opened: { state: 'unread'|'loading'|'old'|'error'|'ready'|'sent', items, notes, sent, missing, msg }
   var listBusy = false;
 
-  /** The digits of a roll number, leading zeros dropped (the gateway's rollCore): 0505 and 505 are the same roll. */
-  function rollCore(v) { return String(v === null || v === undefined ? '' : v).replace(/\D/g, '').replace(/^0+(?=\d)/, ''); }
   function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
   function byName(a, b) { var x = name(a.uid).toLowerCase(), y = name(b.uid).toLowerCase(); return x < y ? -1 : x > y ? 1 : (a.uid < b.uid ? -1 : 1); }
 
@@ -473,9 +475,11 @@
 
   /**
    * Reads the Brother List rows of the senders and works out the changes. The script's version comes first: an older
-   * live copy has no rowsFor, so the tab says it needs the new version and asks it nothing more. Rolls that cannot be
-   * matched to one row (none on his account, two accounts with one roll, none or 2+ rows on the list) are listed as
-   * notes and never sent.
+   * live copy has no rowsFor, so the tab says it needs the new version and asks it nothing more. A roll number is
+   * asked as OpsCore.rollKey (its first number, as the rest of the portal reads it). Rolls that cannot be matched to
+   * one row (none on his account, one the Brother List cannot hold, one another portal account also has, none or 2+
+   * rows on the list) are listed as notes and never sent. A row whose name is not his (OpsCore.listNameMatches) is
+   * offered with its boxes unticked and a warning.
    */
   function loadList() {
     if (listBusy) return;
@@ -484,16 +488,21 @@
       bl = { state: 'unread', msg: 'Part of the updates cannot be read yet, so the changes for the Brother List cannot be worked out.' };
       return renderList();
     }
-    var notes = [], ask = [], byCore = {};
-    listSenders().forEach(function (uid) {
-      var roll = String((dir[uid] || {}).rollNumber || '').trim(), core = rollCore(roll);
-      if (!core) return notes.push({ uid: uid, text: 'No roll number on his portal account, so he cannot be matched to a Brother List row.' });
-      (byCore[core] = byCore[core] || []).push({ uid: uid, roll: roll });
+    if (!R || typeof R.version !== 'function' || typeof R.rowsFor !== 'function') {
+      bl = { state: 'error', msg: NO_ROSTER };
+      return renderList();
+    }
+    var notes = [], ask = [], accounts = {};
+    Object.keys(dir).forEach(function (uid) {   // every portal account's roll, senders or not: two accounts with one roll are never sent
+      var k = C.rollKey((dir[uid] || {}).rollNumber);
+      if (k) accounts[k] = (accounts[k] || 0) + 1;
     });
-    Object.keys(byCore).forEach(function (core) {
-      var g = byCore[core];
-      if (g.length === 1) return ask.push(g[0]);
-      g.forEach(function (x) { notes.push({ uid: x.uid, text: 'Another portal account has roll number ' + core + ', so nothing is sent for him. Fix it on User Management.' }); });
+    listSenders().forEach(function (uid) {
+      var roll = String((dir[uid] || {}).rollNumber || '').trim(), key = C.rollKey(roll);
+      if (!roll) return notes.push({ uid: uid, text: 'No roll number on his portal account, so he cannot be matched to a Brother List row.' });
+      if (!/^[0-9]{1,6}$/.test(key)) return notes.push({ uid: uid, text: 'The roll number on his portal account is not one the Brother List can hold, so nothing is sent for him. Fix it on User Management.' });
+      if (accounts[key] > 1) return notes.push({ uid: uid, text: 'Another portal account has roll number ' + key + ', so nothing is sent for him. Fix it on User Management.' });
+      ask.push({ uid: uid, roll: key });
     });
     bl = { state: 'loading', items: [], notes: notes, sent: [], missing: [] };
     listBusy = true;
@@ -508,14 +517,17 @@
         var row = byRoll[x.roll];
         if (!row) return notes.push({ uid: x.uid, text: 'The Brother List script did not answer for roll #' + x.roll + '. Check the Brother List again.' });
         if (row.result === 'ambiguous') return notes.push({ uid: x.uid, text: 'Roll #' + x.roll + ' is on ' + (Number(row.count) || 2) + ' rows of the Brother List, so nothing is sent for him. Fix the roll numbers there.' });
+        if (row.result === 'bad roll') return notes.push({ uid: x.uid, text: 'The Brother List script cannot match roll #' + x.roll + ', so nothing is sent for him.' });
         if (row.found !== true) return notes.push({ uid: x.uid, text: 'Roll #' + x.roll + ' is not on the Brother List.' });
         (Array.isArray(row.missing) ? row.missing : []).forEach(function (f) { if (LIST_LABEL[f] && bl.missing.indexOf(f) === -1) bl.missing.push(f); });
         var mark = (data.marks[x.uid] || {}).brotherList;
         mark = mark && typeof mark === 'object' && mark.sentAt ? mark : null;
         var diff = C.brotherListDiff(data.records[x.uid], data.profiles[x.uid], row);
         if (diff.length) {
-          bl.items.push({ uid: x.uid, roll: x.roll, listName: String(row.name || ''), mark: mark, result: null, count: 0,
-            changes: diff.map(function (d) { return { field: d.field, from: d.from, to: d.to, ticked: true, result: null }; }) });
+          var listName = typeof row.name === 'string' ? row.name : String(row.name == null ? '' : row.name);
+          var his = C.listNameMatches(name(x.uid), listName);   // another brother's name: a mistyped roll, so nothing starts ticked
+          bl.items.push({ uid: x.uid, roll: x.roll, listName: listName, nameOk: his, mark: mark, result: null, count: 0,
+            changes: diff.map(function (d) { return { field: d.field, from: d.from, to: d.to, ticked: his, result: null }; }) });
         } else if (mark) {
           bl.sent.push({ uid: x.uid, mark: mark });
         }
@@ -559,11 +571,14 @@
     var key = '';
     if (it.result === 'not found') key = pill('Not on the list now: not written', 'bad');
     else if (it.result === 'ambiguous') key = pill('On ' + (it.count || 2) + ' rows now: not written', 'bad');
-    var meta = ['On the Brother List as ' + (it.listName || 'no name')];
+    else if (it.result === 'changed since') key = pill('Another name on the row now: not written', 'bad');
+    else if (!it.nameOk) key = pill('Another name on the list', 'warn');
+    var meta = ['On the Brother List as ' + (it.listName.trim() || 'no name')];
     if (it.mark) meta.push('Last sent ' + C.shortDate(it.mark.sentAt) + (it.mark.sentByName ? ' by ' + it.mark.sentByName : ''));
     return '<li class="stack-row bl-row" data-uid="' + esc(it.uid) + '"><div class="stack-row-head"><span class="stack-row-title">' + who(it.uid) + '</span>' +
-      (key ? '<span class="stack-row-key">' + key + '</span>' : '') + '</div><div class="stack-row-meta">' + meta.map(function (m) { return '<span>' + esc(m) + '</span>'; }).join('') +
-      '</div><ul class="bl-fields">' + it.changes.map(function (c, j) { return changeHtml(it, i, c, j); }).join('') + '</ul></li>';
+      (key ? '<span class="stack-row-key">' + key + '</span>' : '') + '</div><div class="stack-row-meta">' + meta.map(function (m) { return '<span>' + esc(m) + '</span>'; }).join('') + '</div>' +
+      (it.nameOk ? '' : '<p class="stack-row-note bl-warn">His Brother List row has another name. Its boxes start unticked: tick a box only if this row is his.</p>') +
+      '<ul class="bl-fields">' + it.changes.map(function (c, j) { return changeHtml(it, i, c, j); }).join('') + '</ul></li>';
   }
 
   function renderList() {
@@ -586,7 +601,7 @@
         body += '<h3 class="bl-sub">Already sent</h3><ul class="stack-list bl-sent">' + bl.sent.map(function (x) {
           var fields = Object.keys(x.mark.fields || {}).filter(function (f) { return LIST_LABEL[f]; }).map(function (f) { return LIST_LABEL[f]; });
           return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + who(x.uid) + '</span><span class="stack-row-key">' + pill('Sent', 'good') + '</span></div>' +
-            '<div class="stack-row-meta"><span>' + esc(C.shortDate(x.mark.sentAt) + (x.mark.sentByName ? ' by ' + x.mark.sentByName : '')) + '</span>' + (fields.length ? '<span>' + esc(fields.join(', ')) + '</span>' : '') + '</div></li>';
+            '<div class="stack-row-meta"><span>' + esc('Last sent ' + C.shortDate(x.mark.sentAt) + (x.mark.sentByName ? ' by ' + x.mark.sentByName : '')) + '</span>' + (fields.length ? '<span>' + esc(fields.join(', ')) + '</span>' : '') + '</div></li>';
         }).join('') + '</ul>';
       }
     }
@@ -603,16 +618,29 @@
   }
 
   /**
-   * updateMarks/{T}/{uid}/brotherList for each brother with a cell written: { sentAt, sentBy (me), sentByName, fields
-   * { field: value written } }, all in one update. Resolves with null, or with the error when it was refused.
+   * updateMarks/{T}/{uid}/brotherList for each brother with a cell written: sentAt, sentBy (me) and sentByName of this
+   * send, and fields/{field} = the value written, all in one update. Each field is its own path, so a field sent
+   * earlier this term stays in fields. Resolves with null, or with the error when it was refused.
    */
   function saveListMarks(byUid) {
     var uids = Object.keys(byUid);
     if (!uids.length) return Promise.resolve(null);
     var now = new Date().toISOString(), u = {};
-    uids.forEach(function (uid) { u['updateMarks/' + T + '/' + uid + '/brotherList'] = { sentAt: now, sentBy: me.uid, sentByName: myName(), fields: byUid[uid] }; });
+    uids.forEach(function (uid) {
+      var base = 'updateMarks/' + T + '/' + uid + '/brotherList/';
+      u[base + 'sentAt'] = now;
+      u[base + 'sentBy'] = me.uid;
+      u[base + 'sentByName'] = myName();
+      Object.keys(byUid[uid]).forEach(function (f) { u[base + 'fields/' + f] = byUid[uid][f]; });
+    });
     return P.db.ref().update(u).then(function () {
-      uids.forEach(function (uid) { data.marks[uid] = data.marks[uid] || {}; data.marks[uid].brotherList = u['updateMarks/' + T + '/' + uid + '/brotherList']; });
+      uids.forEach(function (uid) {
+        var mk = data.marks[uid] = data.marks[uid] || {}, old = mk.brotherList && typeof mk.brotherList === 'object' && mk.brotherList.fields;
+        var fields = {};
+        Object.keys(old && typeof old === 'object' ? old : {}).forEach(function (f) { fields[f] = old[f]; });
+        Object.keys(byUid[uid]).forEach(function (f) { fields[f] = byUid[uid][f]; });
+        mk.brotherList = { sentAt: now, sentBy: me.uid, sentByName: myName(), fields: fields };
+      });
       return null;
     }, function (err) { return err || new Error('refused'); });
   }
@@ -623,7 +651,9 @@
     if (n.same) parts.push(plural(n.same, 'cell') + ' already showed the new value.');
     if (n['changed since']) parts.push(plural(n['changed since'], 'cell') + ' changed on the Brother List since you looked and ' + (n['changed since'] === 1 ? 'was' : 'were') + ' not written: check the Brother List again.');
     if (n['no column']) parts.push(plural(n['no column'], 'cell') + ' had no column on the Brother List.');
+    if (n['bad value']) parts.push(plural(n['bad value'], 'cell') + ' ' + (n['bad value'] === 1 ? 'was' : 'were') + ' not written: the Brother List does not take that value (empty, over 200 characters, or more than one line).');
     if (n.rows) parts.push(plural(n.rows, 'brother') + ' no longer matched one row, so nothing was written for ' + (n.rows === 1 ? 'him.' : 'them.'));
+    if (n.moved) parts.push('The name on ' + plural(n.moved, 'row') + ' changed since you looked, so nothing was written on ' + (n.moved === 1 ? 'it' : 'them') + ': check the Brother List again.');
     if (n.unknown) parts.push(plural(n.unknown, 'cell') + ' got no answer: check the Brother List again.');
     if (marksErr) parts.push('The page could not record what was sent (' + (/permission/i.test(String(marksErr.message || marksErr.code || '')) ? 'the database refused it' : 'it did not save') + '), so it will not show as sent here.');
     return parts.join(' ');
@@ -636,14 +666,14 @@
     bl.items.forEach(function (it) {
       var fields = {}, k = 0;
       it.changes.forEach(function (c) { if (c.ticked) { fields[c.field] = { to: c.to, from: c.from }; k++; } });
-      if (k) { rows.push({ roll: it.roll, fields: fields }); cells += k; }
+      if (k) { rows.push({ roll: it.roll, name: it.listName, fields: fields }); cells += k; }
     });
     if (!cells) return;
     if (!global.confirm('Write ' + plural(cells, 'change') + ' for ' + plural(rows.length, 'brother') + ' to the Brother List? Only the ticked cells are written, and only where the Brother List still shows what this page shows.')) return;
     listBusy = true;
     renderList();
     setStatus('list-status', 'Updating the Brother List…');
-    var n = { updated: 0, same: 0, 'changed since': 0, 'no column': 0, rows: 0, unknown: 0 }, marks = {}, people = 0;
+    var n = { updated: 0, same: 0, 'changed since': 0, 'no column': 0, 'bad value': 0, rows: 0, moved: 0, unknown: 0 }, marks = {}, people = 0;
     R.updateRows(rows).then(function (results) {
       var byRoll = {};
       results.forEach(function (r) { if (r && typeof r === 'object' && typeof r.roll === 'string') byRoll[r.roll] = r; });
@@ -651,6 +681,7 @@
         var r = byRoll[it.roll];
         if (!it.changes.some(function (c) { return c.ticked; })) return;
         if (r && (r.result === 'not found' || r.result === 'ambiguous')) { it.result = r.result; it.count = Number(r.count) || 0; n.rows++; return; }
+        if (r && r.result === 'changed since') { it.result = r.result; n.moved++; return; }
         var fields = (r && r.fields && typeof r.fields === 'object') ? r.fields : {}, wrote = {}, any = false;
         it.changes.forEach(function (c) {
           if (!c.ticked) return;
@@ -662,7 +693,7 @@
       });
       bl.state = 'sent';
       return saveListMarks(marks).then(function (marksErr) {
-        var bad = marksErr || n['changed since'] || n.rows || n.unknown;
+        var bad = marksErr || n['changed since'] || n['bad value'] || n.rows || n.moved || n.unknown;
         setStatus('list-status', listDoneLine(n, people, marksErr), bad ? 'error' : 'success');
       });
     }).catch(function (err) {

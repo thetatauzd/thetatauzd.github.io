@@ -1283,9 +1283,38 @@
     return d.length === 11 && d.charAt(0) === '1' ? d.slice(1) : d;
   }
 
-  /** True when a Brother List cell already holds the value `to` (trimmed): phones on their digits, emails in any case, so formatting alone is not a change. */
+  /**
+   * A value as the Brother List takes it, one line of visible text: zero-width and other invisible format characters
+   * removed, each run of spaces, tabs, line breaks or other control characters made one space, trimmed
+   * ('Mathematics\tPhysics' -> 'Mathematics Physics'; a lone zero-width space -> '').
+   */
+  function listText(v) {
+    return String(v == null ? '' : v).replace(/[\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u206a-\u206f\ufeff]/g, '')
+      .replace(/[\s\u0000-\u001f\u007f-\u009f]+/g, ' ').trim();
+  }
+
+  /** The words of a name for comparing: lower case, accents dropped, letters and digits only, Jr, Sr, II, III and IV left out. */
+  function nameWords(v) {
+    var s = String(v == null ? '' : v);
+    if (typeof s.normalize === 'function') s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return s.toLowerCase().split(/[^a-z0-9]+/).filter(function (w) { return w && !/^(jr|sr|ii|iii|iv)$/.test(w); });
+  }
+
+  /**
+   * True when a Brother List row's name can be this brother's: either name's last word (his last name) is a word of the
+   * other name. 'Avery Quill' matches 'Quill, Avery J.', 'Avery Quill Jr.' and 'avery quill'; 'Robert Smith' matches
+   * 'Bob Smith'; 'Avery Quill' does not match 'Quinn Other', nor 'Chris Adams' 'Chris Baker'. An empty name matches
+   * nothing. The page uses it to flag a row that may be another brother's (a mistyped roll number).
+   */
+  function listNameMatches(portalName, listName) {
+    var a = nameWords(portalName), b = nameWords(listName);
+    if (!a.length || !b.length) return false;
+    return b.indexOf(a[a.length - 1]) !== -1 || a.indexOf(b[b.length - 1]) !== -1;
+  }
+
+  /** True when a Brother List cell already holds the value `to` (listText): phones on their digits, emails in any case, so formatting alone is not a change. */
   function sameListCell(field, from, to) {
-    var f = from.trim();
+    var f = listText(from);
     if (f === to) return true;
     if (field === 'phone') return phoneDigits(to) !== '' && phoneDigits(f) === phoneDigits(to);
     if (field === 'schoolEmail' || field === 'personalEmail') return f.toLowerCase() === to.toLowerCase();
@@ -1296,10 +1325,12 @@
    * What to change on a brother's Brother List row: [{ field, from, to }] over major, minor, graduation (written as
    * gradText(profile.gradTerm)), phone, schoolEmail, personalEmail. record: memberRecords/{uid}; profile:
    * memberProfiles/{uid}; row: his row from RosterGateway rowsFor ({ found, major, ..., missing: [fields with no
-   * column] }). Values are compared trimmed, phones on their digits and emails in any case, so formatting alone is not
-   * a change; an empty new value never clears a filled cell; a Graduation cell that already reads as the same term
-   * ('May 2028' for S28) is left alone; a field in row.missing is skipped; a row not found (found false) gives []. `to`
-   * is trimmed; `from` is the cell as the sheet shows it, for the gateway's "changed since" check.
+   * column] }). Values are compared as listText (one line, spaces collapsed, invisible characters dropped), phones on
+   * their digits and emails in any case, so formatting alone is not a change; an empty (or invisible) new value never
+   * clears a filled cell; a Graduation cell that already reads as the same term ('May 2028' for S28) is left alone; a
+   * field in row.missing is skipped; a row not found (found false) gives []. `to` is listText of his value, so a tab or
+   * a line break he typed never makes the gateway refuse the update; `from` is the cell as the sheet shows it, for the
+   * gateway's "changed since" check.
    */
   function brotherListDiff(record, profile, row) {
     record = record || {}; profile = profile || {}; row = row || {};
@@ -1309,7 +1340,7 @@
     var out = [];
     BROTHER_LIST_FIELDS.forEach(function (f) {
       if (missing.indexOf(f) !== -1) return;
-      var to = String(want[f] == null ? '' : want[f]).trim(), from = String(row[f] == null ? '' : row[f]);
+      var to = listText(want[f]), from = String(row[f] == null ? '' : row[f]);
       if (!to || sameListCell(f, from, to)) return;
       if (f === 'graduation' && gradTermFromText(from) === profile.gradTerm) return;
       out.push({ field: f, from: from, to: to });
@@ -1688,6 +1719,8 @@
     nextStatus: nextStatus,
     statusChanges: statusChanges,
     brotherListDiff: brotherListDiff,
+    listText: listText,
+    listNameMatches: listNameMatches,
     earlyAlumEntries: earlyAlumEntries,
     duesStatusFlag: duesStatusFlag,
     updateNotSent: updateNotSent,

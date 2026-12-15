@@ -193,7 +193,7 @@ pledgeAttendance/{classId}/{meetingId}/{uid} { present, markedBy, markedAt }
 
 Each semester every brother (active, co-op, abroad) and every pledge sends an update: his status for the semester, an
 Early Alumnus request and his info. The math is pure in `ops-core.js` (`mustSendUpdate`, `openUpdateTerm`,
-`isUpdateExempt`, `portalPath`, `updateReturnPath`, `nextStatus`, `statusChanges`, `brotherListDiff`, `earlyAlumEntries`, `duesStatusFlag`, `termDuesCharge`, `gradTermFromText`,
+`isUpdateExempt`, `portalPath`, `updateReturnPath`, `nextStatus`, `statusChanges`, `brotherListDiff`, `listText`, `listNameMatches`, `earlyAlumEntries`, `duesStatusFlag`, `termDuesCharge`, `gradTermFromText`,
 `gradText`, `updateCounts`, `updateNotSent`, `earlyAlumRequests`, `statusesToApply`, `earlyAlumDecision`, `sheetCell`). `members` is the capability
 ("Member records").
 
@@ -212,8 +212,9 @@ updates/{term}/{uid}      { status: active|coop|abroad|alumnus, away: { where, o
                             statusAt (when his status answer last changed: kept when he sends the same status again) }
 updateMarks/{term}/{uid}  { enteredBy, enteredByName, enteredAt,                    -- an officer filled it in for him
                             appliedAt, appliedBy, appliedByName, appliedStatus,     -- his status was applied
-                            brotherList: { sentAt, sentBy, sentByName,
+                            brotherList: { sentAt, sentBy, sentByName,              -- the last send
                                            fields: { major|minor|graduation|phone|schoolEmail|personalEmail: value sent } } }
+                                           -- fields: every field written this term, the last value of each
 updateWindows/{term}      { opensAt 'YYYY-MM-DD', opensAtMs (number, required), closesAtMs (number),
                             createdBy, createdByName, createdAt }
 earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 'YYYY-MM-DD' (both required),
@@ -299,16 +300,21 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   - Brother List ("Changes for the Brother List"), read when the tab is first opened, never automatic. The page asks
     the RosterGateway Apps Script (`portal/apps-script/RosterGateway.gs`, through `PortalRoster` in `js/roster.js`)
     for its version first: below 2 (or an "Unknown action" reply) it says "The Brother List script needs the new
-    version (owner step)." and asks nothing more. Then `rowsFor` with the roll numbers of the brothers who sent an
-    update (pledges left out; a sender with no roll number, or two accounts with one roll, is listed as not matched
-    and never sent). For each matched row `OpsCore.brotherListDiff(record, profile, row)` lists the cells that
-    differ, each with a box ticked by default; a roll on 0 or 2+ rows of the list is listed as not matched. "Update
-    Brother List (N selected)" confirms, then sends the ticked cells in one `updateRows` call, each with `from` (what
-    the page showed): the script writes a cell only when it still shows `from`, so a cell changed since comes back
-    `changed since` and is not written. Each cell shows its result. Then one update writes
-    `updateMarks/{term}/{uid}/brotherList` = { sentAt, sentBy (the officer), sentByName, fields: { field: value } } for
-    each brother with a cell written (the fields written that time). A brother with nothing left to change and a mark
-    is listed as already sent; one who edits again later shows only the new differences. Sheet values are escaped.
+    version (owner step)." and asks nothing more. Then `rowsFor` (in parts of at most 200) with the roll numbers of
+    the brothers who sent an update, each as `OpsCore.rollKey` (its first number). Pledges are left out; a sender with
+    no roll number, a roll the list cannot hold (over 6 digits), or a roll another portal account also has (sender or
+    not) is listed as not matched and never sent. For each matched row `OpsCore.brotherListDiff(record, profile, row)`
+    lists the cells that differ (his values as `OpsCore.listText`: one line, invisible characters dropped), each with
+    a box ticked by default; when the row's name is not his (`OpsCore.listNameMatches`: neither last name is in the
+    other name, as with a mistyped roll) the row is flagged and its boxes start unticked. A roll on 0 or 2+ rows of
+    the list is listed as not matched. "Update Brother List (N selected)" confirms, then sends the ticked cells with
+    `updateRows` (in parts of at most 200), each with `from` (what the page showed) and the row's `name`: the script
+    writes a cell only when the row still has that name and the cell still shows `from`, so a cell changed since
+    comes back `changed since` and a row whose name changed writes nothing. Each cell shows its result. Then one
+    update writes `updateMarks/{term}/{uid}/brotherList` sentAt, sentBy (the officer) and sentByName of this send and
+    `fields/{field}` = the value written, field by field, for each brother with a cell written, so the fields of an
+    earlier send stay. A brother with nothing left to change and a mark is listed as already sent ("Last sent ...");
+    one who edits again later shows only the new differences. Sheet values are escaped.
     The script answers only admins and `members` holders (it reads the caller's own `users/{uid}` with his token) and
     returns contact details only for portal accounts' roll numbers; see `portal/apps-script/README.md`.
   - The Treasurer page flags brother dues charged to a status that no longer pays them (`duesStatusFlag`): a chip

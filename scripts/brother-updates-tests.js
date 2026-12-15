@@ -858,18 +858,20 @@ t(function () {
       var up = p.log.fetches[2];
       eq('the confirm counts the ticked cells and brothers', p.log.confirms[p.log.confirms.length - 1],
         'Write 4 changes for 3 brothers to the Brother List? Only the ticked cells are written, and only where the Brother List still shows what this page shows.');
-      eq('updateRows sends exactly the ticked cells, each with what the page showed (from)', [up.body.action, up.body.rows], ['updateRows', [
-        { roll: '501', fields: { major: { to: 'Civil Engineering', from: 'Mechanical Engineering' }, personalEmail: { to: 'avery.q@example.com', from: '' } } },
-        { roll: '505', fields: { phone: { to: '803-555-0115', from: '8035550105' } } },
-        { roll: '508', fields: { major: { to: 'Example Engineering', from: '<b>Old</b> Major' } } }]]);
+      eq('updateRows sends exactly the ticked cells, each with what the page showed (from), and the name each row showed', [up.body.action, up.body.rows], ['updateRows', [
+        { roll: '501', name: 'Avery Quill', fields: { major: { to: 'Civil Engineering', from: 'Mechanical Engineering' }, personalEmail: { to: 'avery.q@example.com', from: '' } } },
+        { roll: '505', name: 'Emery Gale', fields: { phone: { to: '803-555-0115', from: '8035550105' } } },
+        { roll: '508', name: '<img src=x onerror=alert(1)>Harper Jun', fields: { major: { to: 'Example Engineering', from: '<b>Old</b> Major' } } }]]);
       eq('the Brother List: only the ticked cells that still showed what the officer saw were written (not the unticked minor, not the phone changed since)',
         changed(snapBefore, gw.list.snapshot()), ['2:Major', '2:Personal Email', '7:Major']);
       eq('results per cell', listChips(p), [['Updated', 'Updated'], ['Not ticked: not sent'], ['Changed since you looked: not written'], ['Updated']]);
       eq('after the update: boxes locked, no second press; it can be checked again', [boxes(p).every(function (b) { return b.disabled; }), p.hidden('btn-list-send'), p.hidden('btn-list-load')], [true, true, false]);
       var u = p.lastUpdate();
-      eq('one update records what was written for each brother with a cell written (not Emery, nothing written; not Blake, unticked)',
-        [p.db.log.updates.length, Object.keys(u).sort()], [1, ['updateMarks/S27/U1/brotherList', 'updateMarks/S27/U8/brotherList']]);
-      var m = u['updateMarks/S27/U1/brotherList'];
+      eq('one update records what was written for each brother with a cell written (not Emery, nothing written; not Blake, unticked), field by field so an earlier send stays',
+        [p.db.log.updates.length, Object.keys(u).sort()], [1, ['updateMarks/S27/U1/brotherList/fields/major', 'updateMarks/S27/U1/brotherList/fields/personalEmail', 'updateMarks/S27/U1/brotherList/sentAt',
+          'updateMarks/S27/U1/brotherList/sentBy', 'updateMarks/S27/U1/brotherList/sentByName', 'updateMarks/S27/U8/brotherList/fields/major', 'updateMarks/S27/U8/brotherList/sentAt',
+          'updateMarks/S27/U8/brotherList/sentBy', 'updateMarks/S27/U8/brotherList/sentByName']]);
+      var m = p.db.read('updateMarks/S27/U1/brotherList');
       eq('the mark: sentAt, sentBy (him), sentByName, and only the fields written, with their values',
         [typeof m.sentAt, m.sentBy, m.sentByName, m.fields], ['string', 'MB1', 'Morgan Records', { major: 'Civil Engineering', personalEmail: 'avery.q@example.com' }]);
       eq('the status line says what happened',
@@ -948,6 +950,193 @@ t(function () { return buPage(MEMBERS_ONLY, listWorld()).then(function (p) {
   p.$('bu-tabs').fire('keydown', { key: 'ArrowLeft' });
   eq('the arrow keys reach the third tab (Brother List) and show its panel', [p.$('tab-list').getAttribute('aria-selected'), p.hidden('panel-list'), p.hidden('panel-status')], ['true', false, true]);
 }); });
+
+
+// ── 10. Changes for the Brother List: review fixes (odd rolls, another brother's row, values, many senders, marks) ──
+function listNotes(p) {
+  return p.q('#list-body .bl-notes li').map(function (li) { return li.querySelector('.stack-row-title').textContent + ': ' + li.querySelector('.stack-row-note').textContent; });
+}
+function rowsAsked(p) { return p.log.fetches.filter(function (f) { return f.body && f.body.action === 'rowsFor'; }).map(function (f) { return f.body.rolls; }); }
+t(function () {
+  var w = listWorld();
+  w.directory.U10.rollNumber = '12345678';   // typed at sign-up: no Brother List roll has 8 digits
+  var gw = gatewayFor(w, MEMBERS_ONLY);
+  return listPage(MEMBERS_ONLY, w, gw).then(function (p) {
+    eq('a sender whose portal roll number the Brother List cannot hold: named under Not matched and never asked; the others are offered',
+      [rowsAsked(p), p.text('list-msg'), boxes(p).length, listNotes(p).filter(function (x) { return /Jordan Lake/.test(x); })],
+      [[['501', '502', '503', '504', '505', '508', '509']], '', 5,
+        ['Jordan Lake #12345678: The roll number on his portal account is not one the Brother List can hold, so nothing is sent for him. Fix it on User Management.']]);
+  });
+});
+t(function () {
+  var w = listWorld();
+  w.directory.U10.rollNumber = '510 - Fall 2023 Alpha';   // a note after the number: the portal reads it as #510
+  var gw = gatewayFor(w, MEMBERS_ONLY);
+  return listPage(MEMBERS_ONLY, w, gw).then(function (p) {
+    eq('a portal roll with words after the number is asked by its number, as the rest of the portal reads it; the others are offered',
+      [rowsAsked(p), boxes(p).length, listNotes(p).filter(function (x) { return /Jordan Lake/.test(x); })],
+      [[['501', '502', '503', '504', '505', '508', '509', '510']], 5, ['Jordan Lake #510 - Fall 2023 Alpha: Roll #510 is not on the Brother List.']]);
+  });
+});
+t(function () {
+  var w = listWorld();
+  w.directory.U7.rollNumber = '0502';   // Gray Isles (Alumni, sent nothing) has Blake's roll number on his account
+  var gw = gatewayFor(w, MEMBERS_ONLY);
+  return listPage(MEMBERS_ONLY, w, gw).then(function (p) {
+    eq('a sender whose roll number another portal account also has (one that sent nothing): not asked, not offered, named',
+      [rowsAsked(p)[0].indexOf('502'), listRows(p).map(function (r) { return r[0]; }).indexOf('Blake Fenn #502'), listNotes(p).filter(function (x) { return /Blake/.test(x); })],
+      [-1, -1, ['Blake Fenn #502: Another portal account has roll number 502, so nothing is sent for him. Fix it on User Management.']]);
+  });
+});
+t(function () {
+  var w = listWorld(), sheet = listSheet();
+  sheet[1] = ['Alpha', 501, 'Quinn Other', 'Mechanical Engineering', '', 'Spring 2027', '', '803-555-0177', 'qother@school.example', ''];   // 501 on the list is another brother
+  var gw = gatewayFor(w, MEMBERS_ONLY, sheet), snap = null;
+  return listPage(MEMBERS_ONLY, w, gw).then(function (p) {
+    var li = p.q('#list-items li.bl-row')[0];
+    eq('a Brother List row with another name: flagged, its boxes start unticked, the count leaves them out',
+      [li.querySelector('.stack-row-title').textContent, li.querySelector('.stack-row-key').textContent, li.querySelector('.stack-row-meta').textContent, li.querySelector('.bl-warn').textContent,
+        li.querySelectorAll('.bl-tick').map(function (b) { return b.checked; }), p.text('btn-list-send')],
+      ['Avery Quill #501', 'Another name on the list', 'On the Brother List as Quinn Other', 'His Brother List row has another name. Its boxes start unticked: tick a box only if this row is his.',
+        [false, false, false, false], 'Update Brother List (3 selected)']);
+    var others = p.q('#list-items li.bl-row').slice(1);
+    eq('... the other brothers (names that match) are not flagged and stay ticked',
+      [others.map(function (x) { return !!x.querySelector('.bl-warn'); }), others.every(function (x) { return x.querySelectorAll('.bl-tick').every(function (b) { return b.checked; }); })], [[false, false, false], true]);
+    snap = gw.list.snapshot();
+    p.$('btn-list-send').fire('click');
+    return flush().then(function () {
+      eq('... and an update leaves that row alone', [changed(snap, gw.list.snapshot()), p.db.read('updateMarks/S27/U1/brotherList')], [['3:Minor(s)', '6:Phone', '7:Major'], null]);
+    });
+  });
+});
+t(function () {
+  var w = listWorld(), gw = gatewayFor(w, MEMBERS_ONLY), snap = null;
+  return listPage(MEMBERS_ONLY, w, gw).then(function (p) {
+    gw.list.cellAt(2, 2).v = '502';   // while the tab is open, the scribe swaps two roll numbers: 501 is now Blake's row
+    gw.list.cellAt(3, 2).v = 501;
+    snap = gw.list.snapshot();
+    p.$('btn-list-send').fire('click');
+    return flush().then(function () {
+      var key = p.q('#list-items li.bl-row').slice(0, 2).map(function (li) { return li.querySelector('.stack-row-key').textContent; });
+      eq('a roll that moved to another brother\'s row since the look: nothing written on either row, each says so, no mark for them',
+        [changed(snap, gw.list.snapshot()), key, p.db.read('updateMarks/S27/U1/brotherList'), p.db.read('updateMarks/S27/U2/brotherList')],
+        [['6:Phone', '7:Major'], ['Another name on the row now: not written', 'Another name on the row now: not written'], null, null]);
+      eq('... and the status line says so', p.text('list-status'),
+        'Updated 2 cells for 2 brothers on the Brother List. The name on 2 rows changed since you looked, so nothing was written on them: check the Brother List again.');
+    });
+  });
+});
+t(function () {
+  var w = listWorld();
+  w.memberProfiles.U2.minor = 'Mathematics\tPhysics';   // pasted with a tab
+  var gw = gatewayFor(w, MEMBERS_ONLY), snap = null;
+  return listPage(MEMBERS_ONLY, w, gw).then(function (p) {
+    eq('a value with a tab in it is offered on one line, as the Brother List takes it', listRows(p)[1], ['Blake Fenn #502', ['Minor', 'Mathematics', 'Mathematics Physics']]);
+    snap = gw.list.snapshot();
+    p.$('btn-list-send').fire('click');
+    return flush().then(function () {
+      eq('... and every ticked cell is written, his too', [changed(snap, gw.list.snapshot()), gw.list.at(3, 'Minor(s)').v],
+        [['2:Major', '2:Personal Email', '3:Minor(s)', '6:Phone', '7:Major'], 'Mathematics Physics']);
+    });
+  });
+});
+t(function () {
+  var w = listWorld(), gw = gatewayFor(w, MEMBERS_ONLY), real = gwFetch(gw), snap = null;
+  var forced = function (url, o) {   // as if a value the Brother List does not take reached the script
+    var b = JSON.parse(o.body);
+    if (b.action === 'updateRows') { b.rows[0].fields.major.to = 'Civil\nEngineering'; o = { method: o.method, headers: o.headers, body: JSON.stringify(b) }; }
+    return real(url, o);
+  };
+  return listPage(MEMBERS_ONLY, w, gw, { fetch: forced }).then(function (p) {
+    snap = gw.list.snapshot();
+    p.$('btn-list-send').fire('click');
+    return flush().then(function () {
+      eq('a value the script does not take: that cell says so, the other cells are written, his mark has only what was written',
+        [listChips(p)[0], changed(snap, gw.list.snapshot()), p.db.read('updateMarks/S27/U1/brotherList').fields, /1 cell was not written: the Brother List does not take that value/.test(p.text('list-status'))],
+        [['Not a value the Brother List takes: not written', 'Updated'], ['2:Personal Email', '3:Minor(s)', '6:Phone', '7:Major'], { personalEmail: 'avery.q@example.com' }, true]);
+    });
+  });
+});
+function manyWorld(n) {   // n more brothers who sent an update, each with a Brother List row whose Major differs
+  var w = listWorld(), sheet = listSheet();
+  for (var i = 0; i < n; i++) {
+    var uid = 'X' + i, roll = String(1000 + i), nm = 'Extra Brother' + ' ' + i;
+    w.directory[uid] = person(nm, roll, 'active');
+    w.users[uid] = { name: nm, rollNumber: roll, status: 'active', role: 'brother' };
+    w.updates.S27[uid] = { status: 'active', submittedAt: SENT };
+    w.memberProfiles[uid] = { major: 'New Major' };
+    sheet.push(['Omega', roll, nm, 'Old Major', '', '', '', '', '', '']);
+  }
+  return { w: w, sheet: sheet };
+}
+t(function () {
+  var m = manyWorld(205), gw = gatewayFor(m.w, MEMBERS_ONLY, m.sheet), snap = null;
+  return listPage(MEMBERS_ONLY, m.w, gw).then(function (p) {
+    eq('more than 200 senders: rowsFor is asked in parts of at most 200, and every change is offered',
+      [rowsAsked(p).map(function (r) { return r.length; }), p.text('list-msg'), boxes(p).length], [[200, 12], '', 210]);
+    snap = gw.list.snapshot();
+    p.$('btn-list-send').fire('click');
+    return flush().then(function () {
+      var ups = p.log.fetches.filter(function (f) { return f.body && f.body.action === 'updateRows'; }).map(function (f) { return f.body.rows.length; });
+      eq('... and updateRows in parts of at most 200: every ticked cell written, every brother marked',
+        [ups, changed(snap, gw.list.snapshot()).length, Object.keys(p.db.read('updateMarks/S27')).filter(function (u) { return p.db.read('updateMarks/S27/' + u + '/brotherList'); }).length],
+        [[200, 9], 210, 209 + 1]);
+    });
+  });
+});
+t(function () {
+  var m = manyWorld(205), gw = gatewayFor(m.w, MEMBERS_ONLY, m.sheet), real = gwFetch(gw), calls = 0, snap = null;
+  var busySecond = function (url, o) {   // the second part finds the script busy
+    if (JSON.parse(o.body).action === 'updateRows' && ++calls === 2) gw.lock.fail = true;
+    return real(url, o);
+  };
+  return listPage(MEMBERS_ONLY, m.w, gw, { fetch: busySecond }).then(function (p) {
+    snap = gw.list.snapshot();
+    p.$('btn-list-send').fire('click');
+    return flush().then(function () {
+      var chips = listChips(p), flat = [];
+      chips.forEach(function (c) { flat = flat.concat(c); });
+      eq('a later part refused (busy): what the first part wrote stands and is marked; the rest say no answer',
+        [changed(snap, gw.list.snapshot()).length, flat.filter(function (c) { return c === 'Updated'; }).length, flat.filter(function (c) { return c === 'No answer: check again'; }).length,
+          /9 cells got no answer: check the Brother List again/.test(p.text('list-status'))], [201, 201, 9, true]);
+    });
+  });
+});
+t(function () {
+  var w = listWorld(), gw = gatewayFor(w, MEMBERS_ONLY);
+  return listPage(MEMBERS_ONLY, w, gw).then(function (p) {
+    boxes(p).forEach(function (b, i) { if (i !== 0) { b.checked = false; b.fire('change'); } });   // only Avery's Major
+    p.$('btn-list-send').fire('click');
+    return flush().then(function () {
+      var w2 = listWorld();
+      w2.updateMarks = p.db.read('updateMarks');
+      return listPage(MEMBERS_ONLY, w2, gw);
+    }).then(function (p2) {
+      eq('later: only his personal email is still offered', listRows(p2)[0], ['Avery Quill #501', ['Personal email', 'empty', 'avery.q@example.com']]);
+      p2.q('#list-body .bl-tick').forEach(function (b) { if (b.getAttribute('data-i') !== '0') { b.checked = false; b.fire('change'); } });
+      p2.$('btn-list-send').fire('click');
+      return flush().then(function () {
+        eq('a second send for him keeps the fields sent the first time', p2.db.read('updateMarks/S27/U1/brotherList').fields, { major: 'Civil Engineering', personalEmail: 'avery.q@example.com' });
+        p2.$('btn-list-load').fire('click');
+        return flush();
+      }).then(function () {
+        var row = p2.q('#list-body .bl-sent li').filter(function (li) { return /Avery/.test(li.querySelector('.stack-row-title').textContent); })[0];
+        var spans = row.querySelectorAll('.stack-row-meta span');
+        eq('... and Already sent lists both, with when it was last sent and by whom', [/^Last sent .+ by Morgan Records$/.test(spans[0].textContent), spans[1].textContent], [true, 'Major, Personal email']);
+      });
+    });
+  });
+});
+t(function () {
+  return page({ html: BU_HTML, scripts: [['portal/js/brother-updates.js', BU_JS]], me: MEMBERS_ONLY, world: listWorld() }).then(function (p) {
+    p.$('tab-list').fire('click');
+    return flush().then(function () {
+      eq('roster.js did not load: the tab says so and can be checked again, never stuck on "Reading"',
+        [p.text('list-msg'), p.hidden('list-msg'), p.hidden('btn-list-load'), p.text('list-hint'), p.log.fetches.length],
+        ['The page could not load its Brother List code. Reload the page and try again.', false, false, '', 0]);
+    });
+  });
+});
 
 chain.then(function () {
   console.log('');

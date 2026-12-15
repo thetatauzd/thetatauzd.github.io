@@ -2255,13 +2255,18 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 .ops-section.bu-page .bl-field { align-items: flex-start; padding: 0.625rem 0; }
 .bu-page .bl-field input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0.125rem 0 0; accent-color: var(--maroon); }
 .bu-page .bl-text { min-width: 0; overflow-wrap: anywhere; }
+/* The meta lines and the row's key carry free-length text (a name from the Brother List, an officer's name, the
+   fields sent, a result): they wrap inside the card instead of the shared .stack-row-meta and .stack-row-key nowrap. */
+.bu-page .bl-card .stack-row-meta > * { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.bu-page .bl-card .stack-row-key { flex-shrink: 1; min-width: 0; max-width: 100%; white-space: normal; }
+.bu-page .bl-warn { color: var(--warn); font-weight: 600; overflow-wrap: anywhere; }
 .bu-page .bl-name { margin-right: 0.25rem; font-weight: 700; color: var(--ink); }
 .bu-page .bl-from { color: var(--muted); text-decoration: line-through; }
 .bu-page .bl-from.bl-empty { font-style: italic; text-decoration: none; }
 .bu-page .bl-to-word { color: var(--muted); }
 .bu-page .bl-to { font-weight: 600; color: var(--ink); }
 .bu-page .bl-result { margin: -0.375rem 0 0.375rem 1.85rem; }
-.bu-page .bl-card .chip { white-space: normal; }
+.bu-page .bl-card .chip { white-space: normal; text-align: left; }
 .bu-page .bl-sub { margin: 1.5rem 0 0; font-size: 1.0625rem; }
 .bu-page .bl-bar { margin-top: 1rem; }
 .bu-page .bl-bar:not(:has(.btn:not(.hidden))) { display: none; }

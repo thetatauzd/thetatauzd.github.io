@@ -9,10 +9,12 @@
  * or a cell that changed since the officer looked):
  *   - ping: the version and the BrotherList header, never a name; lookup (sign-up autofill) exactly as before;
  *   - rowsFor and updateRows: POST only (a GET is refused before the token is used), admins and members holders only;
- *   - rowsFor: the six fields and the name, as the Sheet shows them, only for portal accounts' roll numbers;
- *   - updateRows: only the given fields of the one matching row; 'changed since', 'same', 'no column', 'not found',
- *     'ambiguous'; never Roll Number, Name, PC or Executive Roles; never a row added or deleted; plain-text writes;
- *     the lock, and a flush before it is released;
+ *   - rowsFor: the six fields and the name, as the Sheet shows them, only for portal accounts' roll numbers; a roll
+ *     the list cannot hold is 'bad roll' for that roll alone; rolls match on their first number (text 396.0 is 396);
+ *   - updateRows: only the given fields of the one matching row, and only while that row still has the name the
+ *     officer saw; 'changed since', 'same', 'no column', 'bad value' (that cell alone), 'not found', 'ambiguous';
+ *     never Roll Number, Name, PC or Executive Roles; never a row added or deleted; plain-text writes; the lock, and a
+ *     flush before it is released;
  *   - house rules: the database URL and key match firebase-config.js, version 2, the README, ES5, no em dashes.
  * Every name, roll, phone and email is invented. Usage: node scripts/roster-gateway-tests.js
  */
@@ -67,7 +69,17 @@ function changedCells(before, after) {
 function locksClean(w, label) {
   eq([w.lock.held, w.lock.unsaved, w.lock.writesOutsideLock], [0, 0, 0], label + ': every lock released, every write saved (flush) before it, none outside the lock');
 }
-function upd(w, token, list) { return w.post({ action: 'updateRows', idToken: token, rows: list }); }
+/** The name on each roll's row of the fake Brother List: updateRows sends the name the officer saw with each row. */
+var LIST_NAME = { '501': 'Avery Quill', '502': 'Blake Fenn', '415': 'Casey Dune', '503': 'Drew Elm', '504': 'Finley Hart', '505': 'Gray Isles' };
+/** updateRows; a row with no name gets the name its roll has on the fake Brother List ('' for none). */
+function upd(w, token, list) {
+  var rows = Array.isArray(list) ? list.map(function (r) {
+    if (!r || typeof r !== 'object' || 'name' in r) return r;
+    var key = (String(r.roll).match(/\d+/) || [''])[0].replace(/^0+(?=\d)/, '');
+    return { roll: r.roll, name: LIST_NAME[key] || '', fields: r.fields };
+  }) : list;
+  return w.post({ action: 'updateRows', idToken: token, rows: rows });
+}
 function field(from, to) { return { from: from, to: to }; }
 function isDirectoryRead(f) { return /\/directory\.json\?/.test(f.url); }
 
@@ -181,10 +193,15 @@ ok(!/Finley|fhart|Regent|Scribe|Alpha|Beta|Drew|Emery/.test(txt), 'never PC, Exe
 w.list.cellAt(3, 4).v = 'Mechanical Engineering ';
 eq(w.post({ action: 'rowsFor', idToken: w.tok.members, rolls: ['501'] }).rows[0].major, 'Mechanical Engineering ', 'values are not trimmed (updateRows compares them exactly)');
 eq(w.writes.length, 0, 'rowsFor writes nothing');
-[['rolls not a list', '501'], ['no rolls', []], ['a roll with no digits', ['abc']], ['a roll that is an object', [{ roll: '501' }]], ['201 rolls', Array.apply(null, Array(201)).map(function (x, i) { return String(i + 1); })]].forEach(function (c) {
+[['rolls not a list', '501'], ['no rolls', []], ['a roll that is an object', [{ roll: '501' }]], ['201 rolls', Array.apply(null, Array(201)).map(function (x, i) { return String(i + 1); })]].forEach(function (c) {
   var r = w.post({ action: 'rowsFor', idToken: w.tok.members, rolls: c[1] });
   eq([r.ok, r.code], [false, 'bad-request'], 'rowsFor refuses ' + c[0]);
 });
+var odd = w.post({ action: 'rowsFor', idToken: w.tok.members, rolls: ['501', '12345678', '501 - Fall 2023 Alpha (21+)', 'abc', '502'] });
+eq([odd.ok, odd.rows.map(function (r) { return r.roll + ':' + r.result; })],
+  [true, ['501:found', '12345678:bad roll', '501 - Fall 2023 Alpha (21+):bad roll', 'abc:bad roll', '502:found']],
+  'a roll the Brother List cannot hold (over 6 digits, over 20 characters, no digits) is answered for that roll alone; the others are still read');
+eq(odd.rows[1], { roll: '12345678', found: false, result: 'bad roll' }, 'a bad roll: nothing from any row');
 var wm = world({ brotherList: noPersonal });
 var rmiss = wm.post({ action: 'rowsFor', idToken: wm.tok.members, rolls: ['501'] }).rows[0];
 eq([rmiss.missing, rmiss.personalEmail], [['personalEmail'], ''], 'a column the Sheet lacks is named in missing');
@@ -268,7 +285,7 @@ snap0 = w.snapshot();
 ['name', 'roll', 'rollNumber', 'pc', 'PC', 'executiveRoles', 'Executive Roles', 'Name', '__proto__', 'constructor', 'toString'].forEach(function (k) {
   // Raw JSON, so __proto__ and constructor arrive as the fields' own keys, as they would from a forged request.
   var f = '{"major":{"from":"Mechanical Engineering","to":"Civil Engineering"},' + JSON.stringify(k) + ':{"from":"Avery Quill","to":"Someone Else"}}';
-  var r = w.post('{"action":"updateRows","idToken":"' + w.tok.admin + '","rows":[{"roll":"501","fields":' + f + '}]}');
+  var r = w.post('{"action":"updateRows","idToken":"' + w.tok.admin + '","rows":[{"roll":"501","name":"Avery Quill","fields":' + f + '}]}');
   eq([r.ok, r.code], [false, 'bad-request'], 'a field named ' + k + ' refuses the whole request');
 });
 eq([w.snapshot() === snap0, w.writes.length, w.lock.taken], [true, 0, 0], 'nothing written, no lock taken');
@@ -301,10 +318,9 @@ w = world();
 snap0 = w.snapshot();
 var big = Array.apply(null, Array(201)).map(function (x, i) { return { roll: String(1000 + i), fields: { major: field('', 'x') } }; });
 [['rows not a list', 'x'], ['no rows', []], ['201 rows', big], ['a row with no fields', [{ roll: '501', fields: {} }]],
- ['fields not an object', [{ roll: '501', fields: 'major' }]], ['an empty value (never clears a cell)', [{ roll: '501', fields: { major: field('Mechanical Engineering', '') } }]],
- ['a blank value', [{ roll: '501', fields: { major: field('Mechanical Engineering', '   ') } }]],
- ['a value over 200 characters', [{ roll: '501', fields: { major: field('Mechanical Engineering', new Array(202).join('x')) } }]],
- ['a value with a line break', [{ roll: '501', fields: { major: field('Mechanical Engineering', 'Civil\nEngineering') } }]],
+ ['fields not an object', [{ roll: '501', fields: 'major' }]],
+ ['a row with no name (what the officer saw on the row)', [{ roll: '501', name: undefined, fields: { major: field('Mechanical Engineering', 'Civil Engineering') } }]],
+ ['a name that is not text', [{ roll: '501', name: 501, fields: { major: field('Mechanical Engineering', 'Civil Engineering') } }]],
  ['a value that is not text', [{ roll: '501', fields: { phone: { from: '8035550101', to: 8035550111 } } }]],
  ['no from', [{ roll: '501', fields: { major: { to: 'Civil Engineering' } } }]],
  ['a field that is not to/from', [{ roll: '501', fields: { major: 'Civil Engineering' } }]],
@@ -317,6 +333,68 @@ var huge = w.post('{"action":"updateRows","idToken":"' + w.tok.members + '","pad
 eq([huge.ok, huge.code], [false, 'bad-request'], 'a body over the size cap is refused');
 eq(w.post('{"action":"updateRows",').ok, false, 'a body that is not JSON is refused (lookup\'s old answer)');
 eq([w.snapshot() === snap0, w.writes.length, w.lock.taken], [true, 0, 0], 'nothing written, no lock taken');
+
+} catch (err) { stopped(err); }
+section('updateRows: a value the Brother List does not take is refused for that cell alone');
+try {
+w = world();
+snap0 = w.list.snapshot();
+res = upd(w, w.tok.members, [
+  { roll: '501', fields: { major: field('Mechanical Engineering', 'Civil Engineering'), minor: field('', 'Mathematics\tPhysics') } },
+  { roll: '502', fields: { major: field('Civil Engineering', '   '), minor: field('Mathematics', '\u200b'), graduation: field('May 2028', new Array(202).join('x')),
+    phone: field('(803) 555-0102', 'Line\nbreak'), schoolEmail: field('bfenn@school.example', ''), personalEmail: field('', 'blake.f@example.com') } },
+  { roll: '415', fields: { minor: field('', '\ufeff\u200b ') } }
+]);
+eq(res.results, [
+  { roll: '501', result: 'updated', fields: { major: 'updated', minor: 'bad value' } },
+  { roll: '502', result: 'updated', fields: { major: 'bad value', minor: 'bad value', graduation: 'bad value', phone: 'bad value', schoolEmail: 'bad value', personalEmail: 'updated' } },
+  { roll: '415', result: 'skipped', fields: { minor: 'bad value' } }],
+  'a tab, a line break, an empty, blank or invisible value, or over 200 characters: bad value for that cell (an empty value never clears a cell); the other cells are written');
+eq(changedCells(snap0, w.list.snapshot()), ['3:Major', '4:Personal Email'], 'only the good cells were written');
+locksClean(w, 'bad values');
+
+} catch (err) { stopped(err); }
+section('updateRows: the row must still carry the name the officer saw');
+try {
+w = world();
+w.list.cellAt(4, 5).v = '';   // Blake's Minor(s) empty, like Avery's
+var look = w.post({ action: 'rowsFor', idToken: w.tok.members, rolls: ['501'] }).rows[0];
+w.list.cellAt(3, 2).v = '502';   // the scribe swaps the roll numbers: 501 is now Blake's row
+w.list.cellAt(4, 2).v = 501;
+snap0 = w.list.snapshot();
+res = upd(w, w.tok.members, [{ roll: '501', name: look.name, fields: { minor: field(look.minor, 'Physics') } }]);
+eq([look.name, res.results], ['Avery Quill', [{ roll: '501', result: 'changed since', fields: {} }]],
+  'roll 501 moved to another brother\'s row since the officer looked: changed since for the whole row, even where the cell still shows what he saw');
+eq(changedCells(snap0, w.list.snapshot()), [], 'nothing written on the other brother\'s row');
+w = world();
+w.list.cellAt(3, 3).v = '  avery   QUILL ';
+snap0 = w.list.snapshot();
+res = upd(w, w.tok.members, [{ roll: '501', name: 'Avery Quill', fields: { minor: field('', 'Physics') } }]);
+eq([res.results[0].result, changedCells(snap0, w.list.snapshot())], ['updated', ['3:Minor(s)']], 'the same name in other case or spacing is still his row');
+locksClean(w, 'the name check');
+
+} catch (err) { stopped(err); }
+section('Roll numbers: the first number, as the rest of the portal reads them');
+try {
+var textRoll = W.brotherList();
+textRoll[2][1] = '501.0';   // Avery's roll typed as text 501.0
+w = world({ brotherList: textRoll });
+var tr = w.post({ action: 'rowsFor', idToken: w.tok.members, rolls: ['501'] }).rows[0];
+eq([tr.result, tr.name], ['found', 'Avery Quill'], 'a text roll 501.0 is roll 501');
+eq(w.post({ action: 'lookup', idToken: w.user('NEW2'), rollNumber: '501' }).name, 'Avery Quill', '... as sign-up lookup reads it (unchanged)');
+snap0 = w.list.snapshot();
+eq(upd(w, w.tok.members, [{ roll: '501', fields: { minor: field('', 'Physics') } }]).results[0].result, 'updated', '... and updateRows writes his row');
+var twoRolls = W.brotherList().concat([['Omega', '501.0', 'Avery Quill', '', '', '', '', '', '', '']]);
+w = world({ brotherList: twoRolls });
+snap0 = w.list.snapshot();
+eq(w.post({ action: 'rowsFor', idToken: w.tok.members, rolls: ['501'] }).rows[0], { roll: '501', found: false, result: 'ambiguous', count: 2 }, 'rows 501 and text 501.0: ambiguous');
+res = upd(w, w.tok.members, [{ roll: '501', fields: { minor: field('', 'Physics') } }]);
+eq([res.results[0].result, changedCells(snap0, w.list.snapshot())], ['ambiguous', []], '... and updateRows writes neither row');
+var dirF23 = W.directory();
+dirF23.U1.rollNumber = '501 (F23)';   // his portal roll carries a note: the portal reads it as #501
+w = world({ directory: dirF23 });
+eq(w.post({ action: 'rowsFor', idToken: w.tok.members, rolls: ['501', '501 (F23)'] }).rows.map(function (r) { return r.roll + ':' + r.result; }), ['501:found', '501 (F23):found'],
+  'a portal roll 501 (F23) is account roll 501, and is asked as 501 (not 50123)');
 
 } catch (err) { stopped(err); }
 section('updateRows: the lock');
