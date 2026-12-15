@@ -98,7 +98,7 @@ Write path: `PortalOps.saveUser(uid, patch, profile)` — recomputes perms and r
 settings/currentTerm            'F26'
 settings/positions/{key}        { label, group: officer|board|chair, order, perms: {...} }
 settings/statuses/{key}         { label, order, countsAsActive, chargedDues, votes }
-settings/eventTypes/{key}       { label, order, unexcused, excused, freePerTerm, source }
+settings/eventTypes/{key}       { label, order, unexcused, excused, freePerTerm, attended, source }   -- attended (default 0): points added for each PRESENT mark; negative is a credit (Lock In: -2)
 settings/policy                 see OpsCore.DEFAULTS.policy (thresholds, service, buyout, dues, attendance, quorum, pledge, gpa)
 settings/history/{push}         { group, before, after, changedBy, changedByName, changedAt, note }   -- write-once
 settings/mode                   see "Source of truth" above
@@ -147,8 +147,9 @@ Excuse flow: `excuse.html` → `PortalOps.submitExcuses` (one request per ticked
 
 **Computed by `OpsCore.computeDemerits(uid, facts, settings)`:**
 - per event type: `max(0, unexcused − freePerTerm) × type.unexcused + excused × type.excused` (an approved excuse for that event makes the absence excused; excused chapter absences do not use up the free ones)
+- attendance credit: for each PRESENT mark at an event whose type has `attended` (Lock In: -2), `attended` points are added. Absent or excused costs nothing for such a type. `computeDemerits` returns `attendanceCredit` (included in `total`) and `perType[type].attended` / `.credit`; `demeritTimeline` adds a `credit` line `Attended: <title>` per credited event. The default `lockin` type reaches every term through `withDefaults` and `termSettings` (a sheet or saved term policy only overlays the types it lists), so nothing is written to the database.
 - payment demerits: unpaid charges past due + grace with `demeritsIfLate`, unless on a plan
-- `total = rollover + attendance + payment + adjustments − extraServiceHours × extraHourErases`
+- `total = rollover + attendance + payment + adjustments − extraServiceHours × extraHourErases + attendanceCredit`
 - standing: `bad` at `badStandingThreshold`, `warning` at `warningThreshold`, override wins; buy-out from the ladder
 - `OpsCore.demeritTimeline` returns the same total as dated lines (roll-over, each absence incl. "free absence 1 of 2", excused-at-cost, adjustments, late fees, extra-service credit) with a running total; `OpsCore.freeAbsences` gives `{ allowed, used, left }`
 - `serviceShortfallNext` is shown but not added to the total (policy applies it next term at rollover)

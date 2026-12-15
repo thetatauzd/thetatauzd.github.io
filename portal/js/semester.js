@@ -17,7 +17,7 @@
   function $(id) { return document.getElementById(id); }
   function setStatus(id, msg, kind) { var el = $(id); el.textContent = msg || ''; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
   function types() { return C.sortByOrder(C.values(S.eventTypes)).filter(function (t) { return t.key !== 'pledge'; }); }
-  function worth(typeKey) { var t = S.eventTypes[typeKey] || S.eventTypes.other; return t.unexcused + ' / ' + t.excused + (t.freePerTerm ? ' · ' + t.freePerTerm + ' free' : ''); }
+  function worth(typeKey) { var t = S.eventTypes[typeKey] || S.eventTypes.other; return t.unexcused + ' / ' + t.excused + (t.freePerTerm ? ' · ' + t.freePerTerm + ' free' : '') + (t.attended ? ' · ' + t.attended + ' attending' : ''); }
 
   // ── Summary + existing events ──
 

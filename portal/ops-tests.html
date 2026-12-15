@@ -263,6 +263,23 @@
     eq('termSettings: a closed term keeps its numbers after settings change',
       [C.termSettings(changed, 'F26', saved).policy.service.hoursRequired, C.termSettings(changed, 'F26', saved).termRules], [8, 'term']);
 
+    // ── Lock In: attending takes demerits off ──
+    var liEv = { li1: { title: 'Lock In Dec', type: 'lockin', recorded: true, date: '2026-12-05' }, li2: { title: 'Lock In Jan', type: 'lockin', recorded: true, date: '2026-12-12' } };
+    function liFacts(marks, extra) { return Object.assign({ events: liEv, attendance: marks, adjustments: {} }, extra || {}); }
+    var liPresent = C.computeDemerits('u', liFacts({ li1: { u: { present: true } } }), {});
+    eq('lock in: present gives -2', [liPresent.attendanceCredit, liPresent.total, liPresent.perType.lockin.attended, liPresent.perType.lockin.credit], [-2, -2, 1, -2]);
+    var liAbsent = C.computeDemerits('u', liFacts({ li1: { u: { present: false } }, li2: { u: { present: false } } }, { excuses: { x: { eventId: 'li2', status: 'approved', kind: 'absent' } } }), {});
+    eq('lock in: absent and excused give 0', [liAbsent.attendanceCredit, liAbsent.total], [0, 0]);
+    var liTwo = C.computeDemerits('u', liFacts({ li1: { u: { present: true } }, li2: { u: { present: true } } }), {});
+    eq('lock in: two lock-ins give -4', [liTwo.attendanceCredit, liTwo.total], [-4, -4]);
+    var liOther = C.computeDemerits('u', { events: { c1: { title: 'Chapter', type: 'chapter', recorded: true } }, attendance: { c1: { u: { present: true } } } }, {});
+    eq('lock in: a type without attended is unchanged', [liOther.attendanceCredit, liOther.total, liOther.perType.chapter], [0, 0, undefined]);
+    var liTlFacts = liFacts({ li1: { u: { present: true } }, li2: { u: { present: true } } }, { adjustments: { a: { points: 3, reason: 'Late' } } });
+    var liTl = C.demeritTimeline('u', liTlFacts, {}), liDem = C.computeDemerits('u', liTlFacts, {});
+    eq('lock in: the timeline sums to the total', [liTl.total, liDem.total, liTl.lines.filter(function (l) { return l.label === 'Attended: Lock In Dec'; })[0].points, liTl.lines.filter(function (l) { return l.kind === 'credit'; }).length], [-1, -1, -2, 2]);
+    var liSheet = C.termSettings(C.withDefaults({ sheetPolicy: { term: 'F26', eventTypes: { chapter: { unexcused: 2 } } } }), 'F26', null);
+    eq('lock in: F26 settings with the sheet event types still include lockin', [liSheet.eventTypes.lockin.attended, liSheet.eventTypes.lockin.label], [-2, 'Lock In']);
+
     // Sam Rivera owes $250 dues (due 2026-10-15), paid $100 on 2026-10-20: the rest plus the late fee moves to Spring 2027.
     function carryFixture() {
       return {

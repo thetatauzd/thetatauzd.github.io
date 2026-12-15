@@ -68,7 +68,8 @@
       philanthropy: { label: 'Philanthropy Event',order: 5, unexcused: 7, excused: 2, freePerTerm: 0, source: 'Standards procedures: excused still costs 2' },
       committee:    { label: 'Committee Meeting', order: 6, unexcused: 1, excused: 0, freePerTerm: 0, source: 'Standards procedures' },
       pledge:       { label: 'Pledge Meeting',    order: 7, unexcused: 0, excused: 0, freePerTerm: 0, source: 'PNM meetings; tracked by the Marshal' },
-      other:        { label: 'Other',             order: 8, unexcused: 0, excused: 0, freePerTerm: 0, source: 'Optional events. Credit attendance with an adjustment.' }
+      other:        { label: 'Other',             order: 8, unexcused: 0, excused: 0, freePerTerm: 0, source: 'Optional events. Credit attendance with an adjustment.' },
+      lockin:       { label: 'Lock In',           order: 9, unexcused: 0, excused: 0, freePerTerm: 0, attended: -2, source: 'Chapter decision (December 2026): attending a lock-in takes 2 demerits off' }
     },
     policy: {
       warningThreshold: 7,
@@ -318,20 +319,24 @@
       if (!ev || !ev.recorded) return;
       var type = s.eventTypes[ev.type] ? ev.type : 'other';
       var mark = markFor(facts.attendance, eid, uid);
-      if (!mark || mark.present) return;
-      var t = byType[type] || (byType[type] = { unexcused: 0, excused: 0, unexcusedEvents: [], excusedEvents: [] });
+      if (!mark) return;
+      if (mark.present && !Number(s.eventTypes[type].attended)) return;
+      var t = byType[type] || (byType[type] = { unexcused: 0, excused: 0, attended: 0, unexcusedEvents: [], excusedEvents: [] });
+      if (mark.present) { t.attended++; return; }
       if (excused[eid]) { t.excused++; t.excusedEvents.push(eid); }
       else { t.unexcused++; t.unexcusedEvents.push(eid); }
     });
 
-    var attendanceDemerits = 0, chapterDemerits = 0, otherDemerits = 0, chapterAbsences = 0;
+    var attendanceDemerits = 0, chapterDemerits = 0, otherDemerits = 0, chapterAbsences = 0, attendanceCredit = 0;
     var perType = {};
     Object.keys(byType).forEach(function (type) {
       var def = s.eventTypes[type];
       var t = byType[type];
       var chargeable = Math.max(0, t.unexcused - (def.freePerTerm || 0));
       var d = chargeable * (def.unexcused || 0) + t.excused * (def.excused || 0);
-      perType[type] = { label: def.label, unexcused: t.unexcused, excused: t.excused, free: def.freePerTerm || 0, demerits: d,
+      var credit = t.attended * (Number(def.attended) || 0);
+      attendanceCredit += credit;
+      perType[type] = { label: def.label, unexcused: t.unexcused, excused: t.excused, attended: t.attended, credit: credit, free: def.freePerTerm || 0, demerits: d,
         unexcusedEvents: t.unexcusedEvents, excusedEvents: t.excusedEvents };
       attendanceDemerits += d;
       if (type === 'chapter') { chapterDemerits += d; chapterAbsences = t.unexcused; }
@@ -357,7 +362,7 @@
     var svc = serviceSummary(facts.service, s, { pnm: opts.pnm });
     var serviceCredit = -(svc.extraHours * (s.policy.service.extraHourErases || 0));
 
-    var total = rolloverPoints + attendanceDemerits + paymentDemerits + adjustmentsTotal + serviceCredit;
+    var total = rolloverPoints + attendanceDemerits + paymentDemerits + adjustmentsTotal + serviceCredit + attendanceCredit;
     var standing = computeStanding(total, s, facts.standingOverride);
     return {
       uid: uid,
@@ -370,6 +375,7 @@
       adjustmentsTotal: adjustmentsTotal,
       rolloverPoints: rolloverPoints,
       serviceCredit: serviceCredit,
+      attendanceCredit: attendanceCredit,
       total: total,
       standing: standing,                 // 'good' | 'warning' | 'bad'
       buyout: standing === 'bad' ? buyoutFor(total, s) : 0,
@@ -404,7 +410,11 @@
       var type = s.eventTypes[ev.type] ? ev.type : 'other';
       var def = s.eventTypes[type];
       var mark = markFor(facts.attendance, eid, uid);
-      if (!mark || mark.present) return;
+      if (!mark) return;
+      if (mark.present) {
+        if (Number(def.attended)) lines.push({ date: ev.date || null, order: 1, kind: 'credit', eventId: eid, label: 'Attended: ' + ev.title, detail: def.label, points: Number(def.attended) });
+        return;
+      }
       if (excused[eid]) {
         lines.push({ date: ev.date || null, order: 1, kind: 'excused', eventId: eid, label: 'Excused absence: ' + ev.title, detail: def.excused ? 'An excused ' + def.label.toLowerCase() + ' still costs ' + def.excused : def.label, points: def.excused || 0 });
         return;

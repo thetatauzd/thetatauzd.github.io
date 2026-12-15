@@ -93,14 +93,14 @@
     $('et-tbody').innerHTML = list.map(function (t) {
       return '<tr data-key="' + esc(t.key) + '"><td><code>' + esc(t.key) + '</code></td><td><input class="field et-label" value="' + esc(t.label) + '" style="max-width:180px; padding:0.3rem 0.4rem;"></td>' +
         '<td><input class="field et-un" type="number" step="1" value="' + esc(t.unexcused) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td><td><input class="field et-ex" type="number" step="1" value="' + esc(t.excused) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td>' +
-        '<td><input class="field et-free" type="number" step="1" value="' + esc(t.freePerTerm || 0) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td><td><input class="field et-src" value="' + esc(t.source || '') + '" style="max-width:320px; padding:0.3rem 0.4rem;"></td></tr>';
+        '<td><input class="field et-free" type="number" step="1" value="' + esc(t.freePerTerm || 0) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td><td><input class="field et-att" type="number" step="1" value="' + esc(t.attended || 0) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td><td><input class="field et-src" value="' + esc(t.source || '') + '" style="max-width:320px; padding:0.3rem 0.4rem;"></td></tr>';
     }).join('');
   }
   function saveEventTypes() {
     var next = {};
     $('et-tbody').querySelectorAll('tr').forEach(function (tr, i) {
       var k = tr.getAttribute('data-key'); var cur = S.eventTypes[k] || {};
-      next[k] = { label: tr.querySelector('.et-label').value.trim() || k, order: cur.order || (100 + i), unexcused: parseInt(tr.querySelector('.et-un').value, 10) || 0, excused: parseInt(tr.querySelector('.et-ex').value, 10) || 0, freePerTerm: parseInt(tr.querySelector('.et-free').value, 10) || 0, source: tr.querySelector('.et-src').value.trim() };
+      next[k] = { label: tr.querySelector('.et-label').value.trim() || k, order: cur.order || (100 + i), unexcused: parseInt(tr.querySelector('.et-un').value, 10) || 0, excused: parseInt(tr.querySelector('.et-ex').value, 10) || 0, freePerTerm: parseInt(tr.querySelector('.et-free').value, 10) || 0, attended: parseInt(tr.querySelector('.et-att').value, 10) || 0, source: tr.querySelector('.et-src').value.trim() };
     });
     var note = prompt('Why are the event types changing? (kept in the history)', ''); if (note === null) return;
     PortalOps.saveSettings('eventTypes', next, me, note).then(function () { setStatus('et-status', 'Saved.', 'success'); return reload(); }).catch(function (err) { setStatus('et-status', err.message || 'Failed.', 'error'); });
@@ -108,7 +108,7 @@
   function addEventType() {
     var label = $('et-new').value.trim(); if (!label) return;
     var key = C.nameKey(label); if (S.eventTypes[key]) return setStatus('et-status', 'That key already exists.', 'error');
-    S.eventTypes[key] = { label: label, order: 50, unexcused: 0, excused: 0, freePerTerm: 0, source: '' };
+    S.eventTypes[key] = { label: label, order: 50, unexcused: 0, excused: 0, freePerTerm: 0, attended: 0, source: '' };
     $('et-new').value = ''; renderEventTypes(); setStatus('et-status', 'Added — set its numbers and click Save event types.');
   }
 

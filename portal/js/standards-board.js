@@ -94,6 +94,7 @@
             ledgerRow('Late payments', r.paymentDemerits) +
             ledgerRow('Adjustments', r.adjustmentsTotal, r.adjustmentsTotal < 0 ? 'is-good' : '') +
             ledgerRow('Service credit', r.serviceCredit, r.serviceCredit < 0 ? 'is-good' : '') +
+            (r.attendanceCredit ? ledgerRow('Attendance credit', r.attendanceCredit, r.attendanceCredit < 0 ? 'is-good' : '') : '') +
             ledgerRow('Total', r.total, bad ? 'is-bad' : '', 'is-total') +
           '</ul>' +
           '<ul class="ledger roster-foot">' +

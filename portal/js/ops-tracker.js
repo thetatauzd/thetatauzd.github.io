@@ -130,11 +130,13 @@
     var kv = [['Carried in from last term', dem.rolloverPoints]];
     Object.keys(dem.perType).forEach(function (t) {
       var x = dem.perType[t];
+      if (!x.unexcused && !x.excused) return;   // a type with only credit (Lock In) shows on its own line below
       kv.push([x.label + ' (' + x.unexcused + ' unexcused' + (x.free ? ', ' + x.free + ' free' : '') + (x.excused ? ', ' + x.excused + ' excused' : '') + ')', x.demerits]);
     });
     kv.push(['Unpaid fees past due', dem.paymentDemerits]);
     kv.push(['Standards adjustments', dem.adjustmentsTotal]);
     if (dem.serviceCredit) kv.push(['Extra service hours', dem.serviceCredit]);
+    if (dem.attendanceCredit) kv.push(['Attendance credit', dem.attendanceCredit]);
     kv.push(['Total', dem.total]);
     $('st-breakdown').innerHTML = kv.map(function (r, i) {
       var n = Number(r[1]) || 0, signed = i > 0 && i < kv.length - 1;   // the carried-in line and the total stay plain
@@ -159,7 +161,7 @@
       var cell;
       if (ev.recorded && !mark) cell = '<span class="muted-note">Not on roll call</span>';
       else if (!ev.recorded) cell = x ? pill('Excuse ' + cap(x.status), x.status === 'approved' ? 'good' : (x.status === 'denied' ? 'bad' : 'warn')) : '<span class="muted-note">' + (past ? 'Not taken' : 'Upcoming') + '</span>';
-      else if (mark && mark.present) cell = pill('Present', 'good');
+      else if (mark && mark.present) cell = pill('Present', 'good') + ((S.eventTypes[ev.type] || {}).attended ? ' <span class="muted-note">' + S.eventTypes[ev.type].attended + '</span>' : '');
       else if (x && x.status === 'approved') cell = pill('Excused', 'good');
       else if (x && x.status === 'pending') cell = pill('Absent · excuse pending', 'warn');
       else cell = pill('Absent', 'bad');
