@@ -5,7 +5,16 @@
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && ((auth.uid === $uid && (!data.exists() || data.child('role').val() === 'pending')) || root.child('users').child(auth.uid).child('role').val() === 'admin')",
-        ".validate": "(root.child('users').child(auth.uid).child('role').val() === 'admin') || (newData.child('role').val() === 'pending' && !newData.hasChild('positions') && !newData.hasChild('perms') && (!newData.hasChild('status') || newData.child('status').val() === 'pending'))"
+        ".validate": "(root.child('users').child(auth.uid).child('role').val() === 'admin') || (newData.child('role').val() === 'pending' && !newData.hasChild('positions') && !newData.hasChild('perms') && (!newData.hasChild('status') || newData.child('status').val() === 'pending'))",
+        "email": { ".validate": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (newData.isString() && newData.val().length <= 200 && newData.val() === auth.token.email)" },
+        "name": { ".validate": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (newData.isString() && newData.val().length <= 200)" },
+        "rollNumber": { ".validate": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (newData.isString() && newData.val().length <= 200)" },
+        "createdAt": { ".validate": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (newData.isString() && newData.val().length <= 200)" },
+        "role": { ".validate": "root.child('users').child(auth.uid).child('role').val() === 'admin' || newData.val() === 'pending'" },
+        "status": { ".validate": "root.child('users').child(auth.uid).child('role').val() === 'admin' || newData.val() === 'pending'" },
+        "requestedStatus": { ".validate": "root.child('users').child(auth.uid).child('role').val() === 'admin' || newData.val() === 'active' || newData.val() === 'pnm' || newData.val() === 'alumnus'" },
+        "setAdmin": { ".validate": false },
+        "$other": { ".validate": "root.child('users').child(auth.uid).child('role').val() === 'admin'" }
       }
     },
     "sessionByCode": {
@@ -144,15 +153,27 @@
       "$group": {
         ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('settings').val() === true)"
       },
+      "positions": {
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('settings').val() === true)",
+        "$pos": {
+          ".validate": "root.child('users').child(auth.uid).child('role').val() === 'admin' || ((newData.child('perms').child('settings').val() === data.child('perms').child('settings').val() || (!data.child('perms').child('settings').exists() && newData.child('perms').child('settings').val() === false)) && (newData.child('perms').child('standards').val() === data.child('perms').child('standards').val() || (!data.child('perms').child('standards').exists() && newData.child('perms').child('standards').val() === false)) && (newData.child('perms').child('tree').val() === data.child('perms').child('tree').val() || (!data.child('perms').child('tree').exists() && newData.child('perms').child('tree').val() === false)) && (newData.child('perms').child('members').val() === data.child('perms').child('members').val() || (!data.child('perms').child('members').exists() && newData.child('perms').child('members').val() === false)))",
+          "perms": {
+            "settings": { ".validate": "root.child('users').child(auth.uid).child('role').val() === 'admin' || newData.val() === data.val() || (!data.exists() && newData.val() === false)" },
+            "standards": { ".validate": "root.child('users').child(auth.uid).child('role').val() === 'admin' || newData.val() === data.val() || (!data.exists() && newData.val() === false)" },
+            "tree": { ".validate": "root.child('users').child(auth.uid).child('role').val() === 'admin' || newData.val() === data.val() || (!data.exists() && newData.val() === false)" },
+            "members": { ".validate": "root.child('users').child(auth.uid).child('role').val() === 'admin' || newData.val() === data.val() || (!data.exists() && newData.val() === false)" }
+          }
+        }
+      },
       "mode": {
-        ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin'",
+        ".write": false,
         "source": { ".validate": "newData.isString() && (newData.val() === 'sheet' || newData.val() === 'site')" }
       },
       "sheetPolicy": {
-        ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin'"
+        ".write": false
       },
       "sheetAliases": {
-        ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin'"
+        ".write": false
       },
       "history": {
         "$id": {
@@ -162,7 +183,12 @@
     },
     "terms": {
       ".read": "auth != null && (root.child('users').child(auth.uid).exists() && root.child('users').child(auth.uid).child('role').val() !== 'pending')",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('settings').val() === true || root.child('users').child(auth.uid).child('perms').child('finance').val() === true)"
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('settings').val() === true || root.child('users').child(auth.uid).child('perms').child('finance').val() === true)",
+      "$termId": {
+        "policy": {
+          ".validate": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (!data.exists() && newData.parent().child('status').val() === 'closed' && data.parent().child('status').val() !== 'closed')"
+        }
+      }
     },
     "events": {
       "$termId": {
@@ -201,9 +227,12 @@
     "adjustments": {
       "$termId": {
         ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('standards').val() === true || root.child('users').child(auth.uid).child('perms').child('finance').val() === true || root.child('users').child(auth.uid).child('perms').child('settings').val() === true)",
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('standards').val() === true || root.child('users').child(auth.uid).child('perms').child('finance').val() === true)",
         "$uid": {
-          ".read": "auth != null && auth.uid === $uid"
+          ".read": "auth != null && auth.uid === $uid",
+          "$id": {
+            ".write": "auth != null && ((root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('standards').val() === true || root.child('users').child(auth.uid).child('perms').child('finance').val() === true) && !data.exists())",
+            ".validate": "newData.hasChildren(['points','createdBy','createdAt']) && newData.child('points').isNumber() && newData.child('createdBy').val() === auth.uid"
+          }
         }
       }
     },
@@ -234,8 +263,7 @@
             ".write": "auth != null && ((root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('finance').val() === true) && !data.exists())",
             ".validate": "newData.hasChildren(['type','createdBy','createdAt']) && newData.child('createdBy').val() === auth.uid"
           }
-        },
-        ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin' && !newData.exists()"
+        }
       }
     },
     "service": {
@@ -274,7 +302,7 @@
     },
     "imports": {
       ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
+      ".write": false,
       ".indexOn": [
         "term"
       ]
@@ -301,7 +329,7 @@
             ".read": "auth != null && auth.uid === $uid",
             "$photoId": {
               ".write": "auth != null && auth.uid === $uid && ((root.child('users').child(auth.uid).child('status').val() === 'active' || (!root.child('users').child(auth.uid).child('status').exists() && (root.child('users').child(auth.uid).exists() && root.child('users').child(auth.uid).child('role').val() !== 'pending'))) || root.child('users').child(auth.uid).child('status').val() === 'pnm') && (!data.exists() || !newData.exists())",
-              ".validate": "!newData.exists() || (newData.hasChildren(['data','createdAt']) && newData.child('data').isString() && newData.child('data').val().length <= 400000 && newData.child('data').val().matches(/^data:image\\/jpeg;base64,/))"
+              ".validate": "!newData.exists() || (newData.hasChildren(['data','createdAt']) && newData.child('data').isString() && newData.child('data').val().length <= 400000 && newData.child('data').val().matches(/^data:image\\/jpeg;base64,[A-Za-z0-9+\\/=]+$/))"
             }
           }
         }
@@ -314,7 +342,7 @@
             ".read": "auth != null && auth.uid === $uid",
             "$photoId": {
               ".write": "auth != null && auth.uid === $uid && ((root.child('users').child(auth.uid).child('status').val() === 'active' || (!root.child('users').child(auth.uid).child('status').exists() && (root.child('users').child(auth.uid).exists() && root.child('users').child(auth.uid).child('role').val() !== 'pending'))) || root.child('users').child(auth.uid).child('status').val() === 'pnm') && (!data.exists() || !newData.exists())",
-              ".validate": "!newData.exists() || (newData.hasChildren(['data','createdAt']) && newData.child('data').isString() && newData.child('data').val().length <= 400000 && newData.child('data').val().matches(/^data:image\\/jpeg;base64,/))"
+              ".validate": "!newData.exists() || (newData.hasChildren(['data','createdAt']) && newData.child('data').isString() && newData.child('data').val().length <= 400000 && newData.child('data').val().matches(/^data:image\\/jpeg;base64,[A-Za-z0-9+\\/=]+$/))"
             }
           }
         }

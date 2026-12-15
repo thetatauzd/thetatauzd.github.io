@@ -336,6 +336,17 @@ Promise.resolve()
     eq('Upgrade: ... and stay pending', [read('users/PA/status'), read('users/PA/role')], ['pending', 'pending']);
     eq('Upgrade: an old member record still gets its autofill entries', [read('roster/903'), read('rosterByName/milo_brandt')], [{ name: 'Milo Brandt' }, { roll: '903', name: 'Milo Brandt' }]);
   })
+  // ── 16. Upgrade with a stored setAdmin: the rules refuse setAdmin in any write (admins included), so one planted
+  // by a sign-up before the rules hardening must not be written back, or the whole Upgrade fails ──
+  .then(function () {
+    reset({ PA: signUp({ setAdmin: true }), OLD: { name: 'Milo Brandt', role: 'brother', rollNumber: '903', setAdmin: true } });
+    return P.migrateUsers(ADMIN).then(function (n) { return n; }, function (err) { return String(err.message).slice(0, 120); });
+  }).then(function (n) {
+    eq('Upgrade: records holding setAdmin upgrade', n, 2);
+    eq('Upgrade: ... and setAdmin is not written back, nor does it make anyone admin',
+      ['setAdmin' in (read('users/PA') || {}), 'setAdmin' in (read('users/OLD') || {}), read('users/PA/role'), read('users/OLD/role'), !!read('users/OLD/perms/admin')],
+      [false, false, 'pending', 'brother', false]);
+  })
   .then(function () {
     console.log('');
     console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
