@@ -1190,23 +1190,40 @@
   /** The Brother List fields the portal keeps, in column order. */
   var BROTHER_LIST_FIELDS = ['major', 'minor', 'graduation', 'phone', 'schoolEmail', 'personalEmail'];
 
+  /** A phone's digits for comparing, a leading US 1 dropped ('+1 (803) 555-0101' -> '8035550101'). */
+  function phoneDigits(v) {
+    var d = String(v == null ? '' : v).replace(/\D/g, '');
+    return d.length === 11 && d.charAt(0) === '1' ? d.slice(1) : d;
+  }
+
+  /** True when a Brother List cell already holds the value `to` (trimmed): phones on their digits, emails in any case, so formatting alone is not a change. */
+  function sameListCell(field, from, to) {
+    var f = from.trim();
+    if (f === to) return true;
+    if (field === 'phone') return phoneDigits(to) !== '' && phoneDigits(f) === phoneDigits(to);
+    if (field === 'schoolEmail' || field === 'personalEmail') return f.toLowerCase() === to.toLowerCase();
+    return false;
+  }
+
   /**
    * What to change on a brother's Brother List row: [{ field, from, to }] over major, minor, graduation (written as
    * gradText(profile.gradTerm)), phone, schoolEmail, personalEmail. record: memberRecords/{uid}; profile:
-   * memberProfiles/{uid}; row: his row from RosterGateway rowsFor ({ major, ..., missing: [fields with no column] }).
-   * Values are compared trimmed; an empty new value never clears a filled cell; a Graduation cell that already reads
-   * as the same term ('May 2028' for S28) is left alone; a field in row.missing is skipped. `to` is trimmed; `from` is
-   * the cell as the sheet shows it, for the gateway's "changed since" check.
+   * memberProfiles/{uid}; row: his row from RosterGateway rowsFor ({ found, major, ..., missing: [fields with no
+   * column] }). Values are compared trimmed, phones on their digits and emails in any case, so formatting alone is not
+   * a change; an empty new value never clears a filled cell; a Graduation cell that already reads as the same term
+   * ('May 2028' for S28) is left alone; a field in row.missing is skipped; a row not found (found false) gives []. `to`
+   * is trimmed; `from` is the cell as the sheet shows it, for the gateway's "changed since" check.
    */
   function brotherListDiff(record, profile, row) {
     record = record || {}; profile = profile || {}; row = row || {};
+    if (row.found === false) return [];
     var missing = Array.isArray(row.missing) ? row.missing : [];
     var want = { major: profile.major, minor: profile.minor, graduation: gradText(profile.gradTerm), phone: record.phone, schoolEmail: record.schoolEmail, personalEmail: record.personalEmail };
     var out = [];
     BROTHER_LIST_FIELDS.forEach(function (f) {
       if (missing.indexOf(f) !== -1) return;
       var to = String(want[f] == null ? '' : want[f]).trim(), from = String(row[f] == null ? '' : row[f]);
-      if (!to || from.trim() === to) return;
+      if (!to || sameListCell(f, from, to)) return;
       if (f === 'graduation' && gradTermFromText(from) === profile.gradTerm) return;
       out.push({ field: f, from: from, to: to });
     });
@@ -1222,14 +1239,18 @@
    * The ledger entries for an approved Early Alumnus (audit fields are added by the caller):
    *   reversal  { type 'reversal', reverses, date, note } of his brother-dues charge, only when it exists and can be
    *             reversed (canReverseCharge: nothing paid on it); else null
-   *   charge    { type 'charge', item 'Early Alumnus fee', amount policy.dues.earlyAlumAmount, dueDate, date,
-   *             accruesLate true, demeritsIfLate policy.dues.demeritsIfLate }
+   *   charge    { type 'charge', item 'Early Alumnus fee', amount policy.dues.earlyAlumAmount (to the cent), dueDate,
+   *             date, accruesLate true, demeritsIfLate policy.dues.demeritsIfLate }; null when the fee is $0 (a $0
+   *             charge is never paid, so it never settles and the late ladder would run on it)
    *   paidDues  what he already paid on his dues. When above 0 nothing is reversed: the Treasurer reverses the payment
    *             and the charge, then refunds or records the money (a reversed paid charge drops its payment from Collected)
-   *   chargeKey earlyalum_<term>, or a fresh key when that one is taken (a reversed fee; the ledger never overwrites)
+   *   chargeKey earlyalum_<term>, or a fresh key when that one is taken (a reversed fee; the ledger never overwrites);
+   *             null when there is no charge
+   *   duesKept  true when his brother-dues charge exists and is not reversed here (paid on, or carried): the page
+   *             shows the Treasurer what to do
    * ledgerEntries: ledger/{term}/{uid}; opts { term, date (the decision day), meetingDate, dueDate (default 30 days
-   * after date) }, days as YYYY-MM-DD. Throws on a bad term or day, a fee setting that is not a number, or when he
-   * already has an unreversed Early Alumnus fee in the term.
+   * after date) }, days as YYYY-MM-DD. Throws on a bad term or day, a fee setting that is not an amount of 0 or more,
+   * or when he already has an unreversed Early Alumnus fee in the term.
    */
   function earlyAlumEntries(ledgerEntries, settings, opts) {
     opts = opts || {};
@@ -1241,19 +1262,26 @@
     if (!isDay(dueDate)) throw new Error('Early Alumnus entries need the due date as YYYY-MM-DD.');
     var dues = withDefaults(settings).policy.dues, raw = dues.earlyAlumAmount;
     var amount = typeof raw === 'number' ? raw : (typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN);
-    if (!isFinite(amount) || amount < 0) throw new Error('The Early Alumnus fee in Chapter Settings is not a number.');
+    if (!isFinite(amount)) throw new Error('The Early Alumnus fee in Chapter Settings is not a number.');
+    if (amount < 0) throw new Error('The Early Alumnus fee in Chapter Settings must be 0 or more.');
+    amount = Math.round(amount * 100) / 100;
     var entries = ledgerEntries || {};
     var sum = ledgerSummary(entries, settings, { asOf: date });
     if (sum.charges.some(function (c) { return c.item === EARLY_ALUM_ITEM; })) throw new Error('He already has an Early Alumnus fee in ' + term + '.');
     var c = duesCharge(sum, 'brother');
     var reversal = c && canReverseCharge(c) ? { type: 'reversal', reverses: c.key, date: date, note: 'Early Alumnus approved ' + fmtDate(opts.meetingDate) } : null;
-    var charge = {
+    // No $0 fee: nothing is ever paid on a $0 charge, so it would never settle and would build up late fees.
+    var charge = amount > 0 ? {
       type: 'charge', item: EARLY_ALUM_ITEM, amount: amount, dueDate: dueDate, date: date,
       accruesLate: true, demeritsIfLate: Number(dues.demeritsIfLate) || 0
-    };
-    var base = 'earlyalum_' + term, key = base, n = 2;
-    while (own(entries, key)) key = base + '_' + (n++);
-    return { reversal: reversal, charge: charge, paidDues: c ? Math.round((Number(c.paid) || 0) * 100) / 100 : 0, chargeKey: key };
+    } : null;
+    var key = null;
+    if (charge) {
+      var base = 'earlyalum_' + term, n = 2;
+      key = base;
+      while (own(entries, key)) key = base + '_' + (n++);
+    }
+    return { reversal: reversal, charge: charge, paidDues: c ? Math.round((Number(c.paid) || 0) * 100) / 100 : 0, chargeKey: key, duesKept: !!c && !reversal };
   }
 
   /**

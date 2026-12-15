@@ -761,7 +761,17 @@
     var bdProfile = { major: 'Mechanical Engineering', minor: ' Mathematics ', gradTerm: 'S28', bio: 'Hi' };
     var bdRow = { roll: '901', found: true, name: 'Avery Quill', major: 'Mechanical Engineering ', minor: '', graduation: 'May 2028', phone: '803-555-0101', schoolEmail: 'aquill@school.example', personalEmail: 'avery@mail.example', missing: [] };
     eq('brotherListDiff: only fields that differ, compared trimmed; an empty new value never clears a filled cell',
-      C.brotherListDiff(bdRecord, bdProfile, bdRow), [{ field: 'minor', from: '', to: 'Mathematics' }, { field: 'phone', from: '803-555-0101', to: '8035550101' }]);
+      C.brotherListDiff(bdRecord, bdProfile, bdRow), [{ field: 'minor', from: '', to: 'Mathematics' }]);
+    eq('brotherListDiff: phone formatting and email case alone are not changes (phones compare on digits, a leading 1 dropped)',
+      [C.brotherListDiff({ phone: '8035550101', schoolEmail: 'aquill@school.example', personalEmail: 'avery@mail.example' }, { major: 'Mechanical Engineering', minor: '', gradTerm: 'S28' },
+        { major: 'Mechanical Engineering', minor: '', graduation: 'Spring 2028', phone: '(803) 555-0101', schoolEmail: 'AQuill@school.example', personalEmail: ' Avery@Mail.Example ', missing: [] }),
+        C.brotherListDiff({ phone: '8035550101' }, {}, { phone: '+1 803.555.0101' }), C.brotherListDiff({ phone: '18035550101' }, {}, { phone: '803-555-0101' })],
+      [[], [], []]);
+    eq('brotherListDiff: a different number or address is still a change, with from as the sheet shows it',
+      [C.brotherListDiff({ phone: '8035550199' }, {}, { phone: '(803) 555-0101' }), C.brotherListDiff({ phone: '8035550101' }, {}, { phone: 'ask him' }), C.brotherListDiff({ schoolEmail: 'avery@school.example' }, {}, { schoolEmail: 'AQuill@school.example' })],
+      [[{ field: 'phone', from: '(803) 555-0101', to: '8035550199' }], [{ field: 'phone', from: 'ask him', to: '8035550101' }], [{ field: 'schoolEmail', from: 'AQuill@school.example', to: 'avery@school.example' }]]);
+    eq('brotherListDiff: no Brother List row for his roll (found false): nothing to change',
+      C.brotherListDiff({ phone: '8035550101' }, { major: 'Chemistry', gradTerm: 'S28' }, { roll: '999', found: false, missing: [] }), []);
     eq('brotherListDiff: graduation is written as the term in words; a cell that reads as the same term is left alone',
       [C.brotherListDiff({}, { gradTerm: 'S28' }, { graduation: '2028' }), C.brotherListDiff({}, { gradTerm: 'S28' }, { graduation: 'Spring 2028' }), C.brotherListDiff({}, { gradTerm: 'F27' }, { graduation: 'May 2028' }), C.brotherListDiff({}, { gradTerm: 'junk' }, { graduation: 'May 2028' })],
       [[{ field: 'graduation', from: '2028', to: 'Spring 2028' }], [], [{ field: 'graduation', from: 'May 2028', to: 'Fall 2027' }], []]);
@@ -779,7 +789,7 @@
     function eaFee() { return { type: 'charge', item: 'Early Alumnus fee', amount: 75, dueDate: '2027-02-19', date: '2027-01-20', accruesLate: true, demeritsIfLate: 2 }; }
     var eaUnpaid = C.earlyAlumEntries({ dues_S27: eaDues() }, eaS, eaOpts);
     eq('earlyAlumEntries: dues unpaid: reverse the dues charge and charge the fee from settings',
-      eaUnpaid, { reversal: { type: 'reversal', reverses: 'dues_S27', date: '2027-01-20', note: 'Early Alumnus approved Jan 18, 2027' }, charge: eaFee(), paidDues: 0, chargeKey: 'earlyalum_S27' });
+      eaUnpaid, { reversal: { type: 'reversal', reverses: 'dues_S27', date: '2027-01-20', note: 'Early Alumnus approved Jan 18, 2027' }, charge: eaFee(), paidDues: 0, chargeKey: 'earlyalum_S27', duesKept: false });
     var eaPart = C.earlyAlumEntries({ dues_S27: eaDues(), p1: eaPay(100) }, eaS, eaOpts);
     eq('earlyAlumEntries: dues partly paid: no reversal (the Treasurer reverses the payment first), the fee, and what he paid', [eaPart.reversal, eaPart.charge, eaPart.paidDues], [null, eaFee(), 100]);
     var eaFull = C.earlyAlumEntries({ dues_S27: eaDues(), p1: eaPay(200), p2: eaPay(50) }, eaS, eaOpts);
@@ -796,13 +806,25 @@
     eq('earlyAlumEntries: the fee key is earlyalum_<term>, or a fresh one after a reversed fee (the ledger never overwrites)',
       [eaUnpaid.chargeKey, C.earlyAlumEntries({ earlyalum_S27: eaFee(), r1: { type: 'reversal', reverses: 'earlyalum_S27', date: '2027-01-21' } }, eaS, eaOpts).chargeKey],
       ['earlyalum_S27', 'earlyalum_S27_2']);
-    function eaThrows(entries, opts, settings) { try { C.earlyAlumEntries(entries, settings || eaS, opts); return false; } catch (e) { return true; } }
-    eq('earlyAlumEntries: refuses a second fee, a bad term, a bad date and a fee setting that is not a number',
+    // The refusal's message ('' when it does not refuse): the page shows it as is.
+    function eaThrows(entries, opts, settings) { try { C.earlyAlumEntries(entries, settings || eaS, opts); return ''; } catch (e) { return e.message; } }
+    function eaFeeSetting(v) { return C.withDefaults({ policy: { dues: { earlyAlumAmount: v } } }); }
+    eq('earlyAlumEntries: refuses a second fee, a bad term, a bad day and a fee setting that is not an amount of 0 or more, each with its own message',
       [eaThrows({ earlyalum_S27: eaFee() }, eaOpts), eaThrows({ fee_ea: eaFee() }, eaOpts), eaThrows({}, { term: 'S2.7', date: '2027-01-20', meetingDate: '2027-01-18' }), eaThrows({}, { term: 'S27', date: '2027-02-30', meetingDate: '2027-01-18' }),
-        eaThrows({}, { term: 'S27', date: '2027-01-20', meetingDate: '' }), eaThrows({}, { term: 'S27', date: '2027-01-20', meetingDate: '2027-01-18', dueDate: 'soon' }), eaThrows({}, eaOpts, C.withDefaults({ policy: { dues: { earlyAlumAmount: 'ninety' } } })), eaThrows({}, eaOpts)],
-      [true, true, true, true, true, true, true, false]);
-    var eaMsg = ''; try { C.earlyAlumEntries({ earlyalum_S27: eaFee() }, eaS, eaOpts); } catch (e) { eaMsg = e.message; }
-    eq('earlyAlumEntries: the second-fee refusal says so', eaMsg, 'He already has an Early Alumnus fee in S27.');
+        eaThrows({}, { term: 'S27', date: '2027-01-20', meetingDate: '' }), eaThrows({}, { term: 'S27', date: '2027-01-20', meetingDate: '2027-01-18', dueDate: 'soon' }), eaThrows({}, eaOpts, eaFeeSetting('ninety')), eaThrows({}, eaOpts, eaFeeSetting(-5)), eaThrows({}, eaOpts)],
+      ['He already has an Early Alumnus fee in S27.', 'He already has an Early Alumnus fee in S27.', 'Early Alumnus entries need the term code, like S27.', 'Early Alumnus entries need the decision day as YYYY-MM-DD.',
+        'Early Alumnus entries need the meeting date as YYYY-MM-DD.', 'Early Alumnus entries need the due date as YYYY-MM-DD.', 'The Early Alumnus fee in Chapter Settings is not a number.', 'The Early Alumnus fee in Chapter Settings must be 0 or more.', '']);
+    // A $0 fee (Chapter Settings allows 0): a $0 charge is never paid, so it never settles and the late ladder would run on it.
+    var eaZero = C.earlyAlumEntries({ dues_S27: eaDues() }, eaFeeSetting(0), eaOpts);
+    var eaZeroLed = { dues_S27: eaDues(), r1: JSON.parse(JSON.stringify(eaZero.reversal)) };   // what the page writes, read back months later
+    if (eaZero.charge) eaZeroLed[eaZero.chargeKey] = JSON.parse(JSON.stringify(eaZero.charge));
+    var eaZeroLater = C.ledgerSummary(eaZeroLed, eaFeeSetting(0), { asOf: '2027-04-30' });
+    eq('earlyAlumEntries: a $0 fee (or under a cent) writes no fee entry, so no late fee can build up; unpaid dues are still reversed',
+      [eaZero.reversal.reverses, eaZero.charge, eaZero.chargeKey, eaZeroLater.balance, eaZeroLater.charges.length, C.earlyAlumEntries({}, eaFeeSetting(0.004), eaOpts).charge, C.earlyAlumEntries({}, eaFeeSetting(75.499), eaOpts).charge.amount],
+      ['dues_S27', null, null, 0, 0, null, 75.5]);
+    eq('earlyAlumEntries: duesKept is true when his brother dues stay charged (paid on, or carried), so the page tells the Treasurer',
+      [eaUnpaid.duesKept, eaPart.duesKept, eaFull.duesKept, eaNone.duesKept, eaEmpty.duesKept, C.earlyAlumEntries({ dues_S27: eaDues(), k1: { type: 'carried', chargeId: 'dues_S27', amount: 50, date: '2027-01-15' } }, eaS, eaOpts).duesKept],
+      [false, true, true, false, false, true]);
     var eaAfter = dcSum({ dues_S27: eaDues(), r1: JSON.parse(JSON.stringify(eaUnpaid.reversal)), earlyalum_S27: eaFee() });
     eq('the Early Alumnus fee is not dues: duesCharge ignores it, before and after the approval',
       [C.duesCharge(dcSum({ earlyalum_S27: eaFee() }), 'brother'), C.duesCharge(dcSum({ earlyalum_S27: eaFee() }), 'pnm'), C.duesCharge(eaAfter, 'brother'), eaAfter.balance], [null, null, null, 75]);
