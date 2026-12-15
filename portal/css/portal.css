@@ -1832,7 +1832,7 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 /* ── Home (index.html) ──
    One column below 1024px. From 1024px two columns inside 1120px: standing, quick actions and officer tools on the
    left, the link sections on the right, the calendar full width below. Header and main stay direct children of body. */
-.home-page { max-width: calc(var(--content-max) + 4rem); }
+.ops-section.home-page { max-width: calc(var(--content-max) + 4rem); }
 .home-page .page-head { margin-top: 0.5rem; }
 .home-page .page-title-term { color: var(--maroon); }
 .home-page .ledger { margin-bottom: 1.25rem; }
