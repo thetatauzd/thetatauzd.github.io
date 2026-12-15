@@ -3,7 +3,8 @@
  * Checks that scripts/totals-check.js computes what the pages compute. It loads the real portal/js/ops-core.js and
  * scripts/totals-check.js into a sandbox with a stub window, localStorage and PortalOps (no Firebase), runs save()
  * on invented brothers and compares each saved row with OpsCore's numbers for the same facts, computed the pages'
- * way (pnm: OpsCore.pledgeRules(entry, term)). Every name is invented. Usage: node scripts/totals-check-tests.js
+ * way: the open term by OpsCore.pledgeRules(entry, term), a closed term by its saved pledge list
+ * (OpsCore.pnmInTerm(termRecord, uid, status)). Every name is invented. Usage: node scripts/totals-check-tests.js
  */
 'use strict';
 var fs = require('fs');
@@ -32,6 +33,7 @@ function svc(hours, events) {
 }
 var all = {
   settings: C.withDefaults({}),
+  termRecord: { label: 'F26' },   // the open term
   directory: {
     newbro: { name: 'Riley Quinn', status: 'active', pledgedIn: 'F26' },   // a new brother in the term they pledged
     oldbro: { name: 'Morgan Hale', status: 'active', pledgedIn: 'S26' },   // pledged a term earlier: brother rules now
@@ -41,8 +43,21 @@ var all = {
   service: { newbro: svc(12, 3), oldbro: svc(12, 3), brother: svc(12, 3), pledge: svc(12, 3) },
   denied: []
 };
+// S26, closed, with its saved pledge list: Rory Rush was still pledging when it closed and was made active in F26
+// (so pledgedIn is F26). The pages count him as a pledge in S26; pledgeRules alone would call him a brother there.
+var CLOSED = 'S26', CLOSED_AS_OF = '2026-05-10';
+var closedAll = {
+  settings: C.withDefaults({}),
+  termRecord: { label: 'S26', status: 'closed', closedAt: '2026-05-10T16:00:00.000Z', pnmSaved: true, pnm: { lateinit: true } },
+  directory: {
+    lateinit: { name: 'Rory Rush', status: 'active', pledgedIn: 'F26' },
+    brother: { name: 'Avery Stone', status: 'active' }
+  },
+  service: { lateinit: svc(12, 3), brother: svc(12, 3) },
+  denied: []
+};
 sandbox.PortalOps = {
-  loadTermFacts: function (term) { return Promise.resolve(all); },
+  loadTermFacts: function (term) { return Promise.resolve(term === CLOSED ? closedAll : all); },
   factsFor: function (term, uid, a) { return { events: {}, attendance: {}, excusedEvents: {}, service: (a.service || {})[uid], ledger: {} }; }
 };
 load('scripts/totals-check.js');
@@ -65,6 +80,18 @@ sandbox.PortalTotalsCheck.save(TERM, AS_OF).then(function (r) {
   eq('the pages\' numbers for these facts: the new brother has 4 extra hours over the pledge 8 (total -4); the others have none',
     [want.newbro[0], want.oldbro[0], want.brother[0], want.pledge[0]], [-4, 0, 0, -4]);
   eq('every saved row is what the pages compute (pnm: OpsCore.pledgeRules(entry, term))', saved, want);
+  return sandbox.PortalTotalsCheck.save(CLOSED, CLOSED_AS_OF);
+}).then(function () {
+  var saved = JSON.parse(store['totals-' + CLOSED]).data;
+  var want = {};
+  Object.keys(closedAll.directory).forEach(function (uid) {
+    var pnm = C.pnmInTerm(closedAll.termRecord, uid, closedAll.directory[uid].status);   // member.js and My Tracker for a closed term
+    var d = C.computeDemerits(uid, sandbox.PortalOps.factsFor(CLOSED, uid, closedAll), closedAll.settings, { pnm: pnm, asOf: CLOSED_AS_OF });
+    want[uid] = [d.total, d.standing, C.ledgerSummary({}, closedAll.settings, { asOf: CLOSED_AS_OF }).balance, d.service.approvedHours];
+  });
+  eq('a closed term: the late initiate was a pledge there (4 extra hours over 8, total -4), the brother was not',
+    [saved.lateinit[0], saved.brother[0]], [-4, 0]);
+  eq('a closed term: every saved row is what the pages compute (pnm: OpsCore.pnmInTerm(termRecord, uid, status))', saved, want);
   console.log('');
   console.log(fail ? fail + ' failed, ' + pass + ' passed.' : 'All ' + pass + ' checks passed.');
   process.exit(fail ? 1 : 0);
