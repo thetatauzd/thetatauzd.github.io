@@ -23,7 +23,7 @@
       var out = {};
       Object.keys(all.directory || {}).forEach(function (uid) {
         var facts = PortalOps.factsFor(term, uid, all);
-        // The pages' rule: a closed term answers from the pledge list it saved when it closed (member.js, My Tracker);
+        // The pages' rule: a closed term answers from the pledge list it saved when it closed (member.js, Stats);
         // the open term from pledgeRules (pledges, and new brothers in the term they pledged).
         var entry = all.directory[uid] || {};
         var pnm = OpsCore.isClosedTerm(all.termRecord) ? OpsCore.pnmInTerm(all.termRecord, uid, entry.status) : OpsCore.pledgeRules(entry, term);

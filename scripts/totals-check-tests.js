@@ -85,7 +85,7 @@ sandbox.PortalTotalsCheck.save(TERM, AS_OF).then(function (r) {
   var saved = JSON.parse(store['totals-' + CLOSED]).data;
   var want = {};
   Object.keys(closedAll.directory).forEach(function (uid) {
-    var pnm = C.pnmInTerm(closedAll.termRecord, uid, closedAll.directory[uid].status);   // member.js and My Tracker for a closed term
+    var pnm = C.pnmInTerm(closedAll.termRecord, uid, closedAll.directory[uid].status);   // member.js and Stats for a closed term
     var d = C.computeDemerits(uid, sandbox.PortalOps.factsFor(CLOSED, uid, closedAll), closedAll.settings, { pnm: pnm, asOf: CLOSED_AS_OF });
     want[uid] = [d.total, d.standing, C.ledgerSummary({}, closedAll.settings, { asOf: CLOSED_AS_OF }).balance, d.service.approvedHours];
   });

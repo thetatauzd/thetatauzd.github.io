@@ -329,7 +329,7 @@
     me: [
       { href: '/portal', label: 'Portal home' },
       { href: 'voting', label: 'Voting' },
-      { href: 'tracker', label: 'My Tracker' },
+      { href: 'tracker', label: 'Stats' },
       { href: 'excuse', label: 'Request an excuse' },
       { href: 'log-service', label: 'Log service hours' },
       { href: 'family-tree', label: 'Family tree' },

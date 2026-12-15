@@ -1512,7 +1512,7 @@ main.ops-section.ft-page { max-width: 1500px; }
   .ops-section .live-grid .portal-card { margin-bottom: 1.5rem; }
 }
 
-/* ── Heritage card pieces (first used by My Tracker) ── */
+/* ── Heritage card pieces (first used by Stats) ── */
 /* A muted line under a card title (.card-sub) or after a list (.card-note) */
 .ops-section .card-sub { margin: 0 0 1.25rem; font-size: 0.9375rem; line-height: 1.55; color: var(--muted); }
 .ops-section .portal-card h2 + .card-sub { margin-top: -0.75rem; }
@@ -1552,7 +1552,7 @@ main.ops-section.ft-page { max-width: 1500px; }
 .page-foot-text { max-width: 300px; margin: 0; font-size: 0.9375rem; line-height: 1.55; color: var(--muted); }
 .banner a { color: var(--maroon); font-weight: 600; }
 
-/* ── My Tracker (tracker.html) ──
+/* ── Stats (tracker.html) ──
    One reading column (760px) below 1024px, in the draft's order: standing, history, attendance, dues, service,
    pledge. From 1024px two columns inside 1120px: standing and attendance on the left (.live-main), history, dues,
    service and pledge on the right (.live-side). Header and main stay direct children of body (the sign-in wall). */
@@ -1858,7 +1858,7 @@ main.ops-section.ft-page { max-width: 1500px; }
   .stack-table td.section-empty { flex-basis: 100%; font-weight: 400; color: var(--muted); }
 }
 
-/* Stacked list: the same rows for lists that are never a table (My Tracker dues, service, excuses, past terms).
+/* Stacked list: the same rows for lists that are never a table (Stats dues, service, excuses, past terms).
    <li class="stack-row"> holds a .stack-row-head (a .stack-row-title, then one .stack-row-key at the right: it drops
    under the title only when both cannot share the line), an optional .stack-row-meta line (its children are split
    by thin rules: "Amount $250 | Due Sep 15") and optional .stack-row-note lines of free text. */

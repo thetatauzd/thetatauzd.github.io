@@ -14,7 +14,7 @@
 
   function $(id) { return document.getElementById(id); }
   function setStatus(msg, k) { var el = $('sv-status'); el.textContent = msg || ''; el.className = 'status-line' + (k ? ' ' + k : ''); }
-  // Pills read in sentence case ("Approved", "Service event"), like My Tracker
+  // Pills read in sentence case ("Approved", "Service event"), like Stats
   function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(C.cap(t)) + '</span>'; }
   function statusCls(s) { return s === 'approved' ? 'good' : (s === 'denied' ? 'bad' : 'warn'); }
 

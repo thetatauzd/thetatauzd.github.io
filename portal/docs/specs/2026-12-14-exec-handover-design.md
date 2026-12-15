@@ -15,13 +15,13 @@ things stand in the way:
 2. Several portal pages are hard to use on a phone:
    - inputs under 16px make iPhones zoom;
    - tap targets are about 20px;
-   - My Tracker's CHANGE/TOTAL headers overlap;
+   - Stats's CHANGE/TOTAL headers overlap;
    - the Standards Board total column is off-screen.
 3. The docs describe a sheet-first world, and there is no handover guide for officers.
 
 ## Goals
 
-1. Every brother sees site numbers everywhere: My Tracker and the home tiles.
+1. Every brother sees site numbers everywhere: Stats and the home tiles.
 2. No Tracker-sheet linking is left in the portal code or docs, apart from what is listed under "Keep" below.
 3. Every portal page works on a 375px phone and a 1366px laptop:
    - nothing scrolls sideways;
@@ -30,7 +30,7 @@ things stand in the way:
    - wide tables become stacked rows on phones, with the key number visible.
 4. The portal wears the chosen **Collegiate heritage** look (`.superdesign/design-system.md`, local only; summary
    below). Four pages follow the approved Superdesign drafts:
-   - My Tracker (Ledger);
+   - Stats (Ledger);
    - Home;
    - Standards Board;
    - Treasurer.
@@ -81,7 +81,7 @@ things stand in the way:
 
 ### Phase 1: brothers on site data
 
-- `tracker.html` becomes the site's My Tracker:
+- `tracker.html` becomes the site's Stats:
   - it takes the body of `tracker-preview.html`, loads `js/ops-tracker.js` and gates with `PortalAuth.requireAuth`;
   - it leaves out the sheet parts of that body: `#ops-mode-banner`, the `#sync-row` "Refresh from sheet" button and
     its hint, `#sync-status`, the `ops-mode.js` / `sheet-sync.js` script tags and the inline `OpsMode.isSheet` gate;
@@ -97,8 +97,8 @@ things stand in the way:
   - It does no math of its own; if a new rule is needed, it goes into `ops-core.js` with a test.
 - `js/tracker.js` (Gateway `me`) is deleted once nothing loads it.
 
-**Term history on My Tracker (owner's request, 2026-12-14).** Brothers can see their earlier terms at the bottom of
-My Tracker.
+**Term history on Stats (owner's request, 2026-12-14).** Brothers can see their earlier terms at the bottom of
+Stats.
 - A "Past terms" card at the bottom lists each closed term, newest first.
   - Each row gives the term's final numbers on one line: demerits with the standing chip, balance left, and service
     hours ("10 of 12").
@@ -125,7 +125,7 @@ Remove, in this order, testing after each step:
 1. `auth.js`:
    - remove `siteOnly`, `sheetOnly`, the `form:` keys, `applyModeToMenus`, `withOpsMode`, `initialHref` and the
      ops-mode loader;
-   - remove the NAV entries `import` and "My Tracker (preview)".
+   - remove the NAV entries `import` and "Stats (preview)".
    - Remove the static `<a href="import">Import from Tracker sheet</a>` from the admin menu shell of the 9 non-voting
      pages: admin, attendance, marshal, newsletters-admin, service, settings, standards-board, timer and treasurer.
      The voting pages' copies stay.
@@ -143,7 +143,7 @@ Remove, in this order, testing after each step:
    sheet banners.
    - **First, rewrite `termSettings` (in `ops-db.js:52-64`).** Today it depends on `isReadOnly(settings.mode)`, on
      the `.mode` that `loadSettings` attaches, and on `SheetSyncCore.termSettings`. Removing those without this step
-     makes every `loadMyFacts` / `loadTermFacts` call throw, which would break My Tracker, the home tiles and every
+     makes every `loadMyFacts` / `loadTermFacts` call throw, which would break Stats, the home tiles and every
      officer page.
      - The small merge that applies a term's own numbers moves into `ops-core.js` (pure), in the order given under
        "Term history" in Phase 1: `terms/{term}/policy`, then `sheetPolicy` for its term, then current settings.
@@ -189,7 +189,7 @@ Remove, in this order, testing after each step:
 These go in `portal.css` and the few page scripts that set sizes inline:
 - inputs and selects at 16px under 768px;
 - a 44px minimum height for buttons, `.btn-text` actions and the small action links;
-- the My Tracker header overlap;
+- the Stats header overlap;
 - the Standards Board total kept on screen;
 - `family-tree.html` loses `user-scalable=no`.
 
@@ -280,7 +280,7 @@ Shared pieces, all in `portal.css`:
 
 Four pages follow their approved Superdesign drafts, laid out phone first. On a laptop they use two columns where the
 draft's sections allow it.
-- My Tracker: Ledger, draft `788dd3e5`.
+- Stats: Ledger, draft `788dd3e5`.
 - Home, Standards Board and Treasurer: the flow pages drawn from the Ledger draft.
 - Home keeps two things from today where the draft differs:
   - The chapter's Google Calendar embed stays, restyled as a heritage card, in place of the draft's "upcoming
@@ -358,7 +358,7 @@ Every other portal page gets the look through the shared CSS and the shared head
   - Owner's decision: test entries go on the owner's own portal account, each reversed right after, with "test" in
     the note so the reversals read clearly in his history. Roll call and excuses use a test event that is deleted
     after its test excuse is removed. Semester Setup's Start button is never pressed: only its preview runs.
-- A non-officer check of Home, My Tracker, the excuse and log-service forms, and voting with a code. This needs the
+- A non-officer check of Home, Stats, the excuse and log-service forms, and voting with a code. This needs the
   owner or a brother to sign in, since there is no non-officer test login.
 
 ## Left to the builder

@@ -15,7 +15,7 @@
 
   function $(id) { return document.getElementById(id); }
   function setStatus(msg, k) { var el = $('x-status'); el.textContent = msg || ''; el.className = 'status-line' + (k ? ' ' + k : ''); }
-  // Pills read in sentence case ("Approved", "Service event"), like My Tracker
+  // Pills read in sentence case ("Approved", "Service event"), like Stats
   function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(C.cap(t)) + '</span>'; }
   function statusCls(s) { return s === 'approved' ? 'good' : (s === 'denied' ? 'bad' : 'warn'); }
   var KIND_LABEL = { absent: 'Missing it', late: 'Arriving late', leaveEarly: 'Leaving early' };
@@ -38,7 +38,7 @@
     var p = S.policy.attendance;
     $('x-term').textContent = term;
     $('x-rule').textContent = 'Send it at least ' + p.excuseHoursBefore + ' hours before the event. Standards decides every request and you will see the answer here.' +
-      ((S.eventTypes.chapter || {}).freePerTerm ? ' ' + S.eventTypes.chapter.freePerTerm + ' chapter meetings a term can be missed without an excuse; they still show on your tracker.' : '');
+      ((S.eventTypes.chapter || {}).freePerTerm ? ' ' + S.eventTypes.chapter.freePerTerm + ' chapter meetings a term can be missed without an excuse; they still show on Stats.' : '');
 
     // Events: everything not yet recorded, plus the last two weeks for late requests.
     var today = C.ymd(new Date()), cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 14);
