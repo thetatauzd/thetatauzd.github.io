@@ -1893,6 +1893,7 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 .roster-body .ledger-row.is-total .ledger-label { color: var(--text); font-weight: 700; }
 .roster-body .ledger-row.is-total .ledger-value { font-weight: 700; }
 .roster-foot { margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px dashed var(--line); }
+.roster-foot .ledger-value { flex-shrink: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; }   /* a long Service value wraps inside its row instead of running out of it */
 .roster-foot .ledger-label { flex-shrink: 0; }   /* 'Service' keeps its width; the leader and the value give way */
 .roster-note { margin: 0.5rem 0 0; font-size: 0.9375rem; color: var(--muted); overflow-wrap: break-word; }
 .roster-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
@@ -1914,6 +1915,10 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
   .roster-body { margin: 0 1rem; }
   .roster-body .ledger { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 2rem; }
   .roster-body .ledger-row.is-total { grid-column: 3; }
+}
+/* 769-900px: three columns are too narrow for the Service line, so the foot list takes the full width */
+@media (min-width: 769px) and (max-width: 900px) {
+  .roster-body .roster-foot { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Excuse queue (#excuses: member.html links here). Filters, then flat request rows under event or brother heads. */
@@ -2041,7 +2046,7 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 /* Dues: the amounts as ledger rows, the late-fee rule under them (the shared .card-note), then the due date and two
    full-width buttons */
 .btn-stack { display: grid; gap: 0.75rem; margin-top: 1rem; }
-#tr-dues-note { margin: 1.25rem 0 0; }
+#tr-dues-note { margin: 1.25rem 0 0.75rem; }
 #tr-dues-note:empty { display: none; }
 
 /* Charge a fee: who to charge, under a rule: the label with the count chip, search, All active / None, the list */
