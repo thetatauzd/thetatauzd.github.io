@@ -1,8 +1,33 @@
 :root {
-  --color-gold: #FFCC33;
-  --color-gold-dark: #E6B800;
-  --color-maroon: #8B0000;
-  --color-maroon-dark: #6B0000;
+  /* brand */
+  --maroon: #8B0000;      --maroon-700: #6B0000;   --maroon-950: #2A0D0D;  --maroon-50: #F6E9E6;
+  --gold: #FFCC33;        /* only on maroon */
+  --old-gold: #B8892B;    /* thin rules and ornaments on cream only (2.8:1, never text) */
+  /* surfaces */
+  --cream: #F7F2E8;  --paper: #FFFDF8;  --parchment: #EFE7D6;  --line: #E2D8C5;
+  /* text */
+  --ink: #1F1715;  --text: #3A302B;  --muted: #6E625A;
+  /* status pairs: text on tint */
+  --good: #2F6B3A;   --good-bg: #E8F0E3;
+  --warn: #7A4F00;   --warn-bg: #FBF0D6;
+  --bad: #9B1C1C;    --bad-bg: #F8E3DF;
+  --info: #2D5A88;   --info-bg: #E5EDF5;
+  --waived: #5F6B70; --waived-bg: #ECEEEC;
+  /* type */
+  --font-serif: 'Libre Baskerville', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Source Sans 3', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  /* shape, depth, motion */
+  --radius: 4px;  --radius-card: 6px;  --radius-pill: 999px;
+  --shadow-card: 0 1px 2px rgba(42, 13, 13, 0.06);
+  --header-band: linear-gradient(135deg, var(--maroon) 0%, var(--maroon-700) 100%);
+  --ease-menu: cubic-bezier(.22, 1, .36, 1);
+  /* spacing / layout */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-6: 24px; --space-8: 32px; --space-12: 48px;
+  --page-pad: 16px;  --card-pad: 20px;  --content-max: 1120px;  --reading-max: 760px;   /* 32px / 28px from 1024px up */
+  /* legacy aliases: keep exact old values; used by the voting blocks of this file and by
+     site-admin.html + newsletters-admin.html inline styles */
+  --color-maroon: var(--maroon);  --color-maroon-dark: var(--maroon-700);
+  --color-gold: var(--gold);      --color-gold-dark: #E6B800;
 }
 
 /**
@@ -16,10 +41,9 @@
 }
 
 body {
-  font-family: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
-  color: #333;
-  line-height: 1.5;
-  background: #f5f5f5;
+  font: 16px/1.55 var(--font-sans);
+  color: var(--text);
+  background: var(--cream);
   min-height: 100vh;
 }
 
@@ -60,6 +84,7 @@ body {
 }
 
 .portal-header h1 {
+  font-family: var(--font-serif);
   font-size: 1.25rem;
   font-weight: 700;
 }
@@ -86,7 +111,7 @@ body {
   border-radius: 6px;
   padding: 0.4rem 0.9rem;
   font-size: 0.9rem;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
   font-family: inherit;
   display: flex;
@@ -199,7 +224,7 @@ body {
   display: inline-block;
   padding: 0.5rem 1rem;
   border-radius: 6px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
   border: none;
   font-size: 0.95rem;
@@ -231,6 +256,7 @@ body {
 }
 
 .portal-card h2 {
+  font-family: var(--font-serif);
   font-size: 1.5rem;
   margin-bottom: 1rem;
   color: var(--color-maroon);
@@ -361,7 +387,7 @@ body {
 .admin-table tr.row-paid td { color: #777; }
 
 .section-empty { color: #999; padding: 0.75rem 0; }
-.sec-count { font-size: 0.85rem; font-weight: 500; color: #888; margin-left: 0.35rem; }
+.sec-count { font-size: 0.85rem; font-weight: 600; color: #888; margin-left: 0.35rem; }
 
 /* Login / Register */
 .login-card {
@@ -401,7 +427,7 @@ body {
 .login-card label {
   display: block;
   margin-bottom: 0.25rem;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 /* Voting – large tap targets */
@@ -481,7 +507,7 @@ body {
 .candidate-facts { display: grid; gap: 0.25rem; margin-bottom: 0.7rem; }
 .candidate-facts > div { display: flex; gap: 0.5rem; font-size: 0.92rem; }
 .cf-label { color: #888; min-width: 5.5rem; flex-shrink: 0; }
-.cf-value { font-weight: 500; }
+.cf-value { font-weight: 600; }
 
 .candidate-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 0.5rem; margin-bottom: 0.7rem; }
 .cs-tile { background: #f7f5f0; border-radius: 10px; padding: 0.5rem 0.6rem; display: flex; flex-direction: column; min-width: 0; }
@@ -657,7 +683,7 @@ body {
 .quiz-review-row:hover { background: #fafafa; }
 .qr-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qr-score { font-weight: 700; font-family: monospace; flex-shrink: 0; }
-.quiz-review-row.unrated .qr-score { color: #b26a00; font-weight: 500; font-family: inherit; font-size: 0.85rem; }
+.quiz-review-row.unrated .qr-score { color: #b26a00; font-weight: 600; font-family: inherit; font-size: 0.85rem; }
 
 @media (max-width: 768px) {
   .candidate-card { gap: 0.75rem; padding: 0.75rem; }
@@ -1230,7 +1256,7 @@ body {
   font-size: 0.85rem;
   color: rgba(255,255,255,0.7);
   margin-bottom: 0.2rem;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .timer-controls-panel input[type="text"],
@@ -1332,7 +1358,7 @@ main.ops-section { max-width: 1500px; }
 .ops-section .setup-step h3 { display: flex; align-items: center; gap: 0.6rem; font-size: 1.05rem; margin-bottom: 0.5rem; color: var(--color-maroon); }
 .ops-section .step-num { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--color-maroon); color: #fff; font-size: 0.85rem; font-weight: 700; flex-shrink: 0; }
 .ops-section .option-presets { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.75rem 0; }
-.ops-section .option-preset-btn { padding: 0.5rem 1rem; margin: 0; border: 2px solid #ddd; border-radius: 8px; background: #fff; color: #333; cursor: pointer; font-size: 0.9rem; font-weight: 500; font-family: inherit; transition: border-color 0.2s, background 0.2s; }
+.ops-section .option-preset-btn { padding: 0.5rem 1rem; margin: 0; border: 2px solid #ddd; border-radius: 8px; background: #fff; color: #333; cursor: pointer; font-size: 0.9rem; font-weight: 600; font-family: inherit; transition: border-color 0.2s, background 0.2s; }
 .ops-section .option-preset-btn:hover { border-color: var(--color-gold); background: #fffde7; }
 .ops-section .option-preset-btn.selected { border-color: var(--color-gold); background: #fffde7; color: var(--color-maroon); font-weight: 700; box-shadow: inset 0 0 0 1px var(--color-gold); }
 .ops-section .option-preset-btn.good.selected { border-color: #2e7d32; background: #e8f5e9; color: #2e7d32; box-shadow: inset 0 0 0 1px #2e7d32; }
@@ -1352,7 +1378,7 @@ main.ops-section { max-width: 1500px; }
 .ops-section .connected-head .field { max-width: 260px; padding: 0.45rem 0.7rem; font-size: 0.9rem; }
 .ops-section .brother-list { list-style: none; padding: 0; margin: 0.5rem 0 0; max-height: 560px; overflow-y: auto; }
 .ops-section .brother-list li { display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0; border-bottom: 1px solid #f0f0f0; }
-.ops-section .brother-list li .bro-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.ops-section .brother-list li .bro-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .ops-section .brother-list li.hidden { display: none; }
 .ops-section .cand { border: 1px solid #eee; border-radius: 8px; margin-bottom: 0.4rem; background: #fff; }
 .ops-section .cand[open] { border-color: var(--color-gold); }
@@ -1491,14 +1517,14 @@ main.ops-section { max-width: 1500px; }
 .ft-band.even { fill: rgba(0,0,0,0); } .ft-band.odd { fill: rgba(0,0,0,0.055); }
 .ft-line { fill: none; stroke: #333; stroke-width: 1.6; }
 .ft-line.cobig { stroke-dasharray: 6 5; }
-.ft-famname { font: 700 13px Poppins, sans-serif; fill: var(--color-maroon); }
+.ft-famname { font: 700 13px var(--font-sans); fill: var(--color-maroon); }
 .ft-node { cursor: pointer; }
 .ft-node .ft-pill { stroke: rgba(0,0,0,0); stroke-width: 3; transition: stroke 0.15s; }
 .ft-node.selected .ft-pill { stroke: #1565c0; }
 .ft-node.selected .ft-photo-ring { fill: #1565c0; }
 .ft-photo-ring { fill: #fbf8f3; }
-.ft-name { font: 700 13px Poppins, sans-serif; pointer-events: none; }
-.ft-sub { font: 500 10.5px Poppins, sans-serif; pointer-events: none; }
+.ft-name { font: 700 13px var(--font-sans); pointer-events: none; }
+.ft-sub { font: 600 10.5px var(--font-sans); pointer-events: none; }
 .ft-mark { font: 900 13px Georgia, serif; }   /* fill set per pill: gold on maroon, maroon on gold */
 .ft-rowlabels { position: absolute; left: 0; top: 0; bottom: 0; width: 96px; overflow: hidden; pointer-events: none; z-index: 2; background: linear-gradient(90deg, rgba(251,248,243,0.97) 70%, rgba(251,248,243,0)); }
 .ft-rowlabel { position: absolute; left: 0; width: 96px; display: flex; align-items: center; justify-content: center; text-align: center; font-family: Georgia, serif; font-weight: 600; color: #222; padding: 0 4px; box-sizing: border-box; overflow: hidden; }
@@ -1535,7 +1561,7 @@ main.ops-section { max-width: 1500px; }
 .ft-offices .field { padding: 0.3rem 0.4rem; font-size: 0.85rem; }
 .ft-signs { font-size: 0.85rem; color: #555; margin: 0.1rem 0 0.2rem; }
 .ft-card-full { color: #777; font-size: 0.85rem; margin: 0; }
-.ft-status-chip { display: inline-block; font: 600 0.72rem Poppins, sans-serif; background: #2b2b2b; color: #eee; padding: 0.1rem 0.5rem; border-radius: 10px; vertical-align: middle; }
+.ft-status-chip { display: inline-block; font: 600 0.72rem var(--font-sans); background: #2b2b2b; color: #eee; padding: 0.1rem 0.5rem; border-radius: 10px; vertical-align: middle; }
 .ft-more { margin: 0.5rem 0 0; border: 1px solid #eee; border-radius: 8px; padding: 0.3rem 0.7rem 0.6rem; }
 .ft-more summary { cursor: pointer; font-size: 0.85rem; font-weight: 600; color: #555; }
 .ft-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 49; }
@@ -1560,3 +1586,22 @@ main.ops-section { max-width: 1500px; }
 }
 
 .ops-section a.btn { display: inline-block; text-decoration: none; }
+
+/* Heritage base: serif for the header title, card titles and page titles only (never h1/p/li globally) */
+.portal-header h2, .portal-header h3, .portal-card h3, .page-title { font-family: var(--font-serif); }
+
+/* Numbers line up: tabular lining figures wherever columns of figures sit */
+.stat-value, .rchip, .count-pill, td, .timeline, .kv dd { font-variant-numeric: tabular-nums lining-nums; }
+
+/* Visible keyboard focus everywhere */
+:focus-visible { outline: 2px solid var(--maroon); outline-offset: 2px; }
+
+/* Auth wall spinner: cream, not grey. The wall's own style block loads after this file, so beat its specificity. */
+html .auth-spinner { background: var(--cream); }
+html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maroon); }
+
+/* No motion when the visitor asks for none (the spinner keeps turning: it is the only sign of loading) */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.sp), *:not(.sp)::before, *:not(.sp)::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  .portal-nav-grid a:hover, .portal-nav-item:hover { transform: none; }
+}
