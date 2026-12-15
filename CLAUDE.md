@@ -58,7 +58,8 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
    Without this, phones keep the old files and the fix looks broken.
 3. Run locally: `python3 dev-server.py 8080` → http://localhost:8080/portal/ and
    http://localhost:8080/portal/ops-tests.html. Local pages use the live database. Also run
-   `node scripts/ops-tests.js` and every other `scripts/*tests.js`.
+   `node scripts/ops-tests.js` and every other `scripts/*tests.js`, and `node scripts/ids-check.js` (every id a page
+   script looks up must exist in the page).
 4. Test with a NON-admin account as well as an admin one.
 5. After merging, load the live page with `?cb=<anything>` to skip the CDN cache.
 
