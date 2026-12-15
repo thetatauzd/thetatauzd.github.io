@@ -321,50 +321,6 @@ button, input, select, textarea { font-family: inherit; }
   .portal-card { padding: 28px; }
 }
 
-.portal-nav-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 1rem;
-}
-
-.portal-nav-grid a,
-.portal-nav-grid .portal-nav-item {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 0.6rem;
-  min-height: 56px;
-  padding: 1rem;
-  background: linear-gradient(135deg, var(--color-gold) 0%, var(--color-gold-dark) 100%);
-  color: var(--color-maroon);
-  text-decoration: none;
-  border-radius: 10px;
-  font-weight: 600;
-  text-align: center;
-  transition: transform 0.2s, box-shadow 0.2s;
-}
-
-.portal-nav-grid a:hover,
-.portal-nav-item:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(255, 204, 51, 0.4);
-}
-
-.portal-nav-grid a svg,
-.portal-nav-grid .portal-nav-item svg {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-  opacity: 0.85;
-}
-
-/* Icon pins to the left edge; the label centers in the space that's left */
-.portal-nav-grid a > span,
-.portal-nav-grid .portal-nav-item > span {
-  flex: 1;
-  text-align: center;
-}
-
 /* ── Personal stats on the portal home ── */
 /* Use .stat-tiles for a row of figures: each .stat-tile holds a .stat-label then a .stat-value (an optional .stat-hint below); 2 per row on phones, 4 from 1024px; .is-bad marks a bad value */
 .stat-grid,
@@ -416,7 +372,6 @@ button, input, select, textarea { font-family: inherit; }
 /* Home: each value stays on one line ("10 of 12", "Bad standing"). A short value keeps the full size; a long one
    shrinks to fit its tile instead of spilling. --chars is the value's length (set by ops-tracker.js setTile); a
    character is at most about 0.6em wide, and cqi is 1% of the tile's own width. */
-#stat-grid .stat-value { white-space: nowrap; font-size: 1rem; font-size: clamp(0.95rem, calc(100cqi / (var(--chars, 8) * 0.6)), 1.6rem); }
 
 .stat-tile.stat-owing .stat-value { color: var(--bad); }
 .stat-tile.stat-clear .stat-value { color: var(--good); }
@@ -1070,9 +1025,6 @@ button, input, select, textarea { font-family: inherit; }
 }
 
 @media (min-width: 768px) {
-  .portal-nav-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
   .regent-screen .not-voted-list {
     grid-template-columns: repeat(4, 1fr);
   }
@@ -1200,19 +1152,6 @@ button, input, select, textarea { font-family: inherit; }
     margin-bottom: 1rem;
   }
 
-  .portal-nav-grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 0.75rem;
-  }
-
-  .portal-nav-grid a,
-  .portal-nav-grid .portal-nav-item {
-    min-height: 64px;
-    padding: 0.85rem 0.75rem;
-    font-size: 0.9rem;
-    line-height: 1.25;
-  }
-
   /* A month grid is unusable at this width — agenda mode (set in portal/index.html)
      needs vertical room instead of a fixed aspect ratio. */
   .calendar-embed {
@@ -1258,17 +1197,6 @@ button, input, select, textarea { font-family: inherit; }
   .regent-screen .not-voted-list {
     grid-template-columns: repeat(2, 1fr);
     font-size: 0.85rem;
-  }
-}
-
-@media (max-width: 480px) {
-  .portal-nav-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .portal-nav-grid a,
-  .portal-nav-grid .portal-nav-item {
-    min-height: 56px;
   }
 }
 
@@ -1893,11 +1821,39 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 /* No motion when the visitor asks for none (the spinner keeps turning: it is the only sign of loading) */
 @media (prefers-reduced-motion: reduce) {
   *:not(.sp), *:not(.sp)::before, *:not(.sp)::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
-  .portal-nav-grid a:hover, .portal-nav-item:hover { transform: none; }
 }
 
-/* Text links in cards: 44px tap area on phones without growing the visible link */
+/* Text links in cards: 44px tap area on phones without growing the visible link (link-list rows are already 48px) */
 @media (max-width: 768px) {
-  .ops-section a:not(.btn):not(.tap) { position: relative; }
-  .ops-section a:not(.btn):not(.tap)::after { content: ''; position: absolute; left: 50%; top: 50%; width: 100%; height: 100%; min-width: 44px; min-height: 44px; transform: translate(-50%, -50%); }
+  .ops-section :not(.link-list) > a:not(.btn):not(.tap) { position: relative; }
+  .ops-section :not(.link-list) > a:not(.btn):not(.tap)::after { content: ''; position: absolute; left: 50%; top: 50%; width: 100%; height: 100%; min-width: 44px; min-height: 44px; transform: translate(-50%, -50%); }
+}
+
+/* ── Home (index.html) ──
+   One column below 1024px. From 1024px two columns inside 1120px: standing, quick actions and officer tools on the
+   left, the link sections on the right, the calendar full width below. Header and main stay direct children of body. */
+.home-page { max-width: calc(var(--content-max) + 4rem); }
+.home-page .page-head { margin-top: 0.5rem; }
+.home-page .page-title-term { color: var(--maroon); }
+.home-page .ledger { margin-bottom: 1.25rem; }
+.home-page .ledger-row { padding: 0.375rem 0; }
+.home-page .ledger-label { font-weight: 600; }
+.home-page .ledger-value { font-weight: 700; }
+.home-page .status-line { margin: 0 0 0.75rem; font-size: 0.9375rem; color: var(--muted); }
+.home-page .status-line:empty { display: none; }
+.home-page .status-line.error { color: var(--bad); }
+.home-page .quick-actions { display: grid; gap: 0.75rem; margin-bottom: 1.5rem; }
+.home-page .home-col .portal-card:last-child { margin-bottom: 1.5rem; }
+/* A list of link rows: label left, chevron right, 48px tall, a 1px line between rows */
+.link-list a { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 48px; padding: 0.75rem 0; border-bottom: 1px solid var(--line); color: var(--text); font-weight: 600; text-decoration: none; }
+.link-list a:last-child { border-bottom: 0; }
+.link-list a > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.link-list a::after { content: ''; flex: 0 0 auto; width: 8px; height: 8px; margin-right: 4px; border-top: 2px solid var(--muted); border-right: 2px solid var(--muted); transform: rotate(45deg); }
+.link-list a:hover { color: var(--maroon); }
+.link-list a:hover::after { border-color: var(--maroon); }
+.calendar-card .calendar-embed { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); }
+@media (min-width: 1024px) {
+  .home-page { padding: 1.5rem 2rem; }
+  .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 1.5rem; align-items: start; }
+  .home-page .calendar-embed { padding-bottom: 0; height: 600px; }
 }

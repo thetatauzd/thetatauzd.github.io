@@ -105,6 +105,13 @@
   function values(obj) { return Object.keys(obj || {}).map(function (k) { var v = obj[k]; if (isObj(v)) v.key = k; return v; }); }
   function sortByOrder(list) { return list.slice().sort(function (a, b) { return (a.order || 0) - (b.order || 0) || String(a.label).localeCompare(String(b.label)); }); }
 
+  /** A term's name from its id: 'F26' -> 'Fall 2026', 'S27' -> 'Spring 2027'; anything else comes back as it is. */
+  function termName(id) {
+    var m = /^([FS])(\d{2})$/.exec(String(id == null ? '' : id));
+    if (!m) return id == null ? '' : String(id);
+    return (m[1] === 'F' ? 'Fall 20' : 'Spring 20') + m[2];
+  }
+
   /** Firebase-safe key from free text ("Sam Rivera Jr." → "sam_rivera_jr"). */
   function nameKey(name) {
     return String(name == null ? '' : name).toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
@@ -895,6 +902,7 @@
     values: values,
     sortByOrder: sortByOrder,
     nameKey: nameKey,
+    termName: termName,
     rollKey: rollKey,
     money: money,
     esc: esc,

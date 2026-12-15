@@ -30,8 +30,9 @@
   function standingCls(s) { return s === 'bad' ? 'bad' : (s === 'warning' ? 'warn' : 'good'); }
   function demeritsWord(n) { return n === 1 ? '1 demerit' : n + ' demerits'; }
 
-  /** A term's name: terms/{id}.label, else the id. */
-  function termLabel(id) { var t = terms[id]; return (t && t.label) || id; }
+  /** A term's name: terms/{id}.label when it says more than the id (the live F26 record's label is just 'F26'), else termName(id). */
+  function labelOf(rec, id) { return (rec && rec.label && rec.label !== id) ? rec.label : C.termName(id); }
+  function termLabel(id) { return labelOf(terms[id], id); }
   function carriedLabel(id) { return id ? termLabel(id) : 'the next term'; }
 
   /** { termId: label } for the timeline's "carried to" wording. */
@@ -157,7 +158,7 @@
       var x = excusesByEvent[ev.key];
       var cell;
       if (ev.recorded && !mark) cell = '<span class="muted-note">Not on roll call</span>';
-      else if (!ev.recorded) cell = x ? pill('Excuse ' + x.status, x.status === 'approved' ? 'good' : (x.status === 'denied' ? 'bad' : 'warn')) : '<span class="muted-note">' + (past ? 'Not taken' : 'Upcoming') + '</span>';
+      else if (!ev.recorded) cell = x ? pill('Excuse ' + cap(x.status), x.status === 'approved' ? 'good' : (x.status === 'denied' ? 'bad' : 'warn')) : '<span class="muted-note">' + (past ? 'Not taken' : 'Upcoming') + '</span>';
       else if (mark && mark.present) cell = pill('Present', 'good');
       else if (x && x.status === 'approved') cell = pill('Excused', 'good');
       else if (x && x.status === 'pending') cell = pill('Absent · excuse pending', 'warn');
@@ -261,13 +262,13 @@
 
   // ── Home tiles ──
 
-  /** Set one home tile's value and (optionally) its colour class. */
+  /** Set one home ledger row's value and (optionally) its colour class (the row keeps a .stat-value child). */
   function setTile(id, text, cls) {
     var el = $(id);
     if (!el) return;
     var value = el.querySelector('.stat-value');
-    value.textContent = text;
-    value.style.setProperty('--chars', String(text).length);   // the CSS shrinks a long value to fit the tile
+    if (id === 'stat-standing') value.innerHTML = pill(text, cls === 'stat-owing' ? 'bad' : (cls === 'stat-warn' ? 'warn' : 'good'));
+    else value.textContent = text;
     el.classList.remove('stat-owing', 'stat-clear', 'stat-warn');
     if (cls) el.classList.add(cls);
   }
@@ -291,7 +292,9 @@
       setTile('stat-demerits', String(dem.total));
       setTile('stat-standing', standingLabel(dem.standing), dem.standing === 'bad' ? 'stat-owing' : (dem.standing === 'warning' ? 'stat-warn' : 'stat-clear'));
       $('stat-grid').classList.remove('hidden');
-      status.innerHTML = '<a href="tracker">See full tracker &rarr;</a>';
+      status.textContent = '';
+      var term = $('greeting-term');
+      if (term) term.textContent = labelOf(f.termRecord, PortalOps.currentTerm()) + ' \u00b7 ' + ((f.settings.statuses && f.settings.statuses[profile.status || 'active'] && f.settings.statuses[profile.status || 'active'].label) || 'Active');
     }).catch(function (err) {
       console.error('Home tiles failed', err);
       status.textContent = LOAD_FAILED;

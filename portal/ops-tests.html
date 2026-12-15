@@ -242,6 +242,8 @@
     eq('isActiveStatus: coop is not active', C.isActiveStatus('coop', S), false);
     eq('rollKey: 415X! → 415', C.rollKey('415X!'), '415');
     eq('nameKey: Luis Ortega Jr. → luis_ortega_jr', C.nameKey('Luis Ortega Jr.'), 'luis_ortega_jr');
+    eq('termName: F26 → Fall 2026, S27 → Spring 2027', [C.termName('F26'), C.termName('S27')], ['Fall 2026', 'Spring 2027']);
+    eq('termName: anything that is not a term id comes back as it is', [C.termName('X26'), C.termName('F2026'), C.termName(''), C.termName(undefined)], ['X26', 'F2026', '', '']);
     eq('quorum: 68 active business → 34', C.quorum(68, 'business', S), 34);
     eq('quorum: 68 active membership → 46', C.quorum(68, 'membership', S), 46);
     eq('money: 1035.5 → $1035.50', C.money(1035.5), '$1035.50');
