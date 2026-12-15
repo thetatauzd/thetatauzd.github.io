@@ -23,10 +23,10 @@ address), and `unsubscribe` needs the secret token from that person's email. Its
 
 ---
 
-# Chapter roll gateway — setup
+# Chapter roll gateway: setup
 
 Bound to the **brother list** spreadsheet. This is a brand-new
-Apps Script project, so there is nothing to preserve — paste it straight into
+Apps Script project, so there is nothing to preserve, so paste it straight into
 `Code.gs`.
 
 1. Open the **brother list** spreadsheet → **Extensions → Apps Script**.
@@ -79,7 +79,7 @@ nobody ends up with the wrong roll number stamped on their portal account.
 ## Checking it works
 
 Add `?action=ping` to the `/exec` URL. You should get back the row count of the
-roll — no names, no contact details. `ping` is the only action that does not
+roll, with no names and no contact details. `ping` is the only action that does not
 require a sign-in token, and it deliberately returns nothing but a number.
 
 ---

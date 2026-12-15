@@ -1,4 +1,4 @@
-# thetatauzd.org — read this before changing anything
+# thetatauzd.org: read this before changing anything
 
 Website of Theta Tau, Zeta Delta chapter (University of South Carolina). Static site on GitHub Pages: only the `main`
 branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives in `portal/` and uses Firebase

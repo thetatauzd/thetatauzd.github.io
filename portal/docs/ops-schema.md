@@ -1,4 +1,4 @@
-# Chapter Ops — data schema and rules
+# Chapter Ops: data schema and rules
 
 This is the reference for everything the portal stores about chapter operations. It is written so a person or an AI tool can change a rule safely: **facts are stored, results are computed** by `portal/js/ops-core.js`, and `portal/ops-tests.html` proves the computations against cases shaped like the retired Fall 2026 Tracker sheet (every name in it is invented). Change `ops-core.js`, open the test page, and every line must read OK.
 
@@ -39,7 +39,7 @@ meta/schemaVersion   2
 ```
 Statuses (`settings/statuses`): `pending, active, coop, abroad, pnm, alumnus` (labels Pending approval, Active, Co-op, Abroad, Pledge, Alumni; `inactive` and `graduated` were removed in December 2026, when nobody held them). Each has `countsAsActive` (on roll call, quorum, "active brothers"), `chargedDues`, `votes`. Every non-pending status can sign in. Only `active` votes. A status change takes effect at the next roll call: attendance only counts events where the person has a mark, and roll call only writes marks for people whose status `countsAsActive` that night.
 
-Write path: `PortalOps.saveUser(uid, patch, profile)` — recomputes perms and role, mirrors `directory/`, `roster/`, `rosterByName/` in one multi-path update. `PortalOps.migrateUsers` upgrades old role-only records (idempotent).
+Write path: `PortalOps.saveUser(uid, patch, profile)`, which recomputes perms and role, mirrors `directory/`, `roster/`, `rosterByName/` in one multi-path update. `PortalOps.migrateUsers` upgrades old role-only records (idempotent).
 
 **Pledge rules** (owner's decision, December 2026). New initiates are full brothers from the day they are made
 active (they vote, are on roll call and the Demerits roster, and see brother links), but for the ONE term they
@@ -129,7 +129,7 @@ standing/{term}/{uid}                   { override: good|warning|bad|null, reaso
 ```
 `PortalOps.saveAttendance(term, eventId, marks, profile)` writes both attendance shapes and flips `recorded`. **No mark on a recorded event means the person was not on roll call (pledge, co-op, abroad, alumni, joined later) and the event is skipped**; an explicit `present: false` is an absence.
 
-Excuse flow: `excuse.html` → `PortalOps.submitExcuses` (one request per ticked event, shared photos) → Standards Board queue → `PortalOps.decideExcuse` (writes the excuse and its flag; decisions can be changed) → when roll is taken an absent + approved `absent`-kind request is charged the type's `excused` rate. `late`/`leaveEarly` requests never excuse an absence; those people are marked present. `OpsCore.excuseTiming` applies the 24-hour rule (`policy.attendance.excuseHoursBefore`, event `time` or `defaultEventTime`).
+Excuse flow: `excuse.html` → `PortalOps.submitExcuses` (one request per ticked event, shared photos) → Demerits queue → `PortalOps.decideExcuse` (writes the excuse and its flag; decisions can be changed) → when roll is taken an absent + approved `absent`-kind request is charged the type's `excused` rate. `late`/`leaveEarly` requests never excuse an absence; those people are marked present. `OpsCore.excuseTiming` applies the 24-hour rule (`policy.attendance.excuseHoursBefore`, event `time` or `defaultEventTime`).
 
 **Computed by `OpsCore.computeDemerits(uid, facts, settings)`:**
 - per event type: `max(0, unexcused − freePerTerm) × type.unexcused + excused × type.excused` (an approved excuse for that event makes the absence excused; excused chapter absences do not use up the free ones)
@@ -311,7 +311,7 @@ service date checks (`OpsCore.serviceDateProblem`) always have a lower bound in 
 (`PortalOps.termSettings(settings, term, termRecord)`: the term's saved `terms/{term}/policy`, else
 `settings/sheetPolicy` when it is for that term (Fall 2026), else the current settings). It shows:
 - what is still open, from `OpsCore.openItems` as of today: brothers who owe and the total (Treasurer), excuses
-  waiting (Standards Board), service entries waiting (Service Hours), each linked to its page; zero counts are left
+  waiting (Demerits), service entries waiting (Service Hours), each linked to its page; zero counts are left
   out, and nothing open reads "Nothing is still open in {term}."
 - the roll-overs, for every status that counts as active: `serviceShortfallNext` from `OpsCore.computeDemerits` as
   of today with `pnm: OpsCore.pledgeRules(entry, closing term)`. A new brother in the term he pledged is on pledge

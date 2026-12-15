@@ -142,6 +142,12 @@ adjustment for it (that would credit it twice). A lock-in held before the new te
   - **NewsletterGateway** (the newsletter email list; URL in `js/newsletter-config.js`) is owned by the same chapter
     Gmail account.
   - Both stop if that account is deleted. Steps: `portal/apps-script/README.md`.
+- **Retire the old Tracker (Phase 7, pending, owner, not yet done):**
+  - close the excuse and service Google Forms (Forms, Responses, not accepting);
+  - make the Tracker sheet view-only;
+  - remove the Tracker's "Rebuild Template" menu;
+  - retire the `theta-tau-tracker-sync` skill.
+  Record the date here when each is done.
 - **Google Cloud**: the API key is restricted to the Identity Toolkit and Token Service APIs; Firebase Authentication →
   Authorized domains lists the sign-in domains (`portal/README.md` → Firebase Setup).
 - **GitHub** organisation Owners; **domain registrar** renewal; **Drive** ownership of the Budget sheet, Forms and old
