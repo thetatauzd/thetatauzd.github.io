@@ -443,6 +443,23 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   font-weight: 600;
 }
 
+/* Buttons on the voting pages (voting, regent, history, chapter results): the heritage button look. :where() keeps the
+   scope at zero specificity, so every page and component rule written below or inline still wins (.btn-change, the
+   sticky submit, history's small buttons). The Chapter Ops pages, Standards (its own gold console buttons), the login
+   card and the link-scope pages keep their own button rules. */
+:where(.portal-container:not(.ops-section):not(.standards-main):not(.link-scope)) .btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+  min-height: 44px; padding: 0.55rem 1rem;
+  border: 1px solid var(--maroon); border-radius: var(--radius);
+  background: var(--maroon); color: var(--cream);
+  font: 600 1rem/1.2 var(--font-sans); text-decoration: none; cursor: pointer;
+  transition: background-color 150ms, color 150ms;
+}
+:where(.portal-container:not(.ops-section):not(.standards-main):not(.link-scope)) .btn:hover { background: var(--maroon-700); border-color: var(--maroon-700); }
+:where(.portal-container:not(.ops-section):not(.standards-main):not(.link-scope)) .btn.secondary { background: var(--paper); color: var(--maroon); border-color: var(--maroon); }
+:where(.portal-container:not(.ops-section):not(.standards-main):not(.link-scope)) .btn.secondary:hover { background: var(--maroon-50); }
+:where(.portal-container:not(.ops-section):not(.standards-main):not(.link-scope)) .btn:disabled { opacity: 0.5; cursor: default; }
+
 /* Voting – large tap targets */
 .vote-options {
   display: flex;
@@ -662,8 +679,8 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
 .lockin-actions { display: flex; gap: 0.6rem; justify-content: center; flex-wrap: wrap; }
 .btn-lock { font-size: 1.1rem; padding: 0.85rem 1.75rem; min-width: 220px; }
 .btn-lock:disabled { opacity: 0.6; cursor: not-allowed; }
-.btn-change { background: #eee; color: #444; }
-.btn-change:hover { background: #e0e0e0; }
+.btn-change { background: #eee; color: #444; border-color: #ccc; }
+.btn-change:hover { background: #e0e0e0; border-color: #ccc; }
 .lockin-box.locked { border-color: #2e7d32; background: #f1f8e9; }
 .lockin-box.locked .lockin-label { color: #2e7d32; }
 .lockin-casting { border-color: #2e7d32; color: #1b5e20; background: #f1f8e9; text-align: center; }
@@ -751,6 +768,12 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   background: var(--color-maroon);
   color: #fff;
 }
+
+/* The white paper card on the maroon Regent page keeps dark text (its paragraph used to inherit the page's white) */
+.regent-screen .portal-card { color: var(--text); }
+/* A primary link-button sits on maroon (Back to Portal): gold fill, since a maroon button would have no edge there */
+.regent-screen a.btn-primary { background: var(--gold); border-color: var(--gold); color: var(--maroon-950); }
+.regent-screen a.btn-primary:hover { background: var(--color-gold-dark); border-color: var(--color-gold-dark); }
 
 .regent-screen h1 {
   font-size: clamp(1.5rem, 4vw, 2.5rem);
@@ -1717,12 +1740,12 @@ main.ops-section { max-width: 1500px; }
 }
 
 .ops-section a.btn { display: inline-flex; text-decoration: none; }
-/* In-copy links on the portal pages that are not the voting pages: maroon, underlined on hover (and always inside a
-   paragraph or list, so color is not the only cue). :where() keeps the specificity at zero, so any styled link wins.
-   .link-scope is the same for the two admin pages that are not .ops-section. */
-:where(.ops-section, .link-scope) a:where(:not(.btn)) { color: var(--maroon); text-decoration: none; }
-:where(.ops-section, .link-scope) :where(p, li, dd) a:where(:not(.btn)) { text-decoration: underline; text-underline-offset: 2px; }
-:where(.ops-section, .link-scope) a:where(:not(.btn)):hover { text-decoration: underline; color: var(--maroon-700); }
+/* Text links on the portal pages: maroon and underlined at rest (color is not the only cue), darker on hover. Links whose
+   own class styles them (nav rows, member names, past-term rows, the LinkedIn link) and buttons are left out. :where()
+   keeps the specificity at zero, so any styled link wins. .link-scope is the same for the two admin pages that are not
+   .ops-section. */
+:where(.portal-container, .ops-section, .link-scope) a:where(:not(.btn, .member-name, .past-row, .ft-linkedin, .link-list a)) { color: var(--maroon); text-decoration: underline; text-underline-offset: 2px; }
+:where(.portal-container, .ops-section, .link-scope) a:where(:not(.btn, .member-name, .past-row, .ft-linkedin, .link-list a)):where(:hover) { color: var(--maroon-700); }
 
 /* ══════════════════════════════════════════════════════════════════════════
    Heritage patterns shared by the redesigned pages (new class names: nothing else defines them, so they are not scoped)

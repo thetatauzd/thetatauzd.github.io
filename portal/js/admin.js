@@ -94,7 +94,7 @@
   function groupRow(label, count) {
     var tr = document.createElement('tr');
     tr.className = 'group-row';
-    tr.innerHTML = '<th colspan="6" scope="rowgroup">' + esc(label) + ' <span class="count-pill">' + count + '</span></th>';
+    tr.innerHTML = '<th colspan="6">' + esc(label) + ' <span class="count-pill">' + count + '</span></th>';
     return tr;
   }
 
