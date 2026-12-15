@@ -66,7 +66,7 @@
       <div class="stat-tile"><div class="stat-label">Collected</div><div class="stat-value" id="bal-collected">—</div></div>
       <div class="stat-tile"><div class="stat-label">Outstanding</div><div class="stat-value" id="bal-outstanding">—</div></div>
       <div class="stat-tile"><div class="stat-label">Dues paid</div><div class="stat-value" id="bal-dues-paid">—</div></div>
-      <div class="stat-tile"><div class="stat-label">Late</div><div class="stat-value" id="bal-late-count">—</div></div>
+      <div class="stat-tile" id="bal-late-tile"><div class="stat-label">Late</div><div class="stat-value" id="bal-late-count">—</div></div>
     </div>
 
     <!-- Phones: one column, Dues, Charge a fee, Balances. From 1024px the two forms sit in a 400px left column and
@@ -78,7 +78,7 @@
         <ul class="ledger">
           <li class="ledger-row"><span class="ledger-label">Brother dues</span><span class="ledger-leader"></span><span class="ledger-value" id="tr-dues-amount">—</span></li>
           <li class="ledger-row"><span class="ledger-label">PNM dues</span><span class="ledger-leader"></span><span class="ledger-value" id="tr-pnm-amount">—</span></li>
-          <li class="ledger-row hidden"><span class="ledger-label">Charged to brothers</span><span class="ledger-leader"></span><span class="ledger-value" id="tr-dues-charged">—</span></li>
+          <li class="ledger-row hidden" id="tr-dues-charged-row"><span class="ledger-label">Charged to brothers</span><span class="ledger-leader"></span><span class="ledger-value" id="tr-dues-charged">—</span></li>
         </ul>
         <p class="card-note" id="tr-late-rule"></p>
         <label class="field-label" for="tr-due">Due date</label>

@@ -16,11 +16,10 @@
   function name(uid) { var d = all.directory[uid]; return d ? d.name : uid; }
   function pill(t, cls) { return '<span class="chip' + (cls ? ' chip--' + cls : '') + '">' + esc(t) + '</span>'; }
   function today() { return C.ymd(new Date()); }
-  function cap(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
+  var cap = C.cap;
   /** A date as the page shows it: 'Sep 10' (this page is the current term only, so no year). */
-  function day(v) { return fmtDate(v).replace(/, \d{4}$/, ''); }
-  /** A term's name: terms/{id}.label when it says more than the id (the live F26 record's label is just 'F26'), else termName(id). */
-  function labelOf(rec, id) { return (rec && rec.label && rec.label !== id) ? rec.label : C.termName(id); }
+  var day = C.shortDate;
+  var labelOf = C.termLabel;
 
   /** The first load failed (network, rules, a bug): say so at the top of the page; the details go to the console. */
   function loadFailed(err) {
@@ -36,8 +35,8 @@
   }
 
   /** Pays brother dues this term: a status charged dues, and not on pledge rules (a new brother is not charged in the term he pledged). */
-  function paysDues(p) { return C.isChargedStatus(p.status, S) && !C.pledgeRules(p, term); }
-  /** Active now but on pledge rules this term: a new brother in the term he pledged (row chip "New brother"). */
+  function paysDues(p) { return C.paysDues(p, term, S); }
+  /** Not a pledge but on pledge rules this term (pledgedIn is this term; a co-op or any other non-pledge status counts): the row chip "New brother". */
   function newBrother(p) { return p.status !== 'pnm' && C.pledgeRules(p, term); }
 
   function people(filterFn) {
@@ -53,7 +52,7 @@
     $('tr-dues-amount').textContent = money(d.amount);
     // The day brother dues were charged here: its ledger row shows only when the term record has it
     $('tr-dues-charged').textContent = termRec.duesChargedAt ? day(termRec.duesChargedAt) : '';
-    $('tr-dues-charged').parentNode.classList.toggle('hidden', !termRec.duesChargedAt);
+    $('tr-dues-charged-row').classList.toggle('hidden', !termRec.duesChargedAt);
     $('tr-pnm-amount').textContent = money(d.pnmAmount);
     $('tr-late-rule').textContent = (C.firstLateDay(S) === 1 ? 'Fees are late the day after the due date' : 'Fees are late ' + C.firstLateDay(S) + ' days after the due date') + '; $' + (d.lateLadder || []).join(', then $') + ' per week, then $' + d.lateAfterLadder + '/week';
     if (!$('tr-due').value) $('tr-due').value = termRec.duesDueDate || '';
@@ -171,7 +170,7 @@
     $('bal-outstanding').textContent = money(outstanding);
     $('bal-dues-paid').textContent = duesPaid + ' / ' + duesTotal;
     $('bal-late-count').textContent = lateCount;
-    $('bal-late-count').parentNode.classList.toggle('stat-owing', lateCount > 0);   // the Late tile turns red only when someone is late
+    $('bal-late-tile').classList.toggle('stat-owing', lateCount > 0);   // the Late tile turns red only when someone is late
     var shown = rows.filter(function (r) {
       if (q && (r.name + ' ' + r.roll).toLowerCase().indexOf(q) === -1) return false;
       var anyLate = r.led.charges.some(function (c) { return c.status === 'late'; }), anyPlan = r.led.charges.some(function (c) { return c.status === 'plan'; });
