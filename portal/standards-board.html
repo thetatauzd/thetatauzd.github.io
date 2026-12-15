@@ -92,9 +92,9 @@
           <span class="chip" id="exc-count"></span>
         </div>
         <div class="exc-filters">
-          <span class="seg" id="exc-tab" role="group" aria-label="Which requests"><button type="button" data-v="pending" class="selected">To decide</button><button type="button" data-v="decided">Decided</button><button type="button" data-v="all">All</button></span>
-          <span class="seg" id="exc-group" role="group" aria-label="Group requests"><button type="button" data-v="event" class="selected">By event</button><button type="button" data-v="brother">By brother</button></span>
-          <input type="search" id="exc-search" class="field" placeholder="Find a name, event or reason…" aria-label="Find a request by name, event or reason" autocomplete="off">
+          <span class="seg" id="exc-tab" role="group" aria-label="Which requests"><button type="button" data-v="pending" class="selected" aria-pressed="true">To decide</button><button type="button" data-v="decided" aria-pressed="false">Decided</button><button type="button" data-v="all" aria-pressed="false">All</button></span>
+          <span class="seg" id="exc-group" role="group" aria-label="Group requests"><button type="button" data-v="event" class="selected" aria-pressed="true">By event</button><button type="button" data-v="brother" aria-pressed="false">By brother</button></span>
+          <input type="search" id="exc-search" class="field" placeholder="Find a name or event" aria-label="Find a request by name, event or reason" autocomplete="off">
         </div>
         <p class="step-hint">Only exec and admins can read reasons and photos. Other officers just see who is excused. When attendance is taken, an approved request turns that absence into an excused one on its own; nothing to copy anywhere.</p>
         <div id="exc-list"></div>
@@ -105,8 +105,8 @@
             <button type="button" class="btn ghost" id="btn-exc-clear-sel">Clear</button>
           </div>
           <div class="action-bar-row action-bar-btns">
-            <button type="button" class="btn" id="btn-exc-approve-sel">Approve selected</button>
-            <button type="button" class="btn danger" id="btn-exc-deny-sel">Deny selected</button>
+            <button type="button" class="btn" id="btn-exc-approve-sel" aria-label="Approve selected requests">Approve</button>
+            <button type="button" class="btn danger" id="btn-exc-deny-sel" aria-label="Deny selected requests">Deny</button>
           </div>
         </div>
       </div>

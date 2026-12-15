@@ -24,15 +24,14 @@
   function name(uid) { var d = all.directory[uid]; return d ? d.name : uid; }
   function pill(t, cls) { return '<span class="chip' + (cls ? ' chip--' + cls : '') + '">' + esc(t) + '</span>'; }
   function tag(t, cls) { return '<span class="tag' + (cls ? ' tag--' + cls : '') + '">' + esc(t) + '</span>'; }
-  function cap(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
+  var cap = C.cap;
   /** "Nov 29": the term is in the page title, so dates drop the year. */
-  function day(v) { return C.fmtDate(v).replace(/, \d{4}$/, ''); }
+  var day = C.shortDate;
   function demerits(n) { return n === 1 ? '1 demerit' : n + ' demerits'; }
   function standingCls(s) { return s === 'bad' ? 'bad' : (s === 'warning' ? 'warn' : 'good'); }
   function standingLabel(s) { return s === 'bad' ? 'Bad' : (s === 'warning' ? 'Warning' : 'Good'); }
   function statusLabel(s) { return (S.statuses && S.statuses[s] && S.statuses[s].label) || cap(s); }
-  /** A term's name: terms/{id}.label when it says more than the id (the live F26 record's label is just 'F26'), else termName(id). */
-  function labelOf(rec, id) { return (rec && rec.label && rec.label !== id) ? rec.label : C.termName(id); }
+  var labelOf = C.termLabel;
   /** One dotted-leader line: "Carried in ........ 4". */
   function ledgerRow(label, value, valueCls, rowCls) {
     return '<li class="ledger-row' + (rowCls ? ' ' + rowCls : '') + '"><span class="ledger-label">' + esc(label) + '</span><span class="ledger-leader"></span><span class="ledger-value' + (valueCls ? ' ' + valueCls : '') + '">' + esc(value) + '</span></li>';
@@ -54,7 +53,7 @@
   }
 
   function renderDashboard() {
-    var f = $('db-filter').value, q = ($('db-search').value || '').trim().toLowerCase();
+    var f = $('db-filter').value, q = ($('db-search').value || '').trim().replace(/^#/, '').toLowerCase();   // '#204' finds roll 204
     var rows = computeRows(f === 'all');
     rowsCache = rows;
     var active = rows.filter(function (r) { return C.isActiveStatus(r.status, S); });
@@ -83,7 +82,7 @@
           '<span class="roster-name">' + esc(r.name) + (r.roll ? ' <span class="roster-roll">#' + esc(r.roll) + '</span>' : '') + '</span>' +
           '<span class="roster-meta">' + meta + '</span>' +
           '<span class="roster-chip">' + pill(standingLabel(r.standing), standingCls(r.standing)) + '</span>' +
-          '<span class="roster-total' + (bad ? ' is-bad' : '') + '">' + esc(r.total) + '</span>' +
+          '<span class="roster-total' + (bad ? ' is-bad' : '') + '"><span class="visually-hidden">Total </span>' + esc(r.total) + '</span>' +
           '<span class="roster-chev" aria-hidden="true"></span>' +
         '</span></summary>' +
         '<div class="roster-body">' +
@@ -343,7 +342,7 @@
         $(pair[0]).querySelectorAll('button').forEach(function (b) {
           b.addEventListener('click', function () {
             pair[1](this.getAttribute('data-v'));
-            $(pair[0]).querySelectorAll('button').forEach(function (o) { o.classList.toggle('selected', o === b); });
+            $(pair[0]).querySelectorAll('button').forEach(function (o) { o.classList.toggle('selected', o === b); o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
             renderExcuses();
           });
         });
