@@ -157,7 +157,7 @@ ledger/{term}/{uid}/{entryId}   { type: charge|payment|waiver|plan|carried|rever
 The dues charge for a term uses the fixed key `dues_{term}` so "Charge dues to all active" is idempotent. Charges copied from the Fall 2026 sheet, buy-outs and `balance_{old}` charges carry `accruesLate: false`. `OpsCore.ledgerSummary(entries, settings, {asOf})` returns each charge with `paid, waived, remaining, status (paid|waived|carried|plan|fee|late|unpaid), lateFee` and a `balance`; the totals are `totalCharged`, `totalPaid`, `totalWaived`, `totalCarried`, `lateFees` and `overpaid` (money only: payments beyond what the charge needed after waivers and carries, so a waiver bigger than the charge is not overpaid). Status `fee` means the principal is paid and only the late fee is left. `OpsCore.lateFeeFor` implements the ladder; accrual stops at settlement or waiver and pauses from a plan's date until its `planDueDate`.
 
 - A charge is reversed with a `reversal` whose `reverses` is the charge key, only when `OpsCore.canReverseCharge`: nothing paid or carried on it, not already reversed, and the key is not `buyout_` or `balance_`. Every reversal needs a reason (`note`).
-- `OpsCore.duesCharge` is the one "has a dues charge" rule (home tile, "Already charged" note, Charge dues). A reversed `dues_{term}` key can never be written again (`keyReversed`): charge a fee instead.
+- `OpsCore.duesCharge` is the one "has a dues charge" rule (home tile, "Already charged" note, Charge dues). The charge under the fixed key (`dues_{term}`, `pnmdues_{term}`) comes first, so a fee whose free-text name holds "dues" ("National dues") is never taken for the chapter dues; with no such key, the first charge whose item reads as dues (the Fall 2026 sheet copy, a fee charged after a reversal). `OpsCore.termDuesCharge(summary, term)` is that term's `dues_{term}` charge only (the Early Alumnus reversal uses it). A reversed `dues_{term}` key can never be written again (`keyReversed`): charge a fee instead.
 - A payment is at least $0.01, in whole cents (a typed 0 is refused). A blank amount records the full amount owed.
 - A buy-out is a `buyout_{id}` charge + a `buyout_{id}_pay` payment (method `buyout`) + the Standards adjustment. To undo one: reverse the payment, **Waive** the buy-out charge (it cannot be reversed), and add a Standards counter-adjustment.
 - Overpaid advice on the Treasurer page: refund it, or reverse the payment and record it again on what they owe. A credit is never carried to the next term.
@@ -193,7 +193,7 @@ pledgeAttendance/{classId}/{meetingId}/{uid} { present, markedBy, markedAt }
 
 Each semester every brother (active, co-op, abroad) and every pledge sends an update: his status for the semester, an
 Early Alumnus request and his info. The math is pure in `ops-core.js` (`mustSendUpdate`, `openUpdateTerm`,
-`isUpdateExempt`, `portalPath`, `updateReturnPath`, `nextStatus`, `statusChanges`, `brotherListDiff`, `earlyAlumEntries`, `duesStatusFlag`, `gradTermFromText`,
+`isUpdateExempt`, `portalPath`, `updateReturnPath`, `nextStatus`, `statusChanges`, `brotherListDiff`, `earlyAlumEntries`, `duesStatusFlag`, `termDuesCharge`, `gradTermFromText`,
 `gradText`, `updateCounts`, `updateNotSent`, `earlyAlumRequests`, `statusesToApply`, `earlyAlumDecision`, `sheetCell`). `members` is the capability
 ("Member records").
 
@@ -208,7 +208,8 @@ memberProfiles/{uid}      { major, minor, gradTerm 'S28', bio (<= 1000), linkedi
 memberPhotos/{uid}        { data: 'data:image/jpeg;base64,...' (<= 90000), w: 192, h: 192, bytes, createdAt, by (the writer's uid) }
                             -- the family tree photo's shape and limit, kept apart so listing profiles downloads no photo
 updates/{term}/{uid}      { status: active|coop|abroad|alumnus, away: { where, org, leaveDate, returnDate, distance },
-                            earlyAlum (true: he asks for Early Alumnus), submittedAt (required) }
+                            earlyAlum (true: he asks for Early Alumnus), submittedAt (required),
+                            statusAt (when his status answer last changed: kept when he sends the same status again) }
 updateMarks/{term}/{uid}  { enteredBy, enteredByName, enteredAt,                    -- an officer filled it in for him
                             appliedAt, appliedBy, appliedByName, appliedStatus,     -- his status was applied
                             brotherList: { sentAt, sentBy, sentByName,
@@ -250,7 +251,10 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   `brotherList/fields` must hold at least one field. `portal/js/members-db.js` (`PortalMembers`) writes the records,
   profiles, photos, updates, windows and the `enteredBy` marks: `send` cleans every field and names a bad one before it
   writes anything, writes only what changed, writes the photo only when it changed, and adds the `enteredBy` marks only
-  when an officer sends. The Brother updates screen (below) writes `earlyAlum` and the `applied*` marks.
+  when an officer sends. `send` also stamps `statusAt` on an update with a status: the stored `statusAt` (or the stored
+  `submittedAt`) when the status is the same as the stored update's, else now, so re-sending only to fix a company
+  name does not make an old answer new again. The Brother updates screen (below) writes `earlyAlum` and the `applied*`
+  marks.
 - **Resume bank.** A resume link is kept only while `resumeBankOk` is true. The test sits on the whole profile
   (`memberProfiles/{uid}` `.validate`), because a removed field runs no rule of its own: unticking (`false`) or
   removing `resumeBankOk` (`null`) while a link is stored is refused, for officers too. The page removes `resumeUrl`
@@ -268,21 +272,30 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   everyone's status) and Not sent yet; Export to Excel (every update with his info; `OpsCore.sheetCell` puts an
   apostrophe before text that starts with `= + - @`).
   - Status changes: before the term starts, the changes Start applies (`statusChanges`), nothing to do on the page.
-    While it is the current term, `statusesToApply`: an update (its `submittedAt`) or an Early Alumnus approval (its
-    `decidedAt`) dated after his last `statusHistory` entry and after `updateMarks appliedAt`, so an old answer never
-    undoes a change an admin made by hand; a passed graduation waits for Start. Apply is admin only:
+    While it is the current term, `statusesToApply`: an update (its `statusAt`, else its `submittedAt`) or an Early
+    Alumnus approval (its `decidedAt`) dated after his last `statusHistory` entry and after `updateMarks appliedAt`, so
+    an old answer never undoes a change an admin made by hand; a passed graduation waits for Start. Apply is admin only:
     `PortalOps.saveUser(uid, { status }, me, extra)` with `extra` = `updateMarks/{term}/{uid}/appliedAt, appliedBy,
     appliedByName, appliedStatus`, all in saveUser's one update.
+  - A tab can stay open for days. Before the confirm and again before the write, Apply reads his
+    `users/{uid}/status`, `statusHistory/{uid}`, `updateMarks`, update and Early Alumnus decision again and recomputes
+    the change; a decision reads `earlyAlum/{term}/{uid}` and his update again. When it differs from what the page
+    showed, nothing is written: "His status changed since this page loaded. Reload the page." (or "His Early Alumnus
+    request or decision changed ..."). After a good write a failed reload says it was saved.
   - Early Alumnus decision: `OpsCore.earlyAlumDecision` builds `earlyAlum/{term}/{uid}` and the ledger entries of that
-    term only (the reversal of his unpaid brother dues, the fee under `chargeKey`, none for a $0 fee), each with
+    term only (the reversal of his unpaid chapter dues `dues_{term}`, never a fee named "... dues", which the confirm
+    names as staying; the fee under `chargeKey`, none for a $0 fee, due 30 days after the later of the decision and
+    the term's first day, Jan 1 or Aug 1, so a decision made before the term starts is not late when the Treasurer
+    first sees it), each with
     `createdBy`, `createdByName` and `createdAt`, from his ledger read for sure (`loadTermFacts` +
     `requireReadable(all, ['ledger'])`). It throws on a bad input, a meeting date after today, a second approval or
     a second fee; the page shows the message and writes nothing. When an admin approves in the current term his status
     (Alumni) goes in the same update through `saveUser`'s `extra`; anyone else's approval leaves it to an admin's Apply,
     and before the term starts Start applies it. When his dues stay charged (`duesKept`: paid on or carried) nothing is
     reversed and the page says "Dues already paid: reverse the payment and the charge on the Treasurer page, then
-    refund or record it." An admin may change a decision: approved to denied reverses the unpaid fee in the same update
-    (refused while anything is paid or carried on it); his dues stay reversed and his status is set on User Management.
+    refund or record it." The confirm names what the reversal removes (what he owed, late fees included). An admin may
+    change a decision: approved to denied reverses the unpaid fee in the same update (refused while anything is paid or
+    carried on it); his dues stay reversed (read from the ledger) and his status is set on User Management.
   - The Treasurer page flags brother dues charged to a status that no longer pays them (`duesStatusFlag`): a chip
     "Charged dues, now Co-op", a note on what to do, and the Balances filter "Dues to fix". It reads no new node.
 - An approved member (not a pending sign-up) may write his own record and profile but never delete the whole node;

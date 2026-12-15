@@ -469,6 +469,7 @@
           },
           "earlyAlum":   { ".validate": "newData.isBoolean()" },
           "submittedAt": { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "statusAt":    { ".validate": "newData.isString() && newData.val().length <= 200" },
           "$other":      { ".validate": false }
         }
       }

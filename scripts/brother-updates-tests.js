@@ -202,7 +202,8 @@ function makeDb(world, denied) {
 /**
  * Loads a page for real. opts.html, opts.scripts (page scripts after ops-core, ops-db and members-db), opts.me (the
  * signed-in profile), opts.world (the database), opts.denied (paths whose read the rules refuse), opts.confirm (the
- * answer to every confirm). Resolves once the page has loaded.
+ * answer to every confirm, or a function (message, db) that answers it, to change the database while it is open).
+ * Resolves once the page has loaded.
  */
 function page(opts) {
   var doc = { readyState: 'complete', activeElement: null, listeners: {} };
@@ -221,7 +222,7 @@ function page(opts) {
     console: { log: function () {}, error: function () {}, warn: function () {} }, Promise: Promise, JSON: JSON, Object: Object, Array: Array, String: String,
     Number: Number, RegExp: RegExp, Math: Math, Date: Date, Error: Error, isFinite: isFinite, isNaN: isNaN, parseFloat: parseFloat, parseInt: parseInt,
     encodeURIComponent: encodeURIComponent, document: doc, firebase: db.firebase,
-    confirm: function (m) { log.confirms.push(m); return opts.confirm !== false; },
+    confirm: function (m) { log.confirms.push(m); return typeof opts.confirm === 'function' ? opts.confirm(m, db) : opts.confirm !== false; },
     alert: function (m) { log.alerts.push(m); }, prompt: function () { return null; },
     PortalAuth: {
       requirePerm: function (perms) {
@@ -279,7 +280,8 @@ function buPage(me, world, denied, confirmAnswer) {
 // ── The invented chapter ──
 function ymdLocal(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 var TODAY = ymdLocal(new Date());
-var IN30 = (function () { var d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 30); return ymdLocal(d); })();
+// The Early Alumnus fee is due 30 days after the later of the decision day and the term's first day (S27: Jan 1, 2027).
+var FEE_DUE = (function () { var d = new Date(); d.setHours(0, 0, 0, 0); var first = new Date(2027, 0, 1); if (first > d) d = first; d.setDate(d.getDate() + 30); return ymdLocal(d); })();
 var DUE = '2099-02-01';                      // the dues are not late, whatever day the tests run
 var SENT = '2026-12-10T15:00:00.000Z';
 var ADMIN = { uid: 'AD1', name: 'Jordan Admin', email: 'ad1@example.com', role: 'admin', perms: { admin: true } };
@@ -339,6 +341,8 @@ t(function () { return buPage(ADMIN, world('S27')).then(function (p) {
     [p.q('#notsent-list li.stack-row').map(function (li) { return li.querySelector('.stack-row-title').textContent; }), p.q('#notsent-list a').map(function (a) { return a.getAttribute('href'); })],
     [['Finley Hart #506'], ['update?uid=U6']]);
   var u8 = p.q('#everyone-body tr').filter(function (tr) { return tr.textContent.indexOf('Harper') !== -1; })[0];
+  eq('Everyone: the last column\'s phone label is its header (To apply), not a fixed "Next"',
+    [p.text('everyone-next-h'), p.q('#everyone-body td').filter(function (td) { return td.getAttribute('data-label') === 'To apply'; }).length > 0, p.q('#everyone-body td[data-label="Next"]').length], ['To apply', true, 0]);
   eq('a name with markup is escaped in the page (text, not elements)', [u8 && u8.querySelector('td').textContent, u8 && u8.querySelector('td').querySelectorAll('b').length, p.$('everyone-body').innerHTML.indexOf('&lt;b&gt;') !== -1], ['Harper <b>Jun</b> #508', 0, true]);
 
   // Dues unpaid: the decision, the dues reversal, the fee and the status, in ONE update.
@@ -349,9 +353,9 @@ t(function () { return buPage(ADMIN, world('S27')).then(function (p) {
     eq('unpaid: one update', p.db.log.updates.length - n0, 1);
     eq('unpaid: the decision, signed by the admin, with the fee and reversal keys',
       [rec.decision, rec.meetingDate, rec.decidedBy, rec.decidedByName, rec.requestedAt, rec.feeChargeKey, typeof rk], ['approved', TODAY, 'AD1', 'Jordan Admin', SENT, 'earlyalum_S27', 'string']);
-    eq('unpaid: his S27 dues are reversed and the $90 fee is charged, due in 30 days',
+    eq('unpaid: his S27 dues are reversed and the $90 fee is charged, due 30 days after the later of today and the term\'s first day',
       [led[rk] && [led[rk].type, led[rk].reverses], led.earlyalum_S27 && [led.earlyalum_S27.item, led.earlyalum_S27.amount, led.earlyalum_S27.dueDate, led.earlyalum_S27.date]],
-      [['reversal', 'dues_S27'], ['Early Alumnus fee', 90, IN30, TODAY]]);
+      [['reversal', 'dues_S27'], ['Early Alumnus fee', 90, FEE_DUE, TODAY]]);
     eq('unpaid: the same update holds the decision, both ledger entries, his status, its history row and the directory',
       [Object.keys(u).indexOf('earlyAlum/S27/U1') !== -1, ledgerPaths(u), u['users/U1'] && u['users/U1'].status, Object.keys(u).some(function (k) { return k.indexOf('statusHistory/U1/') === 0; }), u['directory/U1'] && u['directory/U1'].status],
       [true, ['ledger/S27/U1/' + rk, 'ledger/S27/U1/earlyalum_S27'].sort(), 'alumnus', true, 'alumnus']);
@@ -461,6 +465,12 @@ t(function () { return buPage(EXEC, world('S27')).then(function (p) {
     eq('exec approval: the status now waits under Status changes to apply, with no button for him',
       [p.applyRows().filter(function (r) { return /Avery/.test(r); }), p.applyButtons(), /An admin applies them/.test(p.text('apply-hint'))], [['Avery Quill #501 -> Alumni'], [], true]);
     eq('exec: a recorded decision has no change button for him', p.eaButtons('U1'), []);
+    // A button forged into his row (the console) still writes nothing: only an admin may change a recorded decision.
+    var row = p.eaRow('U1'), n1 = p.db.log.updates.length;
+    row.innerHTML = row.innerHTML + '<input type="date" class="field ea-date" id="ea-date-99"><button type="button" class="btn ea-act" data-uid="U1" data-i="99" data-d="denied">Deny</button>';
+    p.$('ea-date-99').value = TODAY;
+    queryAll(row, '.ea-act')[0].fire('click');
+    return flush().then(function () { eq('exec: a forged Deny on a recorded decision writes nothing', [p.db.log.updates.length - n1, p.db.read('earlyAlum/S27/U1').decision], [0, 'approved']); });
   });
 }); });
 
@@ -490,8 +500,140 @@ t(function () { return buPage(ADMIN, world('F26')).then(function (p) {
     eq('before Start: an admin approval writes the decision and the S27 money, but no status (Start applies it)',
       [Object.keys(u).some(function (k) { return /^(users|directory|statusHistory)\//.test(k); }), ledgerPaths(u).length, /when Spring 2027 starts/.test(p.log.confirms[p.log.confirms.length - 1])], [false, 2, true]);
     eq('before Start: the approval now shows in the changes at Start', p.applyRows().indexOf('Avery Quill #501 -> Alumni') !== -1, true);
+    eq('before Start: the fee goes to the S27 ledger, due 30 days after the term\'s first day at the earliest (never late before the Treasurer can see it)',
+      [p.db.read('ledger/S27/U1/earlyalum_S27').dueDate, FEE_DUE >= '2027-01-31', p.db.read('ledger/F26')], [FEE_DUE, true, null]);
   });
 }); });
+
+// ── 5b. A page left open (a phone, two officers): Apply and the decisions read his data again, before the confirm and
+// again before the write, and refuse when it changed since the page loaded ──
+var STALE_STATUS = 'His status changed since this page loaded. Reload the page.';
+var STALE_EA = 'His Early Alumnus request or decision changed since this page loaded. Reload the page.';
+function handChange(db) {   // another admin sets U5 Abroad on User Management (saveUser: users, directory, a history row)
+  return db.firebase.database().ref().update({ 'users/U5/status': 'abroad', 'directory/U5/status': 'abroad',
+    'statusHistory/U5/h9': { from: 'active', to: 'abroad', at: new Date().toISOString(), by: 'AD2', byName: 'Other Admin' } });
+}
+t(function () { return buPage(ADMIN, world('S27')).then(function (p) {
+  return handChange(p.db).then(function () {
+    var n0 = p.db.log.updates.length, c0 = p.log.confirms.length;
+    eq('stale Apply: the change is still listed from page load', p.applyButtons(), ['U5']);
+    p.q('#apply-list .apply-btn')[0].fire('click');
+    return flush().then(function () {
+      eq('stale Apply: his status changed since the page loaded: nothing written, no confirm, he keeps the newer status, the officer is told to reload',
+        [p.db.log.updates.length - n0, p.log.confirms.length - c0, p.text('apply-status'), p.db.read('users/U5').status], [0, 0, STALE_STATUS, 'abroad']);
+    });
+  });
+}); });
+t(function () {
+  var once = false;
+  return buPage(ADMIN, world('S27'), [], function (m, db) { if (!once && /^Change Emery Gale/.test(m)) { once = true; handChange(db); } return true; }).then(function (p) {
+    var n0 = p.db.log.updates.length;
+    p.q('#apply-list .apply-btn')[0].fire('click');
+    return flush().then(function () {
+      eq('stale Apply: a hand change while the confirm was open: nothing written by the page, the newer status stays',
+        [p.db.log.updates.length - n0 - 1, p.text('apply-status'), p.db.read('users/U5').status, p.db.read('updateMarks/S27/U5')], [0, STALE_STATUS, 'abroad', null]);
+    });
+  });
+});
+t(function () {
+  // U5 sent Co-op (statusAt Dec 10), it was applied, then an admin set him Active by hand (Dec 12); he re-sent the
+  // same answer today to fix his company name: PortalMembers.send kept statusAt, so nothing is offered.
+  var w = world('S27');
+  w.statusHistory.U5 = { h1: { from: 'active', to: 'coop', at: '2026-12-11T12:00:00.000Z', by: 'AD1' }, h2: { from: 'coop', to: 'active', at: '2026-12-12T12:00:00.000Z', by: 'AD1' } };
+  w.updates.S27.U5.statusAt = SENT;
+  w.updates.S27.U5.submittedAt = new Date().toISOString();
+  w.updates.S27.U5.away.org = 'Example Works LLC';
+  return buPage(ADMIN, w).then(function (p) {
+    eq('re-sent with the same status: nothing to apply over the newer hand change', [p.applyRows(), p.applyButtons(), p.text('bu-changes')], [[], [], '0']);
+  });
+});
+t(function () {
+  // An exec approves U1 after the admin's page loaded; the admin's row still says To decide.
+  var w = world('S27');
+  return Promise.all([buPage(ADMIN, w), buPage(EXEC, w)]).then(function (pp) {
+    var ad = pp[0], ex = pp[1];
+    return ex.decide('U1', 'approved').then(function () { return ad.db.firebase.database().ref().update(ex.lastUpdate()); }).then(function () {
+      var n0 = ad.db.log.updates.length, c0 = ad.log.confirms.length;
+      eq('stale decision: the admin page loaded before the exec approved still offers Approve and Deny', ad.eaButtons('U1'), ['approved:Approve', 'denied:Deny']);
+      return ad.decide('U1', 'denied').then(function () {
+        eq('stale denial over an approval: nothing written, no confirm, the approval and its fee stand, the officer is told to reload',
+          [ad.db.log.updates.length - n0, ad.log.confirms.length - c0, ad.text('ea-status'), ad.db.read('earlyAlum/S27/U1').decision, !!ad.db.read('ledger/S27/U1/earlyalum_S27')],
+          [0, 0, STALE_EA, 'approved', true]);
+        return ad.decide('U1', 'approved');
+      }).then(function () {
+        eq('stale approval over an approval: refused the same way', [ad.db.log.updates.length - n0, ad.text('ea-status')], [0, STALE_EA]);
+      });
+    });
+  });
+});
+t(function () {
+  var w = world('S27'), execWrite = null;
+  return buPage(EXEC, w).then(function (ex) { return ex.decide('U1', 'approved').then(function () { execWrite = ex.lastUpdate(); }); }).then(function () {
+    var once = false;
+    return buPage(ADMIN, w, [], function (m, db) { if (!once && /^Record a denial for Avery/.test(m)) { once = true; db.firebase.database().ref().update(execWrite); } return true; });
+  }).then(function (p) {
+    var n0 = p.db.log.updates.length;
+    return p.decide('U1', 'denied').then(function () {
+      eq('a decision recorded while the confirm was open: the denial writes nothing over it',
+        [p.db.log.updates.length - n0 - 1, p.text('ea-status'), p.db.read('earlyAlum/S27/U1').decision], [0, STALE_EA, 'approved']);
+    });
+  });
+});
+t(function () { return buPage(ADMIN, world('S27')).then(function (p) {
+  // He re-sends his update without Early Alumnus after the page loaded.
+  return p.db.firebase.database().ref().update({ 'updates/S27/U4': { status: 'active', earlyAlum: false, submittedAt: new Date().toISOString() } }).then(function () {
+    var n0 = p.db.log.updates.length;
+    return p.decide('U4', 'approved').then(function () {
+      eq('a withdrawn request: approving from the page loaded before writes nothing', [p.db.log.updates.length - n0, p.text('ea-status'), p.db.read('earlyAlum/S27/U4'), p.db.read('ledger/S27/U4')], [0, STALE_EA, null, null]);
+    });
+  });
+}); });
+t(function () {
+  // A good write, then the page cannot load again: the officer is told it was saved, never "nothing was saved".
+  return buPage(ADMIN, world('S27'), function (q, log) { return log.updates.length > 0 && q === 'directory'; }).then(function (p) {
+    p.q('#apply-list .apply-btn')[0].fire('click');
+    return flush().then(function () {
+      eq('Apply saved, then the reload fails: says it was saved', [p.db.read('users/U5').status, p.text('apply-status')], ['coop', 'Emery Gale is now Co-op. Reload the page to see it.']);
+    });
+  });
+});
+
+// ── 5c. What the approval names: a fee called "... dues" stays; late dues are reversed with their late fee ──
+t(function () {
+  var w = world('S27');
+  w.ledger.S27.U1.fee_national_dues_x = { type: 'charge', item: 'National dues', amount: 45, dueDate: null, date: '2027-01-05', accruesLate: false, demeritsIfLate: 0, createdBy: 'TR1', createdAt: SENT };
+  return buPage(ADMIN, w).then(function (p) {
+    return p.decide('U1', 'approved').then(function () {
+      var led = p.db.read('ledger/S27/U1'), rec = p.db.read('earlyAlum/S27/U1'), c = p.log.confirms[p.log.confirms.length - 1];
+      eq('a fee named "National dues": the approval reverses his chapter dues (dues_S27), never the fee',
+        [led[rec.duesReversalKey] && led[rec.duesReversalKey].reverses, /reverses his unpaid Spring 2027 dues of \$250\./.test(c), led.fee_national_dues_x.amount], ['dues_S27', true, 45]);
+      eq('a fee named "National dues": the confirm says it stays; his row has no Treasurer note',
+        [/National dues \(\$45 owed\) stays/.test(c), !!p.eaRow('U1').querySelector('.ea-note')], [true, false]);
+    });
+  });
+});
+t(function () {
+  var w = world('S27');
+  w.ledger.S27.U1.dues_S27.dueDate = '2026-11-01';
+  return buPage(ADMIN, w).then(function (p) {
+    var C = p.C, d = C.ledgerSummary(w.ledger.S27.U1, C.withDefaults(w.settings), { asOf: TODAY }).charges[0];
+    return p.decide('U1', 'approved').then(function () {
+      var c = p.log.confirms[p.log.confirms.length - 1];
+      eq('late dues: the confirm names what he owed on them, the late fee included',
+        [d.lateFee > 0, c.split('\n')[2]], [true, 'It reverses his unpaid Spring 2027 dues of ' + C.money(d.owed) + ' (' + C.money(250) + ' plus ' + C.money(d.lateFee) + ' in late fees).']);
+    });
+  });
+});
+t(function () {
+  // Dues charged after the approval (nothing paid): his row says they are still charged, not "already paid".
+  var w = world('S27');
+  w.earlyAlum = { S27: { U4: { decision: 'approved', meetingDate: '2026-12-01', decidedBy: 'AD1', decidedByName: 'Jordan Admin', decidedAt: SENT, feeChargeKey: 'earlyalum_S27' } } };
+  w.ledger.S27.U4 = { dues_S27: dues() };
+  return buPage(ADMIN, w).then(function (p) {
+    eq('approved, his dues charged since and unpaid: the row says they are still charged, not that they were paid',
+      p.eaRow('U4').querySelector('.ea-note').textContent, 'His Spring 2027 dues are still charged: reverse them on the Treasurer page if he no longer owes them.');
+  });
+});
 
 // ── 6. The rules not published yet: every new read is refused ──
 t(function () { return buPage(ADMIN, world('S27'), NEW_NODES).then(function (p) {

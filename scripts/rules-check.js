@@ -756,6 +756,10 @@ allows('Updates: the Alumni answer (status alumnus) passes', OPEN, 'BR1', one('u
 refuses('Updates: status "alumni" is refused (the users key is alumnus)', OPEN, 'BR1', one('updates/F26/BR1', upd({ status: 'alumni' })), UPV + 'status .validate');
 refuses('Updates: status pnm is refused (initiation changes it, not the update)', OPEN, 'BR1', one('updates/F26/BR1', upd({ status: 'pnm' })), UPV + 'status .validate');
 refuses('Updates: an update without submittedAt is refused', OPEN, 'BR1', one('updates/F26/BR1', upd({ submittedAt: undefined })), '/updates/F26/BR1 .validate');
+allows('Updates: statusAt (when his status answer last changed, kept by PortalMembers.send) passes', OPEN, 'BR1', one('updates/F26/BR1', upd({ statusAt: '2026-12-10T15:00:00.000Z' })));
+allows('Updates: an officer may enter one with statusAt', OPEN, 'MB1', one('updates/F26/BR1', upd({ statusAt: STAMP })));
+refuses('Updates: statusAt that is not text is refused', OPEN, 'BR1', one('updates/F26/BR1', upd({ statusAt: 1765380000000 })), UPV + 'statusAt .validate');
+refuses('Updates: statusAt of 201 characters is refused', OPEN, 'BR1', one('updates/F26/BR1', upd({ statusAt: new Array(202).join('x') })), UPV + 'statusAt .validate');
 refuses('Updates: earlyAlum as text is refused', OPEN, 'BR1', one('updates/F26/BR1', upd({ earlyAlum: 'yes' })), UPV + 'earlyAlum .validate');
 refuses('Updates: a leave date not written YYYY-MM-DD is refused', OPEN, 'BR1', one('updates/F26/BR1', upd({ status: 'coop', away: { leaveDate: 'January' } })), UPV + 'away/leaveDate .validate');
 refuses('Updates: another away field is refused', OPEN, 'BR1', one('updates/F26/BR1', upd({ status: 'coop', away: { salary: '1' } })), UPV + 'away/salary .validate');

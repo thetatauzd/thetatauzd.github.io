@@ -193,6 +193,35 @@ Promise.resolve()
   .then(function (r) { eq('a pnm status is still refused', /status/.test(r.error || ''), true); return send('../x', { record: {} }, BR); })
   .then(function (r) { eq('a brother key with a slash is refused', !!r.error, true); return M.send('BR1', 'fall', {}, BR).then(null, function (e) { return { error: e.message }; }); })
   .then(function (r) { eq('a term that is not a code is refused', /Term/.test(r.error || ''), true); })
+  // ── 7b. statusAt: when his status answer last changed (OpsCore.statusesToApply counts from it, so a re-send that only
+  // fixes his company name never brings an old answer back over a newer hand change) ──
+  .then(function () { reset(); return send('BR1', { update: { status: 'coop', away: { org: 'Example Works' } } }, BR); })
+  .then(function () {
+    var up = read('updates/F26/BR1') || {};
+    eq('statusAt: a first send stamps statusAt with submittedAt', [typeof up.statusAt, up.statusAt === up.submittedAt], ['string', true]);
+    store.updates.F26.BR1.statusAt = '2026-12-10T15:00:00.000Z'; store.updates.F26.BR1.submittedAt = '2026-12-10T15:00:00.000Z';
+    return send('BR1', { update: { status: 'coop', away: { org: 'Example Works LLC' } } }, BR);
+  }).then(function () {
+    var up = read('updates/F26/BR1') || {};
+    eq('statusAt: the same status sent again (fixing the company name) keeps the old statusAt; submittedAt is new',
+      [up.statusAt, up.submittedAt !== '2026-12-10T15:00:00.000Z', up.away && up.away.org], ['2026-12-10T15:00:00.000Z', true, 'Example Works LLC']);
+    return send('BR1', { update: { status: 'abroad' } }, OFF);
+  }).then(function () {
+    var up = read('updates/F26/BR1') || {};
+    eq('statusAt: a changed status (here entered by an officer) stamps a new statusAt', [up.statusAt === up.submittedAt, up.statusAt !== '2026-12-10T15:00:00.000Z'], [true, true]);
+    store.updates.F26.BR1 = { status: 'abroad', submittedAt: '2026-12-11T15:00:00.000Z' };   // stored before statusAt existed
+    return send('BR1', { update: { status: 'abroad' } }, BR);
+  }).then(function () {
+    eq('statusAt: a stored update without statusAt counts from its submittedAt when the status is the same', read('updates/F26/BR1/statusAt'), '2026-12-11T15:00:00.000Z');
+    return send('BR1', { update: {} }, BR);
+  }).then(function () {
+    eq('statusAt: an update without a status (a pledge) has no statusAt', 'statusAt' in (read('updates/F26/BR1') || {}), false);
+    reset(); denied = ['updates'];
+    return send('BR1', { update: { status: 'coop' } }, BR);
+  }).then(function (r) {
+    eq('statusAt: his saved update cannot be read: refused by name, nothing written', [/your saved update/.test(r.error || ''), updates.length], [true, 0]);
+    denied = [];
+  })
   // ── 8. Normalising ──
   .then(function () { reset(); return send('BR1', { profile: { linkedin: 'HTTP://m.LinkedIn.com/in/rowan?x=1', gradTerm: 'May 2028' }, record: { gpa: 4, phone: '  803 555  ' } }, BR); })
   .then(function () {

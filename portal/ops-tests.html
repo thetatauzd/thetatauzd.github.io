@@ -835,7 +835,7 @@
     function eaFee() { return { type: 'charge', item: 'Early Alumnus fee', amount: 75, dueDate: '2027-02-19', date: '2027-01-20', accruesLate: true, demeritsIfLate: 2 }; }
     var eaUnpaid = C.earlyAlumEntries({ dues_S27: eaDues() }, eaS, eaOpts);
     eq('earlyAlumEntries: dues unpaid: reverse the dues charge and charge the fee from settings',
-      eaUnpaid, { reversal: { type: 'reversal', reverses: 'dues_S27', date: '2027-01-20', note: 'Early Alumnus approved Jan 18, 2027' }, charge: eaFee(), paidDues: 0, chargeKey: 'earlyalum_S27', duesKept: false });
+      eaUnpaid, { reversal: { type: 'reversal', reverses: 'dues_S27', date: '2027-01-20', note: 'Early Alumnus approved Jan 18, 2027' }, charge: eaFee(), paidDues: 0, chargeKey: 'earlyalum_S27', duesKept: false, otherDues: [] });
     var eaPart = C.earlyAlumEntries({ dues_S27: eaDues(), p1: eaPay(100) }, eaS, eaOpts);
     eq('earlyAlumEntries: dues partly paid: no reversal (the Treasurer reverses the payment first), the fee, and what he paid', [eaPart.reversal, eaPart.charge, eaPart.paidDues], [null, eaFee(), 100]);
     var eaFull = C.earlyAlumEntries({ dues_S27: eaDues(), p1: eaPay(200), p2: eaPay(50) }, eaS, eaOpts);
@@ -886,6 +886,37 @@
       [C.duesStatusFlag(dsSum(), 'active', S), C.duesStatusFlag(dsSum(), undefined, S), C.duesStatusFlag(dsSum(), 'coop', C.withDefaults({ statuses: { coop: { chargedDues: true } } })), C.duesStatusFlag(C.ledgerSummary({}, S), 'coop', S),
         C.duesStatusFlag(C.ledgerSummary({ pnmdues_S27: { type: 'charge', item: 'PNM dues', amount: 295, date: '2027-01-10' } }, S), 'coop', S), C.duesStatusFlag(dsSum({ w1: { type: 'waiver', chargeId: 'dues_S27', amount: 0, date: '2027-01-15' } }), 'coop', S), C.duesStatusFlag(null, 'coop', S)],
       [null, null, null, null, null, null, null]);
+    // A Treasurer fee whose free-text name holds "dues" ("National dues", "Formal dues") is not the chapter's dues: the
+    // charge under the fixed key (dues_<term>, pnmdues_<term>) that Semester Setup and Charge dues write comes first.
+    function eaNatFee(extra) { var f = { type: 'charge', item: 'National dues', amount: 45, dueDate: null, date: '2027-01-05', accruesLate: false }; Object.keys(extra || {}).forEach(function (k) { f[k] = extra[k]; }); return f; }
+    var dcNat = dcSum({ fee_national_dues_x: eaNatFee(), dues_S27: eaDues() }), dcFormal = dcSum({ fee_formal_dues_x: eaNatFee({ item: 'Formal dues', dueDate: '2027-01-15' }), dues_S27: eaDues() });
+    eq('duesCharge: the chapter charge under its fixed key comes before a fee whose name holds "dues", whatever their dates; a fee alone still counts (the sheet copy, a fee charged after a reversal)',
+      [C.duesCharge(dcNat, 'brother').key, C.duesCharge(dcFormal, 'brother').key, C.duesCharge(dcSum({ fee_pnm_dues_x: eaNatFee({ item: 'PNM dues shirt' }), pnmdues_S27: { type: 'charge', item: 'PNM dues', amount: 295, dueDate: '2027-02-01', date: '2027-01-10' } }), 'pnm').key,
+        C.duesCharge(dcSum({ fee_national_dues_x: eaNatFee() }), 'brother').key],
+      ['dues_S27', 'dues_S27', 'pnmdues_S27', 'fee_national_dues_x']);
+    eq('termDuesCharge: only the unreversed dues_<term> charge of that term (never a fee named "dues", a sheet copy or another term\'s key)',
+      [C.termDuesCharge(dcNat, 'S27').key, C.termDuesCharge(dcNat, 'F26'), C.termDuesCharge(dcSum({ fee_national_dues_x: eaNatFee() }), 'S27'), C.termDuesCharge(dcShDues, 'F26'), C.termDuesCharge(dcRev, 'F26'), C.termDuesCharge(null, 'S27')],
+      ['dues_S27', null, null, null, null, null]);
+    eq('duesStatusFlag: a paid fee named "National dues" beside his unpaid chapter dues, now Co-op: reverse (the chapter dues decide, not the fee)',
+      [C.duesStatusFlag(dsSum({ fee_nat: eaNatFee(), p9: { type: 'payment', chargeId: 'fee_nat', amount: 45, date: '2027-01-06', method: 'cash' } }), 'coop', S), C.duesStatusFlag(dsSum({ fee_nat: eaNatFee(), p1: eaPay(250) }), 'coop', S)],
+      ['reverse', 'refund']);
+    var eaNat = C.earlyAlumEntries({ fee_national_dues_x: eaNatFee(), dues_S27: eaDues() }, eaS, eaOpts);
+    eq('earlyAlumEntries: a fee named "National dues" is left alone and listed for the officer; his chapter dues (dues_<term>) are reversed',
+      [eaNat.reversal && eaNat.reversal.reverses, eaNat.duesKept, eaNat.paidDues, eaNat.otherDues], ['dues_S27', false, 0, [{ key: 'fee_national_dues_x', item: 'National dues', amount: 45, owed: 45 }]]);
+    var eaFormalOnly = C.earlyAlumEntries({ fee_formal_dues_x: eaNatFee({ item: 'Formal dues', dueDate: '2027-01-15' }) }, eaS, eaOpts);
+    eq('earlyAlumEntries: with no chapter dues charge, a fee named "Formal dues" is never reversed and never counts as dues paid; it is listed for the officer',
+      [eaFormalOnly.reversal, eaFormalOnly.duesKept, eaFormalOnly.paidDues, (eaFormalOnly.otherDues || []).map(function (o) { return o.key; }),
+        (C.earlyAlumEntries({ fee_formal_dues_x: eaNatFee({ item: 'Formal dues' }), p1: { type: 'payment', chargeId: 'fee_formal_dues_x', amount: 45, date: '2027-01-06' }, dues_S27: eaDues() }, eaS, eaOpts).reversal || {}).reverses],
+      [null, false, 0, ['fee_formal_dues_x'], 'dues_S27']);
+    // A decision before the term starts (the window opens in December): the fee lands in the new term's ledger, which
+    // the Treasurer sees only once that term starts, so it is never due sooner than 30 days after the term's first day.
+    var eaEarly = C.earlyAlumEntries({}, S, { term: 'S27', date: '2026-12-01', meetingDate: '2026-11-30' });
+    var eaEarlyLed = { earlyalum_S27: JSON.parse(JSON.stringify(eaEarly.charge)) };
+    eq('earlyAlumEntries: before the term starts the fee is due 30 days after the term\'s first day (Jan 1, Aug 1), so it owes no late fee in its first weeks',
+      [eaEarly.charge.dueDate, C.earlyAlumEntries({}, S, { term: 'S27', date: '2026-12-31', meetingDate: '2026-12-30' }).charge.dueDate, C.earlyAlumEntries({}, S, { term: 'F27', date: '2027-05-10', meetingDate: '2027-05-09' }).charge.dueDate,
+        C.earlyAlumEntries({}, S, { term: 'S27', date: '2027-01-02', meetingDate: '2027-01-02' }).charge.dueDate,
+        C.ledgerSummary(eaEarlyLed, S, { asOf: '2027-01-11' }).charges[0].owed, C.ledgerSummary(eaEarlyLed, S, { asOf: '2027-01-31' }).charges[0].owed],
+      ['2027-01-31', '2027-01-31', '2027-08-31', '2027-02-01', 90, 90]);
     // ── The Brother updates screen: who has not sent, the Early Alumnus list, the status changes to apply ──
     var bsDir = { u1: { name: 'Quinn Ash', status: 'active' }, u2: { name: 'avery Bell', status: 'pnm' }, u3: { name: 'Casey Dune', status: 'alumnus' }, u4: { name: 'Drew Elm', status: 'pending' },
       u5: { name: 'Blake Fenn', status: 'coop' }, u6: { name: 'Emery Gale', status: 'abroad' } };
@@ -917,6 +948,15 @@
         { uid: 'g', from: 'active', to: 'abroad', why: 'update', since: '2027-01-23T10:00:00.000Z' }]);
     eq('statusesToApply: with no history or marks every dated change is listed; nothing given lists nothing',
       [C.statusesToApply(stChanges, stUps, stEa, null, null).map(function (c) { return c.uid; }), C.statusesToApply(null, stUps, stEa, stMarks, stHist)], [['a', 'c', 'd', 'e', 'g', 'h'], []]);
+    // He re-sends his update to fix his company name: submittedAt is new, but his status answer did not change, so the
+    // time it last changed (statusAt, kept by PortalMembers.send) decides, and a newer hand change stays.
+    var saChanges = [{ uid: 'a', from: 'active', to: 'coop', why: 'update' }, { uid: 'c', from: 'coop', to: 'active', why: 'update' }, { uid: 'e', from: 'active', to: 'abroad', why: 'update' }];
+    var saUps = { a: { status: 'coop', statusAt: '2027-01-10T10:00:00.000Z', submittedAt: '2027-01-20T10:00:00.000Z' }, c: { status: 'active', statusAt: '2027-01-15T10:00:00.000Z', submittedAt: '2027-01-21T10:00:00.000Z' },
+      e: { status: 'abroad', statusAt: 'junk', submittedAt: '2027-01-21T10:00:00.000Z' } };
+    var saHist = { a: { h1: { at: '2027-01-12T10:00:00.000Z' } }, c: { h1: { at: '2027-01-12T10:00:00.000Z' } }, e: { h1: { at: '2027-01-12T10:00:00.000Z' } } };
+    eq('statusesToApply: an update counts from statusAt (when his status answer last changed), not from a later re-send; with no readable statusAt, from submittedAt',
+      C.statusesToApply(saChanges, saUps, null, null, saHist),
+      [{ uid: 'c', from: 'coop', to: 'active', why: 'update', since: '2027-01-15T10:00:00.000Z' }, { uid: 'e', from: 'active', to: 'abroad', why: 'update', since: '2027-01-21T10:00:00.000Z' }]);
     // earlyAlumDecision: the whole decision as the page writes it, in one update (Review Focus 4)
     var edNow = '2027-01-20T15:00:00.000Z', edMe = { uid: 'EX1', name: 'Riley Officer' };
     function edIn(extra) {
@@ -939,14 +979,14 @@
         'ledger/S27/u1/earlyalum_S27': edStamp(eaFee()) });
     eq('earlyAlumDecision: dues unpaid: what the page tells the officer',
       [edUnpaid.fee.amount, edUnpaid.fee.dueDate, edUnpaid.duesReversal.reverses, edUnpaid.dues, edUnpaid.duesKept, edUnpaid.feeReversal, edUnpaid.duesStayReversed],
-      [75, '2027-02-19', 'dues_S27', { key: 'dues_S27', amount: 250, paid: 0, owed: 250 }, false, null, false]);
+      [75, '2027-02-19', 'dues_S27', { key: 'dues_S27', amount: 250, paid: 0, waived: 0, lateFee: 0, owed: 250 }, false, null, false]);
     var edPart = C.earlyAlumDecision(edIn({ ledger: { dues_S27: eaDues(), p1: eaPay(100) } }));
     eq('earlyAlumDecision: dues partly paid: no reversal (no duesReversalKey), the fee, and the Treasurer is told',
       [Object.keys(edPart.writes), edPart.writes['earlyAlum/S27/u1'], edPart.duesReversal, edPart.dues, edPart.duesKept],
-      [['earlyAlum/S27/u1', 'ledger/S27/u1/earlyalum_S27'], edRec({ feeChargeKey: 'earlyalum_S27' }), null, { key: 'dues_S27', amount: 250, paid: 100, owed: 150 }, true]);
+      [['earlyAlum/S27/u1', 'ledger/S27/u1/earlyalum_S27'], edRec({ feeChargeKey: 'earlyalum_S27' }), null, { key: 'dues_S27', amount: 250, paid: 100, waived: 0, lateFee: 0, owed: 150 }, true]);
     var edFull = C.earlyAlumDecision(edIn({ ledger: { dues_S27: eaDues(), p1: eaPay(250) } }));
     eq('earlyAlumDecision: dues fully paid: no reversal, the fee, and the Treasurer is told',
-      [Object.keys(edFull.writes), edFull.dues, edFull.duesKept], [['earlyAlum/S27/u1', 'ledger/S27/u1/earlyalum_S27'], { key: 'dues_S27', amount: 250, paid: 250, owed: 0 }, true]);
+      [Object.keys(edFull.writes), edFull.dues, edFull.duesKept], [['earlyAlum/S27/u1', 'ledger/S27/u1/earlyalum_S27'], { key: 'dues_S27', amount: 250, paid: 250, waived: 0, lateFee: 0, owed: 0 }, true]);
     var edNoDues = C.earlyAlumDecision(edIn({ ledger: null }));
     eq('earlyAlumDecision: no dues charge: the decision and the fee only',
       [Object.keys(edNoDues.writes), edNoDues.writes['earlyAlum/S27/u1'], edNoDues.dues, edNoDues.duesKept], [['earlyAlum/S27/u1', 'ledger/S27/u1/earlyalum_S27'], edRec({ feeChargeKey: 'earlyalum_S27' }), null, false]);
@@ -980,6 +1020,30 @@
       [Object.keys(C.earlyAlumDecision(edIn({ decision: 'denied', prior: { decision: 'denied', meetingDate: '2027-01-11' }, ledger: null })).writes),
         Object.keys(C.earlyAlumDecision(edIn({ prior: { decision: 'denied', meetingDate: '2027-01-11' } })).writes)],
       [['earlyAlum/S27/u1'], ['earlyAlum/S27/u1', 'ledger/S27/u1/rk1', 'ledger/S27/u1/earlyalum_S27']]);
+    // What the confirm names: late dues are reversed with their late fee (the whole charge goes); waived dues owe nothing.
+    function edDuesWith(extra) { var d = eaDues(); Object.keys(extra).forEach(function (k) { d[k] = extra[k]; }); return d; }
+    var edLate = C.earlyAlumDecision(edIn({ ledger: { dues_S27: edDuesWith({ dueDate: '2026-11-01' }) } }));
+    var edWaived = C.earlyAlumDecision(edIn({ ledger: { dues_S27: eaDues(), w1: { type: 'waiver', chargeId: 'dues_S27', amount: 0, date: '2027-01-15' } } }));
+    eq('earlyAlumDecision: late dues: the reversal, and what he owed on them with the late fee ($250 plus $110); waived dues: the reversal, and nothing owed',
+      [(edLate.duesReversal || {}).reverses, edLate.dues, (edWaived.duesReversal || {}).reverses, edWaived.dues],
+      ['dues_S27', { key: 'dues_S27', amount: 250, paid: 0, waived: 0, lateFee: 110, owed: 360 }, 'dues_S27', { key: 'dues_S27', amount: 250, paid: 0, waived: 250, lateFee: 0, owed: 0 }]);
+    var edNat = C.earlyAlumDecision(edIn({ ledger: { fee_national_dues_x: eaNatFee(), dues_S27: eaDues() } }));
+    eq('earlyAlumDecision: a fee named "National dues" stays; the reversal is of dues_<term>, and the fee is listed for the confirm',
+      [(edNat.writes['ledger/S27/u1/rk1'] || {}).reverses, edNat.dues.key, (edNat.otherDues || []).map(function (o) { return o.key; }), edUnpaid.otherDues], ['dues_S27', 'dues_S27', ['fee_national_dues_x'], []]);
+    eq('earlyAlumDecision: a decision before the term starts: the fee is due 30 days after the term\'s first day',
+      C.earlyAlumDecision(edIn({ today: '2026-12-10', meetingDate: '2026-12-09', now: '2026-12-10T15:00:00.000Z' })).fee.dueDate, '2027-01-31');
+    // approve, deny, approve, deny by an admin: the second approval reverses nothing (the dues are already reversed), and
+    // every denial still says his dues stay reversed: it reads the reversal in the ledger, not the last record's key.
+    var ffLed = { dues_S27: eaDues() }, ffRec = null;
+    function ffStep(decision, n) {
+      var out = C.earlyAlumDecision(edIn({ decision: decision, prior: ffRec, ledger: JSON.parse(JSON.stringify(ffLed)), reversalKey: 'rf' + n, me: { uid: 'AD1', name: 'Jordan Admin' } }));
+      Object.keys(out.writes).forEach(function (p) { var ps = p.split('/'); if (ps[0] === 'ledger') ffLed[ps[3]] = JSON.parse(JSON.stringify(out.writes[p])); else ffRec = out.writes[p]; });
+      return out;
+    }
+    var ff = [ffStep('approved', 1), ffStep('denied', 2), ffStep('approved', 3), ffStep('denied', 4)];
+    eq('earlyAlumDecision: approve, deny, approve, deny: each denial says his dues stay reversed, and each one reverses the fee then charged',
+      [(ff[0].duesReversal || {}).reverses, ff[1].duesStayReversed, ff[2].duesReversal, ff[2].fee && ff[2].writes['earlyAlum/S27/u1'].feeChargeKey, ff[3].duesStayReversed, (ff[3].feeReversal || {}).reverses, C.ledgerSummary(ffLed, eaS, { asOf: '2027-01-20' }).balance],
+      ['dues_S27', true, null, 'earlyalum_S27_2', true, 'earlyalum_S27_2', 0]);
     eq('earlyAlumDecision: refuses (nothing to write) with a plain message the page shows as is',
       [edThrows({ meetingDate: '2027-01-21' }), edThrows({ meetingDate: '' }), edThrows({ meetingDate: '2027-02-30' }), edThrows({ prior: { decision: 'approved', meetingDate: '2027-01-11' } }),
         edThrows({ ledger: { dues_S27: eaDues(), earlyalum_S27: eaFee() } }), edThrows({ decision: 'maybe' }), edThrows({ me: {} }), edThrows({ uid: 'a/b' }), edThrows({ term: 'spring' }),

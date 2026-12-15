@@ -2248,3 +2248,9 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 .bu-page .ea-change > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; font-size: 0.9375rem; font-weight: 600; color: var(--maroon); }
 .bu-page #ea-treasurer { margin: 0.75rem 0 0; }
 .bu-page #everyone-search { margin-bottom: 0.75rem; }
+@media (max-width: 768px) {
+  /* A long value ("Abroad, Dec 2 · Early Alumnus asked") wraps under the right edge of its line; its label ("His
+     update") keeps its width and never breaks inside a word. */
+  .bu-table td[data-label] { white-space: normal; overflow-wrap: break-word; }
+  .bu-table td[data-label]::before { flex: 0 0 auto; white-space: nowrap; }
+}

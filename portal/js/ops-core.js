@@ -952,14 +952,32 @@
     return null;
   }
 
-  /** The ONE rule for "has a dues charge": the brother's unreversed dues charge of this kind, from his ledgerSummary (reversed charges are dropped from it). kind: 'brother' (dues, not PNM or late) or 'pnm'. Returns the charge or null. */
+  /** True when a charge's item reads as dues of this kind: 'brother' (dues, not PNM or late) or 'pnm'. */
+  function isDuesItem(item, kind) {
+    item = item || '';
+    if (!/dues/i.test(item)) return false;
+    return kind === 'pnm' ? /pnm/i.test(item) : !/pnm|late/i.test(item);
+  }
+
+  /**
+   * The ONE rule for "has a dues charge": the brother's unreversed dues charge of this kind, from his ledgerSummary
+   * (reversed charges are dropped from it). kind: 'brother' (dues, not PNM or late) or 'pnm'. The chapter's own charge
+   * under its fixed key (dues_{term} or pnmdues_{term}, written by Semester Setup and Charge dues) comes first, so a
+   * Treasurer fee whose free-text name holds "dues" ("National dues") is never taken for it; with no such key, the
+   * first charge whose item reads as dues (the Fall 2026 sheet copy, or a fee charged after the dues were reversed).
+   * Returns the charge or null.
+   */
   function duesCharge(summary, kind) {
-    var list = (summary && summary.charges) || [];
-    for (var i = 0; i < list.length; i++) {
-      var item = list[i].item || '';
-      if (!/dues/i.test(item)) continue;
-      if (kind === 'pnm' ? /pnm/i.test(item) : !/pnm|late/i.test(item)) return list[i];
-    }
+    var list = (summary && summary.charges) || [], fixed = kind === 'pnm' ? /^pnmdues_[FS]\d\d$/ : /^dues_[FS]\d\d$/;
+    for (var i = 0; i < list.length; i++) if (fixed.test(list[i].key || '') && isDuesItem(list[i].item, kind)) return list[i];
+    for (var j = 0; j < list.length; j++) if (isDuesItem(list[j].item, kind)) return list[j];
+    return null;
+  }
+
+  /** His chapter brother dues of this term only: the unreversed charge under the fixed key dues_{term}, from his ledgerSummary, or null. Never a fee named "... dues". */
+  function termDuesCharge(summary, term) {
+    var list = (summary && summary.charges) || [], key = 'dues_' + term;
+    for (var i = 0; i < list.length; i++) if (list[i].key === key) return list[i];
     return null;
   }
 
@@ -1306,8 +1324,9 @@
 
   /**
    * The ledger entries for an approved Early Alumnus (audit fields are added by the caller):
-   *   reversal  { type 'reversal', reverses, date, note } of his brother-dues charge, only when it exists and can be
-   *             reversed (canReverseCharge: nothing paid on it); else null
+   *   reversal  { type 'reversal', reverses, date, note } of his chapter dues of this term (termDuesCharge: the charge
+   *             under dues_{term}, never a fee named "... dues"), only when it exists and can be reversed
+   *             (canReverseCharge: nothing paid on it); else null
    *   charge    { type 'charge', item 'Early Alumnus fee', amount policy.dues.earlyAlumAmount (to the cent), dueDate,
    *             date, accruesLate true, demeritsIfLate policy.dues.demeritsIfLate }; null when the fee is $0 (a $0
    *             charge is never paid, so it never settles and the late ladder would run on it)
@@ -1317,9 +1336,14 @@
    *             null when there is no charge
    *   duesKept  true when his brother-dues charge exists and is not reversed here (paid on, or carried): the page
    *             shows the Treasurer what to do
-   * ledgerEntries: ledger/{term}/{uid}; opts { term, date (the decision day), meetingDate, dueDate (default 30 days
-   * after date) }, days as YYYY-MM-DD. Throws on a bad term or day, a fee setting that is not an amount of 0 or more,
-   * or when he already has an unreversed Early Alumnus fee in the term.
+   *   otherDues [{ key, item, amount, owed }]: his other unreversed charges whose item reads as brother dues (a
+   *             Treasurer fee such as "National dues"). They are never reversed here; the page names them so the
+   *             officer knows they stay
+   * ledgerEntries: ledger/{term}/{uid}; opts { term, date (the decision day), meetingDate, dueDate }, days as
+   * YYYY-MM-DD. The default dueDate is 30 days after the later of date and the term's first day (termStartDay: Jan 1
+   * or Aug 1): a decision recorded before the term starts lands in a ledger the Treasurer sees only once it starts,
+   * so its fee must not be late by then. Throws on a bad term or day, a fee setting that is not an amount of 0 or
+   * more, or when he already has an unreversed Early Alumnus fee in the term.
    */
   function earlyAlumEntries(ledgerEntries, settings, opts) {
     opts = opts || {};
@@ -1327,7 +1351,8 @@
     if (!TERM_RE.test(String(term))) throw new Error('Early Alumnus entries need the term code, like S27.');
     if (!isDay(date)) throw new Error('Early Alumnus entries need the decision day as YYYY-MM-DD.');
     if (!isDay(opts.meetingDate)) throw new Error('Early Alumnus entries need the meeting date as YYYY-MM-DD.');
-    var dueDate = opts.dueDate == null || opts.dueDate === '' ? addDays(date, EARLY_ALUM_DUE_DAYS) : opts.dueDate;
+    var first = termStartDay(term), from = first > date ? first : date;
+    var dueDate = opts.dueDate == null || opts.dueDate === '' ? addDays(from, EARLY_ALUM_DUE_DAYS) : opts.dueDate;
     if (!isDay(dueDate)) throw new Error('Early Alumnus entries need the due date as YYYY-MM-DD.');
     var dues = withDefaults(settings).policy.dues, raw = dues.earlyAlumAmount;
     var amount = typeof raw === 'number' ? raw : (typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN);
@@ -1337,8 +1362,10 @@
     var entries = ledgerEntries || {};
     var sum = ledgerSummary(entries, settings, { asOf: date });
     if (sum.charges.some(function (c) { return c.item === EARLY_ALUM_ITEM; })) throw new Error('He already has an Early Alumnus fee in ' + term + '.');
-    var c = duesCharge(sum, 'brother');
+    var c = termDuesCharge(sum, term);
     var reversal = c && canReverseCharge(c) ? { type: 'reversal', reverses: c.key, date: date, note: 'Early Alumnus approved ' + fmtDate(opts.meetingDate) } : null;
+    var otherDues = sum.charges.filter(function (x) { return x !== c && isDuesItem(x.item, 'brother'); })
+      .map(function (x) { return { key: x.key, item: x.item, amount: x.amount, owed: x.owed }; });
     // No $0 fee: nothing is ever paid on a $0 charge, so it would never settle and would build up late fees.
     var charge = amount > 0 ? {
       type: 'charge', item: EARLY_ALUM_ITEM, amount: amount, dueDate: dueDate, date: date,
@@ -1350,7 +1377,7 @@
       key = base;
       while (own(entries, key)) key = base + '_' + (n++);
     }
-    return { reversal: reversal, charge: charge, paidDues: c ? Math.round((Number(c.paid) || 0) * 100) / 100 : 0, chargeKey: key, duesKept: !!c && !reversal };
+    return { reversal: reversal, charge: charge, paidDues: c ? Math.round((Number(c.paid) || 0) * 100) / 100 : 0, chargeKey: key, duesKept: !!c && !reversal, otherDues: otherDues };
   }
 
   /**
@@ -1406,7 +1433,9 @@
   /**
    * The status changes an admin still has to apply during a semester (after Start), from changes (statusChanges for
    * the current term): only those that come from something dated after his last status change, that is an update
-   * (why 'update', its submittedAt) or an approved Early Alumnus (its decidedAt), sent after his last statusHistory
+   * (why 'update': its statusAt, the time his status answer last changed, which PortalMembers.send keeps when he sends
+   * the same status again; submittedAt when statusAt is missing or unreadable) or an approved Early Alumnus (its
+   * decidedAt), sent after his last statusHistory
    * entry (`at`) and after the status was last applied from an update (updateMarks appliedAt). Without that, an old
    * answer would undo a later change an admin made by hand. A graduation ('graduated') is applied at Start, never here.
    * Each kept change gets `since` (the time it comes from). updates, earlyAlum, marks: by uid for the term; history:
@@ -1417,7 +1446,7 @@
     var out = [];
     (changes || []).forEach(function (c) {
       var src = null;
-      if (c.why === 'update') src = isObj(updates[c.uid]) ? updates[c.uid].submittedAt : null;
+      if (c.why === 'update') src = isObj(updates[c.uid]) ? (timeMs(updates[c.uid].statusAt) !== null ? updates[c.uid].statusAt : updates[c.uid].submittedAt) : null;
       else if (c.why === 'early alumnus') src = isObj(earlyAlum[c.uid]) && earlyAlum[c.uid].decision === 'approved' ? earlyAlum[c.uid].decidedAt : null;
       var t = timeMs(src);
       if (t === null) return;
@@ -1444,9 +1473,10 @@
    * input: { term, uid, decision 'approved'|'denied', meetingDate, today (local YYYY-MM-DD, the decision day), now
    *   (ISO time), me { uid, name }, ledger (ledger/{term}/{uid}, read strictly), settings (the term's), requestedAt (his
    *   update's submittedAt), reversalKey (a fresh ledger key), prior (earlyAlum/{term}/{uid} as stored, or null) }.
-   * Returns { writes, fee (the fee entry or null), duesReversal, dues ({ key, amount, paid, owed } of his brother
-   * dues, or null), duesKept (his dues stay charged: the page shows the Treasurer what to do), feeReversal,
-   * duesStayReversed (a denial after an approval: his dues were reversed then and stay so) }.
+   * Returns { writes, fee (the fee entry or null), duesReversal, dues ({ key, amount, paid, waived, lateFee, owed } of
+   * his chapter dues of this term, dues_{term}, or null), duesKept (his dues stay charged: the page shows the
+   * Treasurer what to do), otherDues (earlyAlumEntries': fees named "... dues" that stay), feeReversal,
+   * duesStayReversed (a denial after an approval: his dues_{term} charge is reversed in the ledger and stays so) }.
    * Throws, so nothing is written, on a bad input, a meeting date after today, approving him twice, earlyAlumEntries'
    * refusals, or a fee to undo that has a payment or carry on it.
    */
@@ -1477,13 +1507,15 @@
     var base = 'ledger/' + term + '/' + uid + '/';
     var record = { decision: input.decision, meetingDate: input.meetingDate, decidedBy: me.uid, decidedByName: who, decidedAt: now };
     if (typeof input.requestedAt === 'string' && input.requestedAt && input.requestedAt.length <= 200) record.requestedAt = input.requestedAt;
-    var writes = {}, out = { writes: writes, fee: null, duesReversal: null, dues: null, duesKept: false, feeReversal: null, duesStayReversed: false };
+    var writes = {}, out = { writes: writes, fee: null, duesReversal: null, dues: null, duesKept: false, otherDues: [], feeReversal: null, duesStayReversed: false };
     writes['earlyAlum/' + term + '/' + uid] = record;
 
     if (input.decision === 'approved') {
       var E = earlyAlumEntries(ledger, input.settings, { term: term, date: today, meetingDate: input.meetingDate });
-      var dc = duesCharge(ledgerSummary(ledger, input.settings, { asOf: today }), 'brother');
-      if (dc) out.dues = { key: dc.key, amount: dc.amount, paid: Math.round((Number(dc.paid) || 0) * 100) / 100, owed: dc.owed };
+      var dc = termDuesCharge(ledgerSummary(ledger, input.settings, { asOf: today }), term);
+      var cents = function (v) { return Math.round((Number(v) || 0) * 100) / 100; };
+      if (dc) out.dues = { key: dc.key, amount: dc.amount, paid: cents(dc.paid), waived: cents(dc.waived), lateFee: cents(dc.lateFee), owed: dc.owed };
+      out.otherDues = E.otherDues;
       if (E.charge) record.feeChargeKey = E.chargeKey;
       if (E.reversal) {
         var rk = revKey();
@@ -1504,8 +1536,9 @@
         out.feeReversal = { type: 'reversal', reverses: fees[0].key, date: today, note: 'Early Alumnus denied ' + fmtDate(input.meetingDate) };
         writes[base + revKey()] = stamped(out.feeReversal);
       }
-      var dr = prior.duesReversalKey;
-      out.duesStayReversed = typeof dr === 'string' && isObj(ledger[dr]) && ledger[dr].type === 'reversal';
+      // Read from the ledger, not from the last record: an approval after a denial reverses nothing (the dues are
+      // already reversed), so its record holds no duesReversalKey, yet the dues stay reversed.
+      out.duesStayReversed = keyReversed(ledger, 'dues_' + term);
     }
     return out;
   }
@@ -1641,6 +1674,7 @@
     keyReversed: keyReversed,
     openItems: openItems,
     duesCharge: duesCharge,
+    termDuesCharge: termDuesCharge,
     carryEntries: carryEntries,
     closingWrites: closingWrites,
     startConflict: startConflict,

@@ -18,6 +18,8 @@
  *   - Export to Excel (every update with his info; text that a spreadsheet could run is made safe, OpsCore.sheetCell).
  * A read that is refused or fails (the rules for these nodes may not be published yet) shows a plain "cannot be read"
  * line, never a count or a list that looks real. Every value a brother typed is escaped before it goes in the page.
+ * A tab can stay open for days, so Apply and the Early Alumnus decisions read his data again before the confirm and
+ * again before the write, and refuse ("... changed since this page loaded. Reload the page.") when it changed.
  */
 (function (global) {
   'use strict';
@@ -25,6 +27,8 @@
   var C = global.OpsCore, A = global.PortalAuth, P = global.PortalOps, M = global.PortalMembers;
   var esc = C.esc;
   var TREASURER = 'Dues already paid: reverse the payment and the charge on the Treasurer page, then refund or record it.';
+  var STALE_STATUS = 'His status changed since this page loaded. Reload the page.';
+  var STALE_EA = 'His Early Alumnus request or decision changed since this page loaded. Reload the page.';
   var WHY = { update: 'his update', graduated: 'graduation passed', 'early alumnus': 'Early Alumnus approved' };
   var TABS = ['status', 'notsent'];
 
@@ -75,6 +79,11 @@
   /** { val } or { denied: true } when the read is refused or fails. */
   function readOrDenied(path) {
     return P.db.ref(path).once('value').then(function (s) { return { val: s.val() }; }, function () { return { denied: true }; });
+  }
+
+  /** The values at these paths now, in order; a refused or failed read rejects (nothing is written on a guess). */
+  function readNow(paths) {
+    return Promise.all(paths.map(function (p) { return P.db.ref(p).once('value').then(function (s) { return s.val(); }); }));
   }
 
   // ── Loading ──
@@ -173,9 +182,16 @@
     }).join('') : '<li class="section-empty">' + (phase === 'before' ? 'No status changes at Start.' : 'Nothing to apply.') + '</li>';
   }
 
-  /** True when his brother dues for T still stand (read from the ledger, finance holders only): after an approval the Treasurer has work. */
-  function duesStillCharged(uid) {
-    return !!ledger && !!C.duesCharge(C.ledgerSummary(ledger[uid] || {}, S), 'brother');
+  /**
+   * After an approval, what the Treasurer still has to do about his chapter dues of T (dues_{T}, read from the ledger,
+   * finance holders only): '' when they are gone; the paid instruction when something is paid or carried on them;
+   * else that they are still charged.
+   */
+  function duesNote(uid) {
+    var c = ledger ? C.termDuesCharge(C.ledgerSummary(ledger[uid] || {}, S), T) : null;
+    if (!c) return '';
+    if ((Number(c.paid) || 0) > 0.005 || (Number(c.carried) || 0) > 0.005) return TREASURER;
+    return 'His ' + C.termName(T) + ' dues are still charged: reverse them on the Treasurer page if he no longer owes them.';
   }
 
   function eaForm(i, uid, buttons) {
@@ -204,7 +220,8 @@
       if (r && r.decidedByName) meta.push('By ' + r.decidedByName);
       var notes = '';
       if (r && !row.asked) notes += '<p class="stack-row-note">His update no longer asks for Early Alumnus.</p>';
-      if (approved && duesStillCharged(uid)) notes += '<p class="banner ea-note">' + esc(TREASURER) + '</p>';
+      var dn = approved ? duesNote(uid) : '';
+      if (dn) notes += '<p class="banner ea-note">' + esc(dn) + '</p>';
       var form = '';
       if (phase !== 'after') {
         if (!r) {
@@ -236,14 +253,15 @@
     var byUid = {};
     (changes || []).forEach(function (c) { byUid[c.uid] = c; });
     $('everyone-h').textContent = 'Everyone for ' + C.termName(T);
-    $('everyone-next-h').textContent = phase === 'before' ? 'At Start' : (phase === 'during' ? 'To apply' : 'Next');
+    var nextLabel = phase === 'before' ? 'At Start' : (phase === 'during' ? 'To apply' : 'Next');   // the header, and each cell's label on phones
+    $('everyone-next-h').textContent = nextLabel;
     $('everyone-hint').textContent = changes || phase === 'after' ? '' : 'The last column needs every part of the updates, and some cannot be read.';
     var uids = everyoneUids();
     $('everyone-body').innerHTML = uids.length ? uids.map(function (uid) {
       var d = dir[uid] || {}, c = byUid[uid];
       var next = !changes ? '—' : (c ? statusLabel(c.to) + (phase === 'before' ? ' (' + (WHY[c.why] || c.why) + ')' : '') : 'No change');
       return '<tr data-q="' + esc((name(uid) + ' ' + (d.rollNumber || '')).toLowerCase()) + '"><td>' + who(uid) + '</td><td data-label="Now">' + esc(statusLabel(d.status)) + '</td>' +
-        '<td data-label="His update">' + esc(sentText(uid)) + '</td><td data-label="Next">' + esc(next) + '</td></tr>';
+        '<td data-label="His update">' + esc(sentText(uid)) + '</td><td data-label="' + esc(nextLabel) + '">' + esc(next) + '</td></tr>';
     }).join('') : '<tr><td class="section-empty" colspan="4">Nobody is asked for an update.</td></tr>';
     filterEveryone();
   }
@@ -267,26 +285,68 @@
 
   // ── Apply a status change (admin) ──
 
+  /**
+   * His status change as the database holds it now: users/{uid}/status, statusHistory/{uid}, updateMarks/{T}/{uid},
+   * updates/{T}/{uid} and earlyAlum/{T}/{uid} read again, through the same OpsCore rules as the list. null when
+   * nothing is to apply. A refused or failed read rejects.
+   */
+  function freshChange(uid) {
+    return readNow(['users/' + uid + '/status', 'statusHistory/' + uid, 'updateMarks/' + T + '/' + uid, 'updates/' + T + '/' + uid, 'earlyAlum/' + T + '/' + uid]).then(function (v) {
+      function one(x) { var o = {}; o[uid] = x; return o; }
+      var all = C.statusChanges(one({ name: name(uid), status: v[0] || 'active' }), one(v[3]), one(data.profiles[uid]), one(v[4]), T);
+      return C.statusesToApply(all, one(v[3]), one(v[4]), one(v[2]), one(v[1]))[0] || null;
+    });
+  }
+  function sameChange(a, b) { return !!a && !!b && a.from === b.from && a.to === b.to && a.why === b.why && a.since === b.since; }
+
+  /** Saved, then the page loads again; if that load fails the officer is still told it was saved, never "nothing was saved". */
+  function reloadAfterSave(id, done) {
+    return load().then(function () { setStatus(id, done, 'success'); }, function () { setStatus(id, done + ' Reload the page to see it.', 'success'); });
+  }
+
   function applyChange(uid) {
     if (busy || !isAdmin() || phase !== 'during') return;
-    var c = (changeList() || []).filter(function (x) { return x.uid === uid; })[0];
-    if (!c) return;
-    if (!global.confirm('Change ' + name(uid) + ' from ' + statusLabel(c.from) + ' to ' + statusLabel(c.to) + '? It is logged in his status history.')) return;
+    var listed = (changeList() || []).filter(function (x) { return x.uid === uid; })[0];
+    if (!listed) return;
     busy = true;
-    setStatus('apply-status', 'Applying…');
-    var now = new Date().toISOString(), m = 'updateMarks/' + T + '/' + uid + '/', extra = {};
-    extra[m + 'appliedAt'] = now;
-    extra[m + 'appliedBy'] = me.uid;
-    extra[m + 'appliedByName'] = myName();
-    extra[m + 'appliedStatus'] = c.to;
-    P.saveUser(uid, { status: c.to }, me, extra).then(function () {
-      P.logChange(current, 'status', uid, name(uid) + ': ' + statusLabel(c.from) + ' to ' + statusLabel(c.to) + ' (' + (WHY[c.why] || c.why) + ')', me);
-      return load().then(function () { setStatus('apply-status', name(uid) + ' is now ' + statusLabel(c.to) + '.', 'success'); });
+    setStatus('apply-status', 'Checking…');
+    // A tab left open must never undo a status changed since it loaded: read again before the confirm, and again
+    // after it (it may have stayed open), and refuse when the change is gone or different.
+    freshChange(uid).then(function (c) {
+      if (!sameChange(c, listed)) throw new Error(STALE_STATUS);
+      if (!global.confirm('Change ' + name(uid) + ' from ' + statusLabel(c.from) + ' to ' + statusLabel(c.to) + '? It is logged in his status history.')) { setStatus('apply-status', ''); return null; }
+      setStatus('apply-status', 'Applying…');
+      return freshChange(uid).then(function (c2) {
+        if (!sameChange(c2, listed)) throw new Error(STALE_STATUS);
+        var now = new Date().toISOString(), m = 'updateMarks/' + T + '/' + uid + '/', extra = {};
+        extra[m + 'appliedAt'] = now;
+        extra[m + 'appliedBy'] = me.uid;
+        extra[m + 'appliedByName'] = myName();
+        extra[m + 'appliedStatus'] = c.to;
+        return P.saveUser(uid, { status: c.to }, me, extra).then(function () {
+          P.logChange(current, 'status', uid, name(uid) + ': ' + statusLabel(c.from) + ' to ' + statusLabel(c.to) + ' (' + (WHY[c.why] || c.why) + ')', me);
+          return reloadAfterSave('apply-status', name(uid) + ' is now ' + statusLabel(c.to) + '.');
+        });
+      });
     }).catch(function (err) { setStatus('apply-status', failMsg(err), 'error'); })
       .then(function () { busy = false; });
   }
 
   // ── Early Alumnus decisions ──
+
+  /** His Early Alumnus request and decision as the database holds them now: { record (or null), asked }. A refused or failed read rejects. */
+  function freshEa(uid) {
+    return readNow(['earlyAlum/' + T + '/' + uid, 'updates/' + T + '/' + uid]).then(function (v) {
+      var r = v[0], up = v[1];
+      return { record: r && typeof r === 'object' && typeof r.decision === 'string' ? r : null, asked: !!up && typeof up === 'object' && up.earlyAlum === true };
+    });
+  }
+  /** True when what is stored now is what the officer saw: the same request, and the same decision (or still none). */
+  function sameEa(f, row) {
+    var a = f.record, b = row.record;
+    if (f.asked !== row.asked) return false;
+    return a ? !!b && a.decision === b.decision && a.decidedAt === b.decidedAt && a.meetingDate === b.meetingDate : !b;
+  }
 
   function decide(uid, decision, i) {
     if (busy || phase === 'after') return;
@@ -301,7 +361,12 @@
     var needLedger = decision === 'approved' || (prior && prior.decision === 'approved');
     busy = true;
     setStatus('ea-status', 'Checking…');
-    (needLedger ? P.loadTermFacts(T, ['ledger']).then(function (all) { P.requireReadable(all, ['ledger']); return all; }) : Promise.resolve(null)).then(function (all) {
+    // The decision is worked out from what the officer saw (prior), so another officer's decision, or a withdrawn
+    // request, since the page loaded refuses it: read again before the confirm and again after it.
+    freshEa(uid).then(function (f) {
+      if (!sameEa(f, row)) throw new Error(STALE_EA);
+      return needLedger ? P.loadTermFacts(T, ['ledger']).then(function (all) { P.requireReadable(all, ['ledger']); return all; }) : null;
+    }).then(function (all) {
       var out;
       try {
         out = C.earlyAlumDecision({
@@ -317,22 +382,33 @@
       var lines = decisionLines(uid, decision, meeting, prior, out, statusNow);
       if (!global.confirm(lines.join('\n'))) { setStatus('ea-status', ''); return null; }
       setStatus('ea-status', 'Saving…');
-      var write = statusNow ? P.saveUser(uid, { status: 'alumnus' }, me, out.writes) : P.db.ref().update(out.writes);
-      return write.then(function () {
-        P.logChange(current, 'earlyAlum', uid, name(uid) + ': Early Alumnus ' + decision + ' (' + T + ', meeting ' + meeting + ')', me);
-        return load().then(function () {
-          setStatus('ea-status', doneLine(uid, decision, out, statusNow), 'success');
-          // His row carries the Treasurer instruction once the ledger shows the dues still charged; if the row cannot
-          // show it (the ledger could not be read again), say it here so it is never lost.
-          var row = $('ea-list').querySelector('li[data-uid="' + uid + '"]');
-          if (decision === 'approved' && out.duesKept && !(row && row.querySelector('.ea-note'))) {
-            $('ea-treasurer').textContent = name(uid) + ': ' + TREASURER;
-            show('ea-treasurer', true);
-          }
+      return freshEa(uid).then(function (f2) {
+        if (!sameEa(f2, row)) throw new Error(STALE_EA);
+        var write = statusNow ? P.saveUser(uid, { status: 'alumnus' }, me, out.writes) : P.db.ref().update(out.writes);
+        return write.then(function () {
+          P.logChange(current, 'earlyAlum', uid, name(uid) + ': Early Alumnus ' + decision + ' (' + T + ', meeting ' + meeting + ')', me);
+          return reloadAfterSave('ea-status', doneLine(uid, decision, out, statusNow)).then(function () {
+            // His row carries the Treasurer instruction once the ledger shows the dues still charged; if the row cannot
+            // show it (the ledger could not be read again), say it here so it is never lost.
+            var li = $('ea-list').querySelector('li[data-uid="' + uid + '"]');
+            if (decision === 'approved' && out.duesKept && !(li && li.querySelector('.ea-note'))) {
+              $('ea-treasurer').textContent = name(uid) + ': ' + TREASURER;
+              show('ea-treasurer', true);
+            }
+          });
         });
       });
     }).catch(function (err) { setStatus('ea-status', failMsg(err), 'error'); })
       .then(function () { busy = false; });
+  }
+
+  /** The confirm's line on his chapter dues when they are reversed: what he owed on them, late fees and waivers named. */
+  function duesLine(d, t) {
+    if (!(d.owed > 0.005)) return 'It reverses his ' + t + ' dues charge of ' + C.money(d.amount) + ', which was waived, so what he owes does not change.';
+    var parts = [];
+    if (d.lateFee > 0.005) parts.push('plus ' + C.money(d.lateFee) + ' in late fees');
+    if (d.waived > 0.005) parts.push('less ' + C.money(d.waived) + ' waived');
+    return 'It reverses his unpaid ' + t + ' dues of ' + C.money(d.owed) + (parts.length ? ' (' + C.money(d.amount) + ' ' + parts.join(', ') + ')' : '') + '.';
   }
 
   /** What the confirm says: the decision, the money and the status. */
@@ -341,14 +417,20 @@
     if (decision === 'approved') {
       lines.push('Approve Early Alumnus for ' + name(uid) + ' (meeting ' + C.fmtDate(meeting) + ')?');
       lines.push(out.fee ? 'This charges the Early Alumnus fee of ' + C.money(out.fee.amount) + ', due ' + C.fmtDate(out.fee.dueDate) + '.' : 'The Early Alumnus fee is $0, so no fee is charged.');
-      if (out.duesReversal) lines.push('It reverses his unpaid ' + t + ' dues of ' + C.money(out.dues.amount) + '.');
+      if (out.duesReversal && out.dues) lines.push(duesLine(out.dues, t));
       else if (out.duesKept) lines.push(TREASURER);
       else lines.push('He has no ' + t + ' dues charge, so nothing is reversed.');
+      var others = out.otherDues || [];
+      if (others.length) {
+        lines.push('His ' + (others.length === 1 ? 'charge ' : 'charges ') + others.map(function (o) { return o.item + ' (' + C.money(o.owed) + ' owed)'; }).join(', ') +
+          (others.length === 1 ? ' stays' : ' stay') + ': only his ' + t + ' chapter dues are reversed here. Reverse ' + (others.length === 1 ? 'it' : 'them') +
+          ' on the Treasurer page if he no longer owes ' + (others.length === 1 ? 'it' : 'them') + '.');
+      }
       lines.push(statusNow ? 'His status becomes Alumni now.' : (phase === 'before' ? 'His status becomes Alumni when ' + t + ' starts.' : 'An admin applies his status (Alumni) under Status changes to apply.'));
     } else {
       lines.push('Record a denial for ' + name(uid) + ' (meeting ' + C.fmtDate(meeting) + ')?');
       if (out.feeReversal) lines.push('This reverses his unpaid Early Alumnus fee.');
-      if (out.duesStayReversed) lines.push('His dues were reversed when he was approved and stay reversed: charge them again on the Treasurer page if he owes them.');
+      if (out.duesStayReversed) lines.push('His ' + t + ' dues charge is reversed and stays reversed: charge his dues again on the Treasurer page if he owes them.');
       if (prior && prior.decision === 'approved') lines.push('If his status was changed to Alumni, set it again on User Management.');
     }
     return lines;

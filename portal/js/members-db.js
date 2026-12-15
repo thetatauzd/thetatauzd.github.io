@@ -204,7 +204,8 @@
    * Saves what the brother (or an officer for him) filled in, as ONE multi-path update.
    * parts: { record, profile, photo, update }. A part left out is not touched; a blank field removes its value.
    * me: { uid, name }. When me.uid is not the brother, the update is marked as entered by that officer
-   * (updateMarks/{term}/{uid}); a brother's own send never writes updateMarks.
+   * (updateMarks/{term}/{uid}); a brother's own send never writes updateMarks. An update with a status gets statusAt:
+   * the stored one when the status is the same as the stored update's, else now (submittedAt is always now).
    * Resolves { paths: [...] }; rejects with an Error that names the bad field, before anything is written.
    */
   function send(uid, term, parts, me) {
@@ -231,12 +232,14 @@
         PROFILE_FIELDS.forEach(function (f) { if (own(clean.profile, f[0]) && clean.profile[f[0]] !== undefined) f[1](clean.profile[f[0]]); });
         resumeLeaves({}, profBase, clean.profile, {}, true);
       }
+      var upPath = 'updates/' + term + '/' + uid;
       return Promise.all([
         clean.record ? readStrict(recBase, 'your saved contact details') : null,
         clean.profile ? readStrict(profBase, 'your saved profile') : null,
-        clean.photo !== undefined ? readStrict(photoPath, 'your saved photo') : null
+        clean.photo !== undefined ? readStrict(photoPath, 'your saved photo') : null,
+        clean.update ? readStrict(upPath, 'your saved update') : null
       ]).then(function (stored) {
-        var rec = obj(stored[0]), prof = obj(stored[1]), ph = obj(stored[2]);
+        var rec = obj(stored[0]), prof = obj(stored[1]), ph = obj(stored[2]), was = obj(stored[3]);
         if (clean.record && leaves(paths, recBase, RECORD_FIELDS, clean.record, rec)) {
           paths[recBase + '/updatedAt'] = now; paths[recBase + '/updatedBy'] = me.uid; paths[recBase + '/source'] = source;
         }
@@ -250,7 +253,13 @@
         }
         if (clean.update) {
           var up = clean.update; up.submittedAt = now;
-          paths['updates/' + term + '/' + uid] = up;
+          // statusAt: when his status answer last changed. The same status sent again (to fix a company name) keeps
+          // the stored time, so OpsCore.statusesToApply never brings an old answer back over a newer hand change.
+          if (up.status) {
+            var since = typeof was.statusAt === 'string' && was.statusAt ? was.statusAt : was.submittedAt;
+            up.statusAt = was.status === up.status && typeof since === 'string' && since ? since : now;
+          }
+          paths[upPath] = up;
           if (officer) {
             var marks = 'updateMarks/' + term + '/' + uid;
             paths[marks + '/enteredBy'] = me.uid;
