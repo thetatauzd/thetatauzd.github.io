@@ -54,69 +54,85 @@
     </div>
   </header>
 
-  <main class="portal-container ops-section">
+  <main class="portal-container ops-section board-page">
     <p class="status-line error hidden" id="page-status" role="alert"></p>
-    <div class="portal-card">
-      <div class="connected-head">
-        <h2 style="margin:0;">Demerit dashboard <span class="count-pill" id="db-term"></span></h2>
-        <input type="search" id="db-search" class="field" placeholder="Find a brother…" autocomplete="off">
-        <select id="db-filter" class="field" style="max-width:200px;"><option value="">Active brothers</option><option value="bad">Bad standing</option><option value="warning">Warning</option><option value="all">Everyone incl. inactive</option></select>
+    <div class="page-head">
+      <h1 class="page-title">Standards Board</h1>
+      <p class="page-title-term" id="page-term"></p>
+      <span class="title-rule" aria-hidden="true"></span>
+    </div>
+
+    <!-- Phones: one column. From 769px each brother's row is one line and the open breakdown has 3 columns.
+         From 1024px the excuse queue (left) sits beside adjustments and roll-over (right). -->
+    <div class="portal-card" id="card-dashboard">
+      <div class="board-head">
+        <h2>Demerit dashboard</h2>
+        <span class="chip chip--info" id="db-count"></span>
       </div>
-      <div class="stat-grid" style="margin:0.5rem 0 0.75rem;">
+      <div class="stat-tiles">
         <div class="stat-tile"><div class="stat-label">Active brothers</div><div class="stat-value" id="db-active">—</div></div>
         <div class="stat-tile"><div class="stat-label">Warning</div><div class="stat-value" id="db-warn">—</div></div>
         <div class="stat-tile stat-owing"><div class="stat-label">Bad standing</div><div class="stat-value" id="db-bad">—</div></div>
         <div class="stat-tile"><div class="stat-label">Highest total</div><div class="stat-value" id="db-high">—</div></div>
       </div>
-      <div class="table-scroll"><table class="admin-table" id="db-table">
-        <thead><tr><th>Brother</th><th>Total</th><th>Standing</th><th>Roll</th><th title="Carried in from last term">Roll-over</th><th title="Unexcused chapter absences">Ch. abs</th><th>Chapter</th><th>Other events</th><th>Fees</th><th>Adjust.</th><th>Buy-out</th><th>Service</th><th title="Shortfall demerits applied next term">Next term</th><th></th></tr></thead>
-        <tbody id="db-tbody"></tbody>
-      </table></div>
-      <p class="step-hint">Totals are computed live from attendance, fees, adjustments and last term's rollover using the numbers in Chapter Settings. "Next term" is the service shortfall that will be added at rollover.</p>
-      <button type="button" class="btn secondary btn-small" id="btn-export-json">Download term backup (JSON)</button>
+      <div class="board-filters">
+        <input type="search" id="db-search" class="field" placeholder="Find a brother…" aria-label="Find a brother by name or roll number" autocomplete="off">
+        <select id="db-filter" class="field" aria-label="Which brothers to list"><option value="">Active brothers</option><option value="bad">Bad standing</option><option value="warning">Warning</option><option value="all">Everyone incl. inactive</option></select>
+      </div>
+      <div class="roster" id="db-list"></div>
+      <p class="step-hint board-hint">Totals are computed live from attendance, fees, adjustments and last term's roll-over, using the numbers in Chapter Settings. Open a row to see how it adds up. "Next term carry" is the service shortfall that will be added at roll-over.</p>
+      <button type="button" class="btn ghost board-export" id="btn-export-json">Download term backup (JSON)</button>
     </div>
 
     <div class="live-grid">
     <div class="live-main">
       <div class="portal-card" id="excuses">
-        <div class="connected-head">
-          <h2 style="margin:0;">Excuse requests <span class="count-pill" id="exc-count"></span></h2>
-          <span class="seg" id="exc-tab"><button type="button" data-v="pending" class="selected">To decide</button><button type="button" data-v="decided">Decided</button><button type="button" data-v="all">All</button></span>
-          <span class="seg" id="exc-group"><button type="button" data-v="event" class="selected">By event</button><button type="button" data-v="brother">By brother</button></span>
-          <input type="search" id="exc-search" class="field" placeholder="Find…" autocomplete="off" style="max-width:180px;">
+        <div class="board-head">
+          <h2>Excuse requests</h2>
+          <span class="chip" id="exc-count"></span>
+        </div>
+        <div class="exc-filters">
+          <span class="seg" id="exc-tab" role="group" aria-label="Which requests"><button type="button" data-v="pending" class="selected">To decide</button><button type="button" data-v="decided">Decided</button><button type="button" data-v="all">All</button></span>
+          <span class="seg" id="exc-group" role="group" aria-label="Group requests"><button type="button" data-v="event" class="selected">By event</button><button type="button" data-v="brother">By brother</button></span>
+          <input type="search" id="exc-search" class="field" placeholder="Find a name, event or reason…" aria-label="Find a request by name, event or reason" autocomplete="off">
         </div>
         <p class="step-hint">Only the Standards Board can read reasons and photos. The Scribe just sees who is excused. When attendance is taken, an approved request turns that absence into an excused one on its own; nothing to copy anywhere.</p>
-        <div class="req-actions hidden" id="exc-bulk">
-          <span class="count-pill" id="exc-sel-count">0 selected</span>
-          <button type="button" class="btn btn-primary btn-small" id="btn-exc-approve-sel">Approve selected</button>
-          <button type="button" class="btn danger btn-small" id="btn-exc-deny-sel">Deny selected</button>
-          <button type="button" class="btn ghost btn-small" id="btn-exc-clear-sel">Clear</button>
-        </div>
         <div id="exc-list"></div>
+        <!-- Shown while requests are ticked: it sticks to the bottom of the screen until the end of this card -->
+        <div class="action-bar hidden" id="exc-bulk">
+          <div class="action-bar-row">
+            <span class="action-bar-count" id="exc-sel-count">0 selected</span>
+            <button type="button" class="btn ghost" id="btn-exc-clear-sel">Clear</button>
+          </div>
+          <div class="action-bar-row action-bar-btns">
+            <button type="button" class="btn" id="btn-exc-approve-sel">Approve selected</button>
+            <button type="button" class="btn danger" id="btn-exc-deny-sel">Deny selected</button>
+          </div>
+        </div>
       </div>
     </div>
     <div class="live-side">
-      <div class="portal-card">
+      <div class="portal-card" id="card-adjust">
         <h2>Adjustments</h2>
         <p class="step-hint">Credits are negative (attending Lock In: −2, sober monitoring, extra service). Demerits from hearings are positive. Every entry is kept.</p>
         <div id="adj-form">
         <label class="field-label" for="adj-uid">Brother</label>
         <select id="adj-uid" class="field"></select>
-        <div class="add-row">
-          <div style="flex:0 0 120px;"><label class="field-label" for="adj-points">Change</label><input id="adj-points" class="field" type="number" step="1" placeholder="-2"></div>
-          <div style="flex:0 0 170px;"><label class="field-label" for="adj-date">Date</label><input id="adj-date" class="field" type="date"></div>
+        <div class="add-row adj-row">
+          <div class="adj-points"><label class="field-label" for="adj-points">Change</label><input id="adj-points" class="field" type="number" step="1" placeholder="-2"></div>
+          <div class="adj-date"><label class="field-label" for="adj-date">Date</label><input id="adj-date" class="field" type="date"></div>
         </div>
         <label class="field-label" for="adj-reason">Reason</label>
         <input id="adj-reason" class="field" placeholder="e.g. Lock In attendance credit">
-        <button type="button" class="btn btn-primary btn-small" id="btn-adj" style="margin-top:0.5rem;">Add adjustment</button>
+        <button type="button" class="btn btn-block adj-add" id="btn-adj">Add adjustment</button>
         <p class="status-line" id="adj-status"></p>
         </div>
-        <details class="panel-collapse" id="adj-recent"><summary>Recent adjustments</summary><div class="table-scroll"><table class="admin-table"><thead><tr><th>Date</th><th>Brother</th><th>Change</th><th>Reason</th><th>By</th></tr></thead><tbody id="adj-tbody"></tbody></table></div></details>
+        <details class="panel-collapse" id="adj-recent"><summary>Recent adjustments</summary><ul class="stack-list" id="adj-list"></ul></details>
       </div>
-      <div class="portal-card">
+      <div class="portal-card" id="card-rollover">
         <h2>Roll-over from last term</h2>
         <p class="step-hint">Service shortfalls carried in. Edit a number if the previous term's count was wrong; the change is logged.</p>
-        <div class="table-scroll"><table class="admin-table"><thead><tr><th>Brother</th><th>Points</th><th>From</th></tr></thead><tbody id="ro-tbody"></tbody></table></div>
+        <ul class="stack-list ro-list" id="ro-list"></ul>
       </div>
     </div>
     </div>

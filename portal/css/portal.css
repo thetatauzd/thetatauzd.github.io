@@ -1168,17 +1168,6 @@ button, input, select, textarea { font-family: inherit; }
     -webkit-overflow-scrolling: touch;
     white-space: nowrap;
   }
-  /* Standards Board: long names wrap so Total and Standing stay on screen */
-  #db-table th:first-child, #db-table td:first-child {
-    white-space: normal;
-    min-width: 110px;
-    max-width: 110px;
-    padding-left: 6px;
-    padding-right: 6px;
-    font-size: 14px;             /* 98px of text width: an 11-letter bold name fits, so names break between words */
-    overflow-wrap: break-word;   /* only a single word wider than the cell may split */
-  }
-
   /* Phone fixes: 16px fields stop iOS zoom, 44px taps */
   input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not(.access-code-input),
   select, textarea { font-size: 16px !important; }
@@ -1595,11 +1584,15 @@ main.ops-section { max-width: 1500px; }
 .ops-section .req-actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-top: 0.5rem; }
 .ops-section .req-actions .field { max-width: 320px; margin: 0; }
 .ops-section .req-actions .btn { margin: 0; }
-.ops-section .group-head { display: flex; gap: 0.5rem; align-items: baseline; flex-wrap: wrap; margin: 1rem 0 0.45rem; padding-bottom: 0.25rem; border-bottom: 1px solid var(--line); font-weight: 600; }
-.ops-section .seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-.ops-section .seg button { border: none; background: var(--paper); min-height: 44px; padding: 0.35rem 0.9rem; font-size: 0.9375rem; font-weight: 600; cursor: pointer; font-family: inherit; color: var(--text); }
-.ops-section .seg button + button { border-left: 1px solid var(--line); }
-.ops-section .seg button.selected { background: var(--maroon); color: var(--cream); }
+.ops-section .group-head { display: flex; gap: 0.25rem 0.75rem; align-items: baseline; flex-wrap: wrap; margin: 1.5rem 0 0; padding-bottom: 0.5rem; border-bottom: 1px solid var(--line); font-family: var(--font-sans); font-size: 1rem; line-height: 1.4; font-weight: 700; color: var(--ink); }
+.ops-section .group-head:first-child { margin-top: 0.5rem; }
+.ops-section .group-head .group-title { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
+.ops-section .group-head .group-date { font-size: 0.9375rem; font-weight: 400; color: var(--muted); white-space: nowrap; }
+/* Segmented filter: a parchment track; the chosen button is a paper pill (.selected, set by the page script) */
+.ops-section .seg { display: flex; gap: 0.25rem; padding: 0.25rem; background: var(--parchment); border-radius: var(--radius-card); }
+.ops-section .seg button { flex: 1 1 auto; min-width: 0; min-height: 44px; margin: 0; padding: 0.25rem 0.375rem; border: 0; border-radius: var(--radius); background: transparent; font-size: 0.9375rem; font-weight: 600; line-height: 1.2; cursor: pointer; font-family: inherit; color: var(--muted); transition: background-color 150ms, color 150ms; }
+.ops-section .seg button:hover { color: var(--ink); }
+.ops-section .seg button.selected { background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px rgba(42, 13, 13, 0.12); }
 .ops-section .row-muted td { color: var(--muted); }
 .ops-section .timeline { list-style: none; margin: 0; padding: 0; }
 .ops-section .timeline li { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr) 3rem 3rem; gap: 0.6rem; align-items: baseline; padding: 0.45rem 0; border-bottom: 1px solid var(--line); font-size: 0.9375rem; }
@@ -1828,6 +1821,146 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
   .ops-section :not(.link-list) > a:not(.btn):not(.tap) { position: relative; }
   .ops-section :not(.link-list) > a:not(.btn):not(.tap)::after { content: ''; position: absolute; left: 50%; top: 50%; width: 100%; height: 100%; min-width: 44px; min-height: 44px; transform: translate(-50%, -50%); }
 }
+
+/* ── Standards Board (standards-board.html) ──
+   One column below 1024px: page head, the demerit dashboard (tiles, filters, one row per brother that opens on its
+   breakdown), the excuse queue (its bulk bar sticks to the bottom of the screen), adjustments, roll-over. From 769px a
+   brother's row is one line and the open breakdown has 3 columns. From 1024px the .live-grid puts the excuse queue
+   beside adjustments and roll-over, inside 1120px. Header and main stay direct children of body (the sign-in wall). */
+.ops-section.board-page { max-width: calc(var(--content-max) + 4rem); }
+.board-page .page-title-term { color: var(--maroon); }
+@media (min-width: 1024px) {
+  .ops-section.board-page { padding-left: 2rem; padding-right: 2rem; }
+}
+/* Card head: the title with a count chip at its right */
+.board-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; margin-bottom: 1rem; }
+.ops-section .board-head h2 { margin: 0; }
+.board-head .chip:empty { display: none; }
+.board-page .stat-tiles { margin-top: 0; }
+.board-filters { display: grid; gap: 0.75rem; margin: 1.25rem 0; }
+.ops-section .board-filters .field { max-width: none; }
+@media (min-width: 769px) {
+  .board-filters { grid-template-columns: minmax(0, 20rem) minmax(0, 15rem); }
+}
+.board-page .board-hint { margin-top: 1rem; }
+.ops-section .btn.board-export { margin-left: -1rem; }   /* a quiet button: its text lines up with the card's left edge */
+/* Field labels: 13px caps, muted (the design system's label) */
+.board-page .field-label { margin: 1rem 0 0.25rem; font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+
+/* Brother rows: <details class="roster-item"> > summary > .roster-line, then .roster-body. The summary line holds
+   the name with the roll number, a muted meta line (status, buy-out, override), the standing chip, the total and a
+   chevron. On phones name and meta stack on the left; the chip, the total and the chevron never wrap. */
+.roster { display: grid; gap: 0.75rem; }
+.roster-item { border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
+.roster-item > summary { display: block; list-style: none; cursor: pointer; padding: 0.75rem; border-radius: var(--radius); transition: background-color 150ms; }
+.roster-item > summary::-webkit-details-marker { display: none; }
+.roster-item > summary:hover { background: rgba(239, 231, 214, 0.35); }
+.roster-item[open] > summary { border-radius: var(--radius) var(--radius) 0 0; }
+.roster-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; grid-template-areas: "name chip total chev" "meta chip total chev"; align-items: center; column-gap: 0.5rem; }
+.roster-name { grid-area: name; min-width: 0; font-weight: 700; color: var(--ink); overflow-wrap: break-word; }
+.roster-roll { font-size: 0.9375rem; font-weight: 400; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+.roster-meta { grid-area: meta; min-width: 0; margin-top: 0.125rem; font-size: 0.875rem; color: var(--muted); overflow-wrap: break-word; font-variant-numeric: tabular-nums lining-nums; }
+.roster-meta > span:not(:last-child)::after { content: '\00a0\00b7'; color: var(--muted); }   /* "Inactive · Buy-out none": the line may break after a dot */
+.roster-meta .is-bad { color: var(--bad); }
+.roster-chip { grid-area: chip; justify-self: end; }
+.roster-total { grid-area: total; min-width: 2.5ch; text-align: right; font-size: 1.25rem; font-weight: 700; line-height: 1.2; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+.roster-total.is-bad { color: var(--bad); }
+.roster-chev { grid-area: chev; width: 0.5rem; height: 0.5rem; margin: 0 0.25rem; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-25%) rotate(45deg); transition: transform 150ms; }
+.roster-item[open] .roster-chev { transform: translateY(25%) rotate(-135deg); }
+.roster-item.is-muted .roster-name { color: var(--muted); }
+.roster-body { margin: 0 0.75rem; padding: 0.5rem 0 0.75rem; border-top: 1px solid var(--line); }
+.roster-body .ledger-row { padding: 0.25rem 0; }
+.roster-body .ledger-label { color: var(--muted); }
+.roster-body .ledger-value.is-good { color: var(--good); }
+.roster-body .ledger-value.is-bad { color: var(--bad); }
+.roster-body .ledger-row.is-total { padding-top: 0.5rem; }
+.roster-body .ledger-row.is-total .ledger-label { color: var(--text); font-weight: 700; }
+.roster-body .ledger-row.is-total .ledger-value { font-weight: 700; }
+.roster-foot { margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px dashed var(--line); }
+.roster-note { margin: 0.5rem 0 0; font-size: 0.9375rem; color: var(--muted); overflow-wrap: break-word; }
+.roster-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+.roster + .section-empty { padding-top: 0; }
+@media (max-width: 768px) {
+  .roster-actions .btn { flex: 1 1 auto; }
+}
+/* 360px and under: the total stays on the name line and the chip drops under it, so a long name keeps more room */
+@media (max-width: 360px) {
+  .roster-line { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "name total chev" "meta chip chev"; row-gap: 0.25rem; }
+  .roster-total, .roster-chip { align-self: start; }
+}
+@media (min-width: 769px) {
+  .roster { gap: 0.5rem; }
+  .roster-item > summary { padding: 0.625rem 1rem; }
+  .roster-line { grid-template-columns: minmax(0, 1fr) minmax(0, 15rem) 6.5rem 3rem 1.25rem; grid-template-areas: "name meta chip total chev"; column-gap: 1rem; }
+  .roster-meta { margin-top: 0; }
+  .roster-chip { justify-self: start; }
+  .roster-body { margin: 0 1rem; }
+  .roster-body .ledger { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 2rem; }
+  .roster-body .ledger-row.is-total { grid-column: 3; }
+}
+
+/* Excuse queue (#excuses: member.html links here). Filters, then flat request rows under event or brother heads. */
+.exc-filters { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.75rem; }
+.exc-filters .seg { flex: 1 1 100%; }
+.ops-section .exc-filters .field { flex: 1 1 100%; max-width: none; }
+@media (min-width: 769px) {
+  .exc-filters .seg { flex: 1 1 14rem; }
+}
+#excuses .req-card { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0; padding: 0.875rem 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+#excuses .req-card:last-child { border-bottom: 0; }
+/* The tick box: a 44px label around a 20px checkbox; the negative margin keeps the box near the card edge */
+#excuses .tap-check { flex: 0 0 44px; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -0.625rem 0 0 -0.75rem; cursor: pointer; }
+#excuses .tap-check input { width: 20px; height: 20px; margin: 0; accent-color: var(--maroon); cursor: pointer; }
+#excuses .req-main { flex: 1 1 auto; min-width: 0; }
+#excuses .req-title-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.5rem; }
+#excuses .req-name { flex: 1 1 auto; min-width: 0; color: var(--ink); overflow-wrap: break-word; }
+#excuses .req-chips { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; margin-left: auto; }
+#excuses .req-event { margin-top: 0.125rem; font-size: 0.9375rem; color: var(--text); overflow-wrap: break-word; }
+#excuses .req-event > span:not(:last-child)::after { content: '\00a0\00b7'; color: var(--muted); }
+#excuses .req-tags { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.5rem; }
+.tag { display: inline-block; padding: 0.0625rem 0.375rem; border-radius: 2px; background: var(--parchment); color: var(--text); font-size: 0.8125rem; line-height: 1.5; font-variant-numeric: tabular-nums lining-nums; }
+.tag--good { background: var(--good-bg); color: var(--good); }
+.tag--warn { background: var(--warn-bg); color: var(--warn); }
+.tag--bad { background: var(--bad-bg); color: var(--bad); }
+#excuses .req-stakes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; margin-top: 0.5rem; font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums lining-nums; }
+#excuses .req-reason { margin-top: 0.5rem; font-style: italic; color: var(--muted); }
+#excuses .req-reason:empty { display: none; }
+#excuses .req-decided { margin: 0.5rem 0 0; font-size: 0.9375rem; color: var(--muted); overflow-wrap: break-word; }
+#excuses .photo-row { margin: 0.5rem 0 0; gap: 0.5rem; }
+#excuses .photo-btn { min-height: 44px; padding: 0.5rem 1rem; border: 1px solid var(--maroon); border-radius: var(--radius); background: var(--paper); color: var(--maroon); font-size: 0.9375rem; font-weight: 600; }
+#excuses .photo-btn--loaded { max-width: 100%; padding: 0; border-color: var(--line); border-radius: var(--radius-card); }
+#excuses .photo-btn--loaded img { max-width: 100%; }
+#excuses .req-actions { gap: 0.5rem; margin-top: 0.75rem; }
+#excuses .req-actions .field { flex: 1 1 100%; max-width: none; }
+#excuses .req-actions .btn { flex: 1 1 8rem; }
+/* Bulk bar: the last thing in the card, full card width; it sticks to the bottom of the screen while the card runs past it */
+#excuses .action-bar { position: sticky; bottom: 0; z-index: 10; display: grid; gap: 0.5rem; margin: 1rem calc(-1 * var(--card-pad)) calc(-1 * var(--card-pad)); padding: 0.75rem var(--card-pad) 1rem; background: var(--paper); border-top: 1px solid var(--line); border-radius: 0 0 var(--radius-card) var(--radius-card); box-shadow: 0 -4px 6px -1px rgba(42, 13, 13, 0.05); }
+@media (min-width: 1024px) {
+  #excuses .action-bar { margin: 1rem -28px -28px; padding: 0.75rem 28px 1rem; }
+}
+.action-bar-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.action-bar-count { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums lining-nums; }
+.ops-section .action-bar-btns .btn { flex: 1 1 0; min-width: 0; padding-left: 0.5rem; padding-right: 0.5rem; }
+
+/* Adjustments: Change (a third) and Date share a row; the list of recent ones under it */
+.ops-section .add-row.adj-row { flex-wrap: nowrap; align-items: flex-start; }
+.board-page .adj-row > .adj-points { flex: 0 0 33.333%; min-width: 0; }
+.board-page .adj-row > .adj-date { flex: 1 1 0; min-width: 0; }
+.ops-section .btn.adj-add { margin-top: 1rem; }
+#adj-list { margin-top: 0.5rem; }
+#adj-list .stack-row-key.is-plus { color: var(--bad); }
+#adj-list .stack-row-key.is-minus { color: var(--good); }
+#adj-list .adj-reason { flex: 1 1 0; min-width: 0; white-space: normal; overflow-wrap: break-word; }
+#adj-list .adj-by { font-size: 0.875rem; font-style: italic; }
+
+/* Roll-over: name over "From Spring 2026" at the left, the points (an input for editors) at the right */
+.ro-list { margin-top: 1rem; }
+.ro-list .stack-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.ro-who { flex: 1 1 auto; min-width: 0; }
+.ro-who .stack-row-title { display: block; }
+.ro-list .stack-row-meta { margin-top: 0.125rem; }
+.ro-field { flex: 0 0 auto; }
+.ops-section .ro-list .ro-input { width: 5rem; max-width: 5rem; text-align: right; font-variant-numeric: tabular-nums lining-nums; }
 
 /* ── Home (index.html) ──
    One column below 1024px. From 1024px two columns inside 1120px: standing, quick actions and officer tools on the

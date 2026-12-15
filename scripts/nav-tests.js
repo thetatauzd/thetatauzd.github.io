@@ -195,6 +195,14 @@ var stackPhone = css.slice(css.indexOf('@media (max-width: 768px) {\n  .stack-ta
 ok('stacked tables: td.stack-key keeps the key number on the name line', /\.stack-table td\.stack-key \{[^}]*order: 1/.test(stackPhone));
 ok('stacked tables: td.stack-meta cells share one line under the title', /\.stack-table td\.stack-meta \{[^}]*order: 3/.test(stackPhone));
 
+// Standards Board (Task 6): no inline styles, the old table rule is gone, open rows survive a re-render.
+var sbHtml = require('fs').readFileSync(require('path').join(__dirname, '..', 'portal', 'standards-board.html'), 'utf8');
+var sbJs = require('fs').readFileSync(require('path').join(__dirname, '..', 'portal', 'js', 'standards-board.js'), 'utf8');
+ok('Standards Board: no inline style attributes in the page or its templates', !/\sstyle=/.test(sbHtml) && !/style=/.test(sbJs));
+ok('Standards Board: the retired #db-table phone rule is gone', css.indexOf('#db-table') === -1);
+ok('Standards Board: a brother row re-renders open when it was open (openRows by uid, kept on toggle)', /openRows\[r\.uid\] \? ' open'/.test(sbJs) && /addEventListener\('toggle', function \(\) \{ openRows\[this\.getAttribute\('data-uid'\)\] = this\.open;/.test(sbJs));
+ok('Standards Board: the bulk bar sits after the list, inside the excuse card', sbHtml.indexOf('id="exc-list"') < sbHtml.indexOf('id="exc-bulk"') && sbHtml.indexOf('id="exc-bulk"') < sbHtml.indexOf('class="live-side"'));
+
 console.log('');
 console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
 process.exit(fail ? 1 : 0);

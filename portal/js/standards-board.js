@@ -9,6 +9,7 @@
   var esc = C.esc, money = C.money;
   var me = null, S = null, term = null, all = null, rowsCache = [];
   var canEdit = false;   // only Standards (and admins) change demerits; settings holders get a read-only board
+  var openRows = {};     // uid -> true while that brother's row is open, so a re-render (search, a write) keeps it open
 
   function $(id) { return document.getElementById(id); }
 
@@ -21,12 +22,24 @@
   }
   function setStatus(id, msg, kind) { var el = $(id); el.textContent = msg || ''; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
   function name(uid) { var d = all.directory[uid]; return d ? d.name : uid; }
-  function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(t) + '</span>'; }
+  function pill(t, cls) { return '<span class="chip' + (cls ? ' chip--' + cls : '') + '">' + esc(t) + '</span>'; }
+  function tag(t, cls) { return '<span class="tag' + (cls ? ' tag--' + cls : '') + '">' + esc(t) + '</span>'; }
+  function cap(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
+  /** "Nov 29": the term is in the page title, so dates drop the year. */
+  function day(v) { return C.fmtDate(v).replace(/, \d{4}$/, ''); }
+  function demerits(n) { return n === 1 ? '1 demerit' : n + ' demerits'; }
   function standingCls(s) { return s === 'bad' ? 'bad' : (s === 'warning' ? 'warn' : 'good'); }
   function standingLabel(s) { return s === 'bad' ? 'Bad' : (s === 'warning' ? 'Warning' : 'Good'); }
+  function statusLabel(s) { return (S.statuses && S.statuses[s] && S.statuses[s].label) || cap(s); }
+  /** A term's name: terms/{id}.label when it says more than the id (the live F26 record's label is just 'F26'), else termName(id). */
+  function labelOf(rec, id) { return (rec && rec.label && rec.label !== id) ? rec.label : C.termName(id); }
+  /** One dotted-leader line: "Carried in ........ 4". */
+  function ledgerRow(label, value, valueCls, rowCls) {
+    return '<li class="ledger-row' + (rowCls ? ' ' + rowCls : '') + '"><span class="ledger-label">' + esc(label) + '</span><span class="ledger-leader"></span><span class="ledger-value' + (valueCls ? ' ' + valueCls : '') + '">' + esc(value) + '</span></li>';
+  }
 
   function reload() {
-    return PortalOps.loadTermFacts(term).then(function (f) { all = f; S = f.settings; renderAll(); });
+    return PortalOps.loadTermFacts(term).then(function (f) { all = f; S = f.settings; $('page-term').textContent = labelOf(f.termRecord, term); renderAll(); });
   }
 
   function computeRows(includeInactive) {
@@ -45,7 +58,6 @@
     var rows = computeRows(f === 'all');
     rowsCache = rows;
     var active = rows.filter(function (r) { return C.isActiveStatus(r.status, S); });
-    $('db-term').textContent = term;
     $('db-active').textContent = active.length;
     $('db-warn').textContent = active.filter(function (r) { return r.standing === 'warning'; }).length;
     $('db-bad').textContent = active.filter(function (r) { return r.standing === 'bad'; }).length;
@@ -56,22 +68,52 @@
       if (q && (r.name + ' ' + r.roll).toLowerCase().indexOf(q) === -1) return false;
       return true;
     }).sort(function (a, b) { return b.total - a.total || a.name.localeCompare(b.name); });
-    $('db-tbody').innerHTML = shown.length ? shown.map(function (r) {
-      var ov = (all.standing || {})[r.uid];
-      return '<tr' + (C.isActiveStatus(r.status, S) ? '' : ' class="row-muted"') + '><td><a href="member?uid=' + encodeURIComponent(r.uid) + '"><strong>' + esc(r.name) + '</strong></a>' + (C.isActiveStatus(r.status, S) ? '' : ' ' + pill(r.status)) + '</td>' +
-        '<td><strong>' + r.total + '</strong></td><td>' + pill(standingLabel(r.standing), standingCls(r.standing)) + (ov && ov.override ? ' <span title="' + esc(ov.reason || '') + '" style="font-size:0.75rem; color:#999;">override</span>' : '') + '</td>' +
-        '<td>' + esc(r.roll) + '</td>' +
-        '<td>' + r.rolloverPoints + '</td><td>' + r.chapterAbsences + '</td><td>' + r.chapterDemerits + '</td><td>' + r.otherEventDemerits + '</td><td>' + r.paymentDemerits + '</td><td>' + r.adjustmentsTotal + (r.serviceCredit ? ' <span style="color:#2e7d32;">' + r.serviceCredit + '</span>' : '') + '</td>' +
-        '<td>' + (r.buyout ? money(r.buyout) : '\u2014') + '</td><td>' + r.service.approvedHours + ' of ' + r.service.hoursRequired + ' h · ' + r.service.distinctEvents + ' ev</td><td>' + (r.serviceShortfallNext ? '+' + r.serviceShortfallNext : '0') + '</td>' +
-        '<td>' + (canEdit ? '<button type="button" class="btn-text ov-btn" data-uid="' + esc(r.uid) + '">standing…</button>' : '') + '</td></tr>';
-    }).join('') : '<tr><td colspan="14" class="section-empty">Nobody matches.</td></tr>';
-    $('db-tbody').querySelectorAll('.ov-btn').forEach(function (b) { b.addEventListener('click', function () { overrideStanding(this.getAttribute('data-uid')); }); });
+    $('db-count').textContent = shown.length + (shown.length === 1 ? ' brother' : ' brothers');
+    // One row per brother: name, roll, buy-out, standing and total on the summary line; the breakdown that adds up to
+    // the total, the member link and the standing override inside.
+    $('db-list').innerHTML = shown.length ? shown.map(function (r) {
+      var ov = (all.standing || {})[r.uid], active = C.isActiveStatus(r.status, S), bad = r.standing === 'bad';
+      var override = !!(ov && ov.override);
+      var meta = [active ? '' : '<span>' + esc(statusLabel(r.status)) + '</span>',
+        '<span' + (r.buyout ? ' class="is-bad"' : '') + '>Buy-out ' + (r.buyout ? esc(money(r.buyout)) : 'none') + '</span>',
+        override ? '<span>Override</span>' : ''].filter(Boolean).join(' ');
+      var svc = r.service.approvedHours + ' of ' + r.service.hoursRequired + ' h \u00b7 ' + r.service.distinctEvents + (r.service.distinctEvents === 1 ? ' event' : ' events');
+      return '<details class="roster-item' + (active ? '' : ' is-muted') + '" data-uid="' + esc(r.uid) + '"' + (openRows[r.uid] ? ' open' : '') + '>' +
+        '<summary><span class="roster-line">' +
+          '<span class="roster-name">' + esc(r.name) + (r.roll ? ' <span class="roster-roll">#' + esc(r.roll) + '</span>' : '') + '</span>' +
+          '<span class="roster-meta">' + meta + '</span>' +
+          '<span class="roster-chip">' + pill(standingLabel(r.standing), standingCls(r.standing)) + '</span>' +
+          '<span class="roster-total' + (bad ? ' is-bad' : '') + '">' + esc(r.total) + '</span>' +
+          '<span class="roster-chev" aria-hidden="true"></span>' +
+        '</span></summary>' +
+        '<div class="roster-body">' +
+          '<ul class="ledger roster-ledger">' +
+            ledgerRow('Carried in', r.rolloverPoints) +
+            ledgerRow('Chapter absences (' + r.chapterAbsences + ')', r.chapterDemerits) +
+            ledgerRow('Other events', r.otherEventDemerits) +
+            ledgerRow('Late payments', r.paymentDemerits) +
+            ledgerRow('Adjustments', r.adjustmentsTotal, r.adjustmentsTotal < 0 ? 'is-good' : '') +
+            ledgerRow('Service credit', r.serviceCredit, r.serviceCredit < 0 ? 'is-good' : '') +
+            ledgerRow('Total', r.total, bad ? 'is-bad' : '', 'is-total') +
+          '</ul>' +
+          '<ul class="ledger roster-foot">' +
+            ledgerRow('Buy-out', r.buyout ? money(r.buyout) : 'none', r.buyout ? 'is-bad' : '') +
+            ledgerRow('Service', svc) +
+            ledgerRow('Next term carry', r.serviceShortfallNext ? '+' + r.serviceShortfallNext : '0') +
+          '</ul>' +
+          (override ? '<p class="roster-note">Standing set to ' + esc(standingLabel(ov.override)) + ' by override' + (ov.reason ? ': ' + esc(ov.reason) : '') + '</p>' : '') +
+          '<div class="roster-actions"><a class="btn secondary" href="member?uid=' + encodeURIComponent(r.uid) + '">Member page</a>' +
+            (canEdit ? '<button type="button" class="btn secondary ov-btn" data-uid="' + esc(r.uid) + '">Standing override…</button>' : '') + '</div>' +
+        '</div></details>';
+    }).join('') : '<p class="section-empty">Nobody matches.</p>';
+    $('db-list').querySelectorAll('.roster-item').forEach(function (d) { d.addEventListener('toggle', function () { openRows[this.getAttribute('data-uid')] = this.open; }); });
+    $('db-list').querySelectorAll('.ov-btn').forEach(function (b) { b.addEventListener('click', function () { overrideStanding(this.getAttribute('data-uid')); }); });
   }
 
   function overrideStanding(uid) {
     if (!canEdit) return;
     var cur = (all.standing || {})[uid] || {};
-    var v = prompt('Standing override for ' + name(uid) + ' — type good, warning, bad, or leave blank to remove the override:', cur.override || '');
+    var v = prompt('Standing override for ' + name(uid) + '. Type good, warning or bad, or leave it blank to remove the override.', cur.override || '');
     if (v === null) return;
     v = v.trim().toLowerCase();
     if (v && ['good', 'warning', 'bad'].indexOf(v) === -1) return alert('Use good, warning or bad.');
@@ -88,7 +130,7 @@
   // what the brother's term looks like, the reason and any photos.
 
   var excTab = 'pending', excGroup = 'event', excSel = {}, demCache = {};
-  var KIND = { absent: 'Missing it', late: 'Arriving late', leaveEarly: 'Leaving early' };
+  var KIND = { absent: 'Absent', late: 'Arriving late', leaveEarly: 'Leaving early' };
 
   function allExcuses() {
     var list = [];
@@ -100,38 +142,47 @@
   function excEvent(x) { return x.eventId ? ((all.events || {})[x.eventId] || { title: x.eventId, missing: true }) : { title: x.eventText || 'Unlisted event', date: x.eventDate, unlisted: true }; }
   function demFor(uid) { return demCache[uid] || (demCache[uid] = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), S, { pnm: (all.directory[uid] || {}).status === 'pnm' })); }
 
+  /**
+   * One request: a 44px tick box (pending, editors only), then the name with the kind and status chips, the event,
+   * tags (timing, category, doctor's note, request n of m, PNM), what is at stake, the reason, photos, the decided
+   * line, and the link-to-event select, note and Approve/Deny for editors.
+   */
   function excuseCard(x, counts) {
     var ev = excEvent(x), def = S.eventTypes[ev.type] || S.eventTypes.other;
     var dem = demFor(x.uid), free = C.freeAbsences(dem, S);
-    var stakes = ev.unlisted ? 'event not linked yet' : 'unexcused ' + def.unexcused + ' · excused ' + def.excused;
-    var ctx = [
-      pill(KIND[x.kind || 'absent'] + (x.time ? ' ~' + x.time : ''), x.kind && x.kind !== 'absent' ? '' : ''),
-      x.afterEvent ? pill('sent after the event', 'bad') : (x.lateSubmission ? pill('inside ' + S.policy.attendance.excuseHoursBefore + ' h', 'warn') : pill('on time', 'good')),
-      x.category ? pill(x.category) : '',
-      x.category === 'sick' ? pill(PortalPhotos.photoIdList(x.photoIds).length ? 'photo attached' : "no doctor's note", PortalPhotos.photoIdList(x.photoIds).length ? 'good' : 'warn') : '',
-      pill(dem.total + ' demerits', dem.standing === 'bad' ? 'bad' : (dem.standing === 'warning' ? 'warn' : '')),
-      ev.type === 'chapter' ? pill(free.left + ' of ' + free.allowed + ' free absences left') : '',
-      pill('request ' + counts.nth + ' of ' + counts.total + ' this term'),
-      (all.directory[x.uid] || {}).status === 'pnm' ? pill('PNM') : ''
-    ].filter(Boolean).join(' ');
-    var statusPill = pill(x.status === 'pending' ? (canEdit ? 'to decide' : 'waiting') : x.status, x.status === 'approved' ? 'good' : (x.status === 'denied' ? 'bad' : 'warn'));
-    var linkSel = ev.unlisted ? '<select class="field exc-link" data-k="' + esc(x.uid + '|' + x.id) + '" style="max-width:260px; margin:0;"><option value="">Link to an event…</option>' +
-      C.values(all.events).sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); }).map(function (e) { return '<option value="' + esc(e.key) + '">' + esc(e.title) + (e.date ? ' · ' + C.fmtDate(e.date) : '') + '</option>'; }).join('') + '</select>' : '';
-    var decided = x.status !== 'pending';
+    var k = x.uid + '|' + x.id, kind = x.kind || 'absent', photos = PortalPhotos.photoIdList(x.photoIds).length;
+    var tags = [
+      x.afterEvent ? tag('Sent after the event', 'bad') : (x.lateSubmission ? tag('Late request, inside ' + S.policy.attendance.excuseHoursBefore + ' h', 'warn') : tag('On time', 'good')),
+      x.category ? tag(cap(x.category)) : '',
+      x.category === 'sick' ? (photos ? tag('Photo attached', 'good') : tag("No doctor's note", 'warn')) : '',
+      tag('Request ' + counts.nth + ' of ' + counts.total + ' this term'),
+      (all.directory[x.uid] || {}).status === 'pnm' ? tag('PNM') : ''
+    ].join('');
+    var stakes = '<span>' + (ev.unlisted ? 'Event not linked yet' : esc(demerits(def.unexcused) + ' unexcused, ' + def.excused + ' excused')) + '</span>' +
+      (ev.type === 'chapter' ? '<span>' + free.left + ' of ' + free.allowed + ' free absences left</span>' : '') +
+      pill('Now at ' + demerits(dem.total), dem.standing === 'bad' ? 'bad' : (dem.standing === 'warning' ? 'warn' : ''));
+    var kindChip = pill(KIND[kind] + (x.time ? ' ~' + x.time : ''), kind === 'absent' ? 'bad' : 'warn');
+    var statusChip = pill(x.status === 'pending' ? (canEdit ? 'To decide' : 'Waiting') : cap(x.status), x.status === 'approved' ? 'good' : (x.status === 'denied' ? 'bad' : 'warn'));
+    var linkSel = ev.unlisted ? '<select class="field exc-link" data-k="' + esc(k) + '" aria-label="Link to an event"><option value="">Link to an event…</option>' +
+      C.values(all.events).sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); }).map(function (e) { return '<option value="' + esc(e.key) + '">' + esc(e.title) + (e.date ? ' · ' + day(e.date) : '') + '</option>'; }).join('') + '</select>' : '';
+    var decided = x.status !== 'pending', pick = !decided && canEdit;
     if (!canEdit) linkSel = '';
-    return '<div class="req-card" data-k="' + esc(x.uid + '|' + x.id) + '">' +
-      '<div class="req-head">' + (decided || !canEdit ? '' : '<input type="checkbox" class="exc-cb" data-k="' + esc(x.uid + '|' + x.id) + '"' + (excSel[x.uid + '|' + x.id] ? ' checked' : '') + '>') +
-      '<strong>' + esc(name(x.uid)) + '</strong><span>' + esc(ev.title) + '</span><span class="pick-sub">' + esc(ev.date ? C.fmtDate(ev.date) : '') + (ev.unlisted ? '' : ' · ' + esc(def.label)) + ' · ' + esc(stakes) + '</span>' + statusPill + '</div>' +
-      '<div class="req-context">' + ctx + '</div>' +
-      '<div class="req-body">' + esc(x.reason || '') + '</div>' +
+    return '<div class="req-card" data-k="' + esc(k) + '">' +
+      (pick ? '<label class="tap-check"><input type="checkbox" class="exc-cb" data-k="' + esc(k) + '"' + (excSel[k] ? ' checked' : '') + '><span class="visually-hidden">Select ' + esc(name(x.uid) + ', ' + ev.title) + '</span></label>' : '') +
+      '<div class="req-main">' +
+      '<div class="req-title-line"><strong class="req-name">' + esc(name(x.uid)) + '</strong><span class="req-chips">' + kindChip + statusChip + '</span></div>' +
+      '<div class="req-event">' + ['<span>' + esc(ev.title) + '</span>', ev.date ? '<span>' + esc(day(ev.date)) + '</span>' : '', ev.unlisted ? '' : '<span>' + esc(def.label) + '</span>'].filter(Boolean).join(' ') + '</div>' +
+      '<div class="req-tags">' + tags + '</div>' +
+      '<div class="req-stakes">' + stakes + '</div>' +
+      '<div class="req-body req-reason">' + esc(x.reason || '') + '</div>' +
       PortalPhotos.buttonsHtml('excuse', term, x.uid, x.photoIds) +
-      (decided ? '<div class="pick-sub" style="margin-top:0.35rem;">' + esc(x.status) + (x.reviewedByName ? ' by ' + esc(x.reviewedByName) : '') + (x.reviewedAt ? ' · ' + esc(C.fmtDate(x.reviewedAt)) : '') + (x.reviewNote ? ' · “' + esc(x.reviewNote) + '”' : '') + '</div>' : '') +
-      (!canEdit ? '</div>' :
+      (decided ? '<p class="req-decided">' + esc(cap(x.status)) + (x.reviewedByName ? ' by ' + esc(x.reviewedByName) : '') + (x.reviewedAt ? ' · ' + esc(day(x.reviewedAt)) : '') + (x.reviewNote ? ' · “' + esc(x.reviewNote) + '”' : '') + '</p>' : '') +
+      (!canEdit ? '</div></div>' :
       '<div class="req-actions">' + linkSel +
-      '<input class="field exc-note" data-k="' + esc(x.uid + '|' + x.id) + '" placeholder="Note back to them (optional)" value="' + (decided ? esc(x.reviewNote || '') : '') + '">' +
-      (x.status !== 'approved' ? '<button type="button" class="btn btn-primary btn-small exc-act" data-k="' + esc(x.uid + '|' + x.id) + '" data-v="approved">' + (decided ? 'Change to approved' : 'Approve') + '</button>' : '') +
-      (x.status !== 'denied' ? '<button type="button" class="btn danger btn-small exc-act" data-k="' + esc(x.uid + '|' + x.id) + '" data-v="denied">' + (decided ? 'Change to denied' : 'Deny') + '</button>' : '') +
-      '</div></div>');
+      '<input class="field exc-note" data-k="' + esc(k) + '" placeholder="Note back to them (optional)" aria-label="Note back to ' + esc(name(x.uid)) + ' (optional)" value="' + (decided ? esc(x.reviewNote || '') : '') + '">' +
+      (x.status !== 'approved' ? '<button type="button" class="btn exc-act" data-k="' + esc(k) + '" data-v="approved">' + (decided ? 'Change to approved' : 'Approve') + '</button>' : '') +
+      (x.status !== 'denied' ? '<button type="button" class="btn danger exc-act" data-k="' + esc(k) + '" data-v="denied">' + (decided ? 'Change to denied' : 'Deny') + '</button>' : '') +
+      '</div></div></div>');
   }
 
   function renderExcuses() {
@@ -147,7 +198,7 @@
       var c = perBrother[x.uid] || (perBrother[x.uid] = { total: 0, nth: {} }); c.total++; c.nth[x.id] = c.total;
     });
     var pending = list.filter(function (x) { return x.status === 'pending'; });
-    $('exc-count').textContent = pending.length ? pending.length + (canEdit ? ' to decide' : ' waiting') : 'all caught up';
+    $('exc-count').textContent = pending.length ? pending.length + (canEdit ? ' to decide' : ' waiting') : 'All caught up';
     var q = ($('exc-search').value || '').trim().toLowerCase();
     var shown = list.filter(function (x) {
       if (excTab === 'pending' && x.status !== 'pending') return false;
@@ -159,7 +210,7 @@
     shown.forEach(function (x) {
       var ev = excEvent(x);
       var key = excGroup === 'event' ? (x.eventId || 'unlisted:' + ev.title) : x.uid;
-      if (!groups[key]) { groups[key] = { label: excGroup === 'event' ? ev.title : name(x.uid), sub: excGroup === 'event' ? (ev.date ? C.fmtDate(ev.date) : '') : '', sort: excGroup === 'event' ? String(ev.date || '9999') : name(x.uid), items: [] }; order.push(key); }
+      if (!groups[key]) { groups[key] = { label: excGroup === 'event' ? ev.title : name(x.uid), sub: excGroup === 'event' ? (ev.date ? day(ev.date) : '') : '', sort: excGroup === 'event' ? String(ev.date || '9999') : name(x.uid), items: [] }; order.push(key); }
       groups[key].items.push(x);
     });
     order.sort(function (a, b) { return groups[a].sort.localeCompare(groups[b].sort); });
@@ -167,7 +218,7 @@
     $('exc-list').innerHTML = order.length ? order.map(function (k) {
       var g = groups[k];
       g.items.sort(function (a, b) { return (a.submittedAt || 0) - (b.submittedAt || 0); });
-      return '<div class="group-head"><span>' + esc(g.label) + '</span><span class="pick-sub">' + esc(g.sub) + '</span>' + pill(g.items.length + (g.items.length === 1 ? ' request' : ' requests')) + '</div>' +
+      return '<h3 class="group-head"><span class="group-title">' + esc(g.label) + '</span>' + (g.sub ? '<span class="group-date">' + esc(g.sub) + '</span>' : '') + pill(g.items.length + (g.items.length === 1 ? ' request' : ' requests')) + '</h3>' +
         g.items.map(function (x) { return excuseCard(x, { nth: perBrother[x.uid].nth[x.id], total: perBrother[x.uid].total }); }).join('');
     }).join('') : '<p class="section-empty">' + (excTab === 'pending' ? (canEdit ? 'Nothing waiting on you.' : 'Nothing waiting.') : 'No requests match.') + '</p>';
 
@@ -217,9 +268,12 @@
     var list = [];
     Object.keys(all.adjustments || {}).forEach(function (uid) { Object.keys(all.adjustments[uid]).forEach(function (id) { list.push(Object.assign({ uid: uid }, all.adjustments[uid][id])); }); });
     list.sort(function (a, b) { return String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')); });
-    $('adj-tbody').innerHTML = list.slice(0, 60).map(function (a) {
-      return '<tr><td>' + esc(C.fmtDate(a.date)) + '</td><td>' + esc(name(a.uid)) + '</td><td>' + esc((a.points > 0 ? '+' : '') + a.points) + '</td><td>' + esc(a.reason || '') + '</td><td>' + esc(a.enteredBy || a.createdByName || '') + '</td></tr>';
-    }).join('') || '<tr><td colspan="5" class="section-empty">None yet.</td></tr>';
+    $('adj-list').innerHTML = list.slice(0, 60).map(function (a) {
+      var by = a.enteredBy || a.createdByName || '';
+      return '<li class="stack-row"><span class="stack-row-head"><span class="stack-row-title">' + esc(name(a.uid)) + '</span><span class="stack-row-key' + (a.points > 0 ? ' is-plus' : (a.points < 0 ? ' is-minus' : '')) + '">' + esc((a.points > 0 ? '+' : '') + a.points) + '</span></span>' +
+        '<span class="stack-row-meta"><span>' + esc(day(a.date)) + '</span>' + (a.reason ? '<span class="adj-reason">' + esc(a.reason) + '</span>' : '') + '</span>' +
+        (by ? '<p class="stack-row-note adj-by">By ' + esc(by) + '</p>' : '') + '</li>';
+    }).join('') || '<li class="section-empty">None yet.</li>';
   }
 
   function addAdjustment() {
@@ -241,10 +295,11 @@
   function renderRollover() {
     var ro = all.rollover || {};
     var uids = Object.keys(ro).sort(function (a, b) { return (ro[b].points || 0) - (ro[a].points || 0) || name(a).localeCompare(name(b)); });
-    $('ro-tbody').innerHTML = uids.length ? uids.map(function (uid) {
-      return '<tr><td>' + esc(name(uid)) + '</td><td>' + (canEdit ? '<input type="number" class="field ro-input" data-uid="' + esc(uid) + '" value="' + esc(ro[uid].points || 0) + '" style="max-width:90px; padding:0.25rem 0.4rem;">' : esc(ro[uid].points || 0)) + '</td><td>' + esc(ro[uid].from || '') + '</td></tr>';
-    }).join('') : '<tr><td colspan="3" class="section-empty">Nothing carried in.</td></tr>';
-    $('ro-tbody').querySelectorAll('.ro-input').forEach(function (inp) {
+    $('ro-list').innerHTML = uids.length ? uids.map(function (uid) {
+      return '<li class="stack-row"><span class="ro-who"><span class="stack-row-title">' + esc(name(uid)) + '</span>' + (ro[uid].from ? '<span class="stack-row-meta"><span>From ' + esc(C.termName(ro[uid].from)) + '</span></span>' : '') + '</span>' +
+        (canEdit ? '<label class="ro-field"><span class="visually-hidden">Roll-over points for ' + esc(name(uid)) + '</span><input type="number" class="field ro-input" data-uid="' + esc(uid) + '" value="' + esc(ro[uid].points || 0) + '"></label>' : '<span class="stack-row-key">' + esc(ro[uid].points || 0) + '</span>') + '</li>';
+    }).join('') : '<li class="section-empty">Nothing carried in.</li>';
+    $('ro-list').querySelectorAll('.ro-input').forEach(function (inp) {
       var uid = inp.getAttribute('data-uid'), orig = inp.value;
       inp.addEventListener('change', function () {
         if (!canEdit) return;
