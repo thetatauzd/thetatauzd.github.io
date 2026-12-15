@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Member Record</title>
+  <title>Brother Portal – Member record</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=53">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="css/portal.css?v=55">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -15,7 +15,7 @@
 <body class="auth-pending">
   <div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div>
   <header class="portal-header">
-    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>Member Record</h1></div>
+    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>Member record</h1></div>
     <div class="user-info">
       <div class="nav-dropdown hidden" id="ops-dropdown">
         <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--ops" id="ops-dd-toggle">Chapter Ops</button>
@@ -33,6 +33,10 @@
   </header>
 
   <main class="portal-container ops-section">
+    <div class="page-head">
+      <h1 class="page-title">Member record</h1>
+      <span class="title-rule" aria-hidden="true"></span>
+    </div>
     <p id="page-status" class="step-hint">Loading…</p>
     <div id="page-body" class="hidden">
       <div class="portal-card">
@@ -46,11 +50,11 @@
       <div class="live-grid">
         <div class="live-main">
           <div class="portal-card hidden" id="sec-timeline"><h2>Demerit history</h2><ul class="timeline" id="m-timeline"></ul></div>
-          <div class="portal-card hidden" id="sec-attendance"><h2>Attendance <span class="count-pill" id="m-free"></span></h2><div class="table-scroll"><table class="admin-table"><thead><tr><th>Event</th><th>Date</th><th>Type</th><th>Mark</th></tr></thead><tbody id="m-att"></tbody></table></div></div>
-          <div class="portal-card hidden" id="sec-excuses"><h2>Excuse requests</h2><div id="m-excuses"></div><p class="step-hint">Rule on these from the <a href="standards-board#excuses">Standards Board</a>.</p></div>
+          <div class="portal-card hidden" id="sec-attendance"><h2>Attendance <span class="count-pill" id="m-free"></span></h2><div class="table-scroll"><table class="admin-table stack-table"><thead><tr><th>Event</th><th>Date</th><th>Type</th><th>Mark</th></tr></thead><tbody id="m-att"></tbody></table></div></div>
+          <div class="portal-card hidden" id="sec-excuses"><h2>Excuse requests</h2><div id="m-excuses"></div><p class="step-hint">Rule on these on the <a href="standards-board#excuses">Demerits</a> page.</p></div>
         </div>
         <div class="live-side">
-          <div class="portal-card hidden" id="sec-ledger"><h2>Dues &amp; fees <span class="count-pill" id="m-balance"></span></h2><div class="table-scroll"><table class="admin-table"><thead><tr><th>Item</th><th>Amount</th><th>Due</th><th>Status</th><th>Left</th></tr></thead><tbody id="m-ledger"></tbody></table></div><p class="step-hint">Record payments, waivers and plans from the <a href="treasurer">Treasurer</a> page.</p></div>
+          <div class="portal-card hidden" id="sec-ledger"><h2>Dues &amp; fees <span class="count-pill" id="m-balance"></span></h2><div class="table-scroll"><table class="admin-table stack-table"><thead><tr><th>Item</th><th>Amount</th><th>Due</th><th>Status</th><th>Left</th></tr></thead><tbody id="m-ledger"></tbody></table></div><p class="step-hint">Record payments, waivers and plans from the <a href="treasurer">Treasurer</a> page.</p></div>
           <div class="portal-card hidden" id="sec-service"><h2>Service hours <span class="count-pill" id="m-svc"></span></h2><div id="m-service"></div><p class="status-line" id="m-svc-status"></p></div>
           <div class="portal-card hidden" id="sec-status"><h2>Status history</h2><div id="m-status"></div></div>
         </div>
@@ -61,11 +65,11 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=53"></script>
-  <script src="js/auth.js?v=53"></script>
-  <script src="js/ops-core.js?v=53"></script>
-  <script src="js/ops-db.js?v=53"></script>
-  <script src="js/ops-photos.js?v=53"></script>
-  <script src="js/member.js?v=53"></script>
+  <script src="js/firebase-config.js?v=55"></script>
+  <script src="js/auth.js?v=55"></script>
+  <script src="js/ops-core.js?v=55"></script>
+  <script src="js/ops-db.js?v=55"></script>
+  <script src="js/ops-photos.js?v=55"></script>
+  <script src="js/member.js?v=55"></script>
 </body>
 </html>

@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brother Portal | Pending approval</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=53">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="css/portal.css?v=55">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -25,7 +25,8 @@
   <main class="portal-container">
     <div class="portal-card pending-message">
       <h2>Waiting for approval</h2>
-      <p>Your registration has been submitted. An admin will approve your account soon. You’ll be able to access the brother portal and voting after that.</p>
+      <p id="asked-for" class="hidden"></p>
+      <p>Your registration has been submitted. An admin will approve your account soon. You’ll be able to use the chapter portal after that. Voting follows your status: active brothers vote.</p>
       <p>If you have questions, contact the Regent or Standards.</p>
     </div>
   </main>
@@ -33,14 +34,21 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=53"></script>
-  <script src="js/auth.js?v=53"></script>
+  <script src="js/firebase-config.js?v=55"></script>
+  <script src="js/auth.js?v=55"></script>
   <script>
     (function() {
       PortalAuth.requireAuth({ page: 'pending', redirect: true }).then(function(profile) {
         if (!profile) return;
         PortalAuth.revealPage();
         document.getElementById('user-email').textContent = profile.email || '';
+        var kinds = { active: 'an active brother', pnm: 'a pledge (PNM)', alumnus: 'an alumnus' };
+        firebase.database().ref('users/' + profile.uid + '/requestedStatus').once('value').then(function(snap) {
+          if (!Object.prototype.hasOwnProperty.call(kinds, snap.val())) return;
+          var asked = document.getElementById('asked-for');
+          asked.textContent = 'You asked to join as ' + kinds[snap.val()] + '.';
+          asked.classList.remove('hidden');
+        }).catch(function() {});
 
         // Watch for role change in real time — redirect as soon as admin approves
         var db = firebase.database();

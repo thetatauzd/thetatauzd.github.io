@@ -48,9 +48,9 @@
       var typeDef = S.eventTypes[ev.type] || S.eventTypes.other;
       var att = attendance[ev.key] || {};
       var present = Object.keys(att).filter(function (u) { return att[u].present; }).length;
-      var cls = ev.key === selected ? ' style="background:#fffde7;"' : '';
-      return '<tr class="ev-row" data-id="' + esc(ev.key) + '"' + cls + ' style="cursor:pointer;"><td><strong>' + esc(ev.title) + '</strong></td><td>' + esc(C.fmtDate(ev.date)) + '</td><td>' + esc(typeDef.label) + '</td><td>' +
-        (ev.recorded ? present + ' / ' + Object.keys(att).length : '<span style="color:#999;">not taken</span>') + '</td></tr>';
+      var cls = ev.key === selected ? ' style="background:var(--maroon-50);"' : '';
+      return '<tr class="ev-row" data-id="' + esc(ev.key) + '"' + cls + '><td><strong>' + esc(ev.title) + '</strong></td><td class="stack-meta">' + esc(C.shortDate(ev.date)) + '</td><td class="stack-meta">' + esc(typeDef.label) + '</td><td class="stack-key">' +
+        (ev.recorded ? present + ' / ' + Object.keys(att).length : '<span style="color:var(--muted);">not taken</span>') + '</td></tr>';
     }).join('') : '<tr><td colspan="4" class="section-empty">No events yet. Add the first one below.</td></tr>';
     $('ev-tbody').querySelectorAll('.ev-row').forEach(function (tr) { tr.addEventListener('click', function () { select(this.getAttribute('data-id')); }); });
   }
@@ -61,8 +61,11 @@
     $('ev-type').innerHTML = types.map(function (t) { return '<option value="' + esc(t.key) + '">' + esc(t.label) + '</option>'; }).join('');
     $('ev-type').addEventListener('change', typeHint); typeHint();
   }
+  /** '+2' / '-2' / '0': a credit or a charge with its sign. */
+  function signed(n) { n = Number(n) || 0; return (n > 0 ? '+' : '') + n; }
   function typeHint() {
     var t = S.eventTypes[$('ev-type').value]; if (!t) return;
+    if (t.attended && !t.unexcused && !t.excused) { $('ev-type-hint').textContent = signed(t.attended) + ' for attending; no penalty for missing it' + (t.source ? ' · ' + t.source : ''); return; }
     $('ev-type-hint').textContent = 'Unexcused: ' + t.unexcused + ' demerit' + (t.unexcused === 1 ? '' : 's') + ' · Excused: ' + t.excused + (t.freePerTerm ? ' · First ' + t.freePerTerm + ' unexcused absences per term are free' : '') + (t.source ? ' · ' + t.source : '');
   }
 
@@ -95,8 +98,10 @@
     }
     var typeDef = S.eventTypes[ev.type] || S.eventTypes.other;
     $('take-title').textContent = ev.title;
-    $('take-sub').textContent = (ev.date ? C.fmtDate(ev.date) + ' · ' : '') + typeDef.label + (ev.recorded ? ' · recorded' : ' · not yet recorded');
-    $('take-worth').textContent = 'Worth: ' + typeDef.unexcused + ' unexcused / ' + typeDef.excused + ' excused' + (typeDef.freePerTerm ? ' · first ' + typeDef.freePerTerm + ' unexcused chapter absences per term are free' : '') + '.' +
+    $('take-sub').textContent = (ev.date ? C.shortDate(ev.date) + ' · ' : '') + typeDef.label + (ev.recorded ? ' · recorded' : ' · not yet recorded');
+    $('take-worth').textContent = (typeDef.attended && !typeDef.unexcused && !typeDef.excused
+      ? 'Worth: ' + signed(typeDef.attended) + ' for attending; no penalty for missing it.'
+      : 'Worth: ' + typeDef.unexcused + ' unexcused / ' + typeDef.excused + ' excused' + (typeDef.freePerTerm ? ' · first ' + typeDef.freePerTerm + ' unexcused chapter absences per term are free' : '') + '.' + (typeDef.attended ? ' ' + signed(typeDef.attended) + ' for attending.' : '')) +
       ' Anyone not marked present counts as absent once you save.';
     $('take-tools').classList.remove('hidden');
     var draft = null;
@@ -128,7 +133,7 @@
         : (fl === 'pending' ? '<span class="att-badge q" title="Excuse waiting on Standards">?</span>'
         : (/^(late|early)_approved$/.test(fl) ? '<span class="att-badge l" title="Approved to ' + (fl.indexOf('late') === 0 ? 'arrive late' : 'leave early') + '">L</span>'
         : (/^(late|early)_pending$/.test(fl) ? '<span class="att-badge q" title="Late / leaving early request waiting on Standards">?</span>' : '')));
-      var who = '<span class="bro-name">' + esc(d.name || uid) + (d.rollNumber ? ' <span style="color:#999; font-size:0.8rem;">#' + esc(C.rollKey(d.rollNumber)) + '</span>' : '') + badge + (C.isActiveStatus(d.status, S) ? '' : ' <span class="count-pill">' + esc(d.status) + '</span>') + '</span>';
+      var who = '<span class="bro-name">' + esc(d.name || uid) + (d.rollNumber ? ' <span style="color:var(--muted); font-size:0.8rem;">#' + esc(C.rollKey(d.rollNumber)) + '</span>' : '') + badge + (C.isActiveStatus(d.status, S) ? '' : ' <span class="count-pill">' + esc(C.cap(((S.statuses || {})[d.status] || {}).label || d.status)) + '</span>') + '</span>';
       return '<li data-uid="' + esc(uid) + '"' + (hide ? ' class="hidden"' : '') + '>' + who +
         '<span class="option-presets" style="margin:0; gap:0.3rem;">' +
         '<button type="button" class="option-preset-btn good mark-btn' + (m === true ? ' selected' : '') + '" data-uid="' + esc(uid) + '" data-v="1" style="padding:0.3rem 0.7rem;">Present</button>' +
@@ -185,7 +190,7 @@
     Object.keys(attendance[id] || {}).forEach(function (uid) { updates['myAttendance/' + term + '/' + uid + '/' + id] = null; });
     PortalOps.db.ref().update(updates).then(function () {
       PortalOps.logChange(term, 'event', id, 'Removed event "' + ev.title + '"' + (ev.recorded ? ' and its attendance' : ''), me);
-      selected = null; marks = {}; $('take-tools').classList.add('hidden'); $('take-title').textContent = 'Take attendance'; $('take-sub').textContent = 'Pick an event on the left.';
+      selected = null; marks = {}; $('take-tools').classList.add('hidden'); $('take-title').textContent = 'Take attendance'; $('take-sub').textContent = 'Pick an event.';
     }).catch(function (err) { setStatus('ed-status', err.message || 'Failed.', 'error'); });
   }
 

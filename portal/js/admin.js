@@ -18,9 +18,27 @@
 
   function statusSelect(uid, status) {
     var list = C.sortByOrder(C.values(settings.statuses)).filter(function(s) { return s.key !== 'pending'; });
-    return '<select class="status-select" data-uid="' + uid + '">' + list.map(function(s) {
-      return '<option value="' + s.key + '"' + (status === s.key ? ' selected' : '') + '>' + esc(s.label) + '</option>';
+    // A stored status that is no longer defined stays visible (selected, labelled with its key) so saving does not change it by accident.
+    var known = list.some(function(s) { return s.key === status; });
+    return '<select class="status-select" data-uid="' + uid + '">' + (status && !known ? '<option value="' + esc(status) + '" selected>' + esc(status) + ' (not defined)</option>' : '') + list.map(function(s) {
+      return '<option value="' + esc(s.key) + '"' + (status === s.key ? ' selected' : '') + '>' + esc(s.label) + '</option>';
     }).join('') + '</select>';
+  }
+
+  /**
+   * "Pledged in": the term a new brother pledged (OpsCore.pledgeRules: in that term he has the pledge service hours,
+   * no brother dues and no roll-over). Shown for active brothers and for anyone who has one, so it can be cleared.
+   * The choices are none and the current term, plus a stored other term so it still shows. An earlier term is not
+   * offered: it is closed, and closed terms go by the pledges they saved when they closed (OpsCore.pledgedInAfter).
+   */
+  function pledgedSelect(uid, u) {
+    if (u.status !== 'active' && !u.pledgedIn) return '';
+    var terms = [PortalOps.currentTerm()];
+    if (u.pledgedIn && terms.indexOf(u.pledgedIn) === -1) terms.push(u.pledgedIn);
+    return '<label class="pledged-in">Pledged in <select class="pledged-select" data-uid="' + uid + '">' +
+      '<option value="">none</option>' + terms.map(function(t) {
+        return '<option value="' + esc(t) + '"' + (u.pledgedIn === t ? ' selected' : '') + '>' + esc(t) + '</option>';
+      }).join('') + '</select></label>';
   }
 
   function positionChips(positions) {
@@ -46,33 +64,40 @@
     tr.innerHTML =
       '<td><a class="member-name" href="member?uid=' + encodeURIComponent(uid) + '" title="Open their full record">' + esc(u.name || '—') + '</a> <button type="button" class="btn-text rename-btn" data-uid="' + uid + '">rename</button><span class="member-email">' + esc(u.email || '') + '</span></td>' +
       '<td><input type="text" class="roll-input" data-uid="' + uid + '" value="' + esc(u.rollNumber || '') + '" placeholder="—"><span class="roll-saved hidden" data-for="' + uid + '">saved</span></td>' +
-      '<td>' + statusSelect(uid, u.status || 'active') + '</td>' +
+      '<td>' + statusSelect(uid, u.status || 'active') + pledgedSelect(uid, u) + '</td>' +
       '<td><div class="pos-chips">' + positionChips(u.positions) + '<button type="button" class="pos-edit" data-uid="' + uid + '">' + (Object.keys(u.positions || {}).length ? 'Edit' : '+ Add') + '</button></div></td>' +
       '<td class="access-cell">' + accessCell(u) + '</td>' +
-      '<td><button type="button" class="btn-delete-user" data-uid="' + uid + '" data-name="' + esc(u.name || u.email || uid) + '" style="background:#c62828;color:#fff;border:none;border-radius:4px;padding:0.3rem 0.6rem;font-size:0.8rem;cursor:pointer;">Delete</button></td>';
+      '<td><button type="button" class="btn-delete-user" data-uid="' + uid + '" data-name="' + esc(u.name || u.email || uid) + '">Delete</button></td>';
     return tr;
   }
 
   function pendingRow(uid, u) {
     var tr = document.createElement('tr');
+    var ask = C.signupRequest(u);
+    function opt(v, label) { return '<option value="' + v + '"' + (ask.status === v ? ' selected' : '') + '>' + label + '</option>'; }
     tr.innerHTML =
-      '<td>' + esc(u.name || '—') + '</td><td>' + esc(u.email || '—') + '</td>' +
+      '<td>' + esc(u.name || '—') + '<div class="asked-for">Asked for: ' + esc(ask.label) + '</div></td><td>' + esc(u.email || '—') + '</td>' +
       '<td><input type="text" class="roll-input" data-uid="' + uid + '" value="' + esc(u.rollNumber || '') + '" placeholder="—"><span class="roll-saved hidden" data-for="' + uid + '">saved</span></td>' +
-      '<td><select class="approve-as" data-uid="' + uid + '"><option value="active">Active brother</option><option value="pnm">PNM (pledge)</option><option value="alumnus">Alumnus</option></select></td>' +
+      '<td><select class="approve-as" data-uid="' + uid + '">' + opt('active', 'Active brother') + opt('pnm', 'Pledge') + opt('alumnus', 'Alumnus') + '</select></td>' +
       '<td><button type="button" class="btn btn-primary btn-small btn-approve" data-uid="' + uid + '" style="margin:0 0.25rem 0 0;">Approve</button>' +
-      '<button type="button" class="btn-delete-user" data-uid="' + uid + '" data-name="' + esc(u.name || u.email || uid) + '" style="background:#c62828;color:#fff;border:none;border-radius:4px;padding:0.3rem 0.6rem;font-size:0.8rem;cursor:pointer;">Delete</button></td>';
+      '<button type="button" class="btn-delete-user" data-uid="' + uid + '" data-name="' + esc(u.name || u.email || uid) + '">Delete</button></td>';
     return tr;
   }
 
+  // Filter values: '' (everyone), 'positions' (officers and chairs, across groups) or a group key from OpsCore.groupMembers.
   function matchesFilter(u, q, f) {
     var hay = ((u.name || '') + ' ' + (u.rollNumber || '') + ' ' + Object.keys(u.positions || {}).join(' ') + ' ' + (u.email || '')).toLowerCase();
     if (q && hay.indexOf(q) === -1) return false;
     var hasPos = Object.keys(u.positions || {}).some(function(k) { return u.positions[k]; });
     if (f === 'positions') return hasPos || u.role === 'admin';
-    if (f === 'active') return u.status === 'active';
-    if (f === 'pnm') return u.status === 'pnm';
-    if (f === 'other') return ['inactive', 'coop', 'abroad', 'alumnus', 'graduated'].indexOf(u.status) !== -1;
     return true;
+  }
+
+  function groupRow(label, count) {
+    var tr = document.createElement('tr');
+    tr.className = 'group-row';
+    tr.innerHTML = '<th colspan="6">' + esc(label) + ' <span class="count-pill">' + count + '</span></th>';
+    return tr;
   }
 
   function render() {
@@ -91,10 +116,20 @@
       var u = users[uid] || {};
       if (legacy(u)) needsUpgrade++;
       var st = u.status || (u.role === 'pending' ? 'pending' : 'active');
-      if (st === 'pending') { pending++; pendingBody.appendChild(pendingRow(uid, u)); return; }
-      if (!matchesFilter(u, q, f)) return;
-      members++;
-      memBody.appendChild(memberRow(uid, u));
+      if (st === 'pending') { pending++; pendingBody.appendChild(pendingRow(uid, u)); }
+    });
+    var groups = C.groupMembers(users);
+    // 'Show: Other' is offered only while some member has a status outside the known groups.
+    var fsel = $('member-filter'), hasOther = groups.some(function(g) { return g.key === 'other'; }), otherOpt = fsel.querySelector('option[value="other"]');
+    if (hasOther && !otherOpt) { otherOpt = document.createElement('option'); otherOpt.value = 'other'; otherOpt.textContent = 'Show: Other'; fsel.insertBefore(otherOpt, fsel.querySelector('option[value="positions"]')); }
+    else if (!hasOther && otherOpt) { if (fsel.value === 'other') { fsel.value = ''; f = ''; } fsel.removeChild(otherOpt); }
+    groups.forEach(function(g) {
+      if (f && f !== 'positions' && f !== g.key) return;
+      var shown = g.uids.filter(function(uid) { return matchesFilter(users[uid] || {}, q, f); });
+      if (!shown.length) return;
+      memBody.appendChild(groupRow(g.label, shown.length));
+      shown.forEach(function(uid) { memBody.appendChild(memberRow(uid, users[uid] || {})); });
+      members += shown.length;
     });
     $('count-pending').textContent = pending;
     $('count-members').textContent = members;
@@ -139,12 +174,23 @@
         var uid = this.getAttribute('data-uid');
         var def = settings.statuses[this.value] || {};
         var u0 = users[uid] || {}, label = def.label || this.value;
-        if (!confirm('Change ' + (u0.name || 'this person') + ' to ' + label + '?\n' + (def.countsAsActive ? 'On roll call' : 'NOT on roll call') + ', ' + (def.chargedDues ? 'charged dues' : 'no dues') + ', ' + (def.votes ? 'votes' : 'cannot vote') + '. Takes effect at the next roll call.')) { this.value = u0.status || 'active'; return; }
+        // A pledge made active keeps pledge rules for the term he pledged (PortalOps.saveUser sets pledgedIn).
+        var initiated = u0.status === 'pnm' && this.value === 'active' ? '\nThey keep the pledge rules for ' + PortalOps.currentTerm() + ': the pledge service hours, no brother dues and no roll-over. Change it under Pledged in.' : '';
+        if (!confirm('Change ' + (u0.name || 'this person') + ' to ' + label + '?\n' + (def.countsAsActive ? 'On roll call' : 'NOT on roll call') + ', ' + (def.chargedDues ? 'charged dues' : 'no dues') + ', ' + (def.votes ? 'votes' : 'cannot vote') + '. Takes effect at the next roll call.' + initiated)) { this.value = u0.status || 'active'; return; }
         // Takes effect from the next roll call: earlier attendance stays as it was recorded.
         var patch = { status: this.value, statusEffective: new Date().toISOString().slice(0, 10) };
-        if (['inactive', 'coop', 'abroad'].indexOf(this.value) !== -1) patch.inactiveSince = patch.statusEffective;
+        if (['coop', 'abroad'].indexOf(this.value) !== -1) patch.inactiveSince = patch.statusEffective;
         this.title = (def.label || this.value) + ': ' + (def.countsAsActive ? 'on roll call' : 'not on roll call') + ', ' + (def.chargedDues ? 'charged dues' : 'no dues') + ', ' + (def.votes ? 'votes' : 'does not vote');
         PortalOps.saveUser(uid, patch, me).catch(function(err) { alert(err.message || 'Failed to update status.'); });
+      });
+    });
+
+    document.querySelectorAll('.pledged-select').forEach(function(sel) {
+      sel.addEventListener('change', function() {
+        var uid = this.getAttribute('data-uid'), u0 = users[uid] || {}, t = this.value, who = u0.name || 'this person';
+        if (!confirm(t ? 'Give ' + who + ' the pledge rules for ' + t + '?\nIn ' + t + ' they have the pledge service hours, no brother dues and no roll-over. They stay an active brother and vote.'
+          : 'Take the pledge rules away from ' + who + '?\nThey get the brother service hours and dues for every term.')) { this.value = u0.pledgedIn || ''; return; }
+        PortalOps.saveUser(uid, { pledgedIn: t || null }, me).catch(function(err) { sel.value = u0.pledgedIn || ''; alert(err.message || 'Failed to save the pledge term.'); });
       });
     });
 
@@ -157,7 +203,7 @@
         var uid = this.getAttribute('data-uid');
         var as = document.querySelector('.approve-as[data-uid="' + uid + '"]').value;
         btn.disabled = true;
-        PortalOps.saveUser(uid, { status: as }, me).catch(function(err) { btn.disabled = false; alert(err.message || 'Failed to approve.'); });
+        PortalOps.saveUser(uid, { status: as, requestedStatus: null }, me).catch(function(err) { btn.disabled = false; alert(err.message || 'Failed to approve.'); });
       });
     });
 

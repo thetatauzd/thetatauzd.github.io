@@ -9,12 +9,13 @@
   'use strict';
 
   var C = global.OpsCore;
-  var esc = C.esc, fmtDate = C.fmtDate;
+  var esc = C.esc, fmtDate = C.shortDate;   // 'Sep 10'; the year only when it is not this year
   var me = null, term = null, facts = null, S = null, photoPicker = null;
 
   function $(id) { return document.getElementById(id); }
   function setStatus(msg, k) { var el = $('sv-status'); el.textContent = msg || ''; el.className = 'status-line' + (k ? ' ' + k : ''); }
-  function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(t) + '</span>'; }
+  // Pills read in sentence case ("Approved", "Service event"), like My Tracker
+  function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(C.cap(t)) + '</span>'; }
   function statusCls(s) { return s === 'approved' ? 'good' : (s === 'denied' ? 'bad' : 'warn'); }
 
   function reload() {
@@ -22,17 +23,19 @@
   }
 
   function render() {
-    var isPnm = me.status === 'pnm';
+    var isPnm = C.pledgeRules(me, term);   // a pledge, or a new brother in the term he pledged, owes the pledge hours
     var svc = C.serviceSummary(facts.service, S, { pnm: isPnm });
-    $('sv-term').textContent = term;
+    $('sv-term').textContent = C.termName(term);   // 'Fall 2026', under the page title
     $('sv-rule').textContent = 'This term: ' + svc.hoursRequired + ' hours and ' + svc.eventsRequired + ' service events. The Community Service Chair approves each entry, so add a photo or name someone who can vouch.';
     $('sv-approved').textContent = svc.approvedHours + (svc.pendingHours ? ' (+' + svc.pendingHours + ')' : '');
     $('sv-left').textContent = svc.hoursShort;
     $('sv-events').textContent = svc.distinctEvents + ' / ' + svc.eventsRequired;
     // The extra-hour credit comes from the settings for this term: the F26 term (sheetPolicy) gives none (0).
     var erases = Number((S.policy.service || {}).extraHourErases) || 0;
+    // Pledge rules carry no shortfall into the next term, so a pledge or new brother is not told about next-term demerits.
     $('sv-explain').textContent = svc.met ? 'Requirement met.' + (erases > 0 ? ' Each extra approved hour erases ' + (erases === 1 ? '1 demerit' : erases + ' demerits') + '.' : '')
-      : (svc.pendingHours ? svc.pendingHours + ' hours are waiting for approval. ' : '') + 'Falling short adds demerits next term: ' + S.policy.service.perHourShort + ' per hour and ' + S.policy.service.perEventShort + ' per event.';
+      : (svc.pendingHours ? svc.pendingHours + ' hours are waiting for approval. ' : '') + (isPnm ? 'This term you have the pledge requirement.'
+        : 'Falling short adds demerits next term: ' + S.policy.service.perHourShort + ' per hour and ' + S.policy.service.perEventShort + ' per event.');
     var mine = svc.entries.sort(function (a, b) { return (b.submittedAt || 0) - (a.submittedAt || 0); });
     $('sv-mine').innerHTML = mine.length ? mine.map(function (e) {
       return '<div class="req-card"><div class="req-head"><strong>' + esc(e.eventName || '') + '</strong> ' + pill(e.hours + ' h', '') + ' ' + pill(e.status, statusCls(e.status)) + (e.countsAsEvent && e.status === 'approved' ? ' ' + pill('service event', 'good') : '') + '</div>' +

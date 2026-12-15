@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brother Portal | Sign In</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=53">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="css/portal.css?v=55">
 </head>
 <body>
   <header class="portal-header">
@@ -20,7 +20,7 @@
         <img src="../Images/ThetaTau.png" alt="Theta Tau" style="height:72px; width:72px; object-fit:contain;">
       </div>
       <h2 style="text-align:center;">Brother Portal</h2>
-      <p style="font-weight:600; color:#8B0000; margin-bottom:0.5rem;">Access is restricted to active brothers of Theta Tau, Zeta Delta chapter.</p>
+      <p style="font-weight:600; color:var(--maroon); margin-bottom:0.5rem;">For brothers, pledges and alumni of Theta Tau, Zeta Delta chapter.</p>
       <p class="mb-2">Sign in with your USC email or personal Gmail account. If this is your first time, you’ll complete a short registration and your account will be approved after review.</p>
       <button type="button" class="btn-google" id="btn-google">
         Sign in with Google
@@ -32,18 +32,26 @@
         <label for="reg-roll">Roll number</label>
         <input type="text" id="reg-roll" placeholder="Roll number">
         <p id="reg-lookup-status" class="hidden" style="font-size:0.85rem; margin:-0.5rem 0 0.75rem;"></p>
+        <fieldset class="reg-kind" id="reg-kind">
+          <legend>I am</legend>
+          <label class="reg-kind-row"><input type="radio" name="reg-kind" value="active"><span>Active brother</span></label>
+          <label class="reg-kind-row"><input type="radio" name="reg-kind" value="pnm"><span>Pledge (PNM)</span></label>
+          <label class="reg-kind-row"><input type="radio" name="reg-kind" value="alumnus"><span>Alumnus</span></label>
+        </fieldset>
+        <p id="reg-kind-hint" class="hidden reg-kind-hint">Pledges get a roll number at initiation. Leave it blank if you do not have one yet.</p>
         <button type="button" class="btn btn-primary" id="btn-submit-register" style="width:100%; padding: 0.75rem;">Submit for approval</button>
       </div>
-      <p id="login-error" class="hidden" style="color: #c62828; margin-top: 0.5rem;"></p>
+      <p id="login-error" class="hidden" style="color: var(--bad); margin-top: 0.5rem;"></p>
     </div>
   </main>
 
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=53"></script>
-  <script src="js/auth.js?v=53"></script>
-  <script src="js/roster.js?v=53"></script>
+  <script src="js/firebase-config.js?v=55"></script>
+  <script src="js/auth.js?v=55"></script>
+  <script src="js/ops-core.js?v=55"></script>
+  <script src="js/roster.js?v=55"></script>
   <script>
     (function() {
       var btnGoogle = document.getElementById('btn-google');
@@ -64,6 +72,20 @@
           statusEl: document.getElementById('reg-lookup-status')
         });
       }
+
+      function selectedKind() {
+        var r = document.querySelector('input[name="reg-kind"]:checked');
+        return r ? r.value : '';
+      }
+      function syncKind() {
+        var kind = selectedKind();
+        var optional = !!kind && !OpsCore.signupRequest({ requestedStatus: kind }).rollRequired;
+        document.getElementById('reg-kind-hint').classList.toggle('hidden', !optional);
+        regRoll.placeholder = optional ? 'Roll number (optional)' : 'Roll number';
+      }
+      Array.prototype.forEach.call(document.querySelectorAll('input[name="reg-kind"]'), function(r) {
+        r.addEventListener('change', syncKind);
+      });
 
       function showError(msg) {
         loginError.textContent = msg || '';
@@ -117,12 +139,21 @@
         }
         var name = (regName.value || '').trim();
         var roll = (regRoll.value || '').trim();
+        var kind = selectedKind();
         if (!name) {
           showError('Please enter your name.');
           return;
         }
+        if (!kind) {
+          showError('Pick Active brother, Pledge or Alumnus.');
+          return;
+        }
+        if (!roll && OpsCore.signupRequest({ requestedStatus: kind }).rollRequired) {
+          showError('Please enter your roll number.');
+          return;
+        }
         showError('');
-        PortalAuth.registerBrother(user.uid, user.email, name, roll).then(function() {
+        PortalAuth.registerBrother(user.uid, user.email, name, roll, kind).then(function() {
           window.location.href = 'pending';
         }).catch(function(err) {
           showError(err.message || 'Registration failed.');

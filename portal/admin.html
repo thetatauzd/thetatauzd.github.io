@@ -3,50 +3,54 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Admin: Approve brothers and roles</title>
+  <title>Brother Portal – User management</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=53">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="css/portal.css?v=55">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <style>
-    .sec-count { font-size: 0.85rem; font-weight: 500; color: #888; margin-left: 0.35rem; }
+    .sec-count { font-size: 0.85rem; font-weight: 600; color: var(--muted); margin-left: 0.35rem; }
     .admin-table input.roll-input {
       width: 6.5rem; border: 1px solid transparent; border-radius: 5px;
-      padding: 0.3rem 0.4rem; font: inherit; font-size: 0.9rem; background: transparent;
+      padding: 0.3rem 0.4rem; font: inherit; font-size: 1rem; background: transparent;
     }
-    .admin-table input.roll-input:hover { border-color: #ddd; }
-    .admin-table input.roll-input:focus { border-color: #FFCC33; background: #fffde7; outline: none; }
-    .roll-saved { color: #2e7d32; font-size: 0.78rem; margin-left: 0.35rem; }
-    .section-empty { color: #999; padding: 0.75rem 0; }
-    .admin-table select.status-select { padding: 0.3rem 0.4rem; border: 1px solid #ddd; border-radius: 5px; font: inherit; font-size: 0.85rem; }
+    .admin-table input.roll-input:hover { border-color: var(--line); }
+    .admin-table input.roll-input:focus { border-color: var(--maroon); background: var(--paper); outline: 2px solid var(--maroon); outline-offset: 1px; }
+    .roll-saved { color: var(--good); font-size: 0.78rem; margin-left: 0.35rem; }
+    .section-empty { color: var(--muted); padding: 0.75rem 0; }
+    .admin-table select.status-select, .admin-table select.pledged-select { padding: 0.3rem 0.4rem; border: 1px solid var(--line); border-radius: var(--radius); font: inherit; font-size: 1rem; background: var(--paper); }
+    .pledged-in { display: block; margin-top: 0.35rem; font-size: 0.8125rem; color: var(--muted); white-space: nowrap; }
     .pos-chips { display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; }
-    .pos-chip { background: #fffde7; border: 1px solid #FFCC33; color: #8B0000; border-radius: 10px; padding: 0.05rem 0.5rem; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
-    .pos-edit { background: none; border: 1px solid #ddd; border-radius: 5px; padding: 0.15rem 0.5rem; font-size: 0.75rem; cursor: pointer; color: #555; }
-    .pos-panel { position: absolute; z-index: 20; background: #fff; border: 1px solid #ddd; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,0.15); padding: 0.75rem; min-width: 260px; max-height: 360px; overflow-y: auto; }
-    .pos-panel h5 { margin: 0.4rem 0 0.2rem; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: #999; }
+    .pos-chip { background: var(--maroon-50); border: 1px solid var(--line); color: var(--maroon); border-radius: var(--radius-pill); padding: 0.05rem 0.625rem; font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
+    .pos-edit { background: none; border: 1px solid var(--line); border-radius: var(--radius); padding: 0.15rem 0.5rem; font-size: 0.8125rem; cursor: pointer; color: var(--text); }
+    .pos-panel { position: absolute; z-index: 20; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: 0 6px 20px rgba(42, 13, 13, 0.15); padding: 0.75rem; min-width: 260px; max-height: 360px; overflow-y: auto; }
+    .pos-panel h5 { margin: 0.4rem 0 0.2rem; font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
     .pos-panel label { display: flex; gap: 0.4rem; align-items: center; font-size: 0.85rem; padding: 0.15rem 0; cursor: pointer; }
-    .access-cell { font-size: 0.75rem; color: #666; }
-    .access-cell .perm { display: inline-block; background: #eee; border-radius: 8px; padding: 0 0.4rem; margin: 0 0.15rem 0.15rem 0; }
-    .access-cell .perm.admin { background: #8B0000; color: #fff; }
-    .row-muted td { color: #999; }
-    .member-name { font-weight: 600; }
-    .member-email { display: block; font-size: 0.75rem; color: #999; font-weight: 400; }
-      .pos-panel .admin-note { font-size: 0.85rem; color: #555; margin: 0.25rem 0 0.5rem; max-width: 260px; }
+    .access-cell { font-size: 0.8125rem; color: var(--muted); }
+    .access-cell .perm { display: inline-block; background: var(--parchment); border-radius: var(--radius-pill); padding: 0 0.4rem; margin: 0 0.15rem 0.15rem 0; }
+    .access-cell .perm.admin { background: var(--maroon); color: #fff; }
+    .row-muted td { color: var(--muted); }
+    .member-name { font-weight: 600; color: var(--maroon); }
+    .member-email { display: block; font-size: 0.8125rem; color: var(--muted); font-weight: 400; }
+      .pos-panel .admin-note { font-size: 0.9375rem; color: var(--muted); margin: 0.25rem 0 0.5rem; max-width: 260px; }
+    .btn-delete-user { background: var(--bad); color: #fff; border: 0; border-radius: var(--radius); padding: 0.3rem 0.75rem; font: inherit; font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
+    .btn-delete-user:hover { background: var(--maroon-700); }
+    @media (max-width: 768px) { .btn-delete-user, .pos-edit, .admin-table select.status-select, .admin-table select.pledged-select, .admin-table input.roll-input { min-height: 44px; } }
   </style>
   <style id="auth-wall">.auth-pending>header,.auth-pending>main,.auth-pending>.portal-container{display:none!important}.auth-spinner{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f5f5f5;z-index:9999}.auth-spinner .sp{width:40px;height:40px;border:4px solid #eee;border-top-color:#8B0000;border-radius:50%;animation:authspin .7s linear infinite}@keyframes authspin{to{transform:rotate(360deg)}}</style>
 </head>
 <body class="auth-pending">
   <div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div>
   <header class="portal-header">
-    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>Admin: User Management</h1></div>
+    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>User management</h1></div>
     <div class="user-info">
       <div class="nav-dropdown hidden" id="ops-dropdown">
         <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--ops" id="ops-dd-toggle">Chapter Ops</button>
         <div class="nav-dropdown-menu" id="ops-dd-menu">
           <a href="attendance" data-perm="attendance" class="hidden">Attendance</a>
-          <a href="standards-board" data-perm="standards" class="hidden">Standards Board</a>
+          <a href="standards-board" data-perm="standards" class="hidden">Demerits</a>
           <a href="treasurer" data-perm="finance" class="hidden">Treasurer</a>
           <a href="service" data-perm="service" class="hidden">Service Hours</a>
           <a href="marshal" data-perm="pledges" class="hidden">Marshal</a>
@@ -70,9 +74,9 @@
         <div class="nav-dropdown-menu" id="dd-menu">
           <a href="/portal">Portal home</a>
           <a href="voting">Voting</a>
-          <a href="tracker">Theta Tau Tracker</a>
-          <a href="timer" id="link-timer" class="hidden">Event Timer</a>
-          <a href="/">Back to Site</a>
+          <a href="tracker">My Tracker</a>
+          <a href="timer" id="link-timer" class="hidden">Event timer</a>
+          <a href="/">Back to site</a>
           <div class="dd-divider"></div>
           <button type="button" class="dd-signout" id="btn-signout">Sign out</button>
         </div>
@@ -81,9 +85,13 @@
   </header>
 
   <main class="portal-container standards-main ops-section">
-    <div class="portal-card" id="card-migrate" style="display:none; border:2px solid #FFCC33;">
+    <div class="page-head">
+      <h1 class="page-title">User management</h1>
+      <span class="title-rule" aria-hidden="true"></span>
+    </div>
+    <div class="portal-card" id="card-migrate" style="display:none; border:2px solid var(--maroon);">
       <h2>Upgrade member records</h2>
-      <p class="step-hint">Some accounts still use the old single role. Upgrading gives everyone a status (active, inactive, co-op, alumnus, PNM), a set of positions, and permissions derived from those positions. Nothing is lost; the old role is kept in sync automatically.</p>
+      <p class="step-hint">Some accounts still use the old single role. Upgrading gives everyone a status (active, co-op, abroad, alumni, pledge), a set of positions, and permissions derived from those positions. Nothing is lost; the old role is kept in sync automatically.</p>
       <button type="button" class="btn btn-primary btn-small" id="btn-migrate">Upgrade <span id="migrate-count"></span> records</button>
       <span id="migrate-status" class="step-hint"></span>
     </div>
@@ -99,7 +107,7 @@
 
     <div class="portal-card" id="card-pending">
       <h2>Pending approval <span class="count-pill" id="count-pending"></span></h2>
-      <p class="step-hint">New registrations. Approving makes them an <strong>active brother</strong>; choose PNM instead for a pledge.</p>
+      <p class="step-hint">New registrations. <strong>Approve as</strong> starts on the category they asked for; change it first if that is wrong. The name and roll are typed by the person: check them against the Brother List.</p>
       <div class="table-scroll"><table class="admin-table">
         <thead><tr><th>Name</th><th>Email</th><th>Roll #</th><th>Approve as</th><th></th></tr></thead>
         <tbody id="tbody-pending"></tbody>
@@ -111,14 +119,15 @@
         <h2 style="margin:0;">Members <span class="count-pill" id="count-members"></span></h2>
         <input type="search" id="member-search" class="field" placeholder="Search name, roll or position…" autocomplete="off">
         <select id="member-filter" class="field" style="max-width:200px;">
-          <option value="">Everyone</option>
-          <option value="positions">Officers &amp; chairs</option>
-          <option value="active">Active brothers</option>
-          <option value="pnm">PNMs</option>
-          <option value="other">Co-op / abroad / inactive / alumni</option>
+          <option value="">Show: Everyone</option>
+          <option value="active">Show: Active</option>
+          <option value="coop">Show: Co-op &amp; Abroad</option>
+          <option value="pnm">Show: Pledges</option>
+          <option value="alumni">Show: Alumni</option>
+          <option value="positions">Show: Officers &amp; chairs</option>
         </select>
       </div>
-      <p class="step-hint">Status controls dues, quorum and voting. Positions grant what each person can do on the site (permissions are shown under the name). Roll numbers are digits only.</p>
+      <p class="step-hint">Status controls dues, quorum and voting. <strong>Pledged in</strong> gives a new brother the pledge rules for the term they pledged: the pledge service hours, no brother dues and no roll-over. It is set when a pledge is made active. It can only be the current term, so set it before Semester Setup starts the next one. Positions grant what each person can do on the site (permissions are shown under the name). Roll numbers are digits only.</p>
       <div class="table-scroll"><table class="admin-table" id="members-table">
         <thead><tr><th>Name</th><th>Roll #</th><th>Status</th><th>Positions</th><th>Access</th><th></th></tr></thead>
         <tbody id="tbody-members"></tbody>
@@ -129,10 +138,10 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=53"></script>
-  <script src="js/auth.js?v=53"></script>
-  <script src="js/ops-core.js?v=53"></script>
-  <script src="js/ops-db.js?v=53"></script>
-  <script src="js/admin.js?v=53"></script>
+  <script src="js/firebase-config.js?v=55"></script>
+  <script src="js/auth.js?v=55"></script>
+  <script src="js/ops-core.js?v=55"></script>
+  <script src="js/ops-db.js?v=55"></script>
+  <script src="js/admin.js?v=55"></script>
 </body>
 </html>

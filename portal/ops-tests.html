@@ -139,6 +139,11 @@
     eq('service: only entries the chair ticks count as events, same event once', svcEv.distinctEvents, 1);
     var pnmSvc = C.serviceSummary({}, S, { pnm: true });
     eq('PNM service requirement 8 hours / 3 events', [pnmSvc.hoursRequired, pnmSvc.eventsRequired], [8, 3]);
+    // Task 7d: pledge rules roll nothing into the next term (Semester Setup's Start rolls over only what computeDemerits carries).
+    var pnmShort = C.serviceSummary({ s1: { hours: 2, eventName: 'Habitat', date: '2026-09-19', status: 'approved' } }, S, { pnm: true });
+    eq('service: pledge rules still show the hours and events short, but carry no shortfall demerits', [pnmShort.hoursShort, pnmShort.eventsShort, pnmShort.met, pnmShort.shortfallDemerits], [6, 3, false, 0]);
+    eq('computeDemerits: pledge rules carry nothing into the next term; a brother short of everything carries 12 + 6',
+      [C.computeDemerits('u', { events: {}, service: {} }, S, { pnm: true }).serviceShortfallNext, C.computeDemerits('u', { events: {}, service: {} }, S).serviceShortfallNext], [0, 18]);
     var extra = C.computeDemerits('u', { events: {}, service: { s1: { hours: 15, eventId: 'a', status: 'approved' } } }, S);
     eq('3 extra hours erase 3 demerits', extra.serviceCredit, -3);
 
@@ -302,11 +307,90 @@
     var up = C.upgradeUser({ role: 'regent', name: 'X' }, S);
     eq('upgradeUser: regent → active + regent position + settings perm', [up.status, up.positions.regent, up.perms.settings, up.role], ['active', true, true, 'regent']);
     eq('isActiveStatus: coop is not active', C.isActiveStatus('coop', S), false);
+    // Task 7d: a new brother keeps pledge rules (pledge hours, no brother dues, no roll-over) for the term he pledged.
+    eq('pledgeRules: a pledge has them in any term',
+      [C.pledgeRules({ status: 'pnm' }, 'F26'), C.pledgeRules({ status: 'pnm' }, 'S27'), C.pledgeRules({ status: 'pnm', pledgedIn: 'F26' }, 'S27')], [true, true, true]);
+    eq('pledgeRules: an active brother who pledged in F26 has them in F26, not in S27',
+      [C.pledgeRules({ status: 'active', pledgedIn: 'F26' }, 'F26'), C.pledgeRules({ status: 'active', pledgedIn: 'F26' }, 'S27')], [true, false]);
+    eq('pledgeRules: an active brother without pledgedIn, a missing term, a null or missing entry',
+      [C.pledgeRules({ status: 'active' }, 'F26'), C.pledgeRules({ status: 'active' }), C.pledgeRules(null, 'F26'), C.pledgeRules(undefined, 'F26')], [false, false, false, false]);
+    eq('statuses: Active, Co-op, Abroad, Alumni, with Pledge and Pending approval kept; no inactive or graduated',
+      C.sortByOrder(C.values(C.withDefaults({}).statuses)).map(function (s) { return s.key + ': ' + s.label; }),
+      ['pending: Pending approval', 'active: Active', 'coop: Co-op', 'abroad: Abroad', 'pnm: Pledge', 'alumnus: Alumni']);
+    eq('isActiveStatus and isChargedStatus are unchanged for the kept statuses',
+      ['pending', 'active', 'coop', 'abroad', 'pnm', 'alumnus'].map(function (st) { return [C.isActiveStatus(st, S), C.isChargedStatus(st, S)]; }),
+      [[false, false], [true, true], [false, false], [false, false], [false, false], [false, false]]);
+    eq('isActiveStatus and isChargedStatus: a missing status is active; a removed one (inactive, graduated) is neither',
+      [C.isActiveStatus(undefined, S), C.isChargedStatus(undefined, S), C.isActiveStatus('inactive', S), C.isChargedStatus('inactive', S), C.isActiveStatus('graduated', S), C.isChargedStatus('graduated', S)],
+      [true, true, false, false, false, false]);
+    // Task 7d fixes: the pledgedIn PortalOps.saveUser stores (cur = the stored users/{uid}, patch = the admin's patch).
+    function pia(cur, patch, current) { try { return C.pledgedInAfter(cur, patch, current); } catch (e) { return 'refused: ' + e.message; } }
+    eq('pledgedInAfter: a pledge made active gets the current term, unless the patch says none or a status other than Active',
+      [pia({ status: 'pnm' }, { status: 'active' }, 'F26'), pia({ status: 'pnm' }, { status: 'active', pledgedIn: null }, 'F26'), pia({ status: 'pnm' }, { status: 'alumnus' }, 'F26'), pia({ status: 'pnm' }, { name: 'Quinn Ashby' }, 'F26')],
+      ['F26', null, null, null]);
+    eq('pledgedInAfter: a save that does not set it keeps the stored term, an earlier one too; none stays none',
+      [pia({ status: 'active', pledgedIn: 'F26' }, { name: 'Riley Quinn' }, 'F26'), pia({ status: 'active', pledgedIn: 'F26' }, { rollNumber: '601' }, 'S27'), pia({ status: 'active' }, { status: 'active' }, 'F26'), pia({ status: 'active' }, undefined, 'F26')],
+      ['F26', 'F26', null, null]);
+    eq('pledgedInAfter: the admin sets the current term or clears it (null or empty); the stored term sent back unchanged is kept',
+      [pia({ status: 'active' }, { pledgedIn: 'F26' }, 'F26'), pia({ status: 'active', pledgedIn: 'F26' }, { pledgedIn: null }, 'F26'), pia({ status: 'active', pledgedIn: 'F26' }, { pledgedIn: '' }, 'F26'), pia({ status: 'active', pledgedIn: 'S26' }, { pledgedIn: 'S26' }, 'F26')],
+      ['F26', null, null, 'S26']);
+    eq('pledgedInAfter: any other term is refused: a closed term already saved its pledges, a later one has not started',
+      [pia({ status: 'active' }, { pledgedIn: 'S26' }, 'F26'), pia({ status: 'active', pledgedIn: 'F26' }, { pledgedIn: 'S27' }, 'F26')],
+      ['refused: Pledged in can only be the current term, F26: a closed term already saved its list of pledges.', 'refused: Pledged in can only be the current term, F26: a closed term already saved its list of pledges.']);
+    eq('pledgedInAfter: a value that is not a term code is refused',
+      [pia({ status: 'active' }, { pledgedIn: 'fall' }, 'F26'), pia({ status: 'active' }, { pledgedIn: 'f26' }, 'F26')],
+      ['refused: Pledged in must be a term code like F26.', 'refused: Pledged in must be a term code like F26.']);
+    eq('pledgedInAfter: a pending sign-up never keeps a pledgedIn written on their own record (approved as Active or Pledge, or renamed)',
+      [pia({ role: 'pending', status: 'pending', pledgedIn: 'F26' }, { status: 'active' }, 'F26'), pia({ role: 'pending', status: 'pending', pledgedIn: 'S27' }, { status: 'active' }, 'F26'),
+       pia({ role: 'pending', status: 'pending', pledgedIn: 'F26' }, { status: 'pnm' }, 'F26'), pia({ role: 'pending', pledgedIn: 'F26' }, { status: 'active' }, 'F26'), pia({ role: 'pending', status: 'pending', pledgedIn: 'F26' }, { name: 'Sage Morrow' }, 'F26')],
+      [null, null, null, null, null]);
+    eq('pledgedInAfter: a stored value that is not a term code is dropped, so Approve and a rename still work',
+      [pia({ role: 'pending', status: 'pending', pledgedIn: 'fall' }, { status: 'active' }, 'F26'), pia({ status: 'active', pledgedIn: 'f26' }, { name: 'Emery Lane' }, 'F26'), pia({ status: 'active', pledgedIn: 26 }, { rollNumber: '602' }, 'F26')],
+      [null, null, null]);
     eq('rollKey: 415X! → 415', C.rollKey('415X!'), '415');
+    (function () {
+      var us = {
+        a1: { name: 'Zed Test', status: 'active', rollNumber: '398W!' }, a2: { name: 'Amy Test', status: 'active', rollNumber: '40' },
+        a3: { name: 'Bo Test', status: 'active' }, a4: { name: 'Al Test' }, a5: { name: 'Cy Test', status: 'active', rollNumber: '1000' },
+        c1: { name: 'Coop Test', status: 'coop', rollNumber: '300' }, c2: { name: 'Abroad Test', status: 'abroad', rollNumber: '200' },
+        p1: { name: 'Pledge Test', status: 'pnm' },
+        l1: { name: 'Alum B', status: 'alumnus', rollNumber: '12' }, l2: { name: 'Shared Login', status: 'alumnus' }, l3: { name: 'Old Test', status: 'graduated', rollNumber: '5' },
+        x1: { name: 'Odd Test', status: 'inactive' }, w1: { name: 'Waiting', status: 'pending' }, w2: { name: 'Legacy Waiting', role: 'pending' }
+      };
+      var g = C.groupMembers(us);
+      eq('groupMembers: groups in order Active, Co-op & Abroad, Pledges, Alumni, Other; pending left out',
+        g.map(function (x) { return x.key + ':' + x.label; }), ['active:Active', 'coop:Co-op & Abroad', 'pnm:Pledges', 'alumni:Alumni', 'other:Other']);
+      eq('groupMembers: roll ascending as a number (398W! sorts as 398), no roll last by name',
+        g[0].uids, ['a2', 'a1', 'a5', 'a4', 'a3']);
+      eq('groupMembers: co-op and abroad share a group by roll; alumni by roll then name; graduated is an alumnus',
+        [g[1].uids, g[3].uids], [['c2', 'c1'], ['l3', 'l1', 'l2']]);
+      eq('groupMembers: empty groups are dropped and an empty list gives none',
+        [C.groupMembers({ q: { name: 'Q', status: 'active' } }).map(function (x) { return x.key; }), C.groupMembers({}), C.groupMembers(null)], [['active'], [], []]);
+    })();
     eq('nameKey: Luis Ortega Jr. → luis_ortega_jr', C.nameKey('Luis Ortega Jr.'), 'luis_ortega_jr');
+    eq('termName: F26 → Fall 2026, S27 → Spring 2027', [C.termName('F26'), C.termName('S27')], ['Fall 2026', 'Spring 2027']);
+    eq('termName: anything that is not a term id comes back as it is', [C.termName('X26'), C.termName('F2026'), C.termName(''), C.termName(undefined)], ['X26', 'F2026', '', '']);
     eq('quorum: 68 active business → 34', C.quorum(68, 'business', S), 34);
     eq('quorum: 68 active membership → 46', C.quorum(68, 'membership', S), 46);
-    eq('money: 1035.5 → $1035.50', C.money(1035.5), '$1035.50');
+    eq('signupRequest: active, pnm and alumnus map to their label; only pnm may leave the roll blank',
+      [C.signupRequest({ requestedStatus: 'active' }), C.signupRequest({ requestedStatus: 'pnm' }), C.signupRequest({ requestedStatus: 'alumnus' })],
+      [{ status: 'active', label: 'Active brother', rollRequired: true }, { status: 'pnm', label: 'Pledge (PNM)', rollRequired: false }, { status: 'alumnus', label: 'Alumnus', rollRequired: true }]);
+    eq('signupRequest: an old record, junk, null and a non-string all mean active',
+      [C.signupRequest({}), C.signupRequest({ requestedStatus: 'king' }), C.signupRequest(null), C.signupRequest({ requestedStatus: 7 }), C.signupRequest({ requestedStatus: 'constructor' })],
+      [{ status: 'active', label: 'Active brother', rollRequired: true }, { status: 'active', label: 'Active brother', rollRequired: true }, { status: 'active', label: 'Active brother', rollRequired: true }, { status: 'active', label: 'Active brother', rollRequired: true }, { status: 'active', label: 'Active brother', rollRequired: true }]);
+    eq('money: 1035.5 → $1,035.50', C.money(1035.5), '$1,035.50');
+    eq('money: thousands separators, whole dollars, negatives, junk', [C.money(23095), C.money(1234567.8), C.money(300), C.money(-1500), C.money(999.5), C.money('x')], ['$23,095', '$1,234,567.80', '$300', '-$1,500', '$999.50', '$0']);
+    eq('cap: first letter up, junk safe', [C.cap('cash'), C.cap(''), C.cap(null)], ['Cash', '', '']);
+    eq('shortDate: Sep 10 without the year in this year, junk is a dash', [C.shortDate('2026-09-10', '2026-12-15'), C.shortDate('9/3/2026', new Date(2026, 0, 1)), C.shortDate('junk', '2026-12-15')], ['Sep 10', 'Sep 3', '—']);
+    eq('shortDate: the year only when it is not this year (an F26 date read in 2027)', [C.shortDate('2026-09-10', '2027-01-20'), C.shortDate('2027-01-20', '2027-01-20'), C.shortDate('2025-12-31T23:00:00', '2026-01-01')], ['Sep 10, 2026', 'Jan 20', 'Dec 31, 2025']);
+    eq('shortDate: with no date given it compares with today', C.shortDate(new Date()), new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+    eq('termLabel: a record label that says more than the id wins, else termName', [C.termLabel({ label: 'Fall 2026 (chapter)' }, 'F26'), C.termLabel({ label: 'F26' }, 'F26'), C.termLabel(null, 'S27')], ['Fall 2026 (chapter)', 'Fall 2026', 'Spring 2027']);
+    (function () {
+      var ps = C.withDefaults({});
+      eq('paysDues: a charged status pays, a pledge and a new brother in his pledge term do not',
+        [C.paysDues({ status: 'active' }, 'F26', ps), C.paysDues({ status: 'pnm' }, 'F26', ps), C.paysDues({ status: 'active', pledgedIn: 'F26' }, 'F26', ps), C.paysDues({ status: 'active', pledgedIn: 'S26' }, 'F26', ps), C.paysDues(null, 'F26', ps)],
+        [true, false, false, true, false]);
+    })();
     eq('withDefaults keeps stored values', C.withDefaults({ policy: { dues: { amount: 300 } } }).policy.dues.amount, 300);
     eq('withDefaults fills missing', C.withDefaults({ policy: { dues: { amount: 300 } } }).policy.dues.graceDays, 1);
 
@@ -322,6 +406,30 @@
     var changed = C.withDefaults({ sheetPolicy: { term: 'F26', policy: { service: { hoursRequired: 8 } } }, policy: { service: { hoursRequired: 15 } } });
     eq('termSettings: a closed term keeps its numbers after settings change',
       [C.termSettings(changed, 'F26', saved).policy.service.hoursRequired, C.termSettings(changed, 'F26', saved).termRules], [8, 'term']);
+
+    // ── Lock In: attending takes demerits off ──
+    var liEv = { li1: { title: 'Lock In Dec', type: 'lockin', recorded: true, date: '2026-12-05' }, li2: { title: 'Lock In Jan', type: 'lockin', recorded: true, date: '2026-12-12' } };
+    function liFacts(marks, extra) { return Object.assign({ events: liEv, attendance: marks, adjustments: {} }, extra || {}); }
+    var liPresent = C.computeDemerits('u', liFacts({ li1: { u: { present: true } } }), {});
+    eq('lock in: present gives -2', [liPresent.attendanceCredit, liPresent.total, liPresent.perType.lockin.attended, liPresent.perType.lockin.credit], [-2, -2, 1, -2]);
+    var liAbsent = C.computeDemerits('u', liFacts({ li1: { u: { present: false } }, li2: { u: { present: false } } }, { excuses: { x: { eventId: 'li2', status: 'approved', kind: 'absent' } } }), {});
+    eq('lock in: absent and excused give 0', [liAbsent.attendanceCredit, liAbsent.total], [0, 0]);
+    var liTwo = C.computeDemerits('u', liFacts({ li1: { u: { present: true } }, li2: { u: { present: true } } }), {});
+    eq('lock in: two lock-ins give -4', [liTwo.attendanceCredit, liTwo.total], [-4, -4]);
+    var liOther = C.computeDemerits('u', { events: { c1: { title: 'Chapter', type: 'chapter', recorded: true } }, attendance: { c1: { u: { present: true } } } }, {});
+    eq('lock in: a type without attended is unchanged', [liOther.attendanceCredit, liOther.total, liOther.perType.chapter], [0, 0, undefined]);
+    var liTlFacts = liFacts({ li1: { u: { present: true } }, li2: { u: { present: true } } }, { adjustments: { a: { points: 3, reason: 'Late' } } });
+    var liTl = C.demeritTimeline('u', liTlFacts, {}), liDem = C.computeDemerits('u', liTlFacts, {});
+    eq('lock in: the timeline sums to the total', [liTl.total, liDem.total, liTl.lines.filter(function (l) { return l.label === 'Attended: Lock In Dec'; })[0].points, liTl.lines.filter(function (l) { return l.kind === 'credit'; }).length], [-1, -1, -2, 2]);
+    // Review fixes: a missed credit-only event is not called unexcused; a hand credit warning lives in the page text
+    var liMiss = C.computeDemerits('u', liFacts({ li1: { u: { present: false } } }), {}), liMissTl = C.demeritTimeline('u', liFacts({ li1: { u: { present: false } } }), {});
+    eq('lock in: a missed lock-in is flagged noPenalty and not worded unexcused', [liMiss.total, liMiss.perType.lockin.noPenalty, liMissTl.lines[0].label, liMissTl.lines[0].detail, liMissTl.lines[0].points], [0, true, 'Missed: Lock In Dec', 'No penalty for missing a lock in', 0]);
+    var zeroSet = { eventTypes: { social: { label: 'Social', order: 5, unexcused: 0, excused: 0, freePerTerm: 0, attended: 0 } } };
+    var zeroFacts = { events: { s1: { title: 'Social', type: 'social', recorded: true } }, attendance: { s1: { u: { present: false } } } };
+    eq('timeline: an unexcused absence worth 0 (a type with no penalty) is not a line', [C.demeritTimeline('u', zeroFacts, zeroSet).lines.length, C.demeritTimeline('u', zeroFacts, zeroSet).total, C.computeDemerits('u', zeroFacts, zeroSet).total], [0, 0, 0]);
+    eq('lock in: noPenalty is false for a type that charges', [C.computeDemerits('u', { events: { c1: { title: 'Chapter', type: 'chapter', recorded: true } }, attendance: { c1: { u: { present: false } } } }, {}).perType.chapter.noPenalty], [false]);
+    var liSheet = C.termSettings(C.withDefaults({ sheetPolicy: { term: 'F26', eventTypes: { chapter: { unexcused: 2 } } } }), 'F26', null);
+    eq('lock in: F26 settings with the sheet event types still include lockin', [liSheet.eventTypes.lockin.attended, liSheet.eventTypes.lockin.label], [-2, 'Lock In']);
 
     // Sam Rivera owes $250 dues (due 2026-10-15), paid $100 on 2026-10-20: the rest plus the late fee moves to Spring 2027.
     function carryFixture() {
@@ -446,6 +554,11 @@
       [{ sam: true, jordan: true }, true, true, 8, true, '2026-12-14T17:00:00.000Z']);
     var cwNone = C.closingWrites(cwInput({ directory: { taylor: { status: 'active' }, alex: { status: 'alumnus' } } }));
     eq('closingWrites: no pledges stores pnm null and pnmSaved true', ['terms/F26/pnm' in cwNone, cwNone['terms/F26/pnm'], cwNone['terms/F26/pnmSaved']], [true, null, true]);
+    // Task 7d: Riley Quinn pledged in F26 and is active now, so past views of F26 compute him as a pledge. Morgan Hale pledged in S26.
+    var cwNew = C.closingWrites(cwInput({ directory: { sam: { status: 'pnm' }, riley: { status: 'active', pledgedIn: 'F26' }, morgan: { status: 'active', pledgedIn: 'S26' }, taylor: { status: 'active' } } }));
+    eq('closingWrites: an active brother who pledged in the closing term is saved as one of its pledges; one who pledged earlier is not',
+      [cwNew['terms/F26/pnm'], cwNew['terms/F26/pnmSaved'], C.pnmInTerm({ status: 'closed', closedAt: '2026-12-14T17:00:00.000Z', pnmSaved: true, pnm: cwNew['terms/F26/pnm'] }, 'riley', 'active')],
+      [{ sam: true, riley: true }, true, true]);
     var cwBefore = C.ledgerSummary(carryFixture(), cwS, { asOf: '2026-12-14' });
     var cwSamOld = carryFixture(), cwSamNew = cwUnder(cw, 'ledger/F26/sam/');
     Object.keys(cwSamNew).forEach(function (k) { cwSamOld[k] = cwSamNew[k]; });

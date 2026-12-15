@@ -77,15 +77,21 @@
   /** Names/roll/status/positions for every non-pending member; readable by any member. */
   function loadDirectory() { return db.ref('directory').once('value').then(function (s) { return s.val() || {}; }); }
 
+  /** The public part of a user for directory/{uid}. pledgedIn (a new brother's pledge term, OpsCore.pledgeRules) only when set. */
   function directoryEntry(u) {
-    return { name: u.name || '', rollNumber: u.rollNumber || '', status: u.status || 'active', positions: u.positions || {}, sortOrder: u.sortOrder || 0 };
+    var e = { name: u.name || '', rollNumber: u.rollNumber || '', status: u.status || 'active', positions: u.positions || {}, sortOrder: u.sortOrder || 0 };
+    if (u.pledgedIn) e.pledgedIn = u.pledgedIn;
+    return e;
   }
 
   /**
    * Save membership fields for one user. Recomputes perms and the legacy role
    * and mirrors the public part into directory/ in the same write.
-   * patch may contain: name, rollNumber, status, positions, sortOrder, inactiveSince, notes,
-   * and statusEffective ('YYYY-MM-DD', not stored on the user) for the status history row.
+   * patch may contain: name, rollNumber, status, positions, sortOrder, inactiveSince, notes, pledgedIn (the current
+   * term, or null to clear it), and statusEffective ('YYYY-MM-DD', not stored on the user) for the
+   * status history row. A pledge made active (pnm -> active) without pledgedIn in the patch gets
+   * pledgedIn = the current term, so he keeps pledge rules for the term he pledged (OpsCore.pledgeRules);
+   * OpsCore.pledgedInAfter decides the stored value and refuses any other term.
    * A status change is also appended to statusHistory/{uid}. It takes effect at the next
    * roll call: attendance only counts events where the person was marked.
    * A pending record was written by the person signing up, so only its name, email, roll, created time
@@ -108,6 +114,9 @@
       delete next.setAdmin;
       if (!next.positions) next.positions = {};
       if (!next.status) next.status = cur.role === 'pending' ? 'pending' : 'active';
+      // pnm -> active gets the current term; only the current term can be set; a pending sign-up keeps none (OpsCore.pledgedInAfter).
+      next.pledgedIn = C.pledgedInAfter(cur, patch, currentTerm());
+      if (!next.pledgedIn) delete next.pledgedIn;
       if (next.status !== 'pending') delete next.requestedStatus;   // a sign-up's request, gone once approved
       next.perms = C.permsFor(next.positions, settings);
       // Admin: hand-made admins stay admin; the Regent, Vice-Regent and Standards Chair are admin
@@ -122,7 +131,6 @@
       updates['users/' + uid] = next;
       var before = cur.status || (cur.role === 'pending' ? 'pending' : (cur.role ? 'active' : ''));
       if (before !== next.status) {
-        if (next.status === 'inactive' && !next.inactiveSince) next.inactiveSince = effective;
         updates['statusHistory/' + uid + '/' + db.ref().push().key] = { from: before || null, to: next.status, effective: effective,
           by: profile.uid, byName: profile.name || profile.email || '', at: new Date().toISOString() };
       }

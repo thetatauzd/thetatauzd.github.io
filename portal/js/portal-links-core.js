@@ -176,7 +176,7 @@
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || ICONS.link) + '</svg>';
   }
 
-  /** Build the home page cards. Text goes in with textContent; only built-in icons use innerHTML. */
+  /** Build the home page cards: one row per link, a chevron at the right. Text goes in with textContent. */
   function render(container, sections, profile) {
     container.innerHTML = '';
     sorted(sections).forEach(function (sec) {
@@ -184,12 +184,11 @@
       if (!links.length) return;
       var card = document.createElement('div'); card.className = 'portal-card';
       var h = document.createElement('h2'); h.textContent = sec.title || ''; card.appendChild(h);
-      var grid = document.createElement('div'); grid.className = 'portal-nav-grid';
+      var grid = document.createElement('div'); grid.className = 'link-list';
       links.forEach(function (l) {
         var a = document.createElement('a');
         a.href = safeUrl(l.url);
         if (isExternal(a.getAttribute('href'))) { a.target = '_blank'; a.rel = 'noopener'; }
-        a.innerHTML = iconSvg(l.icon);
         var span = document.createElement('span'); span.textContent = l.label || ''; a.appendChild(span);
         grid.appendChild(a);
       });

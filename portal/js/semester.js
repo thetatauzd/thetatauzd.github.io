@@ -11,13 +11,13 @@
   'use strict';
 
   var C = global.OpsCore;
-  var esc = C.esc, fmtDate = C.fmtDate;
+  var esc = C.esc, fmtDate = C.shortDate;   // 'Sep 10'; the year only when it is not this year
   var me = null, S = null, term = null, events = {}, attendance = {}, drafts = [], preview = null;
 
   function $(id) { return document.getElementById(id); }
   function setStatus(id, msg, kind) { var el = $(id); el.textContent = msg || ''; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
   function types() { return C.sortByOrder(C.values(S.eventTypes)).filter(function (t) { return t.key !== 'pledge'; }); }
-  function worth(typeKey) { var t = S.eventTypes[typeKey] || S.eventTypes.other; return t.unexcused + ' / ' + t.excused + (t.freePerTerm ? ' · ' + t.freePerTerm + ' free' : ''); }
+  function worth(typeKey) { var t = S.eventTypes[typeKey] || S.eventTypes.other; return t.unexcused + ' / ' + t.excused + (t.freePerTerm ? ' · ' + t.freePerTerm + ' free' : '') + (t.attended ? ' · ' + t.attended + ' attending' : ''); }
 
   // ── Summary + existing events ──
 
@@ -36,7 +36,7 @@
     $('ev-count').textContent = list.length + ' events';
     $('ev-tbody').innerHTML = list.length ? list.map(function (ev) {
       var def = S.eventTypes[ev.type] || S.eventTypes.other;
-      return '<tr><td><strong>' + esc(ev.title) + '</strong></td><td>' + esc(fmtDate(ev.date)) + '</td><td>' + esc(ev.time || '') + '</td><td>' + esc(def.label) + '</td><td>' + (ev.recorded ? 'taken' : '<span style="color:#999;">not yet</span>') + '</td>' +
+      return '<tr><td><strong>' + esc(ev.title) + '</strong></td><td class="stack-meta">' + esc(fmtDate(ev.date)) + '</td><td class="stack-meta">' + esc(ev.time || '') + '</td><td class="stack-meta">' + esc(def.label) + '</td><td class="stack-key">' + (ev.recorded ? 'taken' : '<span style="color:var(--muted);">not yet</span>') + '</td>' +
         '<td>' + (ev.recorded ? '' : '<button type="button" class="btn-text ev-del" data-id="' + esc(ev.key) + '">remove</button>') + '</td></tr>';
     }).join('') : '<tr><td colspan="6" class="section-empty">Nothing scheduled yet.</td></tr>';
     $('ev-tbody').querySelectorAll('.ev-del').forEach(function (b) {
@@ -55,11 +55,12 @@
   function renderDrafts() {
     var opts = types();
     $('draft-tbody').innerHTML = drafts.length ? drafts.map(function (d, i) {
-      return '<tr data-i="' + i + '"><td><input class="field d-title" value="' + esc(d.title) + '" style="min-width:150px; margin:0;"></td>' +
-        '<td><input class="field d-date" type="date" value="' + esc(d.date || '') + '" style="margin:0;"></td>' +
-        '<td><input class="field d-time" type="time" value="' + esc(d.time || '') + '" style="margin:0;"></td>' +
-        '<td><select class="field d-type" style="margin:0;">' + opts.map(function (t) { return '<option value="' + esc(t.key) + '"' + (t.key === d.type ? ' selected' : '') + '>' + esc(t.label) + '</option>'; }).join('') + '</select></td>' +
-        '<td class="d-worth" style="white-space:nowrap; color:#666; font-size:0.85rem;">' + esc(worth(d.type)) + '</td>' +
+      // data-label and aria-label: on a phone the row stacks into a small form with each box labelled (portal.css #draft-table)
+      return '<tr data-i="' + i + '"><td data-label="Title"><input class="field d-title" aria-label="Title" value="' + esc(d.title) + '" style="min-width:150px; margin:0;"></td>' +
+        '<td data-label="Date"><input class="field d-date" aria-label="Date" type="date" value="' + esc(d.date || '') + '" style="margin:0;"></td>' +
+        '<td data-label="Starts"><input class="field d-time" aria-label="Starts" type="time" value="' + esc(d.time || '') + '" style="margin:0;"></td>' +
+        '<td data-label="Type"><select class="field d-type" aria-label="Type" style="margin:0;">' + opts.map(function (t) { return '<option value="' + esc(t.key) + '"' + (t.key === d.type ? ' selected' : '') + '>' + esc(t.label) + '</option>'; }).join('') + '</select></td>' +
+        '<td class="d-worth" style="white-space:nowrap; color:var(--muted); font-size:0.9375rem;">' + esc(worth(d.type)) + '</td>' +
         '<td><button type="button" class="btn-text d-del">remove</button></td></tr>';
     }).join('') : '<tr><td colspan="6" class="section-empty">Nothing in the list. Fill in the weekly meetings above or add a row.</td></tr>';
     $('draft-tbody').querySelectorAll('tr[data-i]').forEach(function (tr) {
@@ -116,13 +117,15 @@
   // ── New term ──
 
   function brothers(n) { return n === 1 ? '1 brother' : n + ' brothers'; }
+  /** Pays brother dues in term t: a status charged dues, and not on pledge rules there (the Treasurer's rule). */
+  function paysDues(d, t) { return C.paysDues(d, t, S); }
 
   /** "Still open in F26: …", each count linked to the page that settles it. Zero counts are left out. */
   function openItemsHtml(o) {
     var parts = [];
     if (o.unpaidPeople) parts.push('<a href="treasurer">' + brothers(o.unpaidPeople) + (o.unpaidPeople === 1 ? ' owes ' : ' owe ') + esc(C.money(o.unpaidAmount)) + '</a> (Treasurer)');
     if (o.creditPeople) parts.push('<a href="treasurer">' + brothers(o.creditPeople) + (o.creditPeople === 1 ? ' has a credit of ' : ' have a credit of ') + esc(C.money(o.creditAmount)) + '</a> (Treasurer): refund it, or reverse the payment and record it again on what they owe');
-    if (o.pendingExcuses) parts.push('<a href="standards-board">' + o.pendingExcuses + (o.pendingExcuses === 1 ? ' excuse' : ' excuses') + ' waiting</a> (Standards Board)');
+    if (o.pendingExcuses) parts.push('<a href="standards-board">' + o.pendingExcuses + (o.pendingExcuses === 1 ? ' excuse' : ' excuses') + ' waiting</a> (Demerits)');
     if (o.pendingService) parts.push('<a href="service">' + o.pendingService + (o.pendingService === 1 ? ' service entry' : ' service entries') + ' waiting</a> (Service Hours)');
     // Semicolons between the items: the credit item has commas of its own.
     return '<div id="nt-open" style="margin-bottom:0.4rem;">' + (parts.length ? 'Still open in ' + esc(term) + ': ' + parts.join('; ') + '. Settle them before you start if you can.' : 'Nothing is still open in ' + esc(term) + '.') + '</div>';
@@ -152,10 +155,11 @@
       var carry = [];
       Object.keys(all.directory).forEach(function (uid) {
         var d = all.directory[uid]; if (!C.isActiveStatus(d.status, S)) return;
-        var r = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), TS, { pnm: d.status === 'pnm', asOf: today });   // a pledge owes the pledge hours
+        // A new brother in the term he pledged is on pledge rules: computeDemerits carries nothing for him, so he is left out.
+        var r = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), TS, { pnm: C.pledgeRules(d, term), asOf: today });
         if (r.serviceShortfallNext > 0) carry.push({ uid: uid, name: d.name, points: r.serviceShortfallNext, hours: r.service.approvedHours, events: r.service.distinctEvents });
       });
-      var active = Object.keys(all.directory).filter(function (u) { return C.isChargedStatus(all.directory[u].status, S); }).length;
+      var active = Object.keys(all.directory).filter(function (u) { return paysDues(all.directory[u], id); }).length;
       var open = C.openItems({ ledger: all.ledger, excuseFlags: all.excuseFlags, service: all.service }, TS, { asOf: today });
       preview = { id: id, carry: carry, active: active, open: open, all: all, TS: TS };
       $('nt-preview').innerHTML = openItemsHtml(open) +
@@ -222,7 +226,7 @@
       if (conflict) throw new Error(conflict);
       if (chargeDues) {
         Object.keys(dir).forEach(function (uid) {
-          if (!C.isChargedStatus(dir[uid].status, S)) return;
+          if (!paysDues(dir[uid], id)) return;
           updates['ledger/' + id + '/' + uid + '/dues_' + id] = { type: 'charge', item: 'Dues', amount: S.policy.dues.amount, dueDate: $('nt-due').value, date: today, accruesLate: true, demeritsIfLate: S.policy.dues.demeritsIfLate || 0, createdBy: me.uid, createdByName: me.name || '', createdAt: now };
         });
         updates['terms/' + id].duesChargedAt = now;   // inside the term object: a multi-path update may not hold a path and its child

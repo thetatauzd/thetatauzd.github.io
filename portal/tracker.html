@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Theta Tau Tracker</title>
+  <title>My Tracker</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=53">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="css/portal.css?v=55">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -15,7 +15,7 @@
 <body class="auth-pending">
   <div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div>
   <header class="portal-header">
-    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>Theta Tau Tracker</h1></div>
+    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>My Tracker</h1></div>
     <div class="user-info">
       <div class="nav-dropdown hidden" id="ops-dropdown">
         <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--ops" id="ops-dd-toggle">Chapter Ops</button>
@@ -32,90 +32,106 @@
     </div>
   </header>
 
-  <main class="portal-container ops-section">
+  <main class="portal-container ops-section tracker-page">
     <p id="tracker-status" class="step-hint">Loading…</p>
-    <p class="step-hint hidden" id="term-banner"></p>
 
     <div id="tracker-body" class="hidden">
-      <div class="live-grid">
+      <div class="page-head">
+        <h1 class="page-title">My Tracker</h1>
+        <p class="page-title-term" id="standing-term"></p>
+        <span class="title-rule" aria-hidden="true"></span>
+      </div>
+      <p class="banner hidden" id="term-banner"></p>
+
+      <!-- Phones: one column in the draft's order (CSS order). From 1024px: standing and attendance left, the rest right. -->
+      <div class="live-grid tracker-grid">
       <div class="live-main">
 
       <div class="portal-card" id="card-standing">
-        <h2>Standing <span class="count-pill" id="standing-term"></span></h2>
-        <div class="stat-grid">
-          <div class="stat-tile"><div class="stat-label">Demerits</div><div class="stat-value" id="st-total">—</div></div>
-          <div class="stat-tile"><div class="stat-label">Standing</div><div class="stat-value" id="st-standing">—</div></div>
-          <div class="stat-tile"><div class="stat-label">Buy-out</div><div class="stat-value" id="st-buyout">—</div></div>
-          <div class="stat-tile"><div class="stat-label" id="st-next-label">Carry to next term</div><div class="stat-value" id="st-next">—</div></div>
-        </div>
-        <p class="step-hint" id="st-explain"></p>
+        <h2>Your standing</h2>
+        <!-- tile-balance, pay-balance and svc-* keep the ids ops-tracker.js writes -->
+        <ul class="ledger">
+          <li class="ledger-row"><span class="ledger-label">Demerits</span><span class="ledger-leader"></span><span class="ledger-value" id="st-total">—</span></li>
+          <li class="ledger-row"><span class="ledger-label">Standing</span><span class="ledger-leader"></span><span class="ledger-value" id="st-standing">—</span></li>
+          <li class="ledger-row hidden"><span class="ledger-label">Buy-out</span><span class="ledger-leader"></span><span class="ledger-value" id="st-buyout">—</span></li>
+          <li class="ledger-row" id="tile-balance"><span class="ledger-label">Balance due</span><span class="ledger-leader"></span><span class="ledger-value" id="pay-balance">—</span></li>
+          <li class="ledger-row"><span class="ledger-label">Service hours</span><span class="ledger-leader"></span><span class="ledger-value"><span id="svc-approved">—</span> of <span id="svc-required">—</span><span class="ledger-hint hidden" id="svc-pending"></span></span></li>
+          <li class="ledger-row"><span class="ledger-label" id="st-next-label">Carry to next term</span><span class="ledger-leader"></span><span class="ledger-value" id="st-next">—</span></li>
+        </ul>
+        <p class="card-note" id="st-explain"></p>
         <details class="panel-collapse"><summary>How this adds up</summary>
-          <dl class="kv" id="st-breakdown"></dl>
+          <dl class="sum-list" id="st-breakdown"></dl>
         </details>
       </div>
 
-      <div class="portal-card" id="card-history">
-        <h2>Demerit history</h2>
-        <p class="step-hint" style="margin-top:0;" id="st-history-intro">Every change this term, oldest first. The last running total is your demerit count.</p>
-        <ul class="timeline" id="st-timeline"></ul>
-      </div>
-
       <div class="portal-card" id="card-attendance">
-        <h2>Attendance <span class="count-pill" id="att-free"></span></h2>
-        <div class="table-scroll"><table class="admin-table"><thead><tr><th>Event</th><th>Date</th><th class="att-type">Type</th><th class="att-you">You</th></tr></thead><tbody id="att-tbody"></tbody></table></div>
-        <div class="req-actions" style="margin-top:0.75rem;">
-          <a class="btn btn-primary btn-small" id="link-excuse" href="excuse">Request an excuse</a>
-          <span class="step-hint" style="margin:0;">At least <span id="excuse-hours">24</span> hours before the event.</span>
+        <h2>Attendance</h2>
+        <p class="card-sub" id="att-free"></p>
+        <div class="table-scroll"><table class="admin-table stack-table"><thead><tr><th>Event</th><th>Date</th><th class="att-type">Type</th><th class="att-you">You</th></tr></thead><tbody id="att-tbody"></tbody></table></div>
+        <div class="cta-block">
+          <a class="btn btn-block" id="link-excuse" href="excuse">Request an excuse</a>
+          <p class="cta-hint">At least <span id="excuse-hours">24</span> hours before the event.</p>
         </div>
-        <div id="exc-list" style="margin-top:0.75rem;"></div>
+        <div id="exc-list"></div>
       </div>
 
       </div>
       <div class="live-side">
 
+      <div class="portal-card" id="card-history">
+        <h2>Demerit history</h2>
+        <p class="card-sub" id="st-history-intro">Every change this term, oldest first. The last running total is your demerit count.</p>
+        <ul class="timeline" id="st-timeline"></ul>
+      </div>
+
       <div class="portal-card" id="card-dues">
         <h2>Dues &amp; fees</h2>
-        <div class="stat-grid">
-          <div class="stat-tile" id="tile-balance"><div class="stat-label">Balance due</div><div class="stat-value" id="pay-balance">—</div></div>
-          <div class="stat-tile"><div class="stat-label">Late fees</div><div class="stat-value" id="pay-late">—</div></div>
-        </div>
-        <div class="table-scroll"><table class="admin-table" style="margin-top:0.75rem;"><thead><tr><th>Item</th><th>Amount</th><th>Due</th><th>Status</th><th>Left</th></tr></thead><tbody id="pay-tbody"></tbody></table></div>
-        <p class="step-hint" id="pay-explain"></p>
+        <ul class="stack-list" id="pay-tbody"></ul>
+        <ul class="ledger">
+          <li class="ledger-row"><span class="ledger-label">Late fees</span><span class="ledger-leader"></span><span class="ledger-value" id="pay-late">—</span></li>
+        </ul>
+        <p class="card-note" id="pay-explain"></p>
       </div>
 
       <div class="portal-card" id="card-service">
         <h2>Service hours</h2>
-        <div class="stat-grid">
-          <div class="stat-tile"><div class="stat-label">Approved</div><div class="stat-value" id="svc-approved">—</div><div class="stat-hint hidden" id="svc-pending"></div></div>
-          <div class="stat-tile"><div class="stat-label">Required</div><div class="stat-value" id="svc-required">—</div></div>
-          <div class="stat-tile"><div class="stat-label">Events</div><div class="stat-value" id="svc-events">—</div></div>
+        <p class="card-sub" id="svc-explain"></p>
+        <ul class="ledger">
+          <li class="ledger-row"><span class="ledger-label">Service events</span><span class="ledger-leader"></span><span class="ledger-value" id="svc-events">—</span></li>
+        </ul>
+        <ul class="stack-list stack-list--aside" id="svc-tbody"></ul>
+        <div class="cta-block">
+          <a class="btn btn-block" id="link-service" href="log-service">Log service hours</a>
         </div>
-        <p class="step-hint" id="svc-explain"></p>
-        <div class="req-actions"><a class="btn btn-primary btn-small" id="link-service" href="log-service">Log service hours</a></div>
-        <div class="table-scroll"><table class="admin-table" style="margin-top:0.75rem;"><thead><tr><th>Event</th><th>Date</th><th>Hours</th><th>Status</th></tr></thead><tbody id="svc-tbody"></tbody></table></div>
       </div>
 
       <div class="portal-card hidden" id="card-pledge">
         <h2>Pledge progress</h2>
-        <ul id="pledge-checks" style="list-style:none; padding:0; margin:0;"></ul>
+        <ul class="ledger" id="pledge-checks"></ul>
       </div>
 
       </div>
       </div>
-      <details class="portal-card hidden" id="card-past"><summary><h2>Past terms</h2></summary><div id="past-list"></div></details>
+      <details class="portal-card card-collapse hidden" id="card-past"><summary><h2>Past terms</h2></summary><div id="past-list"></div></details>
 
-      <p class="step-hint">Something look wrong? Dues and fees: Treasurer. Attendance and demerits: Standards Chair. Service hours: Community Service Chair.</p>
+      <footer class="page-foot">
+        <picture>
+          <source type="image/webp" srcset="../Images/brand/coat-of-arms-240.webp 1x, ../Images/brand/coat-of-arms-480.webp 2x">
+          <img src="../Images/brand/coat-of-arms-240.png" alt="" width="40" height="40">
+        </picture>
+        <p class="page-foot-text">Something look wrong? Dues and fees: Treasurer. Attendance and demerits: Standards Chair. Service hours: Community Service Chair.</p>
+      </footer>
     </div>
   </main>
 
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=53"></script>
-  <script src="js/auth.js?v=53"></script>
-  <script src="js/ops-core.js?v=53"></script>
-  <script src="js/ops-db.js?v=53"></script>
-  <script src="js/ops-tracker.js?v=53"></script>
+  <script src="js/firebase-config.js?v=55"></script>
+  <script src="js/auth.js?v=55"></script>
+  <script src="js/ops-core.js?v=55"></script>
+  <script src="js/ops-db.js?v=55"></script>
+  <script src="js/ops-tracker.js?v=55"></script>
   <script>
     (function() {
       PortalAuth.requireAuth({ page: 'tracker' }).then(function(profile) {

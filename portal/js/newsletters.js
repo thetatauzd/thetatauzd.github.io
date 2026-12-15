@@ -130,6 +130,22 @@
     };
   }
 
+  /** An issue month as the portal shows dates: '2026-11' reads 'Nov 2026' (anything else as it is). */
+  function issueMonth(v) {
+    var m = /^(\d{4})-(\d{2})$/.exec(String(v == null ? '' : v));
+    if (!m) return String(v == null ? '' : v);
+    return new Date(+m[1], +m[2] - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  }
+
+  /** A time as the portal shows dates: 'Oct 20', with the year only when it is not this year ('—' for junk). */
+  function shortDay(v) {
+    var d = new Date(v);
+    if (isNaN(d)) return '—';
+    var o = { month: 'short', day: 'numeric' };
+    if (d.getFullYear() !== new Date().getFullYear()) o.year = 'numeric';
+    return d.toLocaleDateString('en-US', o);
+  }
+
   /** A select listing EMAIL_PHOTOS, with key selected. */
   function photoSelect(key, id) {
     var select = el('select', 'nl-photo-select');
@@ -485,7 +501,7 @@
     ids.forEach(function (id) {
       var item = issues[id];
       var tr = document.createElement('tr');
-      var uploadedAt = item.uploadedAt ? new Date(item.uploadedAt).toLocaleDateString() : '—';
+      var uploadedAt = item.uploadedAt ? shortDay(item.uploadedAt) : '—';
 
       var titleTd = el('td');
       titleTd.appendChild(document.createTextNode(item.title || ''));
@@ -504,11 +520,11 @@
       var note = el('div', 'nl-mail-note');
       titleTd.appendChild(note);
       tr.appendChild(titleTd);
-      tr.appendChild(el('td', '', item.date || ''));
+      tr.appendChild(el('td', '', issueMonth(item.date)));
       tr.appendChild(el('td', '', uploadedAt));
 
       var actions = el('td', 'actions');
-      var view = el('a', '', 'View');
+      var view = el('a', 'tap', 'View');
       view.href = item.fileURL || '';
       view.target = '_blank';
       view.rel = 'noopener';

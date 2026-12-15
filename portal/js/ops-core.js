@@ -55,10 +55,8 @@
       active:    { label: 'Active',           order: 1, countsAsActive: true,  chargedDues: true,  votes: true },
       coop:      { label: 'Co-op',            order: 2, countsAsActive: false, chargedDues: false, votes: false },
       abroad:    { label: 'Abroad',           order: 3, countsAsActive: false, chargedDues: false, votes: false },
-      inactive:  { label: 'Inactive',         order: 4, countsAsActive: false, chargedDues: false, votes: false },
-      pnm:       { label: 'PNM (pledge)',     order: 5, countsAsActive: false, chargedDues: false, votes: false },
-      alumnus:   { label: 'Alumni',           order: 6, countsAsActive: false, chargedDues: false, votes: false },
-      graduated: { label: 'Graduated',        order: 7, countsAsActive: false, chargedDues: false, votes: false }
+      pnm:       { label: 'Pledge',           order: 5, countsAsActive: false, chargedDues: false, votes: false },
+      alumnus:   { label: 'Alumni',           order: 6, countsAsActive: false, chargedDues: false, votes: false }
     },
     eventTypes: {
       chapter:      { label: 'Chapter Meeting',   order: 1, unexcused: 2, excused: 0, freePerTerm: 2, source: 'Bylaws Art. II Sec. 11: two absences from weekly meetings per semester' },
@@ -68,7 +66,8 @@
       philanthropy: { label: 'Philanthropy Event',order: 5, unexcused: 7, excused: 2, freePerTerm: 0, source: 'Standards procedures: excused still costs 2' },
       committee:    { label: 'Committee Meeting', order: 6, unexcused: 1, excused: 0, freePerTerm: 0, source: 'Standards procedures' },
       pledge:       { label: 'Pledge Meeting',    order: 7, unexcused: 0, excused: 0, freePerTerm: 0, source: 'PNM meetings; tracked by the Marshal' },
-      other:        { label: 'Other',             order: 8, unexcused: 0, excused: 0, freePerTerm: 0, source: 'Optional events. Credit attendance with an adjustment.' }
+      other:        { label: 'Other',             order: 8, unexcused: 0, excused: 0, freePerTerm: 0, source: 'Optional events. Credit attendance with an adjustment.' },
+      lockin:       { label: 'Lock In',           order: 9, unexcused: 0, excused: 0, freePerTerm: 0, attended: -2, source: 'Chapter decision (December 2026): attending a lock-in takes 2 demerits off' }
     },
     policy: {
       warningThreshold: 7,
@@ -105,6 +104,16 @@
   function values(obj) { return Object.keys(obj || {}).map(function (k) { var v = obj[k]; if (isObj(v)) v.key = k; return v; }); }
   function sortByOrder(list) { return list.slice().sort(function (a, b) { return (a.order || 0) - (b.order || 0) || String(a.label).localeCompare(String(b.label)); }); }
 
+  /** A term's name from its id: 'F26' -> 'Fall 2026', 'S27' -> 'Spring 2027'; anything else comes back as it is. */
+  function termName(id) {
+    var m = /^([FS])(\d{2})$/.exec(String(id == null ? '' : id));
+    if (!m) return id == null ? '' : String(id);
+    return (m[1] === 'F' ? 'Fall 20' : 'Spring 20') + m[2];
+  }
+
+  /** A term's name: terms/{id}.label when it says more than the id (the live F26 record's label is just 'F26'), else termName(id). */
+  function termLabel(rec, id) { return (rec && rec.label && rec.label !== id) ? rec.label : termName(id); }
+
   /** Firebase-safe key from free text ("Sam Rivera Jr." → "sam_rivera_jr"). */
   function nameKey(name) {
     return String(name == null ? '' : name).toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
@@ -115,11 +124,49 @@
     return m ? String(parseInt(m[0], 10)) : '';
   }
 
+  var MEMBER_GROUPS = [
+    { key: 'active', label: 'Active' },
+    { key: 'coop', label: 'Co-op & Abroad' },
+    { key: 'pnm', label: 'Pledges' },
+    { key: 'alumni', label: 'Alumni' },
+    { key: 'other', label: 'Other' }
+  ];
+  var MEMBER_GROUP_OF = { active: 'active', coop: 'coop', abroad: 'coop', pnm: 'pnm', alumnus: 'alumni', graduated: 'alumni' };
+  /**
+   * Members for User Management: [{ key, label, uids }] in the order Active, Co-op & Abroad, Pledges, Alumni, Other
+   * (empty groups left out). Pending accounts are not members and are skipped. Within a group: roll number ascending
+   * as a number (a suffix like "398W!" sorts by its 398), then accounts with no roll number by name.
+   */
+  function groupMembers(users) {
+    var by = {};
+    Object.keys(users || {}).forEach(function (uid) {
+      var u = users[uid] || {};
+      var st = u.status || (u.role === 'pending' ? 'pending' : 'active');
+      if (st === 'pending') return;
+      var g = MEMBER_GROUP_OF.hasOwnProperty(st) ? MEMBER_GROUP_OF[st] : 'other';
+      (by[g] = by[g] || []).push(uid);
+    });
+    function nm(uid) { return String((users[uid] || {}).name || '').toLowerCase(); }
+    function rk(uid) { var r = rollKey((users[uid] || {}).rollNumber); return r === '' ? null : parseInt(r, 10); }
+    return MEMBER_GROUPS.filter(function (g) { return by[g.key]; }).map(function (g) {
+      by[g.key].sort(function (a, b) {
+        var ra = rk(a), rb = rk(b);
+        if (ra !== null && rb !== null && ra !== rb) return ra - rb;
+        if ((ra === null) !== (rb === null)) return ra === null ? 1 : -1;
+        return nm(a) < nm(b) ? -1 : nm(a) > nm(b) ? 1 : (a < b ? -1 : a > b ? 1 : 0);
+      });
+      return { key: g.key, label: g.label, uids: by[g.key] };
+    });
+  }
+
   function money(n) {
     var v = Math.round((Number(n) || 0) * 100) / 100;
-    var s = '$' + Math.abs(v).toFixed(2).replace(/\.00$/, '');
+    var parts = Math.abs(v).toFixed(2).split('.');
+    var s = '$' + parts[0].replace(/\B(?=(\d{3})+$)/g, ',') + (parts[1] === '00' ? '' : '.' + parts[1]);
     return v < 0 ? '-' + s : s;
   }
+  /** First letter up ('cash' -> 'Cash'); anything empty is ''. */
+  function cap(s) { s = String(s == null ? '' : s); return s.charAt(0).toUpperCase() + s.slice(1); }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
@@ -160,6 +207,15 @@
   function fmtDate(v) {
     var d = toDate(v); if (!d) return '—';
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+  /**
+   * A date as the pages show it: 'Sep 10', with the year only when it is not this year ('Sep 10, 2026' read in 2027).
+   * now defaults to today; '—' for a junk date.
+   */
+  function shortDate(v, now) {
+    var d = toDate(v); if (!d) return '—';
+    var n = toDate(now) || new Date();
+    return d.getFullYear() === n.getFullYear() ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : fmtDate(d);
   }
   /** Whole calendar days from a to b (time of day and clock changes do not count). */
   function daysBetween(a, b) {
@@ -327,6 +383,47 @@
     return !!(def && def.chargedDues);
   }
 
+  /**
+   * Pledge rules for one term: true for a pledge (status 'pnm') and for a new brother in the term he pledged
+   * (entry.pledgedIn === term). Under them a brother owes the pledge service requirement (policy.service.pnmHours,
+   * pnmEvents), pays no brother dues and rolls no service shortfall into the next term. They decide requirements,
+   * dues and roll-over only: voting, links, roster membership and the Marshal's pledge list still go by status.
+   * entry: a directory entry or profile ({ status, pledgedIn }); term: a term id like 'F26'.
+   */
+  function pledgeRules(entry, term) {
+    if (!entry) return false;
+    return entry.status === 'pnm' || (!!entry.pledgedIn && entry.pledgedIn === term);
+  }
+
+  /** Pays brother dues in a term: a status charged dues, and not on pledge rules (a new brother is not charged in the term he pledged). */
+  function paysDues(entry, term, settings) {
+    return !!entry && isChargedStatus(entry.status, settings) && !pledgeRules(entry, term);
+  }
+
+  /**
+   * The pledgedIn to store when an admin saves a user (PortalOps.saveUser): a term code, or null for none. Throws to
+   * refuse the save. cur: the stored users/{uid} record; patch: the admin's patch; current: the current term id.
+   *  - The patch sets it: null or '' clears it; the stored value sent back unchanged is kept; otherwise only the current
+   *    term is taken. A closed term saved its pledges in terms/{t}/pnm when it closed (closingWrites), so a value for
+   *    it would change nothing, and a later term has not started. A value that is not a term code is refused.
+   *  - A pending sign-up keeps none: the rules let a pending user write his own record, so a value there is his own.
+   *  - A pledge made active (pnm -> active) gets the current term.
+   *  - Otherwise the stored value, dropped when it is not a term code (so it never blocks an approval or a rename).
+   */
+  function pledgedInAfter(cur, patch, current) {
+    cur = cur || {}; patch = patch || {};
+    if (Object.prototype.hasOwnProperty.call(patch, 'pledgedIn')) {
+      var v = patch.pledgedIn;
+      if (v === null || v === undefined || v === '') return null;
+      if (!TERM_RE.test(String(v))) throw new Error('Pledged in must be a term code like F26.');
+      if (v === cur.pledgedIn || v === current) return v;
+      throw new Error('Pledged in can only be the current term, ' + current + ': a closed term already saved its list of pledges.');
+    }
+    if (cur.status === 'pending' || (!cur.status && cur.role === 'pending')) return null;
+    if (cur.status === 'pnm' && (patch.status || cur.status) === 'active') return current;
+    return cur.pledgedIn && TERM_RE.test(String(cur.pledgedIn)) ? cur.pledgedIn : null;
+  }
+
   /** Upgrade a legacy users/{uid} record (role only) to status + positions + perms. */
   function upgradeUser(user, settings) {
     var u = clone(user || {});
@@ -349,7 +446,7 @@
   /**
    * This person's mark for an event, or null. Roll call writes a mark for
    * everyone on the roll that night, so NO mark means "was not on roll call"
-   * (PNM, co-op, abroad, inactive, joined later) and the event is skipped.
+   * (pledges, co-op, abroad, alumni, joined later) and the event is skipped.
    */
   function markFor(attendance, eventId, uid) {
     var ev = attendance && attendance[eventId];
@@ -389,20 +486,24 @@
       if (!ev || !ev.recorded) return;
       var type = s.eventTypes[ev.type] ? ev.type : 'other';
       var mark = markFor(facts.attendance, eid, uid);
-      if (!mark || mark.present) return;
-      var t = byType[type] || (byType[type] = { unexcused: 0, excused: 0, unexcusedEvents: [], excusedEvents: [] });
+      if (!mark) return;
+      if (mark.present && !Number(s.eventTypes[type].attended)) return;   // present marks are only counted (perType.attended) for types that carry `attended`
+      var t = byType[type] || (byType[type] = { unexcused: 0, excused: 0, attended: 0, unexcusedEvents: [], excusedEvents: [] });
+      if (mark.present) { t.attended++; return; }
       if (excused[eid]) { t.excused++; t.excusedEvents.push(eid); }
       else { t.unexcused++; t.unexcusedEvents.push(eid); }
     });
 
-    var attendanceDemerits = 0, chapterDemerits = 0, otherDemerits = 0, chapterAbsences = 0;
+    var attendanceDemerits = 0, chapterDemerits = 0, otherDemerits = 0, chapterAbsences = 0, attendanceCredit = 0;
     var perType = {};
     Object.keys(byType).forEach(function (type) {
       var def = s.eventTypes[type];
       var t = byType[type];
       var chargeable = Math.max(0, t.unexcused - (def.freePerTerm || 0));
       var d = chargeable * (def.unexcused || 0) + t.excused * (def.excused || 0);
-      perType[type] = { label: def.label, unexcused: t.unexcused, excused: t.excused, free: def.freePerTerm || 0, demerits: d,
+      var credit = t.attended * (Number(def.attended) || 0);
+      attendanceCredit += credit;
+      perType[type] = { label: def.label, unexcused: t.unexcused, excused: t.excused, attended: t.attended, credit: credit, noPenalty: !def.unexcused && !def.excused && !!Number(def.attended), free: def.freePerTerm || 0, demerits: d,
         unexcusedEvents: t.unexcusedEvents, excusedEvents: t.excusedEvents };
       attendanceDemerits += d;
       if (type === 'chapter') { chapterDemerits += d; chapterAbsences = t.unexcused; }
@@ -428,7 +529,7 @@
     var svc = serviceSummary(facts.service, s, { pnm: opts.pnm });
     var serviceCredit = -(svc.extraHours * (s.policy.service.extraHourErases || 0));
 
-    var total = rolloverPoints + attendanceDemerits + paymentDemerits + adjustmentsTotal + serviceCredit;
+    var total = rolloverPoints + attendanceDemerits + paymentDemerits + adjustmentsTotal + serviceCredit + attendanceCredit;
     var standing = computeStanding(total, s, facts.standingOverride);
     return {
       uid: uid,
@@ -441,6 +542,7 @@
       adjustmentsTotal: adjustmentsTotal,
       rolloverPoints: rolloverPoints,
       serviceCredit: serviceCredit,
+      attendanceCredit: attendanceCredit,
       total: total,
       standing: standing,                 // 'good' | 'warning' | 'bad'
       buyout: standing === 'bad' ? buyoutFor(total, s) : 0,
@@ -475,9 +577,17 @@
       var type = s.eventTypes[ev.type] ? ev.type : 'other';
       var def = s.eventTypes[type];
       var mark = markFor(facts.attendance, eid, uid);
-      if (!mark || mark.present) return;
+      if (!mark) return;
+      if (mark.present) {
+        if (Number(def.attended)) lines.push({ date: ev.date || null, order: 1, kind: 'credit', eventId: eid, label: 'Attended: ' + ev.title, detail: def.label, points: Number(def.attended) });
+        return;
+      }
       if (excused[eid]) {
         lines.push({ date: ev.date || null, order: 1, kind: 'excused', eventId: eid, label: 'Excused absence: ' + ev.title, detail: def.excused ? 'An excused ' + def.label.toLowerCase() + ' still costs ' + def.excused : def.label, points: def.excused || 0 });
+        return;
+      }
+      if (!def.unexcused && !def.excused && Number(def.attended)) {   // credit-only type (Lock In): missing it is not a penalty
+        lines.push({ date: ev.date || null, order: 1, kind: 'free', eventId: eid, label: 'Missed: ' + ev.title, detail: 'No penalty for missing a ' + def.label.toLowerCase(), points: 0 });
         return;
       }
       var free = def.freePerTerm || 0;
@@ -485,7 +595,7 @@
       if (used < free) {
         freeUsed[type] = used + 1;
         lines.push({ date: ev.date || null, order: 1, kind: 'free', eventId: eid, label: 'Absent: ' + ev.title, detail: 'Free absence ' + (used + 1) + ' of ' + free, points: 0 });
-      } else {
+      } else if (def.unexcused) {   // an absence that costs nothing (a type with no penalty) is not a line
         lines.push({ date: ev.date || null, order: 1, kind: 'absence', eventId: eid, label: 'Absent: ' + ev.title, detail: 'Unexcused ' + def.label.toLowerCase(), points: def.unexcused || 0 });
       }
     });
@@ -584,6 +694,10 @@
 
   // ── Service hours ──
 
+  /**
+   * One brother's service for a term. opts.pnm: he is on pledge rules (pledgeRules): the pledge requirement
+   * (pnmHours, pnmEvents), and no shortfall demerits, because pledge rules roll nothing into the next term.
+   */
   function serviceSummary(entries, settings, opts) {
     var p = withDefaults(settings).policy.service;
     opts = opts || {};
@@ -610,7 +724,7 @@
       hoursShort: hoursShort, eventsShort: eventsShort,
       extraHours: Math.max(0, approved - hoursRequired),
       met: hoursShort === 0 && eventsShort === 0,
-      shortfallDemerits: hoursShort * p.perHourShort + eventsShort * p.perEventShort,
+      shortfallDemerits: opts.pnm ? 0 : hoursShort * p.perHourShort + eventsShort * p.perEventShort,
       entries: list
     };
   }
@@ -883,7 +997,8 @@
   /**
    * Everything Semester Setup's Start writes for the CLOSING term, as { path: value } for its one multi-path update:
    *   terms/{old}/policy    { eventTypes, policy, savedAt: now }: the numbers the term ran with (input.settings)
-   *   terms/{old}/pnm       { uid: true } for each directory entry whose status is 'pnm' at the close; null when none
+   *   terms/{old}/pnm       { uid: true } for each directory entry on pledge rules in the closing term (pledgeRules: a
+   *                         pledge, or a new brother who pledged in it) at the close; null when none
    *   terms/{old}/pnmSaved  true (Firebase drops an empty map; see pnmInTerm)
    * and, when input.carry, for each brother in input.ledger who owes on input.today (carryEntries): the carried
    * entries in ledger/{old}/{uid} and one ledger/{id}/{uid}/balance_{old} charge, each with createdBy, createdByName
@@ -904,7 +1019,7 @@
     var s = withDefaults(input.settings), out = {};
     out['terms/' + old + '/policy'] = { eventTypes: clone(s.eventTypes), policy: clone(s.policy), savedAt: now };
     var dir = input.directory || {}, pnm = {}, pledges = 0;
-    Object.keys(dir).forEach(function (uid) { if ((dir[uid] || {}).status === 'pnm') { pnm[safe(uid)] = true; pledges++; } });
+    Object.keys(dir).forEach(function (uid) { if (pledgeRules(dir[uid], old)) { pnm[safe(uid)] = true; pledges++; } });
     out['terms/' + old + '/pnm'] = pledges ? pnm : null;
     out['terms/' + old + '/pnmSaved'] = true;
     if (!input.carry) return out;
@@ -965,6 +1080,21 @@
     return Math.ceil(activeCount * frac);
   }
 
+  // ── Sign-up request ──
+
+  var SIGNUP_KINDS = {
+    active: { label: 'Active brother', rollRequired: true },
+    pnm: { label: 'Pledge (PNM)', rollRequired: false },
+    alumnus: { label: 'Alumnus', rollRequired: true }
+  };
+
+  /** The category a pending sign-up asked for. Old records and junk mean 'active'. */
+  function signupRequest(record) {
+    var v = record && record.requestedStatus;
+    var key = (typeof v === 'string' && Object.prototype.hasOwnProperty.call(SIGNUP_KINDS, v)) ? v : 'active';
+    return { status: key, label: SIGNUP_KINDS[key].label, rollRequired: SIGNUP_KINDS[key].rollRequired };
+  }
+
   global.OpsCore = {
     SCHEMA_VERSION: SCHEMA_VERSION,
     PERMS: PERMS,
@@ -973,8 +1103,14 @@
     values: values,
     sortByOrder: sortByOrder,
     nameKey: nameKey,
+    termName: termName,
     rollKey: rollKey,
+    groupMembers: groupMembers,
     money: money,
+    cap: cap,
+    shortDate: shortDate,
+    termLabel: termLabel,
+    paysDues: paysDues,
     esc: esc,
     toDate: toDate,
     ymd: ymd,
@@ -994,6 +1130,8 @@
     rosterUpdates: rosterUpdates,
     isActiveStatus: isActiveStatus,
     isChargedStatus: isChargedStatus,
+    pledgeRules: pledgeRules,
+    pledgedInAfter: pledgedInAfter,
     upgradeUser: upgradeUser,
     computeDemerits: computeDemerits,
     demeritTimeline: demeritTimeline,
@@ -1024,6 +1162,7 @@
     closingWrites: closingWrites,
     startConflict: startConflict,
     pledgeReadiness: pledgeReadiness,
-    quorum: quorum
+    quorum: quorum,
+    signupRequest: signupRequest
   };
 })(typeof window !== 'undefined' ? window : this);

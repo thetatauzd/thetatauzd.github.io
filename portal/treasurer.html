@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brother Portal – Treasurer</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=53">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="css/portal.css?v=55">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -21,7 +21,7 @@
         <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--ops" id="ops-dd-toggle">Chapter Ops</button>
         <div class="nav-dropdown-menu" id="ops-dd-menu">
           <a href="attendance" data-perm="attendance" class="hidden">Attendance</a>
-          <a href="standards-board" data-perm="standards" class="hidden">Standards Board</a>
+          <a href="standards-board" data-perm="standards" class="hidden">Demerits</a>
           <a href="treasurer" data-perm="finance" class="hidden">Treasurer</a>
           <a href="service" data-perm="service" class="hidden">Service Hours</a>
           <a href="marshal" data-perm="pledges" class="hidden">Marshal</a>
@@ -44,9 +44,9 @@
         <div class="nav-dropdown-menu" id="dd-menu">
           <a href="/portal">Portal home</a>
           <a href="voting">Voting</a>
-          <a href="tracker">Theta Tau Tracker</a>
-          <a href="timer" id="link-timer" class="hidden">Event Timer</a>
-          <a href="/">Back to Site</a>
+          <a href="tracker">My Tracker</a>
+          <a href="timer" id="link-timer" class="hidden">Event timer</a>
+          <a href="/">Back to site</a>
           <div class="dd-divider"></div>
           <button type="button" class="dd-signout" id="btn-signout">Sign out</button>
         </div>
@@ -54,81 +54,97 @@
     </div>
   </header>
 
-  <main class="portal-container ops-section">
+  <main class="portal-container ops-section treasurer-page">
     <p class="status-line error hidden" id="page-status" role="alert"></p>
-    <div class="live-grid">
+    <div class="page-head">
+      <h1 class="page-title">Treasurer</h1>
+      <p class="page-title-term" id="tr-term"></p>
+      <span class="title-rule" aria-hidden="true"></span>
+    </div>
+
+    <div class="stat-tiles bal-tiles">
+      <div class="stat-tile"><div class="stat-label">Collected</div><div class="stat-value" id="bal-collected">—</div></div>
+      <div class="stat-tile"><div class="stat-label">Outstanding</div><div class="stat-value" id="bal-outstanding">—</div></div>
+      <div class="stat-tile"><div class="stat-label">Dues paid</div><div class="stat-value" id="bal-dues-paid">—</div></div>
+      <div class="stat-tile" id="bal-late-tile"><div class="stat-label">Late</div><div class="stat-value" id="bal-late-count">—</div></div>
+    </div>
+
+    <!-- Phones: one column, Dues, Charge a fee, Balances. From 1024px the two forms sit in a 400px left column and
+         Balances fills the right one. -->
+    <div class="live-grid live-grid--forms-left">
     <div class="live-side">
       <div class="portal-card">
-        <h2>Dues <span class="count-pill" id="tr-term"></span></h2>
-        <dl class="kv">
-          <dt>Brother dues</dt><dd id="tr-dues-amount">—</dd>
-          <dt>PNM dues</dt><dd id="tr-pnm-amount">—</dd>
-          <dt>Late fees</dt><dd id="tr-late-rule">—</dd>
-        </dl>
-        <div>
+        <h2>Dues</h2>
+        <ul class="ledger">
+          <li class="ledger-row"><span class="ledger-label">Brother dues</span><span class="ledger-leader"></span><span class="ledger-value" id="tr-dues-amount">—</span></li>
+          <li class="ledger-row"><span class="ledger-label">PNM dues</span><span class="ledger-leader"></span><span class="ledger-value" id="tr-pnm-amount">—</span></li>
+          <li class="ledger-row hidden" id="tr-dues-charged-row"><span class="ledger-label">Charged to brothers</span><span class="ledger-leader"></span><span class="ledger-value" id="tr-dues-charged">—</span></li>
+        </ul>
+        <p class="card-note" id="tr-late-rule"></p>
         <label class="field-label" for="tr-due">Due date</label>
-        <input id="tr-due" class="field" type="date" style="max-width:200px;">
-        <div class="add-row" style="margin-top:0.5rem; align-items:center;">
-          <button type="button" class="btn btn-primary btn-small" id="btn-charge-dues" style="margin:0;">Charge dues to all active</button>
-          <button type="button" class="btn ghost btn-small" id="btn-charge-pnm" style="margin:0;">Charge PNM dues</button>
+        <input id="tr-due" class="field" type="date">
+        <div class="btn-stack">
+          <button type="button" class="btn btn-block" id="btn-charge-dues">Charge dues to all active</button>
+          <button type="button" class="btn secondary btn-block" id="btn-charge-pnm">Charge PNM dues</button>
         </div>
         <p class="status-line" id="tr-status"></p>
-        <p class="step-hint" id="tr-dues-note"></p>
+        <p class="banner" id="tr-dues-note"></p>
         <p class="step-hint">Charging is safe to repeat: anyone already charged this term is skipped. Amounts come from Chapter Settings.</p>
-        </div>
       </div>
 
       <div class="portal-card">
         <h2>Charge a fee or event</h2>
-        <div class="add-row">
-          <div><label class="field-label" for="fee-item">Item</label><input id="fee-item" class="field" placeholder="e.g. BEWE, Formal, Rush shirt"></div>
-          <div style="flex:0 0 120px;"><label class="field-label" for="fee-amount">Amount</label><input id="fee-amount" class="field" type="number" step="0.01" placeholder="135"></div>
-          <div style="flex:0 0 170px;"><label class="field-label" for="fee-due">Due</label><input id="fee-due" class="field" type="date"></div>
+        <label class="field-label" for="fee-item">Item</label>
+        <input id="fee-item" class="field" placeholder="e.g. BEWE, Formal, Rush shirt">
+        <div class="field-pair">
+          <div><label class="field-label" for="fee-amount">Amount</label><input id="fee-amount" class="field" type="number" step="0.01" placeholder="135"></div>
+          <div><label class="field-label" for="fee-due">Due</label><input id="fee-due" class="field" type="date"></div>
         </div>
-        <div class="add-row">
-          <div style="flex:0 0 120px;"><label class="field-label" for="fee-demerits">Demerits if late</label><input id="fee-demerits" class="field" type="number" step="1" value="0"></div>
-          <div><label style="display:flex; gap:0.4rem; align-items:center; font-size:0.9rem; margin-top:1.6rem;"><input type="checkbox" id="fee-late" checked> Late fees apply</label></div>
+        <label class="field-label" for="fee-demerits">Demerits if late</label>
+        <input id="fee-demerits" class="field" type="number" step="1" value="0">
+        <label class="check-line"><input type="checkbox" id="fee-late" checked> Late fees apply</label>
+        <div class="fee-who">
+          <div class="fee-who-head"><span class="field-label" id="fee-who-label">Who</span><span class="chip" id="fee-count">0 selected</span></div>
+          <input type="search" id="fee-search" class="field" placeholder="Find…" aria-label="Find a brother to charge" autocomplete="off">
+          <div class="fee-pick-btns">
+            <button type="button" class="btn ghost" id="fee-all">All active</button>
+            <button type="button" class="btn ghost" id="fee-none">None</button>
+          </div>
+          <ul class="pick-list" id="fee-list" aria-labelledby="fee-who-label"></ul>
+          <button type="button" class="btn btn-block" id="btn-charge-fee">Charge selected</button>
+          <p class="status-line" id="fee-status"></p>
         </div>
-        <label class="field-label">Who</label>
-        <div class="add-row" style="align-items:center;">
-          <input type="search" id="fee-search" class="field" placeholder="Find…" style="max-width:220px;">
-          <button type="button" class="btn ghost btn-small" id="fee-all" style="margin:0;">All active</button>
-          <button type="button" class="btn ghost btn-small" id="fee-none" style="margin:0;">None</button>
-          <span class="count-pill" id="fee-count">0 selected</span>
-        </div>
-        <ul class="brother-list" id="fee-list" style="max-height:260px;"></ul>
-        <button type="button" class="btn btn-primary btn-small" id="btn-charge-fee" style="margin-top:0.5rem;">Charge selected</button>
-        <p class="status-line" id="fee-status"></p>
       </div>
     </div>
 
     <div class="live-main">
       <div class="portal-card">
-        <div class="connected-head">
-          <h2 style="margin:0;">Balances</h2>
-          <input type="search" id="bal-search" class="field" placeholder="Find a brother…" autocomplete="off">
-          <select id="bal-filter" class="field" style="max-width:190px;"><option value="">Everyone charged</option><option value="owing">Owing</option><option value="late">Late</option><option value="plan">On a plan</option><option value="clear">Paid up</option></select>
-        </div>
-        <div class="stat-grid bal-stats">
-          <div class="stat-tile"><div class="stat-label">Collected</div><div class="stat-value" id="bal-collected">—</div></div>
-          <div class="stat-tile stat-owing"><div class="stat-label">Outstanding</div><div class="stat-value" id="bal-outstanding">—</div></div>
-          <div class="stat-tile"><div class="stat-label">Paid dues</div><div class="stat-value" id="bal-dues-paid">—</div></div>
-          <div class="stat-tile"><div class="stat-label">Late</div><div class="stat-value" id="bal-late-count">—</div></div>
+        <h2>Balances</h2>
+        <div class="bal-controls">
+          <input type="search" id="bal-search" class="field" placeholder="Find a brother…" aria-label="Find a brother by name or roll number" autocomplete="off">
+          <select id="bal-filter" class="field" aria-label="Which balances to list"><option value="">Everyone charged</option><option value="owing">Owing</option><option value="late">Late</option><option value="plan">On a plan</option><option value="clear">Paid up</option></select>
+          <button type="button" class="btn secondary" id="btn-export-xlsx">Export to Excel</button>
         </div>
         <div id="bal-list"></div>
-        <button type="button" class="btn secondary btn-small" id="btn-export-xlsx" style="margin-top:0.75rem;">Export to Excel</button>
       </div>
     </div>
     </div>
+
+    <footer class="page-foot">
+      <picture>
+        <source type="image/webp" srcset="../Images/brand/coat-of-arms-240.webp 1x, ../Images/brand/coat-of-arms-480.webp 2x">
+        <img src="../Images/brand/coat-of-arms-240.png" alt="" width="40" height="40">
+      </picture>
+    </footer>
   </main>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
-  <script src="js/firebase-config.js?v=53"></script>
-  <script src="js/auth.js?v=53"></script>
-  <script src="js/ops-core.js?v=53"></script>
-  <script src="js/ops-db.js?v=53"></script>
-  <script src="js/treasurer.js?v=53"></script>
+  <script src="js/firebase-config.js?v=55"></script>
+  <script src="js/auth.js?v=55"></script>
+  <script src="js/ops-core.js?v=55"></script>
+  <script src="js/ops-db.js?v=55"></script>
+  <script src="js/treasurer.js?v=55"></script>
 </body>
 </html>

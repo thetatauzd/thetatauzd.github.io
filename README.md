@@ -38,25 +38,37 @@ python3 dev-server.py 8080
 │   ├── nav.js               # Header state and the mobile menu (modal dialog)
 │   ├── rush-config.js       # Rush open/closed fallback, GroupMe and interest-form links
 │   ├── site-stats.js        # Chapter numbers shown on the home and service pages
-│   └── awards.js            # National awards list on the home page
+│   ├── awards.js            # National awards list on the home page
+│   ├── hero-video.js        # Home page highlight video
+│   ├── newsletter-config.js # NEWSLETTER_GATEWAY_URL (the sign-up web app)
+│   └── newsletter-signup.js # "Get the next issue by email" box
 │
 ├── Images/
 │   ├── photos/              # Responsive photo sets made by scripts/make-images.sh (<slug>-<width>.webp/.jpg)
 │   ├── brand/               # Palmetto logo, Coat of Arms, app icons
 │   ├── logos/               # Company logos for the rush logo strip
 │   ├── video/               # Short silent highlight reels and their posters
+│   ├── email/               # Newsletter email pictures (never rename or delete them: sent emails link to them)
 │   └── rush/                # Rush poster and event cards (fallback for the Website page)
 │
 ├── scripts/
 │   ├── make-images.sh       # Photo -> responsive WebP/JPEG sets (macOS: sips + cwebp; run in a normal Terminal)
 │   ├── brand-tool.swift     # Lifts/trims logos for Images/brand
-│   └── publish-rules.sh     # Safe Firebase rules publish
+│   ├── publish-rules.sh     # Safe Firebase rules publish (needs a Firebase project Owner)
+│   ├── *-tests.js           # Node test suites: run each with node (ops-tests.js first)
+│   ├── ids-check.js         # Every id a portal script looks up must exist in its page
+│   ├── layout-check.js      # In a signed-in tab: layout report at 375 and 1366 px
+│   └── totals-check.js      # In a signed-in tab: Fall 2026 totals unchanged
 │
 ├── portal/                  # Brother Portal (Firebase-backed)
 │   └── (see portal/README.md)
 │
 ├── dev-server.py                  # Local server: python3 dev-server.py 8080
-└── firebase-database.rules.json   # Firebase Realtime Database security rules
+├── firebase-database.rules.json   # Firebase Realtime Database security rules (only security)
+├── firebase.json                  # Needed by scripts/publish-rules.sh
+├── _config.yml                    # What GitHub Pages does not serve
+├── CNAME, sitemap.xml, robots.txt # Domain, search engines
+└── CLAUDE.md, AGENTS.md           # Rules for anyone (or any AI tool) changing the code
 ```
 
 ---
@@ -101,6 +113,8 @@ The comments at the top of `js/rush-config.js` say what to change when rush open
 | Gold | `#FFCC33` | Accents, active states, highlights |
 | Off-White | `#EDEAB5` | Background tones |
 
+The Brother Portal uses its own Collegiate heritage palette (cream page, paper cards, maroon header with a gold line), defined at the top of `portal/css/portal.css`.
+
 From the 2018 Theta Tau style guide. Dark red and gold are the `--maroon` and `--gold` tokens at the top of `css/design.css`, the shared design system every public page loads last.
 
 ---
@@ -117,13 +131,11 @@ No build step required. All files are static HTML/CSS/JS.
 
 A private, Firebase-backed member portal lives at `/portal/`. It requires a USC Google or personal Gmail account and admin approval to access. Full setup and technical documentation in **`portal/README.md`**.
 
-Features: Google Sign-In, role-based access, live voting system (rush bids, motions, PNM votes), session history, Excel export, synchronized event timer, embedded chapter calendar, and more.
+Features: Google Sign-In, role-based access, live voting system (rush bids, motions, PNM votes), session history, Excel export, synchronized event timer, embedded chapter calendar, the family tree and newsletters. **Chapter Ops** is the chapter's record: My Tracker (demerits, dues, service, standing, past terms), the excuse and service-hours forms, and the officer pages (Attendance, Demerits, Treasurer, Service Hours, Marshal, Semester Setup, Chapter Settings). A new exec starts with **`portal/docs/exec-handover.md`**.
 
 ---
 
 ## Contact
 
-- **Regent**: Jack Schmitt
-- **Vice Regent**: Nicole Hoeker
-- **Rush Chairs**: Bradley Alford, Giulio Siciliano
-- **Alumni Correspondent**: Carlos Arenas
+The current Regent, Vice Regent, Rush Chairs and Alumni Correspondent are listed in the footer of every public page
+(see "Leadership contacts" above). Update them there each year.

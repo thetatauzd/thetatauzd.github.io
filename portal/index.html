@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brother Portal | Home</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=53">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="css/portal.css?v=55">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -32,71 +32,74 @@
     </div>
   </header>
 
-  <main class="portal-container">
-    <div class="portal-card" id="greeting-card">
-      <h2 id="greeting">Hi</h2>
-      <p id="greeting-sub" style="color:#666; margin-bottom:0;">Welcome back.</p>
-      <div class="stat-grid hidden" id="stat-grid">
-        <div class="stat-tile" id="stat-balance">
-          <span class="stat-label">Balance due</span>
-          <span class="stat-value">—</span>
+  <main class="portal-container ops-section home-page">
+    <div class="page-head">
+      <h1 class="page-title" id="greeting">Hi</h1>
+      <p class="page-title-term" id="greeting-term"></p>
+      <span class="title-rule" aria-hidden="true"></span>
+    </div>
+
+    <div class="home-grid">
+      <div class="home-col">
+        <section class="portal-card" id="greeting-card">
+          <h2>Your standing</h2>
+          <ul class="ledger hidden" id="stat-grid">
+            <li class="ledger-row" id="stat-demerits"><span class="ledger-label">Demerits</span><span class="ledger-leader"></span><span class="ledger-value stat-value">—</span></li>
+            <li class="ledger-row" id="stat-standing"><span class="ledger-label">Standing</span><span class="ledger-leader"></span><span class="ledger-value stat-value">—</span></li>
+            <li class="ledger-row" id="stat-balance"><span class="ledger-label">Balance due</span><span class="ledger-leader"></span><span class="ledger-value stat-value">—</span></li>
+            <li class="ledger-row" id="stat-service"><span class="ledger-label">Service hours</span><span class="ledger-leader"></span><span class="ledger-value stat-value">—</span></li>
+          </ul>
+          <p class="status-line" id="stat-status"></p>
+          <a class="btn btn-block" href="tracker">Open My Tracker</a>
+        </section>
+
+        <div class="quick-actions">
+          <a class="btn secondary btn-block" href="excuse">Request an excuse</a>
+          <a class="btn secondary btn-block" href="log-service">Log service hours</a>
+          <a class="btn secondary btn-block" href="voting">Voting</a>
         </div>
-        <div class="stat-tile" id="stat-service">
-          <span class="stat-label">Service hours</span>
-          <span class="stat-value">—</span>
-        </div>
-        <div class="stat-tile" id="stat-demerits">
-          <span class="stat-label">Demerits</span>
-          <span class="stat-value">—</span>
-        </div>
-        <div class="stat-tile" id="stat-standing">
-          <span class="stat-label">Standing</span>
-          <span class="stat-value">—</span>
-        </div>
+
+        <!-- Officers only: the Chapter Ops pages. -->
+        <section class="portal-card hidden" id="officer-card">
+          <h2 id="officer-title">Officer tools</h2>
+          <div class="link-list" id="officer-links"></div>
+        </section>
       </div>
-      <p id="stat-status" style="color:#999; font-size:0.85rem; margin:0.75rem 0 0;"></p>
+
+      <!-- Link rows: rendered by js/portal-links-core.js from portalLinks/ (edited at portal-links by admins). -->
+      <div class="home-col" id="link-sections"></div>
     </div>
 
-    <!-- Link tiles: rendered by js/portal-links-core.js from portalLinks/ (edited at portal-links by admins). -->
-    <div id="link-sections"></div>
-
-    <!-- Officers only: the Chapter Ops pages. -->
-    <div class="portal-card hidden" id="officer-card">
-      <h2 id="officer-title">Officer tools</h2>
-      <div class="portal-nav-grid" id="officer-links"></div>
-    </div>
-
-    <div class="portal-card">
-      <h2>Chapter Calendar</h2>
+    <section class="portal-card calendar-card">
+      <h2>Chapter calendar</h2>
       <div class="calendar-embed">
         <iframe
-          id="chapter-calendar"
-          data-calendar-src="https://calendar.google.com/calendar/embed?height=600&wkst=1&ctz=America%2FNew_York&showPrint=0&title=Theta%20Tau%20Zeta%20Delta%20Calendar&src=dGhldGF0YXVjYWxlbmRhcjlAZ21haWwuY29t&src=ZW4udXNhI2hvbGlkYXlAZ3JvdXAudi5jYWxlbmRhci5nb29nbGUuY29t&src=OXNrZDhianI3cXFqZXJhN2cxNHRrczRhanVoOXVyZ2NAaW1wb3J0LmNhbGVuZGFyLmdvb2dsZS5jb20&color=%238B0000&color=%230b8043&color=%23ef6c00"
-          frameborder="0"
-          scrolling="no"
-          loading="lazy">
-        </iframe>
+            id="chapter-calendar"
+            data-calendar-src="https://calendar.google.com/calendar/embed?height=600&wkst=1&ctz=America%2FNew_York&showPrint=0&title=Theta%20Tau%20Zeta%20Delta%20Calendar&src=dGhldGF0YXVjYWxlbmRhcjlAZ21haWwuY29t&src=ZW4udXNhI2hvbGlkYXlAZ3JvdXAudi5jYWxlbmRhci5nb29nbGUuY29t&src=OXNrZDhianI3cXFqZXJhN2cxNHRrczRhanVoOXVyZ2NAaW1wb3J0LmNhbGVuZGFyLmdvb2dsZS5jb20&color=%238B0000&color=%230b8043&color=%23ef6c00"
+            frameborder="0"
+            scrolling="no"
+            loading="lazy">
+          </iframe>
       </div>
-    </div>
+    </section>
+
+    <div class="page-foot"><img src="../Images/brand/coat-of-arms-240.png" alt="" width="40" height="40"></div>
   </main>
 
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=53"></script>
-  <script src="js/auth.js?v=53"></script>
-  <script src="js/ops-core.js?v=53"></script>
-  <script src="js/ops-db.js?v=53"></script>
-  <script src="js/portal-links-core.js?v=53"></script>
-  <script src="js/ops-tracker.js?v=53"></script>
+  <script src="js/firebase-config.js?v=55"></script>
+  <script src="js/auth.js?v=55"></script>
+  <script src="js/ops-core.js?v=55"></script>
+  <script src="js/ops-db.js?v=55"></script>
+  <script src="js/portal-links-core.js?v=55"></script>
+  <script src="js/ops-tracker.js?v=55"></script>
   <script>
     (function() {
       'use strict';
 
-      var OFFICER_ICONS = { attendance: 'calendar', 'standards-board': 'gavel', treasurer: 'dollar',
-        service: 'heart', marshal: 'star', semester: 'calendar', settings: 'grid' };
-
-      /** Officers: one tile per Chapter Ops page they can open. */
+      /** Officers: one row per Chapter Ops page they can open. */
       function renderOfficerCard(profile) {
         if (!PortalAuth.isOfficer(profile)) return;
         var items = PortalAuth.visibleNav('ops', profile).filter(function(it) { return it.href && !it.section; });
@@ -108,7 +111,6 @@
           var external = /^https:/.test(it.href);
           a.href = it.href;
           if (external) { a.target = '_blank'; a.rel = 'noopener'; }
-          a.innerHTML = PortalLinks.iconSvg(OFFICER_ICONS[it.href] || (external ? 'doc' : 'link'));
           var span = document.createElement('span');
           span.textContent = it.label;
           a.appendChild(span);
@@ -122,12 +124,7 @@
         PortalAuth.initNav(profile);
 
         var fullName = (profile.name || '').replace(/\s+/g, ' ').trim();
-        document.getElementById('greeting').textContent = 'Hi ' + (fullName || 'Brother') + '!';
-
-        var bits = [];
-        if (profile.rollNumber) bits.push('Roll #' + profile.rollNumber);
-        if (profile.role && profile.role !== 'brother') bits.push(profile.role.replace('_', ' '));
-        document.getElementById('greeting-sub').textContent = bits.length ? bits.join(' · ') : 'Welcome back.';
+        document.getElementById('greeting').textContent = 'Hi, ' + (fullName.split(' ')[0] || 'Brother');
 
         var cal = document.getElementById('chapter-calendar');
         PortalLinks.load().then(function(cfg) {

@@ -8,7 +8,7 @@
   'use strict';
 
   var C = global.OpsCore;
-  var esc = C.esc, fmtDate = C.fmtDate;
+  var esc = C.esc, fmtDate = C.shortDate;   // 'Sep 10'; the year only when it is not this year
   var me = null, S = null, term = null, all = null, prev = null, prevSvc = {}, prevRec = {};
   var bkSel = {}, weekStart = null;
 
@@ -17,6 +17,8 @@
   function name(uid) { var d = all.directory[uid]; return d ? d.name : uid; }
   function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(t) + '</span>'; }
   function isPnm(uid) { return (all.directory[uid] || {}).status === 'pnm'; }
+  /** A new brother in the term he pledged: any non-pledge status with pledgedIn set to this term (a co-op too); he owes the pledge hours (OpsCore.pledgeRules). */
+  function isNewBrother(uid) { var d = all.directory[uid] || {}; return d.status !== 'pnm' && C.pledgeRules(d, term); }
 
   /** The first load failed (network, rules, a bug): say so at the top of the page; the details go to the console. */
   function loadFailed(err) {
@@ -61,7 +63,7 @@
     var pending = list.filter(function (e) { return e.status === 'pending'; }).sort(function (a, b) { return (a.submittedAt || 0) - (b.submittedAt || 0); });
     $('rv-count').textContent = pending.length ? pending.length + ' pending' : 'nothing pending';
     $('rv-list').innerHTML = pending.length ? pending.map(function (e) {
-      return '<div class="cand" data-term="' + esc(e.term) + '" data-uid="' + esc(e.uid) + '" data-id="' + esc(e.id) + '" style="padding:0.6rem 0.8rem;"><div style="display:flex; gap:0.75rem; align-items:baseline; flex-wrap:wrap;"><strong>' + esc(name(e.uid)) + '</strong>' + (isPnm(e.uid) ? ' ' + pill('PNM') : '') + (e.term !== term ? ' ' + pill(termLabel(e.term), 'warn') : '') + ' <span>' + esc(e.eventName || '') + '</span> <span style="color:#999; font-size:0.85rem;">' + esc(fmtDate(e.date)) + '</span> ' + pill(e.hours + ' h', 'warn') + '</div>' +
+      return '<div class="cand" data-term="' + esc(e.term) + '" data-uid="' + esc(e.uid) + '" data-id="' + esc(e.id) + '" style="padding:0.6rem 0.8rem;"><div style="display:flex; gap:0.75rem; align-items:baseline; flex-wrap:wrap;"><strong>' + esc(name(e.uid)) + '</strong>' + (isPnm(e.uid) ? ' ' + pill('PNM') : '') + (e.term !== term ? ' ' + pill(termLabel(e.term), 'warn') : '') + ' <span>' + esc(e.eventName || '') + '</span> <span style="color:var(--muted); font-size:0.9375rem;">' + esc(fmtDate(e.date)) + '</span> ' + pill(e.hours + ' h', 'warn') + '</div>' +
         '<div class="step-hint" style="margin:0.25rem 0;">' + photoLink(e.photoUrl) + (e.vouchedBy ? 'Vouched by ' + esc(e.vouchedBy) : (PortalPhotos.photoIdList(e.photoIds).length || e.photoUrl ? '' : 'No photo or voucher')) + (e.description ? ' · ' + esc(e.description) : '') + '</div>' +
         PortalPhotos.buttonsHtml('service', e.term, e.uid, e.photoIds) +
         '<div class="add-row" style="align-items:center;"><input class="field rv-hours" type="number" step="0.25" value="' + esc(e.hours) + '" style="max-width:90px;" title="Adjust hours before approving">' +
@@ -108,7 +110,7 @@
     var q = ($('pg-search').value || '').trim().toLowerCase(), f = $('pg-filter').value;
     $('pg-term').textContent = term;
     var uids = people(function (d) { return f === 'pnm' ? d.status === 'pnm' : C.isActiveStatus(d.status, S); });
-    var rows = uids.map(function (uid) { var s = C.serviceSummary((all.service || {})[uid], S, { pnm: isPnm(uid) }); return { uid: uid, name: name(uid), s: s }; });
+    var rows = uids.map(function (uid) { var s = C.serviceSummary((all.service || {})[uid], S, { pnm: C.pledgeRules(all.directory[uid], term) }); return { uid: uid, name: name(uid), s: s }; });
     var met = rows.filter(function (r) { return r.s.met; }).length;
     $('pg-req').textContent = (f === 'pnm' ? S.policy.service.pnmHours + ' h / ' + S.policy.service.pnmEvents : S.policy.service.hoursRequired + ' h / ' + S.policy.service.eventsRequired) + ' events';
     $('pg-met').textContent = met; $('pg-short').textContent = rows.length - met;
@@ -120,7 +122,7 @@
       return true;
     }).sort(function (a, b) { return (a.s.approvedHours - b.s.approvedHours) || a.name.localeCompare(b.name); });
     $('pg-tbody').innerHTML = shown.length ? shown.map(function (r) {
-      return '<tr><td><a href="member?uid=' + encodeURIComponent(r.uid) + '">' + esc(r.name) + '</a></td><td>' + r.s.approvedHours + '</td><td>' + (r.s.pendingHours || '—') + '</td><td>' + r.s.distinctEvents + ' / ' + r.s.eventsRequired + '</td><td>' + (r.s.met ? pill('met', 'good') : pill(r.s.hoursShort + ' h' + (r.s.eventsShort ? ' · ' + r.s.eventsShort + ' ev' : ''), 'warn')) + '</td><td>' + (r.s.shortfallDemerits ? '+' + r.s.shortfallDemerits : '0') + '</td></tr>';
+      return '<tr><td><a href="member?uid=' + encodeURIComponent(r.uid) + '">' + esc(r.name) + '</a>' + (isNewBrother(r.uid) ? ' ' + pill('New brother · ' + r.s.hoursRequired + ' h') : '') + '</td><td class="stack-meta" data-label="Approved">' + r.s.approvedHours + '</td><td class="stack-meta" data-label="Pending">' + (r.s.pendingHours || '—') + '</td><td class="stack-meta" data-label="Events">' + r.s.distinctEvents + ' / ' + r.s.eventsRequired + '</td><td class="stack-key">' + (r.s.met ? pill('met', 'good') : pill(r.s.hoursShort + ' h' + (r.s.eventsShort ? ' · ' + r.s.eventsShort + ' ev' : ''), 'warn')) + '</td><td class="stack-meta" data-label="Next term">' + (r.s.shortfallDemerits ? '+' + r.s.shortfallDemerits : '0') + '</td></tr>';
     }).join('') : '<tr><td colspan="6" class="section-empty">Nobody matches.</td></tr>';
   }
 
@@ -129,7 +131,7 @@
   function renderWeek() {
     if (!weekStart) weekStart = C.weekOf(new Date());
     var end = C.toDate(weekStart); end.setDate(end.getDate() + 6);
-    $('wk-label').textContent = C.fmtDate(weekStart).replace(/, \d{4}$/, '') + ' – ' + C.fmtDate(end).replace(/, \d{4}$/, '');
+    $('wk-label').textContent = C.shortDate(weekStart) + ' – ' + C.shortDate(end);
     var rows = [];
     Object.keys(all.service || {}).forEach(function (uid) {
       var hours = 0, what = {};
@@ -143,7 +145,7 @@
     var rank = 0, last = null;
     $('wk-tbody').innerHTML = rows.length ? rows.map(function (r, i) {
       if (r.hours !== last) { rank = i + 1; last = r.hours; }
-      return '<tr><td>' + rank + '</td><td>' + esc(r.name) + '</td><td>' + r.hours + '</td><td style="color:#666; font-size:0.85rem;">' + esc(r.what) + '</td></tr>';
+      return '<tr><td>' + esc(r.name) + '</td><td class="stack-key">' + r.hours + '</td><td class="stack-meta" data-label="Rank">' + rank + '</td><td class="stack-note">' + esc(r.what) + '</td></tr>';
     }).join('') : '<tr><td colspan="4" class="section-empty">No approved hours this week.</td></tr>';
   }
   function shiftWeek(days) { var d = C.toDate(weekStart); d.setDate(d.getDate() + days); weekStart = C.ymd(d); renderWeek(); }

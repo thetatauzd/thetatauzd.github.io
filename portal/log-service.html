@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Log Service Hours</title>
+  <title>Brother Portal – Log service hours</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=53">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="css/portal.css?v=55">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -15,7 +15,7 @@
 <body class="auth-pending">
   <div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div>
   <header class="portal-header">
-    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>Log Service Hours</h1></div>
+    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>Log service hours</h1></div>
     <div class="user-info">
       <div class="nav-dropdown hidden" id="ops-dropdown">
         <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--ops" id="ops-dd-toggle">Chapter Ops</button>
@@ -33,12 +33,17 @@
   </header>
 
   <main class="portal-container ops-section">
+    <div class="page-head">
+      <h1 class="page-title">Log service hours</h1>
+      <p class="page-title-term" id="sv-term"></p>
+      <span class="title-rule" aria-hidden="true"></span>
+    </div>
     <p id="page-status" class="step-hint">Loading…</p>
     <div id="page-body" class="hidden">
       <div class="live-grid">
       <div class="live-main">
         <div class="portal-card">
-          <h2>Log service hours <span class="count-pill" id="sv-term"></span></h2>
+          <h2>What you did</h2>
           <p class="step-hint" id="sv-rule"></p>
 
           <label class="field-label" for="sv-event">Which event did you attend?</label>
@@ -49,8 +54,7 @@
           </div>
 
           <h3 class="form-step">A photo of you at the event</h3>
-          <label class="btn secondary btn-small photo-add" for="sv-photos">Add a photo</label>
-          <input type="file" id="sv-photos" accept="image/*" multiple class="visually-hidden">
+          <label class="btn secondary btn-small photo-add" for="sv-photos">Add a photo<input type="file" id="sv-photos" accept="image/*" multiple class="visually-hidden"></label>
           <div class="photo-preview" id="sv-preview"></div>
 
           <label class="field-label" for="sv-vouch" style="margin-top:0.9rem;">No picture? Who hosted it and can vouch for you?</label>
@@ -59,7 +63,7 @@
           <label class="field-label" for="sv-notes">Anything the Service Chair should know (optional)</label>
           <input id="sv-notes" class="field" placeholder="">
 
-          <button type="button" class="btn btn-primary" id="btn-send" style="margin-top:0.9rem;">Submit for approval</button>
+          <div style="margin-top:0.9rem;"><button type="button" class="btn btn-primary" id="btn-send">Submit for approval</button></div>
           <p class="status-line" id="sv-status"></p>
         </div>
       </div>
@@ -82,11 +86,11 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=53"></script>
-  <script src="js/auth.js?v=53"></script>
-  <script src="js/ops-core.js?v=53"></script>
-  <script src="js/ops-db.js?v=53"></script>
-  <script src="js/ops-photos.js?v=53"></script>
-  <script src="js/log-service.js?v=53"></script>
+  <script src="js/firebase-config.js?v=55"></script>
+  <script src="js/auth.js?v=55"></script>
+  <script src="js/ops-core.js?v=55"></script>
+  <script src="js/ops-db.js?v=55"></script>
+  <script src="js/ops-photos.js?v=55"></script>
+  <script src="js/log-service.js?v=55"></script>
 </body>
 </html>

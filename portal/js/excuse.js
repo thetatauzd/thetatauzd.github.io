@@ -9,13 +9,14 @@
   'use strict';
 
   var C = global.OpsCore;
-  var esc = C.esc, fmtDate = C.fmtDate;
+  var esc = C.esc, fmtDate = C.shortDate;   // 'Sep 10'; the year only when it is not this year
   var me = null, term = null, facts = null, S = null, photoPicker = null;
   var picked = {}, kind = 'absent';
 
   function $(id) { return document.getElementById(id); }
   function setStatus(msg, k) { var el = $('x-status'); el.textContent = msg || ''; el.className = 'status-line' + (k ? ' ' + k : ''); }
-  function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(t) + '</span>'; }
+  // Pills read in sentence case ("Approved", "Service event"), like My Tracker
+  function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(C.cap(t)) + '</span>'; }
   function statusCls(s) { return s === 'approved' ? 'good' : (s === 'denied' ? 'bad' : 'warn'); }
   var KIND_LABEL = { absent: 'Missing it', late: 'Arriving late', leaveEarly: 'Leaving early' };
 
@@ -62,7 +63,7 @@
     });
 
     // My requests
-    var dem = C.computeDemerits(me.uid, facts, S, { pnm: me.status === 'pnm' });
+    var dem = C.computeDemerits(me.uid, facts, S, { pnm: C.pledgeRules(me, term) });
     var free = C.freeAbsences(dem, S);
     $('x-free').textContent = free.left + ' of ' + free.allowed + ' free chapter absences left';
     var mine = C.values(facts.excuses).sort(function (a, b) { return (b.submittedAt || 0) - (a.submittedAt || 0); });
@@ -101,7 +102,7 @@
     var el = $('x-timing');
     if (!targets().length) { el.textContent = ''; return; }
     el.innerHTML = late.length
-      ? '<strong style="color:#8a5a00;">Heads up:</strong> ' + esc(late.join(', ')) + (late.length === 1 ? ' is' : ' are') + ' less than ' + hours + ' hours away (or already happened). You can still send it; Standards decides case by case.'
+      ? '<strong style="color:var(--warn);">Heads up:</strong> ' + esc(late.join(', ')) + (late.length === 1 ? ' is' : ' are') + ' less than ' + hours + ' hours away (or already happened). You can still send it; Standards decides case by case.'
       : 'On time: more than ' + hours + ' hours ahead.';
   }
 

@@ -3,56 +3,57 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Website: Rush page settings</title>
+  <title>Brother Portal – Website</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=53">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="css/portal.css?v=55">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <style id="auth-wall">.auth-pending>header,.auth-pending>main,.auth-pending>.portal-container{display:none!important}.auth-spinner{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f5f5f5;z-index:9999}.auth-spinner .sp{width:40px;height:40px;border:4px solid #eee;border-top-color:#8B0000;border-radius:50%;animation:authspin .7s linear infinite}@keyframes authspin{to{transform:rotate(360deg)}}</style>
   <style>
-    .site-form label { display: block; margin-bottom: 0.9rem; font-weight: 500; }
+    .site-form label { display: block; margin-bottom: 0.9rem; font-weight: 600; }
     .site-form label input[type="text"], .site-form label input[type="url"] {
-      display: block; width: 100%; margin-top: 0.25rem; padding: 0.6rem 0.8rem; border: 1px solid #ddd; border-radius: 8px; font: inherit; font-weight: 400;
+      display: block; width: 100%; margin-top: 0.25rem; padding: 0.6rem 0.8rem; border: 1px solid var(--line); border-radius: var(--radius); font: inherit; font-weight: 400; background: var(--paper); color: var(--ink);
     }
-    .site-help { font-weight: 400; font-size: 0.85rem; color: #666; }
+    .site-help { font-weight: 400; font-size: 1rem; color: var(--muted); }
     .site-form .site-help { margin: -0.5rem 0 0.9rem; }
     .site-toggle { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
-    .site-toggle label { display: flex; align-items: center; gap: 0.5rem; padding: 0.7rem 1rem; border: 2px solid #ddd; border-radius: 10px; cursor: pointer; margin: 0; }
-    .site-toggle input { accent-color: var(--color-maroon); }
-    .site-toggle label:has(input:checked) { border-color: var(--color-maroon); background: #fff7f7; }
+    .site-toggle label { display: flex; align-items: center; gap: 0.5rem; padding: 0.7rem 1rem; border: 2px solid var(--line); border-radius: var(--radius-card); min-height: 44px; cursor: pointer; margin: 0; }
+    .site-toggle input { accent-color: var(--maroon); }
+    .site-toggle label:has(input:checked) { border-color: var(--maroon); background: var(--maroon-50); }
     .site-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.25rem; }
     @media (max-width: 640px) { .site-two { grid-template-columns: 1fr; } }
     .site-hero { display: flex; gap: 1.25rem; align-items: flex-start; flex-wrap: wrap; }
-    .site-hero-preview { width: 180px; min-height: 120px; border: 1px dashed #ccc; border-radius: 8px; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #fafafa; }
+    .site-hero-preview { width: 180px; min-height: 120px; border: 1px dashed var(--line); border-radius: var(--radius-card); display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--parchment); }
     .site-hero-preview img { width: 100%; height: auto; display: block; }
     .site-hero-fields { flex: 1 1 260px; }
-    .site-noimg { color: #666; font-size: 0.85rem; padding: 0.75rem; text-align: center; }
+    .site-noimg { color: var(--muted); font-size: 0.9375rem; padding: 0.75rem; text-align: center; }
     .site-file { display: inline-block; margin: 0.5rem 0 0; }
     .site-file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-    .site-file span { display: inline-block; padding: 0.45rem 0.9rem; border: 1px solid var(--color-maroon); color: var(--color-maroon); border-radius: 8px; font-size: 0.9rem; cursor: pointer; }
-    .site-file:focus-within span { outline: 2px solid var(--color-maroon); outline-offset: 2px; }
-    .site-event { display: grid; grid-template-columns: 150px 1fr; gap: 1rem; padding: 1rem 0; border-top: 1px solid #eee; }
+    .site-file span { display: inline-block; padding: 0.45rem 0.9rem; border: 1px solid var(--maroon); color: var(--maroon); border-radius: var(--radius); font-size: 1rem; cursor: pointer; min-height: 44px; line-height: 1.5; }
+    .site-file:focus-within span { outline: 2px solid var(--maroon); outline-offset: 2px; }
+    .site-event { display: grid; grid-template-columns: 150px 1fr; gap: 1rem; padding: 1rem 0; border-top: 1px solid var(--line); }
     @media (max-width: 560px) { .site-event { grid-template-columns: 1fr; } }
     .site-event-img { text-align: center; }
-    .site-event-img img { width: 100%; height: auto; border-radius: 6px; display: block; }
-    .site-event-fields label { display: block; margin-bottom: 0.6rem; font-weight: 500; font-size: 0.9rem; }
-    .site-event-fields label input[type="text"] { display: block; width: 100%; margin-top: 0.2rem; padding: 0.5rem 0.7rem; border: 1px solid #ddd; border-radius: 8px; font: inherit; }
+    .site-event-img img { width: 100%; height: auto; border-radius: var(--radius); display: block; }
+    .site-event-fields label { display: block; margin-bottom: 0.6rem; font-weight: 600; font-size: 1rem; }
+    .site-event-fields label input[type="text"] { display: block; width: 100%; margin-top: 0.2rem; padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: var(--radius); font: inherit; background: var(--paper); color: var(--ink); }
     .site-check { display: flex !important; align-items: center; gap: 0.4rem; }
-    .site-check input { accent-color: var(--color-maroon); }
+    .site-check input { accent-color: var(--maroon); }
     .site-event-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-    .site-event-actions button, .site-actions button, .site-actions a { font: inherit; font-size: 0.9rem; padding: 0.45rem 0.9rem; border-radius: 8px; border: 1px solid #ccc; background: #fff; cursor: pointer; color: #333; text-decoration: none; }
+    .site-event-actions button, .site-actions button, .site-actions a { font: inherit; font-size: 1rem; padding: 0.45rem 0.9rem; min-height: 44px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--paper); cursor: pointer; color: var(--ink); text-decoration: none; display: inline-flex; align-items: center; }
     .site-event-actions button:disabled { opacity: 0.4; cursor: default; }
-    .site-event-actions button.danger { color: #c62828; border-color: #e5b4b4; }
+    .site-event-actions button.danger { color: var(--bad); border-color: var(--bad); }
     .site-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-top: 1rem; }
-    .site-actions .primary { background: var(--color-gold); color: var(--color-maroon); border-color: var(--color-gold); font-weight: 600; padding: 0.7rem 1.4rem; font-size: 1rem; }
+    .site-actions .primary { background: var(--maroon); color: #fff; border-color: var(--maroon); font-weight: 600; padding: 0.7rem 1.4rem; font-size: 1rem; }
     .site-actions .primary:disabled { opacity: 0.6; cursor: not-allowed; }
-    .site-actions .danger { color: #c62828; border-color: #e5b4b4; margin-left: auto; }
-    .site-status { margin-top: 0.6rem; font-size: 0.9rem; min-height: 1.2em; }
-    .site-status.error { color: #c62828; }
-    .site-status.ok { color: #2e7d32; }
-    .site-savebar { position: sticky; bottom: 0; background: #fff; padding: 0.75rem 1.5rem; margin: 0 -1.5rem -1.5rem; border-top: 1px solid #eee; border-radius: 0 0 12px 12px; }
+    .site-actions .danger { color: var(--bad); border-color: var(--bad); margin-left: auto; }
+    .site-status { margin-top: 0.6rem; font-size: 0.9375rem; min-height: 1.2em; }
+    .site-status.error { color: var(--bad); }
+    .site-status.ok { color: var(--good); }
+    .site-savebar { position: sticky; bottom: 0; background: var(--paper); padding: 0.75rem var(--card-pad); margin: 0 calc(-1 * var(--card-pad)) calc(-1 * var(--card-pad)); border-top: 1px solid var(--line); border-radius: 0 0 var(--radius-card) var(--radius-card); }
+    @media (min-width: 1024px) { .site-savebar { --card-pad: 28px; } }
   </style>
 </head>
 <body class="auth-pending">
@@ -77,9 +78,9 @@
         <div class="nav-dropdown-menu" id="dd-menu">
           <a href="/portal">Portal home</a>
           <a href="voting">Voting</a>
-          <a href="tracker">Theta Tau Tracker</a>
-          <a href="timer" id="link-timer" class="hidden">Event Timer</a>
-          <a href="/">Back to Site</a>
+          <a href="tracker">My Tracker</a>
+          <a href="timer" id="link-timer" class="hidden">Event timer</a>
+          <a href="/">Back to site</a>
           <div class="dd-divider"></div>
           <button type="button" class="dd-signout" id="btn-signout">Sign out</button>
         </div>
@@ -87,11 +88,15 @@
     </div>
   </header>
 
-  <main class="portal-container">
+  <main class="portal-container link-scope">
+    <div class="page-head">
+      <h1 class="page-title">Website</h1>
+      <span class="title-rule" aria-hidden="true"></span>
+    </div>
     <div class="portal-card">
       <h2>Rush page</h2>
-      <p style="color:#666;">What the public <a href="/rush" target="_blank" rel="noopener">rush page</a> shows. Changes go live when you press Save, no code needed.</p>
-      <p id="site-source" style="color:#666; font-size:0.85rem;"></p>
+      <p class="site-help">What the public <a class="tap" href="/rush" target="_blank" rel="noopener">rush page</a> shows. Changes go live when you press Save, no code needed.</p>
+      <p id="site-source" class="site-help"></p>
 
       <div class="site-form">
         <div class="site-toggle" role="radiogroup" aria-label="Rush status">
@@ -122,7 +127,7 @@
         <div class="site-hero-preview" id="hero-preview"></div>
         <div class="site-hero-fields site-form">
           <label class="site-file"><input type="file" id="f-hero" accept="image/*"><span>Choose poster picture</span></label>
-          <button type="button" id="btn-hero-remove" class="hidden" style="margin-left:0.5rem; font:inherit; font-size:0.9rem; background:none; border:none; color:#c62828; cursor:pointer;">Remove</button>
+          <button type="button" id="btn-hero-remove" class="hidden" style="margin-left:0.5rem; font:inherit; font-size:1rem; min-height:44px; background:none; border:none; color:var(--bad); cursor:pointer;">Remove</button>
           <p class="site-help" style="margin-top:0.75rem;">Any picture from your phone or Canva works. It is shrunk before it is saved.</p>
           <label>Description for screen readers<input type="text" id="f-hero-alt" maxlength="200" placeholder="Theta Tau Spring 2027 Rush poster"></label>
         </div>
@@ -131,7 +136,7 @@
 
     <div class="portal-card">
       <h2>Event cards <span class="sec-count" id="event-count"></span></h2>
-      <p style="color:#666;">One card per event, shown in this order while rush is open. Put the date, place, time and dress code in the second line so people can read it without opening the picture.</p>
+      <p class="site-help">One card per event, shown in this order while rush is open. Put the date, place, time and dress code in the second line so people can read it without opening the picture.</p>
       <div id="event-list"></div>
       <div class="site-actions">
         <button type="button" id="btn-add-event">Add an event</button>
@@ -154,9 +159,9 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=53"></script>
-  <script src="js/auth.js?v=53"></script>
-  <script src="../js/rush-config.js?v=53"></script>
-  <script src="js/site-admin.js?v=53"></script>
+  <script src="js/firebase-config.js?v=55"></script>
+  <script src="js/auth.js?v=55"></script>
+  <script src="../js/rush-config.js?v=55"></script>
+  <script src="js/site-admin.js?v=55"></script>
 </body>
 </html>

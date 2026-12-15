@@ -8,14 +8,14 @@
   'use strict';
 
   var C = global.OpsCore;
-  var esc = C.esc, money = C.money, fmtDate = C.fmtDate;
+  var esc = C.esc, money = C.money, fmtDate = C.shortDate;   // 'Sep 10'; the year only when it is not this year
   var me = null, uid = null, term = null, person = null;
   var terms = {};        // terms/{id} records; the current term may be the placeholder true
   var termLabels = {};   // { termId: label } for the timeline
   var siteS = null;      // settings as stored; each load() makes the copy for its term (PortalOps.termSettings)
 
   function $(id) { return document.getElementById(id); }
-  function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(t) + '</span>'; }
+  function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(C.cap(t)) + '</span>'; }
   function statusCls(s) { return s === 'approved' ? 'good' : (s === 'denied' ? 'bad' : 'warn'); }
   function show(id, on) { $(id).classList.toggle('hidden', !on); }
   /** Read a path; null when the rules say no. */
@@ -28,9 +28,9 @@
     var rec = terms[t] && typeof terms[t] === 'object' ? terms[t] : null;
     // Everything this term needs is computed here and handed to render(), so a quick switch of terms cannot mix two.
     // A closed term's late fees stop on the day it closed (local day), not today.
-    var ctx = { S: PortalOps.termSettings(siteS, t, rec), asOf: C.closeDay(rec), pnmRec: rec };
+    var ctx = { S: PortalOps.termSettings(siteS, t, rec), asOf: C.closeDay(rec), pnmRec: rec, term: t };
     termLabels = {};
-    Object.keys(terms).forEach(function (k) { termLabels[k] = (terms[k] && terms[k].label) || k; });
+    Object.keys(terms).forEach(function (k) { termLabels[k] = C.termLabel(terms[k], k); });   // 'Spring 2027', as My Tracker says it
     return Promise.all([
       read('events/' + t), read('myAttendance/' + t + '/' + uid), read('excuses/' + t + '/' + uid), read('excuseFlags/' + t),
       read('adjustments/' + t + '/' + uid), read('rollover/' + t + '/' + uid), read('ledger/' + t + '/' + uid),
@@ -43,7 +43,8 @@
 
   function render(ctx, d) {
     var S = ctx.S, asOfOpts = ctx.asOf ? { asOf: ctx.asOf } : {};
-    var isPnm = C.pnmInTerm(ctx.pnmRec, uid, person.status);
+    // A closed term answers from its saved pledge list; an open one from pledgeRules (a pledge, or a new brother in the term he pledged).
+    var isPnm = C.isClosedTerm(ctx.pnmRec) ? C.pnmInTerm(ctx.pnmRec, uid, person.status) : C.pledgeRules(person, ctx.term);
     var attendance = {};
     Object.keys(d.att.val || {}).forEach(function (eid) { attendance[eid] = {}; attendance[eid][uid] = d.att.val[eid]; });
     var excusedEvents = {};
@@ -59,7 +60,7 @@
       var tl = C.demeritTimeline(uid, facts, S, withAsOf(ctx, { pnm: isPnm }));
       $('m-timeline').innerHTML = tl.lines.length ? '<li class="tl-head"><span>Date</span><span>What happened</span><span class="tl-pts">Change</span><span class="tl-run">Total</span></li>' + tl.lines.map(function (l) {
         var cls = l.points > 0 ? 'plus' : (l.points < 0 ? 'minus' : 'zero');
-        return '<li><span class="tl-date">' + esc(l.date ? fmtDate(l.date).replace(/, \d{4}$/, '') : 'Start') + '</span><span>' + esc(l.label) + (l.detail ? '<span class="tl-detail">' + esc(l.detail) + '</span>' : '') + '</span><span class="tl-pts ' + cls + '">' + (l.points > 0 ? '+' : '') + l.points + '</span><span class="tl-run">' + l.running + '</span></li>';
+        return '<li><span class="tl-date">' + esc(l.date ? C.shortDate(l.date) : 'Start') + '</span><span class="tl-what">' + esc(l.label) + (l.detail ? '<span class="tl-detail">' + esc(l.detail) + '</span>' : '') + '</span><span class="tl-pts ' + cls + '">' + (l.points > 0 ? '+' : '') + l.points + '</span><span class="tl-run">' + l.running + '</span></li>';
       }).join('') : '<li class="section-empty">Nothing this term.</li>';
       var free = C.freeAbsences(dem, S);
       $('m-free').textContent = free.left + ' of ' + free.allowed + ' free chapter absences left';
@@ -67,8 +68,9 @@
       var evs = C.values(facts.events).filter(function (e) { return e.recorded; }).sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
       $('m-att').innerHTML = evs.length ? evs.map(function (ev) {
         var m = attendance[ev.key] && attendance[ev.key][uid];
-        var cell = !m ? '<span style="color:#999;">not on roll call</span>' : (m.present ? pill('Present', 'good') : (excMap[ev.key] ? pill('Excused', 'good') : pill('Absent', 'bad')));
-        return '<tr><td>' + esc(ev.title) + '</td><td>' + esc(fmtDate(ev.date)) + '</td><td>' + esc((S.eventTypes[ev.type] || S.eventTypes.other).label) + '</td><td>' + cell + '</td></tr>';
+        var typeDef = S.eventTypes[ev.type] || S.eventTypes.other, credit = Number(typeDef.attended) || 0;   // the same type the math uses
+        var cell = !m ? '<span class="muted-note">not on roll call</span>' : (m.present ? pill('Present', 'good') + (credit ? ' <span class="muted-note">' + credit + '</span>' : '') : (excMap[ev.key] ? pill('Excused', 'good') : pill('Absent', credit && !(typeDef.unexcused || typeDef.excused) ? '' : 'bad')));
+        return '<tr><td>' + esc(ev.title) + '</td><td class="stack-meta">' + esc(fmtDate(ev.date)) + '</td><td class="stack-meta">' + esc(typeDef.label) + '</td><td class="stack-key">' + cell + '</td></tr>';
       }).join('') : '<tr><td colspan="4" class="section-empty">No attendance taken yet.</td></tr>';
     }
     show('sec-timeline', canStanding); show('sec-attendance', canStanding);
@@ -90,8 +92,8 @@
       tiles.push(['Balance', money(led.balance)]);
       $('m-balance').textContent = money(led.balance) + ' due';
       $('m-ledger').innerHTML = led.charges.length ? led.charges.map(function (c) {
-        var label = c.status === 'plan' ? 'Payment plan' : c.status === 'fee' ? 'Late fee owed' : c.status.charAt(0).toUpperCase() + c.status.slice(1);
-        return '<tr><td>' + esc(c.item) + '</td><td>' + money(c.amount) + '</td><td>' + esc(fmtDate(c.dueDate)) + '</td><td>' + esc(label) + (c.lateFee && !c.settled ? ' <span style="color:#c62828; font-size:0.78rem;">+' + money(c.lateFee) + ' late</span>' : '') + '</td><td>' + (c.settled ? '—' : money(c.owed)) + '</td></tr>';
+        var label = c.status === 'carried' ? 'Carried to ' + (c.carriedTo ? termLabels[c.carriedTo] || C.termLabel(null, c.carriedTo) : 'the next term') : c.status === 'plan' ? 'Payment plan' : c.status === 'fee' ? 'Late fee owed' : C.cap(c.status);
+        return '<tr><td>' + esc(c.item) + '</td><td class="stack-meta" data-label="Amount">' + money(c.amount) + '</td><td class="stack-meta" data-label="Due">' + esc(fmtDate(c.dueDate)) + '</td><td data-label="Status">' + esc(label) + (c.lateFee && !c.settled ? ' <span style="color:var(--bad); font-size:0.78rem;">+' + money(c.lateFee) + ' late</span>' : '') + '</td><td class="stack-key" data-label="Left">' + (c.settled ? money(0) : money(c.owed)) + '</td></tr>';   // settled: $0 left, as My Tracker shows it
       }).join('') : '<tr><td colspan="5" class="section-empty">Nothing charged this term.</td></tr>';
     }
 
@@ -130,7 +132,7 @@
       var hs = C.values(d.history.val).sort(function (a, b) { return String(b.at || '').localeCompare(String(a.at || '')); });
       $('m-status').innerHTML = hs.length ? '<div class="vgroups">' + hs.map(function (h) {
         var from = (S.statuses[h.from] || {}).label || h.from || '—', to = (S.statuses[h.to] || {}).label || h.to;
-        return '<div class="vgroup"><span class="vg-label">' + esc(fmtDate(h.effective || h.at).replace(/, \d{4}$/, '')) + '</span><span class="vg-names">' + esc(from) + ' → <strong>' + esc(to) + '</strong>' + (h.byName ? ' · ' + esc(h.byName) : '') + '</span></div>';
+        return '<div class="vgroup"><span class="vg-label">' + esc(fmtDate(h.effective || h.at)) + '</span><span class="vg-names">' + esc(from) + ' → <strong>' + esc(to) + '</strong>' + (h.byName ? ' · ' + esc(h.byName) : '') + '</span></div>';
       }).join('') + '</div>' : '<p class="section-empty">No changes recorded.</p>';
     }
 

@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Request an Excuse</title>
+  <title>Brother Portal – Request an excuse</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=53">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="css/portal.css?v=55">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -15,7 +15,7 @@
 <body class="auth-pending">
   <div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div>
   <header class="portal-header">
-    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>Request an Excuse</h1></div>
+    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>Request an excuse</h1></div>
     <div class="user-info">
       <div class="nav-dropdown hidden" id="ops-dropdown">
         <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--ops" id="ops-dd-toggle">Chapter Ops</button>
@@ -33,6 +33,10 @@
   </header>
 
   <main class="portal-container ops-section">
+    <div class="page-head">
+      <h1 class="page-title">Request an excuse</h1>
+      <span class="title-rule" aria-hidden="true"></span>
+    </div>
     <p id="page-status" class="step-hint">Loading…</p>
     <div id="page-body" class="hidden">
       <div class="live-grid">
@@ -73,13 +77,12 @@
                 <option value="other">Something else</option>
               </select></div>
           </div>
-          <p class="step-hint hidden" id="x-sick-hint" style="color:#8a5a00;">The bylaws ask for a doctor's note for sickness. Attach a photo of it below if you have one.</p>
+          <p class="step-hint hidden" id="x-sick-hint" style="color:var(--warn);">The bylaws ask for a doctor's note for sickness. Attach a photo of it below if you have one.</p>
           <label class="field-label" for="x-reason">Details</label>
           <textarea id="x-reason" class="field" rows="4" placeholder="What is keeping you from this event? Only you, the exec board and admins can read this."></textarea>
 
-          <h3 class="form-step"><span class="step-num">4</span> Proof <span style="font-weight:400; color:#888;">(optional, up to 3 photos or screenshots)</span></h3>
-          <label class="btn secondary btn-small photo-add" for="x-photos">Add a photo</label>
-          <input type="file" id="x-photos" accept="image/*" multiple class="visually-hidden">
+          <h3 class="form-step"><span class="step-num">4</span> Proof <span style="font-weight:400; color:var(--muted);">(optional, up to 3 photos or screenshots)</span></h3>
+          <label class="btn secondary btn-small photo-add" for="x-photos">Add a photo<input type="file" id="x-photos" accept="image/*" multiple class="visually-hidden"></label>
           <div class="photo-preview" id="x-preview"></div>
 
           <p class="step-hint" id="x-timing" style="margin-top:0.9rem;"></p>
@@ -101,11 +104,11 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=53"></script>
-  <script src="js/auth.js?v=53"></script>
-  <script src="js/ops-core.js?v=53"></script>
-  <script src="js/ops-db.js?v=53"></script>
-  <script src="js/ops-photos.js?v=53"></script>
-  <script src="js/excuse.js?v=53"></script>
+  <script src="js/firebase-config.js?v=55"></script>
+  <script src="js/auth.js?v=55"></script>
+  <script src="js/ops-core.js?v=55"></script>
+  <script src="js/ops-db.js?v=55"></script>
+  <script src="js/ops-photos.js?v=55"></script>
+  <script src="js/excuse.js?v=55"></script>
 </body>
 </html>

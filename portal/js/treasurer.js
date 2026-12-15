@@ -14,8 +14,12 @@
   function $(id) { return document.getElementById(id); }
   function setStatus(id, msg, kind) { var el = $(id); el.textContent = msg || ''; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
   function name(uid) { var d = all.directory[uid]; return d ? d.name : uid; }
-  function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(t) + '</span>'; }
+  function pill(t, cls) { return '<span class="chip' + (cls ? ' chip--' + cls : '') + '">' + esc(t) + '</span>'; }
   function today() { return C.ymd(new Date()); }
+  var cap = C.cap;
+  /** A date as the page shows it: 'Sep 10' (this page is the current term only, so no year). */
+  var day = C.shortDate;
+  var labelOf = C.termLabel;
 
   /** The first load failed (network, rules, a bug): say so at the top of the page; the details go to the console. */
   function loadFailed(err) {
@@ -30,6 +34,11 @@
       .then(function (r) { all = r; S = all.settings; termRec = all.termRecord || {}; renderAll(); });
   }
 
+  /** Pays brother dues this term: a status charged dues, and not on pledge rules (a new brother is not charged in the term he pledged). */
+  function paysDues(p) { return C.paysDues(p, term, S); }
+  /** Not a pledge but on pledge rules this term (pledgedIn is this term; a co-op or any other non-pledge status counts): the row chip "New brother". */
+  function newBrother(p) { return p.status !== 'pnm' && C.pledgeRules(p, term); }
+
   function people(filterFn) {
     return Object.keys(all.directory).filter(function (uid) { return all.directory[uid].status !== 'pending' && (!filterFn || filterFn(all.directory[uid])); })
       .sort(function (a, b) { return name(a).localeCompare(name(b)); });
@@ -39,14 +48,17 @@
 
   function renderDues() {
     var d = S.policy.dues;
-    $('tr-term').textContent = term;
-    $('tr-dues-amount').textContent = money(d.amount) + (termRec.duesChargedAt ? ' · charged ' + fmtDate(termRec.duesChargedAt) : '');
+    $('tr-term').textContent = labelOf(termRec, term);
+    $('tr-dues-amount').textContent = money(d.amount);
+    // The day brother dues were charged here: its ledger row shows only when the term record has it
+    $('tr-dues-charged').textContent = termRec.duesChargedAt ? day(termRec.duesChargedAt) : '';
+    $('tr-dues-charged-row').classList.toggle('hidden', !termRec.duesChargedAt);
     $('tr-pnm-amount').textContent = money(d.pnmAmount);
     $('tr-late-rule').textContent = (C.firstLateDay(S) === 1 ? 'Fees are late the day after the due date' : 'Fees are late ' + C.firstLateDay(S) + ' days after the due date') + '; $' + (d.lateLadder || []).join(', then $') + ' per week, then $' + d.lateAfterLadder + '/week';
     if (!$('tr-due').value) $('tr-due').value = termRec.duesDueDate || '';
     var charged = 0, eligible = 0;
     people().forEach(function (uid) {
-      if (!C.isChargedStatus(all.directory[uid].status, S)) return;
+      if (!paysDues(all.directory[uid])) return;
       eligible++;
       if (C.duesCharge(C.ledgerSummary(all.ledger[uid] || {}, S), 'brother')) charged++;
     });
@@ -60,7 +72,7 @@
     var due = $('tr-due').value;
     if (!due) return setStatus('tr-status', 'Set the due date first.', 'error');
     var isPnm = kind === 'pnm';
-    var targets = people(function (p) { return isPnm ? p.status === 'pnm' : C.isChargedStatus(p.status, S); });
+    var targets = people(function (p) { return isPnm ? p.status === 'pnm' : paysDues(p); });
     var key = (isPnm ? 'pnmdues_' : 'dues_') + term;
     var updates = {}, n = 0, skipped = 0;
     var reversedN = 0;
@@ -103,7 +115,7 @@
     $('fee-list').innerHTML = uids.map(function (uid) {
       var d = all.directory[uid];
       var hide = q && name(uid).toLowerCase().indexOf(q) === -1;
-      return '<li' + (hide ? ' class="hidden"' : '') + '><label style="display:flex; gap:0.5rem; align-items:center; width:100%; cursor:pointer;"><input type="checkbox" class="fee-cb" data-uid="' + esc(uid) + '"' + (feeSel[uid] ? ' checked' : '') + '><span class="bro-name">' + esc(name(uid)) + '</span>' + (C.isActiveStatus(d.status, S) ? '' : pill(d.status)) + '</label></li>';
+      return '<li' + (hide ? ' class="hidden"' : '') + '><label><input type="checkbox" class="fee-cb" data-uid="' + esc(uid) + '"' + (feeSel[uid] ? ' checked' : '') + '><span class="bro-name">' + esc(name(uid)) + '</span>' + (C.isActiveStatus(d.status, S) ? '' : pill(d.status)) + '</label></li>';
     }).join('');
     $('fee-list').querySelectorAll('.fee-cb').forEach(function (cb) { cb.addEventListener('change', function () { feeSel[this.getAttribute('data-uid')] = this.checked; updateFeeCount(); }); });
     updateFeeCount();
@@ -136,8 +148,9 @@
     people().forEach(function (uid) {
       var led = C.ledgerSummary(all.ledger[uid], S);
       if (!led.charges.length) return;
-      var dem = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), S, { pnm: all.directory[uid].status === 'pnm' });   // a pledge owes the pledge hours, as on My Tracker
-      out.push({ uid: uid, name: name(uid), roll: C.rollKey(all.directory[uid].rollNumber), status: all.directory[uid].status, led: led, dem: dem });
+      var d = all.directory[uid];
+      var dem = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), S, { pnm: C.pledgeRules(d, term) });   // a pledge, or a new brother in the term he pledged, owes the pledge hours, as on My Tracker
+      out.push({ uid: uid, name: name(uid), roll: C.rollKey(d.rollNumber), status: d.status, pays: paysDues(d), isNew: newBrother(d), led: led, dem: dem });
     });
     return out;
   }
@@ -148,8 +161,8 @@
     var collected = 0, outstanding = 0, duesPaid = 0, duesTotal = 0, lateCount = 0;
     rows.forEach(function (r) {
       collected += r.led.totalPaid; outstanding += r.led.balance;
-      // Same base as the "Already charged" note: only brothers whose status pays dues
-      var dues = C.isChargedStatus(r.status, S) ? C.duesCharge(r.led, 'brother') : null;
+      // Same base as the "Already charged" note: only brothers who pay brother dues this term (paysDues)
+      var dues = r.pays ? C.duesCharge(r.led, 'brother') : null;
       if (dues) { duesTotal++; if (dues.settled) duesPaid++; }
       if (r.led.charges.some(function (c) { return c.status === 'late'; })) lateCount++;
     });
@@ -157,6 +170,7 @@
     $('bal-outstanding').textContent = money(outstanding);
     $('bal-dues-paid').textContent = duesPaid + ' / ' + duesTotal;
     $('bal-late-count').textContent = lateCount;
+    $('bal-late-tile').classList.toggle('stat-owing', lateCount > 0);   // the Late tile turns red only when someone is late
     var shown = rows.filter(function (r) {
       if (q && (r.name + ' ' + r.roll).toLowerCase().indexOf(q) === -1) return false;
       var anyLate = r.led.charges.some(function (c) { return c.status === 'late'; }), anyPlan = r.led.charges.some(function (c) { return c.status === 'plan'; });
@@ -173,31 +187,43 @@
   // The "reverse charge" button (HTML), only for a charge OpsCore.canReverseCharge allows.
   function reverseChargeBtn(c) {
     if (!C.canReverseCharge(c)) return '';
-    return ' <button type="button" class="btn-text rev-charge-btn" data-key="' + esc(c.key) + '">reverse charge</button>';
+    return '<button type="button" class="btn-text rev-charge-btn" data-key="' + esc(c.key) + '">reverse charge</button>';
   }
 
+  // One brother: name, roll and balance on the first line, a chip per charge under it. Open, one box (.rd) per
+  // charge: item and status, amount and due date, history lines with "reverse", and the payment form.
   function renderPerson(r) {
     var chips = r.led.charges.map(function (c) {
       var cls = c.status === 'paid' || c.status === 'waived' || c.status === 'carried' ? 'good' : (c.status === 'late' ? 'bad' : (c.status === 'plan' || c.status === 'fee' ? 'warn' : ''));
-      return '<span class="rchip ' + cls + '">' + esc(c.item) + ' ' + (c.settled ? '✓' : money(c.owed)) + '</span>';
+      return pill(c.item + ' ' + (c.settled ? '✓' : money(c.owed)), cls);
     }).join('');
     var over = r.led.overpaid > 0.005;
-    if (over) chips += '<span class="rchip warn">Overpaid</span>';
+    if (over) chips += pill('Overpaid', 'warn');
+    if (r.dem.standing === 'bad') chips += pill('Bad standing', 'bad');
     var body = r.led.charges.map(function (c) {
-      var hist = c.history.map(function (h) { return '<div class="step-hint" style="margin:0;">' + esc(fmtDate(h.date)) + ' · ' + esc(h.type) + ' ' + (h.amount ? money(h.amount) : '') + (h.method ? ' (' + esc(h.method) + ')' : '') + (h.note ? ' · ' + esc(h.note) : '') + ' <button type="button" class="btn-text rev-btn" data-uid="' + esc(r.uid) + '" data-key="' + esc(h.key) + '">reverse</button></div>'; }).join('');
+      var hist = c.history.map(function (h) { return '<div class="charge-hist"><span>' + esc(day(h.date)) + ' · ' + esc(h.type) + (h.amount ? ' ' + money(h.amount) : '') + (h.method ? ' (' + esc(cap(h.method)) + ')' : '') + (h.note ? ' · ' + esc(h.note) : '') + '</span><button type="button" class="btn-text rev-btn" data-uid="' + esc(r.uid) + '" data-key="' + esc(h.key) + '">reverse</button></div>'; }).join('');
       var acts = c.settled ? '' :
-        '<div class="add-row" style="align-items:center; margin-top:0.35rem;">' +
-        '<input class="field pay-amt" type="number" step="0.01" placeholder="' + c.owed + '" style="max-width:110px;">' +
-        '<select class="field pay-method" style="max-width:120px;"><option>venmo</option><option>cash</option><option>check</option><option>zelle</option><option>other</option></select>' +
-        '<button type="button" class="btn btn-primary btn-small act" data-a="payment" data-uid="' + esc(r.uid) + '" data-key="' + esc(c.key) + '" style="margin:0;">Record payment</button>' +
-        '<button type="button" class="btn ghost btn-small act" data-a="plan" data-uid="' + esc(r.uid) + '" data-key="' + esc(c.key) + '" style="margin:0;">Payment plan</button>' +
-        '<button type="button" class="btn ghost btn-small act" data-a="waiver" data-uid="' + esc(r.uid) + '" data-key="' + esc(c.key) + '" style="margin:0;">Waive</button></div>';
-      return '<div class="rd"><div class="rd-line">' + esc(c.item) + ' · ' + money(c.amount) + (c.dueDate ? ' · due ' + esc(fmtDate(c.dueDate)) : '') + ' · ' + pill(c.status === 'fee' ? 'late fee owed' : (c.status === 'carried' ? 'carried to ' + (c.carriedTo || 'the next term') : c.status), c.status === 'paid' || c.status === 'waived' || c.status === 'carried' ? 'good' : (c.status === 'late' ? 'bad' : 'warn')) +
-        (c.lateFee ? ' <span style="color:#c62828; font-size:0.85rem;">+' + money(c.lateFee) + ' late fee</span>' : '') + (c.onPlan && c.planDueDate ? ' <span class="step-hint" style="display:inline;">plan due ' + esc(fmtDate(c.planDueDate)) + '</span>' : '') + reverseChargeBtn(c) + '</div>' + hist + acts + '</div>';
+        '<div class="pay-form">' +
+        '<input class="field pay-amt" type="number" step="0.01" placeholder="' + c.owed + '" aria-label="Amount paid">' +
+        '<select class="field pay-method" aria-label="Payment method"><option value="venmo">Venmo</option><option value="cash">Cash</option><option value="check">Check</option><option value="zelle">Zelle</option><option value="other">Other</option></select>' +
+        '<button type="button" class="btn act pay-record" data-a="payment" data-uid="' + esc(r.uid) + '" data-key="' + esc(c.key) + '">Record payment</button>' +
+        '<button type="button" class="btn secondary act pay-half" data-a="plan" data-uid="' + esc(r.uid) + '" data-key="' + esc(c.key) + '">Payment plan</button>' +
+        '<button type="button" class="btn secondary act pay-half" data-a="waiver" data-uid="' + esc(r.uid) + '" data-key="' + esc(c.key) + '">Waive</button></div>';
+      var status = c.status === 'fee' ? 'late fee owed' : (c.status === 'carried' ? 'carried to ' + (c.carriedTo || 'the next term') : c.status);
+      return '<div class="rd">' +
+        '<div class="charge-head"><span class="charge-item">' + esc(c.item) + '</span>' + pill(status, c.status === 'paid' || c.status === 'waived' || c.status === 'carried' ? 'good' : (c.status === 'late' ? 'bad' : 'warn')) + '</div>' +
+        '<div class="charge-meta"><span>' + money(c.amount) + (c.dueDate ? ' · due ' + esc(day(c.dueDate)) : '') + '</span>' + reverseChargeBtn(c) + '</div>' +
+        (c.lateFee ? '<div class="charge-late">+' + money(c.lateFee) + ' late fee</div>' : '') +
+        (c.onPlan && c.planDueDate ? '<div class="charge-meta">Plan due ' + esc(day(c.planDueDate)) + '</div>' : '') +
+        hist + acts + '</div>';
     }).join('');
-    var overNote = over ? '<div class="rd"><div class="rd-line" style="color:#b26a00;">Overpaid ' + money(r.led.overpaid) + '. Refund it, or reverse the payment and record it again on what they owe.</div></div>' : '';
-    var buyout = r.dem.standing === 'bad' && r.dem.buyout ? '<div class="rd"><div class="rd-line">Bad standing · buy-out ' + money(r.dem.buyout) + ' resets ' + r.dem.total + ' demerits to 0</div><button type="button" class="btn ghost btn-small act" data-a="buyout" data-uid="' + esc(r.uid) + '" data-amount="' + r.dem.buyout + '" data-total="' + r.dem.total + '" style="margin:0;">Record buy-out paid</button></div>' : '';
-    return '<details class="cand" data-uid="' + esc(r.uid) + '"><summary><span class="cand-name">' + esc(r.name) + (r.roll ? ' <span style="color:#999; font-weight:400;">#' + esc(r.roll) + '</span>' : '') + (C.isActiveStatus(r.status, S) ? '' : ' ' + pill(r.status)) + '</span><span class="cand-chips">' + chips + '<span class="rchip ' + (r.led.balance > 0 ? 'bad' : 'good') + '">' + money(r.led.balance) + '</span></span></summary>' + overNote + body + buyout + '</details>';
+    var overNote = over ? '<div class="rd rd--warn">Overpaid ' + money(r.led.overpaid) + '. Refund it, or reverse the payment and record it again on what they owe.</div>' : '';
+    var buyout = r.dem.standing === 'bad' && r.dem.buyout ? '<div class="rd rd--bad"><p class="charge-bad">Bad standing · buy-out ' + money(r.dem.buyout) + ' resets ' + r.dem.total + ' demerits to 0</p><button type="button" class="btn secondary btn-block act" data-a="buyout" data-uid="' + esc(r.uid) + '" data-amount="' + r.dem.buyout + '" data-total="' + r.dem.total + '">Record buy-out paid</button></div>' : '';
+    return '<details class="cand bal-row" data-uid="' + esc(r.uid) + '"><summary>' +
+      '<span class="bal-row-name">' + esc(r.name) + (r.roll ? ' <span class="bal-row-roll">#' + esc(r.roll) + '</span>' : '') + (C.isActiveStatus(r.status, S) ? '' : ' ' + pill(r.status)) + (r.isNew ? ' ' + pill('New brother') : '') + '</span>' +
+      '<span class="bal-row-total ' + (r.led.balance > 0 ? 'is-owing' : 'is-clear') + '">' + money(r.led.balance) + '</span>' +
+      '<span class="bal-row-chips">' + chips + '</span></summary>' +
+      '<div class="bal-row-body">' + overNote + body + buyout + '</div></details>';
   }
 
   function wireBalances() {
@@ -220,7 +246,7 @@
           return write(uid, { type: 'waiver', chargeId: key, amount: 0, date: today(), note: note }, 'Waived ' + key + ' for ' + name(uid) + ': ' + note);
         }
         if (a === 'plan') {
-          var due = prompt('Payment plan for ' + name(uid) + ' — final due date (YYYY-MM-DD):', ''); if (due === null) return;
+          var due = prompt('Payment plan for ' + name(uid) + ': final due date (YYYY-MM-DD)', ''); if (due === null) return;
           if (!/^\d{4}-\d{2}-\d{2}$/.test(due)) return alert('Use YYYY-MM-DD.');
           return write(uid, { type: 'plan', chargeId: key, date: today(), planDueDate: due, note: 'Payment plan' }, 'Payment plan for ' + name(uid) + ' due ' + due);
         }
