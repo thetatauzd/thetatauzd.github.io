@@ -122,7 +122,7 @@
     var parts = [];
     if (o.unpaidPeople) parts.push('<a href="treasurer">' + brothers(o.unpaidPeople) + (o.unpaidPeople === 1 ? ' owes ' : ' owe ') + esc(C.money(o.unpaidAmount)) + '</a> (Treasurer)');
     if (o.creditPeople) parts.push('<a href="treasurer">' + brothers(o.creditPeople) + (o.creditPeople === 1 ? ' has a credit of ' : ' have a credit of ') + esc(C.money(o.creditAmount)) + '</a> (Treasurer): refund it, or reverse the payment and record it again on what they owe');
-    if (o.pendingExcuses) parts.push('<a href="standards-board">' + o.pendingExcuses + (o.pendingExcuses === 1 ? ' excuse' : ' excuses') + ' waiting</a> (Standards Board)');
+    if (o.pendingExcuses) parts.push('<a href="standards-board">' + o.pendingExcuses + (o.pendingExcuses === 1 ? ' excuse' : ' excuses') + ' waiting</a> (Demerits)');
     if (o.pendingService) parts.push('<a href="service">' + o.pendingService + (o.pendingService === 1 ? ' service entry' : ' service entries') + ' waiting</a> (Service Hours)');
     // Semicolons between the items: the credit item has commas of its own.
     return '<div id="nt-open" style="margin-bottom:0.4rem;">' + (parts.length ? 'Still open in ' + esc(term) + ': ' + parts.join('; ') + '. Settle them before you start if you can.' : 'Nothing is still open in ' + esc(term) + '.') + '</div>';

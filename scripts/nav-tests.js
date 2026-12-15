@@ -225,6 +225,9 @@ var payPhone = payPhoneAt < 0 ? '' : trCss.slice(payPhoneAt, trCss.indexOf('\n}'
 function paySpan(cls) { var m = new RegExp('#bal-list \\.' + cls + '\\b[^{]*\\{ grid-column: span (\\d)').exec(payPhone); return m ? Number(m[1]) : 0; }
 ok('Treasurer: at 360px and under the amount box gets half the pay form or more (the owed amount stays readable)', paySpan('pay-amt') >= 3 && paySpan('pay-method') >= 3 && (paySpan('pay-amt') + paySpan('pay-method') === 6 || paySpan('pay-amt') === 6));
 
+// The page is called Demerits (the address stays standards-board); "Standards Board" stays for the chapter body.
+ok('Demerits: the menu label, page title and header say Demerits', /href: 'standards-board', label: 'Demerits'/.test(src) && /<title>Brother Portal \u2013 Demerits<\/title>/.test(sbHtml) && /<h1 class="page-title">Demerits<\/h1>/.test(sbHtml));
+
 console.log('');
 console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
 process.exit(fail ? 1 : 0);
