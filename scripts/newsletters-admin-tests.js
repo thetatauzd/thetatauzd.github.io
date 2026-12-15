@@ -832,9 +832,12 @@ test('rows are newest first, and titles go in as text', function () {
   var env = load({ url: '', issues: issues });
   return settle().then(function () {
     var rows = env.byId['newsletters-admin-tbody'].children;
-    eq(rows.map(function (tr) { return tr.children[1].textContent; }).join(','), '2026-11,2026-10,2026-04,2025-04', 'order');
+    eq(rows.map(function (tr) { return tr.children[1].textContent; }).join(','), 'Nov 2026,Oct 2026,Apr 2026,Apr 2025', 'order, issue months read "Nov 2026"');
     eq(rows[0].children[0].children[0].textContent, '<img src=x onerror=alert(1)>', 'title is a text node');
     eq(rows[0].children[2].textContent, '—', 'missing upload date shows the old placeholder');
+    // Uploaded dates read "Oct 20", with the year only when it is not this year.
+    var oct20 = new Date(2026, 9, 20).getFullYear() === new Date().getFullYear() ? 'Oct 20' : 'Oct 20, 2026';
+    eq([rows[1].children[2].textContent, rows[3].children[2].textContent].join('|'), oct20 + '|Apr 20, 2025', 'upload dates read "Oct 20"');
   });
 });
 

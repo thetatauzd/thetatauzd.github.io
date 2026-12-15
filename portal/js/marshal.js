@@ -6,7 +6,7 @@
   'use strict';
 
   var C = global.OpsCore;
-  var esc = C.esc, fmtDate = C.fmtDate;
+  var esc = C.esc, fmtDate = C.shortDate;   // 'Sep 10'; the year only when it is not this year
   var me = null, S = null, term = null;
   var classes = {}, pledges = {}, directory = {}, service = {}, pledgeAtt = {};
   var classId = null, meetingId = null, marks = {};

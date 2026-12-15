@@ -9,7 +9,7 @@
   'use strict';
 
   var C = global.OpsCore;
-  var esc = C.esc, fmtDate = C.fmtDate;
+  var esc = C.esc, fmtDate = C.shortDate;   // 'Sep 10'; the year only when it is not this year
   var me = null, term = null, facts = null, S = null, photoPicker = null;
 
   function $(id) { return document.getElementById(id); }

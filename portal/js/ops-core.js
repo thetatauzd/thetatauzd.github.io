@@ -208,8 +208,15 @@
     var d = toDate(v); if (!d) return '—';
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   }
-  /** A date without the year, as the pages show it: 'Sep 10' ('—' for a junk date). */
-  function shortDate(v) { return fmtDate(v).replace(/, \d{4}$/, ''); }
+  /**
+   * A date as the pages show it: 'Sep 10', with the year only when it is not this year ('Sep 10, 2026' read in 2027).
+   * now defaults to today; '—' for a junk date.
+   */
+  function shortDate(v, now) {
+    var d = toDate(v); if (!d) return '—';
+    var n = toDate(now) || new Date();
+    return d.getFullYear() === n.getFullYear() ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : fmtDate(d);
+  }
   /** Whole calendar days from a to b (time of day and clock changes do not count). */
   function daysBetween(a, b) {
     a = toDate(a); b = toDate(b);

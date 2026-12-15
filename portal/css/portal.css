@@ -1566,18 +1566,19 @@ main.ops-section { max-width: 1500px; }
   .ops-section.tracker-page { max-width: calc(var(--content-max) + 4rem); padding-left: 2rem; padding-right: 2rem; }
 }
 /* Demerit history: two lines per change at every width (the draft): the date with the change and the running total
-   on the right, then what happened. The column header row stays for screen readers only. */
-#st-timeline li.tl-head { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-#st-timeline li:not(.tl-head):not(.section-empty) { grid-template-columns: minmax(0, 1fr) auto minmax(1.5rem, auto); grid-template-areas: "date pts run" "what what what"; gap: 0.25rem 0.75rem; padding: 0.75rem 0; font-size: 1rem; }
-#st-timeline .tl-head + li { padding-top: 0; }
-#st-timeline li:last-child { padding-bottom: 0; border-bottom: 0; }
-#st-timeline li.section-empty { display: block; padding: 0; border-bottom: 0; }
-#st-timeline .tl-date { grid-area: date; font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
-#st-timeline .tl-what { grid-area: what; min-width: 0; overflow-wrap: break-word; color: var(--text); }
-#st-timeline .tl-detail { font-size: 0.9375rem; }
-#st-timeline .tl-pts { grid-area: pts; font-weight: 700; }
-#st-timeline .tl-pts.zero { font-weight: 400; }
-#st-timeline .tl-run { grid-area: run; font-weight: 700; color: var(--ink); }
+   on the right, then what happened. The column header row stays for screen readers only. The Member record's
+   history (#m-timeline) uses the same layout. */
+#st-timeline li.tl-head, #m-timeline li.tl-head { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+#st-timeline li:not(.tl-head):not(.section-empty), #m-timeline li:not(.tl-head):not(.section-empty) { grid-template-columns: minmax(0, 1fr) auto minmax(1.5rem, auto); grid-template-areas: "date pts run" "what what what"; gap: 0.25rem 0.75rem; padding: 0.75rem 0; font-size: 1rem; }
+#st-timeline .tl-head + li, #m-timeline .tl-head + li { padding-top: 0; }
+#st-timeline li:last-child, #m-timeline li:last-child { padding-bottom: 0; border-bottom: 0; }
+#st-timeline li.section-empty, #m-timeline li.section-empty { display: block; padding: 0; border-bottom: 0; }
+#st-timeline .tl-date, #m-timeline .tl-date { grid-area: date; font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
+#st-timeline .tl-what, #m-timeline .tl-what { grid-area: what; min-width: 0; overflow-wrap: break-word; color: var(--text); }
+#st-timeline .tl-detail, #m-timeline .tl-detail { font-size: 0.9375rem; }
+#st-timeline .tl-pts, #m-timeline .tl-pts { grid-area: pts; font-weight: 700; }
+#st-timeline .tl-pts.zero, #m-timeline .tl-pts.zero { font-weight: 400; }
+#st-timeline .tl-run, #m-timeline .tl-run { grid-area: run; font-weight: 700; color: var(--ink); }
 /* Past terms rows: the term in serif maroon reads as the link */
 .ops-section a.past-row { color: inherit; text-decoration: none; }
 .ops-section .past-row .past-term { font-family: var(--font-serif); color: var(--maroon); }

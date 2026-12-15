@@ -381,7 +381,9 @@
     eq('money: 1035.5 → $1,035.50', C.money(1035.5), '$1,035.50');
     eq('money: thousands separators, whole dollars, negatives, junk', [C.money(23095), C.money(1234567.8), C.money(300), C.money(-1500), C.money(999.5), C.money('x')], ['$23,095', '$1,234,567.80', '$300', '-$1,500', '$999.50', '$0']);
     eq('cap: first letter up, junk safe', [C.cap('cash'), C.cap(''), C.cap(null)], ['Cash', '', '']);
-    eq('shortDate: Sep 10 without the year, junk is a dash', [C.shortDate('2026-09-10'), C.shortDate('9/3/2026'), C.shortDate('junk')], ['Sep 10', 'Sep 3', '—']);
+    eq('shortDate: Sep 10 without the year in this year, junk is a dash', [C.shortDate('2026-09-10', '2026-12-15'), C.shortDate('9/3/2026', new Date(2026, 0, 1)), C.shortDate('junk', '2026-12-15')], ['Sep 10', 'Sep 3', '—']);
+    eq('shortDate: the year only when it is not this year (an F26 date read in 2027)', [C.shortDate('2026-09-10', '2027-01-20'), C.shortDate('2027-01-20', '2027-01-20'), C.shortDate('2025-12-31T23:00:00', '2026-01-01')], ['Sep 10, 2026', 'Jan 20', 'Dec 31, 2025']);
+    eq('shortDate: with no date given it compares with today', C.shortDate(new Date()), new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
     eq('termLabel: a record label that says more than the id wins, else termName', [C.termLabel({ label: 'Fall 2026 (chapter)' }, 'F26'), C.termLabel({ label: 'F26' }, 'F26'), C.termLabel(null, 'S27')], ['Fall 2026 (chapter)', 'Fall 2026', 'Spring 2027']);
     (function () {
       var ps = C.withDefaults({});

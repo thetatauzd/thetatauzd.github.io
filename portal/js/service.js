@@ -8,7 +8,7 @@
   'use strict';
 
   var C = global.OpsCore;
-  var esc = C.esc, fmtDate = C.fmtDate;
+  var esc = C.esc, fmtDate = C.shortDate;   // 'Sep 10'; the year only when it is not this year
   var me = null, S = null, term = null, all = null, prev = null, prevSvc = {}, prevRec = {};
   var bkSel = {}, weekStart = null;
 
@@ -131,7 +131,7 @@
   function renderWeek() {
     if (!weekStart) weekStart = C.weekOf(new Date());
     var end = C.toDate(weekStart); end.setDate(end.getDate() + 6);
-    $('wk-label').textContent = C.fmtDate(weekStart).replace(/, \d{4}$/, '') + ' – ' + C.fmtDate(end).replace(/, \d{4}$/, '');
+    $('wk-label').textContent = C.shortDate(weekStart) + ' – ' + C.shortDate(end);
     var rows = [];
     Object.keys(all.service || {}).forEach(function (uid) {
       var hours = 0, what = {};
