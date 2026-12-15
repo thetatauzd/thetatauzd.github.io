@@ -200,7 +200,7 @@ and the sections follow what your capability may read.
 
 ## Every exec officer: Family Tree
 
-- Menu → **Family Tree**. Every brother can look; exec (Regent, Vice-Regent, Scribe, Treasurer, Corresponding
+- Menu → **Family tree**. Every brother can look; exec (Regent, Vice-Regent, Scribe, Treasurer, Corresponding
   Secretary, Marshal, Standards Chair) can edit. Only an admin can give a chair the `tree` capability (Chapter Settings → Positions).
 - **After initiation**: open the big, press **+ Add a little**, type the name, roll number, major, choose the new
   pledge class (**+ New class** adds it once for everyone) and a photo (any phone picture; it is cropped square and
@@ -257,7 +257,7 @@ and the sections follow what your capability may read.
 
 ## Every brother and PNM
 
-- **My Tracker** (menu: Theta Tau Tracker): standing, demerits with a dated history, free chapter absences left,
+- **My Tracker**: standing, demerits with a dated history, free chapter absences left,
   attendance, dues and fees, service hours, pledge progress for PNMs, and **Past terms** (from Spring 2027). The portal
   home shows one "Your standing" card with four rows: Demerits, Standing, Balance due, Service hours.
 - **Request an excuse**: tick every event it covers. For partial absences choose *Arriving late* or *Leaving early*

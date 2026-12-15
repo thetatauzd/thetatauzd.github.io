@@ -228,6 +228,15 @@ ok('Treasurer: at 360px and under the amount box gets half the pay form or more 
 // The page is called Demerits (the address stays standards-board); "Standards Board" stays for the chapter body.
 ok('Demerits: the menu label, page title and header say Demerits', /href: 'standards-board', label: 'Demerits'/.test(src) && /<title>Brother Portal \u2013 Demerits<\/title>/.test(sbHtml) && /<h1 class="page-title">Demerits<\/h1>/.test(sbHtml));
 
+// Menu labels are sentence case; "My Tracker" and "Demerits" are names. My Tracker says the same in the menu, tab and header.
+var navLabels = all(/label: '([^']*)'/g, src.slice(src.indexOf('var NAV = {'), src.indexOf('function visibleNav')));
+var NAMES = ['My Tracker', 'Demerits', 'Chapter Ops', 'Voting', 'Standards', 'Treasurer', 'Marshal', 'Attendance', 'Newsletters', 'Website'];
+var titleCase = navLabels.filter(function (l) { return NAMES.indexOf(l) === -1 && /\s[A-Z]/.test(l.replace(/\bPortal home\b/, '')); });
+eq('menu labels are sentence case (names aside)', titleCase, []);
+ok('menu labels include the sentence-case ones', ['Family tree', 'Event timer', 'Service hours', 'Semester setup', 'Chapter settings', 'User management', 'Portal links'].every(function (l) { return navLabels.indexOf(l) !== -1; }));
+var trHtml = fs.readFileSync(path.join(root, 'portal/tracker.html'), 'utf8');
+ok('My Tracker: the menu label, tab title and header say My Tracker', /href: 'tracker', label: 'My Tracker'/.test(src) && /<title>My Tracker<\/title>/.test(trHtml) && /<h1>My Tracker<\/h1>/.test(trHtml) && !/Theta Tau Tracker/.test(trHtml + src));
+
 console.log('');
 console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
 process.exit(fail ? 1 : 0);

@@ -282,7 +282,7 @@ Regent View and Standards are admin-only.
 | Page | Who | What |
 |---|---|---|
 | index (portal home) | everyone | the "Your standing" card (demerits, standing, balance due, service hours), link tiles, calendar; officers also get the Officer tools card |
-| tracker | everyone | My Tracker (`js/ops-tracker.js`, menu "Theta Tau Tracker"): standing, demerit history, attendance, dues and fees, service, pledge progress (PNMs), Past terms (`tracker?term=F26`, read-only) |
+| tracker | everyone | My Tracker (`js/ops-tracker.js`, menu "My Tracker"): standing, demerit history, attendance, dues and fees, service, pledge progress (PNMs), Past terms (`tracker?term=F26`, read-only) |
 | tracker-preview | everyone | redirect to `tracker` (adds `from=preview` so a cached old page cannot loop) |
 | excuse, log-service | everyone sees the page | Active and Pledge may submit (rules); other statuses are refused |
 | attendance | attendance, standards | events, roll call with excuse badges. Re-opening a recorded event shows only the roster saved that day |

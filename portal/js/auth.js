@@ -329,32 +329,32 @@
     me: [
       { href: '/portal', label: 'Portal home' },
       { href: 'voting', label: 'Voting' },
-      { href: 'tracker', label: 'Theta Tau Tracker' },
+      { href: 'tracker', label: 'My Tracker' },
       { href: 'excuse', label: 'Request an excuse' },
       { href: 'log-service', label: 'Log service hours' },
-      { href: 'family-tree', label: 'Family Tree' },
-      { href: 'timer', label: 'Event Timer', roles: ['rush_chair', 'admin'] },
-      { href: '/', label: 'Back to Site' }
+      { href: 'family-tree', label: 'Family tree' },
+      { href: 'timer', label: 'Event timer', roles: ['rush_chair', 'admin'] },
+      { href: '/', label: 'Back to site' }
     ],
     ops: [
       { href: 'attendance', label: 'Attendance', perm: ['attendance', 'standards'] },
       { href: 'standards-board', label: 'Demerits', perm: ['standards', 'settings'] },
       { href: 'treasurer', label: 'Treasurer', perm: ['finance'] },
-      { href: 'service', label: 'Service Hours', perm: ['service', 'standards'] },
+      { href: 'service', label: 'Service hours', perm: ['service', 'standards'] },
       { href: 'marshal', label: 'Marshal', perm: ['pledges', 'standards'] },
-      { href: 'semester', label: 'Semester Setup', perm: ['settings', 'attendance'] },
-      { href: 'settings', label: 'Chapter Settings', perm: ['settings'] },
+      { href: 'semester', label: 'Semester setup', perm: ['settings', 'attendance'] },
+      { href: 'settings', label: 'Chapter settings', perm: ['settings'] },
       { href: 'https://github.com/thetatauzd/thetatauzd.github.io/blob/main/portal/docs/officer-guide.md', label: 'Officer guide', officer: true }
     ],
     admin: [
-      { href: 'admin', label: 'User Management' },
-      { href: 'portal-links', label: 'Portal Links' },
+      { href: 'admin', label: 'User management' },
+      { href: 'portal-links', label: 'Portal links' },
       { href: 'newsletters-admin', label: 'Newsletters' },
       { href: 'site-admin', label: 'Website' },
       { section: 'Voting' },
       { href: 'standards', label: 'Standards' },
-      { href: 'regent', label: 'Regent View' },
-      { href: 'history', label: 'Session History' }
+      { href: 'regent', label: 'Regent view' },
+      { href: 'history', label: 'Session history' }
     ]
   };
 

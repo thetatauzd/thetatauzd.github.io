@@ -116,7 +116,7 @@ portal/
 ├── chapter-results.html  # Chapter-friendly results view (pass/fail, no percentages)
 ├── timer.html            # Synchronized event timer
 ├── newsletters-admin.html # Upload & manage chapter newsletters (admin only)
-├── tracker.html          # My Tracker (menu: Theta Tau Tracker): standing, demerits, attendance, dues, service,
+├── tracker.html          # My Tracker: standing, demerits, attendance, dues, service,
 │                         #   pledge progress, Past terms (js/ops-tracker.js)
 ├── tracker-preview.html  # Redirect to tracker (old bookmarks)
 ├── excuse.html, log-service.html   # Brothers' excuse and service-hours forms (active and pledge)
@@ -161,7 +161,7 @@ Sign-in is **Google only**. After signing in for the first time, brothers comple
 | Role | Access |
 |---|---|
 | `pending` | Waiting screen only. Auto-redirects to portal home the instant an admin approves. |
-| `brother` (and `pnm`, `standards`, `regent`) | Portal home, voting, results, Theta Tau Tracker (My Tracker), family tree. |
+| `brother` (and `pnm`, `standards`, `regent`) | Portal home, voting, results, My Tracker, family tree. |
 | `rush_chair` | All above + Event Timer controls. |
 | `admin` | Full access: all pages, Standards and Regent View, session history, user management, timer controls. The Regent, Vice-Regent and Standards Chair are admins while they hold the position; the Technology Chair is made admin by hand. |
 

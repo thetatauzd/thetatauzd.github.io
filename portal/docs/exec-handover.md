@@ -56,7 +56,7 @@ Active, can only be the current term, and must be set BEFORE Semester Setup star
 | Page | What it does |
 |---|---|
 | Portal home | One "Your standing" card with four rows (Demerits, Standing, Balance due, Service hours); link tiles (Portal Links); chapter calendar; officers also see Officer tools |
-| My Tracker (menu: Theta Tau Tracker) | Standing, demerit history, attendance, dues and fees, service hours, pledge progress, **Past terms** (read-only, opens as `tracker?term=F26`; appears once a term has closed) |
+| My Tracker | Standing, demerit history, attendance, dues and fees, service hours, pledge progress, **Past terms** (read-only, opens as `tracker?term=F26`; appears once a term has closed) |
 | Request an excuse | Absent, arriving late or leaving early; send 24 hours before; sickness: the bylaws ask for a doctor's note, a photo of it is optional; take it back while pending. Active and Pledge only |
 | Log service hours | Event name typed, up to 24 hours, not a future date, not before the term started, a photo or who vouches. Active and Pledge only |
 | Voting | Enter the session code; only Active brothers vote |

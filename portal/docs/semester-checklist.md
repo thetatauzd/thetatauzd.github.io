@@ -43,7 +43,7 @@ no page to settle it.
   a page.
 - Only an admin can give a position `settings`, `standards` or `tree` (Chapter Settings → Positions). If the chapter
   changed what a position may do, press **Recompute permissions from positions** on User Management afterwards. Until then their stored permissions are the old ones.
-- After initiation: the Marshal or any exec officer adds the new class to the Family Tree (menu → Family Tree →
+- After initiation: the Marshal or any exec officer adds the new class to the Family Tree (menu → Family tree →
   open each big → + Add a little). Export a picture for the chapter Instagram and download a backup file.
 - Each new officer reads their section of `portal/docs/officer-guide.md` (Chapter Ops menu → Officer guide).
 - When the Standards Chair changes, swap the admin role and the Firebase Owner seat the same week.
