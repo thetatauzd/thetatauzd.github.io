@@ -531,7 +531,7 @@ var BU_SHAPE = {
   earlyAlum: {
     '$term/.read': { admin: true, caps: ['members'] },
     '$term/$uid/.read': { self: true },
-    '$term/$uid/.write': { admin: true, caps: ['members'] }
+    '$term/$uid/.write': { admin: true, caps: ['finance', 'members'] }   // an approval writes money: members and finance
   }
 };
 BU_NODES.forEach(function (n) {
@@ -585,7 +585,7 @@ function buWorld() {
   w.updates = { F26: { BR2: { status: 'coop', away: { where: 'Greenville', org: 'Example Works', leaveDate: '2027-01-05', returnDate: '2027-05-01', distance: '100 miles' }, earlyAlum: false, submittedAt: STAMP } } };
   w.updateMarks = { F26: { BR2: { enteredBy: 'MB1', enteredByName: 'x', enteredAt: STAMP, appliedAt: STAMP, appliedBy: 'AD1', appliedByName: 'x', appliedStatus: 'coop',
     brotherList: { sentAt: STAMP, sentBy: 'MB1', sentByName: 'x', fields: { phone: '803-555-0102', major: 'Civil Engineering' } } } } };
-  w.earlyAlum = { F26: { BR2: { requestedAt: STAMP, decision: 'approved', meetingDate: '2026-12-07', decidedBy: 'MB1', decidedByName: 'x', decidedAt: STAMP, feeChargeKey: 'earlyalum_F26' } } };
+  w.earlyAlum = { F26: { BR2: { requestedAt: STAMP, decision: 'approved', meetingDate: '2026-12-07', decidedBy: 'EX1', decidedByName: 'x', decidedAt: STAMP, feeChargeKey: 'earlyalum_F26' } } };
   return w;
 }
 var BW = buWorld();
@@ -683,6 +683,12 @@ refuses('Profiles: a resume link with resumeBankOk false is refused', BW, 'BR1',
 allows('Profiles: no resume and resumeBankOk false passes', BW, 'BR1', one('memberProfiles/BR1', prof({ resumeBankOk: false, resumeUrl: undefined })));
 allows('Profiles: unticking the resume bank removes the link in the same update', BW, 'BR2', { 'memberProfiles/BR2/resumeBankOk': false, 'memberProfiles/BR2/resumeUrl': null });
 refuses('Profiles: unticking while the stored link stays is refused', BW, 'BR2', one('memberProfiles/BR2/resumeBankOk', false), '/memberProfiles/BR2/resumeBankOk .validate');
+// A removed field runs no .validate of its own, so the link-needs-consent test also sits on the whole profile.
+refuses('Profiles: removing "OK for the resume bank" (null) while the stored link stays is refused', BW, 'BR2', one('memberProfiles/BR2/resumeBankOk', null), '/memberProfiles/BR2 .validate');
+refuses('Profiles: a members holder removing it while the stored link stays is refused too', BW, 'MB1', one('memberProfiles/BR2/resumeBankOk', null), '/memberProfiles/BR2 .validate');
+allows('Profiles: removing the bank OK and the link (null) in the same update passes', BW, 'BR2', { 'memberProfiles/BR2/resumeBankOk': null, 'memberProfiles/BR2/resumeUrl': null });
+allows('Profiles: removing only the link (the bank OK stays) passes', BW, 'BR2', one('memberProfiles/BR2/resumeUrl', null));
+allows('Profiles: a one-field save that keeps the bank OK and the link passes', BW, 'BR2', one('memberProfiles/BR2/major', 'Chemical Engineering'));
 refuses('Profiles: a resume link that is not https is refused', BW, 'BR1', one('memberProfiles/BR1', prof({ resumeUrl: 'javascript:alert(1)' })), PROFV + 'resumeUrl .validate');
 refuses('Profiles: resumeBankOk as text is refused', BW, 'BR1', one('memberProfiles/BR1', prof({ resumeBankOk: 'yes', resumeUrl: undefined })), PROFV + 'resumeBankOk .validate');
 refuses('Profiles: the photo is not stored in the profile (memberPhotos)', BW, 'BR1', one('memberProfiles/BR1', prof({ photo: 'data:image/jpeg;base64,/9j/' })), PROFV + 'photo .validate');
@@ -817,29 +823,35 @@ refuses('Windows: an opening day not written YYYY-MM-DD is refused', BW, 'AD1', 
 refuses('Windows: a key that is not a term code is refused', BW, 'AD1', one('updateWindows/spring', win()), '/updateWindows/spring .validate');
 refuses('Windows: any other field is refused', BW, 'AD1', one('updateWindows/S27', win({ note: 'x' })), '/updateWindows/S27/note .validate');
 
-// 10i. earlyAlum/{term}/{uid}: written at the decision (members or admin); after that only an admin changes it.
-var EA = { requestedAt: STAMP, decision: 'approved', meetingDate: '2026-12-14', decidedBy: 'MB1', decidedByName: 'x', decidedAt: STAMP, feeChargeKey: 'earlyalum_F26', duesReversalKey: 'rev_dues_F26' };
+// 10i. earlyAlum/{term}/{uid}: written at the decision; after that only an admin changes it. A denial needs members
+// (or admin). An approval writes money, so it needs members and finance (or admin), even when it is written alone.
+var EA = { requestedAt: STAMP, decision: 'approved', meetingDate: '2026-12-14', decidedBy: 'EX1', decidedByName: 'x', decidedAt: STAMP, feeChargeKey: 'earlyalum_F26', duesReversalKey: 'rev_dues_F26' };
 function ea(extra, by) { var r = clone(EA); if (by) r.decidedBy = by; Object.keys(extra || {}).forEach(function (k) { if (extra[k] === undefined) delete r[k]; else r[k] = extra[k]; }); return r; }
 var EAV = '/earlyAlum/F26/BR1/';
-allows('Early Alumnus: a members holder records an approval', BW, 'MB1', one('earlyAlum/F26/BR1', ea()));
-allows('Early Alumnus: a members holder records a denial (no money keys)', BW, 'MB1', one('earlyAlum/F26/BR1', ea({ decision: 'denied', feeChargeKey: undefined, duesReversalKey: undefined })));
-allows('Early Alumnus: a second fee key (earlyalum_F26_2, the first was reversed) passes', BW, 'MB1', one('earlyAlum/F26/BR1', ea({ feeChargeKey: 'earlyalum_F26_2' })));
+var EA_DENIED = { decision: 'denied', feeChargeKey: undefined, duesReversalKey: undefined };
+allows('Early Alumnus: an exec (members and finance) records an approval', BW, 'EX1', one('earlyAlum/F26/BR1', ea()));
+allows('Early Alumnus: a members holder records a denial (no money keys)', BW, 'MB1', one('earlyAlum/F26/BR1', ea(EA_DENIED, 'MB1')));
+refuses('Early Alumnus: a members holder without finance cannot record an approval (it writes money)', BW, 'MB1', one('earlyAlum/F26/BR1', ea({}, 'MB1')), 'no .write grants /earlyAlum/F26/BR1');
+refuses('Early Alumnus: a members holder without finance cannot record an approval with no fee key either', BW, 'MB1', one('earlyAlum/F26/BR1', ea({ feeChargeKey: undefined, duesReversalKey: undefined }, 'MB1')), 'no .write grants /earlyAlum/F26/BR1');
+refuses('Early Alumnus: a members holder without finance cannot approve himself', BW, 'MB1', one('earlyAlum/F26/MB1', ea({}, 'MB1')), 'no .write grants /earlyAlum/F26/MB1');
+allows('Early Alumnus: a second fee key (earlyalum_F26_2, the first was reversed) passes', BW, 'EX1', one('earlyAlum/F26/BR1', ea({ feeChargeKey: 'earlyalum_F26_2' })));
 allows('Early Alumnus: an admin records one', BW, 'AD1', one('earlyAlum/F26/BR1', ea({}, 'AD1')));
 refuses('Early Alumnus: a members holder cannot change a recorded decision', BW, 'MB1', one('earlyAlum/F26/BR2/decision', 'denied'), 'no .write grants /earlyAlum/F26/BR2/decision');
-refuses('Early Alumnus: a members holder cannot replace a recorded decision', BW, 'MB1', one('earlyAlum/F26/BR2', ea({}, 'MB1')), 'no .write grants /earlyAlum/F26/BR2');
+refuses('Early Alumnus: a members holder cannot replace a recorded decision', BW, 'MB1', one('earlyAlum/F26/BR2', ea(EA_DENIED, 'MB1')), 'no .write grants /earlyAlum/F26/BR2');
 refuses('Early Alumnus: a members holder cannot delete a recorded decision', BW, 'MB1', one('earlyAlum/F26/BR2', null), 'no .write grants /earlyAlum/F26/BR2');
+refuses('Early Alumnus: an exec (members and finance, not an admin) cannot change a recorded decision either', BW, 'EX1', one('earlyAlum/F26/BR2', ea(EA_DENIED)), 'no .write grants /earlyAlum/F26/BR2');
 allows('Early Alumnus: an admin may change a recorded decision', BW, 'AD1', one('earlyAlum/F26/BR2', ea({ decision: 'denied', feeChargeKey: undefined }, 'AD1')));
 allows('Early Alumnus: an admin may delete a recorded decision', BW, 'AD1', one('earlyAlum/F26/BR2', null));
 refuses('Early Alumnus: a brother cannot record his own', BW, 'BR1', one('earlyAlum/F26/BR1', ea({}, 'BR1')), 'no .write grants /earlyAlum/F26/BR1');
 refuses('Early Alumnus: the Treasurer (finance, no members) cannot record one', BW, 'TR1', one('earlyAlum/F26/BR1', ea({}, 'TR1')), 'no .write grants /earlyAlum/F26/BR1');
-refuses('Early Alumnus: a decision other than approved or denied is refused', BW, 'MB1', one('earlyAlum/F26/BR1', ea({ decision: 'maybe' })), EAV + 'decision .validate');
-refuses('Early Alumnus: a decision without the meeting date is refused', BW, 'MB1', one('earlyAlum/F26/BR1', ea({ meetingDate: undefined })), '/earlyAlum/F26/BR1 .validate');
-refuses('Early Alumnus: a record without a decision is refused (it is created at the decision)', BW, 'MB1', one('earlyAlum/F26/BR1', ea({ decision: undefined })), '/earlyAlum/F26/BR1 .validate');
-refuses('Early Alumnus: a meeting date not written YYYY-MM-DD is refused', BW, 'MB1', one('earlyAlum/F26/BR1', ea({ meetingDate: 'Dec 14' })), EAV + 'meetingDate .validate');
-refuses('Early Alumnus: decidedBy another uid is refused', BW, 'MB1', one('earlyAlum/F26/BR1', ea({}, 'AD1')), EAV + 'decidedBy .validate');
-refuses('Early Alumnus: a fee key that is not this term\'s Early Alumnus fee is refused', BW, 'MB1', one('earlyAlum/F26/BR1', ea({ feeChargeKey: 'dues_F26' })), EAV + 'feeChargeKey .validate');
-refuses('Early Alumnus: another term\'s fee key is refused', BW, 'MB1', one('earlyAlum/F26/BR1', ea({ feeChargeKey: 'earlyalum_S27' })), EAV + 'feeChargeKey .validate');
-refuses('Early Alumnus: any other field is refused', BW, 'MB1', one('earlyAlum/F26/BR1', ea({ amount: 90 })), EAV + 'amount .validate');
+refuses('Early Alumnus: a decision other than approved or denied is refused', BW, 'EX1', one('earlyAlum/F26/BR1', ea({ decision: 'maybe' })), EAV + 'decision .validate');
+refuses('Early Alumnus: a decision without the meeting date is refused', BW, 'EX1', one('earlyAlum/F26/BR1', ea({ meetingDate: undefined })), '/earlyAlum/F26/BR1 .validate');
+refuses('Early Alumnus: a record without a decision is refused (it is created at the decision)', BW, 'EX1', one('earlyAlum/F26/BR1', ea({ decision: undefined })), '/earlyAlum/F26/BR1 .validate');
+refuses('Early Alumnus: a meeting date not written YYYY-MM-DD is refused', BW, 'EX1', one('earlyAlum/F26/BR1', ea({ meetingDate: 'Dec 14' })), EAV + 'meetingDate .validate');
+refuses('Early Alumnus: decidedBy another uid is refused', BW, 'EX1', one('earlyAlum/F26/BR1', ea({}, 'AD1')), EAV + 'decidedBy .validate');
+refuses('Early Alumnus: a fee key that is not this term\'s Early Alumnus fee is refused', BW, 'EX1', one('earlyAlum/F26/BR1', ea({ feeChargeKey: 'dues_F26' })), EAV + 'feeChargeKey .validate');
+refuses('Early Alumnus: another term\'s fee key is refused', BW, 'EX1', one('earlyAlum/F26/BR1', ea({ feeChargeKey: 'earlyalum_S27' })), EAV + 'feeChargeKey .validate');
+refuses('Early Alumnus: any other field is refused', BW, 'EX1', one('earlyAlum/F26/BR1', ea({ amount: 90 })), EAV + 'amount .validate');
 refuses('Early Alumnus: a key that is not a term code is refused, admins included', BW, 'AD1', one('earlyAlum/fall/BR1', ea({}, 'AD1')), '/earlyAlum/fall/BR1 .validate');
 (function () {   // the approval as the page writes it: the decision and the money in one update, by an exec (members + finance)
   var e = OpsCore.earlyAlumEntries(BW.ledger.F26.BR1, OpsCore.withDefaults({}), { term: 'F26', date: '2026-12-15', meetingDate: '2026-12-14' });
@@ -849,10 +861,11 @@ refuses('Early Alumnus: a key that is not a term code is refused, admins include
   if (e.reversal) w['ledger/F26/BR1/rev_dues_F26'] = withAudit(clone(e.reversal), 'EX1');
   ok('Early Alumnus: the fixture approval has a fee and a dues reversal', !!e.charge && !!e.reversal);
   allows('Early Alumnus: an exec (members and finance) records the approval with the fee and the dues reversal in one update', BW, 'EX1', w);
-  refuses('Early Alumnus: a members-only holder cannot write the money (ledger needs finance), so the whole approval is refused', BW, 'MB1',
-    (function () { var m = {}; Object.keys(w).forEach(function (k) { m[k] = w[k]; }); m['earlyAlum/F26/BR1'] = ea({ feeChargeKey: e.chargeKey }, 'MB1');
-      m['ledger/F26/BR1/' + e.chargeKey] = withAudit(clone(e.charge), 'MB1'); if (e.reversal) m['ledger/F26/BR1/rev_dues_F26'] = withAudit(clone(e.reversal), 'MB1'); return m; })(),
+  var mb = (function () { var m = {}; Object.keys(w).forEach(function (k) { m[k] = w[k]; }); m['earlyAlum/F26/BR1'] = ea({ feeChargeKey: e.chargeKey }, 'MB1');
+    m['ledger/F26/BR1/' + e.chargeKey] = withAudit(clone(e.charge), 'MB1'); if (e.reversal) m['ledger/F26/BR1/rev_dues_F26'] = withAudit(clone(e.reversal), 'MB1'); return m; })();
+  refuses('Early Alumnus: a members-only holder cannot write the money (ledger needs finance), so the whole approval is refused', BW, 'MB1', mb,
     'no .write grants /ledger/F26/BR1/' + e.chargeKey);
+  refuses('Early Alumnus: in that update the approval itself is refused too (it needs finance)', BW, 'MB1', mb, 'no .write grants /earlyAlum/F26/BR1');
 })();
 
 console.log('');

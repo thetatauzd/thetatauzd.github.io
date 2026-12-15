@@ -232,15 +232,24 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   admin can write an update at any time.
 - **Officer marks** live in `updateMarks`, not in the update, so a brother's own save of `updates/{term}/{uid}` can
   never wipe them. A brother reads his own marks and never writes them.
+- **Resume bank.** A resume link is kept only while `resumeBankOk` is true. The test sits on the whole profile
+  (`memberProfiles/{uid}` `.validate`), because a removed field runs no rule of its own: unticking (`false`) or
+  removing `resumeBankOk` (`null`) while a link is stored is refused, for officers too. The page removes `resumeUrl`
+  in the same update.
 - **Early Alumnus.** His request is `updates/{term}/{uid}/earlyAlum: true`. `earlyAlum/{term}/{uid}` is written at
-  the decision (`members` or admin); after that only an admin may change or delete it. Approving also writes his
-  ledger entries, which need `finance` (or admin): one refused path refuses the whole update.
+  the decision: a denial by `members` holders or admins, an approval only by admins or holders of both `members` and
+  `finance`. Approving writes money, so a `members`-only approval is refused even when it is written without the
+  ledger entries. After that only an admin may change or delete it. The approval's ledger entries also need `finance`
+  (or admin): one refused path refuses the whole update. So the page offers Approve to admins and to holders of
+  `members` and `finance`, and Deny to admins and `members` holders.
 - An approved member (not a pending sign-up) may write his own record and profile but never delete the whole node;
   he may remove his own photo.
 - **Not published yet.** These seven nodes are in `firebase-database.rules.json` but not on the live database. The
   owner publishes them with `scripts/publish-rules.sh
-  "memberRecords,memberProfiles,memberPhotos,updates,updateMarks,updateWindows,earlyAlum"` (plus the Phase 7 list if
-  that is still unpublished). Until then every read of them is refused, and the pages must treat a refused read as
+  "memberRecords,memberProfiles,memberPhotos,updates,updateMarks,updateWindows,earlyAlum"`. While Phase 7 (below) is
+  still unpublished, publish both together: `scripts/publish-rules.sh
+  "users,settings,terms,imports,ledger,adjustments,proof,memberRecords,memberProfiles,memberPhotos,updates,updateMarks,updateWindows,earlyAlum"`.
+  Until then every read of them is refused, and the pages must treat a refused read as
   "nothing there" (never lock a brother out).
 
 ## Bookkeeping
@@ -270,11 +279,11 @@ imports/...                retired Refresh-from-sheet reports (F26): old mismatc
 | familyTree/private | the exec board: admin or `perms/tree` (chairs do not have it) | admin or `perms/tree`; `status` resigned or removed, `note` ≤ 1000, nothing else |
 | familyTree/history | officers (same as private): before/after copies hold standing | admin or `perms/tree`, append-only |
 | memberRecords (GPA, phone, emails, birthday) | **the brother, `members`, admin only**; no other brother | the brother (approved; never the whole node deleted), `members`, admin |
-| memberProfiles, memberPhotos | every approved member | the brother (approved), `members`, admin; profile: never the whole node deleted by the brother |
+| memberProfiles, memberPhotos | every approved member | the brother (approved), `members`, admin; profile: never the whole node deleted by the brother, and a resume link only while `resumeBankOk` is true (checked on the whole profile) |
 | updates/{term}/{uid} | the brother, `members`, admin | the brother while `updateWindows/{term}` is open by the server clock, `members`, admin |
 | updateMarks/{term}/{uid} | the brother, `members`, admin | `members`, admin |
 | updateWindows | every approved member | admin, `settings` |
-| earlyAlum/{term}/{uid} | the brother, `members`, admin | `members`, admin; once a decision is recorded, admin only |
+| earlyAlum/{term}/{uid} | the brother, `members`, admin | a denial: `members`, admin; an approval: `members` and `finance`, or admin; once a decision is recorded, admin only |
 | site/rush | **anyone, signed in or not** (the public rush page reads `/site/rush.json` over plain HTTPS, about 1 KB) | admin only (Admin → Website, `portal/site-admin.html`). Text only. Validated children: isOpen (required), nextSemester ≤ 60, rushTitle ≤ 80, subtitle/ctaLine ≤ 200, rushLinkUrl/interestFormUrl `https://` ≤ 500, heroAlt ≤ 200, updatedAt, events/0-9 {title (required) ≤ 80, detail ≤ 160, inviteOnly}. Never personal data: no names or emails. |
 | site/rushPictures | **anyone, signed in or not** (the rush page fetches `/site/rushPictures.json` only while rush is open) | admin only, written in the same update as site/rush. hero and events/0-9 (same index as site/rush/events), each a full JPEG data URL ≤ 100k chars. Closing rush needs no cleanup: a closed page never downloads them. |
 | ledger entries | | never overwritten (`!data.exists()`), must carry createdBy = auth.uid. On the live rules an admin can still delete a whole term (`ledger/$termId` `.write`); Phase 7 removes that rule |

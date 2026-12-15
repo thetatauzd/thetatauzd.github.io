@@ -421,7 +421,7 @@
       ],
       "$uid": {
         ".write": "auth != null && ((auth.uid === $uid && (root.child('users').child(auth.uid).exists() && root.child('users').child(auth.uid).child('role').val() !== 'pending') && newData.exists()) || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('members').val() === true)",
-        ".validate": "newData.hasChildren()",
+        ".validate": "newData.hasChildren() && (!newData.child('resumeUrl').exists() || newData.child('resumeUrl').val() === '' || newData.child('resumeBankOk').val() === true)",
         "major":        { ".validate": "newData.isString() && newData.val().length <= 200" },
         "minor":        { ".validate": "newData.isString() && newData.val().length <= 200" },
         "gradTerm":     { ".validate": "newData.isString() && (newData.val() === '' || newData.val().matches(/^[FS][0-9][0-9]$/))" },
@@ -520,7 +520,7 @@
         ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('members').val() === true)",
         "$uid": {
           ".read": "auth != null && auth.uid === $uid",
-          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (root.child('users').child(auth.uid).child('perms').child('members').val() === true && !data.child('decision').exists()))",
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (root.child('users').child(auth.uid).child('perms').child('members').val() === true && !data.child('decision').exists() && (newData.child('decision').val() !== 'approved' || root.child('users').child(auth.uid).child('perms').child('finance').val() === true)))",
           ".validate": "$term.matches(/^[FS][0-9][0-9]$/) && newData.hasChildren(['decision', 'meetingDate'])",
           "requestedAt":     { ".validate": "newData.isString() && newData.val().length <= 200" },
           "decision":        { ".validate": "newData.isString() && (newData.val() === 'approved' || newData.val() === 'denied')" },
