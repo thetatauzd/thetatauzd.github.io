@@ -203,6 +203,22 @@ ok('Standards Board: the retired #db-table phone rule is gone', css.indexOf('#db
 ok('Standards Board: a brother row re-renders open when it was open (openRows by uid, kept on toggle)', /openRows\[r\.uid\] \? ' open'/.test(sbJs) && /addEventListener\('toggle', function \(\) \{ openRows\[this\.getAttribute\('data-uid'\)\] = this\.open;/.test(sbJs));
 ok('Standards Board: the bulk bar sits after the list, inside the excuse card', sbHtml.indexOf('id="exc-list"') < sbHtml.indexOf('id="exc-bulk"') && sbHtml.indexOf('id="exc-bulk"') < sbHtml.indexOf('class="live-side"'));
 
+// Treasurer (Task 7): no inline styles; the money wiring keeps its structure; the new looks stay off other pages.
+var trHtml = require('fs').readFileSync(require('path').join(__dirname, '..', 'portal', 'treasurer.html'), 'utf8');
+var trJs = require('fs').readFileSync(require('path').join(__dirname, '..', 'portal', 'js', 'treasurer.js'), 'utf8');
+ok('Treasurer: no inline style attributes in the page or its templates', !/\sstyle=/.test(trHtml) && !/style=/.test(trJs));
+ok('Treasurer: the retired .bal-stats and #bal-list .cand-name rules are gone', css.indexOf('bal-stats') === -1 && css.indexOf('#bal-list .cand-name') === -1);
+var payForm = trJs.slice(trJs.indexOf("var acts = c.settled ? '' :"), trJs.indexOf("var status = "));
+var chargeBox = trJs.slice(trJs.indexOf("return '<div class=\"rd\">'"), trJs.indexOf("}).join('');", trJs.indexOf("return '<div class=\"rd\">'")));
+ok('Treasurer: each charge is its own .rd box holding its payment form (Record payment reads .pay-amt and .pay-method with closest(\'.rd\'))', /this\.closest\('\.rd'\)/.test(trJs) && /\+\s*hist \+ acts \+ '<\/div>'/.test(chargeBox) && /class="field pay-amt"[^>]*placeholder="' \+ c\.owed \+ '"/.test(payForm) && /class="field pay-method"/.test(payForm) && /data-a="payment" data-uid="' \+ esc\(r\.uid\) \+ '" data-key="' \+ esc\(c\.key\) \+ '"/.test(payForm));
+ok('Treasurer: payment methods are stored lower case', /<option value="venmo">Venmo<\/option><option value="cash">Cash<\/option><option value="check">Check<\/option><option value="zelle">Zelle<\/option><option value="other">Other<\/option>/.test(payForm));
+ok('Treasurer: a brother row stays a details.cand with data-uid (reverse charge finds the uid with closest)', /closest\('details\.cand'\)\.getAttribute\('data-uid'\)/.test(trJs) && /'<details class="cand[^"]*" data-uid="' \+ esc\(r\.uid\) \+ '">/.test(trJs));
+var trStart = css.indexOf('/* ── Treasurer (treasurer.html) ──'), trEnd = trStart < 0 ? -1 : css.indexOf('/* ── ', trStart + 10);
+var trCss = trStart < 0 ? '' : css.slice(trStart, trEnd < 0 ? css.length : trEnd);
+var trSelectors = trCss.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\{[^{}]*\}/g, '{}').split(/[{},]/).map(function (s) { return s.trim(); }).filter(function (s) { return /\.(cand|rd|rchip)\b/.test(s); });
+ok('Treasurer: the .cand / .rd looks are scoped to #bal-list (settings, service and the voting History page keep theirs)', trCss.length > 0 && trSelectors.length > 0 && trSelectors.every(function (s) { return s.indexOf('#bal-list ') === 0; }));
+ok('Treasurer: no .rchip left in its templates (the voting History page owns that look)', trJs.indexOf('rchip') === -1);
+
 console.log('');
 console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
 process.exit(fail ? 1 : 0);
