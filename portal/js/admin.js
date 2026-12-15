@@ -105,8 +105,9 @@
     pendingBody.innerHTML = ''; memBody.innerHTML = '';
     var q = ($('member-search').value || '').trim().toLowerCase();
     var f = $('member-filter').value;
+    // String(): a pending record is written by the person signing up, and his name may not be text.
     var uids = Object.keys(users).sort(function(a, b) {
-      return ((users[a].name || '').toLowerCase()).localeCompare((users[b].name || '').toLowerCase());
+      return String(users[a].name || '').toLowerCase().localeCompare(String(users[b].name || '').toLowerCase());
     });
     var pending = 0, members = 0, needsUpgrade = 0;
     // Same test as PortalOps.migrateUsers: a record with a status is upgraded, with or without positions.

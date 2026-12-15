@@ -16,8 +16,8 @@ thetatauzd.org, but they are still public on GitHub.
 3. **Terms.** Operational nodes are keyed by term (`F26`, `S27`). `settings/currentTerm` names the live one. Starting a term carries service shortfall demerits (`rollover/`) and, when ticked, unpaid balances (`carried` entries and one `balance_{old}` charge). It also saves the closing term's numbers (`terms/{old}/policy`) and pledge list (`pnm`, `pnmSaved`). See Term rollover.
 4. **Append-only money and discipline.** Ledger entries and adjustments are never edited; add a `reversal` or a correcting entry. The ledger rule refuses overwrites (`!data.exists()`); adjustments are append-only by the rules only once Phase 7 is published (today `adjustments` can be edited from the console). Every officer write carries `createdBy`, `createdByName`, `createdAt` (`PortalOps.audit`).
 5. **Legacy `role` string stays.** Older pages and the voting rules key on `users/{uid}/role`. It is recomputed by `OpsCore.roleFor` on every save:
-   - a hand-made admin (role `admin`, no `adminVia`: **Make admin** on User Management, which saves with `setAdmin: true`) stays admin until an admin presses **Remove admin** (`setAdmin: false`; `setAdmin` is never stored);
-   - **the Regent, the Vice-Regent and the Standards Chair are admins while they hold the position** (`OpsCore.ADMIN_POSITIONS`, owner's call 2026-11-30), stored as `role: 'admin'` with `adminVia: 'position'`. Removing the position, or a status of pending, pnm or alumnus, takes it away at the next save. The list is in code, not Chapter Settings, so a `perms/settings` holder cannot grant admin;
+   - a hand-made admin (role `admin`, no `adminVia`: **Make admin** on User Management, which saves with `setAdmin: true`) stays admin until an admin presses **Remove admin** (`setAdmin: false`). `setAdmin` is an instruction read only from the admin's save (the patch), never from the stored record, and it is never stored;
+   - **the Regent, the Vice-Regent and the Standards Chair are admins while they hold the position** (`OpsCore.ADMIN_POSITIONS`, owner's call 2026-11-30), stored as `role: 'admin'` with `adminVia: 'position'`. Removing the position, or a status of pending, pnm, inactive, alumnus or graduated, takes it away at the next save. The list is in code, not Chapter Settings, so a `perms/settings` holder cannot grant admin;
    - otherwise `OpsCore.legacyRole`: standards_chair → `standards`; regent → `regent`; recruitment_chair → `rush_chair`; status pnm → `pnm`; pending → `pending`; else `brother`.
    A role only changes when an admin saves the person on User Management (or presses its refresh-everyone button).
 
@@ -33,7 +33,7 @@ users/{uid}          { email, name, rollNumber, createdAt,
 directory/{uid}      { name, rollNumber, status, positions, sortOrder, pledgedIn }   -- no emails; every member may read;
                                                                   -- pledgedIn only when set
 roster/{roll}        { name }                                             -- sign-up autofill (child reads only)
-rosterByName/{key}   { roll, name }                                       -- key = OpsCore.nameKey(name)
+rosterByName/{key}   { roll, name }                                       -- key = OpsCore.rosterNameKey(name) (none when empty or long)
 statusHistory/{uid}/{id}  { from, to, effective, by, byName, at }                   -- appended by saveUser on every status change
 meta/schemaVersion   2
 ```
@@ -67,6 +67,10 @@ the Marshal's pledge list still go by status.
   skip them ("Charge PNM dues" is status `pnm` only) and their row has a "New brother" chip; the Service Hours
   progress row shows the pledge requirement with the same chip. `closingWrites` saves them in `terms/{old}/pnm`, so
   past views compute that term with the pledge rules.
+
+Sign-up autofill (`roster/`, `rosterByName/`; `OpsCore.rosterReads` and `OpsCore.rosterUpdates`): `saveUser` reads the entries it would touch, then writes only these. A record that stays pending adds nothing (his name and roll are whatever he typed); the entries come at approval. An entry is written when it is empty, already says the same thing, or is the member's own (it holds his stored name and roll, and his record is not pending). A rename drops his old name entry only when it holds his roll. So a sign-up that copies another brother's name or roll never replaces or removes that brother's entry. A name with no a-z or 0-9 (symbols, Cyrillic, Chinese) or a key over 200 characters gets no `rosterByName` entry, only its `roster` entry: the empty key would be the whole `rosterByName` node, and Firebase refuses a path over 768 bytes.
+
+Approving a sign-up: the person signing up writes his own record while it is pending (the rules allow it), so when an admin saves a pending record (Approve, or a roll edit on the pending row) `saveUser` keeps only its name, email, roll, created time and requested category (`email`, `name`, `rollNumber`, `createdAt`, `requestedStatus`; `OpsCore.pendingBase`), and each only when it is text. Anything else he wrote there (`setAdmin`, `adminVia`, `positions`, `perms`, notes, dates, a number or an object as his name) is dropped, so approval gives only the status the admin chose. The requested category lives only on a pending record: `saveUser` drops it once the status is not pending, so approval keeps only his name, email, roll and created time. Admin comes later, and only from an admin: **Make admin**, or assigning the Regent, Vice-Regent or Standards Chair position. Any other record is saved on top of the whole stored record.
 
 ## Settings
 
