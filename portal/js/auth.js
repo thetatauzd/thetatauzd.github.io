@@ -452,11 +452,28 @@
     btn.addEventListener('click', function() { setOpen(!isOpen(), true); });
     backdrop.addEventListener('click', function() { setOpen(false, true); });
     sheet.addEventListener('click', function(e) {
-      if (e.target.closest && e.target.closest('a')) setOpen(false, false);
+      var link = e.target.closest && e.target.closest('a');
+      // A link that opens a new tab leaves this page behind: put focus back on the Menu button
+      if (link) setOpen(false, link.getAttribute('target') === '_blank');
     });
     document.addEventListener('keydown', function(e) {
       if (isOpen() && (e.key === 'Escape' || e.key === 'Esc')) setOpen(false, true);
     });
+    // Focus stays in the open sheet: tabbing on to anything outside it (and the Menu button) closes it
+    function onFocusOut(e) {
+      var to = e.relatedTarget;
+      if (!isOpen() || !to) return;
+      if (to === btn || sheet.contains(to)) return;
+      setOpen(false, false);
+    }
+    sheet.addEventListener('focusout', onFocusOut);
+    btn.addEventListener('focusout', onFocusOut);
+    // Turning a phone to landscape (past 768px) must not leave the sheet open behind the laptop menus
+    var mq = global.matchMedia && global.matchMedia('(max-width: 768px)');
+    if (mq) {
+      var onMq = function() { setOpen(false, false); };
+      if (mq.addEventListener) mq.addEventListener('change', onMq); else if (mq.addListener) mq.addListener(onMq);
+    }
   }
 
   /**
@@ -526,6 +543,7 @@
     isOfficer: isOfficer,
     visibleNav: visibleNav,
     navSheetHtml: navSheetHtml,
+    makeNavSheet: makeNavSheet,
     signInWithGoogle: signInWithGoogle,
     signOut: signOut,
     registerBrother: registerBrother,

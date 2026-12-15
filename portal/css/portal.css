@@ -235,6 +235,7 @@ body {
 .portal-header .nav-sheet .dd-section-label:first-child {
   margin-top: 0;
   border-top: 0;
+  overflow-wrap: anywhere;   /* a long email (no name) wraps instead of widening the page */
 }
 
 .portal-header .nav-dropdown-menu .dd-signout,
@@ -1062,7 +1063,8 @@ body {
   }
 
   .portal-header .header-brand {
-    flex: 1 1 10rem;
+    flex: 1 1 0;
+    min-width: 0;
   }
 
   .portal-header h1 {

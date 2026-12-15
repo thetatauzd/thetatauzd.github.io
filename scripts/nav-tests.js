@@ -98,12 +98,82 @@ eq('name escaped', labels(h)[0], '&lt;img src=x onerror=alert(1)&gt; &amp; &quot
 eq('no name: the email heads the list', labels(A.navSheetHtml({ role: 'member', email: 'someone@example.com' }))[0], 'someone@example.com');
 eq('no name or email: Brother', labels(A.navSheetHtml({ role: 'member' }))[0], 'Brother');
 
-// The page wiring: buildMenus fills #nav-sheet with navSheetHtml; initNav makes the button and the sheet.
-var build = src.slice(src.indexOf('function buildMenus'), src.indexOf('function initNav'));
-ok('buildMenus fills #nav-sheet from navSheetHtml(profile)', /getElementById\('nav-sheet'\)/.test(build) && /navSheetHtml\(profile\)/.test(build));
-ok('the Menu button is button#nav-menu-btn', /\.id = 'nav-menu-btn'/.test(src) && /createElement\('button'\)/.test(src));
-ok('the sheet is div#nav-sheet', /\.id = 'nav-sheet'/.test(src) && /createElement\('div'\)/.test(src));
-ok('Escape closes the sheet', /'Escape'/.test(src));
+// The page wiring, driven against a small stub document (no browser): makeNavSheet builds the Menu button and
+// the sheet, the click and Escape and focus handlers toggle them.
+function stubNode(tag) {
+  var n = { tag: tag, children: [], attrs: {}, handlers: {}, cls: {}, parent: null, id: '', className: '', hasFocus: false };
+  n.classList = {
+    toggle: function (c, on) { if (on) n.cls[c] = true; else delete n.cls[c]; },
+    contains: function (c) { return !!n.cls[c]; }
+  };
+  n.setAttribute = function (k, v) { n.attrs[k] = String(v); };
+  n.getAttribute = function (k) { return n.attrs.hasOwnProperty(k) ? n.attrs[k] : null; };
+  n.appendChild = function (c) { c.parent = n; n.children.push(c); return c; };
+  n.addEventListener = function (t, f) { (n.handlers[t] = n.handlers[t] || []).push(f); };
+  n.fire = function (t, e) { e = e || {}; e.target = e.target || n; (n.handlers[t] || []).forEach(function (f) { f(e); }); };
+  n.contains = function (o) { for (; o; o = o.parent) if (o === n) return true; return false; };
+  n.querySelector = function (sel) { return sel === 'a, button' ? n.firstFocusable || null : (n.byClass && n.byClass[sel.replace('.', '')]) || null; };
+  n.focus = function () { stubDoc.activeElement = n; };
+  n.closest = function (sel) { return sel === 'a' && n.tag === 'a' ? n : null; };
+  return n;
+}
+var stubDoc = { handlers: {}, activeElement: null };
+stubDoc.createElement = stubNode;
+stubDoc.addEventListener = function (t, f) { (stubDoc.handlers[t] = stubDoc.handlers[t] || []).push(f); };
+var header = stubNode('header'), info = stubNode('div');
+header.byClass = { 'user-info': info };
+stubDoc.querySelector = function (sel) { return sel === '.portal-header' ? header : null; };
+var mqHandlers = [];
+// auth.js reads the globals document and matchMedia at call time, so give its context those two.
+ctx.document = stubDoc;
+ctx.matchMedia = function (q) {
+  return { media: q, addEventListener: function (t, f) { if (t === 'change') mqHandlers.push(f); } };
+};
+A.makeNavSheet();
+var menuBtn = info.children[0];
+var sheet = header.children.filter(function (c) { return c.id === 'nav-sheet'; })[0];
+var backdrop = header.children.filter(function (c) { return c.className === 'nav-sheet-backdrop'; })[0];
+ok('the Menu button is a button#nav-menu-btn inside .user-info, closed to start',
+  menuBtn && menuBtn.tag === 'button' && menuBtn.id === 'nav-menu-btn' && menuBtn.getAttribute('aria-expanded') === 'false');
+ok('the sheet is div#nav-sheet inside the header, labelled, with a backdrop', sheet && sheet.tag === 'div' && sheet.getAttribute('aria-label') === 'Portal menu' && backdrop);
+var firstLink = stubNode('a');
+firstLink.parent = sheet;
+sheet.firstFocusable = firstLink;
+function pressEscape() { (stubDoc.handlers.keydown || []).forEach(function (f) { f({ key: 'Escape' }); }); }
+menuBtn.fire('click');
+ok('click opens: sheet and backdrop get class open, aria-expanded true', sheet.classList.contains('open') && backdrop.classList.contains('open') && menuBtn.getAttribute('aria-expanded') === 'true');
+ok('open: focus moves to the first link in the sheet', stubDoc.activeElement === firstLink);
+pressEscape();
+ok('Escape closes: class open gone, aria-expanded false', !sheet.classList.contains('open') && !backdrop.classList.contains('open') && menuBtn.getAttribute('aria-expanded') === 'false');
+ok('Escape: focus goes back to the Menu button', stubDoc.activeElement === menuBtn);
+
+menuBtn.fire('click');
+var outside = stubNode('a');
+sheet.fire('focusout', { relatedTarget: firstLink });
+ok('focus moving inside the sheet keeps it open', sheet.classList.contains('open'));
+sheet.fire('focusout', { relatedTarget: menuBtn });
+ok('focus moving to the Menu button keeps it open', sheet.classList.contains('open'));
+sheet.fire('focusout', { relatedTarget: outside });
+ok('focus leaving for an element outside the sheet closes it', !sheet.classList.contains('open') && menuBtn.getAttribute('aria-expanded') === 'false');
+
+menuBtn.fire('click');
+var blank = stubNode('a'); blank.parent = sheet; blank.attrs.target = '_blank';
+sheet.fire('click', { target: blank });
+ok('a target=_blank link closes the sheet and returns focus to the Menu button', !sheet.classList.contains('open') && stubDoc.activeElement === menuBtn);
+menuBtn.fire('click');
+stubDoc.activeElement = null;
+var same = stubNode('a'); same.parent = sheet;
+sheet.fire('click', { target: same });
+ok('a same-tab link closes the sheet and leaves focus alone (the page is changing)', !sheet.classList.contains('open') && stubDoc.activeElement === null);
+
+menuBtn.fire('click');
+ok('a (max-width: 768px) media query is watched', mqHandlers.length === 1);
+mqHandlers[0]({ matches: false });
+ok('crossing 768px closes the sheet and resets aria-expanded', !sheet.classList.contains('open') && !backdrop.classList.contains('open') && menuBtn.getAttribute('aria-expanded') === 'false');
+
+// buildMenus fills #nav-sheet with navSheetHtml(profile) (source text only: no page here to run it on).
+var build = src.slice(src.indexOf('function buildMenus'), src.indexOf('function makeNavSheet'));
+ok('buildMenus source assigns navSheetHtml(profile) to #nav-sheet', /getElementById\('nav-sheet'\)/.test(build) && /navSheetHtml\(profile\)/.test(build));
 var added = src.slice(src.indexOf('function escHtml'), src.indexOf('global.PortalAuth'));
 ok('the new menu code is plain ES5', added.length > 0 && !/=>|`|^\s*(let|const|class)\s/m.test(added));
 
