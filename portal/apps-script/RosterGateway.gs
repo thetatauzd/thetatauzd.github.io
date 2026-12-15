@@ -1,7 +1,7 @@
 /**
  * Chapter roll gateway
  * ====================
- * A second Apps Script web app, bound to the **brother list** spreadsheet (the
+ * An Apps Script web app, bound to the **brother list** spreadsheet (the
  * full chapter roll: PC, Roll Number, Name, Major, Minor(s), Graduation,
  * Executive Roles, Phone, Email).
  *

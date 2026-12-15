@@ -43,8 +43,8 @@ Default map, before the chapter's own settings:
 **Statuses** (User Management, admin): Active (on roll call, pays dues, votes), Co-op, Abroad and Alumni (all keep
 sign-in), plus Pledge and Pending approval in the background. A pledge pays pledge dues ($295 by default) through
 **Charge PNM dues**. A new initiate is a full brother (votes, on the roll and the Demerits page) but keeps **pledge
-rules** for the term he pledged: the pledge service requirement (8 hours, 3 events), pledge dues instead of brother
-dues, no service roll-over. **Pledged in** on User Management holds this: it is set automatically when a pledge is made
+rules** for the term he pledged: the pledge service requirement (8 hours, 3 events), no brother dues for that term (any pledge dues charged while he was a pledge stand; **Charge PNM dues** reaches only
+current pledges), no service roll-over. **Pledged in** on User Management holds this: it is set automatically when a pledge is made
 Active, can only be the current term, and must be set BEFORE Semester Setup starts the next term.
 
 ---
@@ -55,12 +55,12 @@ Active, can only be the current term, and must be set BEFORE Semester Setup star
 
 | Page | What it does |
 |---|---|
-| Portal home | Tiles for Balance due, Service hours, Demerits and Standing; link tiles (Portal Links); chapter calendar; officers also see Officer tools |
+| Portal home | One "Your standing" card with four rows (Demerits, Standing, Balance due, Service hours); link tiles (Portal Links); chapter calendar; officers also see Officer tools |
 | My Tracker (menu: Theta Tau Tracker) | Standing, demerit history, attendance, dues and fees, service hours, pledge progress, **Past terms** (read-only, opens as `tracker?term=F26`; appears once a term has closed) |
-| Request an excuse | Absent, arriving late or leaving early; send 24 hours before; photo for sickness; take it back while pending. Active and Pledge only |
+| Request an excuse | Absent, arriving late or leaving early; send 24 hours before; sickness: the bylaws ask for a doctor's note, a photo of it is optional; take it back while pending. Active and Pledge only |
 | Log service hours | Event name typed, up to 24 hours, not a future date, not before the term started, a photo or who vouches. Active and Pledge only |
 | Voting | Enter the session code; only Active brothers vote |
-| Family Tree | Search, families, PNG export, backup. Editing needs `tree`; standing and notes are for officers |
+| Family Tree | Search, families, PNG export, backup. Editing needs `tree`; standing and notes are for exec (admin or the `tree` capability) |
 | Event Timer | Everyone views; admins and rush chairs control it |
 
 **Chapter Ops menu** (the capability that opens each page; admins pass every check)
@@ -147,6 +147,7 @@ adjustment for it (that would credit it twice). A lock-in held before the new te
   - make the Tracker sheet view-only;
   - remove the Tracker's "Rebuild Template" menu;
   - retire the `theta-tau-tracker-sync` skill.
+
   Record the date here when each is done.
 - **Google Cloud**: the API key is restricted to the Identity Toolkit and Token Service APIs; Firebase Authentication →
   Authorized domains lists the sign-in domains (`portal/README.md` → Firebase Setup).

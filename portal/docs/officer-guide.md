@@ -54,7 +54,7 @@ The page is called **Demerits** in the menu. ("Standards Board" still means the 
 1. **Excuse requests** → *To decide* → *By event*.
 2. Each card shows what is at stake, whether it came in on time (24 h), how many free absences they have left and
    how many requests they've sent. Open the photos if any.
-3. Tick routine requests and press **Approve selected**, or approve and deny one at a time. Add a note when you deny.
+3. Tick routine requests and press **Approve** (or **Deny**) in the bar at the bottom, or approve and deny one at a time. Add a note when you deny.
 4. Sickness: the "no doctor's note" pill means the bylaws want a note.
 5. "Unlisted event": pick the real event in **Link to an event…** before approving, or the approval can't count.
 
@@ -156,7 +156,7 @@ Treasurer page does not show the closed term, so anything left behind stays owed
 5. At initiation press **initiated**, then tell the Technology Chair to set them **Active** the same night. Until
    then they aren't on roll call, don't pay brother dues and can't vote. Setting them Active also sets **Pledged in**
    to the current term: they vote and are on roll call from then on, but keep the pledge service requirement (8
-   hours, 3 events), pay pledge dues instead of brother dues and have no service roll-over until the term closes.
+   hours, 3 events), owe no brother dues for that term (pledge dues already charged while they were pledges stand; **Charge PNM dues** reaches only current pledges) and have no service roll-over until the term closes.
 
 ---
 
@@ -256,9 +256,9 @@ and the sections follow what your capability may read.
 
 - **My Tracker** (menu: Theta Tau Tracker): standing, demerits with a dated history, free chapter absences left,
   attendance, dues and fees, service hours, pledge progress for PNMs, and **Past terms** (from Spring 2027). The portal
-  home shows four tiles: Balance due, Service hours, Demerits, Standing.
+  home shows one "Your standing" card with four rows: Demerits, Standing, Balance due, Service hours.
 - **Request an excuse**: tick every event it covers. For partial absences choose *Arriving late* or *Leaving early*
-  (you'll be marked present). Send it 24 h ahead. Sickness needs a photo. Take it back while it is pending. Only you,
+  (you'll be marked present). Send it 24 h ahead. For sickness the bylaws ask for a doctor's note; a photo of it is optional. Take it back while it is pending. Only you,
   the exec officers and admins can read your reason.
 - **Log service hours**: type the event name, hours (up to 24) and date (not in the future, not before the term
   started), add a photo or who can vouch for you. Take it back while it is pending.

@@ -235,7 +235,7 @@ positions and capabilities are guarded in the page only. When it ships (edit the
 
 `portalLinks/sections/{id} = { title, order, links: { id: { label, url, icon, order, audience, hidden } } }`, `portalLinks/calendarUrl`. Edited at `portal-links.html` (admin), rendered by `js/portal-links-core.js`, which also holds the built-in default set and the icon list. `url` must be `https://…` or a portal page name; audience is `all | active | pnm | officers | admin` (`officers` = admin, any position, or any capability, the same rule as `PortalAuth.isOfficer`).
 
-The home page shows four tiles from the site (Balance due, Service hours, Demerits, Standing;
+The home page shows one "Your standing" card with four rows from the site (Demerits, Standing, Balance due, Service hours;
 `PortalOpsTracker.renderHomeStats`) and, for officers, the **Officer tools** card: one tile per Chapter Ops page they
 can open (`visibleNav('ops')`). The calendar comes from `portalLinks/calendarUrl` (agenda view on phones).
 
@@ -276,7 +276,7 @@ Regent View and Standards are admin-only.
 
 | Page | Who | What |
 |---|---|---|
-| index (portal home) | everyone | site tiles (balance due, service hours, demerits, standing), link tiles, calendar; officers also get the Officer tools card |
+| index (portal home) | everyone | the "Your standing" card (demerits, standing, balance due, service hours), link tiles, calendar; officers also get the Officer tools card |
 | tracker | everyone | My Tracker (`js/ops-tracker.js`, menu "Theta Tau Tracker"): standing, demerit history, attendance, dues and fees, service, pledge progress (PNMs), Past terms (`tracker?term=F26`, read-only) |
 | tracker-preview | everyone | redirect to `tracker` (adds `from=preview` so a cached old page cannot loop) |
 | excuse, log-service | everyone sees the page | Active and Pledge may submit (rules); other statuses are refused |
