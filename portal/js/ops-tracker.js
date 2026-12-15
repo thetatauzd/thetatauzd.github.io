@@ -23,15 +23,14 @@
 
   function $(id) { return document.getElementById(id); }
   function pill(text, cls) { return '<span class="chip' + (cls ? ' chip--' + cls : '') + '">' + esc(text) + '</span>'; }
-  function cap(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
+  var cap = C.cap;
   /** "Nov 29": the term is in the page title, so dates drop the year. */
-  function day(v) { return fmtDate(v).replace(/, \d{4}$/, ''); }
+  var day = C.shortDate;
   function standingLabel(s) { return s === 'bad' ? 'Bad standing' : (s === 'warning' ? 'Warning' : 'Good'); }
   function standingCls(s) { return s === 'bad' ? 'bad' : (s === 'warning' ? 'warn' : 'good'); }
   function demeritsWord(n) { return n === 1 ? '1 demerit' : n + ' demerits'; }
 
-  /** A term's name: terms/{id}.label when it says more than the id (the live F26 record's label is just 'F26'), else termName(id). */
-  function labelOf(rec, id) { return (rec && rec.label && rec.label !== id) ? rec.label : C.termName(id); }
+  var labelOf = C.termLabel;
   function termLabel(id) { return labelOf(terms[id], id); }
   function carriedLabel(id) { return id ? termLabel(id) : 'the next term'; }
 
@@ -130,7 +129,7 @@
     var kv = [['Carried in from last term', dem.rolloverPoints]];
     Object.keys(dem.perType).forEach(function (t) {
       var x = dem.perType[t];
-      if (x.noPenalty || (!x.unexcused && !x.excused)) return;   // a type with only credit (Lock In) shows on its own line below
+      if (x.noPenalty || (!x.unexcused && !x.excused) || (!x.demerits && !x.free)) return;   // a type with only credit (Lock In) shows on its own line below; a row worth 0 with no free absences says nothing
       kv.push([x.label + ' (' + x.unexcused + ' unexcused' + (x.free ? ', ' + x.free + ' free' : '') + (x.excused ? ', ' + x.excused + ' excused' : '') + ')', x.demerits]);
     });
     kv.push(['Unpaid fees past due', dem.paymentDemerits]);
@@ -158,14 +157,13 @@
     var rowsHtml = events.map(function (ev) {
       var mark = facts.attendance[ev.key] && facts.attendance[ev.key][me.uid];
       var x = excusesByEvent[ev.key];
-      var cell;
+      var cell, typeDef = S.eventTypes[ev.type] || S.eventTypes.other, credit = Number(typeDef.attended) || 0;   // the same type the math uses
       if (ev.recorded && !mark) cell = '<span class="muted-note">Not on roll call</span>';
       else if (!ev.recorded) cell = x ? pill('Excuse ' + cap(x.status), x.status === 'approved' ? 'good' : (x.status === 'denied' ? 'bad' : 'warn')) : '<span class="muted-note">' + (past ? 'Not taken' : 'Upcoming') + '</span>';
-      else if (mark && mark.present) cell = pill('Present', 'good') + ((S.eventTypes[ev.type] || {}).attended ? ' <span class="muted-note">' + S.eventTypes[ev.type].attended + '</span>' : '');
+      else if (mark && mark.present) cell = pill('Present', 'good') + (credit ? ' <span class="muted-note">' + credit + '</span>' : '');
       else if (x && x.status === 'approved') cell = pill('Excused', 'good');
       else if (x && x.status === 'pending') cell = pill('Absent · excuse pending', 'warn');
-      else cell = pill('Absent', (S.eventTypes[ev.type] || {}).attended && !(S.eventTypes[ev.type].unexcused || S.eventTypes[ev.type].excused) ? '' : 'bad');
-      var typeDef = S.eventTypes[ev.type] || S.eventTypes.other;
+      else cell = pill('Absent', credit && !(typeDef.unexcused || typeDef.excused) ? '' : 'bad');
       // Phones: the title with the mark at its right, then "Nov 29 | Chapter" (stack-table cell roles)
       return '<tr><td>' + esc(ev.title) + '</td><td class="stack-meta">' + esc(day(ev.date)) + '</td><td class="att-type stack-meta">' + esc(typeDef.label) + '</td><td class="att-you stack-key">' + cell + '</td></tr>';
     });
@@ -296,7 +294,8 @@
       $('stat-grid').classList.remove('hidden');
       status.textContent = '';
       var term = $('greeting-term');
-      if (term) term.textContent = labelOf(f.termRecord, PortalOps.currentTerm()) + ' \u00b7 ' + ((f.settings.statuses && f.settings.statuses[profile.status || 'active'] && f.settings.statuses[profile.status || 'active'].label) || 'Active');
+      var statusDef = f.settings.statuses && f.settings.statuses[profile.status || 'active'];
+      if (term) term.textContent = labelOf(f.termRecord, PortalOps.currentTerm()) + ' \u00b7 ' + ((statusDef && statusDef.label) || 'Active');
     }).catch(function (err) {
       console.error('Home tiles failed', err);
       status.textContent = LOAD_FAILED;

@@ -17,7 +17,7 @@
   function name(uid) { var d = all.directory[uid]; return d ? d.name : uid; }
   function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(t) + '</span>'; }
   function isPnm(uid) { return (all.directory[uid] || {}).status === 'pnm'; }
-  /** A new brother in the term he pledged: active, but owes the pledge hours (OpsCore.pledgeRules). */
+  /** A new brother in the term he pledged: any non-pledge status with pledgedIn set to this term (a co-op too); he owes the pledge hours (OpsCore.pledgeRules). */
   function isNewBrother(uid) { var d = all.directory[uid] || {}; return d.status !== 'pnm' && C.pledgeRules(d, term); }
 
   /** The first load failed (network, rules, a bug): say so at the top of the page; the details go to the console. */

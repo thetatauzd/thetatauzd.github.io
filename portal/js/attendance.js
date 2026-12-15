@@ -61,9 +61,11 @@
     $('ev-type').innerHTML = types.map(function (t) { return '<option value="' + esc(t.key) + '">' + esc(t.label) + '</option>'; }).join('');
     $('ev-type').addEventListener('change', typeHint); typeHint();
   }
+  /** '+2' / '-2' / '0': a credit or a charge with its sign. */
+  function signed(n) { n = Number(n) || 0; return (n > 0 ? '+' : '') + n; }
   function typeHint() {
     var t = S.eventTypes[$('ev-type').value]; if (!t) return;
-    if (t.attended && !t.unexcused && !t.excused) { $('ev-type-hint').textContent = (t.attended > 0 ? '+' : '') + t.attended + ' for attending; no penalty for missing it' + (t.source ? ' · ' + t.source : ''); return; }
+    if (t.attended && !t.unexcused && !t.excused) { $('ev-type-hint').textContent = signed(t.attended) + ' for attending; no penalty for missing it' + (t.source ? ' · ' + t.source : ''); return; }
     $('ev-type-hint').textContent = 'Unexcused: ' + t.unexcused + ' demerit' + (t.unexcused === 1 ? '' : 's') + ' · Excused: ' + t.excused + (t.freePerTerm ? ' · First ' + t.freePerTerm + ' unexcused absences per term are free' : '') + (t.source ? ' · ' + t.source : '');
   }
 
@@ -98,8 +100,8 @@
     $('take-title').textContent = ev.title;
     $('take-sub').textContent = (ev.date ? C.fmtDate(ev.date) + ' · ' : '') + typeDef.label + (ev.recorded ? ' · recorded' : ' · not yet recorded');
     $('take-worth').textContent = (typeDef.attended && !typeDef.unexcused && !typeDef.excused
-      ? 'Worth: ' + (typeDef.attended > 0 ? '+' : '') + typeDef.attended + ' for attending; no penalty for missing it.'
-      : 'Worth: ' + typeDef.unexcused + ' unexcused / ' + typeDef.excused + ' excused' + (typeDef.freePerTerm ? ' · first ' + typeDef.freePerTerm + ' unexcused chapter absences per term are free' : '') + '.' + (typeDef.attended ? ' ' + (typeDef.attended > 0 ? '+' : '') + typeDef.attended + ' for attending.' : '')) +
+      ? 'Worth: ' + signed(typeDef.attended) + ' for attending; no penalty for missing it.'
+      : 'Worth: ' + typeDef.unexcused + ' unexcused / ' + typeDef.excused + ' excused' + (typeDef.freePerTerm ? ' · first ' + typeDef.freePerTerm + ' unexcused chapter absences per term are free' : '') + '.' + (typeDef.attended ? ' ' + signed(typeDef.attended) + ' for attending.' : '')) +
       ' Anyone not marked present counts as absent once you save.';
     $('take-tools').classList.remove('hidden');
     var draft = null;

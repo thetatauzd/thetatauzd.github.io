@@ -111,6 +111,9 @@
     return (m[1] === 'F' ? 'Fall 20' : 'Spring 20') + m[2];
   }
 
+  /** A term's name: terms/{id}.label when it says more than the id (the live F26 record's label is just 'F26'), else termName(id). */
+  function termLabel(rec, id) { return (rec && rec.label && rec.label !== id) ? rec.label : termName(id); }
+
   /** Firebase-safe key from free text ("Sam Rivera Jr." → "sam_rivera_jr"). */
   function nameKey(name) {
     return String(name == null ? '' : name).toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
@@ -158,9 +161,12 @@
 
   function money(n) {
     var v = Math.round((Number(n) || 0) * 100) / 100;
-    var s = '$' + Math.abs(v).toFixed(2).replace(/\.00$/, '');
+    var parts = Math.abs(v).toFixed(2).split('.');
+    var s = '$' + parts[0].replace(/\B(?=(\d{3})+$)/g, ',') + (parts[1] === '00' ? '' : '.' + parts[1]);
     return v < 0 ? '-' + s : s;
   }
+  /** First letter up ('cash' -> 'Cash'); anything empty is ''. */
+  function cap(s) { s = String(s == null ? '' : s); return s.charAt(0).toUpperCase() + s.slice(1); }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
@@ -202,6 +208,8 @@
     var d = toDate(v); if (!d) return '—';
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   }
+  /** A date without the year, as the pages show it: 'Sep 10' ('—' for a junk date). */
+  function shortDate(v) { return fmtDate(v).replace(/, \d{4}$/, ''); }
   /** Whole calendar days from a to b (time of day and clock changes do not count). */
   function daysBetween(a, b) {
     a = toDate(a); b = toDate(b);
@@ -300,6 +308,11 @@
   function pledgeRules(entry, term) {
     if (!entry) return false;
     return entry.status === 'pnm' || (!!entry.pledgedIn && entry.pledgedIn === term);
+  }
+
+  /** Pays brother dues in a term: a status charged dues, and not on pledge rules (a new brother is not charged in the term he pledged). */
+  function paysDues(entry, term, settings) {
+    return !!entry && isChargedStatus(entry.status, settings) && !pledgeRules(entry, term);
   }
 
   /**
@@ -497,7 +510,7 @@
       if (used < free) {
         freeUsed[type] = used + 1;
         lines.push({ date: ev.date || null, order: 1, kind: 'free', eventId: eid, label: 'Absent: ' + ev.title, detail: 'Free absence ' + (used + 1) + ' of ' + free, points: 0 });
-      } else {
+      } else if (def.unexcused) {   // an absence that costs nothing (a type with no penalty) is not a line
         lines.push({ date: ev.date || null, order: 1, kind: 'absence', eventId: eid, label: 'Absent: ' + ev.title, detail: 'Unexcused ' + def.label.toLowerCase(), points: def.unexcused || 0 });
       }
     });
@@ -994,6 +1007,10 @@
     rollKey: rollKey,
     groupMembers: groupMembers,
     money: money,
+    cap: cap,
+    shortDate: shortDate,
+    termLabel: termLabel,
+    paysDues: paysDues,
     esc: esc,
     toDate: toDate,
     ymd: ymd,

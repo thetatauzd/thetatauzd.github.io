@@ -68,8 +68,9 @@
       var evs = C.values(facts.events).filter(function (e) { return e.recorded; }).sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
       $('m-att').innerHTML = evs.length ? evs.map(function (ev) {
         var m = attendance[ev.key] && attendance[ev.key][uid];
-        var cell = !m ? '<span style="color:var(--muted);">not on roll call</span>' : (m.present ? pill('Present', 'good') + ((S.eventTypes[ev.type] || {}).attended ? ' <span style="color:var(--muted);">' + S.eventTypes[ev.type].attended + '</span>' : '') : (excMap[ev.key] ? pill('Excused', 'good') : pill('Absent', (S.eventTypes[ev.type] || {}).attended && !(S.eventTypes[ev.type].unexcused || S.eventTypes[ev.type].excused) ? '' : 'bad')));
-        return '<tr><td>' + esc(ev.title) + '</td><td class="stack-meta">' + esc(fmtDate(ev.date)) + '</td><td class="stack-meta">' + esc((S.eventTypes[ev.type] || S.eventTypes.other).label) + '</td><td class="stack-key">' + cell + '</td></tr>';
+        var typeDef = S.eventTypes[ev.type] || S.eventTypes.other, credit = Number(typeDef.attended) || 0;   // the same type the math uses
+        var cell = !m ? '<span class="muted-note">not on roll call</span>' : (m.present ? pill('Present', 'good') + (credit ? ' <span class="muted-note">' + credit + '</span>' : '') : (excMap[ev.key] ? pill('Excused', 'good') : pill('Absent', credit && !(typeDef.unexcused || typeDef.excused) ? '' : 'bad')));
+        return '<tr><td>' + esc(ev.title) + '</td><td class="stack-meta">' + esc(fmtDate(ev.date)) + '</td><td class="stack-meta">' + esc(typeDef.label) + '</td><td class="stack-key">' + cell + '</td></tr>';
       }).join('') : '<tr><td colspan="4" class="section-empty">No attendance taken yet.</td></tr>';
     }
     show('sec-timeline', canStanding); show('sec-attendance', canStanding);

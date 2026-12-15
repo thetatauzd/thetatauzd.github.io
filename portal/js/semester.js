@@ -117,7 +117,7 @@
 
   function brothers(n) { return n === 1 ? '1 brother' : n + ' brothers'; }
   /** Pays brother dues in term t: a status charged dues, and not on pledge rules there (the Treasurer's rule). */
-  function paysDues(d, t) { return C.isChargedStatus(d.status, S) && !C.pledgeRules(d, t); }
+  function paysDues(d, t) { return C.paysDues(d, t, S); }
 
   /** "Still open in F26: …", each count linked to the page that settles it. Zero counts are left out. */
   function openItemsHtml(o) {

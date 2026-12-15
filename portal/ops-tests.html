@@ -310,7 +310,17 @@
     eq('termName: anything that is not a term id comes back as it is', [C.termName('X26'), C.termName('F2026'), C.termName(''), C.termName(undefined)], ['X26', 'F2026', '', '']);
     eq('quorum: 68 active business → 34', C.quorum(68, 'business', S), 34);
     eq('quorum: 68 active membership → 46', C.quorum(68, 'membership', S), 46);
-    eq('money: 1035.5 → $1035.50', C.money(1035.5), '$1035.50');
+    eq('money: 1035.5 → $1,035.50', C.money(1035.5), '$1,035.50');
+    eq('money: thousands separators, whole dollars, negatives, junk', [C.money(23095), C.money(1234567.8), C.money(300), C.money(-1500), C.money(999.5), C.money('x')], ['$23,095', '$1,234,567.80', '$300', '-$1,500', '$999.50', '$0']);
+    eq('cap: first letter up, junk safe', [C.cap('cash'), C.cap(''), C.cap(null)], ['Cash', '', '']);
+    eq('shortDate: Sep 10 without the year, junk is a dash', [C.shortDate('2026-09-10'), C.shortDate('9/3/2026'), C.shortDate('junk')], ['Sep 10', 'Sep 3', '—']);
+    eq('termLabel: a record label that says more than the id wins, else termName', [C.termLabel({ label: 'Fall 2026 (chapter)' }, 'F26'), C.termLabel({ label: 'F26' }, 'F26'), C.termLabel(null, 'S27')], ['Fall 2026 (chapter)', 'Fall 2026', 'Spring 2027']);
+    (function () {
+      var ps = C.withDefaults({});
+      eq('paysDues: a charged status pays, a pledge and a new brother in his pledge term do not',
+        [C.paysDues({ status: 'active' }, 'F26', ps), C.paysDues({ status: 'pnm' }, 'F26', ps), C.paysDues({ status: 'active', pledgedIn: 'F26' }, 'F26', ps), C.paysDues({ status: 'active', pledgedIn: 'S26' }, 'F26', ps), C.paysDues(null, 'F26', ps)],
+        [true, false, false, true, false]);
+    })();
     eq('withDefaults keeps stored values', C.withDefaults({ policy: { dues: { amount: 300 } } }).policy.dues.amount, 300);
     eq('withDefaults fills missing', C.withDefaults({ policy: { dues: { amount: 300 } } }).policy.dues.graceDays, 1);
 
@@ -344,6 +354,9 @@
     // Review fixes: a missed credit-only event is not called unexcused; a hand credit warning lives in the page text
     var liMiss = C.computeDemerits('u', liFacts({ li1: { u: { present: false } } }), {}), liMissTl = C.demeritTimeline('u', liFacts({ li1: { u: { present: false } } }), {});
     eq('lock in: a missed lock-in is flagged noPenalty and not worded unexcused', [liMiss.total, liMiss.perType.lockin.noPenalty, liMissTl.lines[0].label, liMissTl.lines[0].detail, liMissTl.lines[0].points], [0, true, 'Missed: Lock In Dec', 'No penalty for missing a lock in', 0]);
+    var zeroSet = { eventTypes: { social: { label: 'Social', order: 5, unexcused: 0, excused: 0, freePerTerm: 0, attended: 0 } } };
+    var zeroFacts = { events: { s1: { title: 'Social', type: 'social', recorded: true } }, attendance: { s1: { u: { present: false } } } };
+    eq('timeline: an unexcused absence worth 0 (a type with no penalty) is not a line', [C.demeritTimeline('u', zeroFacts, zeroSet).lines.length, C.demeritTimeline('u', zeroFacts, zeroSet).total, C.computeDemerits('u', zeroFacts, zeroSet).total], [0, 0, 0]);
     eq('lock in: noPenalty is false for a type that charges', [C.computeDemerits('u', { events: { c1: { title: 'Chapter', type: 'chapter', recorded: true } }, attendance: { c1: { u: { present: false } } } }, {}).perType.chapter.noPenalty], [false]);
     var liSheet = C.termSettings(C.withDefaults({ sheetPolicy: { term: 'F26', eventTypes: { chapter: { unexcused: 2 } } } }), 'F26', null);
     eq('lock in: F26 settings with the sheet event types still include lockin', [liSheet.eventTypes.lockin.attended, liSheet.eventTypes.lockin.label], [-2, 'Lock In']);

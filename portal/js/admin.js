@@ -18,8 +18,10 @@
 
   function statusSelect(uid, status) {
     var list = C.sortByOrder(C.values(settings.statuses)).filter(function(s) { return s.key !== 'pending'; });
-    return '<select class="status-select" data-uid="' + uid + '">' + list.map(function(s) {
-      return '<option value="' + s.key + '"' + (status === s.key ? ' selected' : '') + '>' + esc(s.label) + '</option>';
+    // A stored status that is no longer defined stays visible (selected, labelled with its key) so saving does not change it by accident.
+    var known = list.some(function(s) { return s.key === status; });
+    return '<select class="status-select" data-uid="' + uid + '">' + (status && !known ? '<option value="' + esc(status) + '" selected>' + esc(status) + ' (not defined)</option>' : '') + list.map(function(s) {
+      return '<option value="' + esc(s.key) + '"' + (status === s.key ? ' selected' : '') + '>' + esc(s.label) + '</option>';
     }).join('') + '</select>';
   }
 
@@ -92,7 +94,7 @@
   function groupRow(label, count) {
     var tr = document.createElement('tr');
     tr.className = 'group-row';
-    tr.innerHTML = '<th colspan="6" scope="colgroup">' + esc(label) + ' <span class="count-pill">' + count + '</span></th>';
+    tr.innerHTML = '<th colspan="6" scope="rowgroup">' + esc(label) + ' <span class="count-pill">' + count + '</span></th>';
     return tr;
   }
 
@@ -113,7 +115,12 @@
       var st = u.status || (u.role === 'pending' ? 'pending' : 'active');
       if (st === 'pending') { pending++; pendingBody.appendChild(pendingRow(uid, u)); }
     });
-    C.groupMembers(users).forEach(function(g) {
+    var groups = C.groupMembers(users);
+    // 'Show: Other' is offered only while some member has a status outside the known groups.
+    var fsel = $('member-filter'), hasOther = groups.some(function(g) { return g.key === 'other'; }), otherOpt = fsel.querySelector('option[value="other"]');
+    if (hasOther && !otherOpt) { otherOpt = document.createElement('option'); otherOpt.value = 'other'; otherOpt.textContent = 'Show: Other'; fsel.insertBefore(otherOpt, fsel.querySelector('option[value="positions"]')); }
+    else if (!hasOther && otherOpt) { if (fsel.value === 'other') { fsel.value = ''; f = ''; } fsel.removeChild(otherOpt); }
+    groups.forEach(function(g) {
       if (f && f !== 'positions' && f !== g.key) return;
       var shown = g.uids.filter(function(uid) { return matchesFilter(users[uid] || {}, q, f); });
       if (!shown.length) return;
