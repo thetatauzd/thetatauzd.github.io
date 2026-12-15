@@ -113,7 +113,7 @@ In would credit it twice).
   positions; swap the Firebase Owner seat for the Standards Chair the same week.
 - **Week before the first chapter of each semester**: follow `semester-checklist.md`: statuses and positions, settle the
   old term, Semester Setup Preview then Start (code S27 or F27, start date required), schedule events, dues, photos zip
-  (to the same exec-only folder) and clear, Chapter Settings only if the bylaws changed.
+  (to the exec-only Drive folder described below) and clear, Chapter Settings only if the bylaws changed.
 - **National invoice** (Oct 15 for fall, Mar 1 for spring): the Treasurer sets the due date and presses Charge dues.
   Dues are late the day after the due date, then $5, $5, then $10 a week.
 - **Weekly**: the Scribe takes roll; Standards rules on excuses; the Service Chair approves hours.
