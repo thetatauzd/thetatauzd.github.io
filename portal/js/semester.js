@@ -55,10 +55,11 @@
   function renderDrafts() {
     var opts = types();
     $('draft-tbody').innerHTML = drafts.length ? drafts.map(function (d, i) {
-      return '<tr data-i="' + i + '"><td><input class="field d-title" value="' + esc(d.title) + '" style="min-width:150px; margin:0;"></td>' +
-        '<td><input class="field d-date" type="date" value="' + esc(d.date || '') + '" style="margin:0;"></td>' +
-        '<td><input class="field d-time" type="time" value="' + esc(d.time || '') + '" style="margin:0;"></td>' +
-        '<td><select class="field d-type" style="margin:0;">' + opts.map(function (t) { return '<option value="' + esc(t.key) + '"' + (t.key === d.type ? ' selected' : '') + '>' + esc(t.label) + '</option>'; }).join('') + '</select></td>' +
+      // data-label and aria-label: on a phone the row stacks into a small form with each box labelled (portal.css #draft-table)
+      return '<tr data-i="' + i + '"><td data-label="Title"><input class="field d-title" aria-label="Title" value="' + esc(d.title) + '" style="min-width:150px; margin:0;"></td>' +
+        '<td data-label="Date"><input class="field d-date" aria-label="Date" type="date" value="' + esc(d.date || '') + '" style="margin:0;"></td>' +
+        '<td data-label="Starts"><input class="field d-time" aria-label="Starts" type="time" value="' + esc(d.time || '') + '" style="margin:0;"></td>' +
+        '<td data-label="Type"><select class="field d-type" aria-label="Type" style="margin:0;">' + opts.map(function (t) { return '<option value="' + esc(t.key) + '"' + (t.key === d.type ? ' selected' : '') + '>' + esc(t.label) + '</option>'; }).join('') + '</select></td>' +
         '<td class="d-worth" style="white-space:nowrap; color:var(--muted); font-size:0.9375rem;">' + esc(worth(d.type)) + '</td>' +
         '<td><button type="button" class="btn-text d-del">remove</button></td></tr>';
     }).join('') : '<tr><td colspan="6" class="section-empty">Nothing in the list. Fill in the weekly meetings above or add a row.</td></tr>';

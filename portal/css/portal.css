@@ -1409,7 +1409,13 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
    Chapter Ops pages (.ops-section) — shared form, list and layout pieces.
    Mirrors the Standards page's inline styles so every ops page looks alike.
    ══════════════════════════════════════════════════════════════════════════ */
-main.ops-section { max-width: 1500px; }
+/* Every ops page keeps its content inside 1120px (32px side padding from 1024px up), like the drafted pages. The family
+   tree is a pan-and-zoom drawing and keeps the wider 1500px. Admin tables that are wider scroll inside their card. */
+main.ops-section { max-width: calc(var(--content-max) + 4rem); }
+main.ops-section.ft-page { max-width: 1500px; }
+@media (min-width: 1024px) {
+  main.ops-section { padding-left: 2rem; padding-right: 2rem; }
+}
 
 /* Buttons (inside .ops-section only: the voting pages define their own). Primary = maroon fill, cream text, 4px radius, 44px tall. */
 .ops-section .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 44px; padding: 0.55rem 1rem; border-radius: var(--radius); border: 1px solid var(--maroon); background: var(--maroon); color: var(--cream); font-weight: 600; font-size: 1rem; line-height: 1.2; cursor: pointer; font-family: inherit; transition: background-color 150ms, color 150ms; }
@@ -1808,6 +1814,21 @@ main.ops-section { max-width: 1500px; }
 /* Use: class="tap" on a small link or button. Not on inputs (they have no ::after) and not inside an overflow: hidden parent (it clips the area). */
 .tap { position: relative; }
 .tap::after { content: ''; position: absolute; left: 50%; top: 50%; width: 100%; height: 100%; min-width: 44px; min-height: 44px; transform: translate(-50%, -50%); }
+
+/* Semester setup "Events to create": under 768px each row is a small form (title; date and start time side by side;
+   type with what it is worth; remove), each box under its 13px caps label, so nothing scrolls sideways. */
+@media (max-width: 768px) {
+  .ops-section #draft-table, .ops-section #draft-table tbody { display: block; white-space: normal; overflow: visible; }
+  .ops-section #draft-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .ops-section #draft-table tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem 0.75rem; align-items: end; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
+  .ops-section #draft-table tr:first-child { padding-top: 0; }
+  .ops-section #draft-table td { display: block; padding: 0; border: 0; min-width: 0; }
+  .ops-section #draft-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 0.25rem; font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .ops-section #draft-table td:first-child, .ops-section #draft-table td.section-empty { grid-column: 1 / -1; }
+  .ops-section #draft-table .field { width: 100%; max-width: none; min-width: 0 !important; }
+  .ops-section #draft-table td.d-worth { align-self: center; white-space: normal !important; }
+  .ops-section #draft-table td:last-child:not(.section-empty) { grid-column: 1 / -1; text-align: right; }
+}
 
 /* Stacked table: a normal table on laptops; under 768px each row becomes a stacked row, rows divided by a 1px line.
    Cell roles: the first cell is the title (bold). One td.stack-key per row sits at the right of the title (the key
