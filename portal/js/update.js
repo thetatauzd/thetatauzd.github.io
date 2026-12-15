@@ -25,10 +25,50 @@
   var returnTo = '/portal/', goBack = false;
   var photo;                       // undefined: unchanged; null: remove the stored one; { data, w, h, bytes }: a new one
   var photoBusy = false, sending = false;
+  var fieldErr = null;             // the message shown by a field he must fix: { p, box } (box carries the aria marks)
 
   function $(id) { return document.getElementById(id); }
   function show(id, on) { $(id).classList.toggle('hidden', !on); }
   function setStatus(msg, kind) { var el = $('up-status-line'); el.textContent = msg || ''; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
+  /** A message about the photo, in the line right under it (where he picked it), brought into view. */
+  function setPhotoStatus(msg, kind) {
+    var el = $('up-photo-status');
+    el.textContent = msg || '';
+    el.className = 'status-line up-photo-status' + (kind ? ' ' + kind : '');
+    if (msg && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** Takes away the message by a field (he changed it, the status changed, or Send checks again). */
+  function clearFieldError() {
+    if (!fieldErr) return;
+    if (fieldErr.p.parentNode) fieldErr.p.parentNode.removeChild(fieldErr.p);
+    fieldErr.box.removeAttribute('aria-invalid');
+    fieldErr.box.removeAttribute('aria-describedby');
+    fieldErr = null;
+  }
+
+  /**
+   * A problem he must fix before Send: the message goes right above the field (under its label; for the status, under
+   * the legend, above the choices), tied to it with aria-describedby. The field gets focus and the message is brought
+   * into view, so he sees the reason where the page takes him (the line under Send is far below).
+   */
+  function fieldError(el, msg) {
+    clearFieldError();
+    setStatus('');
+    var radio = el.type === 'radio', box = radio ? el.closest('fieldset') : el;
+    var p = document.createElement('p');
+    p.id = 'up-field-error';
+    p.className = 'status-line error up-field-error';
+    p.setAttribute('role', 'alert');
+    p.textContent = msg;
+    var before = radio ? $('up-status') : el;
+    before.parentNode.insertBefore(p, before);
+    if (!radio) box.setAttribute('aria-invalid', 'true');
+    box.setAttribute('aria-describedby', p.id);
+    fieldErr = { p: p, box: box };
+    el.focus();
+    if (p.scrollIntoView) p.scrollIntoView({ block: 'nearest' });
+  }
   function setVal(id, v) { $(id).value = v == null ? '' : String(v); }
   function chosenStatus() { var r = document.querySelector('input[name="up-status"]:checked'); return r ? r.value : ''; }
   function keyOk(k) { return typeof k === 'string' && k !== '' && !/[.#$\[\]\/]/.test(k); }
@@ -137,9 +177,10 @@
 
   function send() {
     if (sending) return;
+    clearFieldError();
     if (photoBusy) return setStatus('Hang on, the photo is still being prepared.', 'error');
     var half = halfFilled();
-    if (half) { setStatus(half.msg, 'error'); half.el.focus(); return; }
+    if (half) return fieldError(half.el, half.msg);
     var parts = { record: {}, profile: {} };
     RECORD.forEach(function (f) { parts.record[f[1]] = $(f[0]).value; });
     PROFILE.forEach(function (f) { parts.profile[f[1]] = $(f[0]).value; });
@@ -148,7 +189,7 @@
     if (photo !== undefined) parts.photo = photo;
     if (asked) {
       var u = updatePart();
-      if (u.problem) { setStatus(u.problem, 'error'); if (u.el) u.el.focus(); return; }
+      if (u.problem) return fieldError(u.el, u.problem);
       parts.update = u.part;
     }
     sending = true;
@@ -170,20 +211,25 @@
   }
 
   function wire() {
-    document.querySelectorAll('input[name="up-status"]').forEach(function (r) { r.addEventListener('change', showStatusParts); });
+    // A new status changes which fields are needed, so a message about one goes.
+    document.querySelectorAll('input[name="up-status"]').forEach(function (r) { r.addEventListener('change', function () { clearFieldError(); showStatusParts(); }); });
+    function editedField(e) { if (fieldErr && fieldErr.box.contains(e.target)) clearFieldError(); }
+    $('page-body').addEventListener('input', editedField);
+    $('page-body').addEventListener('change', editedField);
     $('up-photo-file').addEventListener('change', function () {
       var f = this.files && this.files[0];
       this.value = '';
       if (!f) return;
       photoBusy = true;
-      setStatus('Shrinking the photo…');
-      P.square(f, PHOTO_SIDE, PHOTO_MAX_CHARS).then(function (p) { photo = p; showPhoto(p.data); setStatus(''); },
-        function (err) { setStatus((err && err.message) || 'Could not use that picture.', 'error'); })
+      setPhotoStatus('Shrinking the photo…');
+      P.square(f, PHOTO_SIDE, PHOTO_MAX_CHARS).then(function (p) { photo = p; showPhoto(p.data); setPhotoStatus(''); },
+        function (err) { setPhotoStatus((err && err.message) || 'Could not use that picture.', 'error'); })
         .then(function () { photoBusy = false; });
     });
     $('up-photo-remove').addEventListener('click', function () {
       photo = P.isPhotoData(stored.photo.data) ? null : undefined;   // nothing stored: nothing to remove
       showPhoto('');
+      setPhotoStatus('');
     });
     $('btn-send').addEventListener('click', send);
   }

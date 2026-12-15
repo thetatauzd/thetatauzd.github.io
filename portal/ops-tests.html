@@ -741,6 +741,21 @@
       ['/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/']);
     eq('updateReturnPath: never back to the update page itself (no loop)',
       rp(['/portal/update', '/portal/update.html', '/portal/update?return=%2Fportal%2Ftracker', '/portal/update/', '/portal/UPDATE']), ['/portal/', '/portal/', '/portal/', '/portal/', '/portal/']);
+    eq('updateReturnPath: dots, an encoded dot or a space in the query or hash are kept (they cannot leave the folder)',
+      rp(['/portal/tracker?term=F26#a..b', '/portal/settings?tab=dues%2Eearly', '/portal/family-tree#Alex Example', '/portal/member?next=../x', '/portal?q=a b', '/portal/tracker#%2e%2e']),
+      ['/portal/tracker?term=F26#a..b', '/portal/settings?tab=dues%2Eearly', '/portal/family-tree#Alex Example', '/portal/member?next=../x', '/portal?q=a b', '/portal/tracker#%2e%2e']);
+    eq('updateReturnPath: a way out or a space in the path before a query, or a control character anywhere, still goes to the portal home',
+      rp(['/portal/..?x=1', '/portal/%2e%2e#x', '/portal/a b?x=1', '/portal/a\\b#c', '/portal/x?y=a\nb', '/portal/x#a\u0000', '/portal/x?y=\u007f', '//evil.example?/portal', 'javascript:x//?/portal']),
+      ['/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/']);
+    // ── The sign-in page's ?redirect= (login.html): any portal page on this site, never another site or a script ──
+    function pp(list) { return list.map(function (p) { return C.portalPath(p); }); }
+    eq('portalPath: a portal page on this site keeps its query and hash, the update page included',
+      pp(['/portal/voting?code=AB12', '/portal', '/portal/', '/portal/update?return=%2Fportal%2Ftracker', '/portal/tracker?term=F26#a..b']),
+      ['/portal/voting?code=AB12', '/portal', '/portal/', '/portal/update?return=%2Fportal%2Ftracker', '/portal/tracker?term=F26#a..b']);
+    eq('portalPath: another site, a script, a protocol-relative address, another folder or junk goes to the portal home',
+      pp(['javascript:alert(document.domain)//portal', 'JavaScript:alert(1)//portal/', 'https://evil.example/portal', '//evil.example/portal/', '/\\evil.example/portal', '\\\\evil.example\\portal',
+        'data:text/html,portal', '/portalx', '/portal@evil.example', 'portal', '/x/portal', '/portal/../x', '/portal/%2E%2E/x', '', null, 42]),
+      ['/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/']);
     // ── Brother updates: the status each brother starts a term with ──
     var nsApproved = { decision: 'approved', meetingDate: '2027-01-18' }, nsDenied = { decision: 'denied', meetingDate: '2027-01-18' };
     eq('nextStatus: an approved Early Alumnus becomes Alumni, whatever his update says',

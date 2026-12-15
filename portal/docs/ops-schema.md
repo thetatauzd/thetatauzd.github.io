@@ -193,7 +193,7 @@ pledgeAttendance/{classId}/{meetingId}/{uid} { present, markedBy, markedAt }
 
 Each semester every brother (active, co-op, abroad) and every pledge sends an update: his status for the semester, an
 Early Alumnus request and his info. The math is pure in `ops-core.js` (`mustSendUpdate`, `openUpdateTerm`,
-`isUpdateExempt`, `updateReturnPath`, `nextStatus`, `statusChanges`, `brotherListDiff`, `earlyAlumEntries`, `duesStatusFlag`, `gradTermFromText`,
+`isUpdateExempt`, `portalPath`, `updateReturnPath`, `nextStatus`, `statusChanges`, `brotherListDiff`, `earlyAlumEntries`, `duesStatusFlag`, `gradTermFromText`,
 `gradText`). `members` is the capability ("Member records").
 
 ```
@@ -236,10 +236,13 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   `OpsCore.mustSendUpdate` says so it calls `location.replace('update?return=' + encodeURIComponent(path))`. Any
   error, refused read, junk value or a wait over 4 s lets the page load. Pages without `ops-core.js` load it on demand
   with the page's own `?v=` (read from its `auth.js` tag). The update page follows `?return=` only to a portal page on
-  this site (`OpsCore.updateReturnPath`). If it cannot load, or the database refuses his send, it says so, offers
+  this site (`OpsCore.updateReturnPath`: `OpsCore.portalPath`, never the update page itself; the sign-in page's
+  `?redirect=` goes through `portalPath` too). If it cannot load, or the database refuses his send, it says so, offers
   "Go on to the portal" and sets `sessionStorage['updateSkip:' + uid]` (`PortalAuth.letThroughUpdate`): that tab is
   not sent back, a new tab asks again. A field he typed wrong is named and does not let him through
-  (`PortalMembers.send` marks it `err.field`). `scripts/takeover-tests.js` pins all of this.
+  (`PortalMembers.send` marks it `err.field`). The page's own checks (no status, a blank away detail, a half-typed
+  date) show the message right above that field, tied with `aria-describedby`, and bring it into view; photo messages
+  show under the photo. `scripts/takeover-tests.js` and `scripts/update-page-tests.js` pin all of this.
 - **Officer marks** live in `updateMarks`, not in the update, so a brother's own save of `updates/{term}/{uid}` can
   never wipe them. A brother reads his own marks and never writes them.
   `enteredBy`, `appliedBy` and `brotherList/sentBy` must be the writer's uid or keep the value already stored, and

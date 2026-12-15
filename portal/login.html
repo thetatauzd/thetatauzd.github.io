@@ -104,10 +104,9 @@
         var redirect = (window.location.search.match(/redirect=([^&]+)/) || [])[1];
         if (redirect) {
           try { redirect = decodeURIComponent(redirect); } catch (e) {}
-          if (redirect.indexOf('/portal/') !== -1 || redirect.indexOf('portal') !== -1) {
-            window.location.href = redirect;
-            return;
-          }
+          // Only a portal page on this site: never another site or a javascript: address.
+          window.location.href = window.OpsCore && OpsCore.portalPath ? OpsCore.portalPath(redirect) : '/portal';
+          return;
         }
         window.location.href = '/portal';
       }

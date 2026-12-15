@@ -1147,7 +1147,11 @@
     return open.length ? open.sort(termOrder)[open.length - 1] : null;
   }
 
-  /** Pages the takeover never replaces: the update page itself, sign-in, pending, and the voting pages (a live vote must never be blocked). */
+  /**
+   * Pages the takeover never replaces: the update page itself, sign-in, pending, and the voting pages (a live vote must
+   * never be blocked). auth.js keeps the same list (UPDATE_EXEMPT_PAGES) so the voting pages never load this file:
+   * change both together; scripts/takeover-tests.js checks they agree on every portal page.
+   */
   var UPDATE_EXEMPT = { update: true, login: true, pending: true, voting: true, standards: true, regent: true, history: true, 'chapter-results': true };
 
   /** A page's name from its path: the last path part, lower case, without .html, a query, a hash or a trailing slash. */
@@ -1160,14 +1164,22 @@
   function isUpdateExempt(pathname) { return own(UPDATE_EXEMPT, pageName(pathname)); }
 
   /**
-   * Where the update page goes after Send: the ?return= value when it is a portal page on this site ('/portal' or
-   * '/portal/...', with its query and hash), never the update page itself; anything else goes to '/portal/'.
-   * Refused: another site ('//host', 'https://'), a backslash, a space or control character, and '..' or '%2e'
-   * (a way out of the folder).
+   * raw when it is a portal page on this site ('/portal' or '/portal/...', with its query and hash), else '/portal/'.
+   * The sign-in page's ?redirect= and the update page's ?return= go through it. Refused: another site ('//host',
+   * 'https:', 'javascript:'), and in the path (before the first '?' or '#') a backslash, a space, '..' or '%2e' (a way
+   * out of the folder). The query and hash cannot change the page, so they may hold dots and spaces; a control
+   * character is refused anywhere (the browser would drop it).
    */
-  function updateReturnPath(raw) {
+  function portalPath(raw) {
     var s = typeof raw === 'string' ? raw : '';
-    if (!/^\/portal(?:[\/?#]|$)/.test(s) || /[\\\s\u0000-\u001f\u007f]|\.\.|%2e/i.test(s)) return '/portal/';
+    var cut = s.search(/[?#]/), pathPart = cut < 0 ? s : s.slice(0, cut);
+    if (!/^\/portal(?:\/|$)/.test(pathPart) || /[\\\s]|\.\.|%2e/i.test(pathPart) || /[\u0000-\u001f\u007f]/.test(s)) return '/portal/';
+    return s;
+  }
+
+  /** Where the update page goes after Send: portalPath(raw), but never the update page itself ('/portal/' instead). */
+  function updateReturnPath(raw) {
+    var s = portalPath(raw);
     return pageName(s) === 'update' ? '/portal/' : s;
   }
 
@@ -1453,6 +1465,7 @@
     mustSendUpdate: mustSendUpdate,
     openUpdateTerm: openUpdateTerm,
     isUpdateExempt: isUpdateExempt,
+    portalPath: portalPath,
     updateReturnPath: updateReturnPath,
     nextStatus: nextStatus,
     statusChanges: statusChanges,

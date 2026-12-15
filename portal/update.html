@@ -41,7 +41,7 @@
       <span class="title-rule" aria-hidden="true"></span>
     </div>
     <p id="page-status" class="step-hint" role="status">Loading…</p>
-    <p class="cta-hint up-continue hidden" id="up-continue-top"><a href="/portal/" id="up-continue-top-link">Go on to the portal</a></p>
+    <p class="cta-hint up-continue hidden" id="up-continue-top"><a href="/portal/" id="up-continue-top-link" class="tap">Go on to the portal</a></p>
 
     <div id="page-body" class="hidden">
       <p class="banner hidden" id="up-entering"></p>
@@ -84,10 +84,11 @@
         <div class="up-photo-row">
           <div class="up-photo" id="up-photo-box"><img id="up-photo-img" class="hidden" alt="Your profile photo"><span id="up-photo-none">No photo</span></div>
           <div class="up-photo-actions">
-            <label class="btn secondary photo-add" for="up-photo-file"><span id="up-photo-add">Add a photo</span><input type="file" id="up-photo-file" accept="image/*" class="visually-hidden"></label>
+            <label class="btn secondary photo-add" for="up-photo-file"><span id="up-photo-add">Add a photo</span><input type="file" id="up-photo-file" accept="image/*" class="visually-hidden" aria-describedby="up-photo-status"></label>
             <button type="button" class="btn-text tap hidden" id="up-photo-remove">Remove photo</button>
           </div>
         </div>
+        <p class="status-line up-photo-status" id="up-photo-status" role="status"></p>
         <label class="field-label" for="up-major">Major</label>
         <input id="up-major" class="field" maxlength="200" autocomplete="off">
         <label class="field-label" for="up-minor">Minor</label>
@@ -119,7 +120,7 @@
         <div class="cta-block">
           <button type="button" class="btn btn-block" id="btn-send">Send</button>
           <p class="status-line" id="up-status-line" role="status"></p>
-          <p class="cta-hint up-continue hidden" id="up-continue"><a href="/portal/" id="up-continue-link">Go on to the portal</a></p>
+          <p class="cta-hint up-continue hidden" id="up-continue"><a href="/portal/" id="up-continue-link" class="tap">Go on to the portal</a></p>
         </div>
       </section>
     </div>
