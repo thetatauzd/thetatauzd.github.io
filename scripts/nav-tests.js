@@ -184,6 +184,17 @@ ok('timeline header keeps the 13px label size on phones', !/tl-head[^}]*font-siz
 ok('timeline header never breaks inside a word', !/overflow-wrap:\s*anywhere/.test(tlPhone));
 ok('timeline columns are narrowed at 360px and under', /@media \(max-width: 360px\) \{\s*\.ops-section \.timeline li \{ grid-template-columns: 3\.6rem minmax\(0, 1fr\) 3\.2rem 2\.8rem/.test(tlPhone));
 
+// Shared heritage patterns (Task 3 hand-offs, first used by My Tracker).
+function rule(sel) { var i = css.indexOf('\n' + sel + ' {'); return i < 0 ? '' : css.slice(i, css.indexOf('}', i) + 1); }
+var statValue = rule('.stat-tile .stat-value');
+var plain = /font-size:\s*([\d.]+)rem;(?:\s*\/\*[^*]*\*\/)?\s*font-size:\s*clamp\([^)]*cqi/.exec(statValue);
+ok('stat tile values: a narrow plain size (1.25rem or less) comes before the cqi size, for Safari without container units', plain && Number(plain[1]) <= 1.25);
+ok('stat tile values never break inside a number', statValue && !/overflow-wrap:\s*(break-word|anywhere)|word-break/.test(statValue));
+ok('the page title grows to 34px from 769px (768px is still a phone)', /@media \(min-width: 769px\) \{\s*\.page-title \{ font-size: 2\.125rem; \}/.test(css) && !/@media \(min-width: 768px\) \{\s*\.page-title/.test(css));
+var stackPhone = css.slice(css.indexOf('@media (max-width: 768px) {\n  .stack-table'), css.indexOf('/* Heritage base'));
+ok('stacked tables: td.stack-key keeps the key number on the name line', /\.stack-table td\.stack-key \{[^}]*order: 1/.test(stackPhone));
+ok('stacked tables: td.stack-meta cells share one line under the title', /\.stack-table td\.stack-meta \{[^}]*order: 3/.test(stackPhone));
+
 console.log('');
 console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
 process.exit(fail ? 1 : 0);

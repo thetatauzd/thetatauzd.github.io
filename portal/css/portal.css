@@ -366,6 +366,7 @@ button, input, select, textarea { font-family: inherit; }
 }
 
 /* ── Personal stats on the portal home ── */
+/* Use .stat-tiles for a row of figures: each .stat-tile holds a .stat-label then a .stat-value (an optional .stat-hint below); 2 per row on phones, 4 from 1024px; .is-bad marks a bad value */
 .stat-grid,
 .stat-tiles {
   display: grid;
@@ -399,17 +400,17 @@ button, input, select, textarea { font-family: inherit; }
 }
 
 .stat-tile .stat-value {
-  font-size: 2rem;
-  font-size: clamp(1.125rem, 18cqi, 2rem);   /* 32px in a normal tile; a narrow tile (two on a phone) shrinks, so one word like "standing" or "$1,250.00" still fits */
+  font-size: 1.125rem;   /* plain size first, for Safari without container units: small enough for "$15,240.50" in a two-per-row tile at 320px */
+  font-size: clamp(1.125rem, 18cqi, 2rem);   /* 32px in a normal tile; a narrow tile (two on a phone) shrinks, so one word like "standing" or "$15,240.50" still fits */
   font-weight: 700;
   color: var(--ink);
   line-height: 1.1;
-  overflow-wrap: break-word;   /* a long value wraps inside its tile; a word still too long breaks instead of spilling */
+  overflow-wrap: normal;   /* a value may wrap between words ("Bad standing"), never inside a number */
 }
 
 .stat-tile.is-bad .stat-value, .stat-tile .stat-value.is-bad { color: var(--maroon); }
 
-/* A small line under a tile's value (My Tracker: "+4 pending" under the approved hours). It may wrap. */
+/* A small line under a tile's value ("+4 pending" under approved hours). It may wrap. */
 .stat-tile .stat-hint { font-size: 0.8125rem; color: var(--muted); line-height: 1.3; }
 
 /* Home: each value stays on one line ("10 of 12", "Bad standing"). A short value keeps the full size; a long one
@@ -1251,13 +1252,6 @@ button, input, select, textarea { font-family: inherit; }
   .ops-section .photo-chip img { border-radius: 7px; }
   .ops-section .photo-chip-x, .ft-picker-clear { min-width: 0; min-height: 0; }
   .ops-section .photo-chip-x::after, .ft-picker-clear::after { content: ''; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
-  /* My Tracker attendance: drop the Type column so the Event, Date and the brother's own mark all fit */
-  #card-attendance .att-type { display: none; }
-  #card-attendance .admin-table { display: table; white-space: normal; overflow-x: visible; }
-  #card-attendance .admin-table th, #card-attendance .admin-table td { padding: 0.6rem 0.4rem; white-space: normal; overflow-wrap: anywhere; }
-  #card-attendance .att-you { width: 1%; }
-  #card-attendance .att-you, #card-attendance .att-you * { white-space: nowrap; overflow-wrap: normal; }   /* the mark stays on one line; the event name wraps instead */
-  #card-attendance .att-you .pill, #card-attendance .att-you span { font-size: 0.78rem; }
 }
 
 @media (max-width: 600px) {
@@ -1555,18 +1549,89 @@ main.ops-section { max-width: 1500px; }
   .ops-section .live-grid .portal-card { margin-bottom: 1.5rem; }
 }
 
-/* ── My Tracker (tracker.html): the closed-term banner and the Past terms card ── */
-.ops-section #term-banner { margin: 0 0 1rem; }
-.ops-section #term-banner a { color: var(--maroon); font-weight: 600; margin-left: 0.25rem; }
-.ops-section #card-past > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 0.5rem; }
-.ops-section #card-past > summary::-webkit-details-marker { display: none; }
-.ops-section #card-past > summary::before { content: '▸'; font-size: 0.9rem; color: var(--muted); transition: transform 150ms; }
-.ops-section #card-past[open] > summary::before { transform: rotate(90deg); }
-.ops-section #card-past > summary h2 { margin: 0; }
-.ops-section #card-past[open] > summary { margin-bottom: 0.75rem; }
-.ops-section .past-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; padding: 0.6rem 0.25rem; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; font-size: 0.9375rem; }
-.ops-section .past-row:hover { background: var(--parchment); }
-.ops-section .past-row .past-term { flex: 1 1 8rem; font-weight: 600; color: var(--maroon); }
+/* ── Heritage card pieces (first used by My Tracker) ── */
+/* A muted line under a card title (.card-sub) or after a list (.card-note) */
+.ops-section .card-sub { margin: 0 0 1.25rem; font-size: 0.9375rem; line-height: 1.55; color: var(--muted); }
+.ops-section .portal-card h2 + .card-sub { margin-top: -0.75rem; }
+.ops-section .card-note { margin: 0.75rem 0 1rem; font-size: 0.9375rem; line-height: 1.55; color: var(--muted); }
+/* A ledger value in the bad color (#tile-balance gets stat-owing from ops-tracker.js), and a small note after a value */
+.ledger-row.stat-owing .ledger-value, .ledger-row.is-bad .ledger-value { color: var(--bad); }
+.ledger-hint { margin-left: 0.375rem; font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
+/* A breakdown that adds up: label left, signed number right (.is-plus bad, .is-minus good), the last pair is the total */
+.ops-section .sum-list { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem 0; margin: 0.25rem 0 0.5rem; font-size: 0.9375rem; font-variant-numeric: tabular-nums lining-nums; }
+.ops-section .sum-list dt { color: var(--muted); }
+.ops-section .sum-list dd { margin: 0; padding-left: 1rem; text-align: right; white-space: nowrap; color: var(--text); }   /* padding, not a column gap, so the total's rule runs unbroken */
+.ops-section .sum-list dd.is-plus { color: var(--bad); }
+.ops-section .sum-list dd.is-minus { color: var(--good); }
+.ops-section .sum-list dt:last-of-type, .ops-section .sum-list dd:last-of-type { padding-top: 0.5rem; border-top: 1px solid var(--line); font-weight: 700; color: var(--ink); }
+/* A full-width button at the end of a card, with a short hint under it */
+.ops-section .btn-block { width: 100%; }
+.ops-section .cta-block { margin-top: 1.5rem; }
+.ops-section .cta-hint { margin: 0.5rem 0 0; font-size: 0.875rem; color: var(--muted); text-align: center; }
+.muted-note { color: var(--muted); font-weight: 400; }
+.money-note { font-weight: 600; }
+.money-note.is-bad { color: var(--bad); }
+/* A small serif heading inside a card, above a second list */
+.ops-section .sub-head { margin: 1.5rem 0 0.75rem; font-size: 1rem; line-height: 1.3; font-weight: 700; color: var(--maroon); }
+/* Two chips stacked at the right of a row ("Approved" over "Service event") */
+.chip-stack { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 0.25rem; }
+/* A whole card that opens in place: its h2 sits in a 44px summary row after the chevron */
+.ops-section .card-collapse > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+.ops-section .card-collapse > summary::-webkit-details-marker { display: none; }
+.ops-section .card-collapse > summary::before { content: '▸'; font-size: 0.9rem; color: var(--muted); transition: transform 150ms; }
+.ops-section .card-collapse[open] > summary::before { transform: rotate(90deg); }
+.ops-section .card-collapse > summary h2 { margin: 0; }
+.ops-section .card-collapse[open] > summary { margin-bottom: 0.75rem; }
+/* Page head (title, italic term, double rule) and page foot (small coat of arms over one centered muted line) */
+.page-head { margin-top: 0.5rem; }
+.page-foot { display: flex; flex-direction: column; align-items: center; gap: 1rem; padding: 1rem 0 2rem; text-align: center; }
+.page-foot img { display: block; width: 40px; height: 40px; object-fit: contain; opacity: 0.8; }
+.page-foot-text { max-width: 300px; margin: 0; font-size: 0.9375rem; line-height: 1.55; color: var(--muted); }
+.banner a { color: var(--maroon); font-weight: 600; }
+
+/* ── My Tracker (tracker.html) ──
+   One reading column (760px) below 1024px, in the draft's order: standing, history, attendance, dues, service,
+   pledge. From 1024px two columns inside 1120px: standing and attendance on the left (.live-main), history, dues,
+   service and pledge on the right (.live-side). Header and main stay direct children of body (the sign-in wall). */
+.ops-section.tracker-page { max-width: calc(var(--reading-max) + 3rem); }
+.tracker-page .banner { margin: 0 0 1.5rem; }
+@media (max-width: 1023px) {
+  .tracker-grid { display: flex; flex-direction: column; }
+  .tracker-grid > .live-main, .tracker-grid > .live-side { display: contents; }
+  .tracker-grid #card-standing { order: 1; }
+  .tracker-grid #card-history { order: 2; }
+  .tracker-grid #card-attendance { order: 3; }
+  .tracker-grid #card-dues { order: 4; }
+  .tracker-grid #card-service { order: 5; }
+  .tracker-grid #card-pledge { order: 6; }
+}
+@media (min-width: 1024px) {
+  .ops-section.tracker-page { max-width: calc(var(--content-max) + 4rem); padding-left: 2rem; padding-right: 2rem; }
+}
+/* Demerit history: two lines per change at every width (the draft): the date with the change and the running total
+   on the right, then what happened. The column header row stays for screen readers only. */
+#st-timeline li.tl-head { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+#st-timeline li:not(.tl-head):not(.section-empty) { grid-template-columns: minmax(0, 1fr) auto minmax(1.5rem, auto); grid-template-areas: "date pts run" "what what what"; gap: 0.25rem 0.75rem; padding: 0.75rem 0; font-size: 1rem; }
+#st-timeline .tl-head + li { padding-top: 0; }
+#st-timeline li:last-child { padding-bottom: 0; border-bottom: 0; }
+#st-timeline li.section-empty { display: block; padding: 0; border-bottom: 0; }
+#st-timeline .tl-date { grid-area: date; font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
+#st-timeline .tl-what { grid-area: what; min-width: 0; overflow-wrap: break-word; color: var(--text); }
+#st-timeline .tl-detail { font-size: 0.9375rem; }
+#st-timeline .tl-pts { grid-area: pts; font-weight: 700; }
+#st-timeline .tl-pts.zero { font-weight: 400; }
+#st-timeline .tl-run { grid-area: run; font-weight: 700; color: var(--ink); }
+/* Past terms rows: the term in serif maroon reads as the link */
+.ops-section a.past-row { color: inherit; text-decoration: none; }
+.ops-section .past-row .past-term { font-family: var(--font-serif); color: var(--maroon); }
+.ops-section a.past-row:hover .past-term { text-decoration: underline; }
+/* Pledge progress: the closing line under the checklist */
+.ops-section .pledge-verdict { margin-top: 0.5rem; font-weight: 600; }
+/* Service rows: the hours stand out on the muted line ("Oct 15 | 4 hours") */
+.ops-section .svc-hours { font-weight: 700; color: var(--ink); }
+/* A small ledger before or after a list in the same card */
+.ops-section .ledger + .stack-list { margin-top: 1rem; }
+.ops-section .stack-list + .ledger { margin-top: 0.75rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
 
 /* ── Request forms (excuse, service hours), photo uploads, timelines ── */
 .ops-section .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -1727,10 +1792,10 @@ main.ops-section { max-width: 1500px; }
    Heritage patterns shared by the redesigned pages (new class names: nothing else defines them, so they are not scoped)
    ══════════════════════════════════════════════════════════════════════════ */
 
-/* Page title: serif, maroon, 28px on phones and 34px from 768px; .page-title-term is the italic subtitle ("Fall 2026") */
+/* Page title: serif, maroon, 28px on phones and 34px from 769px (768px is still a phone); .page-title-term is the italic subtitle ("Fall 2026") */
 .page-title { font-size: 1.75rem; line-height: 1.2; font-weight: 700; color: var(--maroon); margin: 0; }
 .page-title-term { display: block; margin-top: 0.25rem; font: italic 400 1rem/1.4 var(--font-serif); color: var(--muted); }
-@media (min-width: 768px) {
+@media (min-width: 769px) {
   .page-title { font-size: 2.125rem; }
 }
 /* The double old-gold rule under a title: two 1px lines 3px apart, 48px wide */
@@ -1752,25 +1817,65 @@ main.ops-section { max-width: 1500px; }
 .chip--waived { background: var(--waived-bg); color: var(--waived); }
 
 /* Banner / notice: parchment, 3px old-gold left border */
-.banner, .ops-section #term-banner, .ops-section .req-note, .ft-note { background: var(--parchment); border-left: 3px solid var(--old-gold); border-radius: 0 var(--radius) var(--radius) 0; padding: 0.6rem 0.8rem; color: var(--text); }
+.banner, .ops-section .req-note, .ft-note { background: var(--parchment); border-left: 3px solid var(--old-gold); border-radius: 0 var(--radius) var(--radius) 0; padding: 0.6rem 0.8rem; color: var(--text); }
 .ops-section .req-note { padding: 0.35rem 0.6rem; }
 
 /* Tap helper: any small control gets a 44px tap area without growing (add class tap; the control keeps its look) */
+/* Use: class="tap" on a small link or button. Not on inputs (they have no ::after) and not inside an overflow: hidden parent (it clips the area). */
 .tap { position: relative; }
 .tap::after { content: ''; position: absolute; left: 50%; top: 50%; width: 100%; height: 100%; min-width: 44px; min-height: 44px; transform: translate(-50%, -50%); }
 
-/* Stacked table: a normal table on laptops; under 768px each row is a card and each cell shows its data-label.
-   Set data-label on every td (the first cell is the card's title line and needs none). Values never wrap. */
+/* Stacked table: a normal table on laptops; under 768px each row becomes a stacked row, rows divided by a 1px line.
+   Cell roles: the first cell is the title (bold). One td.stack-key per row sits at the right of the title (the key
+   number or chip; it drops under the title only when both cannot share the line). td.stack-meta cells share one
+   muted line under the title ("Nov 29 | Chapter"), each led by its data-label when it has one ("Due Sep 15").
+   td.stack-note is a line of free text (hidden when empty). Every other cell is its own line, "LABEL ...... value",
+   from its data-label. A cell with several parts (two chips, chip + note) wraps them in one span, or they spread
+   across the line. Values never wrap. */
 @media (max-width: 768px) {
-  .stack-table, .stack-table tbody, .stack-table tr, .stack-table td { display: block; }
+  .stack-table, .stack-table tbody { display: block; }
   .stack-table { overflow: visible; white-space: normal; }
   .stack-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .stack-table tr { margin-bottom: 0.75rem; padding: 0.5rem 0.9rem; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-card); }
-  .stack-table td { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; min-width: 0; padding: 0.3rem 0; border: 0; text-align: right; white-space: nowrap; }
+  .stack-table tr { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.5rem; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
+  .stack-table tr:first-child { padding-top: 0; }
+  .stack-table tr:last-child { padding-bottom: 0; border-bottom: 0; }
+  .stack-table tr::after { content: ''; order: 2; flex: 1 0 100%; height: 0; }   /* ends the title line */
+  .stack-table td { order: 4; flex: 1 1 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; min-width: 0; padding: 0.3rem 0 0; border: 0; text-align: right; white-space: nowrap; }
   .stack-table td::before { content: attr(data-label); flex: 0 1 auto; min-width: 0; font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); text-align: left; white-space: normal; overflow-wrap: anywhere; }
-  .stack-table td:first-child { display: block; padding-top: 0.2rem; font-weight: 700; color: var(--ink); text-align: left; white-space: normal; overflow-wrap: anywhere; }
-  .stack-table td:first-child::before { display: none; }
+  .stack-table td:first-child { order: 0; flex: 1 1 0%; min-width: 50%; display: block; padding: 0; font-weight: 700; color: var(--ink); text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .stack-table td.stack-key { order: 1; flex: 0 0 auto; display: block; margin-left: auto; padding: 0; }
+  .stack-table td.stack-meta { order: 3; flex: 0 1 auto; display: block; padding-top: 0.25rem; font-size: 0.9375rem; color: var(--muted); text-align: left; }
+  .stack-table td.stack-meta ~ td.stack-meta { border-left: 1px solid var(--line); padding-left: 0.5rem; }
+  .stack-table td.stack-meta::before { content: attr(data-label) ' '; font: inherit; text-transform: none; letter-spacing: normal; color: inherit; }
+  .stack-table td.stack-note { order: 5; display: block; padding-top: 0.25rem; font-size: 0.9375rem; color: var(--muted); text-align: left; white-space: normal; overflow-wrap: break-word; }
+  .stack-table td.stack-meta:empty, .stack-table td.stack-note:empty { display: none; }
+  .stack-table td:first-child::before, .stack-table td.stack-key::before, .stack-table td.stack-note::before { display: none; }
+  .stack-table td.section-empty { flex-basis: 100%; font-weight: 400; color: var(--muted); }
 }
+
+/* Stacked list: the same rows for lists that are never a table (My Tracker dues, service, excuses, past terms).
+   <li class="stack-row"> holds a .stack-row-head (a .stack-row-title, then one .stack-row-key at the right: it drops
+   under the title only when both cannot share the line), an optional .stack-row-meta line (its children are split
+   by thin rules: "Amount $250 | Due Sep 15") and optional .stack-row-note lines of free text. */
+.stack-list { list-style: none; margin: 0; padding: 0; }
+.stack-row { display: block; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
+.stack-row:first-child { padding-top: 0; }
+.stack-row:last-child { padding-bottom: 0; border-bottom: 0; }
+.stack-row-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.5rem; }
+.stack-row-title { flex: 1 1 0%; min-width: 50%; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+.stack-row-key { flex: 0 0 auto; margin-left: auto; white-space: nowrap; font-weight: 700; color: var(--ink); text-align: right; font-variant-numeric: tabular-nums lining-nums; }
+.stack-row-key .chip + .key-num { margin-left: 0.75rem; }   /* a chip, then the key number ("Paid  $0") */
+.stack-row-meta { display: flex; flex-wrap: wrap; margin-top: 0.25rem; font-size: 0.9375rem; color: var(--muted); font-variant-numeric: tabular-nums lining-nums; }
+.stack-row-meta > * { white-space: nowrap; }
+.stack-row-meta > * + * { margin-left: 0.5rem; padding-left: 0.5rem; border-left: 1px solid var(--line); }
+.stack-row-note { margin: 0.25rem 0 0; font-size: 0.9375rem; color: var(--muted); overflow-wrap: break-word; }
+/* .stack-list--aside: a tall key (two stacked chips) runs down beside the title and the meta line instead of pushing the meta line down */
+.stack-list--aside .stack-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.75rem; align-items: start; }
+.stack-list--aside .stack-row-head { display: contents; }
+.stack-list--aside .stack-row-title { grid-column: 1; grid-row: 1; }
+.stack-list--aside .stack-row-key { grid-column: 2; grid-row: 1 / span 2; }
+.stack-list--aside .stack-row-meta { grid-column: 1; grid-row: 2; }
+.stack-list--aside .stack-row-note { grid-column: 1 / -1; }
 
 /* Heritage base: serif for the header title, card titles and page titles only (never h1/p/li globally) */
 .portal-header h2, .portal-header h3, .portal-card h3, .page-title { font-family: var(--font-serif); }

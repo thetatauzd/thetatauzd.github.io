@@ -22,7 +22,10 @@
   var siteSettings = null;   // settings as stored; a term's own copy is PortalOps.termSettings(siteSettings, t, terms[t])
 
   function $(id) { return document.getElementById(id); }
-  function pill(text, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(text) + '</span>'; }
+  function pill(text, cls) { return '<span class="chip' + (cls ? ' chip--' + cls : '') + '">' + esc(text) + '</span>'; }
+  function cap(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
+  /** "Nov 29": the term is in the page title, so dates drop the year. */
+  function day(v) { return fmtDate(v).replace(/, \d{4}$/, ''); }
   function standingLabel(s) { return s === 'bad' ? 'Bad standing' : (s === 'warning' ? 'Warning' : 'Good'); }
   function standingCls(s) { return s === 'bad' ? 'bad' : (s === 'warning' ? 'warn' : 'good'); }
   function demeritsWord(n) { return n === 1 ? '1 demerit' : n + ' demerits'; }
@@ -108,10 +111,11 @@
     var svc = dem.service;
 
     // Standing
-    $('standing-term').textContent = term;
+    $('standing-term').textContent = termLabel(term);
     $('st-total').textContent = dem.total;
-    $('st-standing').innerHTML = '<span class="standing-' + dem.standing + '">' + standingLabel(dem.standing) + '</span>';
+    $('st-standing').innerHTML = pill(standingLabel(dem.standing), standingCls(dem.standing));
     $('st-buyout').textContent = dem.buyout ? money(dem.buyout) : '—';
+    $('st-buyout').parentNode.classList.toggle('hidden', !dem.buyout);   // the Buy-out row shows only when a buy-out applies
     $('st-next').textContent = dem.serviceShortfallNext ? '+' + dem.serviceShortfallNext : '0';
     $('st-next-label').textContent = past ? 'Carried to the next term' : 'Carry to next term';
     $('st-history-intro').textContent = past ? 'This term\'s changes, oldest first. The last running total was your demerit count when the term closed.'
@@ -131,11 +135,14 @@
     kv.push(['Standards adjustments', dem.adjustmentsTotal]);
     if (dem.serviceCredit) kv.push(['Extra service hours', dem.serviceCredit]);
     kv.push(['Total', dem.total]);
-    $('st-breakdown').innerHTML = kv.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('');
+    $('st-breakdown').innerHTML = kv.map(function (r, i) {
+      var n = Number(r[1]) || 0, signed = i > 0 && i < kv.length - 1;   // the carried-in line and the total stay plain
+      return '<dt>' + esc(r[0]) + '</dt><dd' + (signed && n > 0 ? ' class="is-plus">+' : (signed && n < 0 ? ' class="is-minus">' : '>')) + esc(r[1]) + '</dd>';
+    }).join('');
     var tl = C.demeritTimeline(me.uid, facts, S, { pnm: isPnm, asOf: asOf, termLabels: termLabels() });
     $('st-timeline').innerHTML = tl.lines.length ? '<li class="tl-head"><span>Date</span><span>What happened</span><span class="tl-pts">Change</span><span class="tl-run">Total</span></li>' + tl.lines.map(function (l) {
       var cls = l.points > 0 ? 'plus' : (l.points < 0 ? 'minus' : 'zero');
-      return '<li><span class="tl-date">' + esc(l.date ? fmtDate(l.date).replace(/, \d{4}$/, '') : 'Start') + '</span><span>' + esc(l.label) + (l.detail ? '<span class="tl-detail">' + esc(l.detail) + '</span>' : '') + '</span>' +
+      return '<li><span class="tl-date">' + esc(l.date ? day(l.date) : 'Start') + '</span><span class="tl-what">' + esc(l.label) + (l.detail ? '<span class="tl-detail">' + esc(l.detail) + '</span>' : '') + '</span>' +
         '<span class="tl-pts ' + cls + '">' + (l.points > 0 ? '+' : '') + l.points + '</span><span class="tl-run">' + l.running + '</span></li>';
     }).join('') : '<li class="section-empty">' + (past ? 'Nothing this term. You ended at 0.' : 'Nothing yet this term. You are at 0.') + '</li>';
 
@@ -149,36 +156,40 @@
       var mark = facts.attendance[ev.key] && facts.attendance[ev.key][me.uid];
       var x = excusesByEvent[ev.key];
       var cell;
-      if (ev.recorded && !mark) cell = '<span style="color:#999;">not on roll call</span>';
-      else if (!ev.recorded) cell = x ? pill('Excuse ' + x.status, x.status === 'approved' ? 'good' : (x.status === 'denied' ? 'bad' : 'warn')) : '<span style="color:#999;">' + (past ? 'not taken' : 'upcoming') + '</span>';
+      if (ev.recorded && !mark) cell = '<span class="muted-note">Not on roll call</span>';
+      else if (!ev.recorded) cell = x ? pill('Excuse ' + x.status, x.status === 'approved' ? 'good' : (x.status === 'denied' ? 'bad' : 'warn')) : '<span class="muted-note">' + (past ? 'Not taken' : 'Upcoming') + '</span>';
       else if (mark && mark.present) cell = pill('Present', 'good');
       else if (x && x.status === 'approved') cell = pill('Excused', 'good');
       else if (x && x.status === 'pending') cell = pill('Absent · excuse pending', 'warn');
       else cell = pill('Absent', 'bad');
       var typeDef = S.eventTypes[ev.type] || S.eventTypes.other;
-      return '<tr><td>' + esc(ev.title) + '</td><td>' + esc(fmtDate(ev.date)) + '</td><td class="att-type">' + esc(typeDef.label) + '</td><td class="att-you">' + cell + '</td></tr>';
+      // Phones: the title with the mark at its right, then "Nov 29 | Chapter" (stack-table cell roles)
+      return '<tr><td>' + esc(ev.title) + '</td><td class="stack-meta">' + esc(day(ev.date)) + '</td><td class="att-type stack-meta">' + esc(typeDef.label) + '</td><td class="att-you stack-key">' + cell + '</td></tr>';
     });
     $('att-tbody').innerHTML = rowsHtml.length ? rowsHtml.join('') : '<tr><td colspan="4" class="section-empty">No events recorded' + yet + ' this term.</td></tr>';
     $('excuse-hours').textContent = p.attendance.excuseHoursBefore;
     var mine = C.values(facts.excuses).sort(function (a, b) { return (b.submittedAt || 0) - (a.submittedAt || 0); });
-    $('exc-list').innerHTML = mine.length ? '<div class="vgroups">' + mine.map(function (x) {
+    $('exc-list').innerHTML = mine.length ? '<h3 class="sub-head">Your excuse requests</h3><ul class="stack-list">' + mine.map(function (x) {
       var ev = facts.events[x.eventId] || { title: x.eventText || 'Unlisted event' };
       var what = x.kind === 'late' ? ' (arriving late)' : (x.kind === 'leaveEarly' ? ' (leaving early)' : '');
-      return '<div class="vgroup"><span class="vg-label">' + pill(x.status, x.status === 'approved' ? 'good' : (x.status === 'denied' ? 'bad' : 'warn')) + '</span><span class="vg-names"><strong>' + esc(ev.title) + '</strong>' + esc(what) + ': ' + esc(x.reason || '') + (x.reviewNote ? ' <em>(Standards: ' + esc(x.reviewNote) + ')</em>' : '') + '</span></div>';
-    }).join('') + '</div>' : '';
+      return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + esc(ev.title) + esc(what) + '</span><span class="stack-row-key">' + pill(cap(x.status), x.status === 'approved' ? 'good' : (x.status === 'denied' ? 'bad' : 'warn')) + '</span></div>' +
+        (x.reason ? '<p class="stack-row-note">' + esc(x.reason) + '</p>' : '') + (x.reviewNote ? '<p class="stack-row-note">Standards: ' + esc(x.reviewNote) + '</p>' : '') + '</li>';
+    }).join('') + '</ul>' : '';
 
     // Dues
     $('pay-balance').textContent = money(led.balance);
     $('tile-balance').classList.toggle('stat-owing', led.balance > 0);
     $('tile-balance').classList.toggle('stat-clear', led.balance <= 0);
     $('pay-late').textContent = money(led.lateFees);
+    // One row per charge: the item with its status chip and what is left, then "Amount $250 | Due Sep 15 | +$10 late"
     $('pay-tbody').innerHTML = led.charges.length ? led.charges.map(function (c) {
-      var cls = c.status === 'paid' ? 'is-paid' : (c.status === 'waived' || c.status === 'carried' ? 'is-waived' : 'is-unpaid');
+      var cls = c.status === 'paid' ? 'good' : (c.status === 'waived' || c.status === 'carried' ? 'waived' : (c.status === 'plan' ? 'info' : (c.status === 'unpaid' ? 'warn' : 'bad')));
       var label = c.status === 'carried' ? 'Carried to ' + carriedLabel(c.carriedTo) : c.status === 'plan' ? 'Payment plan' : c.status === 'fee' ? 'Late fee owed' : c.status.charAt(0).toUpperCase() + c.status.slice(1);
-      return '<tr class="' + (c.settled ? 'row-paid' : '') + '"><td>' + esc(c.item) + '</td><td>' + money(c.amount) + '</td><td>' + esc(fmtDate(c.dueDate)) + '</td>' +
-        '<td><span class="pay-status ' + cls + '">' + esc(label) + '</span>' + (c.lateFee && !c.settled ? ' <span style="font-size:0.78rem; color:#c62828;">+' + money(c.lateFee) + ' late</span>' : '') + '</td>' +
-        '<td>' + (c.settled ? '—' : money(c.owed)) + '</td></tr>';
-    }).join('') : '<tr><td colspan="5" class="section-empty">Nothing charged' + yet + ' this term.</td></tr>';
+      return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + esc(c.item) + '</span>' +
+        '<span class="stack-row-key">' + pill(label, cls) + '<span class="key-num">' + (c.settled ? money(0) : money(c.owed)) + '<span class="visually-hidden"> left</span></span></span></div>' +
+        '<div class="stack-row-meta"><span>Amount ' + money(c.amount) + '</span><span>Due ' + esc(day(c.dueDate)) + '</span>' +
+        (c.lateFee && !c.settled ? '<span class="money-note is-bad">+' + money(c.lateFee) + ' late</span>' : '') + '</div></li>';
+    }).join('') : '<li class="section-empty">Nothing charged' + yet + ' this term.</li>';
     var d = p.dues;
     var firstLate = C.firstLateDay(S);
     $('pay-explain').textContent = 'Fees are late ' + (firstLate === 1 ? 'the day after the due date' : firstLate + ' days after the due date') + ': $' + (d.lateLadder || []).join(', then $') + ' per week, then $' + d.lateAfterLadder + ' per week.' + (past ? '' : ' Talk to the Treasurer for a payment plan.');
@@ -188,14 +199,18 @@
     $('svc-pending').textContent = svc.pendingHours ? '+' + svc.pendingHours + ' pending' : '';
     $('svc-pending').classList.toggle('hidden', !svc.pendingHours);
     $('svc-required').textContent = svc.hoursRequired;
-    $('svc-events').textContent = svc.distinctEvents + ' / ' + svc.eventsRequired;
+    $('svc-events').textContent = svc.distinctEvents + ' of ' + svc.eventsRequired;
     $('svc-explain').textContent = svc.met ? 'Requirement met.' + (erases > 0 ? ' Each extra approved hour erases ' + demeritsWord(erases) + '.' : '') :
       (past ? 'Ended ' + svc.hoursShort + ' hour' + (svc.hoursShort === 1 ? '' : 's') + ' short' + (svc.eventsShort ? ' and ' + svc.eventsShort + ' event' + (svc.eventsShort === 1 ? '' : 's') + ' short' : '') + '.' :
         'Still need ' + svc.hoursShort + ' hour' + (svc.hoursShort === 1 ? '' : 's') + (svc.eventsShort ? ' and ' + svc.eventsShort + ' more event' + (svc.eventsShort === 1 ? '' : 's') : '') + '. Falling short adds ' + svc.shortfallDemerits + ' demerits next term.');
     var entries = svc.entries.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
+    // One row per entry: the event with its chips stacked at the right, then "Oct 15 | 4 hours", then any review note
     $('svc-tbody').innerHTML = entries.length ? entries.map(function (e) {
-      return '<tr><td>' + esc(e.eventName || '') + '</td><td>' + esc(fmtDate(e.date)) + '</td><td>' + esc(e.hours) + '</td><td>' + pill(e.status, e.status === 'approved' ? 'good' : (e.status === 'denied' ? 'bad' : 'warn')) + (e.countsAsEvent && e.status === 'approved' ? ' ' + pill('service event', 'good') : '') + (e.reviewNote ? ' <span style="font-size:0.78rem; color:#666;">' + esc(e.reviewNote) + '</span>' : '') + '</td></tr>';
-    }).join('') : '<tr><td colspan="4" class="section-empty">Nothing logged' + yet + ' this term.</td></tr>';
+      var chips = pill(cap(e.status), e.status === 'approved' ? 'good' : (e.status === 'denied' ? 'bad' : 'warn')) + (e.countsAsEvent && e.status === 'approved' ? pill('Service event', 'good') : '');
+      return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + esc(e.eventName || '') + '</span><span class="stack-row-key"><span class="chip-stack">' + chips + '</span></span></div>' +
+        '<div class="stack-row-meta"><span>' + esc(day(e.date)) + '</span><span class="svc-hours">' + esc(e.hours) + (Number(e.hours) === 1 ? ' hour' : ' hours') + '</span></div>' +
+        (e.reviewNote ? '<p class="stack-row-note">' + esc(e.reviewNote) + '</p>' : '') + '</li>';
+    }).join('') : '<li class="section-empty">Nothing logged' + yet + ' this term.</li>';
 
     // Pledge (current term only)
     var showPledge = isPnm && !past;
@@ -204,8 +219,8 @@
       PortalOps.db.ref('pledges/' + me.uid).once('value').then(function (s) {
         var pr = C.pledgeReadiness(s.val() || {}, facts.service, S);
         $('pledge-checks').innerHTML = pr.checks.map(function (c) {
-          return '<li style="display:flex; gap:0.5rem; align-items:center; padding:0.25rem 0;">' + pill(c.ok ? '✓' : '·', c.ok ? 'good' : 'warn') + '<span>' + esc(c.label) + (c.value ? ' <span style="color:#777;">' + esc(c.value) + '</span>' : '') + '</span></li>';
-        }).join('') + '<li style="margin-top:0.5rem; font-weight:600;" class="standing-' + (pr.ready ? 'good' : 'warning') + '">' + (pr.ready ? 'All requirements met.' : 'Not yet ready for initiation.') + '</li>';
+          return '<li class="ledger-row"><span class="ledger-label">' + esc(c.label) + '</span><span class="ledger-leader"></span><span class="ledger-value">' + (c.value ? esc(c.value) + ' ' : '') + pill(c.ok ? 'Done' : 'Not yet', c.ok ? 'good' : 'warn') + '</span></li>';
+        }).join('') + '<li class="pledge-verdict standing-' + (pr.ready ? 'good' : 'warning') + '">' + (pr.ready ? 'All requirements met.' : 'Not yet ready for initiation.') + '</li>';
       }).catch(function () {});
     }
   }
@@ -224,11 +239,10 @@
     var svc = dem.service;
     var carried = led.charges.filter(function (c) { return c.carried > 0.005; })[0];
     var left = led.totalCarried > 0.005 && led.balance <= 0.005 ? 'Balance carried to ' + carriedLabel(carried && carried.carriedTo) : money(led.balance) + ' left';
-    return '<a class="past-row" href="tracker?term=' + esc(t) + '">' +
-      '<span class="past-term">' + esc(termLabel(t)) + '</span>' +
-      '<span>' + esc(demeritsWord(dem.total)) + ' ' + pill(standingLabel(dem.standing), standingCls(dem.standing)) + '</span>' +
-      '<span>' + esc(left) + '</span>' +
-      '<span>' + esc(svc.approvedHours + ' of ' + svc.hoursRequired + ' h') + '</span></a>';
+    return '<a class="stack-row past-row" href="tracker?term=' + esc(t) + '">' +
+      '<span class="stack-row-head"><span class="stack-row-title past-term">' + esc(termLabel(t)) + '</span><span class="stack-row-key">' + pill(standingLabel(dem.standing), standingCls(dem.standing)) + '</span></span>' +
+      '<span class="stack-row-meta"><span>' + esc(demeritsWord(dem.total)) + '</span><span>' + esc(left) + '</span>' +
+      '<span>' + esc(svc.approvedHours + ' of ' + svc.hoursRequired + ' h') + '</span></span></a>';
   }
 
   /** Read each closed term (newest first) and draw its row. A term that fails says so; the others still draw. */
