@@ -62,7 +62,7 @@
       if (!visible(win, el)) continue;
       if (parseFloat(win.getComputedStyle(el).fontSize) < 16) add(inputs, el);
     }
-    var tapEls = doc.querySelectorAll('button, a.btn, .btn-text, select');
+    var tapEls = doc.querySelectorAll('button, a.btn, .btn-text, select, main a');
     for (i = 0; i < tapEls.length; i++) {
       el = tapEls[i];
       if (!visible(win, el)) continue;
