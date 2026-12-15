@@ -1366,6 +1366,157 @@
     return canReverseCharge(c) && (Number(c.owed) || 0) > 0.005 ? 'reverse' : null;
   }
 
+  // ── The Brother updates screen: who has not sent, the Early Alumnus list and decision, the status changes to apply ──
+
+  /** Sorts uids by their directory name (lower case), then uid, like statusChanges. */
+  function byDirectoryName(directory, uids) {
+    function nm(uid) { return String((directory[uid] && directory[uid].name) || '').toLowerCase(); }
+    return uids.sort(function (a, b) { return nm(a) < nm(b) ? -1 : nm(a) > nm(b) ? 1 : (a < b ? -1 : a > b ? 1 : 0); });
+  }
+
+  /** The uids asked for an update (active, co-op, abroad, pledge) who have none in updates (updates/{term}), by name. The rest of updateCounts' asked. */
+  function updateNotSent(directory, updates) {
+    var dir = isObj(directory) ? directory : {}, ups = isObj(updates) ? updates : {};
+    return byDirectoryName(dir, Object.keys(dir).filter(function (uid) {
+      var st = dir[uid] && dir[uid].status;
+      return typeof st === 'string' && own(UPDATE_ASKED, st) && !hasUpdate(ups[uid]);
+    }));
+  }
+
+  /**
+   * The Early Alumnus list: [{ uid, asked, requestedAt, record }] for every brother in the directory who asks in his
+   * update (updates/{term}/{uid}/earlyAlum true) or has a recorded decision (earlyAlum/{term}/{uid} with a decision).
+   * asked: his update asks now; requestedAt: his update's submittedAt while it asks, else the record's requestedAt;
+   * record: the stored decision or null. Undecided first, then by name.
+   */
+  function earlyAlumRequests(directory, updates, earlyAlum) {
+    var dir = isObj(directory) ? directory : {}, ups = isObj(updates) ? updates : {}, recs = isObj(earlyAlum) ? earlyAlum : {};
+    function rec(uid) { var r = recs[uid]; return isObj(r) && typeof r.decision === 'string' ? r : null; }
+    function asks(uid) { return isObj(ups[uid]) && ups[uid].earlyAlum === true; }
+    var uids = Object.keys(dir).filter(function (uid) { return isObj(dir[uid]) && (asks(uid) || rec(uid)); });
+    var open = byDirectoryName(dir, uids.filter(function (uid) { return !rec(uid); })), decided = byDirectoryName(dir, uids.filter(rec));
+    return open.concat(decided).map(function (uid) {
+      var r = rec(uid), a = asks(uid), at = a ? ups[uid].submittedAt : (r && r.requestedAt);
+      return { uid: uid, asked: a, requestedAt: typeof at === 'string' ? at : null, record: r };
+    });
+  }
+
+  function timeMs(v) { var t = typeof v === 'string' ? Date.parse(v) : NaN; return isFinite(t) ? t : null; }
+
+  /**
+   * The status changes an admin still has to apply during a semester (after Start), from changes (statusChanges for
+   * the current term): only those that come from something dated after his last status change, that is an update
+   * (why 'update', its submittedAt) or an approved Early Alumnus (its decidedAt), sent after his last statusHistory
+   * entry (`at`) and after the status was last applied from an update (updateMarks appliedAt). Without that, an old
+   * answer would undo a later change an admin made by hand. A graduation ('graduated') is applied at Start, never here.
+   * Each kept change gets `since` (the time it comes from). updates, earlyAlum, marks: by uid for the term; history:
+   * statusHistory (uid -> { id: { at } }); any may be null.
+   */
+  function statusesToApply(changes, updates, earlyAlum, marks, history) {
+    updates = updates || {}; earlyAlum = earlyAlum || {}; marks = marks || {}; history = history || {};
+    var out = [];
+    (changes || []).forEach(function (c) {
+      var src = null;
+      if (c.why === 'update') src = isObj(updates[c.uid]) ? updates[c.uid].submittedAt : null;
+      else if (c.why === 'early alumnus') src = isObj(earlyAlum[c.uid]) && earlyAlum[c.uid].decision === 'approved' ? earlyAlum[c.uid].decidedAt : null;
+      var t = timeMs(src);
+      if (t === null) return;
+      var applied = timeMs(isObj(marks[c.uid]) ? marks[c.uid].appliedAt : null);
+      if (applied !== null && applied >= t) return;
+      var h = isObj(history[c.uid]) ? history[c.uid] : {};
+      var later = Object.keys(h).some(function (k) { var at = timeMs(isObj(h[k]) ? h[k].at : null); return at !== null && at >= t; });
+      if (later) return;
+      out.push({ uid: c.uid, from: c.from, to: c.to, why: c.why, since: src });
+    });
+    return out;
+  }
+
+  /**
+   * Everything one Early Alumnus decision writes, as { path: value } for ONE multi-path update (all or nothing):
+   *   earlyAlum/{term}/{uid}             { decision, meetingDate, decidedBy (me.uid), decidedByName, decidedAt (now),
+   *                                        requestedAt (when known), feeChargeKey (approved with a fee),
+   *                                        duesReversalKey (approved and his unpaid dues reversed) }
+   *   ledger/{term}/{uid}/{reversalKey}  approved: the reversal of his unpaid brother dues of THIS term (earlyAlumEntries);
+   *                                      an admin changing an approval to a denial: the reversal of the unpaid fee
+   *   ledger/{term}/{uid}/{chargeKey}    approved: the Early Alumnus fee (none for a $0 fee)
+   * Every ledger entry carries createdBy (me.uid), createdByName and createdAt (now). His status is not here: the page
+   * adds it through PortalOps.saveUser in the same update when the term has started and an admin decides.
+   * input: { term, uid, decision 'approved'|'denied', meetingDate, today (local YYYY-MM-DD, the decision day), now
+   *   (ISO time), me { uid, name }, ledger (ledger/{term}/{uid}, read strictly), settings (the term's), requestedAt (his
+   *   update's submittedAt), reversalKey (a fresh ledger key), prior (earlyAlum/{term}/{uid} as stored, or null) }.
+   * Returns { writes, fee (the fee entry or null), duesReversal, dues ({ key, amount, paid, owed } of his brother
+   * dues, or null), duesKept (his dues stay charged: the page shows the Treasurer what to do), feeReversal,
+   * duesStayReversed (a denial after an approval: his dues were reversed then and stay so) }.
+   * Throws, so nothing is written, on a bad input, a meeting date after today, approving him twice, earlyAlumEntries'
+   * refusals, or a fee to undo that has a payment or carry on it.
+   */
+  function earlyAlumDecision(input) {
+    input = input || {};
+    var term = input.term, uid = input.uid, me = input.me || {}, today = input.today, now = input.now, prior = isObj(input.prior) ? input.prior : null;
+    function keyOk(k) { return typeof k === 'string' && k !== '' && !/[.#$\[\]\/]/.test(k); }
+    if (input.decision !== 'approved' && input.decision !== 'denied') throw new Error('The decision must be approved or denied.');
+    if (!TERM_RE.test(String(term))) throw new Error('Early Alumnus entries need the term code, like S27.');
+    if (!keyOk(uid)) throw new Error('That brother was not found.');
+    if (!keyOk(me.uid)) throw new Error('Sign in again to record the decision.');
+    if (!isDay(today)) throw new Error('Early Alumnus entries need the decision day as YYYY-MM-DD.');
+    if (typeof now !== 'string' || !now) throw new Error('Early Alumnus entries need the time (now).');
+    if (!isDay(input.meetingDate)) throw new Error('Enter the meeting date.');
+    if (input.meetingDate > today) throw new Error('The meeting date cannot be after today.');
+    if (input.decision === 'approved' && prior && prior.decision === 'approved') throw new Error('He is already approved.');
+    var ledger = isObj(input.ledger) ? input.ledger : {};
+    var who = me.name ? String(me.name).slice(0, 200) : '';
+    function stamped(entry) {
+      var e = clone(entry);
+      e.createdBy = me.uid; e.createdByName = who; e.createdAt = now;
+      return e;
+    }
+    function revKey() {
+      if (!keyOk(input.reversalKey)) throw new Error('The ledger key for the reversal is missing.');
+      return input.reversalKey;
+    }
+    var base = 'ledger/' + term + '/' + uid + '/';
+    var record = { decision: input.decision, meetingDate: input.meetingDate, decidedBy: me.uid, decidedByName: who, decidedAt: now };
+    if (typeof input.requestedAt === 'string' && input.requestedAt && input.requestedAt.length <= 200) record.requestedAt = input.requestedAt;
+    var writes = {}, out = { writes: writes, fee: null, duesReversal: null, dues: null, duesKept: false, feeReversal: null, duesStayReversed: false };
+    writes['earlyAlum/' + term + '/' + uid] = record;
+
+    if (input.decision === 'approved') {
+      var E = earlyAlumEntries(ledger, input.settings, { term: term, date: today, meetingDate: input.meetingDate });
+      var dc = duesCharge(ledgerSummary(ledger, input.settings, { asOf: today }), 'brother');
+      if (dc) out.dues = { key: dc.key, amount: dc.amount, paid: Math.round((Number(dc.paid) || 0) * 100) / 100, owed: dc.owed };
+      if (E.charge) record.feeChargeKey = E.chargeKey;
+      if (E.reversal) {
+        var rk = revKey();
+        record.duesReversalKey = rk;
+        writes[base + rk] = stamped(E.reversal);
+      }
+      if (E.charge) writes[base + E.chargeKey] = stamped(E.charge);
+      out.fee = E.charge; out.duesReversal = E.reversal; out.duesKept = E.duesKept;
+      return out;
+    }
+
+    // A denial. After an approval (only an admin may change a recorded decision) the fee is undone in the same update.
+    if (prior && prior.decision === 'approved') {
+      var fees = ledgerSummary(ledger, input.settings, { asOf: today }).charges.filter(function (c) { return c.item === EARLY_ALUM_ITEM; });
+      if (fees.length > 1) throw new Error('He has more than one Early Alumnus fee in ' + term + '. Fix it on the Treasurer page first, then change the decision.');
+      if (fees.length) {
+        if (!canReverseCharge(fees[0])) throw new Error('Something was paid or carried on his Early Alumnus fee. Fix it on the Treasurer page first, then change the decision.');
+        out.feeReversal = { type: 'reversal', reverses: fees[0].key, date: today, note: 'Early Alumnus denied ' + fmtDate(input.meetingDate) };
+        writes[base + revKey()] = stamped(out.feeReversal);
+      }
+      var dr = prior.duesReversalKey;
+      out.duesStayReversed = typeof dr === 'string' && isObj(ledger[dr]) && ledger[dr].type === 'reversal';
+    }
+    return out;
+  }
+
+  /** A value for a spreadsheet cell: text starting with = + - @, a tab or a return gets a leading apostrophe, so a spreadsheet never runs it as a formula. Numbers and booleans pass; null and undefined are ''. */
+  function sheetCell(v) {
+    if (v === null || v === undefined) return '';
+    if (typeof v !== 'string') return v;
+    return /^[=+\-@\t\r]/.test(v) ? "'" + v : v;
+  }
+
   // ── Pledges ──
 
   function pledgeReadiness(pledge, serviceEntries, settings, opts) {
@@ -1505,6 +1656,11 @@
     brotherListDiff: brotherListDiff,
     earlyAlumEntries: earlyAlumEntries,
     duesStatusFlag: duesStatusFlag,
+    updateNotSent: updateNotSent,
+    earlyAlumRequests: earlyAlumRequests,
+    statusesToApply: statusesToApply,
+    earlyAlumDecision: earlyAlumDecision,
+    sheetCell: sheetCell,
     pledgeReadiness: pledgeReadiness,
     quorum: quorum,
     signupRequest: signupRequest

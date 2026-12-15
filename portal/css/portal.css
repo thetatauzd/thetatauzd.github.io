@@ -2225,3 +2225,26 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 .update-page .up-continue { margin-top: 0.75rem; }
 /* "Go on" under the page message (cannot load, no window) lines up with that message; the one under Send stays centred */
 .update-page > .up-continue { text-align: left; }
+
+/* ── Brother updates (brother-updates.html) ──
+   One column (760px): the window line, four tiles, the tabs with Export to Excel beside them, then the cards of the
+   open tab. Lists are .stack-list rows with their buttons under the meta line; the Everyone table is a .stack-table
+   (a stacked row per brother on phones). */
+.ops-section.bu-page { max-width: calc(var(--reading-max) + 3rem); }
+.bu-page > .banner { margin: 0 0 1rem; }
+.bu-page .card-note { margin-top: 0; }
+.bu-page .stat-tiles { margin: 0 0 1.25rem; }
+.bu-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.ops-section .bu-bar .bu-tabs { flex: 1 1 16rem; min-width: 0; }
+.bu-bar .btn { flex: 0 0 auto; }
+.bu-page #export-status { margin: 0.5rem 0 1rem; }
+.bu-page #export-status:empty { margin: 0 0 1rem; }
+.bu-roll { font-weight: 400; color: var(--muted); white-space: nowrap; }
+.bu-page .portal-card .stack-list { margin-top: 0.75rem; }
+.bu-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+.bu-page .ea-form .field { max-width: 14rem; }
+.bu-page .ea-note { margin: 0.5rem 0 0; }
+.bu-page .ea-change { margin-top: 0.25rem; }
+.bu-page .ea-change > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; font-size: 0.9375rem; font-weight: 600; color: var(--maroon); }
+.bu-page #ea-treasurer { margin: 0.75rem 0 0; }
+.bu-page #everyone-search { margin-bottom: 0.75rem; }

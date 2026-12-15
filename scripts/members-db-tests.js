@@ -223,10 +223,19 @@ Promise.resolve()
     store = { updates: { F26: { BR1: { status: 'active' } } }, updateMarks: { F26: { BR1: { enteredBy: 'OFF' } } }, memberRecords: { BR1: { phone: '1' } }, memberProfiles: { BR1: { major: 'x' } }, earlyAlum: { F26: { BR1: { decision: 'denied' } } }, updateWindows: { F26: { opensAtMs: 1 } } };
     return M.loadTerm('F26');
   }).then(function (r) {
-    eq('loadTerm: all six parts', r, { updates: { BR1: { status: 'active' } }, marks: { BR1: { enteredBy: 'OFF' } }, records: { BR1: { phone: '1' } }, profiles: { BR1: { major: 'x' } }, earlyAlum: { BR1: { decision: 'denied' } }, windowRec: { opensAtMs: 1 } });
+    eq('loadTerm: all six parts, nothing refused', r, { updates: { BR1: { status: 'active' } }, marks: { BR1: { enteredBy: 'OFF' } }, records: { BR1: { phone: '1' } }, profiles: { BR1: { major: 'x' } }, earlyAlum: { BR1: { decision: 'denied' } }, windowRec: { opensAtMs: 1 }, denied: [] });
     denied = ['memberRecords', 'updates'];
     return M.loadTerm('F26');
-  }).then(function (r) { eq('loadTerm: denied parts are {}', [r.records, r.updates, r.profiles], [{}, {}, { BR1: { major: 'x' } }]); })
+  }).then(function (r) {
+    eq('loadTerm: denied parts are {}', [r.records, r.updates, r.profiles], [{}, {}, { BR1: { major: 'x' } }]);
+    eq('loadTerm: ... and listed in denied, so a page can tell "cannot be read" from "nothing there"', r.denied, ['updates', 'records']);
+    denied = ['memberRecords', 'memberProfiles', 'updates', 'updateMarks', 'earlyAlum', 'updateWindows'];
+    return M.loadTerm('F26');
+  }).then(function (r) {
+    eq('loadTerm: everything refused lists every part', r.denied, ['updates', 'marks', 'records', 'profiles', 'earlyAlum', 'windowRec']);
+    denied = []; store = {};
+    return M.loadTerm('F26');
+  }).then(function (r) { eq('loadTerm: nothing stored is not refused', [r.updates, r.denied], [{}, []]); })
   // ── 12. openWindow ──
   .then(function () {
     reset();
@@ -282,7 +291,7 @@ Promise.resolve()
     reads = [];
     return Promise.all([M.loadTerm('fall'), M.loadTerm(''), M.loadTerm(null)]);
   }).then(function (r) {
-    var empty = { updates: {}, marks: {}, records: {}, profiles: {}, earlyAlum: {}, windowRec: {} };
+    var empty = { updates: {}, marks: {}, records: {}, profiles: {}, earlyAlum: {}, windowRec: {}, denied: [] };
     eq('loadTerm: a bad or missing term gives all {} and reads nothing', [r, reads], [[empty, empty, empty], []]);
   })
   // ── 15. Unknown keys and a non-boolean earlyAlum are refused by name, nothing written ──

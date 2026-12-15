@@ -36,7 +36,7 @@ function navHrefs(group, profile) {
 }
 var GUIDE = 'https://github.com/thetatauzd/thetatauzd.github.io/blob/main/portal/docs/officer-guide.md';
 var ME = ['/portal', 'voting', 'tracker', 'excuse', 'log-service', 'family-tree', '/'];
-var OPS = ['attendance', 'standards-board', 'treasurer', 'service', 'marshal', 'semester', 'settings', GUIDE];
+var OPS = ['attendance', 'standards-board', 'treasurer', 'service', 'marshal', 'brother-updates', 'semester', 'settings', GUIDE];
 var ADMIN = ['admin', 'portal-links', 'newsletters-admin', 'site-admin', 'standards', 'regent', 'history'];
 
 ok('PortalAuth.navSheetHtml exists', A && typeof A.navSheetHtml === 'function');
@@ -73,6 +73,12 @@ var treasurer = { role: 'member', name: 'Sam Sample', perms: { finance: true } }
 h = A.navSheetHtml(treasurer);
 eq('treasurer: own pages, then Treasurer and the guide', hrefs(h), ME.concat(['treasurer', GUIDE]));
 eq('treasurer: name and Chapter Ops headings, no Admin', labels(h), ['Sam Sample', 'Chapter Ops']);
+
+// Brother updates: holders of members (and admins) only; finance alone does not open it.
+h = A.navSheetHtml({ role: 'member', name: 'Morgan Records', perms: { members: true } });
+eq('members holder: own pages, then Brother updates and the guide', hrefs(h), ME.concat(['brother-updates', GUIDE]));
+ok('Brother updates: the menu label reads Brother updates', h.indexOf('<a href="brother-updates">Brother updates</a>') !== -1);
+eq('Brother updates: not for a finance-only or a plain brother', [navHrefs('ops', treasurer).indexOf('brother-updates'), navHrefs('ops', brother).indexOf('brother-updates')], [-1, -1]);
 
 // A position without capabilities: an officer, so the guide only.
 h = A.navSheetHtml({ role: 'member', name: 'Pat Placeholder', positions: { historian: true } });

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brother Portal – Brother updates</title>
+  <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="css/portal.css?v=57">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <style id="auth-wall">.auth-pending>header,.auth-pending>main,.auth-pending>.portal-container{display:none!important}.auth-spinner{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f5f5f5;z-index:9999}.auth-spinner .sp{width:40px;height:40px;border:4px solid #eee;border-top-color:#8B0000;border-radius:50%;animation:authspin .7s linear infinite}@keyframes authspin{to{transform:rotate(360deg)}}</style>
+</head>
+<body class="auth-pending">
+  <div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div>
+  <header class="portal-header">
+    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>Brother updates</h1></div>
+    <div class="user-info">
+      <div class="nav-dropdown hidden" id="ops-dropdown">
+        <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--ops" id="ops-dd-toggle">Chapter Ops</button>
+        <div class="nav-dropdown-menu" id="ops-dd-menu"></div>
+      </div>
+      <div class="nav-dropdown hidden" id="admin-dropdown">
+        <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--admin" id="admin-dd-toggle">Admin</button>
+        <div class="nav-dropdown-menu" id="admin-dd-menu"></div>
+      </div>
+      <div class="nav-dropdown" id="nav-dropdown">
+        <button type="button" class="nav-dropdown-toggle" id="dd-toggle"><span id="user-name">Menu</span></button>
+        <div class="nav-dropdown-menu" id="dd-menu"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- The officers' screen for the semester updates (admin or the members capability). One column: the counts, then
+       the tabs. Status holds the changes to apply (or those Start will apply), the Early Alumnus requests and everyone's
+       status; Not sent yet lists who still owes an update. js/brother-updates.js fills it. -->
+  <main class="portal-container ops-section bu-page">
+    <p class="status-line error hidden" id="page-status" role="alert"></p>
+    <div class="page-head">
+      <h1 class="page-title">Brother updates</h1>
+      <p class="page-title-term" id="bu-term"></p>
+      <span class="title-rule" aria-hidden="true"></span>
+    </div>
+    <p class="step-hint" id="bu-loading" role="status">Loading…</p>
+    <p class="banner hidden" id="bu-unread"></p>
+
+    <div class="hidden" id="bu-body">
+      <p class="card-note" id="bu-window"></p>
+      <div class="stat-tiles bu-tiles">
+        <div class="stat-tile"><div class="stat-label">Sent</div><div class="stat-value" id="bu-sent">—</div><div class="stat-hint" id="bu-sent-hint"></div></div>
+        <div class="stat-tile"><div class="stat-label">Not sent yet</div><div class="stat-value" id="bu-notsent">—</div></div>
+        <div class="stat-tile"><div class="stat-label">Early Alumnus to decide</div><div class="stat-value" id="bu-ea-open">—</div></div>
+        <div class="stat-tile"><div class="stat-label" id="bu-changes-label">Status changes</div><div class="stat-value" id="bu-changes">—</div></div>
+      </div>
+
+      <div class="bu-bar">
+        <div class="seg bu-tabs" id="bu-tabs" role="tablist" aria-label="Brother updates">
+          <button type="button" role="tab" id="tab-status" aria-controls="panel-status" aria-selected="true" class="selected">Status</button>
+          <button type="button" role="tab" id="tab-notsent" aria-controls="panel-notsent" aria-selected="false" tabindex="-1">Not sent yet</button>
+        </div>
+        <button type="button" class="btn secondary" id="btn-export">Export to Excel</button>
+      </div>
+      <p class="status-line" id="export-status" role="status"></p>
+
+      <section id="panel-status" role="tabpanel" aria-labelledby="tab-status">
+        <div class="portal-card" id="card-apply">
+          <h2 id="apply-h">Status changes to apply</h2>
+          <p class="step-hint" id="apply-hint"></p>
+          <ul class="stack-list" id="apply-list"></ul>
+          <p class="status-line" id="apply-status" role="status"></p>
+        </div>
+
+        <div class="portal-card" id="card-ea">
+          <h2>Early Alumnus requests</h2>
+          <p class="step-hint" id="ea-hint"></p>
+          <ul class="stack-list ea-list" id="ea-list"></ul>
+          <p class="status-line" id="ea-status" role="status"></p>
+          <p class="banner hidden" id="ea-treasurer"></p>
+        </div>
+
+        <div class="portal-card" id="card-everyone">
+          <h2 id="everyone-h">Everyone</h2>
+          <p class="step-hint" id="everyone-hint"></p>
+          <input type="search" id="everyone-search" class="field" placeholder="Find a brother…" aria-label="Find a brother by name or roll number" autocomplete="off">
+          <table class="admin-table stack-table bu-table" id="everyone-table">
+            <thead><tr><th scope="col">Brother</th><th scope="col">Now</th><th scope="col">His update</th><th scope="col" id="everyone-next-h">Next</th></tr></thead>
+            <tbody id="everyone-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="panel-notsent" role="tabpanel" aria-labelledby="tab-notsent" class="hidden">
+        <div class="portal-card">
+          <h2>Not sent yet</h2>
+          <p class="step-hint" id="notsent-hint"></p>
+          <ul class="stack-list" id="notsent-list"></ul>
+        </div>
+      </section>
+    </div>
+
+    <footer class="page-foot">
+      <picture>
+        <source type="image/webp" srcset="../Images/brand/coat-of-arms-240.webp 1x, ../Images/brand/coat-of-arms-480.webp 2x">
+        <img src="../Images/brand/coat-of-arms-240.png" alt="" width="40" height="40">
+      </picture>
+    </footer>
+  </main>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+  <script src="js/firebase-config.js?v=57"></script>
+  <script src="js/auth.js?v=57"></script>
+  <script src="js/ops-core.js?v=57"></script>
+  <script src="js/ops-db.js?v=57"></script>
+  <script src="js/members-db.js?v=57"></script>
+  <script src="js/brother-updates.js?v=57"></script>
+</body>
+</html>

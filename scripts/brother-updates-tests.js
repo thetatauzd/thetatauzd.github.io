@@ -1,0 +1,563 @@
+#!/usr/bin/env node
+/**
+ * The Brother updates screen (portal/brother-updates.html + portal/js/brother-updates.js) and the Treasurer's dues flag
+ * (portal/treasurer.html + portal/js/treasurer.js), run for real in node on a small tree DOM built from the page, with
+ * the real ops-core.js, ops-db.js (PortalOps) and members-db.js (PortalMembers) over an in-memory stand-in for
+ * firebase.database() (multi-path updates all or nothing, refused reads, push keys). PortalAuth, confirm and XLSX are
+ * stubbed. Every write lands in the in-memory store; nothing touches the live database.
+ * Checks (Review Focus 4: every money case, with invented fixtures):
+ *   - Early Alumnus approval by an admin in the current term, dues unpaid, partly paid, fully paid and no dues charge:
+ *     the decision, the ledger entries (each with createdBy, createdByName, createdAt) and the status in ONE update; no
+ *     reversal and the Treasurer instruction when the dues stay charged; a refusal from OpsCore is shown and nothing
+ *     is written; no meeting date or a cancelled confirm writes nothing;
+ *   - an admin changing an approval to a denial reverses the unpaid fee in the same update;
+ *   - an exec with finance who is not an admin: the money and the decision, never the status (users is admin only),
+ *     and the status then waits under "Status changes to apply" without an Apply button;
+ *   - a members-only holder: Deny only, which reads no ledger; the changes to apply say they cannot be read;
+ *   - before the term starts: the changes Start applies, no Apply, and an approval writes no status;
+ *   - Apply (admin): the status through saveUser with updateMarks appliedAt/appliedBy in the same update;
+ *   - the rules not published (every new read refused): one calm "cannot be read yet" line, no counts, no lists;
+ *   - the export: members and admins only (the page), text a spreadsheet could run made safe, refused when a part
+ *     cannot be read; brother-typed text is escaped in the page;
+ *   - Treasurer: the "Charged dues, now Co-op" chip and the "Dues to fix" filter; the page is the same when every new
+ *     node's read is refused (it reads none of them).
+ * Every name, roll, phone and email is invented.
+ * Usage: node scripts/brother-updates-tests.js
+ */
+'use strict';
+var fs = require('fs');
+var path = require('path');
+var vm = require('vm');
+
+var root = path.join(__dirname, '..');
+function src(rel) { return fs.readFileSync(path.join(root, rel), 'utf8'); }
+var BU_HTML = src('portal/brother-updates.html'), TR_HTML = src('portal/treasurer.html');
+var CORE = src('portal/js/ops-core.js'), OPSDB = src('portal/js/ops-db.js'), MEMBERS = src('portal/js/members-db.js');
+var BU_JS = src('portal/js/brother-updates.js'), TR_JS = src('portal/js/treasurer.js');
+var pass = 0, fail = 0;
+function eq(name, got, want) {
+  var g = JSON.stringify(got), w = JSON.stringify(want);
+  if (g === w) { pass++; console.log('OK — ' + name); }
+  else { fail++; console.log('FAIL — ' + name + '\n  got  ' + g + '\n  want ' + w); }
+}
+process.on('unhandledRejection', function (e) { fail++; console.log('FAIL — an unhandled rejection: ' + (e && e.stack || e)); });
+
+// ── A small tree DOM: elements and text, ids, classes, attributes, innerHTML both ways, events that bubble ──
+var VOID = { input: 1, img: 1, br: 1, meta: 1, link: 1, hr: 1, source: 1 };
+function decode(s) { return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'); }
+function encText(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function encAttr(s) { return encText(s).replace(/"/g, '&quot;'); }
+
+function Text(t) { this.nodeType = 3; this.data = t; this.parentNode = null; }
+function El(doc, tag, attrs) {
+  this.ownerDocument = doc; this.nodeType = 1; this.tagName = tag.toUpperCase(); this.attrs = attrs || {};
+  this.childNodes = []; this.parentNode = null; this.listeners = {};
+  this.value = this.attrs.value || ''; this.checked = 'checked' in this.attrs; this.disabled = 'disabled' in this.attrs;
+  this.validity = { badInput: false };
+}
+El.prototype = {
+  get id() { return this.attrs.id || ''; },
+  get className() { return this.attrs['class'] || ''; }, set className(v) { this.attrs['class'] = String(v); },
+  get type() { return (this.attrs.type || '').toLowerCase(); },
+  get textContent() { return this.childNodes.map(function (n) { return n.nodeType === 3 ? n.data : n.textContent; }).join(''); },
+  set textContent(v) { this.childNodes = []; if (v !== '' && v != null) this.appendChild(new Text(String(v))); },
+  get innerHTML() { return this.childNodes.map(serialize).join(''); },
+  set innerHTML(html) { var self = this; this.childNodes = []; parseInto(this.ownerDocument, self, String(html)); },
+  get classList() {
+    var self = this;
+    function list() { return self.className.split(/\s+/).filter(Boolean); }
+    function set(a) { self.className = a.join(' '); }
+    return {
+      contains: function (c) { return list().indexOf(c) !== -1; },
+      add: function (c) { var a = list(); if (a.indexOf(c) === -1) a.push(c); set(a); },
+      remove: function (c) { set(list().filter(function (x) { return x !== c; })); },
+      toggle: function (c, on) { var has = list().indexOf(c) !== -1; if (on === undefined) on = !has; if (on) this.add(c); else this.remove(c); return on; }
+    };
+  },
+  getAttribute: function (a) { return Object.prototype.hasOwnProperty.call(this.attrs, a) ? this.attrs[a] : null; },
+  setAttribute: function (a, v) { this.attrs[a] = String(v); },
+  removeAttribute: function (a) { delete this.attrs[a]; },
+  appendChild: function (c) { c.parentNode = this; this.childNodes.push(c); return c; },
+  get children() { return this.childNodes.filter(function (n) { return n.nodeType === 1; }); },
+  contains: function (n) { for (; n; n = n.parentNode) if (n === this) return true; return false; },
+  closest: function (sel) { for (var e = this; e && e.nodeType === 1; e = e.parentNode) if (matchSimple(e, sel)) return e; return null; },
+  querySelectorAll: function (sel) { return queryAll(this, sel); },
+  querySelector: function (sel) { return queryAll(this, sel)[0] || null; },
+  addEventListener: function (t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); },
+  fire: function (t, extra) {
+    var ev = { type: t, target: this, preventDefault: function () {} };
+    Object.keys(extra || {}).forEach(function (k) { ev[k] = extra[k]; });
+    for (var e = this; e; e = e.parentNode) (e.listeners[t] || []).slice().forEach(function (fn) { fn.call(e, ev); });
+  },
+  focus: function () { this.ownerDocument.activeElement = this; },
+  scrollIntoView: function () {}
+};
+function serialize(n) {
+  if (n.nodeType === 3) return encText(n.data);
+  var tag = n.tagName.toLowerCase();
+  var a = Object.keys(n.attrs).map(function (k) { return ' ' + k + '="' + encAttr(n.attrs[k]) + '"'; }).join('');
+  return '<' + tag + a + '>' + (VOID[tag] ? '' : n.childNodes.map(serialize).join('') + '</' + tag + '>');
+}
+function descendants(node, out) {
+  node.childNodes.forEach(function (c) { if (c.nodeType === 1) { out.push(c); descendants(c, out); } });
+  return out;
+}
+function matchSimple(el, sel) {
+  var m = /^([a-z0-9]*)((?:#[\w-]+|\.[\w-]+|\[[\w-]+="[^"]*"\])*)$/i.exec(sel.trim());
+  if (!m) throw new Error('selector not supported by the test DOM: ' + sel);
+  if (m[1] && el.tagName !== m[1].toUpperCase()) return false;
+  var parts = m[2].match(/#[\w-]+|\.[\w-]+|\[[\w-]+="[^"]*"\]/g) || [];
+  return parts.every(function (p) {
+    if (p[0] === '#') return el.id === p.slice(1);
+    if (p[0] === '.') return el.classList.contains(p.slice(1));
+    var a = /^\[([\w-]+)="([^"]*)"\]$/.exec(p);
+    return el.getAttribute(a[1]) === a[2];
+  });
+}
+function queryAll(scope, sel) {
+  var lists = sel.split(',').map(function (s) { return s.trim().split(/\s+/); });
+  return descendants(scope, []).filter(function (el) {
+    return lists.some(function (parts) {
+      if (!matchSimple(el, parts[parts.length - 1])) return false;
+      var i = parts.length - 2;
+      for (var a = el.parentNode; a && i >= 0 && a.nodeType === 1; a = a.parentNode) if (matchSimple(a, parts[i])) i--;
+      return i < 0;
+    });
+  });
+}
+function parseInto(doc, top0, html) {
+  html = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<script[\s\S]*?<\/script>/g, '');
+  var stack = [top0], re = /<(\/?)([a-zA-Z0-9]+)([^>]*)>|([^<]+)/g, m;
+  while ((m = re.exec(html))) {
+    var top = stack[stack.length - 1];
+    if (m[4] !== undefined) { if (m[4].trim()) top.appendChild(new Text(decode(m[4]))); continue; }
+    var tag = m[2].toLowerCase();
+    if (m[1]) { for (var i = stack.length - 1; i > 0; i--) if (stack[i].tagName === tag.toUpperCase()) { stack.length = i; break; } continue; }
+    var attrs = {}, a, are = /([\w:-]+)(?:="([^"]*)")?/g;
+    while ((a = are.exec(m[3]))) attrs[a[1]] = a[2] === undefined ? '' : decode(a[2]);
+    var el = new El(doc, tag, attrs);
+    top.appendChild(el);
+    if (!VOID[tag] && !/\/$/.test(m[3])) stack.push(el);
+  }
+}
+
+// ── An in-memory firebase.database(): once (refused under a denied path), push, update (all or nothing, no ancestor
+// paths, no undefined), set. Every update is kept, in order. ──
+function makeDb(world, denied) {
+  var store = JSON.parse(JSON.stringify(world || {})), pushes = 0, log = { updates: [], reads: [] };
+  function parts(p) { return String(p || '').split('/').filter(Boolean); }
+  function clean(v, where) {
+    if (v === undefined) throw new Error('undefined value at ' + where + ' (Firebase refuses it)');
+    if (v === null || typeof v !== 'object') return v;
+    var out = {}, any = false;
+    Object.keys(v).forEach(function (k) { var c = clean(v[k], where + '/' + k); if (c !== null) { out[k] = c; any = true; } });
+    return any ? out : null;
+  }
+  function read(p) {
+    var cur = store, ps = parts(p);
+    for (var i = 0; i < ps.length; i++) { if (cur == null) return null; cur = cur[ps[i]]; }
+    return cur === undefined ? null : JSON.parse(JSON.stringify(cur));
+  }
+  function write(p, v) {
+    var cur = store, ps = parts(p), last = ps[ps.length - 1];
+    for (var i = 0; i < ps.length - 1; i++) { if (cur[ps[i]] == null || typeof cur[ps[i]] !== 'object') cur[ps[i]] = {}; cur = cur[ps[i]]; }
+    var c = clean(v, p);
+    if (c === null) delete cur[last]; else cur[last] = c;
+  }
+  function isDenied(p) {
+    var q = parts(p).join('/');
+    if (typeof denied === 'function') return denied(q, log);   // a refusal that depends on what happened so far
+    return (denied || []).some(function (d) { return q === d || q.indexOf(d + '/') === 0; });
+  }
+  function ref(p) {
+    p = p || '';
+    return {
+      once: function () {
+        log.reads.push(parts(p).join('/'));
+        if (isDenied(p)) { var e = new Error('PERMISSION_DENIED: Permission denied'); e.code = 'PERMISSION_DENIED'; return Promise.reject(e); }
+        var v = read(p); return Promise.resolve({ val: function () { return v; }, exists: function () { return v !== null; } });
+      },
+      push: function (v) {
+        var k = 'k' + (++pushes);
+        if (v !== undefined) write((p ? p + '/' : '') + k, v);
+        var pr = Promise.resolve(); pr.key = k; return pr;
+      },
+      update: function (u) {
+        var full = Object.keys(u).map(function (k) { return parts((p ? p + '/' : '') + k).join('/'); });
+        var sorted = full.slice().sort();
+        for (var i = 0; i + 1 < sorted.length; i++) {
+          if (sorted[i] === sorted[i + 1] || sorted[i + 1].indexOf(sorted[i] + '/') === 0) return Promise.reject(new Error('ancestor path ' + sorted[i]));
+        }
+        try { Object.keys(u).forEach(function (k, j) { clean(u[k], full[j]); }); } catch (e) { return Promise.reject(e); }
+        log.updates.push(JSON.parse(JSON.stringify(u)));
+        Object.keys(u).forEach(function (k) { write((p ? p + '/' : '') + k, u[k]); });
+        return Promise.resolve();
+      },
+      set: function (v) { write(p, v); return Promise.resolve(); }
+    };
+  }
+  return { firebase: { database: function () { return { ref: ref }; } }, read: read, log: log };
+}
+
+/**
+ * Loads a page for real. opts.html, opts.scripts (page scripts after ops-core, ops-db and members-db), opts.me (the
+ * signed-in profile), opts.world (the database), opts.denied (paths whose read the rules refuse), opts.confirm (the
+ * answer to every confirm). Resolves once the page has loaded.
+ */
+function page(opts) {
+  var doc = { readyState: 'complete', activeElement: null, listeners: {} };
+  var rootEl = new El(doc, 'html', {});
+  var body = opts.html.slice(opts.html.indexOf('<body'), opts.html.lastIndexOf('</body>'));
+  parseInto(doc, rootEl, body);
+  doc.getElementById = function (id) { return queryAll(rootEl, '#' + id)[0] || null; };
+  doc.querySelector = function (sel) { return queryAll(rootEl, sel)[0] || null; };
+  doc.querySelectorAll = function (sel) { return queryAll(rootEl, sel); };
+  doc.createElement = function (tag) { return new El(doc, tag, {}); };
+  doc.addEventListener = function () {};
+  var db = makeDb(opts.world, opts.denied);
+  var log = { confirms: [], files: [], alerts: [] };
+  var me = opts.me;
+  var ctx = {
+    console: { log: function () {}, error: function () {}, warn: function () {} }, Promise: Promise, JSON: JSON, Object: Object, Array: Array, String: String,
+    Number: Number, RegExp: RegExp, Math: Math, Date: Date, Error: Error, isFinite: isFinite, isNaN: isNaN, parseFloat: parseFloat, parseInt: parseInt,
+    encodeURIComponent: encodeURIComponent, document: doc, firebase: db.firebase,
+    confirm: function (m) { log.confirms.push(m); return opts.confirm !== false; },
+    alert: function (m) { log.alerts.push(m); }, prompt: function () { return null; },
+    PortalAuth: {
+      requirePerm: function (perms) {
+        var list = Array.isArray(perms) ? perms : [perms];
+        return Promise.resolve(list.some(function (p) { return me.role === 'admin' || !!(me.perms && me.perms[p]); }) ? me : null);
+      },
+      initNav: function () {},
+      hasPerm: function (p, perm) { return !!p && (p.role === 'admin' || !!(p.perms && p.perms[perm])); }
+    },
+    XLSX: {
+      utils: {
+        book_new: function () { return { sheets: [] }; },
+        aoa_to_sheet: function (aoa) { return { aoa: JSON.parse(JSON.stringify(aoa)) }; },
+        book_append_sheet: function (wb, ws, nm) { wb.sheets.push({ name: nm, aoa: ws.aoa }); }
+      },
+      writeFile: function (wb, fn) { log.files.push({ name: fn, sheets: wb.sheets }); }
+    }
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(CORE, ctx, { filename: 'portal/js/ops-core.js' });
+  vm.runInContext(OPSDB, ctx, { filename: 'portal/js/ops-db.js' });
+  vm.runInContext(MEMBERS, ctx, { filename: 'portal/js/members-db.js' });
+  opts.scripts.forEach(function (s) { vm.runInContext(s[1], ctx, { filename: s[0] }); });
+  function $(id) { return doc.getElementById(id); }
+  var pg = {
+    $: $, doc: doc, db: db, log: log, C: ctx.OpsCore,
+    text: function (id) { return $(id).textContent; },
+    hidden: function (id) { return $(id).classList.contains('hidden'); },
+    q: function (sel) { return queryAll(rootEl, sel); },
+    /** The Early Alumnus row of a brother, its buttons by decision and its date box. */
+    eaRow: function (uid) { return queryAll($('ea-list'), 'li[data-uid="' + uid + '"]')[0] || null; },
+    eaButtons: function (uid) { var r = pg.eaRow(uid); return r ? queryAll(r, '.ea-act').map(function (b) { return b.getAttribute('data-d') + ':' + b.textContent; }) : null; },
+    decide: function (uid, d, meeting) {
+      var r = pg.eaRow(uid), b = queryAll(r, '.ea-act').filter(function (x) { return x.getAttribute('data-d') === d; })[0];
+      var box = r.querySelector('.ea-date');
+      box.value = meeting === undefined ? TODAY : meeting;
+      b.fire('click');
+      return flush();
+    },
+    applyButtons: function () { return queryAll($('apply-list'), '.apply-btn').map(function (b) { return b.getAttribute('data-uid'); }); },
+    applyRows: function () { return queryAll($('apply-list'), 'li.stack-row').map(function (li) { return li.querySelector('.stack-row-title').textContent + ' -> ' + li.querySelector('.stack-row-key').textContent; }); },
+    lastUpdate: function () { return db.log.updates[db.log.updates.length - 1] || null; }
+  };
+  return flush().then(function () { return pg; });
+}
+function flush() {
+  var n = 0;
+  return new Promise(function (resolve) { (function tick() { if (++n > 8) return resolve(); setImmediate(tick); })(); });
+}
+function buPage(me, world, denied, confirmAnswer) {
+  return page({ html: BU_HTML, scripts: [['portal/js/brother-updates.js', BU_JS]], me: me, world: world, denied: denied, confirm: confirmAnswer });
+}
+
+// ── The invented chapter ──
+function ymdLocal(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+var TODAY = ymdLocal(new Date());
+var IN30 = (function () { var d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 30); return ymdLocal(d); })();
+var DUE = '2099-02-01';                      // the dues are not late, whatever day the tests run
+var SENT = '2026-12-10T15:00:00.000Z';
+var ADMIN = { uid: 'AD1', name: 'Jordan Admin', email: 'ad1@example.com', role: 'admin', perms: { admin: true } };
+var EXEC = { uid: 'EX1', name: 'Riley Exec', email: 'ex1@example.com', role: 'brother', perms: { finance: true, attendance: true, standards: true, service: true, pledges: true, settings: true, tree: true, members: true } };
+var MEMBERS_ONLY = { uid: 'MB1', name: 'Morgan Records', email: 'mb1@example.com', role: 'brother', perms: { members: true } };
+var NEW_NODES = ['updateWindows', 'updates', 'updateMarks', 'memberRecords', 'memberProfiles', 'memberPhotos', 'earlyAlum'];
+
+function dues() { return { type: 'charge', item: 'Dues', amount: 250, dueDate: DUE, date: '2027-01-10', accruesLate: true, demeritsIfLate: 0, createdBy: 'TR1', createdAt: SENT }; }
+function pay(amount) { return { type: 'payment', chargeId: 'dues_S27', amount: amount, date: '2027-01-12', method: 'cash', createdBy: 'TR1', createdAt: SENT }; }
+function person(nm, roll, status) { return { name: nm, rollNumber: roll, status: status, positions: {}, sortOrder: 0 }; }
+function world(current) {
+  var dir = {
+    U1: person('Avery Quill', '501', 'active'), U2: person('Blake Fenn', '502', 'active'), U3: person('Casey Dune', '503', 'active'),
+    U4: person('Drew Elm', '504', 'active'), U5: person('Emery Gale', '505', 'active'), U6: person('Finley Hart', '506', 'pnm'),
+    U7: person('Gray Isles', '507', 'alumnus'), U8: person('Harper <b>Jun</b>', '508', 'active'), U9: person('Indigo Kade', '509', 'active')
+  };
+  var users = {};
+  Object.keys(dir).forEach(function (uid) { users[uid] = { name: dir[uid].name, rollNumber: dir[uid].rollNumber, status: dir[uid].status, role: dir[uid].status === 'pnm' ? 'pnm' : 'brother', email: uid.toLowerCase() + '@example.com' }; });
+  users.AD1 = { name: 'Jordan Admin', role: 'admin', status: 'active' };
+  function asks(status) { return { status: status, earlyAlum: true, submittedAt: SENT }; }
+  return {
+    settings: { currentTerm: current, policy: { dues: { earlyAlumAmount: 90 } } },
+    users: users, directory: dir,
+    updateWindows: { S27: { opensAt: '2026-12-01', opensAtMs: Date.parse('2026-12-01T05:00:00.000Z'), createdBy: 'AD1', createdAt: SENT } },
+    updates: { S27: {
+      U1: asks('active'), U2: asks('active'), U3: asks('active'), U4: asks('active'),
+      U5: { status: 'coop', away: { where: 'Greenville', org: 'Example Works', leaveDate: '2027-01-05', returnDate: '2027-05-01', distance: '100 miles' }, submittedAt: SENT },
+      U8: { status: 'active', submittedAt: SENT }, U9: { submittedAt: SENT }   // U9: entered by an officer, no status (his graduation decides)
+    } },
+    updateMarks: { S27: { U9: { enteredBy: 'MB1', enteredByName: 'Morgan Records', enteredAt: SENT } } },
+    memberRecords: { U8: { phone: '+1 803 555 0108', schoolEmail: 'u8@school.example', gpa: 3.4 } },
+    memberProfiles: { U8: { major: 'Example Engineering', gradTerm: 'S28', bio: '=HYPERLINK("https://example.com","x")' }, U9: { gradTerm: 'F26' } },
+    statusHistory: { U5: { h1: { from: 'pnm', to: 'active', at: '2026-09-01T12:00:00.000Z' } } },
+    ledger: { S27: {
+      U1: { dues_S27: dues() }, U2: { dues_S27: dues(), p1: pay(100) }, U3: { dues_S27: dues(), p1: pay(250) },
+      U9: { dues_S27: dues() }
+    } }
+  };
+}
+function ledgerPaths(u) { return Object.keys(u || {}).filter(function (k) { return k.indexOf('ledger/') === 0; }).sort(); }
+function stamped(u) {   // every ledger entry in an update carries the audit fields
+  return ledgerPaths(u).every(function (k) { var e = u[k]; return typeof e.createdBy === 'string' && typeof e.createdByName === 'string' && typeof e.createdAt === 'string'; });
+}
+
+var chain = Promise.resolve();
+function t(fn) { chain = chain.then(fn); }
+
+// ── 1. An admin in the current term (S27 started) ──
+t(function () { return buPage(ADMIN, world('S27')).then(function (p) {
+  eq('admin: the page shows, no "cannot be read" line', [p.hidden('bu-body'), p.hidden('bu-unread'), p.hidden('bu-loading')], [false, true, true]);
+  eq('admin: the term and the counts (8 asked: 7 brothers and a pledge; 7 sent)', [p.text('bu-term'), p.text('bu-sent'), p.text('bu-sent-hint'), p.text('bu-notsent')], ['Spring 2027', '7', 'of 8 asked', '1']);
+  eq('admin: four Early Alumnus requests to decide, each with Approve and Deny',
+    [p.text('bu-ea-open'), ['U1', 'U2', 'U3', 'U4'].map(p.eaButtons)], ['4', [['approved:Approve', 'denied:Deny'], ['approved:Approve', 'denied:Deny'], ['approved:Approve', 'denied:Deny'], ['approved:Approve', 'denied:Deny']]]);
+  eq('admin: the status changes to apply: the co-op update sent after his last status change, with Apply (a passed graduation waits for Start)',
+    [p.text('apply-h'), p.applyRows(), p.applyButtons(), p.text('bu-changes')], ['Status changes to apply', ['Emery Gale #505 -> Co-op'], ['U5'], '1']);
+  eq('admin: Not sent yet lists the pledge, with a link to fill it in (the window is open)',
+    [p.q('#notsent-list li.stack-row').map(function (li) { return li.querySelector('.stack-row-title').textContent; }), p.q('#notsent-list a').map(function (a) { return a.getAttribute('href'); })],
+    [['Finley Hart #506'], ['update?uid=U6']]);
+  var u8 = p.q('#everyone-body tr').filter(function (tr) { return tr.textContent.indexOf('Harper') !== -1; })[0];
+  eq('a name with markup is escaped in the page (text, not elements)', [u8 && u8.querySelector('td').textContent, u8 && u8.querySelector('td').querySelectorAll('b').length, p.$('everyone-body').innerHTML.indexOf('&lt;b&gt;') !== -1], ['Harper <b>Jun</b> #508', 0, true]);
+
+  // Dues unpaid: the decision, the dues reversal, the fee and the status, in ONE update.
+  var n0 = p.db.log.updates.length;
+  return p.decide('U1', 'approved').then(function () {
+    var u = p.lastUpdate(), rec = p.db.read('earlyAlum/S27/U1'), led = p.db.read('ledger/S27/U1');
+    var rk = rec && rec.duesReversalKey;
+    eq('unpaid: one update', p.db.log.updates.length - n0, 1);
+    eq('unpaid: the decision, signed by the admin, with the fee and reversal keys',
+      [rec.decision, rec.meetingDate, rec.decidedBy, rec.decidedByName, rec.requestedAt, rec.feeChargeKey, typeof rk], ['approved', TODAY, 'AD1', 'Jordan Admin', SENT, 'earlyalum_S27', 'string']);
+    eq('unpaid: his S27 dues are reversed and the $90 fee is charged, due in 30 days',
+      [led[rk] && [led[rk].type, led[rk].reverses], led.earlyalum_S27 && [led.earlyalum_S27.item, led.earlyalum_S27.amount, led.earlyalum_S27.dueDate, led.earlyalum_S27.date]],
+      [['reversal', 'dues_S27'], ['Early Alumnus fee', 90, IN30, TODAY]]);
+    eq('unpaid: the same update holds the decision, both ledger entries, his status, its history row and the directory',
+      [Object.keys(u).indexOf('earlyAlum/S27/U1') !== -1, ledgerPaths(u), u['users/U1'] && u['users/U1'].status, Object.keys(u).some(function (k) { return k.indexOf('statusHistory/U1/') === 0; }), u['directory/U1'] && u['directory/U1'].status],
+      [true, ['ledger/S27/U1/' + rk, 'ledger/S27/U1/earlyalum_S27'].sort(), 'alumnus', true, 'alumnus']);
+    eq('unpaid: every ledger entry carries createdBy (the admin), createdByName and createdAt', [stamped(u), led.earlyalum_S27.createdBy, led[rk].createdBy], [true, 'AD1', 'AD1']);
+    var c = p.log.confirms[p.log.confirms.length - 1];
+    eq('unpaid: the confirm names the fee, the dues reversed and the status', [/\$90/.test(c), /reverses his unpaid Spring 2027 dues of \$250/.test(c), /becomes Alumni now/.test(c)], [true, true, true]);
+    eq('unpaid: no Treasurer instruction (nothing paid)', [p.hidden('ea-treasurer'), (p.eaRow('U1').querySelector('.ea-note') || null)], [true, null]);
+    eq('unpaid: the row now reads Approved; the admin can change it', [p.eaRow('U1').querySelector('.stack-row-key').textContent, p.eaButtons('U1')], ['Approved', ['denied:Deny instead']]);
+    n0 = p.db.log.updates.length;
+    return p.decide('U2', 'approved');
+  }).then(function () {
+    var u = p.lastUpdate(), led = p.db.read('ledger/S27/U2'), rec = p.db.read('earlyAlum/S27/U2');
+    var TR = 'Dues already paid: reverse the payment and the charge on the Treasurer page, then refund or record it.';
+    eq('partly paid: one update with the fee and the status, NO reversal, no reversal key',
+      [p.db.log.updates.length - n0, ledgerPaths(u), 'duesReversalKey' in rec, u['users/U2'].status, led.dues_S27 && led.dues_S27.amount], [1, ['ledger/S27/U2/earlyalum_S27'], false, 'alumnus', 250]);
+    eq('partly paid: the confirm and his row give the Treasurer instruction, once (no second banner)',
+      [p.log.confirms[p.log.confirms.length - 1].indexOf(TR) !== -1, p.eaRow('U2').querySelector('.ea-note').textContent, p.hidden('ea-treasurer')],
+      [true, TR, true]);
+    n0 = p.db.log.updates.length;
+    return p.decide('U3', 'approved');
+  }).then(function () {
+    var u = p.lastUpdate(), rec = p.db.read('earlyAlum/S27/U3');
+    eq('fully paid: the fee and the status, no reversal, and the Treasurer instruction',
+      [p.db.log.updates.length - n0, ledgerPaths(u), 'duesReversalKey' in rec, u['users/U3'].status, !!p.eaRow('U3').querySelector('.ea-note')],
+      [1, ['ledger/S27/U3/earlyalum_S27'], false, 'alumnus', true]);
+    n0 = p.db.log.updates.length;
+    return p.decide('U4', 'approved');
+  }).then(function () {
+    var u = p.lastUpdate(), rec = p.db.read('earlyAlum/S27/U4');
+    eq('no dues charge: the fee and the status only, no reversal, no Treasurer instruction',
+      [p.db.log.updates.length - n0, ledgerPaths(u), 'duesReversalKey' in rec, rec.feeChargeKey, p.hidden('ea-treasurer'), /no Spring 2027 dues charge/.test(p.log.confirms[p.log.confirms.length - 1])],
+      [1, ['ledger/S27/U4/earlyalum_S27'], false, 'earlyalum_S27', true, true]);
+    eq('every approval in this term: each ledger entry stamped', p.db.log.updates.slice(-4).map(stamped), [true, true, true, true]);
+    eq('the tile counts no request left to decide', p.text('bu-ea-open'), '0');
+    // An admin changes U4's approval to a denial: the unpaid fee is reversed in the same update; his status is left alone.
+    n0 = p.db.log.updates.length;
+    return p.decide('U4', 'denied');
+  }).then(function () {
+    var u = p.lastUpdate(), rec = p.db.read('earlyAlum/S27/U4'), keys = ledgerPaths(u), rev = u[keys[0]];
+    eq('change to denied: one update with the decision and the fee reversal, no status',
+      [p.db.log.updates.length - n0, rec.decision, keys.length, rev && [rev.type, rev.reverses, rev.createdBy], Object.keys(u).some(function (k) { return k.indexOf('users/') === 0; }), 'feeChargeKey' in rec],
+      [1, 'denied', 1, ['reversal', 'earlyalum_S27', 'AD1'], false, false]);
+    eq('change to denied: the confirm says to set his status on User Management', /User Management/.test(p.log.confirms[p.log.confirms.length - 1]), true);
+    // Apply U5's co-op update.
+    n0 = p.db.log.updates.length;
+    p.q('#apply-list .apply-btn')[0].fire('click');
+    return flush();
+  }).then(function () {
+    var u = p.lastUpdate();
+    eq('Apply: one update with his status (users, directory, history) and the applied mark signed by the admin',
+      [p.db.log.updates.length - n0, u['users/U5'].status, u['directory/U5'].status, Object.keys(u).some(function (k) { return k.indexOf('statusHistory/U5/') === 0; }),
+        u['updateMarks/S27/U5/appliedBy'], u['updateMarks/S27/U5/appliedStatus'], typeof u['updateMarks/S27/U5/appliedAt'], u['updateMarks/S27/U5/appliedByName']],
+      [1, 'coop', 'coop', true, 'AD1', 'coop', 'string', 'Jordan Admin']);
+    eq('Apply: the U5 change is no longer listed (applied after his update)', p.applyRows().filter(function (r) { return /Emery/.test(r); }), []);
+    // A refusal from OpsCore (a fee already in the ledger) is shown and nothing is written.
+    n0 = p.db.log.updates.length;
+    return p.decide('U1', 'denied', '');
+  }).then(function () {
+    eq('no meeting date: nothing written, the officer is told', [p.db.log.updates.length - n0, /meeting date/.test(p.text('ea-status'))], [0, true]);
+  });
+}); });
+
+// ── 2. OpsCore refuses (an Early Alumnus fee is already in his ledger), a future meeting date, a cancelled confirm ──
+t(function () {
+  var w = world('S27');
+  w.ledger.S27.U1.earlyalum_S27 = { type: 'charge', item: 'Early Alumnus fee', amount: 90, dueDate: DUE, date: '2027-01-10', accruesLate: true, createdBy: 'TR1', createdAt: SENT };
+  return buPage(ADMIN, w).then(function (p) {
+    return p.decide('U1', 'approved').then(function () {
+      eq('a second fee: the OpsCore message is shown and nothing is written', [p.db.log.updates.length, p.text('ea-status'), p.log.confirms.length], [0, 'He already has an Early Alumnus fee in S27.', 0]);
+      return p.decide('U2', 'approved', '2999-01-01');
+    }).then(function () {
+      eq('a meeting date after today: refused, nothing written', [p.db.log.updates.length, p.text('ea-status')], [0, 'The meeting date cannot be after today.']);
+    });
+  }).then(function () { return buPage(ADMIN, world('S27'), [], false); }).then(function (p) {
+    return p.decide('U1', 'approved').then(function () {
+      eq('a cancelled confirm writes nothing', [p.log.confirms.length, p.db.log.updates.length, p.db.read('earlyAlum/S27/U1')], [1, 0, null]);
+    });
+  }).then(function () {
+    // The approval reads his ledger, then the page cannot read it again: his row cannot show the Treasurer instruction,
+    // so the banner under the list says it.
+    return buPage(ADMIN, world('S27'), function (q, log) { return log.updates.length > 0 && q.indexOf('ledger') === 0; });
+  }).then(function (p) {
+    return p.decide('U2', 'approved').then(function () {
+      eq('dues kept and the ledger cannot be read again: the instruction shows in the banner',
+        [p.db.log.updates.length, !!p.eaRow('U2').querySelector('.ea-note'), p.hidden('ea-treasurer'), p.text('ea-treasurer')],
+        [1, false, false, 'Blake Fenn: Dues already paid: reverse the payment and the charge on the Treasurer page, then refund or record it.']);
+    });
+  }).then(function () { return buPage(ADMIN, world('S27'), ['ledger/S27/U2', 'ledger']); }).then(function (p) {
+    return p.decide('U2', 'approved').then(function () {
+      eq('the ledger cannot be read: nothing is written (a refused read never counts as "no dues")', [p.db.log.updates.length, /cannot read ledger/.test(p.text('ea-status'))], [0, true]);
+    });
+  });
+});
+
+// ── 3. An exec with members and finance who is not an admin ──
+t(function () { return buPage(EXEC, world('S27')).then(function (p) {
+  eq('exec: Approve and Deny on a request', p.eaButtons('U1'), ['approved:Approve', 'denied:Deny']);
+  eq('exec: no Apply button', p.applyButtons(), []);
+  var n0 = p.db.log.updates.length;
+  return p.decide('U1', 'approved').then(function () {
+    var u = p.lastUpdate();
+    eq('exec approval: one update with the decision and the money, signed by him, and NO status paths (users is admin only)',
+      [p.db.log.updates.length - n0, u['earlyAlum/S27/U1'].decidedBy, ledgerPaths(u).length, stamped(u), u['ledger/S27/U1/earlyalum_S27'].createdBy,
+        Object.keys(u).some(function (k) { return /^(users|directory|statusHistory)\//.test(k); })],
+      [1, 'EX1', 2, true, 'EX1', false]);
+    eq('exec approval: the confirm says an admin applies the status', /An admin applies his status/.test(p.log.confirms[p.log.confirms.length - 1]), true);
+    eq('exec approval: the status now waits under Status changes to apply, with no button for him',
+      [p.applyRows().filter(function (r) { return /Avery/.test(r); }), p.applyButtons(), /An admin applies them/.test(p.text('apply-hint'))], [['Avery Quill #501 -> Alumni'], [], true]);
+    eq('exec: a recorded decision has no change button for him', p.eaButtons('U1'), []);
+  });
+}); });
+
+// ── 4. A members-only holder ──
+t(function () { return buPage(MEMBERS_ONLY, world('S27'), ['ledger', 'statusHistory']).then(function (p) {
+  eq('members only: Deny, no Approve', p.eaButtons('U1'), ['denied:Deny']);
+  eq('members only: the changes to apply cannot be listed (no status history), the tile says so',
+    [p.applyRows(), /cannot be read with your access/.test(p.text('apply-hint')), p.text('bu-changes')], [[], true, '—']);
+  var reads0 = p.db.log.reads.length;
+  return p.decide('U1', 'denied').then(function () {
+    var u = p.lastUpdate();
+    eq('members only: a denial writes the decision alone and reads no ledger',
+      [Object.keys(u), u['earlyAlum/S27/U1'].decision, u['earlyAlum/S27/U1'].decidedBy, p.db.log.reads.slice(reads0).some(function (r) { return r.indexOf('ledger') === 0; })],
+      [['earlyAlum/S27/U1'], 'denied', 'MB1', false]);
+    eq('members only: no change button after the decision', p.eaButtons('U1'), []);
+    p.$('btn-export').fire('click');
+    eq('members only: Export works for him (the page is members and admins only)', [p.log.files.length, p.log.files[0] && p.log.files[0].name], [1, 'brother-updates_S27.xlsx']);
+  });
+}); });
+
+// ── 5. Before the term starts (F26 current, the S27 window open) ──
+t(function () { return buPage(ADMIN, world('F26')).then(function (p) {
+  eq('before Start: the changes Start applies (an update and a passed graduation), no Apply',
+    [p.text('apply-h'), p.applyRows(), p.applyButtons(), p.text('bu-changes-label')], ['Changes at the start of Spring 2027', ['Emery Gale #505 -> Co-op', 'Indigo Kade #509 -> Alumni'], [], 'Changes at Start']);
+  return p.decide('U1', 'approved').then(function () {
+    var u = p.lastUpdate();
+    eq('before Start: an admin approval writes the decision and the S27 money, but no status (Start applies it)',
+      [Object.keys(u).some(function (k) { return /^(users|directory|statusHistory)\//.test(k); }), ledgerPaths(u).length, /when Spring 2027 starts/.test(p.log.confirms[p.log.confirms.length - 1])], [false, 2, true]);
+    eq('before Start: the approval now shows in the changes at Start', p.applyRows().indexOf('Avery Quill #501 -> Alumni') !== -1, true);
+  });
+}); });
+
+// ── 6. The rules not published yet: every new read is refused ──
+t(function () { return buPage(ADMIN, world('S27'), NEW_NODES).then(function (p) {
+  eq('not published: one calm line, no counts, no lists, nothing written',
+    [p.hidden('bu-unread'), p.text('bu-unread'), p.hidden('bu-body'), p.text('bu-sent'), p.q('#ea-list li').length, p.db.log.updates.length, p.hidden('page-status')],
+    [false, 'The Brother updates cannot be read yet, so there is nothing to show here. Everything else in the portal works as usual.', true, '—', 0, 0, true]);
+}); });
+t(function () { return buPage(ADMIN, world('S27'), ['updates']).then(function (p) {
+  eq('the updates refused (the window readable): the calm line names the term, no counts',
+    [p.hidden('bu-unread'), /Spring 2027 updates cannot be read yet/.test(p.text('bu-unread')), p.hidden('bu-body')], [false, true, true]);
+}); });
+t(function () { return buPage(ADMIN, world('S27'), ['earlyAlum']).then(function (p) {
+  eq('the Early Alumnus decisions refused: no list and no count that look real',
+    [/cannot be read yet/.test(p.text('ea-hint')), p.q('#ea-list li').length, p.text('bu-ea-open'), p.text('bu-changes')], [true, 0, '—', '—']);
+  p.$('btn-export').fire('click');
+  eq('... and the export is refused rather than missing data', [p.log.files.length, /Nothing was exported/.test(p.text('export-status'))], [0, true]);
+}); });
+t(function () { var w = world('S27'); delete w.updateWindows; return buPage(ADMIN, w).then(function (p) {
+  eq('no window opened yet: says so plainly', [p.hidden('bu-unread'), /No update window has been opened yet/.test(p.text('bu-unread'))], [false, true]);
+}); });
+
+// ── 7. The export ──
+t(function () { return buPage(ADMIN, world('S27')).then(function (p) {
+  p.$('btn-export').fire('click');
+  var f = p.log.files[0], aoa = f && f.sheets[0].aoa, head = aoa && aoa[0];
+  var row = aoa && aoa.filter(function (r) { return /^Harper/.test(r[0]); })[0];
+  function col(nm) { return row[head.indexOf(nm)]; }
+  eq('export: one sheet named for the term, a row per asked brother or sender (8 asked, U7 alumnus not)', [f.name, f.sheets[0].name, aoa.length - 1], ['brother-updates_S27.xlsx', 'Updates S27', 8]);
+  eq('export: text a spreadsheet could run is made safe (a leading apostrophe); numbers stay numbers; markup stays text',
+    [col('Phone'), col('Bio'), col('GPA'), col('Name'), col('Graduation'), col('School email')],
+    ["'+1 803 555 0108", '\'=HYPERLINK("https://example.com","x")', 3.4, 'Harper <b>Jun</b>', 'Spring 2028', 'u8@school.example']);
+  var u9 = aoa.filter(function (r) { return /^Indigo/.test(r[0]); })[0];
+  eq('export: who entered an update for him', u9[head.indexOf('Entered by')], 'Morgan Records');
+  var cells = []; aoa.forEach(function (r) { r.forEach(function (c) { cells.push(c); }); });
+  eq('export: no cell starts with = + - @ unguarded', cells.filter(function (c) { return typeof c === 'string' && /^[=+\-@\t\r]/.test(c); }), []);
+}); });
+
+// ── 8. Treasurer: the dues flag, and nothing changes when the new reads are refused ──
+function trPage(world, denied) {
+  return page({ html: TR_HTML, scripts: [['portal/js/treasurer.js', TR_JS]], me: { uid: 'TR1', name: 'Taylor Treasurer', role: 'brother', perms: { finance: true } }, world: world, denied: denied });
+}
+function trWorld() {
+  var w = world('S27');
+  w.directory.U2.status = 'coop';     // paid part of his dues, now co-op: refund
+  w.directory.U9.status = 'alumnus';  // owes his dues, now Alumni: reverse
+  w.ledger.S27.U5 = { dues_S27: dues() };   // active, owes: no flag
+  return w;
+}
+function rows(p) { return p.q('#bal-list details.bal-row').map(function (d) { return d.getAttribute('data-uid'); }).sort(); }
+t(function () { return trPage(trWorld()).then(function (p) {
+  function chip(uid) { var d = p.q('#bal-list details.bal-row').filter(function (x) { return x.getAttribute('data-uid') === uid; })[0]; return d ? d.querySelectorAll('.chip').map(function (c) { return c.textContent; }).filter(function (x) { return /Charged dues/.test(x); }) : null; }
+  eq('Treasurer: "Charged dues, now ..." on a co-op who paid and an Alumni who owes, not on an active brother', [chip('U2'), chip('U9'), chip('U5'), chip('U1')], [['Charged dues, now Co-op'], ['Charged dues, now Alumni'], [], []]);
+  var note = p.q('#bal-list details.bal-row').filter(function (x) { return x.getAttribute('data-uid') === 'U2'; })[0].querySelector('.rd--warn').textContent;
+  eq('Treasurer: the refund case says to reverse the payment and the charge, then refund or record it', /reverse the payment and the dues charge, then refund or record it/.test(note), true);
+  var all = rows(p);
+  p.$('bal-filter').value = 'duesfix';
+  p.$('bal-filter').fire('change');
+  eq('Treasurer: the "Dues to fix" filter lists only the flagged brothers', rows(p), ['U2', 'U9']);
+  eq('Treasurer: the filter is offered', p.q('#bal-filter option').map(function (o) { return o.getAttribute('value') + ':' + o.textContent; }).indexOf('duesfix:Dues to fix') !== -1, true);
+  return trPage(trWorld(), NEW_NODES).then(function (p2) {
+    eq('Treasurer: with every new node refused the page is the same (it reads none of them)', [rows(p2), all.length > 0, p2.hidden('page-status'), p2.db.log.reads.some(function (r) { return NEW_NODES.some(function (n) { return r.indexOf(n) === 0; }); })], [all, true, true, false]);
+  });
+}); });
+
+chain.then(function () {
+  console.log('');
+  console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
+  process.exit(fail ? 1 : 0);
+}).catch(function (err) { console.error(err); process.exit(2); });

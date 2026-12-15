@@ -17,6 +17,7 @@
   function pill(t, cls) { return '<span class="chip' + (cls ? ' chip--' + cls : '') + '">' + esc(t) + '</span>'; }
   function today() { return C.ymd(new Date()); }
   var cap = C.cap;
+  function statusLabel(st) { return (S.statuses && S.statuses[st] && S.statuses[st].label) || cap(st); }
   /** A date as the page shows it: 'Sep 10' (this page is the current term only, so no year). */
   var day = C.shortDate;
   var labelOf = C.termLabel;
@@ -150,7 +151,8 @@
       if (!led.charges.length) return;
       var d = all.directory[uid];
       var dem = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), S, { pnm: C.pledgeRules(d, term) });   // a pledge, or a new brother in the term he pledged, owes the pledge hours, as on Stats
-      out.push({ uid: uid, name: name(uid), roll: C.rollKey(d.rollNumber), status: d.status, pays: paysDues(d), isNew: newBrother(d), led: led, dem: dem });
+      // flag: brother dues charged while his status no longer pays them ('reverse' or 'refund', OpsCore.duesStatusFlag)
+      out.push({ uid: uid, name: name(uid), roll: C.rollKey(d.rollNumber), status: d.status, pays: paysDues(d), isNew: newBrother(d), led: led, dem: dem, flag: C.duesStatusFlag(led, d.status, S) });
     });
     return out;
   }
@@ -178,6 +180,7 @@
       if (f === 'late') return anyLate;
       if (f === 'plan') return anyPlan;
       if (f === 'clear') return r.led.balance <= 0;
+      if (f === 'duesfix') return !!r.flag;
       return true;
     }).sort(function (a, b) { return b.led.balance - a.led.balance || a.name.localeCompare(b.name); });
     $('bal-list').innerHTML = shown.length ? shown.map(renderPerson).join('') : '<p class="section-empty">Nobody matches.</p>';
@@ -200,6 +203,7 @@
     var over = r.led.overpaid > 0.005;
     if (over) chips += pill('Overpaid', 'warn');
     if (r.dem.standing === 'bad') chips += pill('Bad standing', 'bad');
+    if (r.flag) chips += pill('Charged dues, now ' + statusLabel(r.status), 'warn');
     var body = r.led.charges.map(function (c) {
       var hist = c.history.map(function (h) { return '<div class="charge-hist"><span>' + esc(day(h.date)) + ' · ' + esc(h.type) + (h.amount ? ' ' + money(h.amount) : '') + (h.method ? ' (' + esc(cap(h.method)) + ')' : '') + (h.note ? ' · ' + esc(h.note) : '') + '</span><button type="button" class="btn-text rev-btn" data-uid="' + esc(r.uid) + '" data-key="' + esc(h.key) + '">reverse</button></div>'; }).join('');
       var acts = c.settled ? '' :
@@ -218,12 +222,15 @@
         hist + acts + '</div>';
     }).join('');
     var overNote = over ? '<div class="rd rd--warn">Overpaid ' + money(r.led.overpaid) + '. Refund it, or reverse the payment and record it again on what they owe.</div>' : '';
+    // Dues charged, but the status no longer pays them: what to do (no money changes here; the buttons below do it)
+    var flagNote = !r.flag ? '' : '<div class="rd rd--warn">Status is now ' + esc(statusLabel(r.status)) + ', which does not pay dues: ' +
+      (r.flag === 'refund' ? 'reverse the payment and the dues charge, then refund or record it.' : 'reverse the dues charge (reverse charge, below).') + '</div>';
     var buyout = r.dem.standing === 'bad' && r.dem.buyout ? '<div class="rd rd--bad"><p class="charge-bad">Bad standing · buy-out ' + money(r.dem.buyout) + ' resets ' + r.dem.total + ' demerits to 0</p><button type="button" class="btn secondary btn-block act" data-a="buyout" data-uid="' + esc(r.uid) + '" data-amount="' + r.dem.buyout + '" data-total="' + r.dem.total + '">Record buy-out paid</button></div>' : '';
     return '<details class="cand bal-row" data-uid="' + esc(r.uid) + '"><summary>' +
       '<span class="bal-row-name">' + esc(r.name) + (r.roll ? ' <span class="bal-row-roll">#' + esc(r.roll) + '</span>' : '') + (C.isActiveStatus(r.status, S) ? '' : ' ' + pill(r.status)) + (r.isNew ? ' ' + pill('New brother') : '') + '</span>' +
       '<span class="bal-row-total ' + (r.led.balance > 0 ? 'is-owing' : 'is-clear') + '">' + money(r.led.balance) + '</span>' +
       '<span class="bal-row-chips">' + chips + '</span></summary>' +
-      '<div class="bal-row-body">' + overNote + body + buyout + '</div></details>';
+      '<div class="bal-row-body">' + flagNote + overNote + body + buyout + '</div></details>';
   }
 
   function wireBalances() {

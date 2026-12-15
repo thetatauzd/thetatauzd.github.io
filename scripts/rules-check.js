@@ -877,6 +877,55 @@ refuses('Early Alumnus: a key that is not a term code is refused, admins include
   refuses('Early Alumnus: in that update the approval itself is refused too (it needs finance)', BW, 'MB1', mb, 'no .write grants /earlyAlum/F26/BR1');
 })();
 
+// 10j. The Brother updates screen's own writes, built by the same OpsCore.earlyAlumDecision the page uses. An admin's
+// approval in the started term adds his status the way PortalOps.saveUser writes it (users, directory, a statusHistory
+// row) in that one update; anyone else's approval must leave the status out (users is admin only), and Apply is
+// saveUser's paths plus the applied mark.
+(function () {
+  var S0 = OpsCore.withDefaults({});
+  function decision(who, name, extra) {
+    var input = { term: 'F26', uid: 'BR1', decision: 'approved', meetingDate: '2026-12-14', today: '2026-12-15', now: STAMP, me: { uid: who, name: name },
+      ledger: clone(BW.ledger.F26.BR1), settings: S0, requestedAt: STAMP, reversalKey: 'k' + who, prior: null };
+    Object.keys(extra || {}).forEach(function (k) { input[k] = extra[k]; });
+    return OpsCore.earlyAlumDecision(input);
+  }
+  function statusPaths(uid, to, by) {   // what saveUser adds for a status change
+    var w = {}, u = clone(BW.users[uid]);
+    u.status = to; u.updatedBy = by; u.updatedAt = STAMP;
+    w['users/' + uid] = u;
+    w['directory/' + uid] = { name: 'Avery Quill', rollNumber: '501', status: to, positions: {}, sortOrder: 0 };
+    w['statusHistory/' + uid + '/h1'] = { from: 'active', to: to, effective: '2026-12-15', by: by, byName: 'x', at: STAMP };
+    return w;
+  }
+  function merge(a, b) { var o = {}; [a, b].forEach(function (x) { Object.keys(x).forEach(function (k) { o[k] = x[k]; }); }); return o; }
+  var byAdmin = decision('AD1', 'Jordan Admin'), byExec = decision('EX1', 'Riley Exec');
+  ok('Page writes: the fixture approval reverses the unpaid dues and charges the fee', !!byAdmin.duesReversal && !!byAdmin.fee && Object.keys(byAdmin.writes).length === 3);
+  allows('Page writes: an admin approves in the started term with his status in the same update', BW, 'AD1', merge(byAdmin.writes, statusPaths('BR1', 'alumnus', 'AD1')));
+  allows('Page writes: an exec (members and finance, not an admin) approves without the status', BW, 'EX1', byExec.writes);
+  refuses('Page writes: the same approval with the status is refused as a whole (users is admin only), so the page leaves it to an admin', BW, 'EX1',
+    merge(byExec.writes, statusPaths('BR1', 'alumnus', 'EX1')), 'no .write grants /users/BR1');
+  allows('Page writes: a members-only holder records a denial (the decision alone)', BW, 'MB1', decision('MB1', 'Morgan Records', { decision: 'denied', ledger: null }).writes);
+  var paidLedger = clone(BW.ledger.F26.BR1);
+  paidLedger.p1 = withAudit({ type: 'payment', chargeId: 'dues_F26', amount: 100, date: '2026-12-01', method: 'cash' }, 'TR1');
+  var w0 = clone(BW); w0.ledger.F26.BR1 = paidLedger;
+  var paid = decision('EX1', 'Riley Exec', { ledger: clone(paidLedger) });
+  ok('Page writes: dues partly paid: no reversal, the fee and the decision only', !paid.duesReversal && paid.duesKept && Object.keys(paid.writes).length === 2);
+  allows('Page writes: that approval passes for an exec', w0, 'EX1', paid.writes);
+  // An admin changes an approval to a denial: the fee reversal goes with the decision; only an admin may.
+  var w1 = clone(BW);
+  Object.keys(byAdmin.writes).forEach(function (p) { w1 = setAt(w1, segs(p), byAdmin.writes[p]); });
+  var undo = decision('AD1', 'Jordan Admin', { decision: 'denied', ledger: clone(w1.ledger.F26.BR1), prior: clone(w1.earlyAlum.F26.BR1), reversalKey: 'kAD2' });
+  ok('Page writes: the change to a denial reverses the unpaid fee', !!undo.feeReversal && undo.feeReversal.reverses === 'earlyalum_F26' && undo.duesStayReversed);
+  allows('Page writes: an admin changes the approval to a denial with the fee reversal in one update', w1, 'AD1', undo.writes);
+  refuses('Page writes: an exec who is not an admin cannot (the decision is locked)', w1, 'EX1',
+    decision('EX1', 'Riley Exec', { decision: 'denied', ledger: clone(w1.ledger.F26.BR1), prior: clone(w1.earlyAlum.F26.BR1), reversalKey: 'kEX2' }).writes, 'no .write grants /earlyAlum/F26/BR1');
+  // Apply (admin): saveUser's paths and the applied mark, signed by him.
+  var mark = { 'updateMarks/F26/BR1/appliedAt': STAMP, 'updateMarks/F26/BR1/appliedBy': 'AD1', 'updateMarks/F26/BR1/appliedByName': 'Jordan Admin', 'updateMarks/F26/BR1/appliedStatus': 'coop' };
+  allows('Page writes: Apply by an admin (status and the applied mark in one update)', BW, 'AD1', merge(statusPaths('BR1', 'coop', 'AD1'), mark));
+  refuses('Page writes: Apply by a members holder is refused (the page shows Apply to admins only)', BW, 'MB1',
+    merge(statusPaths('BR1', 'coop', 'MB1'), { 'updateMarks/F26/BR1/appliedAt': STAMP, 'updateMarks/F26/BR1/appliedBy': 'MB1' }), 'no .write grants /users/BR1');
+})();
+
 console.log('');
 console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
 process.exit(fail ? 1 : 0);

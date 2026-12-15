@@ -352,6 +352,7 @@
       { href: 'treasurer', label: 'Treasurer', perm: ['finance'] },
       { href: 'service', label: 'Service hours', perm: ['service', 'standards'] },
       { href: 'marshal', label: 'Marshal', perm: ['pledges', 'standards'] },
+      { href: 'brother-updates', label: 'Brother updates', perm: ['members'] },
       { href: 'semester', label: 'Semester setup', perm: ['settings', 'attendance'] },
       { href: 'settings', label: 'Chapter settings', perm: ['settings'] },
       { href: 'https://github.com/thetatauzd/thetatauzd.github.io/blob/main/portal/docs/officer-guide.md', label: 'Officer guide', officer: true }

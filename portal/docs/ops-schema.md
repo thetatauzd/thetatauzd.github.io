@@ -194,7 +194,8 @@ pledgeAttendance/{classId}/{meetingId}/{uid} { present, markedBy, markedAt }
 Each semester every brother (active, co-op, abroad) and every pledge sends an update: his status for the semester, an
 Early Alumnus request and his info. The math is pure in `ops-core.js` (`mustSendUpdate`, `openUpdateTerm`,
 `isUpdateExempt`, `portalPath`, `updateReturnPath`, `nextStatus`, `statusChanges`, `brotherListDiff`, `earlyAlumEntries`, `duesStatusFlag`, `gradTermFromText`,
-`gradText`). `members` is the capability ("Member records").
+`gradText`, `updateCounts`, `updateNotSent`, `earlyAlumRequests`, `statusesToApply`, `earlyAlumDecision`, `sheetCell`). `members` is the capability
+("Member records").
 
 ```
 memberRecords/{uid}       { gpa (number 0 to 4), phone, personalEmail, schoolEmail, birthday 'YYYY-MM-DD',
@@ -246,9 +247,10 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
 - **Officer marks** live in `updateMarks`, not in the update, so a brother's own save of `updates/{term}/{uid}` can
   never wipe them. A brother reads his own marks and never writes them.
   `enteredBy`, `appliedBy` and `brotherList/sentBy` must be the writer's uid or keep the value already stored, and
-  `brotherList/fields` must hold at least one field. `portal/js/members-db.js` (`PortalMembers`) is the only code that
-  reads and writes these nodes: `send` cleans every field and names a bad one before it writes anything, writes only
-  what changed, writes the photo only when it changed, and adds the `enteredBy` marks only when an officer sends.
+  `brotherList/fields` must hold at least one field. `portal/js/members-db.js` (`PortalMembers`) writes the records,
+  profiles, photos, updates, windows and the `enteredBy` marks: `send` cleans every field and names a bad one before it
+  writes anything, writes only what changed, writes the photo only when it changed, and adds the `enteredBy` marks only
+  when an officer sends. The Brother updates screen (below) writes `earlyAlum` and the `applied*` marks.
 - **Resume bank.** A resume link is kept only while `resumeBankOk` is true. The test sits on the whole profile
   (`memberProfiles/{uid}` `.validate`), because a removed field runs no rule of its own: unticking (`false`) or
   removing `resumeBankOk` (`null`) while a link is stored is refused, for officers too. The page removes `resumeUrl`
@@ -259,6 +261,30 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   ledger entries. After that only an admin may change or delete it. The approval's ledger entries also need `finance`
   (or admin): one refused path refuses the whole update. So the page offers Approve to admins and to holders of
   `members` and `finance`, and Deny to admins and `members` holders.
+- **The Brother updates screen** (`brother-updates.html`, `js/brother-updates.js`; admins and `members` holders,
+  "Brother updates" in Chapter Ops) works on the newest window's term. It reads that term through
+  `PortalMembers.loadTerm`, whose `denied` list names every part it could not read: a refused read shows a plain
+  "cannot be read yet" line, never a count or a list. Tabs: Status (the status changes, the Early Alumnus requests,
+  everyone's status) and Not sent yet; Export to Excel (every update with his info; `OpsCore.sheetCell` puts an
+  apostrophe before text that starts with `= + - @`).
+  - Status changes: before the term starts, the changes Start applies (`statusChanges`), nothing to do on the page.
+    While it is the current term, `statusesToApply`: an update (its `submittedAt`) or an Early Alumnus approval (its
+    `decidedAt`) dated after his last `statusHistory` entry and after `updateMarks appliedAt`, so an old answer never
+    undoes a change an admin made by hand; a passed graduation waits for Start. Apply is admin only:
+    `PortalOps.saveUser(uid, { status }, me, extra)` with `extra` = `updateMarks/{term}/{uid}/appliedAt, appliedBy,
+    appliedByName, appliedStatus`, all in saveUser's one update.
+  - Early Alumnus decision: `OpsCore.earlyAlumDecision` builds `earlyAlum/{term}/{uid}` and the ledger entries of that
+    term only (the reversal of his unpaid brother dues, the fee under `chargeKey`, none for a $0 fee), each with
+    `createdBy`, `createdByName` and `createdAt`, from his ledger read for sure (`loadTermFacts` +
+    `requireReadable(all, ['ledger'])`). It throws on a bad input, a meeting date after today, a second approval or
+    a second fee; the page shows the message and writes nothing. When an admin approves in the current term his status
+    (Alumni) goes in the same update through `saveUser`'s `extra`; anyone else's approval leaves it to an admin's Apply,
+    and before the term starts Start applies it. When his dues stay charged (`duesKept`: paid on or carried) nothing is
+    reversed and the page says "Dues already paid: reverse the payment and the charge on the Treasurer page, then
+    refund or record it." An admin may change a decision: approved to denied reverses the unpaid fee in the same update
+    (refused while anything is paid or carried on it); his dues stay reversed and his status is set on User Management.
+  - The Treasurer page flags brother dues charged to a status that no longer pays them (`duesStatusFlag`): a chip
+    "Charged dues, now Co-op", a note on what to do, and the Balances filter "Dues to fix". It reads no new node.
 - An approved member (not a pending sign-up) may write his own record and profile but never delete the whole node;
   he may remove his own photo.
 - **Not published yet.** These seven nodes are in `firebase-database.rules.json` but not on the live database. The

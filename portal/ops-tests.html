@@ -886,6 +886,113 @@
       [C.duesStatusFlag(dsSum(), 'active', S), C.duesStatusFlag(dsSum(), undefined, S), C.duesStatusFlag(dsSum(), 'coop', C.withDefaults({ statuses: { coop: { chargedDues: true } } })), C.duesStatusFlag(C.ledgerSummary({}, S), 'coop', S),
         C.duesStatusFlag(C.ledgerSummary({ pnmdues_S27: { type: 'charge', item: 'PNM dues', amount: 295, date: '2027-01-10' } }, S), 'coop', S), C.duesStatusFlag(dsSum({ w1: { type: 'waiver', chargeId: 'dues_S27', amount: 0, date: '2027-01-15' } }), 'coop', S), C.duesStatusFlag(null, 'coop', S)],
       [null, null, null, null, null, null, null]);
+    // ── The Brother updates screen: who has not sent, the Early Alumnus list, the status changes to apply ──
+    var bsDir = { u1: { name: 'Quinn Ash', status: 'active' }, u2: { name: 'avery Bell', status: 'pnm' }, u3: { name: 'Casey Dune', status: 'alumnus' }, u4: { name: 'Drew Elm', status: 'pending' },
+      u5: { name: 'Blake Fenn', status: 'coop' }, u6: { name: 'Emery Gale', status: 'abroad' } };
+    var bsUps = { u5: { submittedAt: '2027-01-02T10:00:00.000Z' }, u3: {}, u6: {} };
+    eq('updateNotSent: the asked brothers (active, co-op, abroad, pledge) with no update, by name; alumni and pending are left out, an empty node is not an update',
+      [C.updateNotSent(bsDir, bsUps), C.updateNotSent(bsDir, null), C.updateNotSent(null, bsUps)], [['u2', 'u6', 'u1'], ['u2', 'u5', 'u6', 'u1'], []]);
+    eq('updateNotSent agrees with updateCounts', C.updateNotSent(bsDir, bsUps).length, C.updateCounts(bsDir, bsUps).asked - C.updateCounts(bsDir, bsUps).sent);
+    var eaDir = { a: { name: 'Avery Quill', status: 'active' }, b: { name: 'Blake Fenn', status: 'active' }, c: { name: 'Casey Dune', status: 'coop' }, e: { name: 'Emery Gale', status: 'active' } };
+    var eaUps = { a: { status: 'active', earlyAlum: true, submittedAt: '2027-01-05T10:00:00.000Z' }, b: { status: 'active', earlyAlum: false, submittedAt: '2027-01-06T10:00:00.000Z' },
+      c: { status: 'coop', earlyAlum: true, submittedAt: '2027-01-04T10:00:00.000Z' }, d: { status: 'active', earlyAlum: true, submittedAt: '2027-01-04T10:00:00.000Z' }, e: { status: 'active', submittedAt: '2027-01-04T10:00:00.000Z' } };
+    var eaRecs = { b: { decision: 'denied', meetingDate: '2027-01-18', requestedAt: '2026-12-20T10:00:00.000Z' }, c: { decision: 'approved', meetingDate: '2027-01-18' }, e: { meetingDate: '2027-01-18' } };
+    eq('earlyAlumRequests: every brother who asks in his update or has a recorded decision; undecided first, then by name; not in the directory is left out',
+      C.earlyAlumRequests(eaDir, eaUps, eaRecs),
+      [{ uid: 'a', asked: true, requestedAt: '2027-01-05T10:00:00.000Z', record: null },
+        { uid: 'b', asked: false, requestedAt: '2026-12-20T10:00:00.000Z', record: eaRecs.b },
+        { uid: 'c', asked: true, requestedAt: '2027-01-04T10:00:00.000Z', record: eaRecs.c }]);
+    eq('earlyAlumRequests: nothing to list', [C.earlyAlumRequests(eaDir, null, null), C.earlyAlumRequests(null, eaUps, eaRecs)], [[], []]);
+    var stChanges = [{ uid: 'a', from: 'active', to: 'coop', why: 'update' }, { uid: 'b', from: 'active', to: 'alumnus', why: 'graduated' }, { uid: 'c', from: 'coop', to: 'active', why: 'update' },
+      { uid: 'd', from: 'active', to: 'alumnus', why: 'early alumnus' }, { uid: 'e', from: 'active', to: 'abroad', why: 'update' }, { uid: 'f', from: 'active', to: 'coop', why: 'update' },
+      { uid: 'g', from: 'active', to: 'abroad', why: 'update' }, { uid: 'h', from: 'active', to: 'alumnus', why: 'early alumnus' }];
+    var stUps = { a: { status: 'coop', submittedAt: '2027-01-20T10:00:00.000Z' }, c: { status: 'active', submittedAt: '2027-01-05T10:00:00.000Z' }, e: { status: 'abroad', submittedAt: '2027-01-21T10:00:00.000Z' },
+      f: { status: 'coop' }, g: { status: 'abroad', submittedAt: '2027-01-23T10:00:00.000Z' } };
+    var stEa = { d: { decision: 'approved', decidedAt: '2027-01-25T10:00:00.000Z' }, h: { decision: 'approved', decidedAt: '2027-01-11T10:00:00.000Z' } };
+    var stMarks = { e: { appliedAt: '2027-01-22T10:00:00.000Z' }, g: { appliedAt: '2027-01-22T10:00:00.000Z' } };
+    var stHist = { a: { h1: { at: '2027-01-10T10:00:00.000Z' }, h2: { at: 'junk' } }, c: { h1: { at: '2027-01-10T10:00:00.000Z' } }, h: { h1: { at: '2027-01-11T10:00:05.000Z' } } };
+    eq('statusesToApply: only an update or an Early Alumnus approval dated after his last status change and after it was last applied; a graduation waits for Start',
+      C.statusesToApply(stChanges, stUps, stEa, stMarks, stHist),
+      [{ uid: 'a', from: 'active', to: 'coop', why: 'update', since: '2027-01-20T10:00:00.000Z' }, { uid: 'd', from: 'active', to: 'alumnus', why: 'early alumnus', since: '2027-01-25T10:00:00.000Z' },
+        { uid: 'g', from: 'active', to: 'abroad', why: 'update', since: '2027-01-23T10:00:00.000Z' }]);
+    eq('statusesToApply: with no history or marks every dated change is listed; nothing given lists nothing',
+      [C.statusesToApply(stChanges, stUps, stEa, null, null).map(function (c) { return c.uid; }), C.statusesToApply(null, stUps, stEa, stMarks, stHist)], [['a', 'c', 'd', 'e', 'g', 'h'], []]);
+    // earlyAlumDecision: the whole decision as the page writes it, in one update (Review Focus 4)
+    var edNow = '2027-01-20T15:00:00.000Z', edMe = { uid: 'EX1', name: 'Riley Officer' };
+    function edIn(extra) {
+      var o = { term: 'S27', uid: 'u1', decision: 'approved', meetingDate: '2027-01-18', today: '2027-01-20', now: edNow, me: edMe, ledger: { dues_S27: eaDues() }, settings: eaS,
+        requestedAt: '2027-01-05T10:00:00.000Z', reversalKey: 'rk1', prior: null };
+      Object.keys(extra || {}).forEach(function (k) { o[k] = extra[k]; });
+      return o;
+    }
+    function edStamp(e) { e.createdBy = 'EX1'; e.createdByName = 'Riley Officer'; e.createdAt = edNow; return e; }
+    function edRec(extra) {
+      var r = { decision: 'approved', meetingDate: '2027-01-18', decidedBy: 'EX1', decidedByName: 'Riley Officer', decidedAt: edNow, requestedAt: '2027-01-05T10:00:00.000Z' };
+      Object.keys(extra || {}).forEach(function (k) { if (extra[k] === undefined) delete r[k]; else r[k] = extra[k]; });
+      return r;
+    }
+    function edThrows(extra) { try { C.earlyAlumDecision(edIn(extra)); return ''; } catch (e) { return e.message; } }
+    var edUnpaid = C.earlyAlumDecision(edIn());
+    eq('earlyAlumDecision: dues unpaid: the decision, the dues reversal and the fee, in one set of writes',
+      edUnpaid.writes, { 'earlyAlum/S27/u1': edRec({ feeChargeKey: 'earlyalum_S27', duesReversalKey: 'rk1' }),
+        'ledger/S27/u1/rk1': edStamp({ type: 'reversal', reverses: 'dues_S27', date: '2027-01-20', note: 'Early Alumnus approved Jan 18, 2027' }),
+        'ledger/S27/u1/earlyalum_S27': edStamp(eaFee()) });
+    eq('earlyAlumDecision: dues unpaid: what the page tells the officer',
+      [edUnpaid.fee.amount, edUnpaid.fee.dueDate, edUnpaid.duesReversal.reverses, edUnpaid.dues, edUnpaid.duesKept, edUnpaid.feeReversal, edUnpaid.duesStayReversed],
+      [75, '2027-02-19', 'dues_S27', { key: 'dues_S27', amount: 250, paid: 0, owed: 250 }, false, null, false]);
+    var edPart = C.earlyAlumDecision(edIn({ ledger: { dues_S27: eaDues(), p1: eaPay(100) } }));
+    eq('earlyAlumDecision: dues partly paid: no reversal (no duesReversalKey), the fee, and the Treasurer is told',
+      [Object.keys(edPart.writes), edPart.writes['earlyAlum/S27/u1'], edPart.duesReversal, edPart.dues, edPart.duesKept],
+      [['earlyAlum/S27/u1', 'ledger/S27/u1/earlyalum_S27'], edRec({ feeChargeKey: 'earlyalum_S27' }), null, { key: 'dues_S27', amount: 250, paid: 100, owed: 150 }, true]);
+    var edFull = C.earlyAlumDecision(edIn({ ledger: { dues_S27: eaDues(), p1: eaPay(250) } }));
+    eq('earlyAlumDecision: dues fully paid: no reversal, the fee, and the Treasurer is told',
+      [Object.keys(edFull.writes), edFull.dues, edFull.duesKept], [['earlyAlum/S27/u1', 'ledger/S27/u1/earlyalum_S27'], { key: 'dues_S27', amount: 250, paid: 250, owed: 0 }, true]);
+    var edNoDues = C.earlyAlumDecision(edIn({ ledger: null }));
+    eq('earlyAlumDecision: no dues charge: the decision and the fee only',
+      [Object.keys(edNoDues.writes), edNoDues.writes['earlyAlum/S27/u1'], edNoDues.dues, edNoDues.duesKept], [['earlyAlum/S27/u1', 'ledger/S27/u1/earlyalum_S27'], edRec({ feeChargeKey: 'earlyalum_S27' }), null, false]);
+    var edZero = C.earlyAlumDecision(edIn({ settings: eaFeeSetting(0) })), edZeroNone = C.earlyAlumDecision(edIn({ settings: eaFeeSetting(0), ledger: {} }));
+    eq('earlyAlumDecision: a $0 fee writes no fee entry and no fee key; unpaid dues are still reversed',
+      [Object.keys(edZero.writes), edZero.writes['earlyAlum/S27/u1'], edZero.fee, Object.keys(edZeroNone.writes)],
+      [['earlyAlum/S27/u1', 'ledger/S27/u1/rk1'], edRec({ duesReversalKey: 'rk1' }), null, ['earlyAlum/S27/u1']]);
+    eq('earlyAlumDecision: every ledger entry it writes carries createdBy (the officer), createdByName and createdAt',
+      [edUnpaid, edPart, edFull, edNoDues, edZero].map(function (d) {
+        return Object.keys(d.writes).filter(function (p) { return p.indexOf('ledger/') === 0; }).every(function (p) { var e = d.writes[p]; return e.createdBy === 'EX1' && e.createdByName === 'Riley Officer' && e.createdAt === edNow; });
+      }), [true, true, true, true, true]);
+    eq('earlyAlumDecision: no requestedAt (an officer recorded it without his request) leaves it out; the name is kept to 200 characters',
+      [Object.keys(C.earlyAlumDecision(edIn({ requestedAt: null, ledger: {} })).writes['earlyAlum/S27/u1']).indexOf('requestedAt'),
+        C.earlyAlumDecision(edIn({ me: { uid: 'EX1', name: new Array(250).join('n') }, ledger: {} })).writes['earlyAlum/S27/u1'].decidedByName.length], [-1, 200]);
+    var edDeny = C.earlyAlumDecision(edIn({ decision: 'denied', ledger: null, reversalKey: null }));
+    eq('earlyAlumDecision: a denial writes the decision only, no money',
+      [edDeny.writes, edDeny.fee, edDeny.duesReversal, edDeny.feeReversal, edDeny.duesKept, edDeny.duesStayReversed],
+      [{ 'earlyAlum/S27/u1': edRec({ decision: 'denied' }) }, null, null, null, false, false]);
+    var edPrior = { decision: 'approved', meetingDate: '2027-01-11', decidedBy: 'AD1', feeChargeKey: 'earlyalum_S27', duesReversalKey: 'rk0' };
+    var edLedApproved = { dues_S27: eaDues(), rk0: { type: 'reversal', reverses: 'dues_S27', date: '2027-01-12' }, earlyalum_S27: eaFee() };
+    var edUndo = C.earlyAlumDecision(edIn({ decision: 'denied', prior: edPrior, ledger: edLedApproved, me: { uid: 'AD1', name: 'Jordan Admin' } }));
+    eq('earlyAlumDecision: an admin changing an approval to a denial reverses the unpaid Early Alumnus fee in the same update; his dues stay reversed',
+      [edUndo.writes['ledger/S27/u1/rk1'], edUndo.writes['earlyAlum/S27/u1'].decision, Object.keys(edUndo.writes).length, edUndo.feeReversal.reverses, edUndo.duesStayReversed],
+      [{ type: 'reversal', reverses: 'earlyalum_S27', date: '2027-01-20', note: 'Early Alumnus denied Jan 18, 2027', createdBy: 'AD1', createdByName: 'Jordan Admin', createdAt: edNow }, 'denied', 2, 'earlyalum_S27', true]);
+    var edUndoNoFee = C.earlyAlumDecision(edIn({ decision: 'denied', prior: { decision: 'approved', meetingDate: '2027-01-11' }, ledger: { dues_S27: eaDues() } }));
+    eq('earlyAlumDecision: changing an approval with no fee left (a $0 fee, or already reversed) to a denial writes the decision only',
+      [Object.keys(edUndoNoFee.writes), edUndoNoFee.feeReversal, edUndoNoFee.duesStayReversed,
+        Object.keys(C.earlyAlumDecision(edIn({ decision: 'denied', prior: edPrior, ledger: { earlyalum_S27: eaFee(), r9: { type: 'reversal', reverses: 'earlyalum_S27', date: '2027-01-15' } } })).writes)],
+      [['earlyAlum/S27/u1'], null, false, ['earlyAlum/S27/u1']]);
+    eq('earlyAlumDecision: a denial after a denial (another meeting date) and an approval after a denial are allowed',
+      [Object.keys(C.earlyAlumDecision(edIn({ decision: 'denied', prior: { decision: 'denied', meetingDate: '2027-01-11' }, ledger: null })).writes),
+        Object.keys(C.earlyAlumDecision(edIn({ prior: { decision: 'denied', meetingDate: '2027-01-11' } })).writes)],
+      [['earlyAlum/S27/u1'], ['earlyAlum/S27/u1', 'ledger/S27/u1/rk1', 'ledger/S27/u1/earlyalum_S27']]);
+    eq('earlyAlumDecision: refuses (nothing to write) with a plain message the page shows as is',
+      [edThrows({ meetingDate: '2027-01-21' }), edThrows({ meetingDate: '' }), edThrows({ meetingDate: '2027-02-30' }), edThrows({ prior: { decision: 'approved', meetingDate: '2027-01-11' } }),
+        edThrows({ ledger: { dues_S27: eaDues(), earlyalum_S27: eaFee() } }), edThrows({ decision: 'maybe' }), edThrows({ me: {} }), edThrows({ uid: 'a/b' }), edThrows({ term: 'spring' }),
+        edThrows({ reversalKey: '' }), edThrows({ today: '2027-1-20' }), edThrows({ now: '' }), edThrows({ settings: eaFeeSetting('ninety') }),
+        edThrows({ decision: 'denied', prior: edPrior, ledger: { dues_S27: eaDues(), earlyalum_S27: eaFee(), p1: { type: 'payment', chargeId: 'earlyalum_S27', amount: 20, date: '2027-01-19' } } }),
+        edThrows({ decision: 'denied', prior: edPrior, ledger: edLedApproved, reversalKey: '' })],
+      ['The meeting date cannot be after today.', 'Enter the meeting date.', 'Enter the meeting date.', 'He is already approved.',
+        'He already has an Early Alumnus fee in S27.', 'The decision must be approved or denied.', 'Sign in again to record the decision.', 'That brother was not found.', 'Early Alumnus entries need the term code, like S27.',
+        'The ledger key for the reversal is missing.', 'Early Alumnus entries need the decision day as YYYY-MM-DD.', 'Early Alumnus entries need the time (now).', 'The Early Alumnus fee in Chapter Settings is not a number.',
+        'Something was paid or carried on his Early Alumnus fee. Fix it on the Treasurer page first, then change the decision.', 'The ledger key for the reversal is missing.']);
+    eq('sheetCell: text a spreadsheet could run (= + - @, a tab or a return first) gets a leading apostrophe; other values pass, blanks are empty',
+      ['=1+1', '+1 803 555 0101', '-5', '@SUM(A1)', '\tx', '\rx', 'plain', ' =x', 3.5, null, undefined, true].map(C.sheetCell),
+      ["'=1+1", "'+1 803 555 0101", "'-5", "'@SUM(A1)", "'\tx", "'\rx", 'plain', ' =x', 3.5, '', '', true]);
     // ── Family tree (js/family-tree-core.js): a small chapter with one family of four and one loner ──
     var T = window.FamilyTreeCore;
     var tree = {

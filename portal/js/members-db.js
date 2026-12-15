@@ -6,7 +6,7 @@
  *   load(uid, term)                  -> { record, profile, photo, update, marks, windowRec }   ({} when missing, denied or a bad key)
  *   send(uid, term, parts, me)       -> one multi-path update (record, profile, photo, update, marks)
  *   openWindow(term, opensAt, me)    -> opens the update window and closes the previous open one
- *   loadTerm(term)                   -> { updates, marks, records, profiles, earlyAlum, windowRec } for officers
+ *   loadTerm(term)                   -> { updates, marks, records, profiles, earlyAlum, windowRec, denied } for officers
  *
  * send() cleans and checks every field BEFORE it writes: the database refuses a whole multi-path update when one
  * leaf is wrong, so a bad field is named here, in plain words, and nothing is written. Such an error carries
@@ -281,14 +281,22 @@
     });
   }
 
-  /** Everything the officers' Brother updates screen needs for a term, by uid. Every part is {} when unreadable or the term is bad. */
+  /**
+   * Everything the officers' Brother updates screen needs for a term, by uid. Every part is {} when missing,
+   * unreadable or the term is bad; denied lists the parts whose read was refused or failed (in the order below), so
+   * the screen can say "cannot be read" instead of showing an empty list that looks real.
+   */
   function loadTerm(term) {
-    if (!TERM_RE.test(String(term))) return Promise.resolve({ updates: {}, marks: {}, records: {}, profiles: {}, earlyAlum: {}, windowRec: {} });
-    return Promise.all([
-      read('updates/' + term), read('updateMarks/' + term), read('memberRecords'), read('memberProfiles'),
-      read('earlyAlum/' + term), read('updateWindows/' + term)
-    ]).then(function (r) {
-      return { updates: obj(r[0]), marks: obj(r[1]), records: obj(r[2]), profiles: obj(r[3]), earlyAlum: obj(r[4]), windowRec: obj(r[5]) };
+    if (!TERM_RE.test(String(term))) return Promise.resolve({ updates: {}, marks: {}, records: {}, profiles: {}, earlyAlum: {}, windowRec: {}, denied: [] });
+    var names = ['updates', 'marks', 'records', 'profiles', 'earlyAlum', 'windowRec'];
+    var paths = ['updates/' + term, 'updateMarks/' + term, 'memberRecords', 'memberProfiles', 'earlyAlum/' + term, 'updateWindows/' + term];
+    var refused = {};
+    return Promise.all(paths.map(function (p, i) {
+      return db().ref(p).once('value').then(function (s) { return s.val(); }, function () { refused[names[i]] = true; return null; });
+    })).then(function (r) {
+      var out = { denied: names.filter(function (n) { return refused[n]; }) };
+      names.forEach(function (n, i) { out[n] = obj(r[i]); });
+      return { updates: out.updates, marks: out.marks, records: out.records, profiles: out.profiles, earlyAlum: out.earlyAlum, windowRec: out.windowRec, denied: out.denied };
     });
   }
 

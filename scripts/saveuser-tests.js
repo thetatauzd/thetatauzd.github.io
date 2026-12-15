@@ -27,6 +27,7 @@ function eq(name, got, want) {
 // ('rosterByName/' is 'rosterByName'), and refuses an update where one path is an ancestor of another. ──
 var store = {};
 var pushes = 0;
+var updateCount = 0;   // multi-path updates the store took
 function parts(p) { return String(p || '').split('/').filter(Boolean); }
 function clean(v, where) {
   if (Buffer.byteLength(String(where), 'utf8') > 768) throw new Error('key path longer than 768 bytes at ' + String(where).slice(0, 40) + '...');
@@ -63,6 +64,7 @@ function ref(p) {
         if (a === b || a === '' || b.indexOf(a + '/') === 0) throw new Error('Reference.update failed: path /' + a + ' is an ancestor of /' + b);
       }
       Object.keys(u).forEach(function (k, j) { clean(u[k], full[j]); });   // all or nothing, like Firebase
+      updateCount++;
       Object.keys(u).forEach(function (k) { write((p ? p + '/' : '') + k, u[k]); });
       return Promise.resolve();
     },
@@ -347,6 +349,27 @@ Promise.resolve()
       ['setAdmin' in (read('users/PA') || {}), 'setAdmin' in (read('users/OLD') || {}), read('users/PA/role'), read('users/OLD/role'), !!read('users/OLD/perms/admin')],
       [false, false, 'pending', 'brother', false]);
   })
+  // ── 17. extra: more paths in the SAME update (the Brother updates screen: an Early Alumnus decision and its ledger
+  // entries, or the applied mark, go with the status change, all or nothing) ──
+  .then(function () {
+    reset({ BRO: { name: 'Milo Brandt', role: 'brother', status: 'active', rollNumber: '903' } });
+    var extra = { 'earlyAlum/S27/BRO': { decision: 'approved', meetingDate: '2027-01-18' }, 'ledger/S27/BRO/earlyalum_S27': { type: 'charge', item: 'Early Alumnus fee', amount: 90 } };
+    var before = updateCount;
+    return P.saveUser('BRO', { status: 'alumnus' }, ADMIN, extra).then(function () { return updateCount - before; });
+  }).then(function (n) {
+    eq('extra: the status change and the extra paths are written in one update', n, 1);
+    eq('extra: ... the status, its history row and the extra paths are all stored',
+      [read('users/BRO/status'), historyRows('BRO').map(function (r) { return r.to; }), read('directory/BRO/status'), read('earlyAlum/S27/BRO/decision'), read('ledger/S27/BRO/earlyalum_S27/amount')],
+      ['alumnus', ['alumnus'], 'alumnus', 'approved', 90]);
+    return P.saveUser('BRO', { status: 'coop' }, ADMIN, { 'users/BRO': { name: 'x' } }).then(function () { return 'saved'; }, function (err) { return String(err && err.message); });
+  }).then(function (r) {
+    eq('extra: a path saveUser writes itself is refused and nothing is written', [/written by saveUser itself/.test(r), read('users/BRO/status'), read('users/BRO/name')], [true, 'alumnus', 'Milo Brandt']);
+    var before = updateCount;
+    return P.saveUser('BRO', { status: 'abroad' }, ADMIN, { 'earlyAlum/S27/BRO/decision': undefined }).then(function () { return 'saved'; }, function (err) { return [String(err && err.message).slice(0, 30), updateCount - before]; });
+  }).then(function (r) {
+    eq('extra: a bad extra value refuses the whole update (the status is not changed either)', [r[1], read('users/BRO/status')], [0, 'alumnus']);
+    return P.saveUser('BRO', { status: 'coop' }, ADMIN).then(function () { return read('users/BRO/status'); });
+  }).then(function (st) { eq('extra: left out, saveUser works as before', st, 'coop'); })
   .then(function () {
     console.log('');
     console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');

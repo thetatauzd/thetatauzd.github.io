@@ -100,8 +100,11 @@
    * the admin chose. The requested category is dropped once he is no longer pending.
    * The sign-up autofill (roster/, rosterByName/) follows OpsCore.rosterUpdates: it reads the entries first
    * and never replaces or removes another brother's entry.
+   * extra (optional): more { path: value } writes that go in the SAME update, all or nothing (the Brother updates
+   * screen sends an Early Alumnus decision with its ledger entries, or the applied mark, with the status change).
+   * A path saveUser writes itself is refused.
    */
-  function saveUser(uid, patch, profile) {
+  function saveUser(uid, patch, profile, extra) {
     return Promise.all([loadSettings(), db.ref('users/' + uid).once('value')]).then(function (r) {
       var settings = r[0];
       var cur = r[1].val() || {};
@@ -143,6 +146,10 @@
         var found = {};
         reads.forEach(function (p, i) { found[p] = vals[i]; });
         Object.assign(updates, C.rosterUpdates(cur, next, found));
+        Object.keys(extra || {}).forEach(function (k) {
+          if (Object.prototype.hasOwnProperty.call(updates, k)) throw new Error('saveUser: ' + k + ' is written by saveUser itself.');
+          updates[k] = extra[k];
+        });
         return db.ref().update(updates).then(function () { return next; });
       });
     });
