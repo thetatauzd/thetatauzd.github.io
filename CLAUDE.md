@@ -44,8 +44,9 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
   `PortalOps.requireReadable(all)` first.
 - The ledger and adjustments are append-only. Fix mistakes with a reversal or a correcting entry, never by editing.
 - Database keys must not contain `. # $ [ ] /`: use `OpsCore.nameKey` (ops) or `PortalDb.ballotKey` (voting).
-- Excuse reasons and photos are readable only by the brother, the Standards Chair and admins. Other officers use the
-  reason-free `excuseFlags` mirror. Keep it that way.
+- Excuse reasons and photos are readable only by the brother, holders of the `standards` capability and admins. Since
+  December 2026 every exec position holds every capability (owner's decision), so all of exec can read them; other
+  officers use the reason-free `excuseFlags` mirror. Keep it that way.
 - Schema and rules summary: `portal/docs/ops-schema.md`. Update it in the same commit as any schema or rule change.
 - Menus: `NAV` in `portal/js/auth.js`. Home-page links: the Portal Links page (admin); defaults in
   `portal/js/portal-links-core.js`. "Officer" means admin, any position, or any capability (`PortalAuth.isOfficer`).
