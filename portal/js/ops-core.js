@@ -241,14 +241,78 @@
   /**
    * The stored record an admin's save builds on (PortalOps.saveUser). The person signing up writes his own
    * record while it is pending (database rules), so from a pending record only the sign-up's own fields are
-   * taken: anything else he wrote there (setAdmin, adminVia, positions, perms, ...) is dropped, and approving
-   * him gives only what the admin chose. A missing field stays missing. Any other record is copied whole.
+   * taken, and only when they are text: anything else he wrote there (setAdmin, adminVia, positions, perms, a
+   * number or an object as his name, ...) is dropped, and approving him gives only what the admin chose. A
+   * missing field stays missing. Any other record is copied whole. (saveUser drops requestedStatus once he is
+   * approved.)
    */
   var PENDING_FIELDS = ['email', 'name', 'rollNumber', 'createdAt', 'requestedStatus'];
   function pendingBase(cur) {
     var src = cur || {}, out = {};
-    var keys = src.role === 'pending' ? PENDING_FIELDS : Object.keys(src);
-    keys.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(src, k)) out[k] = src[k]; });
+    var pending = src.role === 'pending';
+    var keys = pending ? PENDING_FIELDS : Object.keys(src);
+    keys.forEach(function (k) {
+      if (!Object.prototype.hasOwnProperty.call(src, k)) return;
+      if (pending && typeof src[k] !== 'string') return;
+      out[k] = src[k];
+    });
+    return out;
+  }
+
+  /**
+   * The sign-up autofill: roster/{roll} gives a name, rosterByName/{key} gives a roll. PortalOps.saveUser reads
+   * the entries rosterReads(cur, next) lists, then writes rosterUpdates(cur, next, found), found[path] being
+   * what is stored there now (null when empty).
+   *  - Only a member the admin has approved is added: a record that stays pending adds nothing.
+   *  - An entry is written when it is empty, already says the same thing, or is this member's own (it holds his
+   *    stored name and roll, and his record is not pending: a pending record's name and roll are whatever he
+   *    typed). A rename drops his old name entry only when it is his.
+   *  - So a sign-up that copies another brother's name or roll never replaces or removes that brother's entry.
+   *  - A name with no a-z or 0-9, or one too long for a database key, gets no name entry (rosterNameKey ''):
+   *    the path would be rosterByName itself, the whole index.
+   */
+  var ROSTER_KEY_MAX = 200;   // characters; a real name's key is far shorter, Firebase refuses a path over 768 bytes
+  function rosterNameKey(name) {
+    var k = nameKey(name);
+    return k.length <= ROSTER_KEY_MAX ? k : '';
+  }
+  function sameName(a, b) {
+    function norm(v) { return String(v == null ? '' : v).toLowerCase().replace(/\s+/g, ' ').trim(); }
+    var x = norm(a);
+    return !!x && x === norm(b);
+  }
+  function rosterPaths(cur, next) {
+    var c = cur || {}, n = next || {};
+    if ((n.status || 'pending') === 'pending') return { roll: '', name: '', oldName: '' };
+    var rk = rollKey(n.rollNumber), nk = rosterNameKey(n.name), ok = rosterNameKey(c.name);
+    return {
+      roll: rk && n.name ? 'roster/' + rk : '',
+      name: rk && nk ? 'rosterByName/' + nk : '',
+      oldName: ok && ok !== nk ? 'rosterByName/' + ok : ''
+    };
+  }
+  function rosterReads(cur, next) {
+    var p = rosterPaths(cur, next);
+    return [p.roll, p.name, p.oldName].filter(Boolean);
+  }
+  function rosterUpdates(cur, next, found) {
+    var c = cur || {}, n = next || {}, f = found || {}, out = {};
+    var p = rosterPaths(c, n);
+    var rk = rollKey(n.rollNumber), nk = rosterNameKey(n.name);
+    var member = c.role !== 'pending';
+    var ownRoll = member ? rollKey(c.rollNumber) : '', ownKey = member ? rosterNameKey(c.name) : '';
+    if (p.roll) {
+      var byRoll = f[p.roll];
+      if (!byRoll || sameName(byRoll.name, n.name) || (ownRoll === rk && sameName(byRoll.name, c.name))) out[p.roll] = { name: n.name };
+    }
+    if (p.name) {
+      var byName = f[p.name];
+      if (!byName || rollKey(byName.roll) === rk || (ownRoll && ownKey === nk && rollKey(byName.roll) === ownRoll)) out[p.name] = { roll: rk, name: n.name };
+    }
+    if (p.oldName) {
+      var old = f[p.oldName];
+      if (old && ownRoll && rollKey(old.roll) === ownRoll) out[p.oldName] = null;
+    }
     return out;
   }
 
@@ -925,6 +989,9 @@
     adminByPosition: adminByPosition,
     roleFor: roleFor,
     pendingBase: pendingBase,
+    rosterNameKey: rosterNameKey,
+    rosterReads: rosterReads,
+    rosterUpdates: rosterUpdates,
     isActiveStatus: isActiveStatus,
     isChargedStatus: isChargedStatus,
     upgradeUser: upgradeUser,

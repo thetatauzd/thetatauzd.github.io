@@ -3,7 +3,9 @@
  * Runs the real portal/js/ops-db.js saveUser (with the real OpsCore) against an in-memory stand-in for
  * firebase.database(). The person signing up writes his own pending record (the rules let him while it is
  * pending), so approving him must grant only what the admin chose: a setAdmin, adminVia, positions or perms he
- * planted there never survives. An admin's own Make admin, hand-made admins and position admins work as before.
+ * planted there never survives, nor does a requested category or a field that is not text. An admin's own Make
+ * admin, hand-made admins and position admins work as before. The sign-up autofill (roster, rosterByName) never
+ * loses or changes another brother's entry, whatever name or roll the sign-up wrote.
  * Never touches the live database. Every name is invented.
  * Usage: node scripts/saveuser-tests.js
  */
@@ -21,11 +23,13 @@ function eq(name, got, want) {
 }
 
 // ── An in-memory firebase.database(): once, push, update and set on plain paths. Like Firebase, it refuses
-// undefined and drops nulls and empty objects. ──
+// undefined and a key path longer than 768 bytes, drops nulls and empty objects, drops empty path segments
+// ('rosterByName/' is 'rosterByName'), and refuses an update where one path is an ancestor of another. ──
 var store = {};
 var pushes = 0;
 function parts(p) { return String(p || '').split('/').filter(Boolean); }
 function clean(v, where) {
+  if (Buffer.byteLength(String(where), 'utf8') > 768) throw new Error('key path longer than 768 bytes at ' + String(where).slice(0, 40) + '...');
   if (v === undefined) throw new Error('undefined value at ' + where + ' (Firebase refuses it)');
   if (v === null || typeof v !== 'object') return v;
   var out = {}, any = false;
@@ -52,7 +56,13 @@ function ref(p) {
     once: function () { var v = read(p); return Promise.resolve({ val: function () { return v; }, exists: function () { return v !== null; } }); },
     push: function () { return { key: 'k' + (++pushes) }; },
     update: function (u) {
-      Object.keys(u).forEach(function (k) { clean(u[k], k); });   // all or nothing, like Firebase
+      var full = Object.keys(u).map(function (k) { return parts((p ? p + '/' : '') + k).join('/'); });
+      var sorted = full.slice().sort();
+      for (var i = 0; i + 1 < sorted.length; i++) {
+        var a = sorted[i], b = sorted[i + 1];
+        if (a === b || a === '' || b.indexOf(a + '/') === 0) throw new Error('Reference.update failed: path /' + a + ' is an ancestor of /' + b);
+      }
+      Object.keys(u).forEach(function (k, j) { clean(u[k], full[j]); });   // all or nothing, like Firebase
       Object.keys(u).forEach(function (k) { write((p ? p + '/' : '') + k, u[k]); });
       return Promise.resolve();
     },
@@ -72,16 +82,32 @@ var P = sandbox.PortalOps;
 // ── Fixtures ──
 var ADMIN = { uid: 'ADMIN', name: 'Test Admin' };
 var TODAY = sandbox.OpsCore.ymd(new Date());   // the local date, as saveUser uses
-/** What registerBrother writes at sign-up, plus whatever else the person wrote to his own pending record. */
+/** What the sign-up writes (requestedStatus arrives with the redesign), plus whatever else the person wrote to his own pending record. */
 function signUp(extra) {
   var u = { email: 'rowan.vale@example.com', name: 'Rowan Vale', rollNumber: '901', role: 'pending', createdAt: '2026-12-15T00:00:00.000Z', requestedStatus: 'active' };
   Object.keys(extra || {}).forEach(function (k) { u[k] = extra[k]; });
   return u;
 }
+// Two other brothers' sign-up autofill entries, which no save of someone else may change.
+var OTHERS = {
+  roster: { '101': { name: 'Avery Holt' }, '102': { name: 'Jordan Pike' } },
+  rosterByName: { avery_holt: { roll: '101', name: 'Avery Holt' }, jordan_pike: { roll: '102', name: 'Jordan Pike' } }
+};
 function reset(users) {
   store = { settings: { currentTerm: 'S27' }, users: { ADMIN: { name: 'Test Admin', role: 'admin', status: 'active', perms: { admin: true } } } };
+  store.roster = JSON.parse(JSON.stringify(OTHERS.roster));
+  store.rosterByName = JSON.parse(JSON.stringify(OTHERS.rosterByName));
   Object.keys(users).forEach(function (uid) { store.users[uid] = users[uid]; });
 }
+/** The other brothers' four entries, as stored now. */
+function others() { return [read('roster/101'), read('roster/102'), read('rosterByName/avery_holt'), read('rosterByName/jordan_pike')]; }
+var OTHERS_WANT = [OTHERS.roster['101'], OTHERS.roster['102'], OTHERS.rosterByName.avery_holt, OTHERS.rosterByName.jordan_pike];
+/** Saves the patches one after another; resolves with an error message or 'ok'. */
+function saves(uid, patches) {
+  return patches.reduce(function (p, patch) { return p.then(function () { return P.saveUser(uid, patch, ADMIN); }); }, Promise.resolve())
+    .then(function () { return 'ok'; }, function (err) { return String(err && err.message || err).slice(0, 120); });
+}
+var LONG = new Array(2001).join('x');
 function save(uid, patch) { return P.saveUser(uid, patch, ADMIN).then(function () { return read('users/' + uid) || {}; }); }
 function isAdmin(u) { return [u.role, !!(u.perms && u.perms.admin)]; }
 function historyRows(uid) { var h = read('statusHistory/' + uid) || {}; return Object.keys(h).map(function (k) { return h[k]; }); }
@@ -123,9 +149,10 @@ Promise.resolve()
     reset({ NEW: signUp({ notes: 'planted', sortOrder: -1, inactiveSince: '2020-01-01', statusEffective: '2020-01-01', pledgedIn: 'F20' }) });
     return save('NEW', { status: 'pnm' });
   }).then(function (u) {
-    eq('approve: name, email, roll, created time and requested category are kept',
-      [u.name, u.email, u.rollNumber, u.createdAt, u.requestedStatus], ['Rowan Vale', 'rowan.vale@example.com', '901', '2026-12-15T00:00:00.000Z', 'active']);
-    eq('approve: every other key he wrote is dropped', ['notes', 'sortOrder', 'inactiveSince', 'statusEffective', 'pledgedIn'].filter(function (k) { return k in u; }), []);
+    eq('approve: name, email, roll and created time are kept',
+      [u.name, u.email, u.rollNumber, u.createdAt], ['Rowan Vale', 'rowan.vale@example.com', '901', '2026-12-15T00:00:00.000Z']);
+    eq('approve: every other key he wrote is dropped, and the requested category is gone once approved',
+      ['notes', 'sortOrder', 'inactiveSince', 'statusEffective', 'pledgedIn', 'requestedStatus'].filter(function (k) { return k in u; }), []);
     eq('approve as PNM: role pnm, status pnm', [u.role, u.status], ['pnm', 'pnm']);
     var rows = historyRows('NEW');
     eq('approve: one status history row, pending to pnm, effective today (not a date he wrote)', rows.map(function (r) { return [r.from, r.to, r.effective]; }), [['pending', 'pnm', TODAY]]);
@@ -168,6 +195,146 @@ Promise.resolve()
     return save('REG', { status: 'active', statusEffective: '2026-12-15' });
   }).then(function (u) {
     eq('a Regent stays admin on a status save', isAdmin(u).concat([u.adminVia]), ['admin', true, 'position']);
+  })
+  // ── 8. Positions on an existing member; approve as Alumnus ──
+  .then(function () {
+    reset({ MEM: { name: 'Milo Brandt', role: 'brother', status: 'active', rollNumber: '903' } });
+    return save('MEM', { positions: { regent: true } });
+  }).then(function (u) {
+    eq('assigning the Regent position makes an active member admin through the position', isAdmin(u).concat([u.adminVia]), ['admin', true, 'position']);
+    return save('MEM', { positions: {} });
+  }).then(function (u) {
+    eq('... and removing the position takes admin away', isAdmin(u).concat(['adminVia' in u]), ['brother', false, false]);
+  })
+  .then(function () {
+    reset({ NEW: signUp({ setAdmin: true, adminVia: 'position' }) });
+    return save('NEW', { status: 'alumnus' });
+  }).then(function (u) {
+    eq('approve as Alumnus: a planted setAdmin gives no admin', isAdmin(u).concat([u.status, 'setAdmin' in u, 'adminVia' in u]), ['brother', false, 'alumnus', false, false]);
+  })
+  // ── 9. The requested category lives only on a pending record; whatever he wrote there never survives approval ──
+  .then(function () {
+    reset({ NEW: signUp({ requestedStatus: 'pnm' }) });
+    return save('NEW', { rollNumber: '902' });
+  }).then(function (u) {
+    eq('a roll edit on a pending row keeps the requested category', [u.status, u.requestedStatus], ['pending', 'pnm']);
+  })
+  .then(function () {
+    var planted = [{ perms: { admin: true }, role: 'admin' }, 'admin', LONG];
+    var flows = [[{ status: 'active' }], [{ status: 'pnm' }], [{ rollNumber: '902' }, { status: 'alumnus' }],
+      [{ status: 'active' }, { rollNumber: '950' }], [{ status: 'active' }, { name: 'Rowan Q Vale' }], [{ status: 'active' }, {}]];
+    var left = [];
+    return planted.reduce(function (p, rs, i) {
+      return flows.reduce(function (q, flow, j) {
+        return q.then(function () {
+          reset({ NEW: signUp({ requestedStatus: rs }) });
+          return saves('NEW', flow).then(function (r) { if (r !== 'ok' || 'requestedStatus' in (read('users/NEW') || {})) left.push(i + '.' + j + ' ' + r); });
+        });
+      }, p);
+    }, Promise.resolve()).then(function () {
+      eq('approve: a requested category he wrote (an object, \'admin\', 2,000 characters) is gone after approval and every later save', left, []);
+    });
+  })
+  // ── 10. A sign-up field that is not text is dropped, so no page sorts a number or an object as a name ──
+  .then(function () {
+    reset({ NEW: signUp({ name: 12345, email: { role: 'admin' }, rollNumber: 901 }) });
+    return save('NEW', { status: 'active' });
+  }).then(function (u) {
+    eq('approve: a name, email or roll that is not text is not kept', [['name', 'email', 'rollNumber'].filter(function (k) { return k in u; }), read('directory/NEW/name')], [[], '']);
+    eq('approve: ... and the autofill is unchanged', others(), OTHERS_WANT);
+  })
+  // ── 11. The sign-up autofill: a name with no a-z or 0-9 never writes the whole rosterByName node ──
+  .then(function () {
+    var names = ['!!!', '\u2014', 'Иван Петров', '李明'];
+    var flows = [[{ status: 'active' }], [{ status: 'pnm' }], [{ status: 'alumnus' }], [{ rollNumber: '902' }, { status: 'active' }],
+      [{ status: 'active' }, { rollNumber: '950' }], [{ status: 'active' }, { name: 'Rowan Q Vale' }], [{ status: 'active' }, {}]];
+    var bad = [];
+    return names.reduce(function (p, nm, i) {
+      return [true, false].reduce(function (q, withRoll) {
+        return flows.reduce(function (q2, flow, j) {
+          return q2.then(function () {
+            reset({ NEW: signUp({ name: nm, rollNumber: withRoll ? '901' : '' }) });
+            return saves('NEW', flow).then(function (r) {
+              var keep = JSON.stringify(others()) === JSON.stringify(OTHERS_WANT);
+              if (r !== 'ok' || !keep) bad.push(i + (withRoll ? ' roll ' : ' no roll ') + j + ': ' + r + (keep ? '' : ' (other entries changed)'));
+            });
+          });
+        }, q);
+      }, p);
+    }, Promise.resolve()).then(function () {
+      eq('approve, roll edit, rename, recompute: a name with no a-z or 0-9 saves and leaves every other brother\'s entry', bad, []);
+      reset({ NEW: signUp({ name: '!!!' }) });
+      return saves('NEW', [{ status: 'active' }, { name: 'Rowan Q Vale' }]);
+    }).then(function (r) {
+      eq('... his roll entry has his name, and a rename gives him a name entry', [r, read('roster/901'), read('rosterByName/rowan_q_vale')],
+        ['ok', { name: 'Rowan Q Vale' }, { roll: '901', name: 'Rowan Q Vale' }]);
+    });
+  })
+  // ── 12. A sign-up that copies another brother's name or roll leaves that brother's entry ──
+  .then(function () {
+    var cases = [['name', { name: 'Avery Holt' }], ['roll', { rollNumber: '101' }]];
+    var flows = [[{ status: 'active' }], [{ status: 'pnm' }], [{ rollNumber: '902' }, { status: 'active' }], [{ status: 'active' }, { rollNumber: '950' }],
+      [{ status: 'active' }, { name: 'Rowan Q Vale' }], [{ status: 'active' }, {}], [{ status: 'pnm' }, { status: 'active', statusEffective: TODAY }]];
+    var bad = [];
+    return cases.reduce(function (p, c) {
+      return flows.reduce(function (q, flow, j) {
+        return q.then(function () {
+          reset({ NEW: signUp(c[1]) });
+          return saves('NEW', flow).then(function (r) {
+            if (r !== 'ok' || JSON.stringify(others()) !== JSON.stringify(OTHERS_WANT)) bad.push(c[0] + ' ' + j + ': ' + r + ' ' + JSON.stringify(others()));
+          });
+        });
+      }, p);
+    }, Promise.resolve()).then(function () {
+      eq('approve and every later save: a copied name or roll never changes the other brother\'s entry', bad, []);
+    });
+  })
+  // ── 13. A 2,000-character name: the person can still be approved and edited ──
+  .then(function () {
+    reset({ NEW: signUp({ name: LONG }) });
+    return saves('NEW', [{ status: 'active' }]).then(function (r) {
+      var u = read('users/NEW') || {};
+      eq('approve: a 2,000-character name saves (no name entry: the key would be too long)', [r, u.status, u.name === LONG, read('roster/901') && read('roster/901').name === LONG], ['ok', 'active', true, true]);
+      return saves('NEW', [{ rollNumber: '950' }, { status: 'coop' }]);
+    }).then(function (r) {
+      eq('... and a roll edit and a status change save too', [r, read('users/NEW/rollNumber'), read('users/NEW/status')], ['ok', '950', 'coop']);
+      eq('... and the autofill is unchanged', others(), OTHERS_WANT);
+    });
+  })
+  // ── 14. The autofill learns a name and roll from approved members only, and follows a member's own rename ──
+  .then(function () {
+    reset({ NEW: signUp({}) });
+    return save('NEW', { rollNumber: '902' });
+  }).then(function () {
+    eq('a roll edit on a pending row adds nothing to the autofill', [read('roster/902'), read('rosterByName/rowan_vale')], [null, null]);
+    return save('NEW', { status: 'active' });
+  }).then(function () {
+    eq('approve: the autofill gets his roll and name', [read('roster/902'), read('rosterByName/rowan_vale')], [{ name: 'Rowan Vale' }, { roll: '902', name: 'Rowan Vale' }]);
+  })
+  .then(function () {
+    reset({ MEM: { name: 'Milo Brandt', role: 'brother', status: 'active', rollNumber: '903' } });
+    store.roster['903'] = { name: 'Milo Brandt' };
+    store.rosterByName.milo_brandt = { roll: '903', name: 'Milo Brandt' };
+    return save('MEM', { name: 'Milo Brandt Jr' });
+  }).then(function () {
+    eq('rename: his roll entry gets the new name, and his name entry moves', [read('roster/903'), read('rosterByName/milo_brandt'), read('rosterByName/milo_brandt_jr')],
+      [{ name: 'Milo Brandt Jr' }, null, { roll: '903', name: 'Milo Brandt Jr' }]);
+    return save('MEM', { rollNumber: '950' });
+  }).then(function () {
+    eq('roll change: his name entry gets the new roll', [read('roster/950'), read('rosterByName/milo_brandt_jr')], [{ name: 'Milo Brandt Jr' }, { roll: '950', name: 'Milo Brandt Jr' }]);
+    eq('... and the other brothers\' entries are unchanged', others(), OTHERS_WANT);
+  })
+  // ── 15. Upgrade N records: a pending sign-up adds nothing to the autofill; an old member record still does ──
+  .then(function () {
+    var a = signUp({ name: '!!!' }), b = signUp({ name: LONG, rollNumber: '904' }), c = signUp({ name: 'Rowan Vale', rollNumber: '101' }), d = signUp({ name: 'Avery Holt', rollNumber: '905' });
+    reset({ PA: a, PB: b, PC: c, PD: d, OLD: { name: 'Milo Brandt', role: 'brother', rollNumber: '903' } });
+    return P.migrateUsers(ADMIN).then(function (n) { return n; }, function (err) { return String(err.message).slice(0, 120); });
+  }).then(function (n) {
+    eq('Upgrade: hostile pending sign-ups upgrade without error', n, 5);
+    eq('Upgrade: ... add nothing to the autofill and leave the other brothers\' entries', [others(), read('roster/901'), read('roster/904'), read('roster/905'), read('rosterByName/rowan_vale')],
+      [OTHERS_WANT, null, null, null, null]);
+    eq('Upgrade: ... and stay pending', [read('users/PA/status'), read('users/PA/role')], ['pending', 'pending']);
+    eq('Upgrade: an old member record still gets its autofill entries', [read('roster/903'), read('rosterByName/milo_brandt')], [{ name: 'Milo Brandt' }, { roll: '903', name: 'Milo Brandt' }]);
   })
   .then(function () {
     console.log('');
