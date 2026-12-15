@@ -5,7 +5,8 @@
  * page nor in an id written by those scripts. A missing id after a markup change blanks a whole page.
  *
  * Looked up: $('x'), getElementById('x'), querySelector('#x...'), and the first argument of a helper that the
- * script itself declares as function NAME(id, ...) for NAME in setStatus, setTile, show. Ids built from variables
+ * script itself declares (any function whose body calls getElementById or $ on its first parameter, found
+ * automatically: setStatus, setTile, show, showCard, setNote, setBusy, showEditor, showOffer, wirePicker, ...). Ids built from variables
  * (string concatenation) cannot be checked statically and are skipped.
  * Counted as present: id="x" / id='x' / id: 'x' / .id = 'x' anywhere in the page or its scripts, and the ids
  * auth.js builds. Scripts a page loads from another script (a ?v= file name in a string) are read too.
@@ -46,6 +47,28 @@ function maskComments(src) {
     .replace(/(^|[^:'"\\])\/\/[^\n]*/g, function (m, p) { return p + m.slice(p.length).replace(/[^\n]/g, ' '); });
 }
 
+// Names of local helpers (function NAME(p, ...) or var NAME = function (p, ...)) whose body passes their first
+// parameter to getElementById or $. Calls such as NAME('some-id') are then audited like any other lookup.
+// Helpers that guard the lookup (if (!el) return) are still audited: list the harmless ones in OPTIONAL.
+function idHelpers(code) {
+  var names = [], m;
+  var re = /(?:function\s+([\w$]+)|(?:var|let|const)\s+([\w$]+)\s*=\s*function\s*[\w$]*)\s*\(\s*([\w$]+)/g;
+  while ((m = re.exec(code))) {
+    var name = m[1] || m[2], param = m[3];
+    var open = code.indexOf('{', m.index + m[0].length);
+    if (open < 0) continue;
+    var depth = 0, i = open;
+    for (; i < code.length; i++) {
+      if (code[i] === '{') depth++;
+      else if (code[i] === '}' && --depth === 0) break;
+    }
+    var body = code.slice(open, i);
+    var p = param.replace(/\$/g, '\\$');
+    if (new RegExp('getElementById\\(\\s*' + p + '\\s*\\)|(?:^|[^\\w$.])\\$\\(\\s*' + p + '\\s*[,)]').test(body) && names.indexOf(name) < 0) names.push(name);
+  }
+  return names;
+}
+
 function lookups(src, file) {
   var out = [];
   var code = maskComments(src);
@@ -54,11 +77,9 @@ function lookups(src, file) {
     /getElementById\(\s*(['"])([^'"]+)\1\s*\)/g,
     /querySelector(?:All)?\(\s*(['"])#([\w-]+)[^'"]*\1\s*\)/g
   ];
-  // helpers declared as function NAME(id ...)
-  ['setStatus', 'setTile', 'show'].forEach(function (name) {
-    if (new RegExp('function\\s+' + name + '\\s*\\(\\s*id\\b').test(code)) {
-      res.push(new RegExp('(?:^|[^\\w$.])' + name + '\\(\\s*([\'"])([^\'"]+)\\1\\s*[,)]', 'g'));
-    }
+  // helpers declared as function NAME(p ...) whose body looks an element up by its first parameter
+  idHelpers(code).forEach(function (name) {
+    res.push(new RegExp('(?:^|[^\\w$.])' + name + '\\(\\s*([\'"])([^\'"]+)\\1\\s*[,)]', 'g'));
   });
   res.forEach(function (re) {
     var m;
