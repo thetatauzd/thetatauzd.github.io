@@ -48,7 +48,7 @@ source of truth: the approved Superdesign drafts saved locally (git-ignored) in 
 - Copy: plain words, sentence case, no em dashes, money as $1,234.00, dates as "Sep 10".
 - Public repository: drafts and tests use invented names; never commit screenshots or text with real brothers' data.
 - Commits on branch `redesign`, plain messages, no trailers. Never push or merge without the owner's say-so. Keep
-  `?v=51` on every page until Task 11 bumps it once to 52.
+  `?v=52` on every page until Task 11 bumps it once to 53 (a live hotfix moved main to 52).
 - Owner's calls already made: voting pages get the new look (font line + shared CSS only); Home keeps the Google
   Calendar embed as a heritage card and the officer tools card lists the officer pages the signed-in officer can open.
 
@@ -291,11 +291,11 @@ source of truth: the approved Superdesign drafts saved locally (git-ignored) in 
 
 ### Task 11: Cache number and the full check
 
-- [ ] **Step 1:** `sed -i '' -E 's/\?v=[0-9]+/?v=52/g' portal/*.html`; `grep -oh '?v=[0-9]*' portal/*.html | sort -u` →
-  only `?v=52`.
+- [ ] **Step 1:** `sed -i '' -E 's/\?v=[0-9]+/?v=53/g' portal/*.html`; `grep -oh '?v=[0-9]*' portal/*.html | sort -u` →
+  only `?v=53`.
 - [ ] **Step 2:** All node suites; `node scripts/ids-check.js`; layout check on every portal page at 320, 375 and 1366;
   `PortalTotalsCheck.compare('F26', '2026-12-14')` → `differ` empty; a screenshot pass of every page at 375 and 1366 and
-  the voting pages at projector sizes. Commit: `Cache number 52`.
+  the voting pages at projector sizes. Commit: `Cache number 53`.
 
 ## Not in this plan
 
