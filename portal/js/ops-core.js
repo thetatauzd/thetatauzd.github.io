@@ -121,6 +121,41 @@
     return m ? String(parseInt(m[0], 10)) : '';
   }
 
+  var MEMBER_GROUPS = [
+    { key: 'active', label: 'Active' },
+    { key: 'coop', label: 'Co-op & Abroad' },
+    { key: 'pnm', label: 'Pledges' },
+    { key: 'alumni', label: 'Alumni' },
+    { key: 'other', label: 'Other' }
+  ];
+  var MEMBER_GROUP_OF = { active: 'active', coop: 'coop', abroad: 'coop', pnm: 'pnm', alumnus: 'alumni', graduated: 'alumni' };
+  /**
+   * Members for User Management: [{ key, label, uids }] in the order Active, Co-op & Abroad, Pledges, Alumni, Other
+   * (empty groups left out). Pending accounts are not members and are skipped. Within a group: roll number ascending
+   * as a number (a suffix like "398W!" sorts by its 398), then accounts with no roll number by name.
+   */
+  function groupMembers(users) {
+    var by = {};
+    Object.keys(users || {}).forEach(function (uid) {
+      var u = users[uid] || {};
+      var st = u.status || (u.role === 'pending' ? 'pending' : 'active');
+      if (st === 'pending') return;
+      var g = MEMBER_GROUP_OF.hasOwnProperty(st) ? MEMBER_GROUP_OF[st] : 'other';
+      (by[g] = by[g] || []).push(uid);
+    });
+    function nm(uid) { return String((users[uid] || {}).name || '').toLowerCase(); }
+    function rk(uid) { var r = rollKey((users[uid] || {}).rollNumber); return r === '' ? null : parseInt(r, 10); }
+    return MEMBER_GROUPS.filter(function (g) { return by[g.key]; }).map(function (g) {
+      by[g.key].sort(function (a, b) {
+        var ra = rk(a), rb = rk(b);
+        if (ra !== null && rb !== null && ra !== rb) return ra - rb;
+        if ((ra === null) !== (rb === null)) return ra === null ? 1 : -1;
+        return nm(a) < nm(b) ? -1 : nm(a) > nm(b) ? 1 : (a < b ? -1 : a > b ? 1 : 0);
+      });
+      return { key: g.key, label: g.label, uids: by[g.key] };
+    });
+  }
+
   function money(n) {
     var v = Math.round((Number(n) || 0) * 100) / 100;
     var s = '$' + Math.abs(v).toFixed(2).replace(/\.00$/, '');
@@ -957,6 +992,7 @@
     nameKey: nameKey,
     termName: termName,
     rollKey: rollKey,
+    groupMembers: groupMembers,
     money: money,
     esc: esc,
     toDate: toDate,

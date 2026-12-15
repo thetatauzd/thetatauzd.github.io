@@ -80,15 +80,20 @@
     return tr;
   }
 
+  // Filter values: '' (everyone), 'positions' (officers and chairs, across groups) or a group key from OpsCore.groupMembers.
   function matchesFilter(u, q, f) {
     var hay = ((u.name || '') + ' ' + (u.rollNumber || '') + ' ' + Object.keys(u.positions || {}).join(' ') + ' ' + (u.email || '')).toLowerCase();
     if (q && hay.indexOf(q) === -1) return false;
     var hasPos = Object.keys(u.positions || {}).some(function(k) { return u.positions[k]; });
     if (f === 'positions') return hasPos || u.role === 'admin';
-    if (f === 'active') return u.status === 'active';
-    if (f === 'pnm') return u.status === 'pnm';
-    if (f === 'other') return ['coop', 'abroad', 'alumnus'].indexOf(u.status) !== -1;
     return true;
+  }
+
+  function groupRow(label, count) {
+    var tr = document.createElement('tr');
+    tr.className = 'group-row';
+    tr.innerHTML = '<th colspan="6" scope="colgroup">' + esc(label) + ' <span class="count-pill">' + count + '</span></th>';
+    return tr;
   }
 
   function render() {
@@ -106,10 +111,15 @@
       var u = users[uid] || {};
       if (legacy(u)) needsUpgrade++;
       var st = u.status || (u.role === 'pending' ? 'pending' : 'active');
-      if (st === 'pending') { pending++; pendingBody.appendChild(pendingRow(uid, u)); return; }
-      if (!matchesFilter(u, q, f)) return;
-      members++;
-      memBody.appendChild(memberRow(uid, u));
+      if (st === 'pending') { pending++; pendingBody.appendChild(pendingRow(uid, u)); }
+    });
+    C.groupMembers(users).forEach(function(g) {
+      if (f && f !== 'positions' && f !== g.key) return;
+      var shown = g.uids.filter(function(uid) { return matchesFilter(users[uid] || {}, q, f); });
+      if (!shown.length) return;
+      memBody.appendChild(groupRow(g.label, shown.length));
+      shown.forEach(function(uid) { memBody.appendChild(memberRow(uid, users[uid] || {})); });
+      members += shown.length;
     });
     $('count-pending').textContent = pending;
     $('count-members').textContent = members;

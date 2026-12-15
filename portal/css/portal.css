@@ -970,6 +970,17 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   letter-spacing: 0.08em;
 }
 
+/* User Management: one header row per status group */
+.admin-table tr.group-row th {
+  background: var(--parchment);
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 1rem;
+  text-transform: none;
+  letter-spacing: 0;
+  border-top: 2px solid var(--old-gold, #B8892B);
+}
+
 .admin-table select {
   padding: 0.35rem 0.5rem;
   border-radius: 4px;

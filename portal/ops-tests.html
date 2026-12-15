@@ -286,6 +286,25 @@
       [pia({ role: 'pending', status: 'pending', pledgedIn: 'fall' }, { status: 'active' }, 'F26'), pia({ status: 'active', pledgedIn: 'f26' }, { name: 'Emery Lane' }, 'F26'), pia({ status: 'active', pledgedIn: 26 }, { rollNumber: '602' }, 'F26')],
       [null, null, null]);
     eq('rollKey: 415X! → 415', C.rollKey('415X!'), '415');
+    (function () {
+      var us = {
+        a1: { name: 'Zed Test', status: 'active', rollNumber: '398W!' }, a2: { name: 'Amy Test', status: 'active', rollNumber: '40' },
+        a3: { name: 'Bo Test', status: 'active' }, a4: { name: 'Al Test' }, a5: { name: 'Cy Test', status: 'active', rollNumber: '1000' },
+        c1: { name: 'Coop Test', status: 'coop', rollNumber: '300' }, c2: { name: 'Abroad Test', status: 'abroad', rollNumber: '200' },
+        p1: { name: 'Pledge Test', status: 'pnm' },
+        l1: { name: 'Alum B', status: 'alumnus', rollNumber: '12' }, l2: { name: 'Shared Login', status: 'alumnus' }, l3: { name: 'Old Test', status: 'graduated', rollNumber: '5' },
+        x1: { name: 'Odd Test', status: 'inactive' }, w1: { name: 'Waiting', status: 'pending' }, w2: { name: 'Legacy Waiting', role: 'pending' }
+      };
+      var g = C.groupMembers(us);
+      eq('groupMembers: groups in order Active, Co-op & Abroad, Pledges, Alumni, Other; pending left out',
+        g.map(function (x) { return x.key + ':' + x.label; }), ['active:Active', 'coop:Co-op & Abroad', 'pnm:Pledges', 'alumni:Alumni', 'other:Other']);
+      eq('groupMembers: roll ascending as a number (398W! sorts as 398), no roll last by name',
+        g[0].uids, ['a2', 'a1', 'a5', 'a4', 'a3']);
+      eq('groupMembers: co-op and abroad share a group by roll; alumni by roll then name; graduated is an alumnus',
+        [g[1].uids, g[3].uids], [['c2', 'c1'], ['l3', 'l1', 'l2']]);
+      eq('groupMembers: empty groups are dropped and an empty list gives none',
+        [C.groupMembers({ q: { name: 'Q', status: 'active' } }).map(function (x) { return x.key; }), C.groupMembers({}), C.groupMembers(null)], [['active'], [], []]);
+    })();
     eq('nameKey: Luis Ortega Jr. → luis_ortega_jr', C.nameKey('Luis Ortega Jr.'), 'luis_ortega_jr');
     eq('termName: F26 → Fall 2026, S27 → Spring 2027', [C.termName('F26'), C.termName('S27')], ['Fall 2026', 'Spring 2027']);
     eq('termName: anything that is not a term id comes back as it is', [C.termName('X26'), C.termName('F2026'), C.termName(''), C.termName(undefined)], ['X26', 'F2026', '', '']);
