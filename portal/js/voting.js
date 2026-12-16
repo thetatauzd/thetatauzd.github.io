@@ -96,27 +96,29 @@
 
   // ── Next up display ──
 
+  var nextUpCall = 0;   // only the newest call may fill the line (a slow name read must not land after a move on)
+
   function showNextUp(targetEl) {
     if (!targetEl || !sessionId) return;
+    var call = ++nextUpCall;
 
-    // If current poll is not yet open, show its name as "up next"
-    if (currentPoll && currentPoll.status && currentPoll.status !== 'open') {
+    // If current poll is not yet open, show its name as "up next". A closed poll is done: name the one after it.
+    if (currentPoll && currentPoll.status && currentPoll.status !== 'open' && currentPoll.status !== 'closed') {
       targetEl.textContent = 'Up next: ' + (currentPoll.name || 'Poll');
       targetEl.classList.remove('hidden');
       return;
     }
 
+    // No line until the next poll's name is in (never a stale one meanwhile)
+    targetEl.textContent = '';
+    targetEl.classList.add('hidden');
     var nextIdx = cachedPollIndex + 1;
-    if (nextIdx >= cachedPollOrder.length) {
-      targetEl.textContent = '';
-      targetEl.classList.add('hidden');
-      return;
-    }
+    if (nextIdx >= cachedPollOrder.length) return;
     var nextPid = cachedPollOrder[nextIdx];
     if (!nextPid) return;
     db.ref('sessions/' + sessionId + '/polls/' + nextPid + '/name').once('value').then(function(s) {
       var name = s.val();
-      if (name) {
+      if (name && call === nextUpCall) {
         targetEl.textContent = 'Up next: ' + name;
         targetEl.classList.remove('hidden');
       }
@@ -290,13 +292,20 @@
       return v;
     }
 
+    // One pick marked at a time: after Change vote the vote that is in is marked, so a new tap moves the mark (and a
+    // refused write puts it back, since that vote is still the one in).
     function cast(v, group, btn) {
-      if (group) group.querySelectorAll('.quiz-score').forEach(function(b) { b.disabled = true; });
+      var was = [];
+      if (group) group.querySelectorAll('.quiz-score').forEach(function(b) {
+        b.disabled = true;
+        if (b.classList.contains('voted')) { was.push(b); b.classList.remove('voted'); }
+      });
       if (btn) btn.classList.add('voted');
       submitVote(valueFor(v), function(ok) {
         if (ok) { clearPending(poll.pollId); return; }
         if (group) group.querySelectorAll('.quiz-score').forEach(function(b) { b.disabled = false; });
         if (btn) btn.classList.remove('voted');
+        was.forEach(function(b) { b.classList.add('voted'); });
       });
     }
 
@@ -778,15 +787,21 @@
     }
   }
 
+  // The error line sits at the foot of the vote card. Under a long review list that is below a phone's screen, so a
+  // tap on the sticky submit would change nothing he can see: bring the line into view.
+  function showVoteError(message) {
+    var el = document.getElementById('vote-error');
+    if (!el) return;
+    el.textContent = message;
+    el.classList.remove('hidden');
+    if (el.scrollIntoView) { try { el.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
+  }
+
   function submitScorecard() {
     var keys = Object.keys(scorecardState);
     var unrated = keys.filter(function(k) { return scorecardState[k] === null; });
     if (unrated.length > 0) {
-      var errorEl = document.getElementById('vote-error');
-      if (errorEl) {
-        errorEl.textContent = 'You must answer for all ' + keys.length + ' candidates. ' + unrated.length + ' remaining.';
-        errorEl.classList.remove('hidden');
-      }
+      showVoteError('You must answer for all ' + keys.length + ' candidates. ' + unrated.length + ' remaining.');
       return;
     }
     var ballot = {};
@@ -814,10 +829,7 @@
     var errorEl = document.getElementById('vote-error');
 
     function fail(message) {
-      if (errorEl) {
-        errorEl.textContent = message;
-        errorEl.classList.remove('hidden');
-      }
+      showVoteError(message);
       if (doneCb) doneCb(false);
     }
 
@@ -1247,7 +1259,9 @@
   // ── Init ──
 
   // The term under the page title ('Fall 2026'). This page reads no settings, so it is worked out from today's date
-  // the way PortalOps.currentTerm falls back when the settings have none: July to December is fall.
+  // the way PortalOps.currentTerm falls back when the settings have none (ops-db.js guessTerm): July to December is
+  // fall. Known gap: near a term change it can differ from settings/currentTerm (Setup run in late December, or not
+  // yet run in early January). Matching it exactly needs one read of settings/currentTerm (the owner's call).
   function showTerm() {
     var el = document.getElementById('vote-term');
     if (!el) return;

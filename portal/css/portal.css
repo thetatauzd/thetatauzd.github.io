@@ -457,9 +457,9 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
 }
 
 /* Buttons on the voting pages (voting, regent, history, chapter results): the heritage button look. :where() keeps the
-   scope at zero specificity, so every page and component rule written below or inline still wins (.btn-change, the
-   sticky submit, history's small buttons). The Chapter Ops pages, Standards (its own gold console buttons), the login
-   card and the link-scope pages keep their own button rules. */
+   scope at zero specificity, so every page and component rule written below or inline still wins (the sticky submit,
+   history's small buttons). The Chapter Ops pages, Standards (its own gold console buttons), the login card and the
+   link-scope pages keep their own button rules. */
 :where(.portal-container:not(.ops-section):not(.standards-main):not(.link-scope)) .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
   min-height: 44px; padding: 0.55rem 1rem;
@@ -477,8 +477,8 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
 
 /* ── Vote screen (voting.html; voting.js builds these classes) ──
    Ballot choices are paper buttons with a maroon edge (green or red for + and - scores). The pick fills, gains a check
-   mark and a ring outside its edge, so it never rests on colour alone. The page pieces (title, step cards, the crest
-   seal) are in the vote screen section at the end of this file. */
+   mark in its corner and a ring outside its edge, so it never rests on colour alone. The page pieces (title, step
+   cards, the crest seal) are in the vote screen section at the end of this file. */
 .vote-options {
   display: flex;
   flex-wrap: wrap;
@@ -498,6 +498,7 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   background: var(--paper);
   color: var(--maroon);
   cursor: pointer;
+  position: relative;   /* holds the pick's check mark */
   transition: background-color 150ms, color 150ms, box-shadow 150ms;
 }
 
@@ -512,9 +513,11 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   color: var(--cream);
   box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--maroon);
 }
-.vote-btn.voted::before { content: '\2713'; content: '\2713' / ''; margin-right: 0.3em; }
+.vote-btn.voted::before { content: '\2713'; content: '\2713' / ''; position: absolute; top: 0.15rem; left: 0.3rem; font-size: 0.75rem; line-height: 1; }
 .vote-btn.ranked-plus.voted { background: var(--good); border-color: var(--good); color: var(--cream); box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--good); }
 .vote-btn.ranked-minus.voted { background: var(--bad); border-color: var(--bad); color: var(--cream); box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--bad); }
+/* The global focus outline (2px at 2px) would sit exactly on the pick's ring: move it out, so focus shows as a second ring */
+.vote-btn.voted:focus-visible { outline-offset: 6px; }
 /* While a tap is being sent the other choices are locked */
 .vote-btn:disabled { cursor: default; }
 .vote-btn:disabled:not(.voted) { opacity: 0.55; }
@@ -664,7 +667,7 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   color: var(--maroon);
   cursor: pointer;
 }
-.quiz-nav-btn:hover:not(:disabled) { background: var(--maroon-50); }
+@media (hover: hover) { .quiz-nav-btn:hover:not(:disabled) { background: var(--maroon-50); } }
 .quiz-nav-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* "One more step": the warning pair as a notice, 3px left border */
@@ -743,7 +746,7 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   cursor: pointer;
 }
 .quiz-review-row:last-child { border-bottom: none; }
-.quiz-review-row:hover { background: var(--maroon-50); }
+@media (hover: hover) { .quiz-review-row:hover { background: var(--maroon-50); } }
 .qr-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qr-score { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums lining-nums; flex-shrink: 0; }
 .quiz-review-row.unrated .qr-score { color: var(--warn); font-weight: 600; font-size: 0.875rem; }
@@ -768,7 +771,8 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   .vote-stage .quiz-counter { order: 1; }
   .vote-stage .candidate-photo { order: 2; align-self: center; width: 210px; height: 280px; }
   .vote-stage .candidate-name { order: 3; text-align: center; font-size: 1.45rem; line-height: 1.3; height: 1.3em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin: 0.6rem 0 0.75rem; }
-  /* PNM of the Week sits on its own line under the one-line name: the name grows for it (it was cut off) */
+  /* PNM of the Week sits on its own line under the one-line name: the name grows for it (it was cut off), so on that
+     candidate the buttons sit one badge line lower (the one exception to "the same height for every candidate") */
   .vote-stage .candidate-name:has(.pnm-week) { height: auto; }
   .vote-stage .quiz-scores, .vote-stage > .vote-btn, .vote-stage .lockin-wrap { order: 4; }
   /* As a flex item the grid's auto margins would shrink it to its content; span the column instead. */
@@ -2659,8 +2663,9 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
    ended). The ballot pieces (choices, candidate card, lock-in, quiz) are the vote screen rules near the top of this file.
    Nothing here gives a display (other than none) to an element the script hides with .hidden; nothing is !important. */
 :where(body.page-voting) main.portal-container { max-width: calc(var(--reading-max) + 3rem); }
-/* On phones the page title gives way while a ballot or an upcoming candidate is on screen, so the choices sit higher */
-@media (max-width: 768px) {
+/* On phones (landscape too: wide but short) the page title gives way while a ballot or an upcoming candidate is on
+   screen, so the choices sit higher */
+@media (max-width: 768px), (max-height: 500px) {
   :where(body.page-voting) main:has(> #step-vote:not(.hidden), > #step-waiting:not(.hidden) > #waiting-candidate:not(.hidden)) > .page-head { display: none; }
 }
 :where(body.page-voting) #step-enter-code, :where(body.page-voting) #step-waiting, :where(body.page-voting) #step-vote,
@@ -2679,6 +2684,9 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 :where(body.page-voting) #session-title { margin-bottom: 0.15rem; font: italic 400 1rem/1.4 var(--font-serif); color: var(--muted); }
 :where(body.page-voting) #poll-title { margin-bottom: 0.25rem; }
 :where(body.page-voting) #poll-type-label { font-size: 0.9375rem; color: var(--muted); }
+/* What Standards typed can be one long unbroken run ("Treasurer/Corresponding-Secretary/..."): wrap it, never widen the page */
+:where(body.page-voting) #session-title, :where(body.page-voting) #poll-title, :where(body.page-voting) #waiting-next,
+:where(body.page-voting) #vote-next, :where(body.page-voting) #vote-confirm { overflow-wrap: anywhere; }
 /* "Up next: ..." in ink (gold text would vanish on paper), under a thin rule */
 :where(body.page-voting) #waiting-next, :where(body.page-voting) #vote-next { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--line); font-weight: 600; color: var(--ink); }
 :where(body.page-voting) #waiting-debug { margin-top: 0.5rem; font-size: 0.875rem; color: var(--muted); }
