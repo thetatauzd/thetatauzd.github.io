@@ -14,7 +14,7 @@ thetatauzd.org, but they are still public on GitHub.
 1. **Configuration is data.** Positions, statuses, event types and every policy number live under `settings/` and are edited on the Settings page (with history). Defaults are in `OpsCore.DEFAULTS`; `OpsCore.withDefaults(stored)` fills gaps, so a missing setting is never an error.
 2. **Rules know capabilities, not positions.** `users/{uid}/perms` is derived from the person's positions (`OpsCore.permsFor`) every time an admin saves them. Rules check `perms/finance`, `perms/attendance`, `perms/standards`, `perms/service`, `perms/pledges`, `perms/settings`, `perms/tree`, `perms/members` (member records, label "Member records"; every exec position holds it, like every other capability); admin (`role === 'admin'`) passes everything. Adding a position never touches rules. Only an admin may give a position `settings`, `standards`, `tree` or `members` (Chapter Settings → Positions; the list is `OpsCore.ADMIN_ONLY_PERMS`, the page locks those boxes for non-admins and `savePositions` sends their raw stored value, or nothing when none is stored, via `OpsCore.positionPermsToSave`); the rules guard enforces the same four.
 3. **Terms.** Operational nodes are keyed by term (`F26`, `S27`). `settings/currentTerm` names the live one. Starting a term carries service shortfall demerits (`rollover/`) and, when ticked, unpaid balances (`carried` entries and one `balance_{old}` charge). It also saves the closing term's numbers (`terms/{old}/policy`) and pledge list (`pnm`, `pnmSaved`). See Term rollover.
-4. **Append-only money and discipline.** Ledger entries and adjustments are never edited; add a `reversal` or a correcting entry. The ledger rule refuses overwrites (`!data.exists()`); adjustments are append-only by the rules only once Phase 7 is published (today `adjustments` can be edited from the console). Every officer write carries `createdBy`, `createdByName`, `createdAt` (`PortalOps.audit`).
+4. **Append-only money and discipline.** Ledger entries and adjustments are never edited; add a `reversal` or a correcting entry. The ledger rule refuses overwrites (`!data.exists()`); adjustments are append-only by the rules too (Phase 7, live since 2026-12-16). Every officer write carries `createdBy`, `createdByName`, `createdAt` (`PortalOps.audit`).
 5. **Legacy `role` string stays.** Older pages and the voting rules key on `users/{uid}/role`. It is recomputed by `OpsCore.roleFor` on every save:
    - a hand-made admin (role `admin`, no `adminVia`: **Make admin** on User Management, which saves with `setAdmin: true`) stays admin until an admin presses **Remove admin** (`setAdmin: false`). `setAdmin` is an instruction read only from the admin's save (the patch), never from the stored record, and it is never stored;
    - **the Regent, the Vice-Regent and the Standards Chair are admins while they hold the position** (`OpsCore.ADMIN_POSITIONS`, owner's call 2026-11-30), stored as `role: 'admin'` with `adminVia: 'position'`. Removing the position, or a status of pending, pnm, inactive, alumnus or graduated, takes it away at the next save. The list is in code, not Chapter Settings, so a `perms/settings` holder cannot grant admin;
@@ -83,18 +83,18 @@ settings/eventTypes/{key}       { label, order, unexcused, excused, freePerTerm,
 settings/policy                 see OpsCore.DEFAULTS.policy (thresholds, service, buyout, dues, attendance, quorum, pledge, gpa)
 settings/history/{push}         { group, before, after, changedBy, changedByName, changedAt, note }   -- write-once
 settings/mode                   { source: 'site', ...old lastSync*/syncing fields }   -- retired; the switch is gone and the site is
-                                                               -- the record. Admin-only write today; `.write: false` in Phase 7.
+                                                               -- the record. `.write: false` (Phase 7, live 2026-12-16).
                                                                -- Removing the rule would hand it to `$group` (settings holders).
 settings/sheetPolicy            { term, eventTypes, policy }   -- F26 only, kept for history: the retired sheet's own numbers
                                                                -- for Fall 2026 (incl. the 12 hour service requirement).
-                                                               -- Never delete it (F26 totals change). Locked in Phase 7.
-settings/sheetAliases/{nameKey} { name, uid } | { name, ignore: true }   -- retired (names only); locked in Phase 7
+                                                               -- Never delete it (F26 totals change). Locked in Phase 7 (live 2026-12-16).
+settings/sheetAliases/{nameKey} { name, uid } | { name, ignore: true }   -- retired (names only); locked in Phase 7 (live 2026-12-16)
 terms/{termId}                  { label, startDate, endDate, duesDueDate, duesChargedAt, status: active|closed, closedAt (ISO, written at close), source?: 'sheet' (F26 only), ...audit }
                                                                -- OpsCore.isClosedTerm needs status 'closed' and a parseable closedAt;
                                                                -- OpsCore.closeDay gives the local close day for past views.
 terms/{termId}/policy           { eventTypes, policy, savedAt }   -- the numbers the term was run with, written when the term
                                                                -- closes; OpsCore.termSettings lays it over current settings.
-                                                               -- From Phase 7 a non-admin can write it only once, in the update
+                                                               -- Since Phase 7 (live 2026-12-16) a non-admin can write it only once, in the update
                                                                -- that closes the term (Semester Start); only an admin can change it.
 terms/{termId}/pnm              { <uid>: true }                  -- who was on pledge rules that term (pledges, and new
                                                                -- brothers who pledged in it). Written when Semester Setup
@@ -129,7 +129,7 @@ excuses/{term}/{uid}/{id}               { eventId | (eventText + eventDate when 
 excuseFlags/{term}/{eventId}/{uid}      'pending' | 'approved' | 'denied' (prefixed late_ / early_ for those kinds)
                                         -- reason-free mirror: Scribe badges, other officers' demerit math
 proof/excuse/{term}/{uid}/{photoId}     { data: 'data:image/jpeg;base64,…', w, h, bytes, createdAt }   -- see Photos
-adjustments/{term}/{uid}/{id}           { points, reason, enteredBy, date, ...audit }   -- negative = credit; append-only, and points (a number), createdBy (the writer) and createdAt required (rules from Phase 7).
+adjustments/{term}/{uid}/{id}           { points, reason, enteredBy, date, ...audit }   -- negative = credit; append-only, and points (a number), createdBy (the writer) and createdAt required (rules since Phase 7, live 2026-12-16).
                                         -- A buy-out writes key `buyout_{id}` with `points: -total`. Lock In needs none (credited from roll).
 rollover/{term}/{uid}                   { points, from, note, ...audit }   -- editable on the Demerits page (logged); a straggler
                                         -- service approval after the start is corrected there
@@ -248,7 +248,7 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   (`OpsCore.windowState`: open now, not open yet, closed, or times that cannot be read, never "closed" for those)
   and how many have sent (`OpsCore.updateCounts`). A `settings` holder without `members` (or admin) cannot
   read `updates/{term}`, so the count says it cannot be read; members holders and admins see it. When
-  `updateWindows` itself cannot be read (the rules not published), Open the window is off and the line says why.
+  `updateWindows` itself cannot be read (the read is refused, for example when the rules are missing), Open the window is off and the line says why.
 - **The takeover** (`requireAuth` in `js/auth.js`): on every page that is not exempt (`OpsCore.isUpdateExempt`: the
   update page, sign-in, pending, the voting pages, and the live-event pages, the Event timer and Attendance, whatever
   the query; checked before anything is fetched, so the voting pages never load `ops-core.js`; `auth.js`
@@ -435,42 +435,41 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   'form-F26-import'`, or null when a corrected file leaves it empty. No audit row (`imports/` is `.write: false`): the
   stamps on each record are the trail. It needs the rules for these nodes published first; until then it says the
   member records cannot be read yet. `scripts/import-updates-tests.js` and `scripts/rules-check.js` (10l) pin it.
-- **Not published yet.** These seven nodes are in `firebase-database.rules.json` but not on the live database. While
-  Phase 7 (below) is still unpublished, the owner publishes both together, then checks that the live rules match:
+- **Live (published 2026-12-16).** These seven nodes went live together with Phase 7 (below), with one
+  `scripts/publish-rules.sh` run that named every changed top-level node; the script reported that the live rules
+  match the file:
 
   ```
   scripts/publish-rules.sh "users,settings,terms,imports,ledger,adjustments,proof,memberRecords,memberProfiles,memberPhotos,updates,updateMarks,updateWindows,earlyAlum"
   firebase database:get "/.settings/rules"
   ```
 
-  Once Phase 7 is live, the seven alone are
-  `scripts/publish-rules.sh "memberRecords,memberProfiles,memberPhotos,updates,updateMarks,updateWindows,earlyAlum"`.
-  Until then every read of them is refused, and the pages must treat a refused read as "nothing there" (never lock a
-  brother out): brothers are not asked, the Brother updates screen says the updates cannot be read yet, the import
-  says the member records cannot be read yet, Open the window is off, and Semester Setup holds Start. Once
-  published, replace this note with the date.
+  A later change names only the nodes it touches, for example
+  `scripts/publish-rules.sh "memberRecords,updates"`. The pages still treat a refused read as "nothing there" (never
+  lock a brother out): brothers are not asked, the Brother updates screen says the updates cannot be read yet, the
+  import says the member records cannot be read yet, Open the window is off, and Semester Setup holds Start.
 
 ## Bookkeeping
 
 ```
 changeLog/{term}/{push}   { type, where, detail, by, byName, at }   -- F26 holds old `sheetSync` rows from the retired refresh
 imports/...                retired Refresh-from-sheet reports (F26): old mismatch and unmatched-name lists. Admin-only;
-                          locked in Phase 7. Nothing reads or writes it any more.
+                          locked in Phase 7 (live 2026-12-16). Nothing reads or writes it any more.
 ```
 
 ## Rules summary
 
 | Node | Read | Write |
 |---|---|---|
-| users | admin, regent, standards, any perm holder; self | self while pending/new; admin (validate: self cannot set positions/perms/status). Phase 7: a self-write may hold only `email` (his own sign-in email), `name`, `rollNumber`, `createdAt` (text, at most 200 characters each), `role` 'pending', `status` 'pending' and `requestedStatus` (active, pnm or alumnus); any other field is refused. `setAdmin` is never stored, admins included |
-| directory, events, settings, terms, portalLinks | every non-pending member | attendance/settings/service/finance holders as noted. `settings/mode`, `sheetPolicy`, `sheetAliases`: admin only on the live rules, nobody (`.write: false`) from Phase 7. `settings/positions`: admin and settings holders, but from Phase 7 only an admin may change a position's `settings`, `standards`, `tree` or `members` capability, including by deleting it or replacing the position's `perms`. `terms`: admin, settings, finance; from Phase 7 a term's `policy` is written once, by the update that closes the term, and only an admin can change it after. `events/{term}`: admin, attendance, standards |
+| users | admin, regent, standards, any perm holder; self | self while pending/new; admin (validate: self cannot set positions/perms/status). Since Phase 7 (live 2026-12-16) a self-write may hold only `email` (his own sign-in email), `name`, `rollNumber`, `createdAt` (text, at most 200 characters each), `role` 'pending', `status` 'pending' and `requestedStatus` (active, pnm or alumnus); any other field is refused. `setAdmin` is never stored, admins included |
+| directory, events, settings, terms, portalLinks | every non-pending member | attendance/settings/service/finance holders as noted. `settings/mode`, `sheetPolicy`, `sheetAliases`: nobody (`.write: false`, Phase 7, live 2026-12-16). `settings/positions`: admin and settings holders, and only an admin may change a position's `settings`, `standards`, `tree` or `members` capability, including by deleting it or replacing the position's `perms`. `terms`: admin, settings, finance; a term's `policy` is written once, by the update that closes the term, and only an admin can change it after. `events/{term}`: admin, attendance, standards |
 | attendance | attendance, standards, settings holders | attendance, standards |
 | myAttendance, excuses, adjustments, rollover, standing, ledger, service | officers per domain; **self reads own subtree** | officers; self may create pending excuses/service entries |
 | excuses | **Standards + admin only** (every exec position holds standards); self reads own | self while pending (active or pnm), Standards |
 | excuseFlags | attendance, standards, finance, settings; self | self may set/clear `pending`; Standards sets the ruling |
-| proof/excuse, proof/service | Standards / Service+Marshal; self | self creates (≤ 400k chars, JPEG data URL; from Phase 7 base64 characters only after the prefix) or deletes own; admin clears a term |
+| proof/excuse, proof/service | Standards / Service+Marshal; self | self creates (≤ 400k chars, JPEG data URL; base64 characters only after the prefix) or deletes own; admin clears a term |
 | statusHistory | officers; self | admin, append-only |
-| imports | admin only | admin only on the live rules (retired); nobody (`.write: false`) from Phase 7 |
+| imports | admin only | nobody (`.write: false`; retired, Phase 7, live 2026-12-16) |
 | changeLog | admin and any ops capability (finance, attendance, standards, service, pledges, settings) | the same |
 | portalLinks | every member | admin |
 | familyTree/members, photos, meta | every approved member | admin or `perms/tree` (exec by default); members may not hold `status` or `note`; name ≤ 80, roll a number, LinkedIn URL only; photo ≤ 90k chars JPEG data URL |
@@ -484,34 +483,30 @@ imports/...                retired Refresh-from-sheet reports (F26): old mismatc
 | earlyAlum/{term}/{uid} | the brother, `members`, admin | a denial: `members`, admin; an approval: `members` and `finance`, or admin; once a decision is recorded, admin only |
 | site/rush | **anyone, signed in or not** (the public rush page reads `/site/rush.json` over plain HTTPS, about 1 KB) | admin only (Admin → Website, `portal/site-admin.html`). Text only. Validated children: isOpen (required), nextSemester ≤ 60, rushTitle ≤ 80, subtitle/ctaLine ≤ 200, rushLinkUrl/interestFormUrl `https://` ≤ 500, heroAlt ≤ 200, updatedAt, events/0-9 {title (required) ≤ 80, detail ≤ 160, inviteOnly}. Never personal data: no names or emails. |
 | site/rushPictures | **anyone, signed in or not** (the rush page fetches `/site/rushPictures.json` only while rush is open) | admin only, written in the same update as site/rush. hero and events/0-9 (same index as site/rush/events), each a full JPEG data URL ≤ 100k chars. Closing rush needs no cleanup: a closed page never downloads them. |
-| ledger entries | | never overwritten (`!data.exists()`), must carry createdBy = auth.uid. On the live rules an admin can still delete a whole term (`ledger/$termId` `.write`); Phase 7 removes that rule |
-| adjustments entries | | admin, standards, finance. Phase 7: append-only like the ledger, a new key only (`adjustments/$termId/$uid/$id` with `!data.exists()`); no overwrite or delete, admins included. Like a ledger entry, each must carry `points` (a number), `createdAt` and `createdBy` equal to the writer |
+| ledger entries | | never overwritten (`!data.exists()`), must carry createdBy = auth.uid. The whole-term `.write` (`ledger/$termId`) was removed in Phase 7 (live 2026-12-16), so an admin cannot delete a whole term |
+| adjustments entries | | admin, standards, finance. Append-only like the ledger (Phase 7, live 2026-12-16), a new key only (`adjustments/$termId/$uid/$id` with `!data.exists()`); no overwrite or delete, admins included. Like a ledger entry, each must carry `points` (a number), `createdAt` and `createdBy` equal to the writer |
 | pledge nodes | pledges, standards, settings holders; self reads own pledge | pledges |
 | votes / hasVoted / progress | | only `status === 'active'` (or legacy records without a status); a `.validate` refuses any value once the session's `meta/status` is `ended`, admins included (secret ballot: End session deletes them all) |
 
 ## Locked nodes (Phase 7)
 
-The rules hardening (Phase 7) is **in `firebase-database.rules.json` but not published yet**. It changes the top-level
-nodes `users`, `settings`, `terms`, `imports`, `ledger`, `adjustments` and `proof`. The file now also adds the seven
-Brother updates nodes, so that list alone stops the script: the owner publishes both together with the combined
-command in Brother updates → Not published yet (above), then checks that the live rules match the file. Until then
-the live rules are the older ones, and positions and capabilities are guarded in the page only.
-`node scripts/rules-check.js` checks that every change below is in the file. When it is live, replace "pending" with
-the date, and update the "not published yet" notes (Principles 2 and 4 above, Brother updates → Not published yet,
-`CLAUDE.md`, `portal/README.md`, `portal/docs/exec-handover.md`, `portal/docs/semester-checklist.md`).
+The rules hardening (Phase 7) is **live (published 2026-12-16)**. It changed the top-level nodes `users`, `settings`,
+`terms`, `imports`, `ledger`, `adjustments` and `proof`, and went out in the same publish as the seven Brother updates
+nodes (combined command in Brother updates → Live, above). The live rules matched the file afterwards.
+`node scripts/rules-check.js` checks that every change below is in the file.
 
 | Change | Why | Live |
 |---|---|---|
-| Sign-up self-writes (`users/$uid`): a user writing his own missing or pending record may write only `email` (equal to `auth.token.email`), `name`, `rollNumber`, `createdAt` (text, at most 200 characters), `role` 'pending', `status` 'pending' and `requestedStatus` (active, pnm or alumnus). Any other field is refused (`$other`); admin writes are as before | The rules let a new sign-up write his own record while it is pending. Without this he could store any field, a very long text or someone else's email there, and admins read that record on User Management. Approval already keeps only the sign-up fields (`OpsCore.pendingBase`); the rule now refuses the rest when it is written | pending |
-| `users/$uid/setAdmin` is never stored (`.validate: false`, admins included) | `setAdmin` is an instruction in an admin's save (Make admin, Remove admin), never data. `saveUser` drops it; a stored one would only confuse | pending |
-| Capability guard on `settings/positions/$pos/perms/{settings,standards,tree,members}`: only an admin may change them (`newData.val() === data.val()` otherwise; a `false` where nothing was stored also passes, so a settings holder can still add a position or save the table after a new capability is added). The same comparison sits on `settings/positions/$pos` itself, because `.validate` does not run on a node that ends up empty: deleting one of the four keys, deleting a position's whole `perms` or replacing it is refused too. Every other position field stays with settings holders | `settings` opens Chapter Settings and terms, `standards` opens excuse reasons and photos, `tree` opens family tree standing, and `members` is the member records capability (brother updates). The Treasurer and the Technology Chair hold `settings` without being admins, so without the rule they could give any position those capabilities, or take one away (and a deleted key brings back its default, such as the Scribe's `tree`). A non-admin can still delete a whole position (nothing is left to validate; a default position then comes back with its default capabilities). Accepted: a page save is logged in `settings/history` (a console write is not), and a position's capabilities reach a brother only when an admin saves him on User Management | pending |
-| `settings/mode`, `settings/sheetAliases` and `settings/sheetPolicy` become `.write: false` | All three are retired with the sheet. `sheetPolicy` keeps Fall 2026's own numbers (the 12 hour service change is already written): changing or deleting it changes F26 totals | pending |
-| `imports` becomes `.write: false` (still readable by admins) | The import page is gone; nothing writes it any more | pending |
-| No whole-term ledger write (the `ledger/$termId` `.write` is removed) | It let an admin delete a whole term of money records in one write. Entries stay append-only | pending |
-| `adjustments` append-only like the ledger: a new key only, no overwrite or delete (`adjustments/$termId/$uid/$id`); readers and writers as before (admin, standards, finance; the buy-out writes `buyout_{id}`) | Demerit changes are fixed with a counter-adjustment, never edited. On the live rules an officer could overwrite or delete one from the console | pending |
-| Each adjustment must carry `points` (a number; negative is a credit), `createdAt` and `createdBy` equal to the writer (`adjustments/$termId/$uid/$id/.validate`, the ledger's check) | Adjustments can no longer be removed, so one signed as another officer, or a bare number that Standards Board shows as "undefined", would stay for good | pending |
-| A term's saved policy (`terms/$termId/policy`): a non-admin may write it only where none is stored, and only in the update that closes the term (the new `status` is 'closed', the old one was not). Admins as before | `OpsCore.termSettings` uses `terms/{term}/policy` before `settings/sheetPolicy`, so a settings or finance holder could change F26's numbers through it even with `sheetPolicy` locked, and change any closed term's numbers after it closed. Semester Start (admin, or the Treasurer with finance and settings) writes it once in the closing update and still passes. Not covered, an owner's call (it needs the `terms` rules restructured): a non-admin can still delete a closed term's policy or other fields (`.validate` does not run on deletes; F26 then falls back to `sheetPolicy`), or close a term and write its policy in one console update | pending |
-| Photo `data` in `proof/excuse` and `proof/service` must match `/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/`, at most 400,000 characters; photo id keys as before | The pages already refuse to show anything else (`PortalPhotos.isPhotoData`, the same pattern); now the database refuses to store it | pending |
+| Sign-up self-writes (`users/$uid`): a user writing his own missing or pending record may write only `email` (equal to `auth.token.email`), `name`, `rollNumber`, `createdAt` (text, at most 200 characters), `role` 'pending', `status` 'pending' and `requestedStatus` (active, pnm or alumnus). Any other field is refused (`$other`); admin writes are as before | The rules let a new sign-up write his own record while it is pending. Without this he could store any field, a very long text or someone else's email there, and admins read that record on User Management. Approval already keeps only the sign-up fields (`OpsCore.pendingBase`); the rule now refuses the rest when it is written | live 2026-12-16 |
+| `users/$uid/setAdmin` is never stored (`.validate: false`, admins included) | `setAdmin` is an instruction in an admin's save (Make admin, Remove admin), never data. `saveUser` drops it; a stored one would only confuse | live 2026-12-16 |
+| Capability guard on `settings/positions/$pos/perms/{settings,standards,tree,members}`: only an admin may change them (`newData.val() === data.val()` otherwise; a `false` where nothing was stored also passes, so a settings holder can still add a position or save the table after a new capability is added). The same comparison sits on `settings/positions/$pos` itself, because `.validate` does not run on a node that ends up empty: deleting one of the four keys, deleting a position's whole `perms` or replacing it is refused too. Every other position field stays with settings holders | `settings` opens Chapter Settings and terms, `standards` opens excuse reasons and photos, `tree` opens family tree standing, and `members` is the member records capability (brother updates). The Treasurer and the Technology Chair hold `settings` without being admins, so without the rule they could give any position those capabilities, or take one away (and a deleted key brings back its default, such as the Scribe's `tree`). A non-admin can still delete a whole position (nothing is left to validate; a default position then comes back with its default capabilities). Accepted: a page save is logged in `settings/history` (a console write is not), and a position's capabilities reach a brother only when an admin saves him on User Management | live 2026-12-16 |
+| `settings/mode`, `settings/sheetAliases` and `settings/sheetPolicy` become `.write: false` | All three are retired with the sheet. `sheetPolicy` keeps Fall 2026's own numbers (the 12 hour service change is already written): changing or deleting it changes F26 totals | live 2026-12-16 |
+| `imports` becomes `.write: false` (still readable by admins) | The import page is gone; nothing writes it any more | live 2026-12-16 |
+| No whole-term ledger write (the `ledger/$termId` `.write` is removed) | It let an admin delete a whole term of money records in one write. Entries stay append-only | live 2026-12-16 |
+| `adjustments` append-only like the ledger: a new key only, no overwrite or delete (`adjustments/$termId/$uid/$id`); readers and writers as before (admin, standards, finance; the buy-out writes `buyout_{id}`) | Demerit changes are fixed with a counter-adjustment, never edited. On the live rules an officer could overwrite or delete one from the console | live 2026-12-16 |
+| Each adjustment must carry `points` (a number; negative is a credit), `createdAt` and `createdBy` equal to the writer (`adjustments/$termId/$uid/$id/.validate`, the ledger's check) | Adjustments can no longer be removed, so one signed as another officer, or a bare number that Standards Board shows as "undefined", would stay for good | live 2026-12-16 |
+| A term's saved policy (`terms/$termId/policy`): a non-admin may write it only where none is stored, and only in the update that closes the term (the new `status` is 'closed', the old one was not). Admins as before | `OpsCore.termSettings` uses `terms/{term}/policy` before `settings/sheetPolicy`, so a settings or finance holder could change F26's numbers through it even with `sheetPolicy` locked, and change any closed term's numbers after it closed. Semester Start (admin, or the Treasurer with finance and settings) writes it once in the closing update and still passes. Not covered, an owner's call (it needs the `terms` rules restructured): a non-admin can still delete a closed term's policy or other fields (`.validate` does not run on deletes; F26 then falls back to `sheetPolicy`), or close a term and write its policy in one console update | live 2026-12-16 |
+| Photo `data` in `proof/excuse` and `proof/service` must match `/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/`, at most 400,000 characters; photo id keys as before | The pages already refuse to show anything else (`PortalPhotos.isPhotoData`, the same pattern); now the database refuses to store it | live 2026-12-16 |
 
 ## Photos (no Firebase Storage)
 

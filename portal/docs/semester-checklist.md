@@ -69,12 +69,12 @@ no page to settle it.
 - When the Standards Chair changes, swap the admin role and the Firebase Owner seat the same week.
 
 ## Before Spring 2027 (steps for the owner)
-- After the Brother updates pull request is merged, in order: publish the rules, tick **Member records** for the
+- After the Brother updates pull request is merged, in order: tick **Member records** for the
   seven exec positions and press **Recompute permissions from positions**, share the Brother List with the chapter
   Gmail as an Editor and redeploy RosterGateway, run the Fall 2026 import, then open the Spring 2027 window and do
   the Brother List first-send check on your own row (it starts by clearing your own Phone cell in the Brother List by
   hand, because a phone that differs only in format is never listed). The commands are in `exec-handover.md` →
-  Owner-only steps. Until the rules are published, Start for S27 is held.
+  Owner-only steps. The rules were published on 2026-12-16.
 - Set **Pledged in** to F26 on User Management for the brothers initiated this fall, including any approved after
   initiation, BEFORE pressing Start for S27.
 - Do not record a Lock In event until the redesign is live.
