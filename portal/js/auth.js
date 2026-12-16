@@ -36,7 +36,8 @@
 
   /**
    * Fetch user profile from Realtime Database. Returns { name, rollNumber, role, status, pledgedIn, ... } or null.
-   * pledgedIn: the term a new brother pledged (OpsCore.pledgeRules), or null.
+   * pledgedIn: the term a new brother pledged (OpsCore.pledgeRules), or null. status defaults to 'active' (or 'pending')
+   * when the record has none; statusStored says whether the record itself holds one (the update takeover asks only those).
    */
   function getUserProfile(uid) {
     return new Promise(function(resolve) {
@@ -48,8 +49,8 @@
         .then(function(snap) {
           const val = snap.val();
           resolve(val ? { name: val.name, rollNumber: val.rollNumber || '', role: val.role || 'pending', email: val.email,
-            status: val.status || (val.role === 'pending' ? 'pending' : 'active'), pledgedIn: val.pledgedIn || null,
-            positions: val.positions || {}, perms: val.perms || {} } : null);
+            status: val.status || (val.role === 'pending' ? 'pending' : 'active'), statusStored: typeof val.status === 'string' && val.status !== '',
+            pledgedIn: val.pledgedIn || null, positions: val.positions || {}, perms: val.perms || {} } : null);
         })
         .catch(function() { resolve(null); });
     });
@@ -72,7 +73,7 @@
           currentUserProfile = {
             uid: user.uid, email: user.email, name: profile.name,
             rollNumber: profile.rollNumber || '', role: profile.role,
-            status: profile.status, pledgedIn: profile.pledgedIn, positions: profile.positions, perms: profile.perms
+            status: profile.status, statusStored: profile.statusStored, pledgedIn: profile.pledgedIn, positions: profile.positions, perms: profile.perms
           };
         } else {
           currentUserProfile = {
@@ -141,7 +142,7 @@
           updateTakeover(profile).then(function (term) {
             if (!term) { resolve(profile); return; }
             var l = global.location;
-            l.replace('update?return=' + encodeURIComponent(l.pathname + l.search + l.hash));
+            l.replace('/portal/update?return=' + encodeURIComponent(l.pathname + l.search + l.hash));
             // The wall stays up while the browser leaves; if it has not left after a while, the page loads anyway.
             setTimeout(function () { resolve(profile); }, LEAVE_WAIT_MS);
           });
@@ -562,16 +563,18 @@
   // ── Semester update takeover ──
   // A brother (active, co-op, abroad) or pledge who has not sent this semester's update is sent to the update page
   // before any other portal page (OpsCore.mustSendUpdate). It never locks anyone out: an exempt page (the update
-  // page, sign-in, pending, the voting pages) is left alone before anything is fetched, and a read that fails, is
-  // refused (the rules not yet published), returns junk or takes longer than UPDATE_WAIT_MS lets the page load.
+  // page, sign-in, pending, the voting pages, the Event timer and Attendance) is left alone before anything is
+  // fetched, an account whose record holds no status is not asked, and a read that fails, is refused (the rules not
+  // yet published), returns junk or takes longer than UPDATE_WAIT_MS lets the page load.
   // Times are the database server's (.info/serverTimeOffset): the rules judge his own send by that clock.
 
   var UPDATE_WAIT_MS = 4000;     // the longest the takeover holds a page
   var LEAVE_WAIT_MS = 10000;     // after location.replace, the page loads anyway if the browser has not left
   // The exempt pages, checked before ops-core.js loads, so the voting pages (which do not load it) fetch nothing.
   // OpsCore.isUpdateExempt is the rule and has the same list; scripts/takeover-tests.js keeps the two in step.
-  var UPDATE_EXEMPT_PAGES = ['update', 'login', 'pending', 'voting', 'standards', 'regent', 'history', 'chapter-results'];
+  var UPDATE_EXEMPT_PAGES = ['update', 'login', 'pending', 'voting', 'standards', 'regent', 'history', 'chapter-results', 'timer', 'attendance'];
   var SKIP_KEY = 'updateSkip:';
+  var SKIP_MS = 12 * 3600 * 1000;   // a let-through lasts this long, for its term only
   var opsCoreLoading = null;
 
   /** A page's name: the last path part, lower case, without .html, a query, a hash or a trailing slash. */
@@ -630,13 +633,21 @@
 
   /**
    * The update page calls this when it cannot take his update (the database refused it, or the page could not
-   * load): this tab is not sent back to it again, so a broken form never holds him. A new tab asks again.
+   * load): this tab is not sent back to it again for that term (term: the open term, or nothing when the page could
+   * not tell it) for SKIP_MS, so a broken form never holds him and a tab left open for weeks is asked again. A new tab
+   * asks again at once.
    */
-  function letThroughUpdate(uid) {
-    try { global.sessionStorage.setItem(SKIP_KEY + uid, '1'); } catch (e) {}
+  function letThroughUpdate(uid, term) {
+    var t = typeof term === 'string' && /^[FS]\d{2}$/.test(term) ? term : null;
+    try { global.sessionStorage.setItem(SKIP_KEY + uid, JSON.stringify({ term: t, at: Date.now() })); } catch (e) {}
   }
-  function letThrough(uid) {
-    try { return global.sessionStorage.getItem(SKIP_KEY + uid) === '1'; } catch (e) { return false; }
+  /** True while this tab's let-through for uid holds for term: the same term (or one set with none), less than SKIP_MS old. */
+  function letThrough(uid, term) {
+    var f = null;
+    try { f = JSON.parse(global.sessionStorage.getItem(SKIP_KEY + uid)); } catch (e) { return false; }
+    if (!f || typeof f !== 'object' || typeof f.at !== 'number' || !isFinite(f.at)) return false;
+    var age = Date.now() - f.at;
+    return (f.term === null || f.term === term) && age >= 0 && age < SKIP_MS;
   }
 
   /**
@@ -648,13 +659,14 @@
       var done = false;
       var timer = setTimeout(function () { finish(null); }, UPDATE_WAIT_MS);
       function finish(term) { if (done) return; done = true; clearTimeout(timer); resolve(term || null); }
-      if (!profile || profile.role === 'pending' || UPDATE_EXEMPT_PAGES.indexOf(pageName(global.location.pathname)) !== -1) { finish(null); return; }
+      // An account whose record holds no status is not asked (a shared or half-made account; getUserProfile would call it active).
+      if (!profile || profile.role === 'pending' || !profile.statusStored || UPDATE_EXEMPT_PAGES.indexOf(pageName(global.location.pathname)) !== -1) { finish(null); return; }
       openUpdate().then(function (open) {
         var C = global.OpsCore;
         if (done || !open.term || C.isUpdateExempt(global.location.pathname)) return null;
         if (!C.mustSendUpdate(profile, open.windowRec, null, open.nowMs)) return null;   // not asked (alumni)
         profile.updateTerm = open.term;
-        if (letThrough(profile.uid)) return null;
+        if (letThrough(profile.uid, open.term)) return null;
         return db.ref('updates/' + open.term + '/' + profile.uid).once('value').then(function (s) {
           return C.mustSendUpdate(profile, open.windowRec, s.val(), open.nowMs) ? open.term : null;
         });

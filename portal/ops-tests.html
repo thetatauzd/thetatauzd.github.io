@@ -762,6 +762,8 @@
     eq('isUpdateExempt: every other page is not',
       ex(['/portal/tracker', '/portal/', '/portal', '/portal/index.html', '/portal/brother-updates', '/portal/standards-board', '/portal/treasurer.html', '/portal/update-x', '', null]),
       [false, false, false, false, false, false, false, false, false, false]);
+    eq('isUpdateExempt: the live-event pages too (the Event timer and Attendance: the window opens right before the first chapter)',
+      ex(['/portal/timer', '/portal/timer.html', '/portal/attendance?event=x', '/portal/attendance.html', '/portal/attendance/']), [true, true, true, true, true]);
     eq('accountDeleteWrites: Delete on User Management removes the account, the directory entry, the private member record, the profile and the photo; ledger, attendance and history stay',
       C.accountDeleteWrites('U42'), { 'users/U42': null, 'directory/U42': null, 'memberRecords/U42': null, 'memberProfiles/U42': null, 'memberPhotos/U42': null });
     eq('accountDeleteWrites: a uid that is not a safe key writes nothing', [C.accountDeleteWrites(''), C.accountDeleteWrites('a/b'), C.accountDeleteWrites(null), C.accountDeleteWrites('x.y')], [{}, {}, {}, {}]);

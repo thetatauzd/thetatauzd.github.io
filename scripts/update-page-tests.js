@@ -173,8 +173,8 @@ function page(opts) {
     PortalAuth: {
       requireAuth: function () { return Promise.resolve(me); }, initNav: function () {},
       hasPerm: function (p, perm) { return p.role === 'admin' || !!(p.perms && p.perms[perm]); },
-      openUpdate: function () { return Promise.resolve({ term: 'S27', windowRec: { opensAtMs: 1 }, nowMs: 2 }); },
-      letThroughUpdate: function (uid) { log.letThrough.push(uid); }
+      openUpdate: function () { return opts.openUpdate ? opts.openUpdate() : Promise.resolve({ term: 'S27', windowRec: { opensAtMs: 1 }, nowMs: 2 }); },
+      letThroughUpdate: function (uid, term) { log.letThrough.push([uid, term === undefined ? null : term]); }
     },
     PortalMembers: {
       load: function () { return Promise.resolve(JSON.parse(JSON.stringify(stored))); },
@@ -299,6 +299,18 @@ t(function () { return page({ sendResult: function () { var e = new Error('GPA m
   return p.send().then(function () {
     eq('data layer field error: shown under Send, nothing beside a field, not let through', [p.under(), p.besideCount(), p.log.letThrough], ['GPA must be a number from 0 to 4.', 0, []]);
   });
+}); });
+
+// ── Let through (the takeover leaves this tab alone): only for the term it was set for ──
+t(function () { return page({ sendResult: function () { var e = new Error('PERMISSION_DENIED: Permission denied'); e.code = 'PERMISSION_DENIED'; return Promise.reject(e); } }).then(function (p) {
+  p.pick('active');
+  return p.send().then(function () {
+    eq('a send the database refused: he may go on, for the open term (S27)', [p.under(), p.log.letThrough], ['The database would not save this. Try again later. You can also go on and send it later.', [['U1', 'S27']]]);
+  });
+}); });
+t(function () { return page({ openUpdate: function () { return Promise.reject(new Error('PERMISSION_DENIED')); } }).then(function (p) {
+  eq('the window cannot be read: he may go on, with no term (the page could not tell it)', [p.$('page-status').textContent, p.log.letThrough],
+    ['The semester update could not be loaded right now. Try again later.', [['U1', null]]]);
 }); });
 
 // ── Photo messages show under the photo ──

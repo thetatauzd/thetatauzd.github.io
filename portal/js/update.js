@@ -73,12 +73,15 @@
   function chosenStatus() { var r = document.querySelector('input[name="up-status"]:checked'); return r ? r.value : ''; }
   function keyOk(k) { return typeof k === 'string' && k !== '' && !/[.#$\[\]\/]/.test(k); }
 
-  /** The page cannot do its job: say why and, on his own update, let him go on (this tab is not sent back here). */
+  /**
+   * The page cannot do its job: say why and, on his own update, let him go on (this tab is not sent back here for
+   * the open term, or for any term when the window could not be read, for a few hours: PortalAuth.letThroughUpdate).
+   */
   function cannotLoad(msg) {
     $('page-status').textContent = msg;
     show('page-body', false);
     show('up-continue-top', true);
-    if (me && ownPage) A.letThroughUpdate(me.uid);
+    if (me && ownPage) A.letThroughUpdate(me.uid, open && open.term);
   }
 
   /** Whose update this is: his own, or (?uid=, members holders and admins) the brother an officer fills it in for. */
@@ -205,7 +208,7 @@
       // Refused or failed (not his doing): say so and let him go on, so a form that does not work never holds him.
       if (/permission_denied|permission denied/i.test(msg + ' ' + ((err && err.code) || ''))) msg = 'The database would not save this. Try again later.';
       setStatus((msg || 'Could not send. Try again.') + ' You can also go on and send it later.', 'error');
-      if (ownPage) A.letThroughUpdate(me.uid);
+      if (ownPage) A.letThroughUpdate(me.uid, open.term);
       show('up-continue', true);
     }).then(function () { sending = false; $('btn-send').disabled = false; });
   }

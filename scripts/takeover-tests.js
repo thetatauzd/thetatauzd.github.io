@@ -2,10 +2,13 @@
 /**
  * The semester update takeover (PortalAuth.requireAuth in portal/js/auth.js), run for real in node against a stub
  * document, location, clock and Firebase. Checks Review Focus 1 and 2 of the Brother updates plan:
- *   - an exempt page (the update page, sign-in, pending and every voting page, whatever its query) is never
- *     redirected, reads nothing and loads nothing;
+ *   - an exempt page (the update page, sign-in, pending, every voting page, and the live-event pages: the Event timer
+ *     and Attendance, whatever its query) is never redirected, reads nothing and loads nothing;
  *   - a read that fails, is refused, hangs past 4 s or returns junk never redirects: the page loads;
- *   - a brother who must send is sent to update?return=<this page> once, with location.replace, by the SERVER clock;
+ *   - an account with no STORED status (users/{uid} has none; getUserProfile would default it to active) is not asked;
+ *   - a brother who must send is sent to /portal/update?return=<this page> once, with location.replace, by the SERVER clock;
+ *   - the let-through flag (the update page could not take his update) holds the term and the time, and lets this tab
+ *     go on only for that term (or any, when the page could not tell the term) and for 12 hours;
  *   - pages without ops-core.js load it on demand (same cache number as the page's auth.js).
  * Every name is invented. Never touches the live database.
  * Usage: node scripts/takeover-tests.js
@@ -145,12 +148,15 @@ function takeoverReads(reads) { return reads.filter(function (p) { return p !== 
 
 var VOTING = ['/portal/voting', '/portal/voting.html', '/portal/standards', '/portal/regent', '/portal/history', '/portal/chapter-results', '/portal/chapter-results.html', '/portal/voting/'];
 var OTHER_EXEMPT = ['/portal/update', '/portal/update.html', '/portal/login', '/portal/pending'];
+// The live-event pages: the Event timer everyone follows, and roll call. The window opens right before the first chapter.
+var LIVE_EXEMPT = ['/portal/timer', '/portal/timer.html', '/portal/attendance', '/portal/attendance.html', '/portal/attendance/'];
+function upd(p) { return '/portal/update?return=' + encodeURIComponent(p); }
 
 var chain = Promise.resolve();
 function test(fn) { chain = chain.then(fn); }
 
 // ── 1. Exempt pages: never redirected, nothing read, nothing loaded (Review Focus 2) ──
-VOTING.concat(OTHER_EXEMPT).forEach(function (p) {
+VOTING.concat(OTHER_EXEMPT, LIVE_EXEMPT).forEach(function (p) {
   [false, true].forEach(function (core) {
     test(function () {
       var pg = page({ path: p, search: '?code=AB12&x=1', hash: '#top', data: mustSend(), core: core });
@@ -172,7 +178,7 @@ test(function () {
 test(function () {
   var coreCtx = { window: null }; coreCtx.window = coreCtx; vm.createContext(coreCtx); vm.runInContext(CORE, coreCtx);
   var pages = fs.readdirSync(path.join(root, 'portal')).filter(function (f) { return /\.html$/.test(f); }).map(function (f) { return f.replace(/\.html$/, ''); });
-  pages = pages.concat(['update', 'login', 'pending', 'voting', 'standards', 'regent', 'history', 'chapter-results', 'brother-updates', 'resume-bank']);
+  pages = pages.concat(['update', 'login', 'pending', 'voting', 'standards', 'regent', 'history', 'chapter-results', 'brother-updates', 'resume-bank', 'timer', 'attendance']);
   var mismatch = [];
   return pages.reduce(function (pr, name) {
     return pr.then(function () {
@@ -193,7 +199,7 @@ test(function () {
 test(function () {
   var pg = page({ path: '/portal/tracker', search: '?term=F26', hash: '#dues', data: mustSend() });
   return pg.start({ page: 'tracker' }).then(function () {
-    eq('must send: location.replace to update?return=<this page>, once', pg.log.replace, ['update?return=' + encodeURIComponent('/portal/tracker?term=F26#dues')]);
+    eq('must send: location.replace to /portal/update?return=<this page> (an absolute path), once', pg.log.replace, [upd('/portal/tracker?term=F26#dues')]);
     eq('must send: no history entry is pushed (href is never set)', pg.log.href, []);
     eq('must send: the page stays behind the wall while the browser leaves', pg.log.resolved, false);
     eq('must send: reads the windows, the server clock and his update for the newest open term', takeoverReads(pg.log.reads).sort(), ['.info/serverTimeOffset', 'updateWindows', 'updates/S27/U1']);
@@ -208,7 +214,7 @@ test(function () {
 test(function () {
   var pg = page({ path: '/portal/', data: mustSend() });
   return pg.start({ page: '', forcePortalHome: true }).then(function () {
-    eq('must send: from the portal home', pg.log.replace, ['update?return=' + encodeURIComponent('/portal/')]);
+    eq('must send: from the portal home', pg.log.replace, [upd('/portal/')]);
   });
 });
 test(function () {
@@ -311,7 +317,7 @@ test(function () {
   });
 });
 test(function () {
-  var pg = page({ path: '/portal/timer', data: mustSend(), core: false, coreLoad: 'hang' });
+  var pg = page({ path: '/portal/portal-links', data: mustSend(), core: false, coreLoad: 'hang' });
   return pg.start({}).then(function () { return pg.advance(4000); }).then(function () {
     eq('slow read: ops-core.js never arrives: the page loads at 4 s', [pg.log.resolved, pg.log.replace], [true, []]);
   });
@@ -319,10 +325,10 @@ test(function () {
 
 // ── 5. Pages without ops-core.js load it on demand ──
 test(function () {
-  var pg = page({ path: '/portal/timer', data: mustSend(), core: false });
+  var pg = page({ path: '/portal/portal-links', data: mustSend(), core: false });
   return pg.start({}).then(function () {
     eq('on demand: a page without ops-core.js loads it once, with the page\'s own cache number', pg.log.scripts, ['/portal/js/ops-core.js?v=57']);
-    eq('on demand: then the takeover runs as usual', pg.log.replace, ['update?return=' + encodeURIComponent('/portal/timer')]);
+    eq('on demand: then the takeover runs as usual', pg.log.replace, [upd('/portal/portal-links')]);
   });
 });
 test(function () {
@@ -330,23 +336,55 @@ test(function () {
   return pg.start({}).then(function () { eq('on demand: a page that loads ops-core.js itself loads nothing more', pg.log.scripts, []); });
 });
 
-// ── 6. The update page let him go on (a send the database refused): no takeover for this tab ──
-test(function () {
-  var pg = page({ path: '/portal/tracker', data: mustSend(), session: { 'updateSkip:U1': '1' } });
-  return pg.start({}).then(function () {
-    eq('let through: after the update page let him go on, this tab is not sent back', [pg.log.replace, pg.log.resolved], [[], true]);
+// ── 6. The update page let him go on (it could not load, or the database refused his send): no takeover for this
+// tab, for that term (any term when the page could not tell which) and for 12 hours ──
+var HOUR = 3600000;
+function skip(term, at) { return JSON.stringify({ term: term, at: at }); }
+[
+  ['set just now for the open term', skip('S27', T0), 0],
+  ['set 11 h 59 min ago', skip('S27', T0 - 12 * HOUR + 60000), 0],
+  ['set when the page could not tell the term (no term)', skip(null, T0 - HOUR), 0],
+  ['set exactly 12 h ago', skip('S27', T0 - 12 * HOUR), 1],
+  ['set two days ago', skip('S27', T0 - 2 * DAY), 1],
+  ['set for an earlier term (F26)', skip('F26', T0), 1],
+  ['set in the future (the phone\'s clock moved back)', skip('S27', T0 + HOUR), 1],
+  ['the old flag that held only "1"', '1', 1],
+  ['junk', '{"term":', 1]
+].forEach(function (c) {
+  test(function () {
+    var pg = page({ path: '/portal/tracker', data: mustSend(), session: { 'updateSkip:U1': c[1] } });
+    return pg.start({}).then(function () {
+      eq('let through, ' + c[0] + ': ' + (c[2] ? 'sent to the update page again' : 'this tab is not sent back'), [pg.log.replace.length, c[2] ? true : pg.log.resolved], [c[2], true]);
+    });
   });
 });
 test(function () {
-  var pg = page({ path: '/portal/tracker', data: mustSend(), session: { 'updateSkip:SOMEONE_ELSE': '1' } });
+  var pg = page({ path: '/portal/tracker', data: mustSend(), session: { 'updateSkip:SOMEONE_ELSE': skip('S27', T0) } });
   return pg.start({}).then(function () { eq('let through: only for the brother it was set for', pg.log.replace.length, 1); });
 });
 test(function () {
   var pg = page({ path: '/portal/update', data: mustSend() });
   return pg.start({ page: 'update' }).then(function () {
+    pg.ctx.PortalAuth.letThroughUpdate('U1', 'S27');
+    eq('letThroughUpdate(uid, term) sets the tab flag with the term and the time', JSON.parse(pg.session['updateSkip:U1']), { term: 'S27', at: T0 });
     pg.ctx.PortalAuth.letThroughUpdate('U1');
-    eq('letThroughUpdate(uid) sets the tab flag the takeover reads', pg.session['updateSkip:U1'], '1');
+    eq('letThroughUpdate(uid) with no term stores none', JSON.parse(pg.session['updateSkip:U1']), { term: null, at: T0 });
+    pg.ctx.PortalAuth.letThroughUpdate('U1', 'nonsense');
+    eq('letThroughUpdate with a term that is not a term code stores none', JSON.parse(pg.session['updateSkip:U1']).term, null);
   });
+});
+
+// ── 6b. An account with no STORED status is not asked (getUserProfile gives it 'active'; the record has none) ──
+test(function () {
+  var pg = page({ path: '/portal/tracker', data: mustSend(), user: { name: 'Shared Account', rollNumber: '', role: 'member' } });
+  return pg.start({}).then(function () {
+    eq('no stored status: never sent to the update page, nothing read for it, no menu link',
+      [pg.log.replace, pg.log.resolved, takeoverReads(pg.log.reads), (pg.log.profile || {}).updateTerm, (pg.log.profile || {}).status], [[], true, [], undefined, 'active']);
+  });
+});
+test(function () {
+  var pg = page({ path: '/portal/tracker', data: mustSend(), user: { name: 'Shared Account', rollNumber: '', role: 'member', status: '' } });
+  return pg.start({}).then(function () { eq('an empty stored status counts as none: not asked', pg.log.replace, []); });
 });
 
 // ── 7. openUpdate and serverNow, for the update page ──

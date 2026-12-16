@@ -240,16 +240,19 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   Opening the next term's window writes the previous one's `closesAtMs` in the same update. A `members` holder or an
   admin can write an update at any time.
 - **The takeover** (`requireAuth` in `js/auth.js`): on every page that is not exempt (`OpsCore.isUpdateExempt`: the
-  update page, sign-in, pending and the voting pages, whatever the query; checked before anything is fetched, so the
-  voting pages never load `ops-core.js`), it reads `updateWindows` and the server clock, picks the newest open window
-  (`OpsCore.openUpdateTerm`) and, for a brother or pledge it asks, his `updates/{term}/{uid}`. When
-  `OpsCore.mustSendUpdate` says so it calls `location.replace('update?return=' + encodeURIComponent(path))`. Any
-  error, refused read, junk value or a wait over 4 s lets the page load. Pages without `ops-core.js` load it on demand
+  update page, sign-in, pending, the voting pages, and the live-event pages, the Event timer and Attendance, whatever
+  the query; checked before anything is fetched, so the voting pages never load `ops-core.js`; `auth.js`
+  `UPDATE_EXEMPT_PAGES` holds the same list), for an account whose `users/{uid}` record holds a status (one with none
+  is not asked, though `getUserProfile` calls it active), it reads `updateWindows` and the server clock, picks the
+  newest open window (`OpsCore.openUpdateTerm`) and, for a brother or pledge it asks, his `updates/{term}/{uid}`. When
+  `OpsCore.mustSendUpdate` says so it calls `location.replace('/portal/update?return=' + encodeURIComponent(path))`.
+  Any error, refused read, junk value or a wait over 4 s lets the page load. Pages without `ops-core.js` load it on demand
   with the page's own `?v=` (read from its `auth.js` tag). The update page follows `?return=` only to a portal page on
   this site (`OpsCore.updateReturnPath`: `OpsCore.portalPath`, never the update page itself; the sign-in page's
   `?redirect=` goes through `portalPath` too). If it cannot load, or the database refuses his send, it says so, offers
-  "Go on to the portal" and sets `sessionStorage['updateSkip:' + uid]` (`PortalAuth.letThroughUpdate`): that tab is
-  not sent back, a new tab asks again. A field he typed wrong is named and does not let him through
+  "Go on to the portal" and sets `sessionStorage['updateSkip:' + uid]` to `{ term, at }` (`PortalAuth.letThroughUpdate`:
+  the open term, or null when the page could not read the window, and the time): that tab is not sent back for that
+  term (any term when it is null) for 12 hours; after that, for another term, or in a new tab, he is asked again. A field he typed wrong is named and does not let him through
   (`PortalMembers.send` marks it `err.field`). The page's own checks (no status, a blank away detail, a half-typed
   date) show the message right above that field, tied with `aria-describedby`, and bring it into view; photo messages
   show under the photo. `scripts/takeover-tests.js` and `scripts/update-page-tests.js` pin all of this.

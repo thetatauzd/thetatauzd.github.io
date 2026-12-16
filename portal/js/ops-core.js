@@ -1260,11 +1260,13 @@
   }
 
   /**
-   * Pages the takeover never replaces: the update page itself, sign-in, pending, and the voting pages (a live vote must
-   * never be blocked). auth.js keeps the same list (UPDATE_EXEMPT_PAGES) so the voting pages never load this file:
-   * change both together; scripts/takeover-tests.js checks they agree on every portal page.
+   * Pages the takeover never replaces: the update page itself, sign-in, pending, the voting pages (a live vote must
+   * never be blocked) and the live-event pages, the Event timer and Attendance (the window opens right before the first
+   * chapter: roll call and the timer must never be blocked either). auth.js keeps the same list (UPDATE_EXEMPT_PAGES)
+   * so the voting pages never load this file: change both together; scripts/takeover-tests.js checks they agree on
+   * every portal page.
    */
-  var UPDATE_EXEMPT = { update: true, login: true, pending: true, voting: true, standards: true, regent: true, history: true, 'chapter-results': true };
+  var UPDATE_EXEMPT = { update: true, login: true, pending: true, voting: true, standards: true, regent: true, history: true, 'chapter-results': true, timer: true, attendance: true };
 
   /** A page's name from its path: the last path part, lower case, without .html, a query, a hash or a trailing slash. */
   function pageName(pathname) {
