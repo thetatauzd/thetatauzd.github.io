@@ -2,8 +2,8 @@
  * Semester Setup — the start-of-semester checklist in one place:
  *   1. start a new term (clean slate; carries service shortfalls and unpaid balances, charges dues, saves the
  *      closing term's numbers and who was a pledge; Start also applies the new term's statuses from the brothers'
- *      updates, Early Alumnus approvals and passed graduations, and dues follow those statuses; only an admin can
- *      start a term whose statuses change)
+ *      updates, Early Alumnus approvals and passed graduations, and dues and roll-overs follow those statuses; only an
+ *      admin can start a term whose statuses change, and nobody can while they cannot be read)
  *   2. schedule every event that can give or take demerits, in bulk
  *   3. download and clear photos from closed semesters
  * Everything operational is filed under settings/currentTerm, so "resetting"
@@ -145,6 +145,18 @@
    * nowhere afterwards.
    */
   function heldText(id) { return 'Only an admin can change statuses, so only an admin can start ' + C.termName(id) + ': Start changes them and charges dues by them in one step. Ask the Regent, the Vice-Regent or the Standards Chair to start it.'; }
+  /**
+   * The new term's statuses cannot be read: Start is held for everyone, admin included. A Start without them would
+   * apply no graduation (statusesToApply never lists one, so it would be listed nowhere afterwards) and charge no dues,
+   * and the Treasurer's Charge dues would then go by the stored statuses. The cause in plain words: a non-admin without
+   * the members capability is refused those reads by the rules; otherwise the rules are not published yet, or the read failed.
+   */
+  function blindText(id) {
+    var cause = !isAdmin() && !PortalOps.hasPerm(me, 'members')
+      ? 'Your account does not have Member records access (only an admin can give it), or the database rules for brother updates are not published yet.'
+      : 'The database rules for brother updates may not be published yet, or the read failed.';
+    return 'The ' + C.termName(id) + ' status changes cannot be read, so Start is held: without them it cannot tell who graduates or who pays dues. ' + cause + ' Press Preview again once that is fixed.';
+  }
   function staleText(id) { return 'What Start changes in ' + id + ' is different now from the preview, so nothing was started. Press Preview again.'; }
   /** True when two status change lists say the same: the same brothers, from, to, why and since, in order. */
   function sameChanges(a, b) {
@@ -182,19 +194,24 @@
 
   /**
    * The preview's status changes for the new term id (OpsCore.startStatusChanges), each with his name, the new status,
-   * his status now and why. list null: they cannot be read, so Start changes none. An admin's Start changes them; for
-   * anyone else the line says only an admin can start (heldText). An update that makes him Alumni before the graduation
-   * term on his profile (OpsCore.alumniBeforeGrad; profiles: memberProfiles) gets a warning chip and a note.
+   * his status now and why. list null: they cannot be read, so Start is held for everyone (blindText). An admin's Start
+   * changes them; for anyone else the line says only an admin can start (heldText). An update that makes him Alumni
+   * before the graduation term on his profile (OpsCore.alumniBeforeGrad; profiles: memberProfiles) gets a warning chip
+   * and a note. With a graduation listed, how to keep his status: fill in his update while the id window is open
+   * (windowOpen), else correct the graduation term on his profile.
    */
-  function statusesHtml(list, dir, id, profiles) {
+  function statusesHtml(list, dir, id, profiles, windowOpen) {
     var t = esc(C.termName(id)), open = '<p id="nt-st-line" style="margin:0.6rem 0 0.4rem;">';
-    if (!list) return open + 'The status changes for ' + t + ' cannot be read right now, so Start changes no statuses.</p>';
+    if (!list) return open + esc(blindText(id)) + '</p>';
     if (!list.length) return open + 'No status changes at the start of ' + t + '.</p>';
     var n = list.length, grads = list.some(function (c) { return c.why === 'graduated'; });
     var lead = '<strong>' + n + '</strong> ' + (n === 1 ? 'status changes' : 'statuses change') + ' at the start of ' + t + ', from the brothers\' updates, Early Alumnus approvals and graduations. ' +
       (isAdmin() ? (n === 1 ? 'Start changes it and logs it in his status history.' : 'Start changes them and logs each in his status history.') : esc(heldText(id))) +
-      // A passed graduation is applied whatever his status history says (the spec); his own answer is what keeps him.
-      (grads ? ' A graduation comes from the graduation term on his profile: to keep his status, fill in his update on the <a href="/portal/brother-updates">Brother updates</a> page before Start.' : '');
+      // A passed graduation is applied whatever his status history says (the spec); his own answer is what keeps him,
+      // and an officer can fill it in only while the window is open.
+      (!grads ? '' : windowOpen
+        ? ' A graduation comes from the graduation term on his profile: to keep his status, fill in his update on the <a href="/portal/brother-updates">Brother updates</a> page before Start.'
+        : ' A graduation comes from the graduation term on his profile. The ' + t + ' update window is not open, so his update cannot be filled in for him: to keep his status, correct the graduation term on his profile before Start.');
     return open + lead + '</p><ul class="stack-list" id="nt-st-list">' + list.map(function (c) {
       var d = dir[c.uid] || {}, grad = C.alumniBeforeGrad(c, (profiles || {})[c.uid], id);
       return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + esc(d.name || 'Unknown account') + '</span>' +
@@ -220,32 +237,37 @@
       return PortalOps.db.ref('settings/currentTerm').once('value').then(function (cs) {
         var live = C.startConflict({ id: id, old: term, terms: known, currentTerm: cs.val() });
         if (live) throw new Error(live);
-        // The new term's statuses: null when a part cannot be read (Start then changes none and charges no dues).
-        return Promise.all([PortalOps.loadTermFacts(term), loadStatusFacts(id).catch(function () { return null; })]);
+        // The new term's statuses: null when a part cannot be read (Start is then held for everyone). The update
+        // windows only choose the graduation hint: one that cannot be read counts as not open.
+        return Promise.all([PortalOps.loadTermFacts(term), loadStatusFacts(id).catch(function () { return null; }),
+          PortalOps.db.ref('updateWindows').once('value').then(function (s) { return s.val(); }, function () { return null; })]);
       });
     }).then(function (got) {
-      var all = got[0], facts = got[1];
+      var all = got[0], facts = got[1], windowOpen = C.openUpdateTerm(got[2], Date.now()) === id;
       PortalOps.requireReadable(all);
       var TS = all.settings, today = C.ymd(new Date());   // loadTermFacts already gives the closing term's settings
+      // Dues and roll-overs go by each brother's status in the new term (never to an approved Early Alumnus); null:
+      // cannot be worked out, and Start is held.
+      var statuses = facts ? startChanges(all.directory, facts, id) : null;
+      var payers = statuses ? C.startDuesPayers(all.directory, statuses, facts.earlyAlum, id, S) : null;
+      var rolls = C.startCarryUids(all.directory, statuses, facts ? facts.earlyAlum : null, S);
       var carry = [];
-      Object.keys(all.directory).forEach(function (uid) {
-        var d = all.directory[uid]; if (!C.isActiveStatus(d.status, S)) return;
+      rolls.forEach(function (uid) {
+        var d = all.directory[uid];
         // A new brother in the term he pledged is on pledge rules: computeDemerits carries nothing for him, so he is left out.
         var r = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), TS, { pnm: C.pledgeRules(d, term), asOf: today });
         if (r.serviceShortfallNext > 0) carry.push({ uid: uid, name: d.name, points: r.serviceShortfallNext, hours: r.service.approvedHours, events: r.service.distinctEvents });
       });
-      // Dues go by each brother's status in the new term (never to an approved Early Alumnus); null: cannot be worked out.
-      var statuses = facts ? startChanges(all.directory, facts, id) : null;
-      var payers = statuses ? C.startDuesPayers(all.directory, statuses, facts.earlyAlum, id, S) : null;
-      var held = !isAdmin() && !!statuses && statuses.length > 0;   // only an admin can start while statuses change (heldText)
+      // Held: the statuses cannot be read (everyone), or they change and only an admin may write users (heldText).
+      var heldWhy = !statuses ? blindText(id) : (!isAdmin() && statuses.length > 0 ? heldText(id) : null);
       var open = C.openItems({ ledger: all.ledger, excuseFlags: all.excuseFlags, service: all.service }, TS, { asOf: today });
-      preview = { id: id, carry: carry, active: payers ? payers.length : null, payers: payers, open: open, all: all, TS: TS, statuses: statuses, held: held };
+      preview = { id: id, carry: carry, active: payers ? payers.length : null, payers: payers, open: open, all: all, TS: TS, statuses: statuses, held: !!heldWhy, heldWhy: heldWhy };
       $('nt-preview').innerHTML = openItemsHtml(open) +
         '<span id="nt-lead"></span><span id="nt-duesline"></span><span id="nt-carryline"></span>' +
         (carry.length ? '<div class="vgroups" style="margin-top:0.4rem;">' + carry.sort(function (a, b) { return b.points - a.points; }).slice(0, 80).map(function (c) { return '<div class="vgroup"><span class="vg-label">+' + c.points + '</span><span class="vg-names">' + esc(c.name) + ' (' + c.hours + 'h, ' + c.events + ' ev)</span></div>'; }).join('') + '</div>' : '') +
-        statusesHtml(statuses, all.directory, id, facts ? facts.profiles : null);
+        statusesHtml(statuses, all.directory, id, facts ? facts.profiles : null, windowOpen);
       renderPreviewLine();
-      if (!held) $('btn-start-term').classList.remove('hidden');
+      if (!heldWhy) $('btn-start-term').classList.remove('hidden');
       setStatus('nt-status', '');
     }).catch(function (err) { setStatus('nt-status', err.message || 'Failed.', 'error'); });
   }
@@ -259,10 +281,10 @@
       ? '<strong>' + n + '</strong> ' + (n === 1 ? 'brother' : 'brothers') + ' would carry service shortfall demerits into ' + id + ' (' + points + (points === 1 ? ' point' : ' points') + ' total).'
       : 'No brother would carry service shortfall demerits into ' + id + '.';
     // Start charges dues only when the box is ticked AND a Dues due date is set, so the sentence says the same. Who
-    // pays goes by the new term's statuses; when those cannot be read Start charges none.
+    // pays goes by the new term's statuses; when those cannot be read Start is held, so nobody is sent to charge them by hand.
     var a = preview.active;
     $('nt-duesline').innerHTML = !$('nt-dues').checked ? '' : (a === null
-      ? ' Dues go by the ' + id + ' statuses, which cannot be read, so Start charges no dues. The Treasurer can charge them after you start.'
+      ? ' Dues go by the ' + id + ' statuses, which cannot be read, so who pays them is not known yet.'
       : ($('nt-due').value
         ? ' <strong>' + a + '</strong> ' + (a === 1 ? 'brother' : 'brothers') + ' would be charged dues of ' + esc(C.money(S.policy.dues.amount)) + (preview.statuses.length ? ', going by the ' + id + ' statuses.' : '.')
         : ' Set a Dues due date to charge dues to the ' + (a === 1 ? '1 brother who pays them.' : a + ' brothers who pay them.')));
@@ -292,20 +314,21 @@
    *    his record read now) and updateMarks/{id}/{uid} appliedAt, appliedBy (auth.uid), appliedByName, appliedStatus,
    *    so the Brother updates page does not offer it again; it stops when no admin would be left (OpsCore.adminsAfter);
    *  - anyone else cannot start while statuses change (heldText); with none, his Start writes no status;
-   *  - dues go by the new statuses (OpsCore.startDuesPayers: never an approved Early Alumnus), and an earlyalum_* entry
-   *    already in the new term's ledger is left alone;
-   *  - a preview that could not read them changes no status and charges no dues; a read that fails now stops Start.
+   *  - dues and roll-overs go by the new statuses (OpsCore.startDuesPayers: never an approved Early Alumnus;
+   *    OpsCore.startCarryUids), and an earlyalum_* entry already in the new term's ledger is left alone; a roll-over in
+   *    the preview whose brother would no longer take one stops Start like a changed list;
+   *  - a preview that could not read them holds Start for everyone (blindText), admin included; a read that fails now
+   *    stops Start.
    */
   function startTerm() {
     if (!preview) return;
     var P = preview, id = P.id, old = term, carryOn = $('nt-carry').checked;   // P: a Preview pressed while this runs cannot swap the data
-    if (P.held) return setStatus('nt-status', heldText(id), 'error');
+    if (P.held || !P.statuses) return setStatus('nt-status', P.heldWhy || blindText(id), 'error');
     var startDay = $('nt-start').value;
     if (!startDay) return setStatus('nt-status', 'Set the date ' + id + ' starts.', 'error');
-    var known = !!P.statuses, admin = isAdmin();
+    var admin = isAdmin(), rollOn = $('nt-rollover').checked;
     var chargeDues = !!($('nt-dues').checked && $('nt-due').value);
-    var statusNote = !known ? '\n\nThe ' + id + ' status changes cannot be read, so Start changes no statuses' + (chargeDues ? ' and charges no dues.' : '.')
-      : (admin && P.statuses.length ? ' It also changes ' + statusCount(P.statuses.length) + ' as the preview lists.' : '');
+    var statusNote = admin && P.statuses.length ? ' It also changes ' + statusCount(P.statuses.length) + ' as the preview lists.' : '';
     if (!confirm('Close ' + old + ' and start ' + id + '? Everyone starts ' + id + ' at zero apart from the roll-overs in the preview' + (carryOn && P.open.unpaidPeople ? ' and the unpaid balances carried from ' + old : '') + '.' +
       statusNote + notCarriedWarning(P, old, carryOn))) return;
     var btn = $('btn-start-term'); btn.disabled = true; setStatus('nt-status', 'Starting ' + id + '…');
@@ -313,7 +336,7 @@
     updates['terms/' + old + '/status'] = 'closed'; updates['terms/' + old + '/closedAt'] = now;
     updates['terms/' + id] = { label: $('nt-label').value.trim() || id, startDate: startDay, endDate: $('nt-end').value || null, duesDueDate: $('nt-due').value || null, status: 'active', createdBy: me.uid, createdAt: now };
     updates['settings/currentTerm'] = id;
-    if ($('nt-rollover').checked) P.carry.forEach(function (c) { updates['rollover/' + id + '/' + c.uid] = { points: c.points, from: old, note: 'Service shortfall: ' + c.hours + 'h / ' + c.events + ' events in ' + old, createdBy: me.uid, createdAt: now }; });
+    if (rollOn) P.carry.forEach(function (c) { updates['rollover/' + id + '/' + c.uid] = { points: c.points, from: old, note: 'Service shortfall: ' + c.hours + 'h / ' + c.events + ' events in ' + old, createdBy: me.uid, createdAt: now }; });
     // Who is a pledge and who owes are read again now, so a payment recorded since the preview is not carried; the
     // statuses are read again too.
     Promise.all([
@@ -321,21 +344,23 @@
       PortalOps.db.ref('terms').once('value').then(function (s) { return s.val() || {}; }),
       PortalOps.db.ref('settings/currentTerm').once('value').then(function (s) { return s.val(); }),
       carryOn ? PortalOps.db.ref('ledger/' + old).once('value').then(function (s) { return s.val() || {}; }) : {},
-      known ? loadStatusFacts(id).catch(function () { throw new Error('The ' + id + ' status changes could not be read again, so nothing was started. Try again.'); }) : null
+      loadStatusFacts(id).catch(function () { throw new Error('The ' + id + ' status changes could not be read again, so nothing was started. Try again.'); })
     ]).then(function (r) {
       var dir = r[0], facts = r[4];
       // The preview may be old: refuse if the new term exists now or the current term has moved.
       var conflict = C.startConflict({ id: id, old: old, terms: r[1], currentTerm: r[2] });
       if (conflict) throw new Error(conflict);
-      var changes = facts ? startChanges(dir, facts, id) : [];
-      var payers = facts ? C.startDuesPayers(dir, changes, facts.earlyAlum, id, S) : [];
-      // Never a change, or a dues charge, the officer was not shown (a non-admin's preview had none, so any change
-      // stops his Start here too).
-      if (facts && (!sameChanges(changes, P.statuses) || (chargeDues && !sameUids(payers, P.payers)))) throw new Error(staleText(id));
+      var changes = startChanges(dir, facts, id);
+      var payers = C.startDuesPayers(dir, changes, facts.earlyAlum, id, S);
+      var rolls = C.startCarryUids(dir, changes, facts.earlyAlum, S);
+      // Never a change, a dues charge or a roll-over the officer was not shown (a non-admin's preview had no change, so
+      // any change stops his Start here too).
+      if (!sameChanges(changes, P.statuses) || (chargeDues && !sameUids(payers, P.payers)) ||
+        (rollOn && P.carry.some(function (c) { return rolls.indexOf(c.uid) === -1; }))) throw new Error(staleText(id));
       var mine = admin ? changes : [];   // only an admin may write users (the rules)
       // Every record, read now: each change builds on his own, and Start must leave at least one admin.
       return (mine.length ? PortalOps.db.ref('users').once('value').then(function (s) { return s.val() || {}; }) : Promise.resolve({})).then(function (users) {
-        if (chargeDues && facts) {
+        if (chargeDues) {
           payers.forEach(function (uid) {
             updates['ledger/' + id + '/' + uid + '/dues_' + id] = { type: 'charge', item: 'Dues', amount: S.policy.dues.amount, dueDate: $('nt-due').value, date: today, accruesLate: true, demeritsIfLate: S.policy.dues.demeritsIfLate || 0, createdBy: me.uid, createdByName: me.name || '', createdAt: now };
           });
@@ -376,28 +401,40 @@
 
   // ── Brother updates (the update window) ──
 
-  var buTerm = null;
+  var buTerm = null, windowsUnread = null;   // windowsUnread: why Open the window is off (the windows cannot be read), or null
+  var WINDOWS_UNREAD = 'The update windows cannot be read yet, so a window cannot be opened from here: the database rules for brother updates may not be published yet. Everything else on this page works as usual.';
 
-  /** One plain sentence about the newest window and how many brothers have sent. Counts only what was read; a failed read says so. */
+  /**
+   * One plain sentence about the newest window (by its name, OpsCore.windowState: a window whose times cannot be read
+   * says so, never "closed") and how many brothers have sent. Counts only what was read; a failed read says so. When
+   * the windows themselves cannot be read, Open the window is off and the line says why.
+   */
   function renderWindow() {
     var el = $('bu-current'), now = Date.now();
     var read = function (path) { return PortalOps.db.ref(path).once('value').then(function (s) { return s.val(); }); };
     read('updateWindows').then(function (all) {
+      windowsUnread = null;
+      $('btn-open-window').disabled = !buTerm;
       all = all || {};
       var terms = Object.keys(all).filter(function (t) { return /^[FS]\d{2}$/.test(t); }).sort(C.termOrder);
       if (!terms.length) { el.textContent = 'No update window has been opened yet.'; return; }
-      var t = terms[terms.length - 1], w = all[t] || {};
-      var state = C.openUpdateTerm(all, now) === t ? 'open now' : (typeof w.closesAtMs === 'number' && w.closesAtMs <= now ? 'closed' : (typeof w.opensAtMs === 'number' && w.opensAtMs > now ? 'not open yet' : 'closed'));
-      var line = 'Latest window: ' + t + ', opens ' + (w.opensAt ? fmtDate(w.opensAt) : 'on a day not recorded') + ', ' + state + '.';
+      var t = terms[terms.length - 1], w = all[t] || {}, state = C.windowState(w, now);
+      var head = 'Latest window: ' + C.termName(t) + ', opens ' + (w.opensAt ? fmtDate(w.opensAt) : 'on a day not recorded');
+      var line = state === 'unreadable' ? head + '. Its open and close times cannot be read, so brothers are not asked.' : head + ', ' + state + '.';
       return Promise.all([read('updates/' + t), PortalOps.loadDirectory()]).then(function (r) {
         var n = C.updateCounts(r[1], r[0]);
         el.textContent = line + ' ' + n.sent + ' of ' + n.asked + ' brothers have sent an update (counting active, co-op, abroad and pledge brothers; alumni and pending sign-ups are not counted).';
       }).catch(function () { el.textContent = line + ' The number who have sent cannot be read right now.'; });
-    }).catch(function () { el.textContent = 'The update windows cannot be read yet, so there is nothing to show here. Everything else on this page works as usual.'; });
+    }).catch(function () {
+      windowsUnread = WINDOWS_UNREAD;
+      $('btn-open-window').disabled = true;
+      el.textContent = WINDOWS_UNREAD;
+    });
   }
 
   function openWindowNow() {
     var day = $('bu-opens').value;
+    if (windowsUnread) return setStatus('bu-status', windowsUnread, 'error');   // the button is off; a press from a stale page
     if (!buTerm) return setStatus('bu-status', 'There is no next semester to open.', 'error');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return setStatus('bu-status', 'Pick the day the window opens.', 'error');
     if (!confirm('Open the ' + C.termName(buTerm) + ' update window on ' + fmtDate(day) + '? Any earlier window closes when this one opens.')) return;
@@ -406,7 +443,7 @@
       PortalOps.logChange(term, 'updates', buTerm, 'Opened the ' + buTerm + ' update window on ' + day, me);
       setStatus('bu-status', 'The ' + buTerm + ' window is set to open on ' + fmtDate(day) + '.', 'success');
       renderWindow();
-    }).catch(function (err) { setStatus('bu-status', (err && err.message) || 'Could not open the window.', 'error'); }).then(function () { btn.disabled = false; });
+    }).catch(function (err) { setStatus('bu-status', (err && err.message) || 'Could not open the window.', 'error'); }).then(function () { btn.disabled = !!windowsUnread || !buTerm; });
   }
 
   function initUpdates() {

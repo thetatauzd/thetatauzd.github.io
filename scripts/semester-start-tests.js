@@ -15,10 +15,15 @@
  *   - a non-admin starter (settings, finance, members): while statuses change only an admin can start (no Start
  *     button, and a Start pressed anyway writes nothing), so the statuses, the dues Start charges and the Treasurer page
  *     never disagree; with no status change he starts, with no users, directory, statusHistory or updateMarks path;
- *   - a read that is refused or fails: a calm "cannot be read" line, Start changes no status and charges no dues; a
- *     read that fails only at Start stops Start (nothing written);
- *   - Start reads the statuses again and stops (nothing written, Preview again) when the changes or the dues differ
- *     from the preview, so it never changes what the officer was not shown;
+ *   - a read that is refused or fails (the rules not published, or a settings holder without members): Start is held
+ *     for everyone, admin included, with the cause in plain words (no Start button, and a Start pressed anyway writes
+ *     nothing), and nobody is sent to charge dues by hand; a read that fails only at Start stops Start (nothing written);
+ *   - roll-overs follow the new statuses like dues (OpsCore.startCarryUids): none for a brother Start makes Co-op or
+ *     Alumni, or an approved Early Alumnus; the preview's list is what Start writes;
+ *   - Start reads the statuses again and stops (nothing written, Preview again) when the changes, the dues or the
+ *     roll-overs differ from the preview, so it never changes what the officer was not shown;
+ *   - the hints: a starter without finance is sent to an admin; a graduate is kept by filling in his update while the
+ *     window is open, else by correcting the graduation term on his profile;
  *   - an update that makes a brother Alumni before the graduation term on his profile is flagged in the preview;
  *   - Start never leaves the portal with no admin;
  *   - userWrites gives the same users, directory and statusHistory paths saveUser writes.
@@ -103,15 +108,15 @@ function descendants(node, out) {
   return out;
 }
 function matchSimple(el, sel) {
-  var m = /^([a-z0-9]*)((?:#[\w-]+|\.[\w-]+|\[[\w-]+="[^"]*"\])*)$/i.exec(sel.trim());
+  var m = /^([a-z0-9]*)((?:#[\w-]+|\.[\w-]+|\[[\w-]+(?:="[^"]*")?\])*)$/i.exec(sel.trim());
   if (!m) throw new Error('selector not supported by the test DOM: ' + sel);
   if (m[1] && el.tagName !== m[1].toUpperCase()) return false;
-  var parts = m[2].match(/#[\w-]+|\.[\w-]+|\[[\w-]+="[^"]*"\]/g) || [];
+  var parts = m[2].match(/#[\w-]+|\.[\w-]+|\[[\w-]+(?:="[^"]*")?\]/g) || [];
   return parts.every(function (p) {
     if (p[0] === '#') return el.id === p.slice(1);
     if (p[0] === '.') return el.classList.contains(p.slice(1));
-    var a = /^\[([\w-]+)="([^"]*)"\]$/.exec(p);
-    return el.getAttribute(a[1]) === a[2];
+    var a = /^\[([\w-]+)(?:="([^"]*)")?\]$/.exec(p);
+    return a[2] === undefined ? el.getAttribute(a[1]) !== null : el.getAttribute(a[1]) === a[2];   // [attr] or [attr="value"]
   });
 }
 function queryAll(scope, sel) {
@@ -399,6 +404,74 @@ t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
   });
 }); });
 
+// ── 1b. Roll-overs follow the new statuses, the same way dues do: a brother Start makes Co-op, Alumni or an approved
+// Early Alumnus carries no service shortfall into S27, as when his status was set by hand before Start; one Start
+// brings back to Active does. Nobody in the invented chapter logged service in F26, so every brother short of it is listed. ──
+var ROLLS = ['rollover/S27/U2', 'rollover/S27/U5', 'rollover/S27/U8'];
+function rollNames(p) { return p.q('#nt-preview .vg-names').map(function (e) { return e.textContent.replace(/ \(.*$/, ''); }).sort(); }
+t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
+  return p.preview().then(function () {
+    eq('roll-overs: the preview lists the brothers whose S27 status takes one (Blake back to Active; not Avery going Co-op, Casey graduated, Drew or Indigo approved Early Alumni, or Jules on pledge rules in F26)',
+      [rollNames(p), /^3 brothers would carry service shortfall demerits into S27/.test(p.text('nt-lead'))], [['Blake Fenn', 'Emery Gale', 'Harper Jun'], true]);
+    return p.start();
+  }).then(function () {
+    var u = p.startUpdate();
+    eq('roll-overs: Start writes exactly the preview\'s', keys(u, 'rollover/S27/'), ROLLS);
+  });
+}); });
+t(function () { return page({ me: EXEC, world: quietWorld() }).then(function (p) {
+  return p.preview().then(function () { return p.start(); }).then(function () {
+    eq('roll-overs with no status change: everyone Active who is short, never the approved Early Alumnus whose change was left out (Indigo)',
+      keys(p.startUpdate(), 'rollover/S27/'), ['rollover/S27/U1', 'rollover/S27/U3', 'rollover/S27/U4', 'rollover/S27/U5', 'rollover/S27/U8']);
+  });
+}); });
+t(function () {
+  // During the confirm (dues unticked, so who pays is not compared): Harper Jun's Early Alumnus is approved with a date
+  // before a change by hand, so his status change is left out and the list is the same, but he no longer takes a roll-over.
+  var late = function (m, db) {
+    var r = db.firebase.database();
+    r.ref('earlyAlum/S27/U8').set({ decision: 'approved', meetingDate: '2026-12-01', decidedBy: 'AD1', decidedByName: 'Jordan Admin', decidedAt: '2026-12-01T15:00:00.000Z' });
+    r.ref('statusHistory/U8/hand').set({ from: 'active', to: 'active', at: '2026-12-02T15:00:00.000Z' });
+    return true;
+  };
+  return page({ me: ADMIN, world: world(), confirm: late }).then(function (p) {
+    return p.preview({ dues: false }).then(function () { return p.start(); }).then(function () {
+      eq('roll-overs: one in the preview that Start would no longer write stops Start (nothing written, Preview again)',
+        [p.db.log.updates.length, p.text('nt-status'), p.db.read('rollover/S27/U8')], [0, 'What Start changes in S27 is different now from the preview, so nothing was started. Press Preview again.', null]);
+    });
+  });
+});
+
+// ── 1c. The hints: a starter without finance is sent to an admin; how to keep a graduate depends on the window ──
+var SETTINGS_ONLY = { uid: 'TC1', name: 'Tatum Chair', email: 'tc1@example.com', role: 'brother', perms: { settings: true, members: true } };
+t(function () { return page({ me: SETTINGS_ONLY, world: world() }).then(function (p) {
+  eq('no finance: the hint asks an admin to start, not the Treasurer', [p.hidden('nt-finance-hint'), p.text('nt-finance-hint')],
+    [false, 'Unpaid balances stay in F26 and are not carried. If anyone owes, ask an admin to start the semester. The Treasurer can charge dues after you start.']);
+}); });
+var GRAD_OPEN = 'A graduation comes from the graduation term on his profile: to keep his status, fill in his update on the Brother updates page before Start.';
+var GRAD_CLOSED = 'A graduation comes from the graduation term on his profile. The Spring 2027 update window is not open, so his update cannot be filled in for him: to keep his status, correct the graduation term on his profile before Start.';
+function gradHint(p) { var s = p.text('nt-st-line'), i = s.indexOf('A graduation comes'); return i === -1 ? null : s.slice(i); }
+t(function () {
+  var w = world(); w.updateWindows = { S27: { opensAt: '2099-01-01', opensAtMs: Date.parse('2099-01-01T05:00:00.000Z'), createdBy: 'AD1', createdAt: SENT } };
+  return page({ me: ADMIN, world: w }).then(function (p) {
+    return p.preview().then(function () {
+      eq('graduation hint, the S27 window not open yet: correct the graduation term on his profile (no fill-in link)', [gradHint(p), p.q('#nt-st-line a').length], [GRAD_CLOSED, 0]);
+    });
+  });
+});
+t(function () {
+  var w = world(); delete w.updateWindows;
+  return page({ me: ADMIN, world: w }).then(function (p) {
+    return p.preview().then(function () { eq('graduation hint, no window at all: the same', gradHint(p), GRAD_CLOSED); });
+  });
+});
+t(function () { return page({ me: ADMIN, world: world(), denied: ['updateWindows'] }).then(function (p) {
+  return p.preview().then(function () { eq('graduation hint, the windows cannot be read: the profile route (the fill-in may not work)', gradHint(p), GRAD_CLOSED); });
+}); });
+t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
+  return p.preview().then(function () { eq('graduation hint, the S27 window open: fill in his update', gradHint(p), GRAD_OPEN); });
+}); });
+
 // ── 2. A non-admin starter (settings, finance and members). Only an admin may write users, so while statuses change
 // only an admin can start: Start changes them and charges dues by them in one step, and the Treasurer page (which
 // goes by the stored statuses) never disagrees with what Start charged, nor misses a graduation Start left. ──
@@ -446,31 +519,52 @@ t(function () {
   });
 });
 
-// ── 3. A part that cannot be read: a calm line, no statuses, no dues ──
-t(function () { return page({ me: ADMIN, world: world(), denied: NEW_NODES }).then(function (p) {
-  return p.preview().then(function () {
-    eq('rules not published: the preview still works, with a calm "cannot be read" line and no list',
-      [p.hidden('btn-start-term'), p.text('nt-st-line'), p.rows()], [false, 'The status changes for Spring 2027 cannot be read right now, so Start changes no statuses.', []]);
-    eq('rules not published: the dues line says Start charges none', p.text('nt-duesline'),
-      ' Dues go by the S27 statuses, which cannot be read, so Start charges no dues. The Treasurer can charge them after you start.');
-    return p.start();
-  }).then(function () {
-    var u = p.startUpdate();
-    eq('rules not published: the confirm says so', /The S27 status changes cannot be read, so Start changes no statuses and charges no dues\./.test(p.log.confirms[0]), true);
-    eq('rules not published: Start closes F26 and starts S27, carries the balance, and writes no status, no dues, no duesChargedAt',
-      [!!u, p.db.read('settings/currentTerm'), !!p.db.read('ledger/S27/U8/balance_F26'), keys(u, 'users/'), keys(u, 'updateMarks/'), duesPaths(u), u && 'duesChargedAt' in u['terms/S27']],
-      [true, 'S27', true, [], [], [], false]);
+// ── 3. A part that cannot be read: Start is held for everyone, admin included. A Start that cannot read the statuses
+// would apply no graduation (listed nowhere afterwards) and charge no dues, and the Treasurer's Charge dues would then
+// go by the stored statuses, so nothing is started until they can be read. ──
+function blind(cause) { return 'The Spring 2027 status changes cannot be read, so Start is held: without them it cannot tell who graduates or who pays dues. ' + cause + ' Press Preview again once that is fixed.'; }
+var BLIND_RULES = blind('The database rules for brother updates may not be published yet, or the read failed.');
+var BLIND_ACCESS = blind('Your account does not have Member records access (only an admin can give it), or the database rules for brother updates are not published yet.');
+var BLIND_DUES = ' Dues go by the S27 statuses, which cannot be read, so who pays them is not known yet.';
+function heldBlind(p, want, label) {
+  eq(label + ': the preview says why Start is held, with no list and no Start button',
+    [p.hidden('btn-start-term'), p.text('nt-st-line'), p.rows()], [true, want, []]);
+  eq(label + ': the dues line does not send anyone to charge dues by hand', p.text('nt-duesline'), BLIND_DUES);
+  return p.start().then(function () {   // the hidden button pressed anyway (a stale page, the console)
+    eq(label + ': Start pressed anyway: no confirm, nothing written, the reason shown, F26 still current',
+      [p.log.confirms.length, p.db.log.updates.length, p.text('nt-status'), p.$('nt-status').className, p.db.read('settings/currentTerm'), p.db.read('users/U3/status')],
+      [0, 0, want, 'status-line error', 'F26', 'active']);
   });
+}
+t(function () { return page({ me: ADMIN, world: world(), denied: NEW_NODES }).then(function (p) {
+  return p.preview().then(function () { return heldBlind(p, BLIND_RULES, 'rules not published (admin)'); });
 }); });
 ['updates/S27', 'memberProfiles', 'earlyAlum/S27', 'updateMarks/S27', 'statusHistory'].forEach(function (one) {
   t(function () { return page({ me: ADMIN, world: world(), denied: [one] }).then(function (p) {
-    return p.preview().then(function () { return p.start(); }).then(function () {
-      var u = p.startUpdate();
-      eq('only ' + one + ' refused: "cannot be read", and Start runs with no status, no dues and no duesChargedAt',
-        [/cannot be read right now/.test(p.text('nt-st-line')), !!u, keys(u, 'users/'), duesPaths(u), !!u && 'duesChargedAt' in u['terms/S27']], [true, true, [], [], false]);
+    return p.preview().then(function () {
+      return p.start();
+    }).then(function () {
+      eq('only ' + one + ' refused: Start is held, nothing written',
+        [p.text('nt-st-line'), p.hidden('btn-start-term'), p.db.log.updates.length, p.text('nt-status')], [BLIND_RULES, true, 0, BLIND_RULES]);
     });
   }); });
 });
+// The Treasurer with settings and finance but no members (members not ticked for his position, or his permissions not
+// recomputed): the rules refuse him updates, updateMarks and earlyAlum of the new term even once they are published.
+var TREASURER = { uid: 'TR1', name: 'Taylor Ledger', email: 'tr1@example.com', role: 'brother', perms: { finance: true, settings: true } };
+t(function () {
+  var w = world(); w.users.TR1 = { name: 'Taylor Ledger', role: 'brother', status: 'active', perms: TREASURER.perms };
+  return page({ me: TREASURER, world: w, denied: ['updates/S27', 'updateMarks/S27', 'earlyAlum/S27'] }).then(function (p) {
+    return p.preview().then(function () { return heldBlind(p, BLIND_ACCESS, 'settings and finance without members'); }).then(function () {
+      eq('settings and finance without members: no dues charged and no graduation lost', [p.db.read('ledger/S27'), p.db.read('users/U3/status'), p.db.read('directory/U3/status')],
+        [{ U4: { earlyalum_S27: EA_FEE } }, 'active', 'active']);
+    });
+  });
+});
+// A members holder who is not an admin but whose read failed is told the same as an admin.
+t(function () { return page({ me: EXEC, world: world(), denied: ['statusHistory'] }).then(function (p) {
+  return p.preview().then(function () { return heldBlind(p, BLIND_RULES, 'exec with members, a read failed'); });
+}); });
 t(function () { return page({ me: ADMIN, world: (function () { var w = world(); delete w.updates; delete w.earlyAlum; delete w.memberProfiles; delete w.updateMarks; return w; })() }).then(function (p) {
   return p.preview().then(function () {
     eq('nothing sent and nothing passed (readable, empty): "No status changes", and dues to everyone whose status pays',
@@ -555,7 +649,17 @@ t(function () {
 t(function () {
   return page({ me: ADMIN, world: world(), confirm: function (m, db) { return handCoop(db); } }).then(function (p) {
     return p.preview({ dues: false }).then(function () { return p.start(); }).then(function () {
-      eq('dues unticked: a change in who would pay does not stop Start (it charges no dues)', [p.db.log.updates.length, keys(p.startUpdate(), 'users/').length], [1, 4]);
+      eq('dues unticked, roll-overs ticked: Harper Jun, now Co-op, was shown a roll-over Start would no longer write: nothing written, Preview again',
+        [p.db.log.updates.length, p.text('nt-status')], [0, STALE_PREVIEW]);
+    });
+  });
+});
+t(function () {
+  return page({ me: ADMIN, world: world(), confirm: function (m, db) { return handCoop(db); } }).then(function (p) {
+    p.$('nt-rollover').checked = false;
+    return p.preview({ dues: false }).then(function () { return p.start(); }).then(function () {
+      eq('dues and roll-overs unticked: a change in who would pay does not stop Start (it charges no dues and carries no roll-over)',
+        [p.db.log.updates.length, keys(p.startUpdate(), 'users/').length, keys(p.startUpdate(), 'rollover/')], [1, 4, []]);
     });
   });
 });
@@ -680,6 +784,35 @@ t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
         [['users', 'statusHistory/U2/*', 'directory'], 'active', '2027-01-11']);
       eq('userWrites writes nothing itself', p.db.log.updates.length, 1);
     });
+  });
+}); });
+
+// ── 7. The Brother updates card (the update window): the latest window by its name, a window whose times cannot be
+// read says so (never "closed"), and Open the window is off, with the reason, when the windows cannot be read ──
+t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
+  var head = 'Latest window: Spring 2027, opens ' + p.C.shortDate('2026-12-01') + ', open now. 5 of 9 brothers have sent an update ';
+  eq('window card: the latest window by its name, open now, and the count', [p.text('bu-current').slice(0, head.length) === head, p.$('btn-open-window').disabled], [true, false]);
+}); });
+t(function () {
+  var w = world(); w.updateWindows = { S27: { opensAt: '2026-12-01', createdBy: 'AD1', createdAt: SENT } };   // no opensAtMs
+  return page({ me: ADMIN, world: w }).then(function (p) {
+    eq('window card: a window with no opening time says its times cannot be read, not "closed"',
+      p.text('bu-current').split(' 5 of ')[0], 'Latest window: Spring 2027, opens ' + p.C.shortDate('2026-12-01') + '. Its open and close times cannot be read, so brothers are not asked.');
+  });
+});
+t(function () {
+  var w = world(); w.updateWindows = { S27: { opensAt: '2026-12-01', opensAtMs: Date.parse('2026-12-01T05:00:00.000Z'), closesAtMs: 'soon', createdBy: 'AD1', createdAt: SENT } };
+  return page({ me: ADMIN, world: w }).then(function (p) {
+    eq('window card: a closing time that is not a number: the same', p.text('bu-current').indexOf('. Its open and close times cannot be read, so brothers are not asked.') !== -1, true);
+  });
+});
+var WINDOWS_UNREAD = 'The update windows cannot be read yet, so a window cannot be opened from here: the database rules for brother updates may not be published yet. Everything else on this page works as usual.';
+t(function () { return page({ me: ADMIN, world: world(), denied: ['updateWindows'] }).then(function (p) {
+  eq('window card, the windows cannot be read: the reason, and Open the window is off', [p.text('bu-current'), p.$('btn-open-window').disabled], [WINDOWS_UNREAD, true]);
+  p.$('btn-open-window').fire('click');   // pressed anyway (a stale page, the console)
+  return flush().then(function () {
+    eq('window card, the windows cannot be read: Open pressed anyway asks nothing and writes nothing, the reason shown',
+      [p.log.confirms.length, p.db.log.updates.length, p.text('bu-status'), p.$('bu-status').className], [0, 0, WINDOWS_UNREAD, 'status-line error']);
   });
 }); });
 

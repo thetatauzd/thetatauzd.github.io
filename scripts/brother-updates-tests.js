@@ -699,6 +699,13 @@ t(function () { return buPage(ADMIN, world('S27'), ['earlyAlum']).then(function 
 t(function () { var w = world('S27'); delete w.updateWindows; return buPage(ADMIN, w).then(function (p) {
   eq('no window opened yet: says so plainly', [p.hidden('bu-unread'), /No update window has been opened yet/.test(p.text('bu-unread'))], [false, true]);
 }); });
+t(function () { return buPage(ADMIN, world('F26')).then(function (p) {
+  eq('the window line: open now', p.text('bu-window'), 'Update window: opens ' + p.C.fmtDate('2026-12-01') + ', open now. Spring 2027 has not started: Start on Semester Setup applies the statuses.');
+}); });
+t(function () { var w = world('F26'); delete w.updateWindows.S27.opensAtMs; return buPage(ADMIN, w).then(function (p) {
+  eq('the window line: a window with no opening time says its times cannot be read, not "closed"', p.text('bu-window'),
+    'Update window: opens ' + p.C.fmtDate('2026-12-01') + '. Its open and close times cannot be read, so brothers are not asked. Spring 2027 has not started: Start on Semester Setup applies the statuses.');
+}); });
 
 // ── 7. The export ──
 t(function () { return buPage(ADMIN, world('S27')).then(function (p) {

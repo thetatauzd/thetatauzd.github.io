@@ -200,7 +200,7 @@ pledgeAttendance/{classId}/{meetingId}/{uid} { present, markedBy, markedAt }
 Each semester every brother (active, co-op, abroad) and every pledge sends an update: his status for the semester, an
 Early Alumnus request and his info. The math is pure in `ops-core.js` (`mustSendUpdate`, `openUpdateTerm`,
 `isUpdateExempt`, `portalPath`, `updateReturnPath`, `nextStatus`, `statusChanges`, `brotherListDiff`, `listText`, `listNameMatches`, `earlyAlumEntries`, `duesStatusFlag`, `termDuesCharge`, `gradTermFromText`,
-`gradText`, `updateCounts`, `updateNotSent`, `earlyAlumRequests`, `statusesToApply`, `startStatusChanges`, `startDuesPayers`, `earlyAlumApproved`, `adminsAfter`, `alumniBeforeGrad`, `earlyAlumDecision`, `sheetCell`, `httpsUrl`, `linkedinUrl`, `resumeBankRows`; the Fall 2026 import: `parseCsv`, `importHeaderMap`,
+`gradText`, `updateCounts`, `updateNotSent`, `earlyAlumRequests`, `statusesToApply`, `startStatusChanges`, `startDuesPayers`, `startCarryUids`, `windowState`, `earlyAlumApproved`, `adminsAfter`, `alumniBeforeGrad`, `earlyAlumDecision`, `sheetCell`, `httpsUrl`, `linkedinUrl`, `resumeBankRows`; the Fall 2026 import: `parseCsv`, `importHeaderMap`,
 `importRow`, `namesAgree`, `importNamesAgree`, `importPlan`, `importWrites`, `IMPORT_SOURCE`). `members` is the capability
 ("Member records").
 
@@ -542,8 +542,8 @@ Regent View and Standards are admin-only.
 
 Start a new semester needs `settings`. Dues and carried balances write the ledger, so they also need `finance`:
 without it both boxes are unticked and disabled, because one refused path fails the whole update. The hint then says
-"Unpaid balances stay in {old} and are not carried. If anyone owes, ask the Treasurer or an admin to start the
-semester. The Treasurer can charge dues after you start."
+"Unpaid balances stay in {old} and are not carried. If anyone owes, ask an admin to start the semester. The
+Treasurer can charge dues after you start."
 
 **Only Start carries balances.** Nothing carries them later, and the Treasurer page shows only the current term, so a
 balance left behind stays owed in the closed term (the brother still sees it under Past terms on Stats). When
@@ -559,25 +559,35 @@ service date checks (`OpsCore.serviceDateProblem`) always have a lower bound in 
 - what is still open, from `OpsCore.openItems` as of today: brothers who owe and the total (Treasurer), excuses
   waiting (Demerits), service entries waiting (Service Hours), each linked to its page; zero counts are left
   out, and nothing open reads "Nothing is still open in {term}."
-- the roll-overs, for every status that counts as active: `serviceShortfallNext` from `OpsCore.computeDemerits` as
-  of today with `pnm: OpsCore.pledgeRules(entry, closing term)`. A new brother in the term he pledged is on pledge
-  rules, which carry nothing, so he is left out (before December 2026 a pledge was measured against the brother
-  requirement);
+- the roll-overs, for every brother whose status in the NEW term counts as active (`OpsCore.startCarryUids`: the
+  status Start gives him, else his status now, and never a brother whose Early Alumnus request for the new term is
+  approved; the same statuses dues follow, so a brother Start makes Co-op, Abroad or Alumni carries none, as when his
+  status was set by hand before Start): `serviceShortfallNext` from `OpsCore.computeDemerits` as of today with
+  `pnm: OpsCore.pledgeRules(entry, closing term)`. A new brother in the term he pledged is on pledge rules, which
+  carry nothing, so he is left out (before December 2026 a pledge was measured against the brother requirement);
 - the new term's status changes, `OpsCore.startStatusChanges` on `updates/{new}`, `memberProfiles`, `earlyAlum/{new}`,
   `updateMarks/{new}` and `statusHistory`: an update (his status answer) or an approved Early Alumnus, less one already
   applied (`appliedAt`) or older than a later `statusHistory` entry (a change by hand stays), and every passed
   graduation (`gradTerm` before the new term, no status sent). Each row: his name, the new status, his status now and
   why; an update that makes him Alumni in or before the graduation term on his profile (`alumniBeforeGrad`) gets a
   warning chip and the note "His profile says he graduates in {term}. Leaving before graduation is an Early Alumnus
-  vote with its fee: check with him before Start." With a graduation listed the line adds how to keep a graduate's status (fill in his
-  update on Brother updates before Start: his own answer wins). An admin's Start changes them. Anyone else cannot
+  vote with its fee: check with him before Start." With a graduation listed the line adds how to keep a graduate's
+  status: while the new term's update window is open, fill in his update on Brother updates before Start (his own
+  answer wins); otherwise (not open, or `updateWindows` cannot be read), correct the graduation term on his profile
+  before Start. An admin's Start changes them. Anyone else cannot
   start while statuses change: "Only an admin can change statuses, so only an admin can start {term}: Start changes
   them and charges dues by them in one step. Ask the Regent, the Vice-Regent or the Standards Chair to start it.", and
   no Start button (the rules let only an admin write `users`; a Start that charged dues by statuses it could not store
   would leave the Treasurer page, which goes by the stored statuses, disagreeing with it, and the graduations listed
-  nowhere). With no status change he starts as before. When any of those reads is refused or fails (the rules not published, a settings holder without
-  `members`): "The status changes for {term} cannot be read right now, so Start changes no statuses.", and Start
-  charges no dues either (a failed read is never taken as "no changes");
+  nowhere). With no status change he starts as before. When any of those reads is refused or fails (the rules not
+  published, a settings holder without `members`), Start is held for everyone, admin included: no Start button, and
+  a Start pressed anyway writes nothing. A Start without them would apply no graduation (listed nowhere afterwards)
+  and charge no dues, and the Treasurer's Charge dues would then go by the stored statuses. The line says "The {term}
+  status changes cannot be read, so Start is held: without them it cannot tell who graduates or who pays dues." and
+  the cause: for a non-admin without `members`, "Your account does not have Member records access (only an admin can
+  give it), or the database rules for brother updates are not published yet."; otherwise "The database rules for
+  brother updates may not be published yet, or the read failed."; then "Press Preview again once that is fixed." The
+  dues line says only that who pays them is not known yet;
 - how many brothers would be charged dues in the new term, by each brother's NEW status (`OpsCore.startDuesPayers`:
   statuses with `chargedDues`, less anyone on pledge rules in the new term, and never a brother whose Early Alumnus
   request for the new term is approved, even when his status change was left out); "..., going by the {new}
@@ -598,10 +608,11 @@ closed), so a stale preview cannot overwrite a started term or close a term twic
 **Start the semester** reads the directory, the closing term's ledger and the new term's status facts again (a payment
 recorded after the preview is not carried; a status read that fails now stops Start with "The {new} status changes
 could not be read again, so nothing was started. Try again."). When the status changes it would apply, or (dues ticked)
-who it would charge dues, differ from the preview (a change by hand, an update or a decision since), it stops with
-nothing written: "What Start changes in {new} is different now from the preview, so nothing was started. Press Preview
-again." So Start never changes a status, or charges dues, the officer was not shown. Then it writes ONE multi-path
-update:
+who it would charge dues, differ from the preview, or (roll-overs ticked) a brother the preview lists for a roll-over
+would no longer take one (`OpsCore.startCarryUids` on what it reads now), because of a change by hand, an update or a
+decision since, it stops with nothing written: "What Start changes in {new} is different now from the preview, so
+nothing was started. Press Preview again." So Start never changes a status, charges dues or writes a roll-over the
+officer was not shown. Then it writes ONE multi-path update:
 1. `terms/{old}/status = 'closed'`, `terms/{old}/closedAt = now` (ISO time).
 2. From `OpsCore.closingWrites` (pure, tested in `ops-tests.html`), for the closing term:
    - `terms/{old}/policy = { eventTypes, policy, savedAt }`: the numbers the term was run with, so a later settings
@@ -626,7 +637,7 @@ update:
 4. `rollover/{next}/{uid} = { points, from, note }` for each roll-over in the preview (when ticked).
 5. `ledger/{next}/{uid}/dues_{next}` for every brother `OpsCore.startDuesPayers` gives: his status in the new term has
    `chargedDues`, he is not on pledge rules there, and his Early Alumnus request for it is not approved (when ticked, a
-   dues date is set and the status facts could be read). An `earlyalum_*` fee already in `ledger/{next}` (a decision
+   dues date is set). An `earlyalum_*` fee already in `ledger/{next}` (a decision
    made before Start) is left alone.
 6. An admin's Start only, for each `startStatusChanges` change (read again now): `PortalOps.userWrites` on his
    `users/{uid}` read now (`users/{uid}`, `directory/{uid}`, a `statusHistory/{uid}` row with `effective` the new

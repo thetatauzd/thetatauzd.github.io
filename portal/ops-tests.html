@@ -762,6 +762,13 @@
     eq('isUpdateExempt: every other page is not',
       ex(['/portal/tracker', '/portal/', '/portal', '/portal/index.html', '/portal/brother-updates', '/portal/standards-board', '/portal/treasurer.html', '/portal/update-x', '', null]),
       [false, false, false, false, false, false, false, false, false, false]);
+    function ws(win, now) { return C.windowState(win, now === undefined ? 2000 : now); }
+    eq('windowState: open now, not open yet, closed',
+      [ws({ opensAtMs: 1000 }), ws({ opensAtMs: 1000, closesAtMs: 3000 }), ws({ opensAtMs: 3000 }), ws({ opensAtMs: 1000, closesAtMs: 2000 }), ws({ opensAtMs: 1000, closesAtMs: 1500 })],
+      ['open now', 'open now', 'not open yet', 'closed', 'closed']);
+    eq('windowState: a window whose times cannot be read (no opening time, text times, no record) is unreadable, never closed',
+      [ws({ opensAt: '2027-01-01' }), ws({ opensAtMs: '1000' }), ws({ opensAtMs: 1000, closesAtMs: 'soon' }), ws({ opensAtMs: NaN }), ws(null), ws('open')],
+      ['unreadable', 'unreadable', 'unreadable', 'unreadable', 'unreadable', 'unreadable']);
     // ── Brother updates: the newest open window (the takeover and the update page) ──
     var ouWins = { F26: { opensAtMs: 100, closesAtMs: 500 }, S27: { opensAtMs: 500 }, F27: { opensAtMs: 9000 } };
     function ou(now) { return C.openUpdateTerm(ouWins, now); }
@@ -1068,6 +1075,12 @@
       [C.startDuesPayers(sdDir, null, null, 'S27', C.withDefaults({})), C.startDuesPayers(null, sdChanges, sdEa, 'S27', C.withDefaults({}))], [['a', 'c', 'd', 'e', 'f', 'h'], []]);
     eq('startDuesPayers: a status Chapter Settings charges dues for follows the settings (Co-op charged here)',
       C.startDuesPayers({ a: { status: 'active' } }, [{ uid: 'a', from: 'active', to: 'coop', why: 'update' }], null, 'S27', C.withDefaults({ statuses: { coop: { label: 'Co-op', chargedDues: true } } })), ['a']);
+    eq('startCarryUids: roll-overs go by each brother\'s status in the new term, like dues: Co-op, Alumni or an approved Early Alumnus carries none; back to Active does',
+      C.startCarryUids(sdDir, sdChanges, sdEa, C.withDefaults({})), ['b', 'c', 'f', 'h', 'i']);
+    eq('startCarryUids: with no changes the stored statuses decide; nothing given carries nothing; a status Chapter Settings counts as active follows the settings',
+      [C.startCarryUids(sdDir, null, null, C.withDefaults({})), C.startCarryUids(null, sdChanges, sdEa, C.withDefaults({})),
+        C.startCarryUids({ a: { status: 'active' } }, [{ uid: 'a', from: 'active', to: 'coop', why: 'update' }], null, C.withDefaults({ statuses: { coop: { label: 'Co-op', countsAsActive: true } } }))],
+      [['a', 'c', 'd', 'e', 'f', 'h', 'i'], [], ['a']]);
     // An account that is never asked for an update (Alumni, or an old status) can still write one from the console while
     // the window is open: the status in it never changes him, so Start, the list to apply and the dues all leave it out.
     var naSent = { status: 'active', statusAt: '2026-12-10T10:00:00.000Z', submittedAt: '2026-12-10T10:00:00.000Z' };

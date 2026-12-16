@@ -154,9 +154,10 @@
   }
 
   function renderWindow() {
-    var w = windows[T] || {}, now = Date.now();
-    var state = windowOpen() ? 'open now' : (typeof w.opensAtMs === 'number' && w.opensAtMs > now ? 'not open yet' : 'closed');
-    var line = 'Update window: opens ' + (w.opensAt ? C.fmtDate(w.opensAt) : 'on a day not recorded') + ', ' + state + '.';
+    // T is the newest window's term, so OpsCore.windowState agrees with windowOpen(); a window whose times cannot be read says so, never "closed".
+    var w = windows[T] || {}, state = C.windowState(w, Date.now());
+    var head = 'Update window: opens ' + (w.opensAt ? C.fmtDate(w.opensAt) : 'on a day not recorded');
+    var line = state === 'unreadable' ? head + '. Its open and close times cannot be read, so brothers are not asked.' : head + ', ' + state + '.';
     if (phase === 'before') line += ' ' + C.termName(T) + ' has not started: Start on Semester Setup applies the statuses.';
     if (phase === 'after') line += ' ' + C.termName(current) + ' has started since, so open its window on Semester Setup.';
     $('bu-window').textContent = line;

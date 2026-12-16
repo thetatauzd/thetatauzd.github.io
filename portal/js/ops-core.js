@@ -1225,6 +1225,20 @@
   }
 
   /**
+   * One window's state at nowMs, for the pages' window lines: 'open now', 'not open yet', 'closed', or 'unreadable'
+   * when its times cannot be read (no record, no opensAtMs number, or a closesAtMs that is there but not a number), so
+   * a broken record is never shown as closed. The window lines show the newest term's window, which is open exactly
+   * when openUpdateTerm picks it.
+   */
+  function windowState(windowRec, nowMs) {
+    if (!isObj(windowRec) || typeof windowRec.opensAtMs !== 'number' || !isFinite(windowRec.opensAtMs)) return 'unreadable';
+    var closes = windowRec.closesAtMs;
+    if (closes != null && (typeof closes !== 'number' || !isFinite(closes))) return 'unreadable';
+    if (windowOpen(windowRec, nowMs)) return 'open now';
+    return windowRec.opensAtMs > nowMs ? 'not open yet' : 'closed';
+  }
+
+  /**
    * The term of the newest update window open at nowMs (updateWindows: { term: windowRec }), or null. A window stays
    * open until the next one opens, so this is the semester the takeover and the update page ask about.
    */
@@ -1566,6 +1580,25 @@
       var d = dir[uid];
       if (!isObj(d) || earlyAlumApproved(ea[uid], null)) return false;
       return paysDues({ status: own(to, uid) ? to[uid] : d.status, pledgedIn: d.pledgedIn }, newTerm, settings);
+    });
+  }
+
+  /**
+   * The uids whose service shortfall Start may carry into the new term as a roll-over, in directory order: his status
+   * in the new term (the `to` of his entry in changes, else his directory status) counts as active (isActiveStatus),
+   * and never a brother whose Early Alumnus request for the new term is approved (earlyAlumApproved), even when his
+   * status change was left out. The same statuses dues follow (startDuesPayers), so a brother Start makes Co-op,
+   * Abroad or Alumni carries none, as when his status was set by hand before Start. Who is on pledge rules is
+   * computeDemerits' business (it carries nothing for him). changes: startStatusChanges (null: the stored statuses);
+   * earlyAlum: by uid; any may be null.
+   */
+  function startCarryUids(directory, changes, earlyAlum, settings) {
+    var dir = isObj(directory) ? directory : {}, ea = isObj(earlyAlum) ? earlyAlum : {}, to = {};
+    (changes || []).forEach(function (c) { if (isObj(c) && typeof c.uid === 'string' && typeof c.to === 'string') to[c.uid] = c.to; });
+    return Object.keys(dir).filter(function (uid) {
+      var d = dir[uid];
+      if (!isObj(d) || earlyAlumApproved(ea[uid], null)) return false;
+      return isActiveStatus(own(to, uid) ? to[uid] : d.status, settings);
     });
   }
 
@@ -2226,6 +2259,7 @@
     resumeBankRows: resumeBankRows,
     mustSendUpdate: mustSendUpdate,
     openUpdateTerm: openUpdateTerm,
+    windowState: windowState,
     isUpdateExempt: isUpdateExempt,
     portalPath: portalPath,
     updateReturnPath: updateReturnPath,
@@ -2241,6 +2275,7 @@
     statusesToApply: statusesToApply,
     startStatusChanges: startStatusChanges,
     startDuesPayers: startDuesPayers,
+    startCarryUids: startCarryUids,
     earlyAlumApproved: earlyAlumApproved,
     adminsAfter: adminsAfter,
     alumniBeforeGrad: alumniBeforeGrad,
