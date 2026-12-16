@@ -83,17 +83,15 @@ Rules are in `firebase-database.rules.json` at the repo root. Key principles:
 - Chapter Ops, family tree and site nodes check capabilities (`users/{uid}/perms`), not roles: see
   [`docs/ops-schema.md`](docs/ops-schema.md) → Rules summary and Locked nodes. The Phase 7 hardening (locked
   `settings/mode`, `sheetPolicy`, `sheetAliases` and `imports`; append-only adjustments; no whole-term ledger delete;
-  a rules guard on who may grant settings, standards, tree and members) is planned and **not published yet**.
+  a rules guard on who may grant settings, standards, tree and members) is **live (published 2026-12-16)**.
 - The Brother updates nodes (`memberRecords`, `memberProfiles`, `memberPhotos`, `updates`, `updateMarks`,
-  `updateWindows`, `earlyAlum`) are in the file and **not published yet**. GPA, phone, emails and birthday
+  `updateWindows`, `earlyAlum`) are **live (published 2026-12-16)**. GPA, phone, emails and birthday
   (`memberRecords`), the semester answers (`updates`), officer marks and Early Alumnus decisions are readable only by
   the brother, `members` holders (exec) and admins; profiles, photos and the windows by every approved member.
-  While both are unpublished, publish them together, then check the live rules:
-
-  ```
-  scripts/publish-rules.sh "users,settings,terms,imports,ledger,adjustments,proof,memberRecords,memberProfiles,memberPhotos,updates,updateMarks,updateWindows,earlyAlum"
-  firebase database:get "/.settings/rules"
-  ```
+  Both were published together on 2026-12-16 with
+  `scripts/publish-rules.sh "users,settings,terms,imports,ledger,adjustments,proof,memberRecords,memberProfiles,memberPhotos,updates,updateMarks,updateWindows,earlyAlum"`,
+  and the script reported that the live rules match the file. After any later publish, check them again with
+  `firebase database:get "/.settings/rules"`.
 
 **Publish the rules only with `scripts/publish-rules.sh`.** The live rules must never lose a node: an older copy of
 this file (for example from before Chapter Ops) silently removes rules and can let any Google account make itself admin.

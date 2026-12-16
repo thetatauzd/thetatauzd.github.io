@@ -275,7 +275,7 @@ Open it with the settings capability (step 1) or the attendance capability (step
   Abroad starts at zero; one leaving for Co-op, Abroad or Alumni carries none).
 - When statuses change, only an admin can start: the Regent, Vice-Regent or Standards Chair by position, or the
   Technology Chair once made admin by hand (the page names only the three positions). When the status changes cannot
-  be read (the database rules for brother updates not published yet, or an account without Member records), Start is
+  be read (the read failed, or an account without Member records), Start is
   held for everyone, admins included, and the preview says why.
 - The new term code must be new and later than the current one, and the start date is required.
 - Without the finance capability the dues and carry boxes are off.

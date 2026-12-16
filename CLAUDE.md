@@ -50,8 +50,8 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
 - INVARIANT: every capability whose pages compute a demerit total (standards, finance, settings) can read all of
   `PortalOps.DEMERIT_NODES`. A page that WRITES a computed total (rollover, buy-out) calls
   `PortalOps.requireReadable(all)` first.
-- The ledger and adjustments are append-only in code (the rules enforce it for the ledger; the Phase 7 rules, not yet
-  published, do the same for adjustments). Fix mistakes with a reversal or a correcting entry, never by editing.
+- The ledger and adjustments are append-only in code (the rules enforce it for the ledger and for adjustments, live
+  since 2026-12-16). Fix mistakes with a reversal or a correcting entry, never by editing.
 - Database keys must not contain `. # $ [ ] /`: use `OpsCore.nameKey` (ops) or `PortalDb.ballotKey` (voting).
 - Excuse reasons and photos are readable only by the brother, holders of the `standards` capability and admins. Since
   December 2026 every exec position holds every capability (owner's decision), so all of exec can read them; other

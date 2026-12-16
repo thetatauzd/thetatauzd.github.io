@@ -178,15 +178,15 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 
   Record the date here when each is done.
 - **Brother updates, after the pull request is merged (owner, in this order):**
-  1. Publish the rules (the Phase 7 nodes and the seven Brother updates nodes together), then check them:
+  1. **Done 2026-12-16.** The rules (the Phase 7 nodes and the seven Brother updates nodes together) were published
+     and checked; the script reported that the live rules match the file:
 
      ```
      scripts/publish-rules.sh "users,settings,terms,imports,ledger,adjustments,proof,memberRecords,memberProfiles,memberPhotos,updates,updateMarks,updateWindows,earlyAlum"
      firebase database:get "/.settings/rules"
      ```
 
-     Do this before any Start: until then Start is held. Then replace the "not published yet" notes (`ops-schema.md`
-     → Locked nodes lists where they are).
+     Start is no longer held by the rules.
   2. Chapter Settings → Positions, signed in as an admin: make sure **Member records** is ticked for the seven exec
      positions (it may already show ticked from the defaults) and save. Then press **Recompute permissions from
      positions** on User Management, or re-save each holder: a position's boxes reach a brother only then.
@@ -222,11 +222,10 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 4. Buy-outs and carried balances ("{term} balance") cannot be reversed on the Treasurer page. Undoing a buy-out takes
    three steps: reverse the payment, **Waive** the buy-out charge, and a Standards counter-adjustment.
 5. A reversed dues charge cannot be charged again: charge a fee instead.
-6. **Database rules hardening (Phase 7) and the Brother updates rules are not published yet.** Positions and
-   capabilities are guarded in the page, not yet in the rules; adjustments can still be edited from the console, and an
-   admin can delete a whole term's ledger. Until the Brother updates rules are published, brothers are not asked and
-   Start is held. Plan: `ops-schema.md` → Locked nodes, and the owner steps above. The old Apps Script Gateway web app
-   still runs until it is archived (Phase 7, owner, in Chrome).
+6. **Database rules hardening (Phase 7) and the Brother updates rules are live (published 2026-12-16).** Positions and
+   capabilities are guarded in the rules as well as the page, adjustments are append-only, and no one can delete a
+   whole term's ledger. See `ops-schema.md` → Locked nodes. The old Apps Script Gateway web app still runs until it is
+   archived (Phase 7, owner, in Chrome).
 7. Co-op, Abroad and Alumni members see Request an excuse and Log service hours, but the rules refuse their submissions.
 8. Photos count against the database's 1 GB (about 30 to 40 MB a semester): clear them each semester.
 9. There is no Firebase emulator: write paths are tested on the live database with "test" entries reversed after.
