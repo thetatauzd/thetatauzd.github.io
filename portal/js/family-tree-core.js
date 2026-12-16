@@ -446,8 +446,8 @@
   }
 
   // ── A brother's own profile on his card (memberProfiles, sent on his semester update) ──
-  // These three use OpsCore (rollKey, gradText, httpsUrl, linkedinUrl): every page and test that loads this file loads
-  // ops-core.js first.
+  // These use OpsCore (rollKey, namesAgree, gradText, httpsUrl, linkedinUrl): every page and test that loads this file
+  // loads ops-core.js first.
 
   /**
    * Ids grouped by roll number (OpsCore.rollKey: the first number, leading zeros and office signs dropped):
@@ -465,34 +465,16 @@
     return out;
   }
 
-  // Last names, to check that an account and a tree member with the same roll are the same man.
-  var NAME_SUFFIXES = { jr: true, sr: true, ii: true, iii: true, iv: true };
-  /** A name's words: lower case, accents and apostrophes dropped ("José O'Brien-Lee Jr." -> jose, obrien, lee, jr). */
-  function nameWords(v) {
-    var s = typeof v === 'string' ? v : '';
-    if (typeof s.normalize === 'function') s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    return s.toLowerCase().replace(/['\u2019]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
-  }
-  /** The last name in a name's words: the last word (Jr., Sr., II, III, IV skipped) of two or more, two letters at least; else ''. */
-  function lastName(words) {
-    var w = words.slice();
-    while (w.length > 1 && NAME_SUFFIXES[w[w.length - 1]]) w.pop();
-    var last = w.length > 1 ? w[w.length - 1] : '';
-    return last.length > 1 ? last : '';
-  }
   /**
-   * Whether an account's name and a tree member's (name or fullName) can be the same man: they share a last name. The
-   * account's last name is one of the tree name's or full name's words after the first, or the tree's last name is one
-   * of the account name's words after the first. "Sam Rivera" agrees with "Samuel J. Rivera" and "Sam Rivera Garcia";
-   * "Parker Pledge" does not agree with "Founder Twelve", "Sam Parker" does not agree with "Parker Pledge", and a first
-   * name alone agrees with nobody.
+   * Whether an account's name and a tree member's (name or fullName) can be the same man: they share a last name
+   * (OpsCore.namesAgree, the rule the Fall 2026 import uses too). The account's last name is one of the tree name's or
+   * full name's words after the first, or the tree's last name is one of the account name's words after the first.
+   * "Sam Rivera" agrees with "Samuel J. Rivera" and "Sam Rivera Garcia"; "Parker Pledge" does not agree with "Founder
+   * Twelve", "Sam Parker" does not agree with "Parker Pledge", and a first name alone agrees with nobody.
    */
   function namesAgree(accountName, member) {
     var m = member && typeof member === 'object' ? member : {};
-    var acc = nameWords(accountName), tName = nameWords(m.name), tFull = nameWords(m.fullName);
-    var treeLater = tName.slice(1).concat(tFull.slice(1)), accLast = lastName(acc);
-    if (accLast && treeLater.indexOf(accLast) !== -1) return true;
-    return [lastName(tName), lastName(tFull)].some(function (w) { return w && acc.indexOf(w, 1) !== -1; });
+    return global.OpsCore.namesAgree(accountName, [m.name, m.fullName]);
   }
 
   /**

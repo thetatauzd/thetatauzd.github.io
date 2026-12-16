@@ -1694,6 +1694,318 @@
     return /^[=+\-@\t\r]/.test(v) ? "'" + v : v;
   }
 
+  // ── Fall 2026 import (import-updates.html): the form's answers, downloaded as a .csv file, into memberRecords and
+  // memberProfiles. Pure: the page reads the file and the database, shows the plan, and writes importWrites. ──
+
+  /** The source the import stamps on what it writes. A record or profile with any other source is his own (never overwritten). */
+  var IMPORT_SOURCE = 'form-F26-import';
+
+  /**
+   * The rows of a CSV text, each an array of cell strings: quoted cells (commas, doubled quotes and line breaks
+   * inside), LF, CRLF or a lone CR between rows, a byte order mark dropped, no row for a last line break. A quote
+   * opens a quoted cell only at the start of a cell (elsewhere it is a character). Never evaluates anything.
+   * Throws when a quoted cell is never closed (a cut-off file).
+   */
+  function parseCsv(text) {
+    var s = typeof text === 'string' ? text : '', rows = [], row = [], cell = '', quoted = false, start = true, i = 0, c;
+    if (s.charCodeAt(0) === 0xFEFF) s = s.slice(1);
+    if (!s) return rows;
+    while (i < s.length) {
+      c = s.charAt(i);
+      if (quoted) {
+        if (c === '"' && s.charAt(i + 1) === '"') { cell += '"'; i += 2; continue; }
+        if (c === '"') quoted = false; else cell += c;
+        i++; continue;
+      }
+      if (c === '"' && start) { quoted = true; start = false; i++; continue; }
+      if (c === ',') { row.push(cell); cell = ''; start = true; i++; continue; }
+      if (c === '\r' || c === '\n') {
+        row.push(cell); rows.push(row); row = []; cell = ''; start = true;
+        i += c === '\r' && s.charAt(i + 1) === '\n' ? 2 : 1;
+        continue;
+      }
+      cell += c; start = false; i++;
+    }
+    if (quoted) throw new Error('The file ends inside a quoted cell. Download the sheet as a .csv file again.');
+    if (cell !== '' || row.length || !start) { row.push(cell); rows.push(row); }
+    return rows;
+  }
+
+  /**
+   * The form's questions, most specific first: a header is the first of these it matches. Co-op or abroad, its
+   * details, the Early Alumnus answer and the picture (columns L, M, N and T) are recognized only so that no other
+   * field takes them: they are never imported.
+   */
+  var IMPORT_COLUMNS = [
+    ['coopDetails', /^if yes to co-op/], ['coop', /co-op or abroad/], ['earlyAlum', /early alumnus/], ['picture', /picture/],
+    ['bankOk', /okay to put your resume|resource bank/], ['resume', /resume/],
+    ['timestamp', /^timestamp$/], ['name', /^name\b/], ['roll', /roll number/],
+    ['major', /major/], ['minor', /minor/], ['gpa', /^gpa\b/], ['grad', /graduation/], ['phone', /phone/],
+    ['personalEmail', /personal email/], ['schoolEmail', /school email/], ['birthday', /birthday/],
+    ['linkedin', /linkedin/], ['bio', /^bio\b/], ['societies', /societies/]
+  ];
+  var IMPORT_REQUIRED = [['timestamp', 'Timestamp'], ['name', 'Name'], ['roll', 'Roll Number']];
+  var IMPORT_LABELS = [['major', 'Major'], ['minor', 'Minor'], ['gpa', 'GPA'], ['grad', 'Graduation'], ['phone', 'Phone'],
+    ['personalEmail', 'Personal email'], ['schoolEmail', 'School email'], ['birthday', 'Birthday'], ['linkedin', 'LinkedIn'],
+    ['resume', 'Resume'], ['bankOk', 'Resume bank OK'], ['bio', 'Bio'], ['societies', 'Technical societies']];
+  var IMPORT_SKIPPED = [['coop', 'co-op or abroad'], ['coopDetails', 'co-op details'], ['earlyAlum', 'Early Alumnus'], ['picture', 'picture']];
+  function importLabel(field) {
+    var all = IMPORT_REQUIRED.concat(IMPORT_LABELS, IMPORT_SKIPPED);
+    for (var i = 0; i < all.length; i++) if (all[i][0] === field) return all[i][1];
+    return field;
+  }
+  /** A column's letter as the sheet shows it: 0 -> A, 25 -> Z, 26 -> AA. */
+  function columnLetter(i) {
+    var out = '';
+    for (i += 1; i > 0; i = Math.floor((i - 1) / 26)) out = String.fromCharCode(65 + (i - 1) % 26) + out;
+    return out;
+  }
+
+  /**
+   * Which column holds which question: { map: { field: column index }, missing: [labels of fields not in the file],
+   * problems: [...] }. Headers are trimmed, lower-cased and each run of spaces or line breaks made one space. A
+   * problem (no Timestamp, Name or Roll Number column, or two columns for one question) means nothing can be imported.
+   */
+  function importHeaderMap(header) {
+    var cells = Array.isArray(header) ? header : [], map = {}, twice = {}, problems = [];
+    cells.forEach(function (h, i) {
+      var t = String(h == null ? '' : h).replace(/\s+/g, ' ').trim().toLowerCase();
+      for (var k = 0; k < IMPORT_COLUMNS.length; k++) {
+        if (!IMPORT_COLUMNS[k][1].test(t)) continue;
+        var f = IMPORT_COLUMNS[k][0];
+        if (own(map, f)) (twice[f] = twice[f] || [map[f]]).push(i); else map[f] = i;
+        return;
+      }
+    });
+    IMPORT_REQUIRED.forEach(function (r) { if (!own(map, r[0])) problems.push('No ' + r[1] + ' column.'); });
+    Object.keys(twice).forEach(function (f) {
+      problems.push('Two columns look like the ' + importLabel(f) + ' question (columns ' + twice[f].map(columnLetter).join(' and ') + ').');
+    });
+    var missing = IMPORT_LABELS.filter(function (l) { return !own(map, l[0]); }).map(function (l) { return l[1]; });
+    return { map: map, missing: missing, problems: problems };
+  }
+
+  /** An answer that means "nothing": N/A, NA, none, no, not applicable, a dash or a dot. */
+  function importNone(v) { return /^(n\/?a|n\.a\.?|none|no|nope|not applicable|-+|\.+)$/i.test(v); }
+  /** Text as one line: each run of spaces, tabs or line breaks made one space, trimmed. */
+  function oneLine(v) { return String(v).replace(/\s+/g, ' ').trim(); }
+  /** The answer quoted in a problem, cut to 60 characters. */
+  function quoteAnswer(v) { var s = oneLine(v); return '"' + (s.length > 60 ? s.slice(0, 59) + '…' : s) + '"'; }
+
+  /** A form timestamp ('12/14/2026 13:45:12', '12/14/2026 1:45:12 PM' or '2026-12-14 13:45:12') as ms in local time, else null. */
+  function importTime(v) {
+    var s = String(v).trim(), m, y, mo, d, h = 0, mi = 0, se = 0, ap = '';
+    if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap])?\.?m?\.?)?$/i.exec(s))) {
+      mo = +m[1]; d = +m[2]; y = +m[3]; h = +(m[4] || 0); mi = +(m[5] || 0); se = +(m[6] || 0); ap = (m[7] || '').toLowerCase();
+    } else if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(s))) {
+      y = +m[1]; mo = +m[2]; d = +m[3]; h = +(m[4] || 0); mi = +(m[5] || 0); se = +(m[6] || 0);
+    } else return null;
+    if (ap) { if (h < 1 || h > 12) return null; h = h % 12 + (ap === 'p' ? 12 : 0); }
+    if (h > 23 || mi > 59 || se > 59) return null;
+    var t = new Date(y, mo - 1, d, h, mi, se);
+    return t.getFullYear() === y && t.getMonth() === mo - 1 && t.getDate() === d ? t.getTime() : null;
+  }
+
+  /** A birthday as YYYY-MM-DD from M/D/YYYY or YYYY-MM-DD (a four-digit year, a day that exists), else ''. */
+  function importDay(v) {
+    var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v), y, mo, d;
+    if (m) { mo = +m[1]; d = +m[2]; y = +m[3]; }
+    else if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(v))) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+    else return '';
+    var t = new Date(y, mo - 1, d);
+    if (y < 1900 || t.getFullYear() !== y || t.getMonth() !== mo - 1 || t.getDate() !== d) return '';
+    return y + '-' + (mo < 10 ? '0' : '') + mo + '-' + (d < 10 ? '0' : '') + d;
+  }
+
+  /**
+   * A LinkedIn answer as the update page stores it (members-db.js): https:// added when no scheme was typed, any
+   * linkedin.com host (m., a country, none) made www.linkedin.com, a profile path required; then it must pass
+   * linkedinUrl, the check the Family Tree card makes before it shows the link. Else ''.
+   */
+  function importLinkedin(v) {
+    if (/\s/.test(v) || (/^[a-z][a-z0-9+.\-]*:/i.test(v) && !/^https?:\/\//i.test(v))) return '';
+    var m = /^(?:https?:\/\/)?([^\/?#]+)([\/?#].*)?$/i.exec(v);
+    if (!m || !/^([a-z0-9\-]+\.)*linkedin\.com$/.test(m[1].toLowerCase())) return '';
+    var rest = m[2] || '', out = 'https://www.linkedin.com' + (rest.charAt(0) === '/' ? rest : '/' + rest);
+    return out === 'https://www.linkedin.com/' || out.length > 200 ? '' : linkedinUrl(out);
+  }
+
+  /** A resume upload cell (Drive links, comma-separated when several): the first as https://drive.google.com/file/d/<id>/view, else ''. */
+  function importResume(v) {
+    var first = v.split(/[,\s]+/)[0], m = /^https:\/\/drive\.google\.com\/open\?id=([A-Za-z0-9_\-]+)(?:&[^\s]*)?$/.exec(first) ||
+      /^https:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_\-]+)(?:[\/?][^\s]*)?$/.exec(first);
+    var out = m ? 'https://drive.google.com/file/d/' + m[1] + '/view' : '';
+    return out.length <= 500 ? httpsUrl(out) : '';
+  }
+
+  /**
+   * One answer of the form: { roll, name, timestamp, timeMs, blank, record, profile, problems }. map is
+   * importHeaderMap(header).map, cells one row of parseCsv. roll is OpsCore.rollKey of the Roll Number ('' when
+   * none); name and timestamp are the text (the name is only for the report and the name check); timeMs is the
+   * timestamp in ms or null. record (memberRecords) and profile (memberProfiles) hold only values the rules and the
+   * pages take: GPA a number 0 to 4 (the first number, two decimals), phone its 10 digits, emails lower case,
+   * birthday YYYY-MM-DD, graduation a term code (gradTermFromText), LinkedIn and the resume link only when the card
+   * would show them (the resume only when the bank answer starts with y), text within the rules' lengths (never cut).
+   * A value it cannot take is left out and named in problems. A blank or N/A answer is left out quietly. Co-op or
+   * abroad, its details, the Early Alumnus answer and the picture are never read. Every value stays plain text.
+   */
+  function importRow(map, cells) {
+    var m = isObj(map) ? map : {}, r = Array.isArray(cells) ? cells : [], problems = [], record = {}, profile = {};
+    function cell(f) { var i = m[f]; return typeof i === 'number' && r[i] != null ? String(r[i]) : ''; }
+    var out = { roll: '', name: '', timestamp: '', timeMs: null, blank: true, record: record, profile: profile, problems: problems };
+    if (!r.some(function (c) { return c != null && String(c).trim() !== ''; })) return out;
+    out.blank = false;
+    out.roll = rollKey(cell('roll'));
+    out.name = oneLine(cell('name'));
+    out.timestamp = cell('timestamp').trim();
+    out.timeMs = importTime(out.timestamp);
+    function bad(label, v, why) { problems.push(label + ' ' + quoteAnswer(v) + ' ' + why); }
+    function text(label, v, max, line) {
+      var s = line ? oneLine(v) : v.replace(/\r\n?/g, '\n').trim();
+      if (s.length > max) { problems.push(label + ' is ' + s.length + ' characters (' + max + ' at most). Shorten it by hand.'); return ''; }
+      return s;
+    }
+    var v;
+    if ((v = cell('gpa').trim()) && !importNone(v)) {
+      var g = /\d*\.?\d+/.exec(v), n = g ? parseFloat(g[0]) : NaN;
+      if (n >= 0 && n <= 4) record.gpa = Math.round(n * 100) / 100; else bad('GPA', v, 'is not a number from 0 to 4.');
+    }
+    if ((v = cell('phone').trim())) {
+      var digits = v.replace(/\D/g, '');
+      if (digits.length === 11 && digits.charAt(0) === '1') digits = digits.slice(1);
+      if (digits.length === 10) record.phone = digits; else bad('Phone', v, 'is not a 10-digit number.');
+    }
+    [['personalEmail', 'Personal email'], ['schoolEmail', 'School email']].forEach(function (e) {
+      var t = cell(e[0]).trim().toLowerCase();
+      if (!t) return;
+      if (t.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t)) record[e[0]] = t; else bad(e[1], cell(e[0]), 'is not an email address.');
+    });
+    if ((v = cell('birthday').trim())) { var day = importDay(v); if (day) record.birthday = day; else bad('Birthday', v, 'is not a date like 1/31/2005.'); }
+    if ((v = text('Major', cell('major'), 200, true))) profile.major = v;
+    if ((v = text('Minor', cell('minor'), 200, true)) && !importNone(v)) profile.minor = v;
+    if ((v = cell('grad').trim())) {
+      var term = gradTermFromText(v);
+      if (term) profile.gradTerm = term; else bad('Graduation', v, 'is not a semester the site can read (like Spring 2028). Fix it by hand.');
+    }
+    if ((v = cell('linkedin').trim()) && !importNone(v)) { var li = importLinkedin(v); if (li) profile.linkedin = li; else bad('LinkedIn', v, 'is not a linkedin.com profile link.'); }
+    var bank = /^y/i.test(cell('bankOk').trim());
+    if ((v = cell('resume').trim()) && bank) { var cv = importResume(v); if (cv) profile.resumeUrl = cv; else bad('Resume', v, 'is not a Google Drive file link.'); }
+    if (own(m, 'bankOk')) profile.resumeBankOk = bank;
+    if ((v = cell('bio').trim()) && !importNone(v) && (v = text('Bio', v, 1000, false))) profile.bio = v;
+    if ((v = cell('societies').trim()) && !importNone(v) && (v = text('Technical societies', v, 1000, true))) profile.societies = v;
+    return out;
+  }
+
+  // Last names, to check that the name on an answer is the account's (the Family Tree card uses the same rule).
+  var NAME_SUFFIXES = { jr: true, sr: true, ii: true, iii: true, iv: true };
+  /** A name's words: lower case, accents and apostrophes dropped ("José O'Brien-Lee Jr." -> jose, obrien, lee, jr). */
+  function personWords(v) {
+    var s = typeof v === 'string' ? v : '';
+    if (typeof s.normalize === 'function') s = s.normalize('NFD').replace(/[̀-ͯ]/g, '');
+    return s.toLowerCase().replace(/['’]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+  }
+  /** The last name in a name's words: the last word (Jr., Sr., II, III, IV skipped) of two or more, two letters at least; else ''. */
+  function lastWord(words) {
+    var w = words.slice();
+    while (w.length > 1 && NAME_SUFFIXES[w[w.length - 1]]) w.pop();
+    var last = w.length > 1 ? w[w.length - 1] : '';
+    return last.length > 1 ? last : '';
+  }
+  /**
+   * Whether an account's name and another name (or any of a list: a tree member's name and full name) can be the same
+   * man: they share a last name. The account's last name is one of the other name's words after the first, or the
+   * other's last name is one of the account name's words after the first. "Sam Rivera" agrees with "Samuel J. Rivera"
+   * and "Sam Rivera Garcia"; "Sam Parker" does not agree with "Parker Pledge", and a first name alone agrees with nobody.
+   */
+  function namesAgree(accountName, names) {
+    var acc = personWords(accountName), accLast = lastWord(acc), later = [], lasts = [];
+    (Array.isArray(names) ? names : [names]).forEach(function (n) { var w = personWords(n); later = later.concat(w.slice(1)); lasts.push(lastWord(w)); });
+    if (accLast && later.indexOf(accLast) !== -1) return true;
+    return lasts.some(function (w) { return w && acc.indexOf(w, 1) !== -1; });
+  }
+
+  /** A stored record or profile without its stamps, as text with sorted keys (to tell whether an import changes it). */
+  function importValues(v) {
+    var o = {};
+    Object.keys(isObj(v) ? v : {}).sort().forEach(function (k) { if (k !== 'updatedAt' && k !== 'updatedBy' && k !== 'source') o[k] = v[k]; });
+    return JSON.stringify(o);
+  }
+  /** Data on the site that is his own: anything stored that the import did not write (no source counts as his). */
+  function ownData(v) { return isObj(v) && Object.keys(v).length > 0 && v.source !== IMPORT_SOURCE; }
+
+  /**
+   * What the import would do: { answers, blank, older, ready, same, skipped, unmatched }. rows: importRow results in
+   * file order (rows[0] is sheet row 2); directory: directory/{uid}; records, profiles: memberRecords and
+   * memberProfiles as stored now. Each roll's latest answer (timeMs; the later row on a tie) is matched to the one
+   * brother account with that roll (OpsCore.rollKey; pending and pledge accounts are left out). Not matched, by row:
+   * no roll, no account, two accounts, a name that does not agree with the account's (namesAgree: a mistyped roll
+   * must never put one man's answers on another man's record), or two answers whose order cannot be told. A brother
+   * with a record or profile from anywhere but the import (his own update) is skipped. ready: { uid, row, roll, name
+   * (the account's), formName, record, profile, problems, write: { record, profile } } where a part changes; same:
+   * already imported with these values. answers counts non-blank rows, older the answers replaced by a later one.
+   */
+  function importPlan(rows, directory, records, profiles) {
+    var dir = isObj(directory) ? directory : {}, recs = isObj(records) ? records : {}, profs = isObj(profiles) ? profiles : {};
+    var out = { answers: 0, blank: 0, older: 0, ready: [], same: [], skipped: [], unmatched: [] }, byRoll = {}, groups = {}, order = [];
+    Object.keys(dir).forEach(function (uid) {
+      var d = dir[uid], k = isObj(d) && d.status !== 'pending' && d.status !== 'pnm' && (typeof d.rollNumber === 'string' || typeof d.rollNumber === 'number') ? rollKey(d.rollNumber) : '';
+      if (k) (byRoll[k] = byRoll[k] || []).push(uid);
+    });
+    function miss(x, why, account) { var e = { row: x.row, roll: x.r.roll, formName: x.r.name, why: why }; if (account) e.account = account; out.unmatched.push(e); }
+    (Array.isArray(rows) ? rows : []).forEach(function (r, i) {
+      if (!isObj(r) || r.blank) { out.blank++; return; }
+      out.answers++;
+      var x = { r: r, row: i + 2 };
+      if (!r.roll) return miss(x, 'No roll number.');
+      if (!own(groups, r.roll)) { groups[r.roll] = []; order.push(r.roll); }
+      groups[r.roll].push(x);
+    });
+    order.forEach(function (key) {
+      var g = groups[key], pick = g[0];
+      if (g.length > 1) {
+        if (g.some(function (x) { return typeof x.r.timeMs !== 'number'; })) {
+          g.forEach(function (x) { miss(x, 'Two or more answers for this roll number, and the time of one cannot be read.'); });
+          return;
+        }
+        g.forEach(function (x) { if (x.r.timeMs >= pick.r.timeMs) pick = x; });
+        out.older += g.length - 1;
+      }
+      var uids = byRoll[key] || [];
+      if (!uids.length) return miss(pick, 'No brother account has this roll number.');
+      if (uids.length > 1) return miss(pick, 'Two or more accounts have this roll number.');
+      var uid = uids[0], name = typeof dir[uid].name === 'string' ? dir[uid].name.trim() : '';
+      if (!namesAgree(name, pick.r.name)) return miss(pick, 'The name does not match the account with this roll number.', name || '(no name)');
+      var item = { uid: uid, row: pick.row, roll: key, name: name, formName: pick.r.name, record: pick.r.record, profile: pick.r.profile, problems: pick.r.problems };
+      if (ownData(recs[uid]) || ownData(profs[uid])) { out.skipped.push(item); return; }
+      item.write = { record: importValues(recs[uid]) !== importValues(item.record), profile: importValues(profs[uid]) !== importValues(item.profile) };
+      (item.write.record || item.write.profile ? out.ready : out.same).push(item);
+    });
+    function byName(a, b) { return a.name.localeCompare(b.name) || (a.uid < b.uid ? -1 : a.uid > b.uid ? 1 : 0); }
+    out.ready.sort(byName); out.same.sort(byName); out.skipped.sort(byName);
+    out.unmatched.sort(function (a, b) { return a.row - b.row; });
+    return out;
+  }
+
+  /**
+   * The one multi-path update for importPlan's ready list: memberRecords/{uid} and memberProfiles/{uid}, each part
+   * that changes written whole with updatedAt (at), updatedBy (by: the admin's uid) and source form-F26-import, or
+   * null when the new part is empty (what the import stored before is removed). Throws without by or at.
+   */
+  function importWrites(plan, by, at) {
+    if (typeof by !== 'string' || !by) throw new Error('Sign in again to import.');
+    if (typeof at !== 'string' || !at) throw new Error('The import needs the time (now).');
+    var out = {};
+    ((plan && Array.isArray(plan.ready)) ? plan.ready : []).forEach(function (it) {
+      [['memberRecords/', 'record'], ['memberProfiles/', 'profile']].forEach(function (p) {
+        if (!it.write || !it.write[p[1]]) return;
+        var v = isObj(it[p[1]]) ? it[p[1]] : {}, keys = Object.keys(v), o = null;
+        if (keys.length) { o = {}; keys.forEach(function (k) { o[k] = v[k]; }); o.updatedAt = at; o.updatedBy = by; o.source = IMPORT_SOURCE; }
+        out[p[0] + it.uid] = o;
+      });
+    });
+    return out;
+  }
+
   // ── Pledges ──
 
   function pledgeReadiness(pledge, serviceEntries, settings, opts) {
@@ -1849,6 +2161,13 @@
     alumniBeforeGrad: alumniBeforeGrad,
     earlyAlumDecision: earlyAlumDecision,
     sheetCell: sheetCell,
+    IMPORT_SOURCE: IMPORT_SOURCE,
+    parseCsv: parseCsv,
+    importHeaderMap: importHeaderMap,
+    importRow: importRow,
+    namesAgree: namesAgree,
+    importPlan: importPlan,
+    importWrites: importWrites,
     pledgeReadiness: pledgeReadiness,
     quorum: quorum,
     signupRequest: signupRequest

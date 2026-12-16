@@ -10,7 +10,8 @@
  *  - the seven Brother updates nodes (memberRecords, memberProfiles, memberPhotos, updates, updateMarks,
  *    updateWindows, earlyAlum): each .read and .write names the intended capabilities (never a position), only
  *    memberProfiles, memberPhotos and updateWindows are readable by every approved member, and the reads and writes
- *    the pages make are judged (the update window against a fixed `now`, agreeing with OpsCore.mustSendUpdate).
+ *    the pages make are judged (the update window against a fixed `now`, agreeing with OpsCore.mustSendUpdate);
+ *  - the Fall 2026 import's one update, built by the real OpsCore import functions from a form file.
  * Every uid, name, phone and email is invented.
  * Usage: node scripts/rules-check.js     (exit 1 when a check fails; no dependencies)
  */
@@ -963,6 +964,50 @@ refuses('Early Alumnus: a key that is not a term code is refused, admins include
   allows('Start statuses: a non-admin\'s Start (finance and settings) without them passes, dues included', BW, 'TR1', start('TR1'));
   refuses('Start statuses: the same Start by him with the status changes is refused as a whole (users is admin only)', BW, 'TR1', merge(start('TR1'), statuses('TR1')), 'no .write grants /users/BR2');
   refuses('Start statuses: an applied mark signed as another officer is refused', BW, 'AD1', merge(start('AD1'), statuses('AD1'), { 'updateMarks/S27/BR2/appliedBy': 'EX1' }), '/updateMarks/S27/BR2/appliedBy .validate');
+})();
+
+// 10l. The Fall 2026 import (import-updates.html, admins): the one update the real OpsCore.parseCsv, importHeaderMap,
+// importRow, importPlan and importWrites build from a form file, with fields at their longest. An admin's import
+// passes and never touches a brother with his own update (BR2); the Treasurer (no members) is refused as a whole; a
+// corrected file that empties what the import stored removes it.
+(function () {
+  var HEAD = ['Timestamp', 'Name (First + Last)', 'Roll Number ', 'Current Major(s)', 'Minor(s)', 'GPA', 'Expected Graduation Semester', 'Phone Number',
+    'Personal Email Address (Not School)', 'School Email Address (@email.sc.edu)', 'Birthday', 'Will you be on co-op or abroad this semester?',
+    'If yes to co-op or study abroad:\nWhere?', 'Are you planning on requesting Early Alumnus Status this semester? ($90 Fee)', 'LinkedIn Link',
+    'Upload Current Resume', 'Is it okay to put your resume in the resource bank?', 'Bio', 'List any technical societies that you are part of',
+    'Business Casual / Professional Picture of Yourself'];
+  function long(n, ch) { return new Array(n + 1).join(ch); }
+  function file(rows) { return [HEAD].concat(rows).map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n'); }
+  var T = '12/14/2026 13:45:12';
+  var first = file([
+    [T, 'Avery Quill', '501', long(200, 'M'), long(200, 'm'), '4.0', 'Spring 2028', '(803) 555-0101', 'Alpha.One@Example.com', 'a1@example.edu', '1/31/2005', 'No', '', 'No',
+      'linkedin.com/in/alpha-one', 'https://drive.google.com/open?id=Res_501', 'Yes', long(1000, 'b'), long(1000, 's'), ''],
+    [T, 'Blake Fenn', '502', 'Civil Engineering', '', '3.0', 'Fall 2027', '803-555-0102', '', '', '', '', '', '', '', '', 'No', '', '', ''],
+    [T, 'Sam Rivera', '503', 'Chemical Engineering', 'None', '0', 'May 2027', '803-555-0103', '', '', '2004-02-29', '', '', '', '', 'https://drive.google.com/open?id=Res_503', 'No', 'Hi.', '', ''],
+    [T, 'Ellis Exec', '504', '', '', '', '', '803-555-0104', '', '', '', '', '', '', '', '', '', '', '', '']
+  ]);
+  var dir = { BR1: { name: 'Avery Quill', rollNumber: '501', status: 'active' }, BR2: { name: 'Blake Fenn', rollNumber: '502', status: 'active' },
+    SB1: { name: 'Sam Rivera', rollNumber: '503', status: 'coop' }, EX1: { name: 'Ellis Exec', rollNumber: '504', status: 'active' } };
+  function plan(text, db) {
+    var table = OpsCore.parseCsv(text), h = OpsCore.importHeaderMap(table[0]);
+    return OpsCore.importPlan(table.slice(1).map(function (r) { return OpsCore.importRow(h.map, r); }), dir, db.memberRecords, db.memberProfiles);
+  }
+  var p1 = plan(first, BW);
+  ok('Import: the plan imports Avery, Sam and Ellis with nothing left out, and skips BR2 (his own update)',
+    JSON.stringify([p1.ready.map(function (x) { return x.uid; }), p1.skipped.map(function (x) { return x.uid; }), p1.ready.map(function (x) { return x.problems.length; })]) === JSON.stringify([['BR1', 'EX1', 'SB1'], ['BR2'], [0, 0, 0]]));
+  var w1 = OpsCore.importWrites(p1, 'AD1', STAMP);
+  ok('Import: whole records and profiles, nothing for BR2', Object.keys(w1).sort().join(',') === 'memberProfiles/BR1,memberProfiles/EX1,memberProfiles/SB1,memberRecords/BR1,memberRecords/EX1,memberRecords/SB1');
+  allows('Import: an admin\'s import (longest major, minor, bio and societies, GPA 4, a resume with the bank OK, a resume dropped with it unticked) passes', BW, 'AD1', w1);
+  allows('Import: a members holder\'s would pass too (the page itself is for admins)', BW, 'MB1', OpsCore.importWrites(p1, 'MB1', STAMP));
+  refuses('Import: the Treasurer (no members) is refused as a whole', BW, 'TR1', OpsCore.importWrites(p1, 'TR1', STAMP), 'no .write grants /memberRecords/BR1');
+  refuses('Import: one signed as another admin is refused', BW, 'MB1', w1, '/memberRecords/BR1/updatedBy .validate');
+  var after = BW;
+  Object.keys(w1).forEach(function (k) { after = setAt(after, segs(k), w1[k]); });
+  var p2 = plan(first, after);
+  ok('Import: the same file again plans nothing to write', p2.ready.length === 0 && Object.keys(OpsCore.importWrites(p2, 'AD1', STAMP)).length === 0);
+  var w3 = OpsCore.importWrites(plan(file([[T, 'Ellis Exec', '504', 'Electrical Engineering', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '']]), after), 'AD1', STAMP);
+  ok('Import: a corrected file that empties his record removes it (null) and writes his profile', w3['memberRecords/EX1'] === null && w3['memberProfiles/EX1'].major === 'Electrical Engineering');
+  allows('Import: that corrected import passes', after, 'AD1', w3);
 })();
 
 console.log('');

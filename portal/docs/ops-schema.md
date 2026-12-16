@@ -200,7 +200,8 @@ pledgeAttendance/{classId}/{meetingId}/{uid} { present, markedBy, markedAt }
 Each semester every brother (active, co-op, abroad) and every pledge sends an update: his status for the semester, an
 Early Alumnus request and his info. The math is pure in `ops-core.js` (`mustSendUpdate`, `openUpdateTerm`,
 `isUpdateExempt`, `portalPath`, `updateReturnPath`, `nextStatus`, `statusChanges`, `brotherListDiff`, `listText`, `listNameMatches`, `earlyAlumEntries`, `duesStatusFlag`, `termDuesCharge`, `gradTermFromText`,
-`gradText`, `updateCounts`, `updateNotSent`, `earlyAlumRequests`, `statusesToApply`, `startStatusChanges`, `startDuesPayers`, `earlyAlumApproved`, `adminsAfter`, `alumniBeforeGrad`, `earlyAlumDecision`, `sheetCell`, `httpsUrl`, `linkedinUrl`, `resumeBankRows`). `members` is the capability
+`gradText`, `updateCounts`, `updateNotSent`, `earlyAlumRequests`, `statusesToApply`, `startStatusChanges`, `startDuesPayers`, `earlyAlumApproved`, `adminsAfter`, `alumniBeforeGrad`, `earlyAlumDecision`, `sheetCell`, `httpsUrl`, `linkedinUrl`, `resumeBankRows`; the Fall 2026 import: `parseCsv`, `importHeaderMap`,
+`importRow`, `namesAgree`, `importPlan`, `importWrites`, `IMPORT_SOURCE`). `members` is the capability
 ("Member records").
 
 ```
@@ -345,6 +346,33 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
     "Charged dues, now Co-op", a note on what to do, and the Balances filter "Dues to fix". It reads no new node.
 - An approved member (not a pending sign-up) may write his own record and profile but never delete the whole node;
   he may remove his own photo.
+- **The Fall 2026 import** (`import-updates.html`, `js/import-updates.js`; admins only, "Fall 2026 import" in the
+  Admin menu). The admin downloads the Brother Updates Fall 2026 (Responses) sheet as a .csv file and picks it. The
+  file is read in the browser and never uploaded, and it must never be added to the repository. `OpsCore.parseCsv`
+  reads the cells (quoted cells, doubled quotes, line breaks inside, CRLF, a byte order mark; a cut-off quote is
+  refused). `OpsCore.importHeaderMap` finds each question by its header (trimmed, lower case, spaces and line breaks
+  made one; the co-op details before co-op, the resume bank question before the resume upload); no Timestamp, Name or
+  Roll Number column, or two columns for one question, stops it. Co-op or abroad, its details, the Early Alumnus
+  answer and the picture (columns L, M, N and T) are never imported. `OpsCore.importRow(map, cells)` converts one
+  answer: GPA the first number, 0 to 4, two decimals; graduation through `gradTermFromText` (a short form like
+  "Spring '28" is reported for a hand fix, never guessed); birthday YYYY-MM-DD from M/D/YYYY (four-digit year);
+  phone its 10 digits; emails lower case; LinkedIn made `https://www.linkedin.com/...` and kept only when
+  `linkedinUrl` takes it; the resume (a Drive `open?id=` link) made `https://drive.google.com/file/d/<id>/view`, kept
+  only when the bank answer starts with y and `httpsUrl` takes it (`resumeBankOk` true or false); bio and technical
+  societies at most 1000, major and minor at most 200 (longer is reported, never cut); N/A, none or a dash left out.
+  Anything it cannot take is left out and named on the page. `OpsCore.importPlan` keeps each roll's latest answer (by
+  Timestamp; the later row on a tie; two answers with a time it cannot read are reported) and matches it to the one
+  brother account with that roll (`rollKey`; pending and pledge accounts left out). No roll, no account, two
+  accounts, or a name that does not agree with the account's (`OpsCore.namesAgree`, the Family Tree card's rule) is
+  reported and not imported. A brother whose record or profile has any source but `form-F26-import` (his own update,
+  or data with no source) is skipped, so the import never overwrites his own data. A part with the same values as the
+  import stored before is not written, so importing the same file again writes nothing. On Import (and the confirm)
+  the page reads `directory`, `memberRecords` and `memberProfiles` again and writes nothing when the plan changed
+  since the preview. `OpsCore.importWrites` is ONE multi-path update: `memberRecords/{uid}` and
+  `memberProfiles/{uid}`, each changed part written whole with `updatedAt`, `updatedBy` (the admin) and `source:
+  'form-F26-import'`, or null when a corrected file leaves it empty. No audit row (`imports/` is `.write: false`): the
+  stamps on each record are the trail. It needs the rules for these nodes published first; until then it says the
+  member records cannot be read yet. `scripts/import-updates-tests.js` and `scripts/rules-check.js` (10l) pin it.
 - **Not published yet.** These seven nodes are in `firebase-database.rules.json` but not on the live database. The
   owner publishes them with `scripts/publish-rules.sh
   "memberRecords,memberProfiles,memberPhotos,updates,updateMarks,updateWindows,earlyAlum"`. While Phase 7 (below) is
@@ -447,8 +475,9 @@ Facts are only "who is whose big"; `js/family-tree-core.js` (pure, tested in `op
 subdomain), plus his bio, technical societies and the resume link he shared (https, only while `resumeBankOk` is true).
 Name, roll, class, family, offices, standing and notes always come from the tree, and a bad link is never shown. The
 account is found by roll number (`FamilyTreeCore.profileUids`: the directory's `rollNumber` and the tree's `roll`,
-both by `OpsCore.rollKey`, the first number), and only when the names agree (`FamilyTreeCore.namesAgree`: they share a
-last name, so "Sam Rivera" agrees with "Samuel J. Rivera"). Pending and pledge accounts never match: a pledge has no
+both by `OpsCore.rollKey`, the first number), and only when the names agree (`FamilyTreeCore.namesAgree`, which is
+`OpsCore.namesAgree` on the tree's name and full name: they share a last name, so "Sam Rivera" agrees with "Samuel J.
+Rivera"). Pending and pledge accounts never match: a pledge has no
 roll number yet, so his box holds what he typed or what the sign-up autofill guessed. A roll that two accounts or two
 tree members share, no roll, or names that do not agree show the tree's values only, so a typo in a roll never puts
 one man's profile on another man's card. The Me button finds you by the same rule (`FamilyTreeCore.memberByRoll`), then
@@ -492,6 +521,7 @@ Regent View and Standards are admin-only.
 | semester | settings, attendance | new term (Start needs settings; dues and carry need finance; photos need admin), bulk event schedule (creating events needs attendance or standards) |
 | settings | settings | every bylaw number, event types, positions (only admins grant settings, standards, tree), statuses, history |
 | admin, portal-links, newsletters-admin, site-admin | admin | people, home page links, newsletters, public rush page settings |
+| import-updates | admin | the Fall 2026 form import (Admin menu "Fall 2026 import"): a .csv of the form's answers into member records and profiles, after a preview and a confirm |
 | standards, regent, history | admin | voting sessions, projector board, session history |
 | timer | everyone views; `rush_chair` and admin control | synced countdown |
 | voting | everyone; only `active` votes | enter the session code |

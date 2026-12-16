@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brother Portal – Fall 2026 import</title>
+  <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="css/portal.css?v=57">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <style id="auth-wall">.auth-pending>header,.auth-pending>main,.auth-pending>.portal-container{display:none!important}.auth-spinner{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f5f5f5;z-index:9999}.auth-spinner .sp{width:40px;height:40px;border:4px solid #eee;border-top-color:#8B0000;border-radius:50%;animation:authspin .7s linear infinite}@keyframes authspin{to{transform:rotate(360deg)}}</style>
+</head>
+<body class="auth-pending">
+  <div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div>
+  <header class="portal-header">
+    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>Fall 2026 import</h1></div>
+    <div class="user-info">
+      <div class="nav-dropdown hidden" id="ops-dropdown">
+        <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--ops" id="ops-dd-toggle">Chapter Ops</button>
+        <div class="nav-dropdown-menu" id="ops-dd-menu"></div>
+      </div>
+      <div class="nav-dropdown hidden" id="admin-dropdown">
+        <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--admin" id="admin-dd-toggle">Admin</button>
+        <div class="nav-dropdown-menu" id="admin-dd-menu"></div>
+      </div>
+      <div class="nav-dropdown" id="nav-dropdown">
+        <button type="button" class="nav-dropdown-toggle" id="dd-toggle"><span id="user-name">Menu</span></button>
+        <div class="nav-dropdown-menu" id="dd-menu"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Admins only. The answers of the Brother Updates Fall 2026 Google Form, downloaded as a .csv file, become each
+       brother's member record and profile. js/import-updates.js reads the file in this browser (it is never uploaded),
+       matches each answer to an account by roll number (the latest answer of a roll wins), shows what it would do, and
+       writes only after the admin confirms. The OpsCore import functions do every conversion. -->
+  <main class="portal-container ops-section iu-page">
+    <div class="page-head">
+      <h1 class="page-title">Fall 2026 import</h1>
+      <p class="page-title-term">Brother Updates Fall 2026 form answers</p>
+      <span class="title-rule" aria-hidden="true"></span>
+    </div>
+    <p class="banner hidden" id="page-status" role="alert"></p>
+
+    <section class="portal-card" aria-labelledby="iu-pick-h">
+      <h2 id="iu-pick-h">Choose the file</h2>
+      <p class="step-hint">Open the Brother Updates Fall 2026 (Responses) sheet. Choose File, then Download, then Comma-separated values (.csv), and pick that file here. Nothing is saved until you press Import and confirm.</p>
+      <label class="btn photo-add" for="iu-file">Choose the .csv file<input type="file" id="iu-file" accept=".csv,text/csv" class="visually-hidden" aria-describedby="iu-status"></label>
+      <p class="status-line" id="iu-status" role="status"></p>
+      <p class="card-note">The file is read in this browser and never uploaded. It holds brothers' private details: delete the download when you are done, and never add it to the website's files.</p>
+    </section>
+
+    <div class="hidden" id="iu-preview">
+      <p class="card-note" id="iu-summary"></p>
+      <p class="banner hidden" id="iu-missing"></p>
+      <div class="stat-tiles iu-tiles">
+        <div class="stat-tile"><div class="stat-label">To import</div><div class="stat-value" id="iu-n-ready">0</div></div>
+        <div class="stat-tile"><div class="stat-label">Already imported</div><div class="stat-value" id="iu-n-same">0</div></div>
+        <div class="stat-tile"><div class="stat-label">Skipped</div><div class="stat-value" id="iu-n-skipped">0</div><div class="stat-hint">sent his own update</div></div>
+        <div class="stat-tile"><div class="stat-label">Not matched</div><div class="stat-value" id="iu-n-unmatched">0</div></div>
+      </div>
+
+      <section class="portal-card" aria-labelledby="iu-ready-h">
+        <h2 id="iu-ready-h">To import</h2>
+        <p class="step-hint" id="iu-ready-hint"></p>
+        <ul class="stack-list" id="iu-ready-list"></ul>
+        <div class="bu-actions iu-actions">
+          <button type="button" class="btn hidden" id="btn-import">Import</button>
+        </div>
+        <p class="status-line" id="iu-write-status" role="status"></p>
+      </section>
+
+      <section class="portal-card hidden" id="iu-card-unmatched" aria-labelledby="iu-unmatched-h">
+        <h2 id="iu-unmatched-h">Not matched</h2>
+        <p class="step-hint">These answers are not imported. Fix the roll number or the name in the file and pick it again, or have him send his own update.</p>
+        <ul class="stack-list" id="iu-unmatched-list"></ul>
+      </section>
+
+      <section class="portal-card hidden" id="iu-card-skipped" aria-labelledby="iu-skipped-h">
+        <h2 id="iu-skipped-h">Skipped</h2>
+        <p class="step-hint">He already sent his own update on the site, so his answers on the form are not imported.</p>
+        <ul class="stack-list" id="iu-skipped-list"></ul>
+      </section>
+
+      <section class="portal-card hidden" id="iu-card-same" aria-labelledby="iu-same-h">
+        <h2 id="iu-same-h">Already imported</h2>
+        <p class="step-hint">Imported before with these same answers. Nothing to write.</p>
+        <ul class="stack-list" id="iu-same-list"></ul>
+      </section>
+    </div>
+
+    <footer class="page-foot">
+      <picture>
+        <source type="image/webp" srcset="../Images/brand/coat-of-arms-240.webp 1x, ../Images/brand/coat-of-arms-480.webp 2x">
+        <img src="../Images/brand/coat-of-arms-240.png" alt="" width="40" height="40">
+      </picture>
+    </footer>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+  <script src="js/firebase-config.js?v=57"></script>
+  <script src="js/auth.js?v=57"></script>
+  <script src="js/ops-core.js?v=57"></script>
+  <script src="js/import-updates.js?v=57"></script>
+</body>
+</html>
