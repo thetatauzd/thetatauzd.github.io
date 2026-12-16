@@ -34,7 +34,7 @@
 
   <!-- Admins only. The answers of the Brother Updates Fall 2026 Google Form, downloaded as a .csv file, become each
        brother's member record and profile. js/import-updates.js reads the file in this browser (it is never uploaded),
-       matches each answer to an account by roll number (the latest answer of a roll wins), shows what it would do, and
+       matches each answer to an account by roll number and name (his latest answer wins), shows what it would do, and
        writes only after the admin confirms. The OpsCore import functions do every conversion. -->
   <main class="portal-container ops-section iu-page">
     <div class="page-head">
@@ -58,7 +58,7 @@
       <div class="stat-tiles iu-tiles">
         <div class="stat-tile"><div class="stat-label">To import</div><div class="stat-value" id="iu-n-ready">0</div></div>
         <div class="stat-tile"><div class="stat-label">Already imported</div><div class="stat-value" id="iu-n-same">0</div></div>
-        <div class="stat-tile"><div class="stat-label">Skipped</div><div class="stat-value" id="iu-n-skipped">0</div><div class="stat-hint">sent his own update</div></div>
+        <div class="stat-tile"><div class="stat-label">Skipped</div><div class="stat-value" id="iu-n-skipped">0</div><div class="stat-hint">saved on the site</div></div>
         <div class="stat-tile"><div class="stat-label">Not matched</div><div class="stat-value" id="iu-n-unmatched">0</div></div>
       </div>
 
@@ -80,7 +80,7 @@
 
       <section class="portal-card hidden" id="iu-card-skipped" aria-labelledby="iu-skipped-h">
         <h2 id="iu-skipped-h">Skipped</h2>
-        <p class="step-hint">He already sent his own update on the site, so his answers on the form are not imported.</p>
+        <p class="step-hint">His update was sent or his details were saved on the site, so his answers on the form are not imported.</p>
         <ul class="stack-list" id="iu-skipped-list"></ul>
       </section>
 

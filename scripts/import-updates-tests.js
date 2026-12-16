@@ -4,13 +4,15 @@
  * real ops-core.js, a stub document, a stub FileReader and a stub Firebase (reads answered from an in-memory world,
  * refused on request; a multi-path update lands in that world or is refused as a whole). Checks:
  *   - admins only: anyone else is sent to the portal home and nothing is read;
- *   - nothing is read before a file is picked; then directory, memberRecords and memberProfiles, once each;
+ *   - nothing is read before a file is picked; then directory, memberRecords, memberProfiles and updateWindows, once
+ *     each, and updates/{term} of every window's term;
  *   - the preview: counts, the brothers to import (with what is left out), not matched (with why), skipped (his own
- *     update), already imported; every value from the file goes in as text (innerHTML is never set);
+ *     update, with why), already imported; every value from the file goes in as text (innerHTML is never set);
  *   - Import writes only after the confirm, reads everything again first, and stops (writing nothing) when the plan
  *     changed since the preview; the write is ONE update of whole records and profiles stamped form-F26-import, the
  *     admin's uid and the time; a second import of the same file writes nothing;
- *   - a file that is not the form's answers, a cut-off file, a refused read and a refused write each say so.
+ *   - a file that is not the form's answers, a cut-off file, a file not saved as UTF-8, a refused read and a refused
+ *     write each say so.
  * Every name, roll, phone, email and link is invented. Never touches the live database.
  * Usage: node scripts/import-updates-tests.js
  */
@@ -202,22 +204,23 @@ test(function () {
   return run(ADMIN, w).then(function (pg) {
     eq('admin: the menus are built, nothing is read before a file is picked, the preview is hidden', [pg.log.navs, pg.log.reads, hidden(pg.doc, 'iu-preview')], [['uA'], [], true]);
     return pg.pick(FILE).then(function () {
-      eq('preview: reads the directory, member records and profiles once each, writes nothing', [pg.log.reads.slice().sort(), pg.log.updates], [['directory', 'memberProfiles', 'memberRecords'], []]);
+      eq('preview: reads the directory, member records and profiles and the update windows once each (no window, no updates to read), writes nothing',
+        [pg.log.reads.slice().sort(), pg.log.updates], [['directory', 'memberProfiles', 'memberRecords', 'updateWindows'], []]);
       eq('preview: shown, with the counts (to import, already imported, skipped, not matched)', [hidden(pg.doc, 'iu-preview'), tiles(pg.doc)], [false, ['2', '0', '1', '2']]);
-      eq('preview: the summary counts the answers and the older one replaced', status(pg.doc, 'iu-summary'), '6 answers in the file. 1 older answer was replaced by a later one from the same roll number.');
+      eq('preview: the summary counts the answers and the older one replaced', status(pg.doc, 'iu-summary'), '6 answers in the file. 1 older answer was replaced by a later answer from the same brother.');
       eq('preview: to import, by name', titles(pg.doc, 'iu-ready-list'), ['Avery Quill', 'Blake Fenn']);
       ok('preview: what is left out is named on his row', texts(pg.doc, 'iu-ready-list')[1].indexOf('Left out: GPA "great" is not a number from 0 to 4.') !== -1);
       ok('preview: each row says its roll and the sheet row of the answer used (the latest)', texts(pg.doc, 'iu-ready-list')[0].indexOf('Roll 901') !== -1 && texts(pg.doc, 'iu-ready-list')[0].indexOf('Row 7') !== -1);
       eq('preview: not matched, by row, with why (the name on the form as text, the account named)', texts(pg.doc, 'iu-unmatched-list'), [
         '<b>Someone</b> ElseRoll 906Row 4The name does not match the account with this roll number. The account: Finn Lund.',
         'Jo NobodyRoll 999Row 5No brother account has this roll number.']);
-      eq('preview: skipped (his own update on the site)', titles(pg.doc, 'iu-skipped-list'), ['Gray Moss']);
+      eq('preview: skipped (his own update on the site), with why', texts(pg.doc, 'iu-skipped-list'), ['Gray MossRoll 907Row 6His details were saved on the site (by him or an officer).']);
       eq('preview: the cards with nothing in them stay hidden', [hidden(pg.doc, 'iu-card-unmatched'), hidden(pg.doc, 'iu-card-skipped'), hidden(pg.doc, 'iu-card-same')], [false, false, true]);
       eq('preview: the button says how many', [pg.doc.getElementById('btn-import').textContent, hidden(pg.doc, 'btn-import'), pg.doc.getElementById('btn-import').disabled], ['Import 2 brothers', false, false]);
       eq('preview: nothing from the file is ever written as markup (innerHTML never set)', pg.doc.innerHtmlWrites, []);
       return pg.press('btn-import');
     }).then(function () {
-      eq('import: asks first, reads everything again before the write and once more after it', [pg.log.confirms.length, pg.log.reads.length], [1, 9]);
+      eq('import: asks first, reads everything again before the write and once more after it', [pg.log.confirms.length, pg.log.reads.length], [1, 12]);
       eq('import: one update, whole records and profiles of the two brothers', pg.log.updates.map(function (u) { return Object.keys(u).sort(); }),
         [['memberProfiles/u1', 'memberProfiles/u2', 'memberRecords/u1', 'memberRecords/u2']]);
       var u = pg.log.updates[0] || {};
@@ -246,7 +249,7 @@ test(function () {
   var w = world();
   return run(ADMIN, w, { confirm: false }).then(function (pg) {
     return pg.pick(FILE).then(function () { return pg.press('btn-import'); }).then(function () {
-      eq('cancel at the confirm: nothing read again, nothing written', [pg.log.confirms.length, pg.log.reads.length, pg.log.updates], [1, 3, []]);
+      eq('cancel at the confirm: nothing read again, nothing written', [pg.log.confirms.length, pg.log.reads.length, pg.log.updates], [1, 4, []]);
     });
   });
 });
@@ -304,6 +307,54 @@ test(function () {
       return pg.pick(csv([HEAD.filter(function (h) { return h !== 'Bio'; }), answer({ name: 'Avery Quill', roll: '901' }).filter(function (c, i) { return FIELDS[i] !== 'bio'; })]));
     }).then(function () {
       eq('a question missing from the file is named (not imported)', [hidden(pg.doc, 'iu-missing'), status(pg.doc, 'iu-missing')], [false, 'Not in the file, so not imported: Bio.']);
+    });
+  });
+});
+
+test(function () {
+  // Avery was imported before and sent his S27 update on the site without changing a field (his record keeps the
+  // import's source). A later download has a newer form answer of his: he is skipped, never overwritten.
+  var w = world();
+  w.updateWindows = { S27: { opensAt: '2027-01-10', opensAtMs: 1799557200000 }, F26: { opensAt: '2026-08-20', opensAtMs: 1787198400000 }, junk: { opensAt: 'x' } };
+  w['updates/S27'] = { u1: { status: 'active', submittedAt: '2027-01-11T12:00:00.000Z' } };
+  w['updates/F26'] = null;
+  w.memberRecords.u1 = { phone: '8035550101', updatedAt: '2026-12-15T13:00:00.000Z', updatedBy: 'uA', source: 'form-F26-import' };
+  return run(ADMIN, w).then(function (pg) {
+    return pg.pick(FILE).then(function () {
+      eq('with update windows: the updates of every window\'s term are read too (and nothing else)', pg.log.reads.slice().sort(),
+        ['directory', 'memberProfiles', 'memberRecords', 'updateWindows', 'updates/F26', 'updates/S27']);
+      eq('his update was sent on the site: skipped, with why, not in the list to import', [titles(pg.doc, 'iu-ready-list'), texts(pg.doc, 'iu-skipped-list')],
+        [['Blake Fenn'], ['Avery QuillRoll 901Row 7His update was sent on the site.', 'Gray MossRoll 907Row 6His details were saved on the site (by him or an officer).']]);
+      return pg.press('btn-import');
+    }).then(function () {
+      eq('his update was sent on the site: the import never writes his record or profile', [Object.keys(pg.log.updates[0] || {}).sort(), w.memberRecords.u1.updatedBy],
+        [['memberProfiles/u2', 'memberRecords/u2'], 'uA']);
+    });
+  });
+});
+
+test(function () {
+  var w = world();
+  w.updateWindows = { S27: { opensAt: '2027-01-10', opensAtMs: 1799557200000 } };
+  w.refuse = ['updates/S27'];
+  return run(ADMIN, w).then(function (pg) {
+    return pg.pick(FILE).then(function () {
+      eq('the updates cannot be read: it says so, no preview, nothing written (never planned against "no update sent")',
+        [status(pg.doc), hidden(pg.doc, 'iu-preview'), pg.log.updates],
+        ['Member records cannot be read yet: the database rules for them are not published. Nothing can be imported until the owner publishes them.', true, []]);
+    });
+  });
+});
+
+test(function () {
+  var w = world();
+  return run(ADMIN, w).then(function (pg) {
+    // A file re-saved as Windows-1252 (Excel's CSV) and read as UTF-8: the curly apostrophe, the dash and the accents
+    // become replacement characters.
+    return pg.pick(csv([HEAD, answer({ name: 'Avery Quill', roll: '901', bio: 'I\ufffdm a junior \ufffd I like robots.', societies: 'Soci\ufffdt\ufffd of Engineers' })])).then(function () {
+      eq('a file not saved as UTF-8: it says so, nothing read, no preview',
+        [status(pg.doc), pg.log.reads, hidden(pg.doc, 'iu-preview')],
+        ['Some characters in the file cannot be read: it was not saved as UTF-8. Download the sheet as a .csv file again (or save it as CSV UTF-8).', [], true]);
     });
   });
 });

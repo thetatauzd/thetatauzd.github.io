@@ -201,7 +201,7 @@ Each semester every brother (active, co-op, abroad) and every pledge sends an up
 Early Alumnus request and his info. The math is pure in `ops-core.js` (`mustSendUpdate`, `openUpdateTerm`,
 `isUpdateExempt`, `portalPath`, `updateReturnPath`, `nextStatus`, `statusChanges`, `brotherListDiff`, `listText`, `listNameMatches`, `earlyAlumEntries`, `duesStatusFlag`, `termDuesCharge`, `gradTermFromText`,
 `gradText`, `updateCounts`, `updateNotSent`, `earlyAlumRequests`, `statusesToApply`, `startStatusChanges`, `startDuesPayers`, `earlyAlumApproved`, `adminsAfter`, `alumniBeforeGrad`, `earlyAlumDecision`, `sheetCell`, `httpsUrl`, `linkedinUrl`, `resumeBankRows`; the Fall 2026 import: `parseCsv`, `importHeaderMap`,
-`importRow`, `namesAgree`, `importPlan`, `importWrites`, `IMPORT_SOURCE`). `members` is the capability
+`importRow`, `namesAgree`, `importNamesAgree`, `importPlan`, `importWrites`, `IMPORT_SOURCE`). `members` is the capability
 ("Member records").
 
 ```
@@ -350,25 +350,34 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   Admin menu). The admin downloads the Brother Updates Fall 2026 (Responses) sheet as a .csv file and picks it. The
   file is read in the browser and never uploaded, and it must never be added to the repository. `OpsCore.parseCsv`
   reads the cells (quoted cells, doubled quotes, line breaks inside, CRLF, a byte order mark; a cut-off quote is
-  refused). `OpsCore.importHeaderMap` finds each question by its header (trimmed, lower case, spaces and line breaks
+  refused, and so is a file with characters that could not be read, U+FFFD, as when Excel saves it as Windows-1252). `OpsCore.importHeaderMap` finds each question by its header (trimmed, lower case, spaces and line breaks
   made one; the co-op details before co-op, the resume bank question before the resume upload); no Timestamp, Name or
   Roll Number column, or two columns for one question, stops it. Co-op or abroad, its details, the Early Alumnus
   answer and the picture (columns L, M, N and T) are never imported. `OpsCore.importRow(map, cells)` converts one
-  answer: GPA the first number, 0 to 4, two decimals; graduation through `gradTermFromText` (a short form like
+  answer: GPA only when the whole cell is one (3.5, 3.50/4.0, 3.8 GPA), 0 to 4, two decimals, never guessed from a
+  number in other text ("1st semester" is reported); graduation through `gradTermFromText` (a short form like
   "Spring '28" is reported for a hand fix, never guessed); birthday YYYY-MM-DD from M/D/YYYY (four-digit year);
   phone its 10 digits; emails lower case; LinkedIn made `https://www.linkedin.com/...` and kept only when
   `linkedinUrl` takes it; the resume (a Drive `open?id=` link) made `https://drive.google.com/file/d/<id>/view`, kept
   only when the bank answer starts with y and `httpsUrl` takes it (`resumeBankOk` true or false); bio and technical
   societies at most 1000, major and minor at most 200 (longer is reported, never cut); N/A, none or a dash left out.
-  Anything it cannot take is left out and named on the page. `OpsCore.importPlan` keeps each roll's latest answer (by
-  Timestamp; the later row on a tie; two answers with a time it cannot read are reported) and matches it to the one
-  brother account with that roll (`rollKey`; pending and pledge accounts left out). No roll, no account, two
-  accounts, or a name that does not agree with the account's (`OpsCore.namesAgree`, the Family Tree card's rule) is
-  reported and not imported. A brother whose record or profile has any source but `form-F26-import` (his own update,
-  or data with no source) is skipped, so the import never overwrites his own data. A part with the same values as the
-  import stored before is not written, so importing the same file again writes nothing. On Import (and the confirm)
-  the page reads `directory`, `memberRecords` and `memberProfiles` again and writes nothing when the plan changed
-  since the preview. `OpsCore.importWrites` is ONE multi-path update: `memberRecords/{uid}` and
+  Anything it cannot take is left out and named on the page. Its `fields` are the stored keys the file's columns
+  answer. `OpsCore.importPlan` groups answers by roll (`rollKey`) and matches them to the one brother account with
+  that roll (pending and pledge accounts left out). In a group, each answer whose name does not agree with the
+  account's is its own Not matched row (`OpsCore.importNamesAgree`: the last names agree, the Family Tree card's
+  `namesAgree`, and so do the first names, the same or one starting the other, so a brother who shares a last name
+  and mistypes a roll never lands on the other's record); of his answers the latest wins (by Timestamp; the later row
+  on a tie; two with a time it cannot read are reported) and only his older ones count as replaced. No roll, no
+  account or two accounts list every answer. An answer is not imported either while a later answer with his name is
+  not matched (a mistyped roll on the later one). Skipped, with why: a brother whose update was sent on the site
+  (`updates/{term}/{uid}` of any update window's term; members-db only restamps a part he changed, so a send with no
+  change keeps the import's source) or whose record or profile has any source but `form-F26-import` (his own update,
+  an officer's, or data with no source), so the import never overwrites his own data. A key whose question is not in
+  the file (a deleted or renamed column, named on the page) keeps what the import stored before; a resume link is
+  kept only with the bank OK. A part with the same values as the import stored before is not written, so importing
+  the same file again writes nothing. On Import (and the confirm) the page reads `directory`, `memberRecords`,
+  `memberProfiles`, `updateWindows` and `updates/{term}` of every window's term again and writes nothing when the
+  plan changed since the preview. `OpsCore.importWrites` is ONE multi-path update: `memberRecords/{uid}` and
   `memberProfiles/{uid}`, each changed part written whole with `updatedAt`, `updatedBy` (the admin) and `source:
   'form-F26-import'`, or null when a corrected file leaves it empty. No audit row (`imports/` is `.write: false`): the
   stamps on each record are the trail. It needs the rules for these nodes published first; until then it says the

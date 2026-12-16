@@ -1704,12 +1704,17 @@
    * The rows of a CSV text, each an array of cell strings: quoted cells (commas, doubled quotes and line breaks
    * inside), LF, CRLF or a lone CR between rows, a byte order mark dropped, no row for a last line break. A quote
    * opens a quoted cell only at the start of a cell (elsewhere it is a character). Never evaluates anything.
-   * Throws when a quoted cell is never closed (a cut-off file).
+   * Throws when a quoted cell is never closed (a cut-off file), and when the text holds a replacement character
+   * (U+FFFD: a file saved as Windows-1252, as Excel saves CSV, and read as UTF-8), so a bio is never stored with
+   * characters that were lost.
    */
   function parseCsv(text) {
     var s = typeof text === 'string' ? text : '', rows = [], row = [], cell = '', quoted = false, start = true, i = 0, c;
     if (s.charCodeAt(0) === 0xFEFF) s = s.slice(1);
     if (!s) return rows;
+    if (s.indexOf('\ufffd') !== -1) {
+      throw new Error('Some characters in the file cannot be read: it was not saved as UTF-8. Download the sheet as a .csv file again (or save it as CSV UTF-8).');
+    }
     while (i < s.length) {
       c = s.charAt(i);
       if (quoted) {
@@ -1765,6 +1770,7 @@
    * Which column holds which question: { map: { field: column index }, missing: [labels of fields not in the file],
    * problems: [...] }. Headers are trimmed, lower-cased and each run of spaces or line breaks made one space. A
    * problem (no Timestamp, Name or Roll Number column, or two columns for one question) means nothing can be imported.
+   * A resume column without the resume bank question is listed as missing too (a resume is kept only with the OK).
    */
   function importHeaderMap(header) {
     var cells = Array.isArray(header) ? header : [], map = {}, twice = {}, problems = [];
@@ -1781,9 +1787,17 @@
     Object.keys(twice).forEach(function (f) {
       problems.push('Two columns look like the ' + importLabel(f) + ' question (columns ' + twice[f].map(columnLetter).join(' and ') + ').');
     });
-    var missing = IMPORT_LABELS.filter(function (l) { return !own(map, l[0]); }).map(function (l) { return l[1]; });
+    var missing = IMPORT_LABELS.filter(function (l) { return !own(map, l[0]) || (l[0] === 'resume' && !own(map, 'bankOk')); })
+      .map(function (l) { return l[0] === 'resume' && own(map, 'resume') ? 'Resume (it needs the resume bank question)' : l[1]; });
     return { map: map, missing: missing, problems: problems };
   }
+
+  /** The stored key each question fills ([question, key]); importRow lists the keys its file answers (fields). */
+  var IMPORT_KEYS = [['gpa', 'gpa'], ['phone', 'phone'], ['personalEmail', 'personalEmail'], ['schoolEmail', 'schoolEmail'], ['birthday', 'birthday'],
+    ['major', 'major'], ['minor', 'minor'], ['grad', 'gradTerm'], ['linkedin', 'linkedin'], ['resume', 'resumeUrl'], ['bankOk', 'resumeBankOk'],
+    ['bio', 'bio'], ['societies', 'societies']];
+  /** A GPA cell: one digit, decimals allowed (or only decimals), then "/4" or "/4.0" and the word GPA allowed. Nothing else is read as a GPA. */
+  var IMPORT_GPA = /^(\d(?:\.\d+)?|\.\d+)\s*(?:\/\s*4(?:\.0+)?)?\s*(?:gpa)?$/i;
 
   /** An answer that means "nothing": N/A, NA, none, no, not applicable, a dash or a dot. */
   function importNone(v) { return /^(n\/?a|n\.a\.?|none|no|nope|not applicable|-+|\.+)$/i.test(v); }
@@ -1839,20 +1853,23 @@
   }
 
   /**
-   * One answer of the form: { roll, name, timestamp, timeMs, blank, record, profile, problems }. map is
+   * One answer of the form: { roll, name, timestamp, timeMs, blank, record, profile, problems, fields }. map is
    * importHeaderMap(header).map, cells one row of parseCsv. roll is OpsCore.rollKey of the Roll Number ('' when
    * none); name and timestamp are the text (the name is only for the report and the name check); timeMs is the
    * timestamp in ms or null. record (memberRecords) and profile (memberProfiles) hold only values the rules and the
-   * pages take: GPA a number 0 to 4 (the first number, two decimals), phone its 10 digits, emails lower case,
-   * birthday YYYY-MM-DD, graduation a term code (gradTermFromText), LinkedIn and the resume link only when the card
-   * would show them (the resume only when the bank answer starts with y), text within the rules' lengths (never cut).
-   * A value it cannot take is left out and named in problems. A blank or N/A answer is left out quietly. Co-op or
-   * abroad, its details, the Early Alumnus answer and the picture are never read. Every value stays plain text.
+   * pages take: GPA a number 0 to 4 (the whole cell a GPA, like 3.5, 3.50/4.0 or 3.8 GPA; two decimals), phone its 10
+   * digits, emails lower case, birthday YYYY-MM-DD, graduation a term code (gradTermFromText), LinkedIn and the resume
+   * link only when the card would show them (the resume only when the bank answer starts with y), text within the
+   * rules' lengths (never cut). A value it cannot take is left out and named in problems; nothing is guessed from a
+   * number inside other text. A blank or N/A answer is left out quietly. Co-op or abroad, its details, the Early
+   * Alumnus answer and the picture are never read. Every value stays plain text. fields: the stored keys the file's
+   * columns answer (a key whose question is not in the file keeps its stored value; the resume needs the bank question).
    */
   function importRow(map, cells) {
     var m = isObj(map) ? map : {}, r = Array.isArray(cells) ? cells : [], problems = [], record = {}, profile = {};
     function cell(f) { var i = m[f]; return typeof i === 'number' && r[i] != null ? String(r[i]) : ''; }
-    var out = { roll: '', name: '', timestamp: '', timeMs: null, blank: true, record: record, profile: profile, problems: problems };
+    var fields = IMPORT_KEYS.filter(function (k) { return own(m, k[0]) && (k[0] !== 'resume' || own(m, 'bankOk')); }).map(function (k) { return k[1]; });
+    var out = { roll: '', name: '', timestamp: '', timeMs: null, blank: true, record: record, profile: profile, problems: problems, fields: fields };
     if (!r.some(function (c) { return c != null && String(c).trim() !== ''; })) return out;
     out.blank = false;
     out.roll = rollKey(cell('roll'));
@@ -1867,7 +1884,7 @@
     }
     var v;
     if ((v = cell('gpa').trim()) && !importNone(v)) {
-      var g = /\d*\.?\d+/.exec(v), n = g ? parseFloat(g[0]) : NaN;
+      var g = IMPORT_GPA.exec(v), n = g ? parseFloat(g[1]) : NaN;
       if (n >= 0 && n <= 4) record.gpa = Math.round(n * 100) / 100; else bad('GPA', v, 'is not a number from 0 to 4.');
     }
     if ((v = cell('phone').trim())) {
@@ -1881,7 +1898,7 @@
       if (t.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t)) record[e[0]] = t; else bad(e[1], cell(e[0]), 'is not an email address.');
     });
     if ((v = cell('birthday').trim())) { var day = importDay(v); if (day) record.birthday = day; else bad('Birthday', v, 'is not a date like 1/31/2005.'); }
-    if ((v = text('Major', cell('major'), 200, true))) profile.major = v;
+    if ((v = text('Major', cell('major'), 200, true)) && !importNone(v)) profile.major = v;
     if ((v = text('Minor', cell('minor'), 200, true)) && !importNone(v)) profile.minor = v;
     if ((v = cell('grad').trim())) {
       var term = gradTermFromText(v);
@@ -1901,8 +1918,8 @@
   /** A name's words: lower case, accents and apostrophes dropped ("José O'Brien-Lee Jr." -> jose, obrien, lee, jr). */
   function personWords(v) {
     var s = typeof v === 'string' ? v : '';
-    if (typeof s.normalize === 'function') s = s.normalize('NFD').replace(/[̀-ͯ]/g, '');
-    return s.toLowerCase().replace(/['’]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+    if (typeof s.normalize === 'function') s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return s.toLowerCase().replace(/['\u2019]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
   }
   /** The last name in a name's words: the last word (Jr., Sr., II, III, IV skipped) of two or more, two letters at least; else ''. */
   function lastWord(words) {
@@ -1923,6 +1940,16 @@
     if (accLast && later.indexOf(accLast) !== -1) return true;
     return lasts.some(function (w) { return w && acc.indexOf(w, 1) !== -1; });
   }
+  /**
+   * Whether the name on a form answer is the account's, for the import: the last names agree (namesAgree) and so do
+   * the first names (the same, or one starts the other: Sam and Samuel, A. and Avery). A shared last name alone is not
+   * enough, because two brothers can share one, and a mistyped roll must never put one man's answers on the other's
+   * record. A nickname with another start (Mike and Michael) does not agree: the admin fixes the name in the file.
+   */
+  function importNamesAgree(accountName, formName) {
+    var a = personWords(accountName)[0] || '', f = personWords(formName)[0] || '';
+    return !!a && !!f && (a.indexOf(f) === 0 || f.indexOf(a) === 0) && namesAgree(accountName, formName);
+  }
 
   /** A stored record or profile without its stamps, as text with sorted keys (to tell whether an import changes it). */
   function importValues(v) {
@@ -1932,26 +1959,57 @@
   }
   /** Data on the site that is his own: anything stored that the import did not write (no source counts as his). */
   function ownData(v) { return isObj(v) && Object.keys(v).length > 0 && v.source !== IMPORT_SOURCE; }
+  /**
+   * The part an import writes: the answer's values, plus the stored value (the import's own, from before) of every key
+   * whose question is not in this file (fields: the keys the file answers), so a deleted or renamed column never
+   * removes what an earlier import stored. Stamps are not carried over.
+   */
+  function importMerge(stored, fresh, fields) {
+    var o = {}, s = isObj(stored) ? stored : {}, f = isObj(fresh) ? fresh : {};
+    Object.keys(f).forEach(function (k) { o[k] = f[k]; });
+    Object.keys(s).forEach(function (k) {
+      if (!own(o, k) && fields.indexOf(k) === -1 && k !== 'updatedAt' && k !== 'updatedBy' && k !== 'source') o[k] = s[k];
+    });
+    return o;
+  }
 
   /**
    * What the import would do: { answers, blank, older, ready, same, skipped, unmatched }. rows: importRow results in
    * file order (rows[0] is sheet row 2); directory: directory/{uid}; records, profiles: memberRecords and
-   * memberProfiles as stored now. Each roll's latest answer (timeMs; the later row on a tie) is matched to the one
-   * brother account with that roll (OpsCore.rollKey; pending and pledge accounts are left out). Not matched, by row:
-   * no roll, no account, two accounts, a name that does not agree with the account's (namesAgree: a mistyped roll
-   * must never put one man's answers on another man's record), or two answers whose order cannot be told. A brother
-   * with a record or profile from anywhere but the import (his own update) is skipped. ready: { uid, row, roll, name
-   * (the account's), formName, record, profile, problems, write: { record, profile } } where a part changes; same:
-   * already imported with these values. answers counts non-blank rows, older the answers replaced by a later one.
+   * memberProfiles as stored now; updates: updates/{term}/{uid} of every term that could have one (optional).
+   * Answers are grouped by roll (OpsCore.rollKey) and matched to the one brother account with that roll (pending and
+   * pledge accounts are left out). In the group, every answer whose name does not agree with the account's
+   * (importNamesAgree: a mistyped roll must never put one man's answers on another man's record) is its own Not
+   * matched row; of the answers that agree, the latest wins (timeMs; the later row on a tie) and the others count as
+   * older. Not matched, by row: no roll, no account, two accounts (every answer of the roll is listed), a name that
+   * does not agree, two of his answers whose order cannot be told, or an answer while a later answer with his name is
+   * not matched (a mistyped roll on the later one: neither is imported). Skipped, with why: a brother whose update was
+   * sent on the site (any term), or whose record or profile has any source but the import's. ready: { uid, row, roll,
+   * name (the account's), formName, record, profile, problems, write: { record, profile } } where a part changes
+   * (a key whose question is not in the file keeps its stored value; a resume link only with the bank OK); same:
+   * already imported with these values. answers counts non-blank rows, older his answers replaced by his later one.
    */
-  function importPlan(rows, directory, records, profiles) {
+  function importPlan(rows, directory, records, profiles, updates) {
     var dir = isObj(directory) ? directory : {}, recs = isObj(records) ? records : {}, profs = isObj(profiles) ? profiles : {};
-    var out = { answers: 0, blank: 0, older: 0, ready: [], same: [], skipped: [], unmatched: [] }, byRoll = {}, groups = {}, order = [];
+    var ups = isObj(updates) ? updates : {};
+    var out = { answers: 0, blank: 0, older: 0, ready: [], same: [], skipped: [], unmatched: [] }, byRoll = {}, groups = {}, order = [], missed = [], found = [];
     Object.keys(dir).forEach(function (uid) {
       var d = dir[uid], k = isObj(d) && d.status !== 'pending' && d.status !== 'pnm' && (typeof d.rollNumber === 'string' || typeof d.rollNumber === 'number') ? rollKey(d.rollNumber) : '';
       if (k) (byRoll[k] = byRoll[k] || []).push(uid);
     });
-    function miss(x, why, account) { var e = { row: x.row, roll: x.r.roll, formName: x.r.name, why: why }; if (account) e.account = account; out.unmatched.push(e); }
+    function miss(x, why, account) {
+      var e = { row: x.row, roll: x.r.roll, formName: x.r.name, why: why };
+      if (account) e.account = account;
+      out.unmatched.push(e); missed.push(x);
+    }
+    /** Whether a not-matched answer u is not older than his answer p (a time that cannot be read cannot be ruled out). */
+    function notOlder(u, p) {
+      var a = u.r.timeMs, b = p.r.timeMs;
+      return typeof a !== 'number' || typeof b !== 'number' || a > b || (a === b && u.row > p.row);
+    }
+    function sentUpdate(uid) {
+      return Object.keys(ups).some(function (t) { var u = isObj(ups[t]) ? ups[t][uid] : null; return isObj(u) && Object.keys(u).length > 0; });
+    }
     (Array.isArray(rows) ? rows : []).forEach(function (r, i) {
       if (!isObj(r) || r.blank) { out.blank++; return; }
       out.answers++;
@@ -1961,22 +2019,44 @@
       groups[r.roll].push(x);
     });
     order.forEach(function (key) {
-      var g = groups[key], pick = g[0];
-      if (g.length > 1) {
-        if (g.some(function (x) { return typeof x.r.timeMs !== 'number'; })) {
-          g.forEach(function (x) { miss(x, 'Two or more answers for this roll number, and the time of one cannot be read.'); });
+      var g = groups[key], uids = byRoll[key] || [];
+      if (uids.length !== 1) {
+        g.forEach(function (x) { miss(x, uids.length ? 'Two or more accounts have this roll number.' : 'No brother account has this roll number.'); });
+        return;
+      }
+      var uid = uids[0], name = typeof dir[uid].name === 'string' ? dir[uid].name.trim() : '', his = [];
+      g.forEach(function (x) {
+        if (importNamesAgree(name, x.r.name)) his.push(x);
+        else miss(x, 'The name does not match the account with this roll number.', name || '(no name)');
+      });
+      if (!his.length) return;
+      var pick = his[0];
+      if (his.length > 1) {
+        if (his.some(function (x) { return typeof x.r.timeMs !== 'number'; })) {
+          his.forEach(function (x) { miss(x, 'Two or more answers for this roll number, and the time of one cannot be read.'); });
           return;
         }
-        g.forEach(function (x) { if (x.r.timeMs >= pick.r.timeMs) pick = x; });
-        out.older += g.length - 1;
+        his.forEach(function (x) { if (x.r.timeMs >= pick.r.timeMs) pick = x; });
+        out.older += his.length - 1;
       }
-      var uids = byRoll[key] || [];
-      if (!uids.length) return miss(pick, 'No brother account has this roll number.');
-      if (uids.length > 1) return miss(pick, 'Two or more accounts have this roll number.');
-      var uid = uids[0], name = typeof dir[uid].name === 'string' ? dir[uid].name.trim() : '';
-      if (!namesAgree(name, pick.r.name)) return miss(pick, 'The name does not match the account with this roll number.', name || '(no name)');
-      var item = { uid: uid, row: pick.row, roll: key, name: name, formName: pick.r.name, record: pick.r.record, profile: pick.r.profile, problems: pick.r.problems };
-      if (ownData(recs[uid]) || ownData(profs[uid])) { out.skipped.push(item); return; }
+      found.push({ x: pick, uid: uid, roll: key, name: name });
+    });
+    var notMatched = missed.slice();
+    found.forEach(function (f) {
+      var pick = f.x, uid = f.uid, fields = Array.isArray(pick.r.fields) ? pick.r.fields : [];
+      var item = { uid: uid, row: pick.row, roll: f.roll, name: f.name, formName: pick.r.name, record: pick.r.record, profile: pick.r.profile, problems: pick.r.problems };
+      var why = sentUpdate(uid) ? 'His update was sent on the site.'
+        : (ownData(recs[uid]) || ownData(profs[uid]) ? 'His details were saved on the site (by him or an officer).' : '');
+      if (why) { item.why = why; out.skipped.push(item); return; }
+      var later = notMatched.filter(function (u) { return importNamesAgree(f.name, u.r.name) && notOlder(u, pick); }).map(function (u) { return u.row; });
+      if (later.length) {
+        return miss(pick, later.length === 1
+          ? 'A later answer with his name (row ' + later[0] + ') is not matched, so this one is not imported either. Fix that row in the file and pick it again.'
+          : 'Later answers with his name (rows ' + later.join(', ') + ') are not matched, so this one is not imported either. Fix those rows in the file and pick it again.');
+      }
+      item.record = importMerge(recs[uid], pick.r.record, fields);
+      item.profile = importMerge(profs[uid], pick.r.profile, fields);
+      if (item.profile.resumeBankOk !== true) delete item.profile.resumeUrl;   // the rules and the Resume bank need the OK
       item.write = { record: importValues(recs[uid]) !== importValues(item.record), profile: importValues(profs[uid]) !== importValues(item.profile) };
       (item.write.record || item.write.profile ? out.ready : out.same).push(item);
     });
@@ -2166,6 +2246,7 @@
     importHeaderMap: importHeaderMap,
     importRow: importRow,
     namesAgree: namesAgree,
+    importNamesAgree: importNamesAgree,
     importPlan: importPlan,
     importWrites: importWrites,
     pledgeReadiness: pledgeReadiness,

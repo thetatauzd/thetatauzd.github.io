@@ -2288,7 +2288,7 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 
 /* ── Fall 2026 import (import-updates.html, admins) ──
    One reading column (760px): the file card, the counts, then the lists (to import, not matched, skipped, already
-   imported). A long name, answer or note wraps inside the card instead of the shared .stack-row-meta nowrap. */
+   imported). A long name, answer, note or file name wraps inside the card instead of the shared .stack-row-meta nowrap. */
 .ops-section.iu-page { max-width: calc(var(--reading-max) + 3rem); }
 .iu-page #iu-preview > .card-note { margin-top: 0; }
 .iu-page #iu-missing { margin: 0 0 1rem; }
@@ -2296,6 +2296,7 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 .iu-page .portal-card .stack-list { margin-top: 0.75rem; }
 .iu-page .stack-row-meta > * { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .iu-page .stack-row-note { overflow-wrap: anywhere; }
+.iu-page .status-line { overflow-wrap: anywhere; }   /* a long file name with no spaces wraps inside the file card */
 .iu-page .iu-left-out { color: var(--warn); }
 .iu-page .iu-actions { margin-top: 1rem; }
 .iu-page .iu-actions:not(:has(.btn:not(.hidden))) { display: none; }

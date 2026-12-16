@@ -2,11 +2,12 @@
  * The Fall 2026 import (import-updates.html, admins only). The admin downloads the Brother Updates Fall 2026
  * (Responses) sheet as a .csv file and picks it here. The file is read in this browser and never uploaded.
  * OpsCore does every step: parseCsv (the cells), importHeaderMap (which column is which question), importRow (each
- * answer as his record and profile, with what it left out), importPlan (the latest answer of each roll matched to the
- * one brother account with that roll; skipped when he sent his own update), importWrites (the one update).
- * The page reads directory, memberRecords and memberProfiles, shows the plan, and writes only after the confirm:
- * it reads all three again first and writes nothing when the plan changed since the preview. Every value from the
- * file goes into the page as text (textContent), never as markup.
+ * answer as his record and profile, with what it left out), importPlan (his latest answer matched to the one brother
+ * account with that roll and his name; skipped when his update was sent or his details saved on the site),
+ * importWrites (the one update). The page reads directory, memberRecords, memberProfiles, updateWindows and
+ * updates/{term} of every window's term, shows the plan, and writes only after the confirm: it reads them all again
+ * first and writes nothing when the plan changed since the preview. Every value from the file goes into the page as
+ * text (textContent), never as markup.
  */
 (function (global) {
   'use strict';
@@ -59,7 +60,7 @@
   function render() {
     var p = plan;
     $('iu-summary').textContent = plural(p.answers, 'answer', 'answers') + ' in the file.' +
-      (p.older ? ' ' + plural(p.older, 'older answer was', 'older answers were') + ' replaced by a later one from the same roll number.' : '');
+      (p.older ? ' ' + plural(p.older, 'older answer was', 'older answers were') + ' replaced by a later answer from the same brother.' : '');
     $('iu-missing').textContent = missing.length ? 'Not in the file, so not imported: ' + missing.join(', ') + '.' : '';
     show('iu-missing', missing.length > 0);
     $('iu-n-ready').textContent = String(p.ready.length);
@@ -84,19 +85,29 @@
       return row(it.formName || '(no name on the form)', (it.roll ? ['Roll ' + it.roll] : []).concat(['Row ' + it.row]),
         [{ text: it.why + (it.account ? ' The account: ' + it.account + '.' : '') }]);
     });
-    fill('iu-skipped-list', 'iu-card-skipped', p.skipped, function (it) { return row(it.name, ['Roll ' + it.roll, 'Row ' + it.row]); });
+    fill('iu-skipped-list', 'iu-card-skipped', p.skipped, function (it) { return row(it.name, ['Roll ' + it.roll, 'Row ' + it.row], it.why ? [{ text: it.why }] : []); });
     fill('iu-same-list', 'iu-card-same', p.same, function (it) { return row(it.name, ['Roll ' + it.roll]); });
     show('iu-preview', true);
   }
 
-  /** directory, memberRecords and memberProfiles as stored now. A refused or failed read rejects: the import is never planned against "nothing stored". */
+  /**
+   * directory, memberRecords, memberProfiles and the updates of every update window's term (updates/{term}: the whole
+   * updates node cannot be read) as stored now. A refused or failed read rejects: the import is never planned against
+   * "nothing stored" or "no update sent".
+   */
   function loadStored() {
     var db = firebase.database();
-    return Promise.all(['directory', 'memberRecords', 'memberProfiles'].map(function (p) {
-      return db.ref(p).once('value').then(function (s) { return s.val(); });
-    })).then(function (r) { return { directory: r[0], records: r[1], profiles: r[2] }; });
+    function read(p) { return db.ref(p).once('value').then(function (s) { return s.val(); }); }
+    return Promise.all([read('directory'), read('memberRecords'), read('memberProfiles'), read('updateWindows')]).then(function (r) {
+      var terms = Object.keys(r[3] && typeof r[3] === 'object' ? r[3] : {}).filter(function (t) { return /^[FS]\d\d$/.test(t); });
+      return Promise.all(terms.map(function (t) { return read('updates/' + t); })).then(function (u) {
+        var updates = {};
+        terms.forEach(function (t, i) { updates[t] = u[i]; });
+        return { directory: r[0], records: r[1], profiles: r[2], updates: updates };
+      });
+    });
   }
-  function planFrom(st) { return C.importPlan(rows, st.directory, st.records, st.profiles); }
+  function planFrom(st) { return C.importPlan(rows, st.directory, st.records, st.profiles, st.updates); }
   /** What Import would write, to tell whether the plan changed since the preview. */
   function planKey(p) { return JSON.stringify(p.ready.map(function (it) { return [it.uid, it.row, it.write]; })); }
 
@@ -144,7 +155,7 @@
     if (busy || !plan || !plan.ready.length) return;
     var n = plan.ready.length, shown = planKey(plan);
     if (!global.confirm('Import the form answers of ' + plural(n, 'brother', 'brothers') + '? Their private details and profiles are written now. ' +
-      'Brothers who sent their own update are not touched.')) return;
+      'Brothers whose update was sent or whose details were saved on the site are not touched.')) return;
     busy = true;
     $('btn-import').disabled = true;
     say('iu-write-status', 'Checking again…');
