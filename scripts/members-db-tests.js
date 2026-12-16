@@ -186,7 +186,14 @@ Promise.resolve()
       ['status', { update: { status: 'pnm' } }, /status/],
       ['phone long', { record: { phone: new Array(202).join('9') } }, /Phone/],
       ['photo not jpeg', { photo: { data: 'data:image/png;base64,AAAA', w: 1, h: 1, bytes: 1 } }, /Photo/],
-      ['photo size', { photo: { data: 'data:image/jpeg;base64,' + new Array(90001).join('A'), w: 1, h: 1, bytes: 1 } }, /Photo/]
+      ['photo size', { photo: { data: 'data:image/jpeg;base64,' + new Array(90001).join('A'), w: 1, h: 1, bytes: 1 } }, /Photo/],
+      // A value a spreadsheet would run goes nowhere near the Brother List: refused here, by name.
+      ['major formula', { profile: { major: '=IMPORTDATA("https://example.com/x")' } }, /^Major looks like a spreadsheet formula\. Take out the =, \+, - or @ at the start\.$/],
+      ['minor formula', { profile: { minor: '+SUM(1,2)' } }, /^Minor looks like a spreadsheet formula/],
+      ['phone formula', { record: { phone: '=HYPERLINK("https://example.com","call")' } }, /^Phone looks like a spreadsheet formula/],
+      ['school email formula', { record: { schoolEmail: '@x' } }, /^School email looks like a spreadsheet formula/],
+      ['personal email formula', { record: { personalEmail: '-cmd@example.com' } }, /^Personal email looks like a spreadsheet formula/],
+      ['gpa two commas', { record: { gpa: '3,5,1' } }, /GPA/]
     ];
     return bad.reduce(function (p, b) {
       return p.then(function () {
@@ -245,6 +252,16 @@ Promise.resolve()
     eq('statusAt: his saved update cannot be read: refused by name, nothing written', [/your saved update/.test(r.error || ''), updates.length], [true, 0]);
     denied = [];
   })
+  // ── 7c. Values that only look odd are kept: a + phone, a lone dash, = or + inside an email; a comma GPA (a phone set
+  // to a region that writes decimals with a comma shows no point on its number pad) ──
+  .then(function () { reset(); return send('BR1', { record: { phone: '+1 (803) 555-0199', personalEmail: 'a=b+c@example.com', gpa: '3,5' }, profile: { minor: '-', major: 'C++ and Systems' } }, BR); })
+  .then(function (r) {
+    eq('kept: a + phone, = and + inside an email, a lone dash, + inside a major; 3,5 is the GPA 3.5',
+      [r.error, read('memberRecords/BR1/phone'), read('memberRecords/BR1/personalEmail'), read('memberProfiles/BR1/minor'), read('memberProfiles/BR1/major'), read('memberRecords/BR1/gpa')],
+      [undefined, '+1 (803) 555-0199', 'a=b+c@example.com', '-', 'C++ and Systems', 3.5]);
+    return Promise.all([',5', '3,50', '4,0'].map(function (g) { reset(); return send('BR' + g.length, { record: { gpa: g } }, { uid: 'BR' + g.length, name: 'X' }).then(function (x) { return x.error || read('memberRecords/BR' + g.length + '/gpa'); }); }));
+  })
+  .then(function (r) { eq('a comma GPA: ,5 is 0.5, 3,50 is 3.5, 4,0 is 4', r, [0.5, 3.5, 4]); })
   // ── 8. Normalising ──
   .then(function () { reset(); return send('BR1', { profile: { linkedin: 'HTTP://m.LinkedIn.com/in/rowan?x=1', gradTerm: 'May 2028' }, record: { gpa: 4, phone: '  803 555  ' } }, BR); })
   .then(function () {

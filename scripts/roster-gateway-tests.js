@@ -24,6 +24,7 @@
 'use strict';
 var fs = require('fs');
 var path = require('path');
+var vm = require('vm');
 var W = require('./lib/roster-gateway-world.js');
 
 var root = path.join(__dirname, '..');
@@ -375,6 +376,12 @@ plain.forEach(function (c) { pf[c[0]] = field(c[1], c[2]); });
 res = upd(w, w.tok.members, [{ roll: '501', fields: pf }]);
 eq(plain.map(function (c) { return res.results[0].fields[c[0]]; }), plain.map(function () { return 'updated'; }),
   'a + phone, a lone -, a dash before digits, a + or = inside an email and + inside a major are written');
+
+var opsCtx = vm.createContext({ window: {} });
+vm.runInContext(fs.readFileSync(path.join(root, 'portal/js/ops-core.js'), 'utf8'), opsCtx, { filename: 'portal/js/ops-core.js' });
+var OC = opsCtx.window.OpsCore || opsCtx.OpsCore;
+var parity = formulaLike.concat(plain.map(function (c) { return c[2]; }), ['', '@', '- 2028', '+\u00e9', ' =x', "'=quoted", '+1 803 555 0199', 'Data Science']);
+eq(parity.filter(function (v) { return w.ctx.formulaLike(v) !== OC.formulaLike(v); }), [], 'the script\'s formulaLike and OpsCore.formulaLike (the portal\'s refusal) agree on every value');
 
 } catch (err) { stopped(err); }
 section('updateRows: a cell the Sheet refuses is refused for that cell alone');

@@ -879,6 +879,12 @@
     eq('listText: a tab, a line break or a run of spaces becomes one space; zero-width and other invisible characters go; trimmed',
       [C.listText('Mathematics\tPhysics'), C.listText(' Civil\r\n  Engineering '), C.listText('\u200b'), C.listText('a\u200bq@example.com\ufeff'), C.listText('Data\u00a0Science'), C.listText('x\u0001y'), C.listText(null), C.listText(42)],
       ['Mathematics Physics', 'Civil Engineering', '', 'aq@example.com', 'Data Science', 'x y', '', '42']);
+    eq('formulaLike: = first (after spaces or invisible characters), or + - @ before a letter or a bracket, starts like a spreadsheet formula',
+      ['=HYPERLINK("https://example.com","x")', '=1+1', ' =x', '\u200b=IMPORTDATA("https://example.com/x")', '+SUM(1,2)', '-IMPORTDATA("x")', '@home', '+ IMAGE("x")', '-1+IMPORTDATA("x")', '+(1+2)', '--A1', '+\u00e9'].map(C.formulaLike),
+      [true, true, true, true, true, true, true, true, true, true, true, true]);
+    eq('formulaLike: a phone with + or -, a lone dash, a dash before digits, text with = or + inside, blanks and numbers are plain text',
+      ['+1 (803) 555-0199', '-5', '-', '- 2028', '@', 'a=b@example.com', 'aquill+2@school.example', 'C++ and Systems', '', null, undefined, 8035550101, "'=quoted"].map(C.formulaLike),
+      [false, false, false, false, false, false, false, false, false, false, false, false, false]);
     eq('brotherListDiff: a value with a tab is offered with one space (the Brother List takes one line); an invisible value is no value and never clears a cell',
       [C.brotherListDiff({}, { minor: 'Mathematics\tPhysics' }, { minor: 'Mathematics' }), C.brotherListDiff({ personalEmail: '\u200b' }, { minor: '\u200b\u200c' }, { minor: 'Mathematics', personalEmail: 'a@example.com' })],
       [[{ field: 'minor', from: 'Mathematics', to: 'Mathematics Physics' }], []]);
@@ -1357,9 +1363,15 @@
     eq('importRow: none, N/A and a dash for technical societies, bio and LinkedIn are left out quietly',
       [imp({ societies: 'None' }).profile.societies, imp({ bio: 'N/A' }).profile.bio, imp({ linkedin: '-' }).profile.linkedin, imp({ societies: 'None', bio: 'n/a', linkedin: '-' }).problems],
       [undefined, undefined, undefined, []]);
-    eq('importRow: text that looks like markup or a formula is kept as plain text',
-      [imp({ bio: '<img src=x onerror=alert(1)>' }).profile.bio, imp({ major: '=1+1' }).profile.major, imp({ name: '<b>Avery</b> Quill' }).name],
-      ['<img src=x onerror=alert(1)>', '=1+1', '<b>Avery</b> Quill']);
+    eq('importRow: text that looks like markup is kept as plain text',
+      [imp({ bio: '<img src=x onerror=alert(1)>' }).profile.bio, imp({ name: '<b>Avery</b> Quill' }).name],
+      ['<img src=x onerror=alert(1)>', '<b>Avery</b> Quill']);
+    eq('importRow: a major, minor or email that starts like a spreadsheet formula is reported, not stored (it would go to the Brother List)',
+      [impPick('major')({ major: '=IMPORTDATA("https://example.com/x")' }), impPick('minor')({ minor: '+SUM(1,2)' }), impPick('personalEmail')({ personalEmail: '=cmd@example.com' }),
+        impPick('schoolEmail')({ schoolEmail: '-x@example.edu' }), impPick('major')({ major: 'C++ and Systems' })],
+      [[undefined, ['Major "=IMPORTDATA("https://example.com/x")" starts like a spreadsheet formula.']], [undefined, ['Minor "+SUM(1,2)" starts like a spreadsheet formula.']],
+        [undefined, ['Personal email "=cmd@example.com" starts like a spreadsheet formula.']], [undefined, ['School email "-x@example.edu" starts like a spreadsheet formula.']],
+        ['C++ and Systems', []]]);
     eq('importRow: the roll number is its first number (OpsCore.rollKey); the timestamp is read with or without AM/PM, else null',
       [imp({ roll: '#0901 X!' }).roll, imp({ roll: 'N/A' }).roll, imp({ timestamp: '12/14/2026 1:45:12 PM' }).timeMs === imp().timeMs, imp({ timestamp: '2026-12-14 13:45:12' }).timeMs === imp().timeMs,
         imp({ timestamp: '12/14/2026 12:05:00 AM' }).timeMs === new Date(2026, 11, 14, 0, 5, 0).getTime(), imp({ timestamp: 'yesterday' }).timeMs, imp({ timestamp: '2/30/2026 10:00:00' }).timeMs, imp({ timestamp: '' }).timeMs],

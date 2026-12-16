@@ -65,9 +65,22 @@
     return s;
   }
 
+  /**
+   * A major, minor, phone or email that goes to the Brother List: text(), and never one a spreadsheet would run as a
+   * formula (OpsCore.formulaLike: = first, or + - @ before a letter; a + phone or a lone dash is fine).
+   */
+  function listField(label, v, max) {
+    var s = text(label, v, max);
+    if (s !== null && C.formulaLike(s)) fail(label + ' looks like a spreadsheet formula. Take out the =, +, - or @ at the start.');
+    return s;
+  }
+
+  /** A GPA from 0 to 4. A comma works as the decimal point (3,5): a phone set to such a region shows no point to type. */
   function gpa(v) {
     if (isBlank(v)) return null;
-    var n = typeof v === 'number' ? v : Number(String(v).trim());
+    var t = String(v).trim();
+    if (/^\d*,\d+$/.test(t)) t = t.replace(',', '.');
+    var n = typeof v === 'number' ? v : Number(t);
     if (!isFinite(n) || n < 0 || n > 4) fail('GPA must be a number from 0 to 4.');
     return n;
   }
@@ -139,10 +152,10 @@
 
   // ── Building the write ──
 
-  var RECORD_FIELDS = [['gpa', function (v) { return gpa(v); }], ['phone', function (v) { return text('Phone', v, 200); }],
-    ['personalEmail', function (v) { return text('Personal email', v, 200); }], ['schoolEmail', function (v) { return text('School email', v, 200); }],
+  var RECORD_FIELDS = [['gpa', function (v) { return gpa(v); }], ['phone', function (v) { return listField('Phone', v, 200); }],
+    ['personalEmail', function (v) { return listField('Personal email', v, 200); }], ['schoolEmail', function (v) { return listField('School email', v, 200); }],
     ['birthday', function (v) { return date('Birthday', v); }]];
-  var PROFILE_FIELDS = [['major', function (v) { return text('Major', v, 200); }], ['minor', function (v) { return text('Minor', v, 200); }],
+  var PROFILE_FIELDS = [['major', function (v) { return listField('Major', v, 200); }], ['minor', function (v) { return listField('Minor', v, 200); }],
     ['gradTerm', gradTerm], ['bio', function (v) { return text('Bio', v, 1000); }], ['linkedin', linkedin],
     ['societies', function (v) { return text('Societies', v, 1000); }]];
   function names(fields) { return fields.map(function (f) { return f[0]; }); }

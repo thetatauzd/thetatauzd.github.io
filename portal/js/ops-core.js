@@ -1364,6 +1364,21 @@
       .replace(/[\s\u0000-\u001f\u007f-\u009f]+/g, ' ').trim();
   }
 
+  /**
+   * True when a spreadsheet could read the text as a formula: its first visible character is '=', or it starts with
+   * '+', '-' or '@' and then either the first character after the signs and spaces is '(' or the text holds anything
+   * but digits, spaces and punctuation (a letter: a function or a cell name). '+1 (803) 555-0199', '-5' and a lone '-'
+   * are plain text. The update page and the import refuse such a major, minor, phone or email, because those go to the
+   * Brother List; RosterGateway.gs formulaLike is the same test (roster-gateway-tests.js checks that they agree).
+   */
+  function formulaLike(v) {
+    if (v === null || v === undefined || typeof v === 'number') return false;
+    var t = String(v).replace(/^[\s\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u206a-\u206f\ufeff]+/, ''), c = t.charAt(0);
+    if (c === '=') return true;
+    if (c !== '+' && c !== '-' && c !== '@') return false;
+    return t.replace(/^[+\-@\s\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u206a-\u206f\ufeff]+/, '').charAt(0) === '(' || /[^0-9\s!-\/:-@\[-`{-~]/.test(t);
+  }
+
   /** The words of a name for comparing: lower case, accents dropped, letters and digits only, Jr, Sr, II, III and IV left out. */
   function nameWords(v) {
     var s = String(v == null ? '' : v);
@@ -1912,7 +1927,8 @@
    * pages take: GPA a number 0 to 4 (the whole cell a GPA, like 3.5, 3.50/4.0 or 3.8 GPA; two decimals), phone its 10
    * digits, emails lower case, birthday YYYY-MM-DD, graduation a term code (gradTermFromText), LinkedIn and the resume
    * link only when the card would show them (the resume only when the bank answer starts with y), text within the
-   * rules' lengths (never cut). A value it cannot take is left out and named in problems; nothing is guessed from a
+   * rules' lengths (never cut), and never a major, minor or email that starts like a spreadsheet formula (formulaLike:
+   * they go to the Brother List). A value it cannot take is left out and named in problems; nothing is guessed from a
    * number inside other text. A blank or N/A answer is left out quietly. Co-op or abroad, its details, the Early
    * Alumnus answer and the picture are never read. Every value stays plain text. fields: the stored keys the file's
    * columns answer (a key whose question is not in the file keeps its stored value; the resume needs the bank question).
@@ -1944,14 +1960,16 @@
       if (digits.length === 11 && digits.charAt(0) === '1') digits = digits.slice(1);
       if (digits.length === 10) record.phone = digits; else bad('Phone', v, 'is not a 10-digit number.');
     }
+    var FORMULA = 'starts like a spreadsheet formula.';
     [['personalEmail', 'Personal email'], ['schoolEmail', 'School email']].forEach(function (e) {
       var t = cell(e[0]).trim().toLowerCase();
       if (!t) return;
-      if (t.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t)) record[e[0]] = t; else bad(e[1], cell(e[0]), 'is not an email address.');
+      if (formulaLike(t)) bad(e[1], cell(e[0]), FORMULA);
+      else if (t.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t)) record[e[0]] = t; else bad(e[1], cell(e[0]), 'is not an email address.');
     });
     if ((v = cell('birthday').trim())) { var day = importDay(v); if (day) record.birthday = day; else bad('Birthday', v, 'is not a date like 1/31/2005.'); }
-    if ((v = text('Major', cell('major'), 200, true)) && !importNone(v)) profile.major = v;
-    if ((v = text('Minor', cell('minor'), 200, true)) && !importNone(v)) profile.minor = v;
+    if ((v = text('Major', cell('major'), 200, true)) && !importNone(v)) { if (formulaLike(v)) bad('Major', v, FORMULA); else profile.major = v; }
+    if ((v = text('Minor', cell('minor'), 200, true)) && !importNone(v)) { if (formulaLike(v)) bad('Minor', v, FORMULA); else profile.minor = v; }
     if ((v = cell('grad').trim())) {
       var term = gradTermFromText(v);
       if (term) profile.gradTerm = term; else bad('Graduation', v, 'is not a semester the site can read (like Spring 2028). Fix it by hand.');
@@ -2282,6 +2300,7 @@
     statusChanges: statusChanges,
     brotherListDiff: brotherListDiff,
     listText: listText,
+    formulaLike: formulaLike,
     listNameMatches: listNameMatches,
     earlyAlumEntries: earlyAlumEntries,
     duesStatusFlag: duesStatusFlag,
