@@ -766,6 +766,20 @@ t(function () { var w = world('F26'); delete w.updateWindows.S27.opensAtMs; retu
   eq('the window line: a window with no opening time says its times cannot be read, not "closed"', p.text('bu-window'),
     'Update window: opens ' + p.C.fmtDate('2026-12-01') + '. Its open and close times cannot be read, so brothers are not asked. Spring 2027 has not started: Start on Semester Setup applies the statuses.');
 }); });
+// A later semester (F27) started without its own window: Semester Setup's card opens only the next semester's window
+// (OpsCore.nextTerm of the current term, S28), never F27, so the line names the window the officer can open.
+t(function () { return buPage(ADMIN, world('F27')).then(function (p) {
+  eq('the window line after a later semester started without its own window: it names the next window (the one the card opens), never "open its window"',
+    [p.text('bu-window'), p.C.nextTerm('F27')],
+    ['Update window: opens ' + p.C.fmtDate('2026-12-01') + ', open now. Fall 2027 started without its own update window, and Semester Setup opens only the next semester\'s: ' +
+      'open the Spring 2028 window there before Spring 2028 starts. Until a later window opens, a brother who has not sent a Spring 2027 update is still asked for it.', 'S28']);
+  eq('... nothing is applied from the older updates', p.text('apply-h') + ' | ' + /A later semester has started/.test(p.text('apply-hint')), 'Status changes to apply | true');
+}); });
+t(function () { var w = world('F27'); delete w.updateWindows.S27.opensAtMs; return buPage(ADMIN, w).then(function (p) {
+  eq('... a window whose times cannot be read: brothers are not asked, so the line does not say they still are', p.text('bu-window'),
+    'Update window: opens ' + p.C.fmtDate('2026-12-01') + '. Its open and close times cannot be read, so brothers are not asked. Fall 2027 started without its own update window, and ' +
+    'Semester Setup opens only the next semester\'s: open the Spring 2028 window there before Spring 2028 starts.');
+}); });
 
 // ── 7. The export ──
 t(function () { return buPage(ADMIN, world('S27')).then(function (p) {

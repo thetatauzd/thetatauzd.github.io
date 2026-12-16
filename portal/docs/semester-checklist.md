@@ -16,9 +16,11 @@ no page to settle it.
 
 ## Brother updates (before the semester: December for spring, July for fall)
 1. **Semester Setup → Brother updates** card (settings capability): pick the opening day (default January 1 or
-   August 1) and press **Open the window**. Every Active, Co-op and Abroad brother and every pledge is asked when he
-   opens the portal; Alumni are not. The voting pages, sign-in, the Event timer and Attendance are never taken over
-   (the list is in `js/auth.js` and `OpsCore.UPDATE_EXEMPT`: add any new voting or live-event page to both).
+   August 1) and press **Open the window**. Do it BEFORE Start: the card opens only the window of the semester after
+   the current one, so once a semester has started its window can no longer be opened. Every Active, Co-op and Abroad
+   brother and every pledge is asked when he opens the portal; Alumni are not. The voting pages, sign-in, the Event
+   timer and Attendance are never taken over (the list is in `js/auth.js` and `OpsCore.UPDATE_EXEMPT`: add any new
+   voting or live-event page to both).
 2. **Brother updates** (Chapter Ops): follow up on **Not sent yet** (Fill in for him if he asks), record the Early
    Alumnus votes, and check the graduation terms of brothers who will be listed as graduating.
 3. **Brother updates → Brother List**: send the changes to the Drive Brother List (do not sort its rows while it runs).
@@ -30,8 +32,9 @@ no page to settle it.
    Start in step 3, including for anyone initiated this term who signed up and was approved after initiation
    (approving does not set it): once the term is closed it cannot be set for it.
 2. **User Management**: positions for the new exec board and chairs. Remove positions from people who left them.
-3. **Semester Setup → 1**, signed in as an admin (Regent, Vice-Regent, Standards Chair or Technology Chair): Start
-   needs an admin whenever statuses change at Start, and they nearly always do. Start needs the settings capability;
+3. **Semester Setup → 1**, signed in as an admin (the Regent, Vice-Regent or Standards Chair by position, or the
+   Technology Chair once made admin by hand: see Admin succession): Start needs an admin whenever statuses change at
+   Start, and they nearly always do. Start needs the settings capability;
    carrying balances and charging dues need finance, which every exec position holds. Enter the new term code (F27 /
    S27: it must be new and later than the current one), label, dates (the **start date is required**) and the dues
    due date → **Preview**. The preview lists what is still open in the closing term, each linked to its page. Settle
@@ -69,8 +72,9 @@ no page to settle it.
 - After the Brother updates pull request is merged, in order: publish the rules, tick **Member records** for the
   seven exec positions and press **Recompute permissions from positions**, share the Brother List with the chapter
   Gmail as an Editor and redeploy RosterGateway, run the Fall 2026 import, then open the Spring 2027 window and do
-  the Brother List first-send check on your own row. The commands are in `exec-handover.md` → Owner-only steps.
-  Until the rules are published, Start for S27 is held.
+  the Brother List first-send check on your own row (it starts by clearing your own Phone cell in the Brother List by
+  hand, because a phone that differs only in format is never listed). The commands are in `exec-handover.md` →
+  Owner-only steps. Until the rules are published, Start for S27 is held.
 - Set **Pledged in** to F26 on User Management for the brothers initiated this fall, including any approved after
   initiation, BEFORE pressing Start for S27.
 - Do not record a Lock In event until the redesign is live.

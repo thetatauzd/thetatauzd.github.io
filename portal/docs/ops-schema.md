@@ -242,9 +242,11 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   until the next one opens. A `members` holder or an admin can write an update at any time.
   Semester Setup's **Brother updates** card (admins and `settings` holders) opens the window for the term after the
   current one only (`OpsCore.nextTerm`; the opening day defaults to `OpsCore.termStartDay`, January 1 or August 1),
-  through `PortalMembers.openWindow`. Its line names the newest window (`OpsCore.termName`) and its
-  state (`OpsCore.windowState`: open now, not open yet, closed, or times that cannot be read, never "closed" for
-  those) and how many have sent (`OpsCore.updateCounts`). A `settings` holder without `members` (or admin) cannot
+  through `PortalMembers.openWindow`. So a term's window must be opened before Start: once the term has started, no
+  page opens it, and the Brother updates screen (newest window older than the current term) names the next term's
+  window as the one to open. Its line names the newest window (`OpsCore.termName`) and its state
+  (`OpsCore.windowState`: open now, not open yet, closed, or times that cannot be read, never "closed" for those)
+  and how many have sent (`OpsCore.updateCounts`). A `settings` holder without `members` (or admin) cannot
   read `updates/{term}`, so the count says it cannot be read; members holders and admins see it. When
   `updateWindows` itself cannot be read (the rules not published), Open the window is off and the line says why.
 - **The takeover** (`requireAuth` in `js/auth.js`): on every page that is not exempt (`OpsCore.isUpdateExempt`: the
@@ -280,13 +282,15 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   `send` cleans every field and names a bad one before it writes anything (`err.field`), writes only what changed,
   writes the photo only when it changed, and adds the `enteredBy` marks only when an officer sends. A major, minor,
   phone or email that starts like a spreadsheet formula is refused (`OpsCore.formulaLike`: the first visible
-  character is `=`, or it starts with `+`, `-` or `@` and then a `(` or anything but digits, spaces and punctuation;
-  `+1 (803) 555-0199`, `-5` and a lone `-` are fine), the same test the Brother List script makes. A GPA typed with
-  a comma (`3,5`) is read as 3.5. LinkedIn is stored as `https://www.linkedin.com/...`: an `m.` or country host (such
-  as `uk.`) becomes `www.`, because the rule takes only `linkedin.com` and `www.linkedin.com`; the card and the bank
-  still show an older value on any `linkedin.com` subdomain (`OpsCore.linkedinUrl`). `send` also stamps `statusAt` on
-  an update with a status: the stored `statusAt` (or the stored `submittedAt`) when the status is the same as the
-  stored update's, else now, so re-sending only to fix a company name does not make an old answer new again.
+  character is `=`, or it starts with `+`, `-` or `@` and then either a `(` comes first after the signs and spaces,
+  or the value holds anywhere a character other than digits, spaces and ASCII punctuation, such as a letter or an en
+  dash; `+1 (803) 555-0199`, `-5` and a lone `-` are fine), the same test the Brother List script makes. A GPA typed
+  with a comma (`3,5`) is read as 3.5. LinkedIn is stored as `https://www.linkedin.com/...`: an `m.` or country host
+  (such as `uk.`) becomes `www.`, because the rule takes only `linkedin.com` and `www.linkedin.com`; the card and the
+  bank still show an older value on any `linkedin.com` subdomain (`OpsCore.linkedinUrl`). `send` also stamps
+  `statusAt` on an update with a status: the stored `statusAt` (or the stored `submittedAt`) when the status is the
+  same as the stored update's, else now, so re-sending only to fix a company name does not make an old answer new
+  again.
 - **The update page** (`update.html`, `js/update.js`) fills the form from `PortalMembers.load(uid, term, { strict:
   true })`: a refused or failed read shows that the page cannot load (and lets him go on), never a blank form that
   Send would then write over his stored values. It remembers every box as loaded and Send sends only the boxes that
@@ -431,15 +435,20 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   'form-F26-import'`, or null when a corrected file leaves it empty. No audit row (`imports/` is `.write: false`): the
   stamps on each record are the trail. It needs the rules for these nodes published first; until then it says the
   member records cannot be read yet. `scripts/import-updates-tests.js` and `scripts/rules-check.js` (10l) pin it.
-- **Not published yet.** These seven nodes are in `firebase-database.rules.json` but not on the live database. The
-  owner publishes them with `scripts/publish-rules.sh
-  "memberRecords,memberProfiles,memberPhotos,updates,updateMarks,updateWindows,earlyAlum"`. While Phase 7 (below) is
-  still unpublished, publish both together: `scripts/publish-rules.sh
-  "users,settings,terms,imports,ledger,adjustments,proof,memberRecords,memberProfiles,memberPhotos,updates,updateMarks,updateWindows,earlyAlum"`.
-  Then check that the live rules match: `firebase database:get "/.settings/rules"`. Until then every read of them is
-  refused, and the pages must treat a refused read as "nothing there" (never lock a brother out): brothers are not
-  asked, the Brother updates screen says the updates cannot be read yet, the import says the member records cannot
-  be read yet, Open the window is off, and Semester Setup holds Start. Once published, replace this note with the date.
+- **Not published yet.** These seven nodes are in `firebase-database.rules.json` but not on the live database. While
+  Phase 7 (below) is still unpublished, the owner publishes both together, then checks that the live rules match:
+
+  ```
+  scripts/publish-rules.sh "users,settings,terms,imports,ledger,adjustments,proof,memberRecords,memberProfiles,memberPhotos,updates,updateMarks,updateWindows,earlyAlum"
+  firebase database:get "/.settings/rules"
+  ```
+
+  Once Phase 7 is live, the seven alone are
+  `scripts/publish-rules.sh "memberRecords,memberProfiles,memberPhotos,updates,updateMarks,updateWindows,earlyAlum"`.
+  Until then every read of them is refused, and the pages must treat a refused read as "nothing there" (never lock a
+  brother out): brothers are not asked, the Brother updates screen says the updates cannot be read yet, the import
+  says the member records cannot be read yet, Open the window is off, and Semester Setup holds Start. Once
+  published, replace this note with the date.
 
 ## Bookkeeping
 
@@ -482,13 +491,14 @@ imports/...                retired Refresh-from-sheet reports (F26): old mismatc
 
 ## Locked nodes (Phase 7)
 
-The rules hardening (Phase 7) is **in `firebase-database.rules.json` but not published yet**. The owner publishes it
-with `scripts/publish-rules.sh "users,settings,terms,imports,ledger,adjustments,proof"` (the top-level nodes it changes) and
-then checks that the live rules match the file. Until then the live rules are the older ones, and positions and
-capabilities are guarded in the page only. `node scripts/rules-check.js` checks that every change below is in the file.
-When it is live, replace "pending" with the date, and update the "not published yet" notes (Principles 2 and 4 above,
-Brother updates → Not published yet, `CLAUDE.md`, `portal/README.md`, `portal/docs/exec-handover.md`,
-`portal/docs/semester-checklist.md`).
+The rules hardening (Phase 7) is **in `firebase-database.rules.json` but not published yet**. It changes the top-level
+nodes `users`, `settings`, `terms`, `imports`, `ledger`, `adjustments` and `proof`. The file now also adds the seven
+Brother updates nodes, so that list alone stops the script: the owner publishes both together with the combined
+command in Brother updates → Not published yet (above), then checks that the live rules match the file. Until then
+the live rules are the older ones, and positions and capabilities are guarded in the page only.
+`node scripts/rules-check.js` checks that every change below is in the file. When it is live, replace "pending" with
+the date, and update the "not published yet" notes (Principles 2 and 4 above, Brother updates → Not published yet,
+`CLAUDE.md`, `portal/README.md`, `portal/docs/exec-handover.md`, `portal/docs/semester-checklist.md`).
 
 | Change | Why | Live |
 |---|---|---|

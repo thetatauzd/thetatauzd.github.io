@@ -176,7 +176,14 @@
     var head = 'Update window: opens ' + (w.opensAt ? C.fmtDate(w.opensAt) : 'on a day not recorded');
     var line = state === 'unreadable' ? head + '. Its open and close times cannot be read, so brothers are not asked.' : head + ', ' + state + '.';
     if (phase === 'before') line += ' ' + C.termName(T) + ' has not started: Start on Semester Setup applies the statuses.';
-    if (phase === 'after') line += ' ' + C.termName(current) + ' has started since, so open its window on Semester Setup.';
+    if (phase === 'after') {
+      // Semester Setup's card opens only the window of the term after the current one (OpsCore.nextTerm), so a term
+      // that started without its own window can never get one: name the window the officer can still open.
+      var nx = C.nextTerm(current);
+      line += ' ' + C.termName(current) + ' started without its own update window' + (nx ? ', and Semester Setup opens only the next semester\'s: open the ' +
+        C.termName(nx) + ' window there before ' + C.termName(nx) + ' starts.' : '.');
+      if (state === 'open now') line += ' Until a later window opens, a brother who has not sent a ' + C.termName(T) + ' update is still asked for it.';
+    }
     $('bu-window').textContent = line;
   }
 

@@ -71,15 +71,19 @@ or each of those cells comes back `refused`. Redeploying is an owner step: sign 
    `brotherList`.
 6. **First-send check** (once, after the version 2 redeploy, as soon as an update window is open: the Brother List
    tab lists only brothers who sent an update for it; harmless values only, never a link to another site). Use your
-   own row:
-   1. On your own semester update in the portal, change your phone to your number written with `+1` in front (your
-      own digits, for example `+1 803 555 0100`) and press Send.
-   2. Brother updates → **Brother List**: tick only your own phone and press **Update Brother List (1 selected)**.
-   3. The page says "Updated" for it, never "The Brother List refused it" (a validation rule or a protection that
-      rejects the chapter Gmail). In the Brother List, your Phone cell shows exactly what you sent: every digit (a
-      leading `+` or `0` kept), text and not a number, no formula or `#ERROR!`, and no apostrophe showing.
-   4. Look over the six columns: typed values only, no formula and no ARRAYFORMULA.
-   5. Change your phone back on your update, send it, and send it to the Brother List the same way.
+   own row. The tab compares phones on their digits, with a leading US `1` dropped, so a phone that differs from the
+   cell only in its format (`+1 803 555 0100` and `803-555-0100`) is never listed: the check starts from an empty cell.
+   1. On your own semester update in the portal, write your phone with `+1` in front (your own digits, for example
+      `+1 803 555 0100`) and press Send.
+   2. In the Brother List, note what your own Phone cell holds, then clear that cell by hand.
+   3. Brother updates → **Brother List** → **Check the Brother List again**. Your phone is listed (empty to
+      `+1 803 555 0100`). Tick only it and press **Update Brother List (1 selected)**.
+   4. The page says "Updated" for it, never "The Brother List refused it" (a validation rule or a protection that
+      rejects the chapter Gmail). In the Brother List, your Phone cell shows exactly what you sent: every digit (the
+      leading `+` kept), text and not a number, no formula or `#ERROR!`, and no apostrophe showing.
+   5. Look over the six columns: typed values only, no formula and no ARRAYFORMULA.
+   6. To have the old format back, type it into your Phone cell by hand in the Brother List. Changing your update
+      back would list nothing: the portal never sends a phone that differs only in format.
 
 The ping shows the version (`ROSTER_GATEWAY_VERSION` at the top of the script, now `{"ok":true,"version":2,...}`),
 so if it shows no version or an older number, the live copy is not the one in this repository yet. Raise that number
@@ -148,8 +152,10 @@ script reads that record from the Realtime Database with the caller's own token.
   another name, so the roll may have moved to another brother: nothing written). It never adds or deletes a row,
   never writes Roll Number, Name, PC or Executive Roles, and never clears a cell (an empty value is refused).
   It works under a lock and saves (flush) before letting go. Each cell is written on its own and set to plain text
-  first, so a phone keeps its digits and leading zero. A value that starts like a formula (its first visible
-  character is `=`, or it starts with `+`, `-` or `@` and then a `(` or a letter) is refused as `bad value`; a phone
+  first, so a phone keeps its digits and leading zero. A value that starts like a formula is refused as `bad value`:
+  its first visible character is `=`, or it starts with `+`, `-` or `@` and then either a `(` comes first after the
+  signs and spaces, or the value holds anywhere a letter or any character other than digits, spaces and ASCII
+  punctuation (so `+1 803 555 0199 ext 12`, `-5 apples` and a phone written with en dashes are refused too). A phone
   such as `+1 (803) 555-0199`, `-5` or a lone `-` is written as text. As a second guard, a written cell the Sheet
   still holds as a formula is written again behind an apostrophe. The portal refuses the same values when a brother
   sends them (`OpsCore.formulaLike`).

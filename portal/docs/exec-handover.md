@@ -129,8 +129,10 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
   Management. The new exec takes over in December. Admin moves with the Regent, Vice-Regent and Standards Chair
   positions; swap the Firebase Owner seat for the Standards Chair the same week.
 - **Before each semester** (December for spring, July for fall): open the next semester's update window on Semester
-  Setup (default opening day January 1 or August 1). Brothers are asked when they open the portal. Exec follows up on
-  Not sent yet, decides Early Alumnus requests after the chapter vote, and sends the changes to the Brother List.
+  Setup (default opening day January 1 or August 1). Open it BEFORE Start: the card opens only the window of the
+  semester after the current one, so a semester started without its window never gets one (the next chance is the
+  semester after). Brothers are asked when they open the portal. Exec follows up on Not sent yet, decides Early
+  Alumnus requests after the chapter vote, and sends the changes to the Brother List.
 - **Week before the first chapter of each semester**: follow `semester-checklist.md`: positions, settle the old term,
   Semester Setup Preview then Start (code S27 or F27, start date required; an admin presses Start, which applies the
   statuses from the updates), schedule events, dues, photos zip (to the exec-only Drive folder described below) and
@@ -176,11 +178,15 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 
   Record the date here when each is done.
 - **Brother updates, after the pull request is merged (owner, in this order):**
-  1. Publish the rules: `scripts/publish-rules.sh
-     "users,settings,terms,imports,ledger,adjustments,proof,memberRecords,memberProfiles,memberPhotos,updates,updateMarks,updateWindows,earlyAlum"`
-     (the Phase 7 nodes and the seven Brother updates nodes together), then check with
-     `firebase database:get "/.settings/rules"`. Do this before any Start: until then Start is held. Then replace
-     the "not published yet" notes (`ops-schema.md` → Locked nodes lists where they are).
+  1. Publish the rules (the Phase 7 nodes and the seven Brother updates nodes together), then check them:
+
+     ```
+     scripts/publish-rules.sh "users,settings,terms,imports,ledger,adjustments,proof,memberRecords,memberProfiles,memberPhotos,updates,updateMarks,updateWindows,earlyAlum"
+     firebase database:get "/.settings/rules"
+     ```
+
+     Do this before any Start: until then Start is held. Then replace the "not published yet" notes (`ops-schema.md`
+     → Locked nodes lists where they are).
   2. Chapter Settings → Positions, signed in as an admin: make sure **Member records** is ticked for the seven exec
      positions (it may already show ticked from the defaults) and save. Then press **Recompute permissions from
      positions** on User Management, or re-save each holder: a position's boxes reach a brother only then.
@@ -191,9 +197,13 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
      anyone holding a link; only links of brothers who ticked the bank reach the portal. Never share the responses
      sheet. Then run Admin → **Fall 2026 import** and delete the downloaded .csv.
   5. Open the Spring 2027 window on Semester Setup (after the import, so each form opens filled in). Once it is open,
-     send your own update and do the first-send check in `portal/apps-script/README.md` on your own row, before
-     anyone sends to the Brother List.
+     do the first-send check in `portal/apps-script/README.md` on your own row, before anyone sends to the Brother
+     List: send your own update with your phone written with `+1` in front, clear your own Phone cell in the Brother
+     List by hand (a phone that differs only in format is never listed), then send that one cell from the Brother
+     List tab and look at it.
   6. Treasurer → Balances → **Dues to fix**: look at the rows listed there.
+  7. Portal Links: if the chapter has ever saved its links, the built-in Resume bank tile does not show on Home. Add a
+     Resume bank link (address `resume-bank`, audience Everyone). The menu entry works either way.
 - **Google Cloud**: the API key is restricted to the Identity Toolkit and Token Service APIs; Firebase Authentication →
   Authorized domains lists the sign-in domains (`portal/README.md` → Firebase Setup).
 - **GitHub** organisation Owners; **domain registrar** renewal; **Drive** ownership of the Budget sheet, Forms and old
