@@ -38,9 +38,9 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
   open `portal/ops-tests.html`: every line must say OK. Add a test for every new rule.
 - Numbers (thresholds, fees, event types, positions, statuses) live in `settings/` and are edited on the Chapter
   Settings page; the defaults are `OpsCore.DEFAULTS`.
-- Rules check capabilities (`users/{uid}/perms`: finance, attendance, standards, service, pledges, settings, tree),
-  never position names. Positions map to capabilities in Chapter Settings; only an admin may grant settings, standards
-  or tree. Every exec position (Regent, Vice-Regent, Treasurer, Scribe, Corresponding Secretary, Marshal, Standards
+- Rules check capabilities (`users/{uid}/perms`: finance, attendance, standards, service, pledges, settings, tree,
+  members), never position names. Positions map to capabilities in Chapter Settings; only an admin may grant settings,
+  standards, tree or members (`OpsCore.ADMIN_ONLY_PERMS`). Every exec position (Regent, Vice-Regent, Treasurer, Scribe, Corresponding Secretary, Marshal, Standards
   Chair) holds every capability there (owner's decision, December 2026). The page called Demerits is
   `standards-board.html`.
 - Statuses: Active, Co-op, Abroad, Alumni, plus Pledge and Pending approval in the background. A new initiate is a full
@@ -56,6 +56,15 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
 - Excuse reasons and photos are readable only by the brother, holders of the `standards` capability and admins. Since
   December 2026 every exec position holds every capability (owner's decision), so all of exec can read them; other
   officers use the reason-free `excuseFlags` mirror. Keep it that way.
+- Negative demerit totals are allowed (owner's decision, December 2026): never clamp a total at zero.
+- Member records (`memberRecords`: GPA, phone, emails, birthday), the semester answers (`updates`), `updateMarks` and
+  `earlyAlum` are readable only by the brother, `members` holders and admins; `memberProfiles`, `memberPhotos` and
+  `updateWindows` by every approved member, pledges included. Keep it that way.
+- Brother updates: while a window is open, `requireAuth` in `auth.js` sends a brother who has not sent to
+  `update.html`. Its exempt pages (update, login, pending, the voting pages, timer, attendance) are in both `auth.js`
+  `UPDATE_EXEMPT_PAGES` and `OpsCore.UPDATE_EXEMPT`: keep them in step. Start applies the statuses and needs an admin
+  when they change. The Brother List sync (RosterGateway, exec only) is an approved write to the Drive Brother List,
+  not the retired Tracker sheet sync the hard rules ban.
 - Schema and rules summary: `portal/docs/ops-schema.md`. Update it in the same commit as any schema or rule change.
 - Menus: `NAV` in `portal/js/auth.js`. Home-page links: the Portal Links page (admin); defaults in
   `portal/js/portal-links-core.js`. "Officer" means admin, any position, or any capability (`PortalAuth.isOfficer`).
