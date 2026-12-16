@@ -23,7 +23,10 @@
  *     node's read is refused (of them it reads only earlyAlum/{term}); Charge dues never charges an approved Early
  *     Alumnus (by his decision, or by his Early Alumnus fee when the decisions cannot be read);
  *   - before the term starts the list is exactly Start's (startStatusChanges), "Graduating" before the graduation term
- *     on his profile is flagged; a denial after an approval with no dues charge in the term says to charge them.
+ *     on his profile is flagged; a denial after an approval with no dues charge in the term says to charge them;
+ *   - a tab left open: a decision or Apply after the current term moved (Start since the page loaded, or during the
+ *     confirm), or an approval whose brother's ledger changed during the confirm (a payment), writes nothing;
+ *   - the window line: a window whose times cannot be read says so, never "closed".
  * Every name, roll, phone and email is invented.
  * Usage: node scripts/brother-updates-tests.js
  */
@@ -642,6 +645,63 @@ t(function () {
     });
   });
 });
+
+// ── 5b2. The semester or his money changed since the page read them: a tab opened before Start and used after it, or a
+// payment recorded while the confirm is open, stops the decision with nothing written ──
+var STALE_TERM = 'The semester changed since this page loaded. Reload the page.';
+var STALE_LEDGER = 'His Spring 2027 charges or payments changed since this page read them. Reload the page.';
+function startS27(db) { return db.firebase.database().ref().update({ 'settings/currentTerm': 'S27' }); }
+t(function () { return buPage(ADMIN, world('F26')).then(function (p) {
+  return startS27(p.db).then(function () {
+    var n0 = p.db.log.updates.length;
+    return p.decide('U1', 'approved').then(function () {
+      eq('a tab opened before Start, used after it: no confirm (it would say "when Spring 2027 starts"), nothing written, reload',
+        [p.log.confirms.length, p.db.log.updates.length - n0, p.text('ea-status'), p.db.read('earlyAlum/S27/U1'), p.db.read('ledger/S27/U1/earlyalum_S27')], [0, 0, STALE_TERM, null, null]);
+    });
+  });
+}); });
+t(function () {
+  var once = false;
+  return buPage(ADMIN, world('F26'), [], function (m, db) { if (!once && /^Approve Early Alumnus/.test(m)) { once = true; startS27(db); } return true; }).then(function (p) {
+    var n0 = p.db.log.updates.length;
+    return p.decide('U1', 'approved').then(function () {
+      eq('Start pressed while the confirm was open: nothing written by the page, reload',
+        [p.db.log.updates.length - n0 - 1, p.text('ea-status'), p.db.read('earlyAlum/S27/U1')], [0, STALE_TERM, null]);
+    });
+  });
+});
+t(function () {
+  var once = false;
+  return buPage(ADMIN, world('S27'), [], function (m, db) {
+    if (!once && /^Approve Early Alumnus for Avery/.test(m)) { once = true; db.firebase.database().ref('ledger/S27/U1/p9').set(pay(250)); }   // the Treasurer records his payment
+    return true;
+  }).then(function (p) {
+    var n0 = p.db.log.updates.length;
+    return p.decide('U1', 'approved').then(function () {
+      eq('a payment recorded while the approval\'s confirm was open: nothing written (his now paid dues are never reversed), reload',
+        [p.db.log.updates.length - n0, p.text('ea-status'), p.db.read('earlyAlum/S27/U1'), p.db.read('ledger/S27/U1/earlyalum_S27'), Object.keys(p.db.read('ledger/S27/U1')).sort()],
+        [0, STALE_LEDGER, null, null, ['dues_S27', 'p9']]);
+    });
+  });
+});
+t(function () {
+  // The same approval with nothing changed during the confirm goes through (the check compares, it does not just refuse).
+  return buPage(ADMIN, world('S27')).then(function (p) {
+    return p.decide('U1', 'approved').then(function () {
+      eq('nothing changed during the confirm: the approval is written', [p.db.read('earlyAlum/S27/U1').decision, !!p.db.read('ledger/S27/U1/earlyalum_S27')], ['approved', true]);
+    });
+  });
+});
+t(function () { return buPage(ADMIN, world('S27')).then(function (p) {
+  return p.db.firebase.database().ref().update({ 'settings/currentTerm': 'F27' }).then(function () {
+    var n0 = p.db.log.updates.length;
+    p.q('#apply-list .apply-btn')[0].fire('click');
+    return flush().then(function () {
+      eq('Apply from a tab opened before a later term started: nothing written, reload',
+        [p.db.log.updates.length - n0, p.text('apply-status'), p.db.read('users/U5').status], [0, STALE_TERM, 'active']);
+    });
+  });
+}); });
 
 // ── 5c. What the approval names: a fee called "... dues" stays; late dues are reversed with their late fee ──
 t(function () {

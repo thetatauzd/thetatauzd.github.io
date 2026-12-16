@@ -306,9 +306,13 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
     appliedByName, appliedStatus`, all in saveUser's one update.
   - A tab can stay open for days. Before the confirm and again before the write, Apply reads his
     `users/{uid}/status`, `statusHistory/{uid}`, `updateMarks`, update and Early Alumnus decision again and recomputes
-    the change; a decision reads `earlyAlum/{term}/{uid}` and his update again. When it differs from what the page
-    showed, nothing is written: "His status changed since this page loaded. Reload the page." (or "His Early Alumnus
-    request or decision changed ..."). After a good write a failed reload says it was saved.
+    the change; a decision reads `earlyAlum/{term}/{uid}` and his update again. Both also read `settings/currentTerm`
+    again (a tab opened before Start and used after it would decide by the old phase), and a decision that writes money
+    reads his `ledger/{term}/{uid}` again after the confirm (a payment recorded while the confirm was open would
+    otherwise have his now paid dues reversed). When any of it differs from what the page showed, nothing is written:
+    "His status changed since this page loaded. Reload the page." (or "His Early Alumnus request or decision changed
+    ...", "The semester changed since this page loaded. Reload the page.", "His {term} charges or payments changed since
+    this page read them. Reload the page."). After a good write a failed reload says it was saved.
   - Early Alumnus decision: `OpsCore.earlyAlumDecision` builds `earlyAlum/{term}/{uid}` and the ledger entries of that
     term only (the reversal of his unpaid chapter dues `dues_{term}`, never a fee named "... dues", which the confirm
     names as staying; the fee under `chargeKey`, none for a $0 fee, due 30 days after the later of the decision and
