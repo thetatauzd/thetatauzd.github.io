@@ -1275,7 +1275,10 @@
     if (cur === 'pending') return { status: cur, why: null };   // a sign-up is approved on User Management, never here
     if (earlyAlumRec && earlyAlumRec.decision === 'approved') return { status: 'alumnus', why: 'early alumnus' };
     if (cur === 'pnm') return { status: cur, why: null };       // initiation changes a pledge's status, not his update
-    var sent = update && typeof update.status === 'string' && own(UPDATE_STATUSES, update.status) ? update.status : null;
+    // Only a status that is asked for an update (active, co-op, abroad) takes the one he sent: an Alumni account is never
+    // asked, so a status in his update (the rules let any approved account write one while the window is open) is ignored.
+    var asked = own(UPDATE_ASKED, cur);
+    var sent = asked && update && typeof update.status === 'string' && own(UPDATE_STATUSES, update.status) ? update.status : null;
     if (sent) return { status: sent, why: 'update' };
     var grad = profile && profile.gradTerm;
     if (TERM_RE.test(String(grad)) && TERM_RE.test(String(newTerm)) && termOrder(grad, newTerm) < 0) return { status: 'alumnus', why: 'graduated' };
@@ -1284,9 +1287,11 @@
 
   /**
    * The status a brother starts newTerm with: an approved Early Alumnus (earlyAlum/{term}/{uid}.decision 'approved')
-   * -> 'alumnus'; a pledge stays 'pnm'; else the status he sent in updates/{newTerm}/{uid} (active, coop, abroad,
-   * alumnus); else 'alumnus' when memberProfiles/{uid}.gradTerm is before newTerm; else his current status. An update
-   * with no known status counts as no answer. A pending sign-up stays pending. null when there is no entry.
+   * -> 'alumnus'; a pledge stays 'pnm'; else, when his status is one asked for an update (active, coop, abroad; a
+   * missing status counts as active), the status he sent in updates/{newTerm}/{uid} (active, coop, abroad, alumnus);
+   * else 'alumnus' when memberProfiles/{uid}.gradTerm is before newTerm; else his current status. An update with no
+   * known status, or one from an account that is not asked (Alumni), counts as no answer. A pending sign-up stays
+   * pending. null when there is no entry.
    */
   function nextStatus(entry, update, profile, newTerm, earlyAlumRec) {
     if (!entry) return null;

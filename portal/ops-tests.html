@@ -1068,6 +1068,23 @@
       [C.startDuesPayers(sdDir, null, null, 'S27', C.withDefaults({})), C.startDuesPayers(null, sdChanges, sdEa, 'S27', C.withDefaults({}))], [['a', 'c', 'd', 'e', 'f', 'h'], []]);
     eq('startDuesPayers: a status Chapter Settings charges dues for follows the settings (Co-op charged here)',
       C.startDuesPayers({ a: { status: 'active' } }, [{ uid: 'a', from: 'active', to: 'coop', why: 'update' }], null, 'S27', C.withDefaults({ statuses: { coop: { label: 'Co-op', chargedDues: true } } })), ['a']);
+    // An account that is never asked for an update (Alumni, or an old status) can still write one from the console while
+    // the window is open: the status in it never changes him, so Start, the list to apply and the dues all leave it out.
+    var naSent = { status: 'active', statusAt: '2026-12-10T10:00:00.000Z', submittedAt: '2026-12-10T10:00:00.000Z' };
+    eq('nextStatus: a status sent by an account that is not asked (Alumni, inactive, graduated) is never taken; a missing status counts as active and is',
+      [C.nextStatus({ status: 'alumnus' }, naSent, null, 'S27'), C.nextStatus({ status: 'alumnus' }, { status: 'coop', submittedAt: naSent.submittedAt }, null, 'S27'),
+        C.nextStatus({ status: 'inactive' }, naSent, null, 'S27'), C.nextStatus({ status: 'graduated' }, naSent, null, 'S27'), C.nextStatus({}, { status: 'abroad' }, null, 'S27')],
+      ['alumnus', 'alumnus', 'inactive', 'graduated', 'abroad']);
+    eq('nextStatus: an Alumni account\'s own update does not stop an approved Early Alumnus or a passed graduation from applying to an old status',
+      [C.nextStatus({ status: 'inactive' }, naSent, { gradTerm: 'F26' }, 'S27'), C.nextStatus({ status: 'alumnus' }, naSent, null, 'S27', { decision: 'approved', meetingDate: '2026-12-14' })],
+      ['alumnus', 'alumnus']);
+    var naDir = { al: { name: 'Alex Lowell', status: 'alumnus' }, ac: { name: 'Avery Quill', status: 'active' } };
+    var naUps = { al: naSent, ac: { status: 'coop', statusAt: naSent.statusAt, submittedAt: naSent.submittedAt } };
+    var naChanges = C.startStatusChanges(naDir, naUps, null, null, null, null, 'S27');
+    eq('an Alumni account that wrote himself an update (status Active): no change at Start, no dues, nothing to apply during the term',
+      [naChanges.map(function (c) { return c.uid + ':' + c.to; }), C.startDuesPayers(naDir, naChanges, null, 'S27', C.withDefaults({})),
+        C.statusesToApply(C.statusChanges(naDir, naUps, null, null, 'S27'), naUps, null, null, null).map(function (c) { return c.uid; })],
+      [['ac:coop'], [], ['ac']]);
     // The one rule for "approved Early Alumnus, so no brother dues", shared by Start and the Treasurer's Charge dues.
     var eaRev = { type: 'reversal', reverses: 'earlyalum_S27', date: '2027-01-15' };
     eq('earlyAlumApproved: his decision says approved, or his ledger for the term holds an unreversed Early Alumnus fee (a denial reverses it); else false',
