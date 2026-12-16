@@ -19,6 +19,13 @@
   var updateGeneration = 0;
   var userNames = {};
 
+  // Names and other text go into the board's markup as text, never as HTML
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function(ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch];
+    });
+  }
+
   function loadUserNames(uids, cb) {
     if (!firebase.database) return cb();
     var db = firebase.database();
@@ -65,10 +72,10 @@
       var bannerEl = document.getElementById('regent-banner-complete');
       var headingEl = document.getElementById('regent-not-voted-heading');
       if (counterEl) counterEl.textContent = votedCount + ' / ' + total;
-      if (headingEl) headingEl.textContent = notVoted.length > 0 ? 'Still need to vote (' + notVoted.length + '):' : '';
+      if (headingEl) headingEl.textContent = notVoted.length > 0 ? 'Still need to vote (' + notVoted.length + ')' : '';
       if (listEl) {
         listEl.innerHTML = notVoted.map(function(uid) {
-          return '<li>' + (userNames[uid] || uid) + (offline(uid) ? ' <span style="color:#999; font-size:0.8em;">offline</span>' : '') + '</li>';
+          return '<li><span class="nv-name">' + esc(userNames[uid] || uid) + '</span>' + (offline(uid) ? ' <span class="nv-off">offline</span>' : '') + '</li>';
         }).join('');
       }
       if (bannerEl) {
@@ -181,7 +188,7 @@
     var counterEl = document.getElementById('regent-counter');
     var bannerEl = document.getElementById('regent-banner-complete');
     if (counterEl) counterEl.textContent = '';
-    if (listEl) listEl.innerHTML = '<li style="font-style:italic; color:#999;">Closed vote, details hidden</li>';
+    if (listEl) listEl.innerHTML = '<li class="nv-note">Closed vote, details hidden</li>';
     if (bannerEl) bannerEl.classList.add('hidden');
   }
 

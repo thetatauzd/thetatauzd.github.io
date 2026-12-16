@@ -57,16 +57,17 @@
   </header>
 
   <main class="portal-container">
-    <div id="loading" class="portal-card" style="text-align:center; color:#999;">Loading results...</div>
+    <div id="loading" class="portal-card">Loading results...</div>
     <div id="results-content" class="hidden">
       <div class="results-header">
-        <img src="../Images/ThetaTau.png" alt="Theta Tau">
+        <img src="../Images/brand/coat-of-arms-240.png" alt="" width="33" height="56">
         <h1 id="session-title">Chapter Results</h1>
         <p id="session-date"></p>
+        <span class="title-rule" aria-hidden="true"></span>
       </div>
       <div id="results-sections"></div>
-      <div style="text-align:center; margin-top:2rem;">
-        <a href="/portal" class="btn btn-primary" style="padding:0.5rem 1.5rem;">Back to Portal</a>
+      <div class="cr-back">
+        <a href="/portal" class="btn btn-primary">Back to Portal</a>
       </div>
     </div>
     <div id="no-data" class="portal-card no-results hidden">No session data found.</div>
@@ -90,6 +91,37 @@
     function formatDate(d) {
       if (!d) return '';
       return new Date(d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    }
+
+    // Text from the session goes into markup as text, never as HTML
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"]/g, function(ch) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch];
+      });
+    }
+
+    // One figure of a section's summary: a stat tile (label over the number)
+    function tile(label, value, cls) {
+      return '<div class="stat-tile' + (cls ? ' ' + cls : '') + '"><span class="stat-label">' + label + '</span>' +
+        '<span class="stat-value">' + esc(value) + '</span></div>';
+    }
+
+    // One option and its count as a ledger row: the label, a dotted leader, the count at the right
+    function countRow(label, value) {
+      var row = document.createElement('div');
+      row.className = 'ledger-row';
+      var l = document.createElement('span');
+      l.className = 'ledger-label';
+      l.textContent = label;
+      var dots = document.createElement('span');
+      dots.className = 'ledger-leader';
+      var v = document.createElement('span');
+      v.className = 'ledger-value';
+      v.textContent = value;
+      row.appendChild(l);
+      row.appendChild(dots);
+      row.appendChild(v);
+      return row;
     }
 
     function isYesNoPoll(poll) {
@@ -139,10 +171,9 @@
       section.appendChild(heading);
 
       var info = document.createElement('div');
-      info.className = 'summary-info';
-      info.innerHTML = 'Threshold: <strong>' + threshold + '%</strong> &nbsp;·&nbsp; ' +
-        'Passed: <span class="count-badge">' + passCount + '</span> &nbsp; ' +
-        'Did not pass: <span class="count-badge" style="background:#c62828; color:#fff;">' + failCount + '</span>';
+      info.className = 'summary-info stat-tiles';
+      info.innerHTML = tile('Threshold', threshold + '%') + tile('Passed', passCount, 'cr-pass') +
+        tile('Did not pass', failCount, 'cr-fail');
       section.appendChild(info);
 
       var grid = document.createElement('div');
@@ -179,10 +210,9 @@
         section.appendChild(heading);
 
         var info = document.createElement('div');
-        info.className = 'summary-info';
-        info.innerHTML = sorted.length + ' candidates · ' + (agg.totalVoters || 0) + ' voters · min score: <strong>' + minScore + '</strong> &nbsp;·&nbsp; ' +
-          'Passed: <span style="color:#2e7d32; font-weight:600;">' + passCount + '</span> · ' +
-          'Did not pass: <span style="color:#c62828; font-weight:600;">' + failCount + '</span>';
+        info.className = 'summary-info stat-tiles';
+        info.innerHTML = tile('Candidates', sorted.length) + tile('Voters', agg.totalVoters || 0) + tile('Min score', minScore) +
+          tile('Passed', passCount, 'cr-pass') + tile('Did not pass', failCount, 'cr-fail');
         section.appendChild(info);
 
         var table = document.createElement('table');
@@ -192,8 +222,8 @@
         sorted.forEach(function(c, i) {
           var passes = c.score >= minScore;
           var tr = document.createElement('tr');
-          tr.innerHTML = '<td>' + (i + 1) + '</td><td>' + c.name + '</td><td>' + c.score + '</td>' +
-            '<td style="color:' + (passes ? '#2e7d32' : '#c62828') + '; font-weight:600;">' + (passes ? 'PASS' : 'Below cutoff') + '</td>';
+          tr.innerHTML = '<td>' + (i + 1) + '</td><td>' + esc(c.name) + '</td><td>' + c.score + '</td>' +
+            '<td><span class="chip ' + (passes ? 'chip--good' : 'chip--bad') + '">' + (passes ? 'PASS' : 'Below cutoff') + '</span></td>';
           tbody.appendChild(tr);
         });
         table.appendChild(tbody);
@@ -227,35 +257,31 @@
           // Election: who got a majority, then each name's votes (names decoded from their safe keys).
           var et = PortalDb.electionTally(poll.options, agg);
           var verdict = document.createElement('p');
-          verdict.style.cssText = 'font-weight:600; margin:0.25rem 0;';
+          verdict.className = 'cr-verdict';
           verdict.textContent = !et.cast ? 'No votes' : et.winner ? 'Elected: ' + et.winner : 'No majority (' + et.needed + ' of ' + et.cast + ' needed)';
           card.appendChild(verdict);
           var etRow = document.createElement('div');
-          etRow.className = 'option-counts-row';
+          etRow.className = 'option-counts-row ledger';
           et.rows.forEach(function(r) {
-            var span = document.createElement('span');
-            span.textContent = r.name + ': ' + r.votes;
-            etRow.appendChild(span);
+            etRow.appendChild(countRow(r.name, r.votes));
           });
           card.appendChild(etRow);
         } else if (agg.candidateOptions) {
           var tableWrap = document.createElement('div');
-          tableWrap.style.cssText = 'overflow-x:auto; margin:0.5rem 0;';
+          tableWrap.className = 'table-scroll cr-table';
           tableWrap.innerHTML = PortalDb.candidateOptionTableHtml(agg, poll.candidates, poll.options, 'leaderboard-table');
           card.appendChild(tableWrap);
         } else {
           var countsRow = document.createElement('div');
-          countsRow.className = 'option-counts-row';
+          countsRow.className = 'option-counts-row ledger';
           Object.keys(oc).forEach(function(opt) {
-            var span = document.createElement('span');
-            span.textContent = opt + ': ' + oc[opt];
-            countsRow.appendChild(span);
+            countsRow.appendChild(countRow(opt, oc[opt]));
           });
           card.appendChild(countsRow);
         }
 
         var voters = document.createElement('p');
-        voters.style.cssText = 'font-size:0.85rem; color:#888; margin:0.25rem 0 0;';
+        voters.className = 'cr-voters';
         voters.textContent = totalVoters + ' voters';
         card.appendChild(voters);
 
