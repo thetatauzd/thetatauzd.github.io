@@ -159,7 +159,7 @@
         ? poll.options
         : ((sessionMeta && sessionMeta.voteOptions) || []);
       if (choices.length === 0) {
-        container.innerHTML = '<p style="color:#c62828;">No vote options configured for this session.</p>';
+        container.innerHTML = '<p class="vote-note-bad">No vote options configured for this session.</p>';
         return;
       }
 
@@ -253,7 +253,7 @@
     }
     var change = document.createElement('button');
     change.type = 'button';
-    change.className = 'btn btn-change lockin-keep';
+    change.className = 'btn secondary btn-change lockin-keep';
     change.textContent = 'Change vote';
     change.addEventListener('click', function() {
       if (label !== null) savePending(poll.pollId, label);
@@ -270,7 +270,7 @@
     opts = opts || {};
     var spec = choiceSpec(poll);
     if (!spec.values.length) {
-      container.innerHTML = '<p style="color:#c62828;">No vote options configured for this session.</p>';
+      container.innerHTML = '<p class="vote-note-bad">No vote options configured for this session.</p>';
       return;
     }
     var preload = opts.mode === 'preload';
@@ -772,7 +772,7 @@
 
     if (rated < total) {
       var note = document.createElement('p');
-      note.style.cssText = 'text-align:center; color:#b26a00; font-size:0.9rem; margin-top:0.5rem;';
+      note.className = 'quiz-missing';
       note.textContent = 'Tap any row above to answer the ' + (total - rated) + ' still missing.';
       host.appendChild(note);
     }
@@ -1246,7 +1246,17 @@
 
   // ── Init ──
 
+  // The term under the page title ('Fall 2026'). This page reads no settings, so it is worked out from today's date
+  // the way PortalOps.currentTerm falls back when the settings have none: July to December is fall.
+  function showTerm() {
+    var el = document.getElementById('vote-term');
+    if (!el) return;
+    var d = new Date();
+    el.textContent = (d.getMonth() >= 6 ? 'Fall ' : 'Spring ') + d.getFullYear();
+  }
+
   function init() {
+    showTerm();
     PortalAuth.requireAuth({ redirect: true }).then(function(profile) {
       if (!profile || profile.role === 'pending') return;
       PortalAuth.initNav(profile);
