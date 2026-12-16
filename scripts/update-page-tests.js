@@ -9,7 +9,11 @@
  *     it with aria-describedby, and is scrolled into view, not only in the line under Send far below; it goes away
  *     when he changes that field;
  *   - photo messages show right under the photo, where he picked it;
- *   - errors from the data layer (he tapped Send, nothing moved) stay in the line under Send.
+ *   - errors from the data layer (he tapped Send, nothing moved) stay in the line under Send;
+ *   - the page loads strictly (a read that fails shows that it cannot load, never a blank form), sends only the boxes
+ *     changed since it loaded (a link with the bank tick he sees), the update only when it changed or none is stored,
+ *     and passes what it loaded of his update, so a newer save is never undone; a stale update is said, not let through;
+ *   - a Go to voting link sits at the top, whether or not the form loads.
  * Every name is invented. Never touches the live database.
  * Usage: node scripts/update-page-tests.js
  */
@@ -162,7 +166,7 @@ function page(opts) {
   doc.querySelectorAll = function (sel) { return queryAll(root, sel); };
   doc.createElement = function (tag) { return new El(doc, tag, {}); };
   doc.addEventListener = function () {};
-  var log = { send: [], letThrough: [], replace: [] };
+  var log = { send: [], sendLoaded: [], loads: [], letThrough: [], replace: [] };
   var me = opts.me || { uid: 'U1', name: 'Rowan Vale', rollNumber: '501', role: 'member', status: 'active' };
   var stored = opts.stored || { record: { phone: '555-0100' }, profile: { major: 'Example Engineering' }, photo: {}, update: {}, marks: {}, windowRec: {} };
   var ctx = {
@@ -177,10 +181,16 @@ function page(opts) {
       letThroughUpdate: function (uid, term) { log.letThrough.push([uid, term === undefined ? null : term]); }
     },
     PortalMembers: {
-      load: function () { return Promise.resolve(JSON.parse(JSON.stringify(stored))); },
-      send: function (uid, term, parts) {
+      load: function (uid, term, o) {
+        log.loads.push([uid, term, o === undefined ? null : JSON.parse(JSON.stringify(o))]);
+        return opts.loadFails ? Promise.reject(new Error('Could not read the saved update. Check your connection and try again.')) : Promise.resolve(JSON.parse(JSON.stringify(stored)));
+      },
+      send: function (uid, term, parts, me, loaded) {
         log.send.push(JSON.parse(JSON.stringify(parts)));
-        return opts.sendResult ? opts.sendResult() : Promise.resolve({ paths: ['x'] });
+        log.sendLoaded.push(loaded === undefined ? 'none' : JSON.parse(JSON.stringify(loaded)));
+        if (opts.sendResult) return opts.sendResult();
+        var n = log.send.length;
+        return Promise.resolve({ paths: ['x'], update: parts.update ? Object.assign({ submittedAt: 'T' + n }, parts.update) : null });
       }
     },
     PortalPhotos: {
@@ -341,6 +351,76 @@ t(function () {
     }).then(function () { eq('then the photo goes with Send', p.log.send[0] && p.log.send[0].photo && p.log.send[0].photo.w, 192); });
   });
 });
+
+// ── The form as it loaded is what Send compares against: only boxes he changed are sent (PROFILE-1) ──
+var FULL = { record: { phone: '803-555-0100', gpa: 3.5, personalEmail: 'rowan@example.com' }, profile: { major: 'Example Engineering', gradTerm: 'S28', resumeBankOk: true, resumeUrl: 'https://drive.example.com/r1' },
+  photo: {}, update: { status: 'coop', away: { where: 'Greenville', org: 'Example Works', leaveDate: '2027-01-05', returnDate: '2027-05-01', distance: '100 miles' }, submittedAt: 'T0', statusAt: 'T0' }, marks: {}, windowRec: {} };
+t(function () { return page({ loadFails: true }).then(function (p) {
+  eq('the saved update cannot be read: the calm cannot-load state, never a blank form; he may go on',
+    [p.log.loads[0][2], p.$('page-status').textContent, p.$('page-body').classList.contains('hidden'), p.$('up-continue-top').classList.contains('hidden'), p.log.letThrough],
+    [{ strict: true }, 'The semester update could not be loaded right now. Try again later.', true, false, [['U1', 'S27']]]);
+}); });
+t(function () { return page({ stored: { record: {}, profile: {}, photo: {}, update: {}, marks: {}, windowRec: {} } }).then(function (p) {
+  p.pick('active');
+  return p.send().then(function () {
+    eq('a blank form (nothing stored when it loaded): only the update goes, never the blank boxes (a fill-in saved since keeps its values)',
+      [Object.keys(p.log.send[0]), p.log.send[0].update, p.log.sendLoaded[0]], [['update'], { status: 'active', earlyAlum: false }, { update: {} }]);
+  });
+}); });
+t(function () { return page({ stored: FULL }).then(function (p) {
+  eq('his saved update shows: Co-op with its details, Graduation in words', [p.doc.querySelector('input[name="up-status"]:checked').value, p.$('up-org').value, p.$('up-grad').value, p.$('up-gpa').value], ['coop', 'Example Works', 'Spring 2028', '3.5']);
+  return p.send().then(function () {
+    eq('nothing changed: nothing is sent, and he is told', [p.log.send.length, p.under()], [0, 'Nothing changed, so there was nothing to send.']);
+    p.type('up-phone', '803-555-0199');
+    return p.send();
+  }).then(function () {
+    eq('only the phone changed: only the phone is sent (no update: his answer is stored and the same), with what it loaded of his update',
+      [p.log.send[0], p.log.sendLoaded[0]], [{ record: { phone: '803-555-0199' } }, { update: FULL.update }]);
+    p.$('up-resume-ok').checked = false; p.$('up-resume-ok').fire('change');
+    return p.send();
+  }).then(function () {
+    eq('then he unticks the resume bank: only the tick goes (the link is removed by the data layer); the phone sent before is not sent again',
+      p.log.send[1], { profile: { resumeBankOk: false } });
+    p.$('up-resume-ok').checked = true; p.type('up-resume', 'https://drive.example.com/r2');
+    return p.send();
+  }).then(function () {
+    eq('a new resume link goes with the bank tick he sees', p.log.send[2], { profile: { resumeUrl: 'https://drive.example.com/r2', resumeBankOk: true } });
+    p.type('up-org', 'Example Works LLC');
+    return p.send();
+  }).then(function () {
+    eq('a changed away detail sends his whole answer for the semester, with what it loaded of it',
+      [p.log.send[3], p.log.sendLoaded[3]], [{ update: { status: 'coop', earlyAlum: false, away: { where: 'Greenville', org: 'Example Works LLC', leaveDate: '2027-01-05', returnDate: '2027-05-01', distance: '100 miles' } } }, { update: FULL.update }]);
+    p.pick('active');
+    return p.send();
+  }).then(function () {
+    eq('his next send passes the update his last send wrote (no reload needed, never refused as his own change)',
+      [p.log.send[4], p.log.sendLoaded[4].update.submittedAt, p.log.sendLoaded[4].update.away.org], [{ update: { status: 'active', earlyAlum: false } }, 'T4', 'Example Works LLC']);
+  });
+}); });
+t(function () { return page({ stored: FULL }).then(function (p) {
+  p.type('up-resume', 'https://drive.example.com/r3');
+  return p.send().then(function () { eq('only the resume link changed (tick untouched): the link goes with the tick he sees', p.log.send[0], { profile: { resumeUrl: 'https://drive.example.com/r3', resumeBankOk: true } }); });
+}); });
+t(function () { return page({ stored: FULL, sendResult: function () { var e = new Error('Your update was saved again since this page opened (in another tab, or by an officer). Reload the page to see it. Nothing was saved.'); e.stale = true; return Promise.reject(e); } }).then(function (p) {
+  p.pick('active');
+  return p.send().then(function () {
+    eq('an update saved since the page opened: said under Send, not let through, no Go on link',
+      [p.under(), p.log.letThrough, p.$('up-continue').classList.contains('hidden')],
+      ['Your update was saved again since this page opened (in another tab, or by an officer). Reload the page to see it. Nothing was saved.', [], true]);
+  });
+}); });
+t(function () { return page({ me: { uid: 'U2', name: 'Pat Example', role: 'member', status: 'pnm' }, stored: { record: {}, profile: {}, photo: {}, update: { submittedAt: 'T0' }, marks: {}, windowRec: {} } }).then(function (p) {
+  p.type('up-major', 'Example Engineering');
+  return p.send().then(function () { eq('a pledge who already sent: only the changed box, no update part', p.log.send[0], { profile: { major: 'Example Engineering' } }); });
+}); });
+
+// ── Go to voting, at the top (a vote may be live when the window opens) ──
+t(function () { return page({ loadFails: true }).then(function (p) {
+  var a = p.$('up-voting-link'), top = a && a.closest('p');
+  eq('a Go to voting link at the top, outside the form, shown even when the form cannot load',
+    [a && a.textContent, a && a.getAttribute('href'), top && top.classList.contains('hidden'), !!(a && a.closest('#page-body')), !!(a && a.closest('.page-head'))],
+    ['Go to voting', '/portal/voting', false, false, false]);
+}); });
 
 chain.then(function () {
   console.log('');

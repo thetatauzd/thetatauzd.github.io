@@ -420,6 +420,98 @@ Promise.resolve()
   })
   .then(function () { reset(); return send('BR1', { update: { status: 'active', earlyAlum: false } }, BR); })
   .then(function (r) { eq('earlyAlum false is accepted and stores no request', [r.error, 'earlyAlum' in (read('updates/F26/BR1') || {})], [undefined, false]); })
+  // ── 18. A form left open (PROFILE-1): the page sends only the boxes changed since it loaded, and passes what it loaded
+  // of his update ({ update }), so a newer save by an officer, the import or another tab is never undone ──
+  .then(function () {
+    reset();
+    store = { updateWindows: { F26: { opensAt: '2026-12-01', opensAtMs: 1 } } };
+    return M.load('BR1', 'F26', { strict: true });
+  }).then(function (brotherTab) {
+    // (a) The takeover opened his blank form; an exec then fills in his update for him.
+    return send('BR1', { record: { phone: '803-555-0102', personalEmail: 'rowan@example.com' }, profile: { major: 'Example Engineering', gradTerm: 'Spring 2028' },
+      update: { status: 'coop', away: { where: 'Greenville', org: 'Example Works', leaveDate: '2027-01-05', returnDate: '2027-05-01', distance: '100 miles' } } }, OFF)
+      .then(function () {
+        var before = JSON.stringify(store), n = updates.length;
+        return M.send('BR1', 'F26', { update: { status: 'active', earlyAlum: false } }, BR, { update: brotherTab.update }).then(function () { return {}; }, function (e) { return e; })
+          .then(function (e) {
+            eq('(a) his stale tab sends a status: refused, nothing written, the officer\'s fill-in stands',
+              [e.message, e.stale === true, e.field === true, updates.length - n, JSON.stringify(store) === before],
+              ['Your update was saved again since this page opened (in another tab, or by an officer). Reload the page to see it. Nothing was saved.', true, false, 0, true]);
+            return M.send('BR1', 'F26', { record: { birthday: '2004-03-09' } }, BR, { update: brotherTab.update });
+          });
+      }).then(function () {
+        eq('(a) his stale tab sends only the box he changed: the officer\'s phone, email, major, graduation and Co-op all stay',
+          [read('memberRecords/BR1/birthday'), read('memberRecords/BR1/phone'), read('memberRecords/BR1/personalEmail'), read('memberProfiles/BR1/major'), read('memberProfiles/BR1/gradTerm'), read('updates/F26/BR1/status')],
+          ['2004-03-09', '803-555-0102', 'rowan@example.com', 'Example Engineering', 'S28', 'coop']);
+      });
+  })
+  .then(function () {
+    reset();
+    store = { memberRecords: { BR1: { phone: '803-555-0100' } }, memberProfiles: { BR1: { linkedin: 'https://www.linkedin.com/in/old', bio: 'Old bio' } },
+      updates: { F26: { BR1: { status: 'active', submittedAt: '2026-12-02T10:00:00.000Z', statusAt: '2026-12-02T10:00:00.000Z' } } }, updateWindows: { F26: { opensAt: '2026-12-01', opensAtMs: 1 } } };
+    return M.load('BR1', 'F26', { strict: true });
+  }).then(function (officerTab) {
+    // (b) An officer opens Fill in for him; the brother then sends his own update from a fresh page.
+    return M.load('BR1', 'F26', { strict: true }).then(function (mine) {
+      return M.send('BR1', 'F26', { record: { phone: '803-555-0111' }, profile: { linkedin: 'linkedin.com/in/new' }, update: { status: 'coop', away: { where: 'Greenville', org: 'Example Works' } } }, BR, { update: mine.update });
+    }).then(function (r) {
+      eq('a send resolves with the update it wrote (so the page can send again without reloading)', [r.update && r.update.status, r.update && r.update.submittedAt === read('updates/F26/BR1/submittedAt')], ['coop', true]);
+      var n = updates.length;
+      return M.send('BR1', 'F26', {}, OFF, { update: officerTab.update }).then(function (r2) {
+        eq('(b) the officer\'s stale page with nothing changed sends nothing', [r2.paths, updates.length - n], [[], 0]);
+        return M.send('BR1', 'F26', { profile: { bio: 'New bio' } }, OFF, { update: officerTab.update });
+      }).then(function () {
+        return M.send('BR1', 'F26', { update: { status: 'active', earlyAlum: true } }, OFF, { update: officerTab.update }).then(function () { return {}; }, function (e) { return e; });
+      }).then(function (e) {
+        eq('(b) the officer\'s stale page sends a status: refused with his words, nothing written',
+          [e.message, e.stale], ['His update was saved again since this page opened (by him or another officer). Reload the page to see it. Nothing was saved.', true]);
+        eq('(b) only the bio the officer changed is written; the brother\'s newer phone, LinkedIn and Co-op stay, and no entered-by mark',
+          [read('memberProfiles/BR1/bio'), read('memberRecords/BR1/phone'), read('memberProfiles/BR1/linkedin'), read('updates/F26/BR1/status'), read('updateMarks/F26/BR1')],
+          ['New bio', '803-555-0111', 'https://www.linkedin.com/in/new', 'coop', null]);
+      });
+    });
+  })
+  .then(function () {
+    reset();
+    store = { memberProfiles: { BR1: { major: 'Old Major', resumeBankOk: true, resumeUrl: 'https://drive.example.com/r1' } }, updateWindows: { F26: { opensAt: '2026-12-01', opensAtMs: 1 } } };
+    return M.load('BR1', 'F26', { strict: true });
+  }).then(function (officerTab) {
+    // (c) He takes his resume out of the bank; an officer's page opened before (box still ticked) then sends a new major.
+    return send('BR1', { profile: { resumeBankOk: false } }, BR).then(function () {
+      return M.send('BR1', 'F26', { profile: { major: 'New Major' } }, OFF, { update: officerTab.update });
+    }).then(function () {
+      eq('(c) his opt-out stands after the stale officer page sends: no link, bank off, not in the Resume bank',
+        [read('memberProfiles/BR1/major'), read('memberProfiles/BR1/resumeBankOk'), read('memberProfiles/BR1/resumeUrl'), sandbox.OpsCore.resumeBankRows(store.memberProfiles, { BR1: { name: 'Rowan Vale' } }).length],
+        ['New Major', false, null, 0]);
+    });
+  })
+  .then(function () {
+    reset();
+    store = { updates: { F26: { BR1: { status: 'active', submittedAt: '2026-12-02T10:00:00.000Z' } } } };
+    return M.load('BR1', 'F26', { strict: true }).then(function (l) {
+      return M.send('BR1', 'F26', { update: { status: 'abroad' } }, BR, { update: l.update });
+    }).then(function (r) {
+      eq('his own second send, with the update the first one wrote, passes the check', [read('updates/F26/BR1/status'), typeof r.update.submittedAt], ['abroad', 'string']);
+      return M.send('BR1', 'F26', { update: { status: 'coop' } }, BR, { update: r.update });
+    }).then(function () { eq('... and so does the next one', read('updates/F26/BR1/status'), 'coop'); });
+  })
+  // ── 19. load({ strict: true }): the update page's load. Any read that fails rejects (the page then shows that it cannot
+  // load), so a form is never filled with blanks a later send would write over what is stored ──
+  .then(function () {
+    reset();
+    store = { memberRecords: { BR1: { phone: '1' } }, updateWindows: { F26: { opensAtMs: 1 } } };
+    return M.load('BR1', 'F26', { strict: true });
+  }).then(function (r) {
+    eq('strict load: the same parts as load when every read works', r, { record: { phone: '1' }, profile: {}, photo: {}, update: {}, marks: {}, windowRec: { opensAtMs: 1 } });
+    return Promise.all(['memberRecords', 'memberProfiles', 'memberPhotos', 'updates', 'updateMarks', 'updateWindows'].map(function (d) {
+      denied = [d];
+      return M.load('BR1', 'F26', { strict: true }).then(function () { return 'loaded'; }, function (e) { return /could not/i.test(e.message) ? 'refused' : e.message; });
+    }));
+  }).then(function (r) {
+    eq('strict load: a refused read of any part rejects', r, ['refused', 'refused', 'refused', 'refused', 'refused', 'refused']);
+    denied = [];
+    return Promise.all([M.load('a/b', 'F26', { strict: true }), M.load('BR1', 'fall', { strict: true })].map(function (p) { return p.then(function () { return 'loaded'; }, function () { return 'refused'; }); }));
+  }).then(function (r) { eq('strict load: a bad brother or term rejects (never a form for nothing)', r, ['refused', 'refused']); })
   .then(function () {
     console.log('');
     console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');

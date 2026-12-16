@@ -3,14 +3,16 @@
  * Depends on ops-core.js and firebase-config.js. Pages call these; the rules are in firebase-database.rules.json
  * and the layout is in portal/docs/ops-schema.md.
  *
- *   load(uid, term)                  -> { record, profile, photo, update, marks, windowRec }   ({} when missing, denied or a bad key)
- *   send(uid, term, parts, me)       -> one multi-path update (record, profile, photo, update, marks)
+ *   load(uid, term, opts)            -> { record, profile, photo, update, marks, windowRec }   ({} when missing, denied or a bad key;
+ *                                      with opts.strict, a refused or failed read or a bad key rejects instead)
+ *   send(uid, term, parts, me, loaded) -> one multi-path update (record, profile, photo, update, marks)
  *   openWindow(term, opensAt, me)    -> opens the update window and closes the previous open one
  *   loadTerm(term)                   -> { updates, marks, records, profiles, earlyAlum, windowRec, denied } for officers
  *
  * send() cleans and checks every field BEFORE it writes: the database refuses a whole multi-path update when one
  * leaf is wrong, so a bad field is named here, in plain words, and nothing is written. Such an error carries
- * field: true (he can fix it); any other rejection (a refused read or write, a page problem) does not.
+ * field: true (he can fix it); an update saved by someone else since the page loaded carries stale: true (he reloads);
+ * any other rejection (a refused read or write, a page problem) carries neither.
  */
 (function (global) {
   'use strict';
@@ -225,15 +227,30 @@
     return out;
   }
 
+  /** An update saved since the page loaded it (another tab, an officer, the brother): nothing is written. */
+  function stale(officer) {
+    var e = new Error(officer ? 'His update was saved again since this page opened (by him or another officer). Reload the page to see it. Nothing was saved.'
+      : 'Your update was saved again since this page opened (in another tab, or by an officer). Reload the page to see it. Nothing was saved.');
+    e.stale = true;
+    throw e;
+  }
+  function stamp(u) { u = obj(u); return typeof u.submittedAt === 'string' ? u.submittedAt : null; }
+
   /**
    * Saves what the brother (or an officer for him) filled in, as ONE multi-path update.
-   * parts: { record, profile, photo, update }. A part left out is not touched; a blank field removes its value.
+   * parts: { record, profile, photo, update }. A part left out is not touched, and so is a field left out of a part;
+   * a blank field removes its value. The update page sends only the boxes he changed since it loaded, so a newer value
+   * saved meanwhile (an officer, the import, another tab) is never written over by a box he did not touch.
    * me: { uid, name }. When me.uid is not the brother, the update is marked as entered by that officer
    * (updateMarks/{term}/{uid}); a brother's own send never writes updateMarks. An update with a status gets statusAt:
    * the stored one when the status is the same as the stored update's, else now (submittedAt is always now).
-   * Resolves { paths: [...] }; rejects with an Error that names the bad field, before anything is written.
+   * loaded (optional): { update } as the page loaded it (or as its last send wrote it). The update is one answer and is
+   * written whole, so when it is sent and the stored one is no longer that one (its submittedAt differs: saved in
+   * another tab, or by an officer or the brother), nothing is written and the error carries stale: true.
+   * Resolves { paths: [...], update (what was written to updates/{term}/{uid}, or null) }; rejects with an Error that
+   * names the bad field, before anything is written.
    */
-  function send(uid, term, parts, me) {
+  function send(uid, term, parts, me, loaded) {
     try {
       if (!keyOk(uid)) bug('Brother is missing.');
       if (!TERM_RE.test(String(term))) bug('Term must be a code like F26.');
@@ -265,6 +282,7 @@
         clean.update ? readStrict(upPath, 'your saved update') : null
       ]).then(function (stored) {
         var rec = obj(stored[0]), prof = obj(stored[1]), ph = obj(stored[2]), was = obj(stored[3]);
+        if (clean.update && loaded && own(loaded, 'update') && stamp(loaded.update) !== stamp(was)) stale(officer);
         if (clean.record && leaves(paths, recBase, RECORD_FIELDS, clean.record, rec)) {
           paths[recBase + '/updatedAt'] = now; paths[recBase + '/updatedBy'] = me.uid; paths[recBase + '/source'] = source;
         }
@@ -292,9 +310,9 @@
             paths[marks + '/enteredAt'] = now;
           }
         }
-        var keys = Object.keys(paths);
-        if (!keys.length) return { paths: [] };
-        return db().ref().update(paths).then(function () { return { paths: keys }; });
+        var keys = Object.keys(paths), wrote = clean.update ? paths[upPath] : null;
+        if (!keys.length) return { paths: [], update: null };
+        return db().ref().update(paths).then(function () { return { paths: keys, update: wrote }; });
       });
     } catch (e) { return Promise.reject(e); }
   }
@@ -303,13 +321,22 @@
    * What is stored for one brother and term. Every part is {} when missing or when the rules refuse the read. A bad
    * brother key gives all {} and reads nothing (never a whole node); a bad or missing term gives {} for the update,
    * marks and window and reads none of them (updates/{uid} is not a term), while his info still loads.
+   * opts.strict (the update page, whose boxes become what Send compares against): a refused or failed read, a bad
+   * brother key or a bad term rejects instead, so a form is never shown blank where something is stored.
    */
-  function load(uid, term) {
-    if (!keyOk(uid)) return Promise.resolve({ record: {}, profile: {}, photo: {}, update: {}, marks: {}, windowRec: {} });
+  function load(uid, term, opts) {
+    var strict = !!(opts && opts.strict);
     var t = TERM_RE.test(String(term)) ? term : null;
+    if (strict && (!keyOk(uid) || !t)) return Promise.reject(new Error('The update to load is missing.'));
+    if (!keyOk(uid)) return Promise.resolve({ record: {}, profile: {}, photo: {}, update: {}, marks: {}, windowRec: {} });
+    var get = !strict ? read : function (path) {
+      return db().ref(path).once('value').then(function (s) { return s.val(); }, function () {
+        throw new Error('Could not read the saved update. Check your connection and try again.');
+      });
+    };
     return Promise.all([
-      read('memberRecords/' + uid), read('memberProfiles/' + uid), read('memberPhotos/' + uid),
-      t ? read('updates/' + t + '/' + uid) : null, t ? read('updateMarks/' + t + '/' + uid) : null, t ? read('updateWindows/' + t) : null
+      get('memberRecords/' + uid), get('memberProfiles/' + uid), get('memberPhotos/' + uid),
+      t ? get('updates/' + t + '/' + uid) : null, t ? get('updateMarks/' + t + '/' + uid) : null, t ? get('updateWindows/' + t) : null
     ]).then(function (r) {
       return { record: obj(r[0]), profile: obj(r[1]), photo: obj(r[2]), update: obj(r[3]), marks: obj(r[4]), windowRec: obj(r[5]) };
     });

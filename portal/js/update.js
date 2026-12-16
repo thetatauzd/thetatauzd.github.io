@@ -4,6 +4,11 @@
  * Abroad or Graduating), the away details for co-op and abroad, an Early Alumnus request, and his info (profile,
  * private contact details, photo). Send is ONE update through PortalMembers.send, which names a bad field before it
  * writes anything. He can come back and change it while the window is open.
+ * The form is filled from a strict load (a read that fails shows that the page cannot load, never a blank form), and
+ * Send sends only the boxes changed since then: a box he did not touch is never written, so a newer value saved
+ * meanwhile (an officer's fill-in, the import, another tab) stays. His answer for the semester (status, away details,
+ * request) goes whole, only when it changed or none is stored, and PortalMembers.send refuses it when the stored one
+ * changed since the page loaded it.
  *   ?uid=<uid>      an admin or members holder fills it in for a brother ("Entering for <name>"; marked entered by)
  *   ?return=<path>  where Send goes next (set by the takeover in auth.js); only a portal page on this site is
  *                   followed (OpsCore.updateReturnPath)
@@ -22,6 +27,7 @@
   var PROFILE = [['up-major', 'major'], ['up-minor', 'minor'], ['up-linkedin', 'linkedin'], ['up-societies', 'societies'], ['up-bio', 'bio'], ['up-resume', 'resumeUrl']];
 
   var me = null, target = null, open = null, stored = null, asked = false, brother = false, ownPage = true;
+  var snap = null;                 // every box as fill() left it (or as the last good Send sent it): Send sends what differs
   var returnTo = '/portal/', goBack = false;
   var photo;                       // undefined: unchanged; null: remove the stored one; { data, w, h, bytes }: a new one
   var photoBusy = false, sending = false;
@@ -148,6 +154,24 @@
     showPhoto(stored.photo.data);
   }
 
+  /** Every box as Send reads it: his info, the resume tick, and the status card (status, request, away details). */
+  function formState() {
+    var st = { record: {}, profile: {}, status: chosenStatus(), early: $('up-early').checked, away: {} };
+    RECORD.forEach(function (f) { st.record[f[1]] = $(f[0]).value; });
+    PROFILE.forEach(function (f) { st.profile[f[1]] = $(f[0]).value; });
+    st.profile.gradTerm = $('up-grad').value;
+    st.profile.resumeBankOk = $('up-resume-ok').checked;
+    AWAY.forEach(function (f) { st.away[f[1]] = $(f[0]).value; });
+    return st;
+  }
+
+  /** The fields whose box differs from what the snapshot holds. */
+  function changed(was, now) {
+    var out = {};
+    Object.keys(now).forEach(function (k) { if (now[k] !== was[k]) out[k] = now[k]; });
+    return out;
+  }
+
   /** A date box left half filled reads as blank, which would remove what is stored: name it instead. */
   function halfFilled() {
     var els = document.querySelectorAll('#page-body input');
@@ -184,27 +208,37 @@
     if (photoBusy) return setStatus('Hang on, the photo is still being prepared.', 'error');
     var half = halfFilled();
     if (half) return fieldError(half.el, half.msg);
-    var parts = { record: {}, profile: {} };
-    RECORD.forEach(function (f) { parts.record[f[1]] = $(f[0]).value; });
-    PROFILE.forEach(function (f) { parts.profile[f[1]] = $(f[0]).value; });
-    parts.profile.gradTerm = $('up-grad').value;
-    parts.profile.resumeBankOk = $('up-resume-ok').checked;
+    var now = formState(), parts = {};
+    var rec = changed(snap.record, now.record), prof = changed(snap.profile, now.profile);
+    if (Object.prototype.hasOwnProperty.call(prof, 'resumeUrl')) prof.resumeBankOk = now.profile.resumeBankOk;   // a link is kept only with the tick he sees
+    if (Object.keys(rec).length) parts.record = rec;
+    if (Object.keys(prof).length) parts.profile = prof;
     if (photo !== undefined) parts.photo = photo;
-    if (asked) {
+    var answerSame = now.status === snap.status && now.early === snap.early && JSON.stringify(now.away) === JSON.stringify(snap.away);
+    if (asked && (!answerSame || C.mustSendUpdate(target, open.windowRec, stored.update, open.nowMs))) {
       var u = updatePart();
       if (u.problem) return fieldError(u.el, u.problem);
       parts.update = u.part;
     }
+    if (!Object.keys(parts).length) {
+      if (goBack) { global.location.replace(returnTo); return; }
+      return setStatus('Nothing changed, so there was nothing to send.');
+    }
     sending = true;
     $('btn-send').disabled = true;
     setStatus('Sending…');
-    M.send(target.uid, open.term, parts, { uid: me.uid, name: me.name || '' }).then(function () {
+    M.send(target.uid, open.term, parts, { uid: me.uid, name: me.name || '' }, { update: stored.update }).then(function (r) {
+      // What is saved now is what the next Send compares against (no reload: a read that failed would undo it).
+      snap = now;
+      if (r && r.update) stored.update = r.update;
+      if (photo !== undefined) stored.photo = photo ? { data: photo.data } : {};
       if (goBack) { setStatus('Sent.', 'success'); global.location.replace(returnTo); return; }
       setStatus('Sent. You can come back and change it until the next semester\'s update opens.', 'success');
-      return M.load(target.uid, open.term).then(function (s) { stored = s; photo = undefined; showPhoto(stored.photo.data); });
+      photo = undefined;
+      showPhoto(stored.photo.data);
     }).catch(function (err) {
       var msg = (err && err.message) || '';
-      if (err && err.field) { setStatus(msg, 'error'); return; }   // a field he can fix: named, nothing was saved
+      if (err && (err.field || err.stale)) { setStatus(msg, 'error'); return; }   // a field he can fix, or a page to reload: nothing was saved
       // Refused or failed (not his doing): say so and let him go on, so a form that does not work never holds him.
       if (/permission_denied|permission denied/i.test(msg + ' ' + ((err && err.code) || ''))) msg = 'The database would not save this. Try again later.';
       setStatus((msg || 'Could not send. Try again.') + ' You can also go on and send it later.', 'error');
@@ -258,13 +292,14 @@
         }
         asked = C.mustSendUpdate(target, open.windowRec, null, open.nowMs);
         brother = asked && target.status !== 'pnm';
-        return M.load(target.uid, open.term).then(function (s) {
+        return M.load(target.uid, open.term, { strict: true }).then(function (s) {
           stored = s;
           fill(r[2]);
+          snap = formState();
           wire();
           show('page-status', false);
           show('page-body', true);
-        });
+        }, function () { cannotLoad('The semester update could not be loaded right now. Try again later.'); });
       });
     }).catch(function (err) { cannotLoad((err && err.message) || 'This page could not be loaded.'); });
   }
