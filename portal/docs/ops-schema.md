@@ -200,7 +200,7 @@ pledgeAttendance/{classId}/{meetingId}/{uid} { present, markedBy, markedAt }
 Each semester every brother (active, co-op, abroad) and every pledge sends an update: his status for the semester, an
 Early Alumnus request and his info. The math is pure in `ops-core.js` (`mustSendUpdate`, `openUpdateTerm`,
 `isUpdateExempt`, `portalPath`, `updateReturnPath`, `nextStatus`, `statusChanges`, `brotherListDiff`, `listText`, `listNameMatches`, `earlyAlumEntries`, `duesStatusFlag`, `termDuesCharge`, `gradTermFromText`,
-`gradText`, `updateCounts`, `updateNotSent`, `earlyAlumRequests`, `statusesToApply`, `startStatusChanges`, `startDuesPayers`, `startCarryUids`, `windowState`, `earlyAlumApproved`, `adminsAfter`, `alumniBeforeGrad`, `earlyAlumDecision`, `sheetCell`, `httpsUrl`, `linkedinUrl`, `resumeBankRows`; the Fall 2026 import: `parseCsv`, `importHeaderMap`,
+`gradText`, `updateCounts`, `updateNotSent`, `earlyAlumRequests`, `statusesToApply`, `startStatusChanges`, `startDuesPayers`, `startCarryUids`, `windowState`, `accountDeleteWrites`, `earlyAlumApproved`, `adminsAfter`, `alumniBeforeGrad`, `earlyAlumDecision`, `sheetCell`, `httpsUrl`, `linkedinUrl`, `resumeBankRows`; the Fall 2026 import: `parseCsv`, `importHeaderMap`,
 `importRow`, `namesAgree`, `importNamesAgree`, `importPlan`, `importWrites`, `IMPORT_SOURCE`). `members` is the capability
 ("Member records").
 
@@ -345,7 +345,9 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   - The Treasurer page flags brother dues charged to a status that no longer pays them (`duesStatusFlag`): a chip
     "Charged dues, now Co-op", a note on what to do, and the Balances filter "Dues to fix". It reads no new node.
 - An approved member (not a pending sign-up) may write his own record and profile but never delete the whole node;
-  he may remove his own photo.
+  he may remove his own photo. Delete on User Management (admin) removes `memberRecords/{uid}`, `memberProfiles/{uid}`
+  and `memberPhotos/{uid}` with `users/{uid}` and `directory/{uid}` in one update (`OpsCore.accountDeleteWrites`); his
+  ledger, attendance, status history and semester updates stay, and the confirm says so.
 - **The Fall 2026 import** (`import-updates.html`, `js/import-updates.js`; admins only, "Fall 2026 import" in the
   Admin menu). The admin downloads the Brother Updates Fall 2026 (Responses) sheet as a .csv file and picks it. The
   file is read in the browser and never uploaded, and it must never be added to the repository. `OpsCore.parseCsv`

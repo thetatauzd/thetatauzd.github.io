@@ -762,6 +762,9 @@
     eq('isUpdateExempt: every other page is not',
       ex(['/portal/tracker', '/portal/', '/portal', '/portal/index.html', '/portal/brother-updates', '/portal/standards-board', '/portal/treasurer.html', '/portal/update-x', '', null]),
       [false, false, false, false, false, false, false, false, false, false]);
+    eq('accountDeleteWrites: Delete on User Management removes the account, the directory entry, the private member record, the profile and the photo; ledger, attendance and history stay',
+      C.accountDeleteWrites('U42'), { 'users/U42': null, 'directory/U42': null, 'memberRecords/U42': null, 'memberProfiles/U42': null, 'memberPhotos/U42': null });
+    eq('accountDeleteWrites: a uid that is not a safe key writes nothing', [C.accountDeleteWrites(''), C.accountDeleteWrites('a/b'), C.accountDeleteWrites(null), C.accountDeleteWrites('x.y')], [{}, {}, {}, {}]);
     function ws(win, now) { return C.windowState(win, now === undefined ? 2000 : now); }
     eq('windowState: open now, not open yet, closed',
       [ws({ opensAtMs: 1000 }), ws({ opensAtMs: 1000, closesAtMs: 3000 }), ws({ opensAtMs: 3000 }), ws({ opensAtMs: 1000, closesAtMs: 2000 }), ws({ opensAtMs: 1000, closesAtMs: 1500 })],

@@ -717,6 +717,17 @@ refuses('Photos: a bare data URL (not the { data } shape) is refused', BW, 'BR1'
 refuses('Photos: any other field is refused', BW, 'BR1', one('memberPhotos/BR1', photo(HEAD + '/9j/', { note: 'x' })), '/memberPhotos/BR1/note .validate');
 refuses('Photos: by another uid is refused', BW, 'BR1', one('memberPhotos/BR1', photo(HEAD + '/9j/', { by: 'AD1' })), '/memberPhotos/BR1/by .validate');
 
+// 10d2. Delete on User Management (admin.js), built by the real OpsCore.accountDeleteWrites: the account goes with his
+// private record, profile and photo, in one update. Only an admin may delete users, so nobody else's Delete passes.
+(function () {
+  var del = OpsCore.accountDeleteWrites('BR2');
+  ok('Delete: the update holds users, directory, memberRecords, memberProfiles and memberPhotos of BR2',
+    Object.keys(del).sort().join(',') === 'directory/BR2,memberPhotos/BR2,memberProfiles/BR2,memberRecords/BR2,users/BR2' && Object.keys(del).every(function (k) { return del[k] === null; }));
+  allows('Delete: an admin removes the account, the private record, the profile and the photo in one update', BW, 'AD1', del);
+  refuses('Delete: a members holder (not an admin) cannot (users is admin only)', BW, 'MB1', del, 'no .write grants /users/BR2');
+  refuses('Delete: the brother himself cannot', BW, 'BR2', del, 'no .write grants /users/BR2');
+})();
+
 // 10e. updates/{term}/{uid}: the brother's own answer, only while updateWindows/{term} is open by the server clock.
 var UPD = { status: 'active', earlyAlum: false, submittedAt: STAMP };
 function upd(extra) { var u = clone(UPD); Object.keys(extra || {}).forEach(function (k) { if (extra[k] === undefined) delete u[k]; else u[k] = extra[k]; }); return u; }

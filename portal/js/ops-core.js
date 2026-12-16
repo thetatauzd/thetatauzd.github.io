@@ -1225,6 +1225,18 @@
   }
 
   /**
+   * What Delete on User Management removes, as ONE multi-path update: his account (users/{uid}), his directory entry,
+   * his private member record (GPA, phone, emails, birthday), his profile and his photo. His ledger, attendance, status
+   * history and semester updates stay (money and records are never deleted). {} for a uid that is not a safe key.
+   */
+  function accountDeleteWrites(uid) {
+    if (typeof uid !== 'string' || uid === '' || /[.#$\[\]\/]/.test(uid)) return {};
+    var out = {};
+    ['users', 'directory', 'memberRecords', 'memberProfiles', 'memberPhotos'].forEach(function (n) { out[n + '/' + uid] = null; });
+    return out;
+  }
+
+  /**
    * One window's state at nowMs, for the pages' window lines: 'open now', 'not open yet', 'closed', or 'unreadable'
    * when its times cannot be read (no record, no opensAtMs number, or a closesAtMs that is there but not a number), so
    * a broken record is never shown as closed. The window lines show the newest term's window, which is open exactly
@@ -2260,6 +2272,7 @@
     mustSendUpdate: mustSendUpdate,
     openUpdateTerm: openUpdateTerm,
     windowState: windowState,
+    accountDeleteWrites: accountDeleteWrites,
     isUpdateExempt: isUpdateExempt,
     portalPath: portalPath,
     updateReturnPath: updateReturnPath,
