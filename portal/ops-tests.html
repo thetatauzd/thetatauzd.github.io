@@ -1299,16 +1299,36 @@
       d: { name: 'Theo Marsh', roll: 80 }, e: { name: 'Erin Castillo' }, f: { name: 'Fay Twin', roll: 90 }, g: { name: 'Gil Twin', roll: 90 }
     };
     var ptDir = {
-      uA: { name: 'Ava L', rollNumber: '0001' }, uB: { name: 'Ben O', rollNumber: '42X!' }, uC1: { name: 'Cal D', rollNumber: '55' }, uC2: { name: 'Someone Else', rollNumber: '055' },
-      uE: { name: 'Erin C', rollNumber: '' }, uF: { name: 'Fay T', rollNumber: '90' }, uP: { name: 'Pending P', rollNumber: '80', status: 'pending' }, uJ: 'junk'
+      uA: { name: 'Ava Lindqvist', rollNumber: '0001' }, uB: { name: 'Ben Okafor', rollNumber: '42X!' }, uC1: { name: 'Cal Dimitrov', rollNumber: '55' }, uC2: { name: 'Cal Dimitrov', rollNumber: '055' },
+      uE: { name: 'Erin Castillo', rollNumber: '' }, uF: { name: 'Fay Twin', rollNumber: '90' }, uP: { name: 'Theo Marsh', rollNumber: '80', status: 'pending' }, uJ: 'junk'
     };
     eq('tree profiles: an account matches the tree member with its roll (first number, leading zeros dropped, office signs ignored)', T.profileUids(ptTree, ptDir), { a: 'uA', b: 'uB' });
     eq('tree profiles: a roll two accounts share, a roll two tree members share, no roll, or a pending account matches nobody (never guess)',
       ['c', 'd', 'e', 'f', 'g'].map(function (id) { return T.profileUids(ptTree, ptDir)[id] || null; }), [null, null, null, null, null]);
     eq('tree profiles: nothing read gives no matches', [T.profileUids(ptTree, null), T.profileUids(null, ptDir)], [{}, {}]);
-    eq('tree Me: the one tree member with his roll (same rule), else nobody',
-      [T.memberByRoll(ptTree, '42Z!'), T.memberByRoll(ptTree, '001'), T.memberByRoll(ptTree, 42), T.memberByRoll(ptTree, '90'), T.memberByRoll(ptTree, '7'), T.memberByRoll(ptTree, ''), T.memberByRoll(ptTree, null)],
-      ['b', 'a', 'b', null, null, null, null]);
+    // A pledge has no roll number yet: what is in his box was typed by him or filled in by the sign-up autofill. And a
+    // typo in any roll must not put one man's profile, photo and resume on another man's card.
+    var ptTree2 = { f12: { name: 'Founder Twelve', roll: 12 }, m7: { name: 'Founder Seven', roll: 7 }, k: { name: 'Kai Lund', roll: 30 }, p: { name: 'Parker Pledge' } };
+    eq('tree profiles: a pledge account never matches, even on a roll no one else has (Founder Twelve keeps his tree values)',
+      T.profileUids(ptTree2, { uP: { name: 'Parker Pledge', rollNumber: '12', status: 'pnm' } }), {});
+    eq('tree profiles: an account whose name does not agree with the tree member\'s matches nobody (a typo in the roll)',
+      T.profileUids(ptTree2, { u9: { name: 'Parker Pledge', rollNumber: '7', status: 'active' } }), {});
+    eq('tree profiles: a pledge on the same roll does not keep the brother from his own profile',
+      T.profileUids(ptTree2, { uK: { name: 'Kai Lund', rollNumber: '30', status: 'alumnus' }, uP: { name: 'Parker Pledge', rollNumber: '30', status: 'pnm' } }), { k: 'uK' });
+    eq('tree names agree when they share a last name: short first names, Jr., full name or nickname, any case, accents and apostrophes',
+      [T.namesAgree('Sam Rivera', { name: 'Samuel Rivera' }), T.namesAgree('Samuel Rivera Jr.', { name: 'Sam Rivera' }), T.namesAgree('Sam Rivera', { name: 'Sam', fullName: 'Samuel J. Rivera' }),
+        T.namesAgree('Sam Rivera Garcia', { name: 'Sam Rivera' }), T.namesAgree('Ana Smith', { name: 'Ana Smith-Jones' }), T.namesAgree('LIAM O\'BRIEN', { name: 'Liam OBrien' }),
+        T.namesAgree('José Peña', { name: 'Jose Pena' }), T.namesAgree('Bo Ng III', { name: 'Bo Ng' })],
+      [true, true, true, true, true, true, true, true]);
+    eq('tree names do not agree on another last name, a shared first name, a last name that is the other\'s first name, a lone initial, a first name alone, or nothing',
+      [T.namesAgree('Parker Pledge', { name: 'Founder Twelve' }), T.namesAgree('Sam Rivera', { name: 'Sam Lund' }), T.namesAgree('Sam Parker', { name: 'Parker Pledge' }), T.namesAgree('Sam R', { name: 'Sam', fullName: 'Samuel R Lund' }),
+        T.namesAgree('Sam', { name: 'Sam Rivera' }), T.namesAgree('', { name: 'Sam Rivera' }), T.namesAgree('Sam Rivera', {}), T.namesAgree('Sam Rivera', null), T.namesAgree(null, { name: 'Sam Rivera' }),
+        T.namesAgree('Jr.', { name: 'Jr' })],
+      [false, false, false, false, false, false, false, false, false, false]);
+    eq('tree Me: the one tree member with his roll whose name agrees (same rule), else nobody',
+      [T.memberByRoll(ptTree, '42Z!', 'Ben Okafor'), T.memberByRoll(ptTree, '001', 'Ava Lindqvist'), T.memberByRoll(ptTree, 42, 'Ben Okafor'), T.memberByRoll(ptTree, '90', 'Fay Twin'),
+        T.memberByRoll(ptTree, '7', 'Ben Okafor'), T.memberByRoll(ptTree, '', 'Ben Okafor'), T.memberByRoll(ptTree, null, 'Ben Okafor'), T.memberByRoll(ptTree2, '12', 'Parker Pledge'), T.memberByRoll(ptTree, '42')],
+      ['b', 'a', 'b', null, null, null, null, null, null]);
     var treeCard = { id: 'b', name: 'Ben Okafor', fullName: 'Benjamin Okafor', roll: 42, pledgeClass: 'Beta', bigId: 'a', major: 'Chemical Engineering', minor: 'Math', grad: 'May 2027',
       roles: 'Scribe - 2025', linkedin: 'https://www.linkedin.com/in/ben-tree', offices: { scribe: 'past' }, status: 'resigned', note: 'Officers only' };
     var benProfile = { major: 'Biomedical Engineering', minor: 'Chemistry', gradTerm: 'F27', linkedin: 'https://uk.linkedin.com/in/ben-profile', bio: 'Builds robots.',

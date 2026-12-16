@@ -7,7 +7,8 @@
  *     from data (innerHTML is never set);
  *   - links are https only, open in a new tab with rel="noopener noreferrer"; a bad resume or LinkedIn link is not shown;
  *   - nothing else is shown: no phone, email, status, positions or bio, even when the reads hold them;
- *   - a pledge is sent to the portal home and nothing is read; a pending account never gets this far (requireAuth);
+ *   - a pledge is sent to the portal home and nothing is read; a pending sign-up is left on his way to the pending page
+ *     (the real requireAuth starts that redirect and still resolves his profile): no menus, nothing read;
  *   - a refused read (the rules not yet published) and an empty bank each say so.
  * Every name is invented. Never touches the live database.
  * Usage: node scripts/resume-bank-tests.js
@@ -105,7 +106,8 @@ function run(profile, world) {
   vm.createContext(ctx);
   vm.runInContext(AUTH, ctx, { filename: 'auth.js' });
   vm.runInContext(CORE, ctx, { filename: 'ops-core.js' });
-  ctx.PortalAuth.requireAuth = function () { return Promise.resolve(profile); };
+  // As the real one: a pending sign-up is sent to the pending page (redirectByRole), and the profile still comes back.
+  ctx.PortalAuth.requireAuth = function () { if (profile && profile.role === 'pending') loc.href = 'pending'; return Promise.resolve(profile); };
   ctx.PortalAuth.initNav = function (p) { navs.push(p); };
   if (PAGE) vm.runInContext(PAGE, ctx, { filename: 'resume-bank.js' });
   return new Promise(function (r) { setTimeout(r, 20); }).then(function () {
@@ -162,6 +164,10 @@ run(brother, { memberProfiles: profiles, directory: directory }).then(function (
   return run({ uid: 'uP', role: 'member', status: 'pnm', name: 'Parker Pledge' }, { memberProfiles: profiles, directory: directory });
 }).then(function (r) {
   eq('pledge: sent to the portal home, nothing read, no list', [r.loc.href, r.reads.length, r.doc.getElementById('rb-list').children.length], ['/portal', 0, 0]);
+  return run({ uid: 'uPend', role: 'pending', status: 'pending', name: 'Penny Pending' }, { memberProfiles: profiles, directory: directory });
+}).then(function (r) {
+  eq('pending sign-up: left on his way to the pending page, no menus, nothing read, no list',
+    [r.loc.href, r.navs.length, r.reads.length, r.doc.getElementById('rb-list').children.length], ['pending', 0, 0, 0]);
   return run({ uid: 'uA', role: 'admin', status: 'alumnus', name: 'Ada Admin' }, { memberProfiles: { u1: profiles.u1 }, directory: directory });
 }).then(function (r) {
   eq('alumnus admin: sees the bank; one resume reads 1 resume', [rows(r.doc).length, r.doc.getElementById('rb-count').textContent], [1, '1 resume']);

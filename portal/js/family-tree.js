@@ -12,8 +12,9 @@
  * A person's card also shows his own profile from his semester update (memberProfiles/{uid}: major, minor,
  * graduation, LinkedIn, bio, technical societies, the resume link he shared) and his photo (memberPhotos/{uid}),
  * over the tree's values (FamilyTreeCore.cardView). The account is found by roll number from the directory
- * (FamilyTreeCore.profileUids); a roll that two accounts or two tree members share shows the tree's values only.
- * Both are read only when a card opens, one brother at a time, and kept for the visit.
+ * (FamilyTreeCore.profileUids), and only when the names agree; a roll that two accounts or two tree members share, a
+ * pledge account or another man's name shows the tree's values only. Both are read only when a card opens, one brother
+ * at a time, and kept for the visit.
  *
  * Phone first: one finger pans, two fingers pinch, a tap opens the person card
  * as a bottom sheet. Export draws the same tree on a canvas and hands over a PNG.
@@ -74,10 +75,12 @@
       remerge();
       if (!photosLoaded) loadPhotos();
     }, function (err) { $('ft-summary').textContent = 'Could not load the tree: ' + err.message; });
-    // Roll numbers of the accounts, to find each card's profile. Unread, the cards show the tree's values.
+    // Roll numbers of the accounts, to find each card's profile. Unread, the cards show the tree's values. A card
+    // opened before this arrives asks for its profile now (and is redrawn when it lands, if still open).
     db.ref('directory').once('value').then(function (s) {
       directory = s.val() || {};
       profileUidOf = T.profileUids(pubMembers, directory);
+      if (cardShown && cardProfile(cardShown)) showCard(cardShown);
     }, function () { directory = null; });
   }
   /** Rebuild from the stored records, with standing and notes only for officers whose copy loaded. */
@@ -95,7 +98,8 @@
   /**
    * The card's profile for a tree member: { profile, photo } once read, else null (the tree's values). The first
    * open reads memberProfiles/{uid} and memberPhotos/{uid} (that brother only) and redraws the card if it is still
-   * open. A read that fails or is refused leaves that part out; when both do, nothing is kept and the next open asks
+   * open and there is something to show (no profile and no photo: the card stays as drawn, scroll and focus kept).
+   * A read that fails or is refused leaves that part out; when both do, nothing is kept and the next open asks
    * again. The photo is used only when it is a JPEG data URL (PortalPhotos.isPhotoData).
    */
   function cardProfile(id) {
@@ -108,9 +112,9 @@
         delete profileLoading[uid];
         if (!r[0] && !r[1]) return;
         var ph = r[1] && r[1].val;
-        profileCache[uid] = { profile: r[0] ? r[0].val : null, photo: ph && global.PortalPhotos.isPhotoData(ph.data) ? ph.data : '' };
-        if (cardShown && profileUidOf[cardShown] === uid) showCard(cardShown);
-      });
+        var got = profileCache[uid] = { profile: r[0] ? r[0].val : null, photo: ph && global.PortalPhotos.isPhotoData(ph.data) ? ph.data : '' };
+        if ((got.profile || got.photo) && cardShown && profileUidOf[cardShown] === uid) showCard(cardShown);
+      }).catch(function (err) { delete profileLoading[uid]; console.error('Family tree card:', err); });
     }
     return null;
   }
@@ -393,14 +397,15 @@
       (m.resumeUrl ? '<a class="ft-linkedin tap" href="' + esc(m.resumeUrl) + '" target="_blank" rel="noopener noreferrer">Resume ↗</a>' : '');
     var html = '<div class="ft-card-head">' +
       (ph ? '<img class="ft-card-photo" data-card-photo alt="">' : '<div class="ft-card-photo ft-card-initials" style="background:' + col.fill + ';color:' + col.text + '">' + esc(initials(m.name)) + '</div>') +
-      '<div><h2>' + esc(m.name) + (m.status ? ' <span class="ft-status-chip" title="Only officers see this">' + esc(T.STATUSES[m.status] || m.status) + '</span>' : '') + '</h2>' +
+      '<div class="ft-card-text"><h2>' + esc(m.name) + (m.status ? ' <span class="ft-status-chip" title="Only officers see this">' + esc(T.STATUSES[m.status] || m.status) + '</span>' : '') + '</h2>' +
       (T.signs(m.offices).length ? '<p class="ft-signs">' + T.signs(m.offices).map(function (s) { return '<span class="ft-mark-chip" title="' + esc(s.label) + '">' + esc(s.sign) + '</span> ' + esc(s.label); }).join(' · ') + '</p>' : '') +
       (m.fullName && m.fullName !== m.name ? '<p class="ft-card-full">' + esc(m.fullName) + '</p>' : '') +
       '<p class="ft-card-sub">' + esc([m.major, m.minor ? 'minor ' + m.minor : '', m.roll != null ? 'Roll #' + m.roll : '', m.pledgeClass ? m.pledgeClass + ' class' : '', m.grad ? 'grad ' + m.grad : ''].filter(Boolean).join(' · ')) + '</p>' +
       (m.roles ? '<p class="ft-card-sub">Exec: ' + esc(m.roles) + '</p>' : '') +
-      (m.societies ? '<p class="ft-card-sub">Technical societies: ' + esc(m.societies) + '</p>' : '') +
       (links ? '<p class="ft-card-links">' + links + '</p>' : '') +
       '</div></div>';
+    // Under the head at full width: technical societies can be 1000 characters, too long for the column by the photo.
+    if (m.societies) html += '<p class="ft-card-sub ft-societies">Technical societies: ' + esc(m.societies) + '</p>';
     if (m.bio) html += '<p class="ft-bio">' + esc(m.bio) + '</p>';
     if (m.note) html += '<p class="ft-note"><b>Officers only:</b> ' + esc(m.note) + '</p>';   // notes reach the page only for officers
     html += '<dl class="ft-rel">' +
@@ -609,7 +614,7 @@
     document.addEventListener('click', function (e) { if (!e.target.closest('.ft-search-wrap')) res.classList.add('hidden'); });
     $('ft-family').addEventListener('change', function () { setFamily(this.value); });
     $('ft-me').addEventListener('click', function () {
-      var byRoll = T.memberByRoll(members, me.rollNumber);    // the profile match's rule: the first number, one member only
+      var byRoll = T.memberByRoll(members, me.rollNumber, me.name);   // the profile match's rule: one member, and the names agree
       var hit = byRoll ? fullIdx.byId[byRoll] : null;
       if (!hit && me.name) hit = T.search(fullIdx, me.name, 1)[0];
       if (hit) select(hit.id); else $('ft-summary').textContent = 'You are not in the tree yet. ' + (canEdit ? 'Press + Add brother.' : 'Ask an officer to add you.');

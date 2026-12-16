@@ -2286,7 +2286,12 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 .rb-page .rb-links { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin: 0.5rem 0 0; font-weight: 600; }
 .rb-page .rb-links a { display: inline-block; padding: 0.5rem 0; }
 
-/* Family tree card: a brother's own profile (bio, technical societies, resume link) under the head */
+/* Family tree card: a brother's own profile (bio, technical societies, resume link) under the head.
+   A long major and minor make the text beside the photo taller than the photo: the photo then stays at the top, next
+   to the name (a short head still centres the text on the photo). Technical societies sit under the head, full width. */
+.ft-card-head > .ft-card-photo { align-self: flex-start; }
+.ft-card-text { min-width: 0; overflow-wrap: anywhere; }
 .ft-card-links { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0.25rem 0 0; }
 .ft-card-links a { display: inline-block; padding: 0.5rem 0; }
+.ft-societies { margin: 0 0 0.6rem; overflow-wrap: anywhere; }
 .ft-bio { margin: 0 0 0.6rem; font-size: 0.9375rem; white-space: pre-line; overflow-wrap: anywhere; }

@@ -265,7 +265,10 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
 - **Resume bank.** A resume link is kept only while `resumeBankOk` is true. The test sits on the whole profile
   (`memberProfiles/{uid}` `.validate`), because a removed field runs no rule of its own: unticking (`false`) or
   removing `resumeBankOk` (`null`) while a link is stored is refused, for officers too. The page removes `resumeUrl`
-  in the same update.
+  in the same update. The update refuses, with a message, a resume link that `OpsCore.httpsUrl` or a LinkedIn link
+  that `OpsCore.linkedinUrl` would not show (a port, a user name, a backslash, a host with an underscore, an accent
+  or a trailing dot), so a link he saves is a link the card and the bank show. Unticking still removes an older stored
+  link that would now be refused.
   The Resume bank page (`resume-bank.html`, `js/resume-bank.js`; every brother, not pledges: `PortalAuth.isBrother`)
   reads `memberProfiles` through the `resumeBankOk` index (`equalTo(true)`) and the directory, and lists
   `OpsCore.resumeBankRows`: only `resumeBankOk === true` with an https link (`OpsCore.httpsUrl`) and a name in the
@@ -444,8 +447,12 @@ Facts are only "who is whose big"; `js/family-tree-core.js` (pure, tested in `op
 subdomain), plus his bio, technical societies and the resume link he shared (https, only while `resumeBankOk` is true).
 Name, roll, class, family, offices, standing and notes always come from the tree, and a bad link is never shown. The
 account is found by roll number (`FamilyTreeCore.profileUids`: the directory's `rollNumber` and the tree's `roll`,
-both by `OpsCore.rollKey`, the first number); a roll that two accounts or two tree members share, or none, shows the
-tree's values only. The Me button finds you by the same rule (`FamilyTreeCore.memberByRoll`), then by name.
+both by `OpsCore.rollKey`, the first number), and only when the names agree (`FamilyTreeCore.namesAgree`: they share a
+last name, so "Sam Rivera" agrees with "Samuel J. Rivera"). Pending and pledge accounts never match: a pledge has no
+roll number yet, so his box holds what he typed or what the sign-up autofill guessed. A roll that two accounts or two
+tree members share, no roll, or names that do not agree show the tree's values only, so a typo in a roll never puts
+one man's profile on another man's card. The Me button finds you by the same rule (`FamilyTreeCore.memberByRoll`), then
+by name. A card opened before the directory arrives asks for its profile when it does.
 `memberProfiles/{uid}` and `memberPhotos/{uid}` are read only when that card opens, one brother at a time, and kept for
 the visit; his photo is used only when it is a JPEG data URL (`PortalPhotos.isPhotoData`), else the tree photo.
 
@@ -464,8 +471,8 @@ The three header menus are built by `NAV` in `js/auth.js`. Every page ships empt
 - `section: 'Label'`: a heading line inside a menu (the Admin menu's Voting group).
 - `updateOpen: true`: only while a semester update window is open and he is asked (`profile.updateTerm`, set by the
   takeover; the Semester update link). Not shown on the exempt pages, which read nothing.
-- `brothers: true`: not for pledges (`PortalAuth.isBrother`: status or legacy role `pnm`; admins always), the same rule
-  as the Portal Links audience "Brothers (not PNMs)" (the Resume bank).
+- `brothers: true`: not for pledges (`PortalAuth.isBrother`: status or legacy role `pnm`, or a pending sign-up;
+  admins always), the same rule as the Portal Links audience "Brothers (not PNMs)" (the Resume bank).
 
 `PortalAuth.visibleNav(group, profile)` gives the entries one person sees (the home page's officer card uses it).
 Regent View and Standards are admin-only.

@@ -223,12 +223,14 @@
   }
 
   /**
-   * A brother, not a pledge: every approved account whose status (or legacy role) is not 'pnm'; admins always.
-   * The Resume bank's test (menu and page), the same rule as the Portal Links audience "Brothers (not PNMs)".
+   * A brother, not a pledge: every approved account whose status (or legacy role) is not 'pnm'; admins always. A
+   * pending sign-up (role or status 'pending') is not one. The Resume bank's test (menu and page), the same rule as
+   * the Portal Links audience "Brothers (not PNMs)" (portal-links-core.js canSee) for approved accounts.
    */
   function isBrother(profile) {
     if (!profile) return false;
     if (profile.role === 'admin') return true;
+    if (profile.role === 'pending' || profile.status === 'pending') return false;
     return profile.status !== 'pnm' && profile.role !== 'pnm';
   }
 

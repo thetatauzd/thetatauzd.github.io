@@ -76,6 +76,8 @@ eq('Resume bank: active, co-op, abroad and alumni see it, and an admin',
 eq('Resume bank: PortalAuth.isBrother is the same test the page uses',
   [A.isBrother({ role: 'member', status: 'active' }), A.isBrother({ role: 'member', status: 'pnm' }), A.isBrother({ role: 'pnm' }), A.isBrother({ role: 'admin', status: 'pnm' }), A.isBrother(null)],
   [true, false, false, true, false]);
+eq('Resume bank: a pending sign-up is not a brother (role or status pending)',
+  [A.isBrother({ role: 'pending', status: 'pending' }), A.isBrother({ role: 'pending' }), A.isBrother({ role: 'member', status: 'pending' })], [false, false, false]);
 
 // Empty perms and positions are still a plain brother.
 eq('brother with empty perms and positions: same list',

@@ -465,31 +465,64 @@
     return out;
   }
 
+  // Last names, to check that an account and a tree member with the same roll are the same man.
+  var NAME_SUFFIXES = { jr: true, sr: true, ii: true, iii: true, iv: true };
+  /** A name's words: lower case, accents and apostrophes dropped ("José O'Brien-Lee Jr." -> jose, obrien, lee, jr). */
+  function nameWords(v) {
+    var s = typeof v === 'string' ? v : '';
+    if (typeof s.normalize === 'function') s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return s.toLowerCase().replace(/['\u2019]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+  }
+  /** The last name in a name's words: the last word (Jr., Sr., II, III, IV skipped) of two or more, two letters at least; else ''. */
+  function lastName(words) {
+    var w = words.slice();
+    while (w.length > 1 && NAME_SUFFIXES[w[w.length - 1]]) w.pop();
+    var last = w.length > 1 ? w[w.length - 1] : '';
+    return last.length > 1 ? last : '';
+  }
+  /**
+   * Whether an account's name and a tree member's (name or fullName) can be the same man: they share a last name. The
+   * account's last name is one of the tree name's or full name's words after the first, or the tree's last name is one
+   * of the account name's words after the first. "Sam Rivera" agrees with "Samuel J. Rivera" and "Sam Rivera Garcia";
+   * "Parker Pledge" does not agree with "Founder Twelve", "Sam Parker" does not agree with "Parker Pledge", and a first
+   * name alone agrees with nobody.
+   */
+  function namesAgree(accountName, member) {
+    var m = member && typeof member === 'object' ? member : {};
+    var acc = nameWords(accountName), tName = nameWords(m.name), tFull = nameWords(m.fullName);
+    var treeLater = tName.slice(1).concat(tFull.slice(1)), accLast = lastName(acc);
+    if (accLast && treeLater.indexOf(accLast) !== -1) return true;
+    return [lastName(tName), lastName(tFull)].some(function (w) { return w && acc.indexOf(w, 1) !== -1; });
+  }
+
   /**
    * Tree member id -> account uid, matched by roll number: members is familyTree/members, directory is
-   * directory/{uid} ({ rollNumber, status, ... }). Only a roll that exactly one account (not a pending one) and
-   * exactly one tree member hold matches. A shared roll, or none, matches nobody: the card then shows the tree's
-   * values only (never a guess).
+   * directory/{uid} ({ name, rollNumber, status, ... }). Only a roll that exactly one account and exactly one tree
+   * member hold matches, and only when their names agree (namesAgree). Pending and pledge accounts are left out: a
+   * pledge has no roll number yet (what is in his box he typed, or the sign-up autofill guessed from his name). A
+   * shared roll, no roll, or names that do not agree match nobody: the card then shows the tree's values only (never a
+   * guess, so a typo in a roll never puts one man's profile on another man's card).
    */
   function profileUids(members, directory) {
-    var dir = {}, out = {};
+    var dir = {}, out = {}, mem = members || {};
     Object.keys(directory || {}).forEach(function (uid) {
       var d = directory[uid];
-      if (d && typeof d === 'object' && d.status !== 'pending') dir[uid] = d;
+      if (d && typeof d === 'object' && d.status !== 'pending' && d.status !== 'pnm') dir[uid] = d;
     });
     var accounts = byRollKey(dir, function (d) { return d.rollNumber; });
-    var tree = byRollKey(members, function (m) { return m.roll; });
+    var tree = byRollKey(mem, function (m) { return m.roll; });
     Object.keys(tree).forEach(function (key) {
-      if (tree[key].length === 1 && accounts[key] && accounts[key].length === 1) out[tree[key][0]] = accounts[key][0];
+      var id = tree[key][0], uid = accounts[key] && accounts[key][0];
+      if (tree[key].length === 1 && accounts[key] && accounts[key].length === 1 && namesAgree(dir[uid].name, mem[id])) out[id] = uid;
     });
     return out;
   }
 
-  /** The Me button: the id of the one tree member with this roll number (the same rule), or null (none, or two). */
-  function memberByRoll(members, rollNumber) {
+  /** The Me button: the id of the one tree member with this roll number whose name agrees with his (the same rule), or null. */
+  function memberByRoll(members, rollNumber, name) {
     var key = typeof rollNumber === 'string' || typeof rollNumber === 'number' ? global.OpsCore.rollKey(rollNumber) : '';
     var ids = key ? byRollKey(members, function (m) { return m.roll; })[key] : null;
-    return ids && ids.length === 1 ? ids[0] : null;
+    return ids && ids.length === 1 && namesAgree(name, members[ids[0]]) ? ids[0] : null;
   }
 
   /**
@@ -558,6 +591,6 @@
     layout: layout, search: search, validate: validate, cleanRecord: cleanRecord, stats: stats,
     PRIVATE_FIELDS: PRIVATE_FIELDS, splitMember: splitMember, mergeMember: mergeMember, splitAll: splitAll, mergeAll: mergeAll,
     viewMembers: viewMembers, isOfficer: isOfficer, restorePlan: restorePlan, backupFile: backupFile,
-    profileUids: profileUids, memberByRoll: memberByRoll, cardView: cardView
+    namesAgree: namesAgree, profileUids: profileUids, memberByRoll: memberByRoll, cardView: cardView
   };
 })(typeof window !== 'undefined' ? window : this);

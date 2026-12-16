@@ -169,6 +169,14 @@ Promise.resolve()
       ['LinkedIn', { profile: { linkedin: 'https://example.com/in/x' } }, /LinkedIn/],
       ['LinkedIn scheme', { profile: { linkedin: 'javascript:alert(1)' } }, /LinkedIn/],
       ['resume scheme', { profile: { resumeBankOk: true, resumeUrl: 'ftp://x.example.com/r' } }, /Resume/],
+      // Links the card and the Resume bank could not show (OpsCore.httpsUrl, linkedinUrl): refused here, not saved and dropped later.
+      ['resume port', { profile: { resumeBankOk: true, resumeUrl: 'https://portfolio.example.com:8443/cv.pdf' } }, /Resume link/],
+      ['resume user part', { profile: { resumeBankOk: true, resumeUrl: 'https://riley@portfolio.example.com/cv.pdf' } }, /Resume link/],
+      ['resume underscore host', { profile: { resumeBankOk: true, resumeUrl: 'https://my_portfolio.example.com/cv.pdf' } }, /Resume link/],
+      ['resume accented host', { profile: { resumeBankOk: true, resumeUrl: 'https://résumé.example.com/cv.pdf' } }, /Resume link/],
+      ['resume trailing dot', { profile: { resumeBankOk: true, resumeUrl: 'https://example.com./cv.pdf' } }, /Resume link/],
+      ['resume backslash', { profile: { resumeBankOk: true, resumeUrl: 'https://example.com/a\\b.pdf' } }, /Resume link/],
+      ['LinkedIn backslash', { profile: { linkedin: 'https://www.linkedin.com/in/riley\\sample' } }, /LinkedIn/],
       ['graduation', { profile: { gradTerm: 'someday' } }, /Graduation/],
       ['gpa high', { record: { gpa: '4.5' } }, /GPA/],
       ['gpa text', { record: { gpa: 'abc' } }, /GPA/],
@@ -188,6 +196,21 @@ Promise.resolve()
       });
     }, Promise.resolve());
   })
+  .then(function () {
+    // A link stored before this check (the card never showed it): unticking with it still in the box removes it.
+    reset(); store.memberProfiles = { BR1: { resumeBankOk: true, resumeUrl: 'https://portfolio.example.com:8443/cv.pdf' } };
+    return send('BR1', { profile: { resumeBankOk: false, resumeUrl: 'https://portfolio.example.com:8443/cv.pdf' } }, BR);
+  })
+  .then(function (r) {
+    eq('resume: an old link the site cannot show is removed when he unticks the bank, not refused', [r.error, read('memberProfiles/BR1/resumeUrl'), read('memberProfiles/BR1/resumeBankOk')], [undefined, null, false]);
+    return send('BR1', { profile: { resumeBankOk: true, resumeUrl: 'https://portfolio.example.com:8443/cv.pdf' } }, BR);
+  })
+  .then(function (r) {
+    eq('resume: ticking the bank with that link again is refused and names the resume link', /Resume link/.test(r.error || ''), true);
+    store.memberProfiles = { BR1: { resumeBankOk: true, resumeUrl: 'https://portfolio.example.com:8443/cv.pdf' } };
+    return send('BR1', { profile: { resumeBankOk: false, resumeUrl: 'https://drive.example.com/new' } }, BR);
+  })
+  .then(function (r) { eq('resume: with such an old link stored, a new link typed with the bank unticked still says to tick OK', /Tick OK for the resume bank/.test(r.error || ''), true); })
   .then(function () { reset(); return send('BR1', { update: {} }, BR); })
   .then(function (r) { eq('an update without a status is accepted (pledges), writes submittedAt only', [r.error, Object.keys(read('updates/F26/BR1') || {})], [undefined, ['submittedAt']]); return send('BR1', { update: { status: 'pnm' } }, BR); })
   .then(function (r) { eq('a pnm status is still refused', /status/.test(r.error || ''), true); return send('../x', { record: {} }, BR); })

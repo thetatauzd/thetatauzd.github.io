@@ -89,7 +89,10 @@
     return { host: m[1].toLowerCase(), rest: m[2] || '' };
   }
 
-  /** LinkedIn: https://www.linkedin.com/... only (m. and country hosts become www.). */
+  /**
+   * LinkedIn: https://www.linkedin.com/... only (m. and country hosts become www.). It must also pass
+   * OpsCore.linkedinUrl, the check the Family Tree card makes before it shows the link.
+   */
   function linkedin(v) {
     if (isBlank(v)) return null;
     var u = splitUrl('LinkedIn link', v);
@@ -97,16 +100,21 @@
     var out = 'https://www.linkedin.com' + (u.rest.charAt(0) === '/' ? u.rest : '/' + u.rest);
     if (out === 'https://www.linkedin.com/') fail('LinkedIn link must point to your profile, like linkedin.com/in/yourname.');
     if (out.length > 200) fail('LinkedIn link is too long (200 characters at most).');
+    if (!C.linkedinUrl(out)) fail('LinkedIn link has a character a web address cannot have. Copy it from your LinkedIn profile, like linkedin.com/in/yourname.');
     return out;
   }
 
-  /** Resume link: https:// only. */
+  /**
+   * Resume link: https:// only. It must also pass OpsCore.httpsUrl, the check the Family Tree card and the Resume bank
+   * make before they show it (a plain host of letters, digits, dots and hyphens; no port, user name or backslash).
+   */
   function resumeUrl(v) {
     if (isBlank(v)) return null;
     var u = splitUrl('Resume link', v);
     if (u.host.indexOf('.') === -1) fail('Resume link must be a web address, like https://drive.google.com/...');
     var out = 'https://' + u.host + u.rest;
     if (out.length > 500) fail('Resume link is too long (500 characters at most).');
+    if (!C.httpsUrl(out)) fail('Resume link must be a plain web address, like https://drive.google.com/... (no port, user name or backslash).');
     return out;
   }
 
@@ -165,7 +173,11 @@
     var bank = own(input, 'resumeBankOk') && input.resumeBankOk !== undefined ? input.resumeBankOk === true : stored.resumeBankOk === true;
     var url = own(input, 'resumeUrl') && input.resumeUrl !== undefined ? input.resumeUrl : stored.resumeUrl;
     var cleanUrl = bank ? resumeUrl(url) : null;
-    if (!bank && !isBlank(url) && !checkOnly && resumeUrl(url) !== (isBlank(stored.resumeUrl) ? null : resumeUrl(stored.resumeUrl))) {
+    // Unticked with a link: refused unless it is the stored one. An old stored link this page would no longer take
+    // (saved before the link check) is compared as typed, so unticking still removes it and never fails on it.
+    var storedClean = null;
+    try { storedClean = isBlank(stored.resumeUrl) ? null : resumeUrl(stored.resumeUrl); } catch (e) { storedClean = null; }
+    if (!bank && !isBlank(url) && !checkOnly && String(url).trim() !== String(stored.resumeUrl || '').trim() && resumeUrl(url) !== storedClean) {
       fail('Tick OK for the resume bank to save your resume link, or clear the link.');
     }
     var oldUrl = isBlank(stored.resumeUrl) ? null : stored.resumeUrl, n = 0;

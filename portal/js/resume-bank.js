@@ -63,7 +63,8 @@
   }
 
   A.requireAuth({ page: 'resume-bank' }).then(function (profile) {
-    if (!profile) return;
+    // A pending sign-up: requireAuth is already sending him to the pending page (it still hands back his profile).
+    if (!profile || profile.role === 'pending') return;
     if (!A.isBrother(profile)) { global.location.href = '/portal'; return; }
     A.initNav(profile);
     load().then(function (rows) {
