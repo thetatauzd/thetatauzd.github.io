@@ -569,10 +569,12 @@ service date checks (`OpsCore.serviceDateProblem`) always have a lower bound in 
 - what is still open, from `OpsCore.openItems` as of today: brothers who owe and the total (Treasurer), excuses
   waiting (Demerits), service entries waiting (Service Hours), each linked to its page; zero counts are left
   out, and nothing open reads "Nothing is still open in {term}."
-- the roll-overs, for every brother whose status in the NEW term counts as active (`OpsCore.startCarryUids`: the
-  status Start gives him, else his status now, and never a brother whose Early Alumnus request for the new term is
-  approved; the same statuses dues follow, so a brother Start makes Co-op, Abroad or Alumni carries none, as when his
-  status was set by hand before Start): `serviceShortfallNext` from `OpsCore.computeDemerits` as of today with
+- the roll-overs, for every brother whose status now (the closing term's) AND whose status in the NEW term both count
+  as active (`OpsCore.startCarryUids`: the new status is the one Start gives him, else his status now, and never a
+  brother whose Early Alumnus request for the new term is approved). So a brother Start makes Co-op, Abroad or Alumni
+  carries none, as when his status was set by hand before Start, and neither does one Start brings back to Active
+  from Co-op or Abroad: he owed no service in the closing term, though `computeDemerits`, which ignores status, would
+  count him short. Each roll-over is `serviceShortfallNext` from `OpsCore.computeDemerits` as of today with
   `pnm: OpsCore.pledgeRules(entry, closing term)`. A new brother in the term he pledged is on pledge rules, which
   carry nothing, so he is left out (before December 2026 a pledge was measured against the brother requirement);
 - the new term's status changes, `OpsCore.startStatusChanges` on `updates/{new}`, `memberProfiles`, `earlyAlum/{new}`,

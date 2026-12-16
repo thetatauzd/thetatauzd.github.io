@@ -2,8 +2,9 @@
  * Semester Setup — the start-of-semester checklist in one place:
  *   1. start a new term (clean slate; carries service shortfalls and unpaid balances, charges dues, saves the
  *      closing term's numbers and who was a pledge; Start also applies the new term's statuses from the brothers'
- *      updates, Early Alumnus approvals and passed graduations, and dues and roll-overs follow those statuses; only an
- *      admin can start a term whose statuses change, and nobody can while they cannot be read)
+ *      updates, Early Alumnus approvals and passed graduations, and dues follow those statuses; a roll-over needs his
+ *      status before and after Start to count as active; only an admin can start a term whose statuses change, and
+ *      nobody can while they cannot be read)
  *   2. schedule every event that can give or take demerits, in bulk
  *   3. download and clear photos from closed semesters
  * Everything operational is filed under settings/currentTerm, so "resetting"
@@ -246,8 +247,8 @@
       var all = got[0], facts = got[1], windowOpen = C.openUpdateTerm(got[2], Date.now()) === id;
       PortalOps.requireReadable(all);
       var TS = all.settings, today = C.ymd(new Date());   // loadTermFacts already gives the closing term's settings
-      // Dues and roll-overs go by each brother's status in the new term (never to an approved Early Alumnus); null:
-      // cannot be worked out, and Start is held.
+      // Dues go by each brother's status in the new term, roll-overs by his status now AND in the new term (neither to
+      // an approved Early Alumnus); null: cannot be worked out, and Start is held.
       var statuses = facts ? startChanges(all.directory, facts, id) : null;
       var payers = statuses ? C.startDuesPayers(all.directory, statuses, facts.earlyAlum, id, S) : null;
       var rolls = C.startCarryUids(all.directory, statuses, facts ? facts.earlyAlum : null, S);
@@ -314,9 +315,10 @@
    *    his record read now) and updateMarks/{id}/{uid} appliedAt, appliedBy (auth.uid), appliedByName, appliedStatus,
    *    so the Brother updates page does not offer it again; it stops when no admin would be left (OpsCore.adminsAfter);
    *  - anyone else cannot start while statuses change (heldText); with none, his Start writes no status;
-   *  - dues and roll-overs go by the new statuses (OpsCore.startDuesPayers: never an approved Early Alumnus;
-   *    OpsCore.startCarryUids), and an earlyalum_* entry already in the new term's ledger is left alone; a roll-over in
-   *    the preview whose brother would no longer take one stops Start like a changed list;
+   *  - dues go by the new statuses (OpsCore.startDuesPayers: never an approved Early Alumnus), roll-overs by his status
+   *    now and the new one (OpsCore.startCarryUids: both count as active, never an approved Early Alumnus), and an
+   *    earlyalum_* entry already in the new term's ledger is left alone; a roll-over in the preview whose brother would
+   *    no longer take one stops Start like a changed list;
    *  - a preview that could not read them holds Start for everyone (blindText), admin included; a read that fails now
    *    stops Start.
    */

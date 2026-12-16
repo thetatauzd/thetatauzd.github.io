@@ -1086,12 +1086,17 @@
       [C.startDuesPayers(sdDir, null, null, 'S27', C.withDefaults({})), C.startDuesPayers(null, sdChanges, sdEa, 'S27', C.withDefaults({}))], [['a', 'c', 'd', 'e', 'f', 'h'], []]);
     eq('startDuesPayers: a status Chapter Settings charges dues for follows the settings (Co-op charged here)',
       C.startDuesPayers({ a: { status: 'active' } }, [{ uid: 'a', from: 'active', to: 'coop', why: 'update' }], null, 'S27', C.withDefaults({ statuses: { coop: { label: 'Co-op', chargedDues: true } } })), ['a']);
-    eq('startCarryUids: roll-overs go by each brother\'s status in the new term, like dues: Co-op, Alumni or an approved Early Alumnus carries none; back to Active does',
-      C.startCarryUids(sdDir, sdChanges, sdEa, C.withDefaults({})), ['b', 'c', 'f', 'h', 'i']);
+    eq('startCarryUids: a roll-over needs his status now (the closing term) and his status in the new term to count as active: going Co-op, Alumni or an approved Early Alumnus carries none, and neither does coming back from Co-op (he owed no service)',
+      C.startCarryUids(sdDir, sdChanges, sdEa, C.withDefaults({})), ['c', 'f', 'h', 'i']);
     eq('startCarryUids: with no changes the stored statuses decide; nothing given carries nothing; a status Chapter Settings counts as active follows the settings',
       [C.startCarryUids(sdDir, null, null, C.withDefaults({})), C.startCarryUids(null, sdChanges, sdEa, C.withDefaults({})),
         C.startCarryUids({ a: { status: 'active' } }, [{ uid: 'a', from: 'active', to: 'coop', why: 'update' }], null, C.withDefaults({ statuses: { coop: { label: 'Co-op', countsAsActive: true } } }))],
       [['a', 'c', 'd', 'e', 'f', 'h', 'i'], [], ['a']]);
+    eq('startCarryUids: back from Abroad or Co-op to Active carries none; Active staying Active does; a returner carries when Chapter Settings counts his old status as active',
+      [C.startCarryUids({ ab: { status: 'abroad' }, cq: { status: 'coop' }, aa: { status: 'active' } },
+        [{ uid: 'ab', from: 'abroad', to: 'active', why: 'update' }, { uid: 'cq', from: 'coop', to: 'active', why: 'update' }], null, C.withDefaults({})),
+        C.startCarryUids({ cq: { status: 'coop' } }, [{ uid: 'cq', from: 'coop', to: 'active', why: 'update' }], null, C.withDefaults({ statuses: { coop: { label: 'Co-op', countsAsActive: true } } }))],
+      [['aa'], ['cq']]);
     // An account that is never asked for an update (Alumni, or an old status) can still write one from the console while
     // the window is open: the status in it never changes him, so Start, the list to apply and the dues all leave it out.
     var naSent = { status: 'active', statusAt: '2026-12-10T10:00:00.000Z', submittedAt: '2026-12-10T10:00:00.000Z' };

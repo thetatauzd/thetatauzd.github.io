@@ -18,8 +18,9 @@
  *   - a read that is refused or fails (the rules not published, or a settings holder without members): Start is held
  *     for everyone, admin included, with the cause in plain words (no Start button, and a Start pressed anyway writes
  *     nothing), and nobody is sent to charge dues by hand; a read that fails only at Start stops Start (nothing written);
- *   - roll-overs follow the new statuses like dues (OpsCore.startCarryUids): none for a brother Start makes Co-op or
- *     Alumni, or an approved Early Alumnus; the preview's list is what Start writes;
+ *   - roll-overs need the status now and the new status to count as active (OpsCore.startCarryUids): none for a
+ *     brother Start makes Co-op or Alumni, an approved Early Alumnus, or one back from Co-op or Abroad (he owed no
+ *     service in the closing term); the preview's list is what Start writes;
  *   - Start reads the statuses again and stops (nothing written, Preview again) when the changes, the dues or the
  *     roll-overs differ from the preview, so it never changes what the officer was not shown;
  *   - the hints: a starter without finance is sent to an admin; a graduate is kept by filling in his update while the
@@ -404,21 +405,39 @@ t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
   });
 }); });
 
-// ── 1b. Roll-overs follow the new statuses, the same way dues do: a brother Start makes Co-op, Alumni or an approved
-// Early Alumnus carries no service shortfall into S27, as when his status was set by hand before Start; one Start
-// brings back to Active does. Nobody in the invented chapter logged service in F26, so every brother short of it is listed. ──
-var ROLLS = ['rollover/S27/U2', 'rollover/S27/U5', 'rollover/S27/U8'];
+// ── 1b. Roll-overs need his status now (the closing term) and his status in S27 to count as active: a brother Start
+// makes Co-op, Alumni or an approved Early Alumnus carries no service shortfall into S27, as when his status was set by
+// hand before Start, and one Start brings back from Co-op or Abroad carries none either (he owed no service in F26).
+// Nobody in the invented chapter logged service in F26, so every brother short of it is listed. ──
+var ROLLS = ['rollover/S27/U5', 'rollover/S27/U8'];
 function rollNames(p) { return p.q('#nt-preview .vg-names').map(function (e) { return e.textContent.replace(/ \(.*$/, ''); }).sort(); }
 t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
   return p.preview().then(function () {
-    eq('roll-overs: the preview lists the brothers whose S27 status takes one (Blake back to Active; not Avery going Co-op, Casey graduated, Drew or Indigo approved Early Alumni, or Jules on pledge rules in F26)',
-      [rollNames(p), /^3 brothers would carry service shortfall demerits into S27/.test(p.text('nt-lead'))], [['Blake Fenn', 'Emery Gale', 'Harper Jun'], true]);
+    eq('roll-overs: the preview lists the brothers active in F26 whose S27 status takes one (not Blake back from Co-op, Avery going Co-op, Casey graduated, Drew or Indigo approved Early Alumni, or Jules on pledge rules in F26)',
+      [rollNames(p), /^2 brothers would carry service shortfall demerits into S27/.test(p.text('nt-lead'))], [['Emery Gale', 'Harper Jun'], true]);
     return p.start();
   }).then(function () {
     var u = p.startUpdate();
-    eq('roll-overs: Start writes exactly the preview\'s', keys(u, 'rollover/S27/'), ROLLS);
+    eq('roll-overs: Start writes exactly the preview\'s, none for Blake back from Co-op', [keys(u, 'rollover/S27/'), p.db.read('rollover/S27/U2'), p.db.read('users/U2/status')], [ROLLS, null, 'active']);
   });
 }); });
+t(function () {
+  // Kit Moor (invented) was Abroad all of F26, logged no service, and sends Active for S27.
+  var w = world();
+  w.directory.U11 = person('Kit Moor', '511', 'abroad');
+  w.users.U11 = { name: 'Kit Moor', rollNumber: '511', status: 'abroad', role: 'brother', email: 'u11@example.com', createdAt: '2025-09-01T12:00:00.000Z' };
+  w.updates.S27.U11 = { status: 'active', statusAt: SENT, submittedAt: SENT };
+  return page({ me: ADMIN, world: w }).then(function (p) {
+    return p.preview().then(function () {
+      eq('roll-overs: back from Abroad, he is listed as a status change but takes no roll-over in the preview',
+        [p.rows().indexOf('Kit Moor -> Active | Now Abroad | His update Dec 10') !== -1, rollNames(p)], [true, ['Emery Gale', 'Harper Jun']]);
+      return p.start();
+    }).then(function () {
+      var u = p.startUpdate() || {};
+      eq('roll-overs: Start makes him Active and writes no roll-over for him', [p.db.read('users/U11/status'), keys(u, 'rollover/S27/'), p.db.read('rollover/S27/U11')], ['active', ROLLS, null]);
+    });
+  });
+});
 t(function () { return page({ me: EXEC, world: quietWorld() }).then(function (p) {
   return p.preview().then(function () { return p.start(); }).then(function () {
     eq('roll-overs with no status change: everyone Active who is short, never the approved Early Alumnus whose change was left out (Indigo)',

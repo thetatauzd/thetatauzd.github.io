@@ -1613,13 +1613,15 @@
   }
 
   /**
-   * The uids whose service shortfall Start may carry into the new term as a roll-over, in directory order: his status
-   * in the new term (the `to` of his entry in changes, else his directory status) counts as active (isActiveStatus),
-   * and never a brother whose Early Alumnus request for the new term is approved (earlyAlumApproved), even when his
-   * status change was left out. The same statuses dues follow (startDuesPayers), so a brother Start makes Co-op,
-   * Abroad or Alumni carries none, as when his status was set by hand before Start. Who is on pledge rules is
-   * computeDemerits' business (it carries nothing for him). changes: startStatusChanges (null: the stored statuses);
-   * earlyAlum: by uid; any may be null.
+   * The uids whose service shortfall Start may carry into the new term as a roll-over, in directory order: BOTH his
+   * directory status (the closing term's, before Start) and his status in the new term (the `to` of his entry in
+   * changes, else his directory status) count as active (isActiveStatus), and never a brother whose Early Alumnus
+   * request for the new term is approved (earlyAlumApproved), even when his status change was left out. So a brother
+   * Start makes Co-op, Abroad or Alumni carries none, as when his status was set by hand before Start (the new status,
+   * which dues follow too), and one Start brings back from Co-op or Abroad carries none either (the closing status:
+   * he owed no service that term, though computeDemerits, which ignores status, would count him short). Who is on
+   * pledge rules is computeDemerits' business (it carries nothing for him). changes: startStatusChanges (null: the
+   * stored statuses); earlyAlum: by uid; any may be null.
    */
   function startCarryUids(directory, changes, earlyAlum, settings) {
     var dir = isObj(directory) ? directory : {}, ea = isObj(earlyAlum) ? earlyAlum : {}, to = {};
@@ -1627,7 +1629,7 @@
     return Object.keys(dir).filter(function (uid) {
       var d = dir[uid];
       if (!isObj(d) || earlyAlumApproved(ea[uid], null)) return false;
-      return isActiveStatus(own(to, uid) ? to[uid] : d.status, settings);
+      return isActiveStatus(d.status, settings) && isActiveStatus(own(to, uid) ? to[uid] : d.status, settings);
     });
   }
 
