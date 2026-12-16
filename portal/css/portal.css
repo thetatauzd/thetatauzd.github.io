@@ -944,44 +944,8 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   margin-top: 2rem;
 }
 
-/* Standards panel */
-.standards-section {
-  margin-bottom: 2rem;
-}
-
-.standards-section h3 {
-  font-size: 1.25rem;
-  margin-bottom: 0.75rem;
-  color: var(--color-maroon);
-}
-
-.standards-section input,
-.standards-section select,
-.standards-section button {
-  padding: 0.6rem 1rem;
-  margin-right: 0.5rem;
-  margin-bottom: 0.5rem;
-  border-radius: 6px;
-  border: 1px solid #ccc;
-  font-size: 1rem;
-}
-
-.standards-section button {
-  background: var(--color-gold);
-  color: var(--color-maroon);
-  border: none;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.standards-section button:hover {
-  background: var(--color-gold-dark);
-}
-
-.standards-section button.secondary {
-  background: #666;
-  color: #fff;
-}
+/* Standards panel (.standards-section): only standards.html uses it; its rules are in the Session console section at
+   the end of this file. */
 
 .results-table {
   width: 100%;
@@ -2349,177 +2313,226 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
    chapter-results.html; voting.html and regent.html never had one). The page's body carries the class
    (page-standards, page-history, page-chapter-results). :where() adds no specificity, and these blocks end the
    file as the page block came after it, so every rule wins and loses exactly where it did: a tie still goes to the
-   page rule, and .standards-section button still beats .btn-end-session. The vote screen section (page-voting,
-   last) is new for the heritage restyle, not moved: voting.html never had a block.
+   page rule. The session console section is restyled in place (it now also holds the .standards-section rules,
+   which only that page used). The vote screen section (page-voting, last) is new for the heritage restyle, not
+   moved: voting.html never had a block.
    ══════════════════════════════════════════════════════════════════════════ */
 
-/* ── Session console (standards.html) ── */
-:where(body.page-standards) .active-poll-card { border: 3px solid #FFCC33; }
-:where(body.page-standards) .active-poll-card h3 { color: #FFCC33; }
-:where(body.page-standards) .poll-status { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: 600; margin-left: 0.5rem; }
-:where(body.page-standards) .poll-status.open { background: #2e7d32; color: #fff; }
-:where(body.page-standards) .poll-status.closed { background: #666; color: #fff; }
-:where(body.page-standards) .poll-status.upcoming { background: #1565c0; color: #fff; }
-:where(body.page-standards) .queue-item { padding: 0.5rem 0.75rem; border-bottom: 1px solid #eee; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-:where(body.page-standards) .queue-item.past { opacity: 0.7; }
-:where(body.page-standards) .queue-item .qi-main { cursor: pointer; flex: 1; min-width: 0; }
-:where(body.page-standards) .queue-item .qi-main:hover .qi-name { text-decoration: underline; }
-:where(body.page-standards) .qi-round { display: inline-block; background: #eee; color: #555; border-radius: 10px; padding: 0 0.5rem; font-size: 0.75rem; font-weight: 600; margin-left: 0.5rem; vertical-align: middle; }
-:where(body.page-standards) .ap-waiting { margin-top: 0.25rem; }
-:where(body.page-standards) .nr-list { border: 1px solid #eee; border-radius: 8px; max-height: 360px; overflow-y: auto; margin: 0.5rem 0 0.75rem; }
-:where(body.page-standards) .nr-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.45rem 0.75rem; border-bottom: 1px solid #f2f2f2; font-size: 0.92rem; }
-:where(body.page-standards) .nr-row:last-child { border-bottom: none; }
-:where(body.page-standards) .nr-row input[type=checkbox] { width: 18px; height: 18px; margin: 0; }
-:where(body.page-standards) .nr-row .nr-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-:where(body.page-standards) .nr-row .nr-metric { font-family: monospace; font-weight: 700; flex-shrink: 0; }
-:where(body.page-standards) .nr-row.fail { color: #999; }
-:where(body.page-standards) .nr-row.fail .nr-metric { color: #c62828; }
-:where(body.page-standards) .nr-row.pass .nr-metric { color: #2e7d32; }
-:where(body.page-standards) .queue-item.current { background: #fffde7; border-left: 4px solid #FFCC33; }
-:where(body.page-standards) .queue-item .qi-name { font-weight: 600; }
-:where(body.page-standards) .queue-item .qi-type { color: #888; font-size: 0.85rem; margin-left: 0.5rem; }
-:where(body.page-standards) .qi-actions { display: flex; align-items: center; gap: 0.25rem; flex-shrink: 0; }
-:where(body.page-standards) .qi-btn { background: #fff; border: 1px solid #ddd; border-radius: 4px; padding: 0.15rem 0.4rem; cursor: pointer; font-size: 0.8rem; color: #555; line-height: 1.4; }
-:where(body.page-standards) .qi-btn:hover:not(:disabled) { border-color: #FFCC33; background: #fffde7; color: #333; }
-:where(body.page-standards) .qi-btn:disabled { opacity: 0.25; cursor: default; }
-:where(body.page-standards) .qi-remove { color: #c62828; border-color: #f5c6c6; }
-:where(body.page-standards) .qi-remove:hover:not(:disabled) { background: #fff5f5; border-color: #c62828; }
-:where(body.page-standards) .queue-empty { color: #999; padding: 1rem 0; }
-:where(body.page-standards) .vote-count-bar { display: flex; align-items: center; gap: 1rem; margin: 1rem 0; }
-:where(body.page-standards) .vote-count-bar .bar { flex: 1; height: 8px; background: #eee; border-radius: 4px; overflow: hidden; }
-:where(body.page-standards) .vote-count-bar .bar-fill { height: 100%; background: #FFCC33; transition: width 0.3s; }
-:where(body.page-standards) .active-poll-name { font-size: 1.4rem; font-weight: 700; margin-bottom: 0.25rem; }
-:where(body.page-standards) .active-poll-type { color: #888; font-size: 0.95rem; }
-:where(body.page-standards) .btn-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
-:where(body.page-standards) .btn-row button { min-width: 110px; }
-:where(body.page-standards) .threshold-adjust { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.75rem; font-size: 0.9rem; }
-:where(body.page-standards) .threshold-adjust input { width: 70px; }
-:where(body.page-standards) .brother-list { list-style: none; padding: 0; margin: 0.5rem 0 0 0; }
-:where(body.page-standards) .brother-list li { display: flex; align-items: center; justify-content: space-between; padding: 0.4rem 0; border-bottom: 1px solid #f0f0f0; }
-:where(body.page-standards) .brother-list li .bro-name { font-weight: 500; }
-:where(body.page-standards) .btn-kick { background: #c62828; color: #fff; border: none; border-radius: 4px; padding: 0.2rem 0.6rem; font-size: 0.8rem; cursor: pointer; }
-:where(body.page-standards) .btn-kick:hover { background: #a01010; }
-:where(body.page-standards) .btn-end-session { background: #c62828; color: #fff; }
-:where(body.page-standards) .btn-end-session:hover { background: #a01010; }
-:where(body.page-standards) .leaderboard-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-:where(body.page-standards) .leaderboard-table th, :where(body.page-standards) .leaderboard-table td { padding: 0.4rem 0.6rem; text-align: left; border-bottom: 1px solid #eee; }
-:where(body.page-standards) .leaderboard-table th { font-weight: 600; background: #f5f5f5; }
-:where(body.page-standards) .leaderboard-cutoff td { border-bottom: 3px solid #FFCC33; }
-:where(body.page-standards) .session-type-picker { display: flex; gap: 1rem; margin: 1rem 0; flex-wrap: wrap; }
-:where(body.page-standards) .session-type-btn { flex: 1; min-width: 180px; padding: 1.25rem 1rem; border: 2px solid #ddd; border-radius: 10px; background: #fff; cursor: pointer; text-align: center; transition: border-color 0.2s, background 0.2s; }
-:where(body.page-standards) .session-type-btn:hover { border-color: #FFCC33; }
-:where(body.page-standards) .session-type-btn.selected { border-color: #FFCC33; background: #fffde7; }
-:where(body.page-standards) .session-type-btn h4 { margin: 0 0 0.25rem; color: #8B0000; }
-:where(body.page-standards) .session-type-btn p { margin: 0; font-size: 0.85rem; color: #666; }
-:where(body.page-standards) .slides-list { max-height: 320px; overflow-y: auto; border: 1px solid #eee; border-radius: 8px; margin-top: 0.5rem; }
-:where(body.page-standards) .slide-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.75rem; border-bottom: 1px solid #f2f2f2; }
-:where(body.page-standards) .slide-row:last-child { border-bottom: none; }
-:where(body.page-standards) .slide-row img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; flex-shrink: 0; background: #eee; }
-:where(body.page-standards) .slide-row .num { font-family: monospace; color: #888; font-size: 0.85rem; width: 2.5rem; flex-shrink: 0; }
-:where(body.page-standards) .slide-row input.nm { flex: 1; min-width: 0; border: 1px solid transparent; border-radius: 5px; padding: 0.3rem 0.4rem; font: inherit; font-size: 0.9rem; background: transparent; }
-:where(body.page-standards) .slide-row input.nm:focus { border-color: #ccc; background: #fff; outline: none; }
-:where(body.page-standards) .slide-row .meta { font-size: 0.78rem; color: #888; flex-shrink: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:where(body.page-standards) .slide-row button { background: none; border: none; color: #c62828; cursor: pointer; font-size: 1.1rem; line-height: 1; padding: 0.2rem 0.4rem; flex-shrink: 0; }
-:where(body.page-standards) .slide-warn { color: #b26a00; font-size: 0.78rem; }
-@media (max-width: 768px) { :where(body.page-standards) .slide-row .meta { display: none; } }
-:where(body.page-standards) .option-presets { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.75rem 0; }
-/* Choice chips: white until picked, so the picked one is unmistakable.
-   Scoped under .standards-section to outrank the page-wide gold button rule. */
-:where(body.page-standards) .standards-section .option-preset-btn { padding: 0.5rem 1rem; margin: 0; border: 2px solid #ddd; border-radius: 8px; background: #fff; color: #333; cursor: pointer; font-size: 0.9rem; font-weight: 500; transition: border-color 0.2s, background 0.2s; }
-:where(body.page-standards) .standards-section .option-preset-btn:hover { border-color: #FFCC33; background: #fffde7; }
-:where(body.page-standards) .standards-section .option-preset-btn.selected { border-color: #FFCC33; background: #fffde7; color: #8B0000; font-weight: 700; box-shadow: inset 0 0 0 1px #FFCC33; }
-:where(body.page-standards) .batch-toggle { font-size: 0.85rem; color: #FFCC33; cursor: pointer; border: none; background: none; text-decoration: underline; padding: 0; }
-:where(body.page-standards) .ending-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 999; }
-:where(body.page-standards) .ending-box { background: #fff; border-radius: 12px; padding: 2.5rem; text-align: center; max-width: 400px; }
-:where(body.page-standards) .ending-box h3 { color: #8B0000; margin-bottom: 0.75rem; }
-:where(body.page-standards) .ending-box .spinner { display: inline-block; width: 28px; height: 28px; border: 3px solid #eee; border-top-color: #FFCC33; border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 1rem; }
-@keyframes spin { to { transform: rotate(360deg); } }
+/* ── Session console (standards.html) ──
+   Restyled in the heritage look (it began as the page's own <style> block). Paper cards; buttons: primary = maroon
+   fill, secondary = paper with a maroon edge, danger = paper with a red edge (End session, Kick, remove); never gold
+   on paper. Every console button is 44px tall. The counts sit in stat tiles and every list is rows divided by 1px
+   lines, like .stack-list. .standards-section is only on this page, so its rules live here too. */
+:where(body.page-standards) .standards-section { margin-bottom: 1.5rem; }
+:where(body.page-standards) .standards-section h3 { font-size: 1.25rem; line-height: 1.3; margin-bottom: 0.75rem; color: var(--maroon); }
+
+/* Buttons */
+:where(body.page-standards) .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 44px; padding: 0.55rem 1rem; margin: 0; border: 1px solid var(--maroon); border-radius: var(--radius); background: var(--maroon); color: var(--cream); font: 600 1rem/1.2 var(--font-sans); text-decoration: none; cursor: pointer; transition: background-color 150ms, color 150ms, border-color 150ms; }
+:where(body.page-standards) .btn:hover:not(:disabled) { background: var(--maroon-700); border-color: var(--maroon-700); }
+:where(body.page-standards) .btn.secondary, :where(body.page-standards) .btn.reopen { background: var(--paper); color: var(--maroon); border-color: var(--maroon); }
+:where(body.page-standards) .btn.secondary:hover:not(:disabled), :where(body.page-standards) .btn.reopen:hover:not(:disabled) { background: var(--maroon-50); border-color: var(--maroon); }
+/* Danger: End session (it also asks first) */
+:where(body.page-standards) .btn.btn-end-session { background: var(--paper); color: var(--bad); border-color: var(--bad); }
+:where(body.page-standards) .btn.btn-end-session:hover:not(:disabled) { background: var(--bad-bg); border-color: var(--bad); }
+:where(body.page-standards) .btn:disabled { opacity: 0.5; cursor: default; }
+:where(body.page-standards) .btn-small { padding: 0.45rem 0.9rem; font-size: 0.9375rem; }
+:where(body.page-standards) .standards-section .btn-small { margin: 0.75rem 0 0; }
+/* A quiet text button ("Clear deck", "+ Add several at once"): maroon, underlined, 44px tall */
+:where(body.page-standards) .standards-section .btn-text { display: inline-flex; align-items: center; min-height: 44px; padding: 0; margin: 0.25rem 0 0; border: 0; background: none; color: var(--maroon); font: 600 0.9375rem/1.3 var(--font-sans); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+:where(body.page-standards) .standards-section .btn-text:hover { color: var(--maroon-700); }
+
+/* Fields: paper, 1px line, 4px radius, 16px text, 44px tall; focus adds the maroon edge to the global focus ring */
+:where(body.page-standards) .standards-section .field { display: block; width: 100%; max-width: 420px; min-height: 44px; padding: 0.55rem 0.7rem; margin: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--ink); font: inherit; font-size: 1rem; }
+:where(body.page-standards) .standards-section .field:focus { border-color: var(--maroon); }
+:where(body.page-standards) .standards-section textarea.field { resize: vertical; line-height: 1.45; }
+:where(body.page-standards) .standards-section .field::placeholder { color: var(--muted); opacity: 1; }
+:where(body.page-standards) .standards-section .code-field { text-transform: uppercase; letter-spacing: 0.08em; font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; }
+:where(body.page-standards) .field-label { display: block; margin: 0.75rem 0 0.25rem; font-size: 0.875rem; font-weight: 600; color: var(--ink); }
+:where(body.page-standards) .step-hint { max-width: 72ch; margin: 0.25rem 0 0.5rem; font-size: 0.9375rem; line-height: 1.5; color: var(--muted); }
+:where(body.page-standards) .check-row { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; margin: 0.25rem 0; font-size: 0.9375rem; cursor: pointer; }
+:where(body.page-standards) .check-row input { width: 18px; height: 18px; margin: 0; flex-shrink: 0; }
+:where(body.page-standards) .standards-section input[type="checkbox"] { accent-color: var(--maroon); }
+
+/* Chips: the poll status ("Open" good, "Closed" neutral, "Upcoming" info), the queue's round and the card counts */
+:where(body.page-standards) .poll-status, :where(body.page-standards) .qi-round, :where(body.page-standards) .count-pill { display: inline-block; padding: 0.1rem 0.625rem; border-radius: var(--radius-pill); background: var(--parchment); color: var(--muted); font: 600 0.8125rem/1.5 var(--font-sans); white-space: nowrap; vertical-align: middle; font-variant-numeric: tabular-nums lining-nums; }
+:where(body.page-standards) .poll-status { text-transform: capitalize; }
+:where(body.page-standards) .poll-status.open { background: var(--good-bg); color: var(--good); }
+:where(body.page-standards) .poll-status.closed { background: var(--waived-bg); color: var(--waived); }
+:where(body.page-standards) .poll-status.upcoming { background: var(--info-bg); color: var(--info); }
+:where(body.page-standards) .count-pill { margin-left: 0.25rem; }
+:where(body.page-standards) .count-pill:empty { display: none; }
 
 /* ── Setup flow ── */
 :where(body.page-standards) #panel-setup h2 { margin-bottom: 0.25rem; }
-:where(body.page-standards) .setup-intro { color: #666; margin: 0 0 1.25rem; }
-:where(body.page-standards) .setup-step { padding: 1.1rem 0 0.4rem; border-top: 1px solid #eee; }
-:where(body.page-standards) .setup-step:first-of-type { border-top: none; padding-top: 0.25rem; }
-:where(body.page-standards) .setup-step h3 { display: flex; align-items: center; gap: 0.6rem; font-size: 1.05rem; margin-bottom: 0.5rem; }
-:where(body.page-standards) .step-num { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: #8B0000; color: #fff; font-size: 0.85rem; font-weight: 700; flex-shrink: 0; }
-:where(body.page-standards) .step-hint { font-size: 0.85rem; color: #666; margin: 0.25rem 0 0.5rem; line-height: 1.45; }
-:where(body.page-standards) .field-label { display: block; font-size: 0.85rem; font-weight: 600; margin: 0.5rem 0 0.25rem; }
-:where(body.page-standards) .standards-section .field { width: 100%; max-width: 420px; border: 1px solid #ccc; border-radius: 6px; padding: 0.55rem 0.7rem; font: inherit; font-size: 0.95rem; margin: 0; }
-:where(body.page-standards) .standards-section .code-field { text-transform: uppercase; font-family: monospace; letter-spacing: 0.08em; font-size: 1.05rem; }
+:where(body.page-standards) .setup-intro { margin: 0 0 1.25rem; color: var(--muted); }
+:where(body.page-standards) .setup-step { padding: 1.25rem 0 0.5rem; border-top: 1px solid var(--line); }
+:where(body.page-standards) .setup-step:first-of-type { border-top: 0; padding-top: 0.25rem; }
+:where(body.page-standards) .setup-step h3 { display: flex; align-items: center; gap: 0.6rem; font-size: 1.125rem; margin-bottom: 0.5rem; }
+:where(body.page-standards) .step-num { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--maroon); color: var(--cream); font: 700 0.875rem/1 var(--font-sans); flex-shrink: 0; }
+/* The vote types: choice cards; the picked one gets the maroon ring, a tint and a check mark (screen readers skip it) */
+:where(body.page-standards) .session-type-picker { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 0.75rem 0 1rem; }
+:where(body.page-standards) .session-type-btn { flex: 1 1 180px; padding: 1rem; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--paper); cursor: pointer; transition: border-color 150ms, background-color 150ms; }
+:where(body.page-standards) .session-type-btn:hover { border-color: var(--maroon); }
+:where(body.page-standards) .session-type-btn.selected { border-color: var(--maroon); background: var(--maroon-50); box-shadow: inset 0 0 0 1px var(--maroon); }
+:where(body.page-standards) .session-type-btn h4 { margin: 0 0 0.25rem; font: 700 1rem/1.3 var(--font-serif); color: var(--maroon); }
+:where(body.page-standards) .session-type-btn.selected h4::before { content: '\2713'; content: '\2713' / ''; margin-right: 0.4rem; font-family: var(--font-sans); }
+:where(body.page-standards) .session-type-btn p { margin: 0; font-size: 0.9375rem; color: var(--muted); }
+/* Presets: paper until picked; the picked one is tinted, ringed and bold */
+:where(body.page-standards) .option-presets { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
+:where(body.page-standards) .option-preset-btn { min-height: 44px; padding: 0.5rem 1rem; margin: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--text); font: 600 0.9375rem/1.2 var(--font-sans); cursor: pointer; transition: border-color 150ms, background-color 150ms; }
+:where(body.page-standards) .option-preset-btn:hover { border-color: var(--maroon); background: var(--maroon-50); }
+:where(body.page-standards) .option-preset-btn.selected { border-color: var(--maroon); background: var(--maroon-50); color: var(--maroon); font-weight: 700; box-shadow: inset 0 0 0 1px var(--maroon); }
+:where(body.page-standards) .election-preview { margin: 0.5rem 0; font-size: 0.9375rem; }
+:where(body.page-standards) .election-preview .ep-error { margin: 0.15rem 0; color: var(--bad); }
+:where(body.page-standards) .election-preview .ep-pos { margin: 0.15rem 0; }
+/* The deck: one row per candidate (photo, number, name box, details, remove) */
+:where(body.page-standards) .standards-section #slides-file { max-width: 100%; margin: 0; padding: 0.4rem 0; border: 0; font-size: 1rem; }
+:where(body.page-standards) .slides-status { margin-top: 0.5rem; min-height: 1.2em; font-size: 0.9375rem; }
+:where(body.page-standards) #slides-section-wrap { margin-top: 0.5rem; }
+:where(body.page-standards) .standards-section #slides-section { max-width: 320px; }
+:where(body.page-standards) .slides-review-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; margin-top: 0.75rem; }
+:where(body.page-standards) .slides-list { max-height: 320px; overflow-y: auto; margin-top: 0.5rem; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--paper); }
+:where(body.page-standards) .slide-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--line); }
+:where(body.page-standards) .slide-row:last-child { border-bottom: 0; }
+:where(body.page-standards) .slide-row img { width: 44px; height: 44px; object-fit: cover; border-radius: var(--radius); flex-shrink: 0; background: var(--parchment); }
+:where(body.page-standards) .slide-row .num { width: 2.5rem; flex-shrink: 0; font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums lining-nums; }
+:where(body.page-standards) .slide-row input.nm { flex: 1; min-width: 0; min-height: 44px; padding: 0.3rem 0.4rem; border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--ink); font: inherit; font-size: 1rem; }
+:where(body.page-standards) .slide-row input.nm:focus { border-color: var(--maroon); background: var(--paper); }
+:where(body.page-standards) .slide-row .meta { flex-shrink: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; color: var(--muted); }
+:where(body.page-standards) .slide-row button { flex-shrink: 0; min-width: 44px; min-height: 44px; padding: 0; margin: 0; border: 0; border-radius: var(--radius); background: none; color: var(--bad); font-size: 1.1rem; line-height: 1; cursor: pointer; }
+:where(body.page-standards) .slide-row button:hover { background: var(--bad-bg); }
+:where(body.page-standards) .slide-warn { font-size: 0.875rem; color: var(--warn); }
+@media (max-width: 768px) { :where(body.page-standards) .slide-row .meta { display: none; } }
+/* Name it and open the room */
 :where(body.page-standards) .launch-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 1.5rem; }
-:where(body.page-standards) .setup-summary { margin: 0.9rem 0 0.75rem; padding: 0.7rem 0.9rem; background: #fffde7; border-left: 4px solid #FFCC33; border-radius: 6px; font-size: 0.92rem; color: #444; }
-:where(body.page-standards) .standards-section .btn-launch { font-size: 1.05rem; padding: 0.8rem 1.75rem; margin: 0; }
-:where(body.page-standards) .slides-status { margin-top: 0.5rem; font-size: 0.9rem; min-height: 1.2em; }
-:where(body.page-standards) .slides-review-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
-:where(body.page-standards) .standards-section .btn-text { background: none; border: none; color: #8B0000; text-decoration: underline; padding: 0; margin: 0.5rem 0 0; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
-:where(body.page-standards) .standards-section .btn-text:hover { background: none; color: #5a0000; }
-:where(body.page-standards) .standards-section #slides-file { margin: 0; padding: 0.4rem 0; border: none; }
+:where(body.page-standards) .setup-summary { margin: 1rem 0 0.75rem; padding: 0.6rem 0.8rem; border-left: 3px solid var(--old-gold); border-radius: 0 var(--radius) var(--radius) 0; background: var(--parchment); color: var(--text); font-size: 0.9375rem; }
+:where(body.page-standards) .setup-summary:empty { display: none; }
+:where(body.page-standards) .btn-launch { min-height: 52px; padding: 0.8rem 1.75rem; font-size: 1.125rem; }
 
-/* ── Session bar ── */
-:where(body.page-standards) .session-bar { display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; padding: 1rem 1.5rem; }
-:where(body.page-standards) .sb-main { flex: 1 1 200px; min-width: 0; }
-:where(body.page-standards) .sb-title { font-weight: 700; font-size: 1.1rem; color: #8B0000; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:where(body.page-standards) .sb-meta { font-size: 0.85rem; color: #777; }
+/* ── Session bar: the title and type, the code (a tile), the Regent link and End session ── */
+:where(body.page-standards) .session-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; padding: 1rem 1.5rem; }
+:where(body.page-standards) .sb-main { flex: 1 1 220px; min-width: 0; }
+:where(body.page-standards) .sb-title { font: 700 1.25rem/1.3 var(--font-serif); color: var(--maroon); overflow-wrap: anywhere; }
+:where(body.page-standards) .sb-meta { margin-top: 0.125rem; font-size: 0.9375rem; color: var(--muted); font-variant-numeric: tabular-nums lining-nums; }
 :where(body.page-standards) .sb-dot { margin: 0 0.4rem; }
-:where(body.page-standards) .sb-code { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
-:where(body.page-standards) .sb-code-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: #888; }
-:where(body.page-standards) .sb-code-value { font-family: monospace; font-size: 1.7rem; font-weight: 700; color: #8B0000; letter-spacing: 0.08em; }
+:where(body.page-standards) .sb-code { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.5rem 1rem; border-radius: var(--radius-card); background: var(--parchment); line-height: 1.1; }
+:where(body.page-standards) .sb-code-label { font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+:where(body.page-standards) .sb-code-value { font-size: 1.75rem; font-weight: 700; letter-spacing: 0.08em; color: var(--ink); font-variant-numeric: tabular-nums lining-nums; }
 :where(body.page-standards) .sb-actions { display: flex; align-items: center; gap: 1rem; margin-left: auto; }
-:where(body.page-standards) .sb-link { color: #8B0000; font-weight: 600; font-size: 0.9rem; white-space: nowrap; }
-:where(body.page-standards) .standards-section .sb-actions .btn { margin: 0; }
+:where(body.page-standards) .sb-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--maroon); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+:where(body.page-standards) .sb-link:hover { color: var(--maroon-700); }
 
-/* ── Now card ── */
-:where(body.page-standards) .now-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.35rem; }
-:where(body.page-standards) .now-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.12em; color: #b8960c; font-weight: 700; }
-:where(body.page-standards) .now-counter { font-size: 0.85rem; color: #888; }
-:where(body.page-standards) .active-poll-type .poll-status { margin-left: 0.6rem; }
-:where(body.page-standards) .now-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; align-items: stretch; }
-:where(body.page-standards) .standards-section .now-actions .btn { margin: 0; }
-:where(body.page-standards) .standards-section .now-main { flex: 1 1 220px; font-size: 1.1rem; padding: 0.9rem 1.25rem; }
-:where(body.page-standards) .standards-section .now-side { flex: 0 0 auto; }
-:where(body.page-standards) .standards-section .btn-close-poll { background: #c62828; color: #fff; }
-:where(body.page-standards) .standards-section .btn-close-poll:hover { background: #a01010; }
-:where(body.page-standards) .standards-section .btn.reopen { background: #eee; color: #444; flex: 0 0 auto; font-size: 0.9rem; padding: 0.6rem 1rem; }
+/* ── Now card: a maroon top rule, the poll name in serif, the counts as tiles over a thin bar, one main action ── */
+:where(body.page-standards) .active-poll-card { border-top: 3px solid var(--maroon); }
+:where(body.page-standards) .now-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; margin-bottom: 0.35rem; }
+:where(body.page-standards) .now-label, :where(body.page-standards) .now-counter { font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-variant-numeric: tabular-nums lining-nums; }
+:where(body.page-standards) .now-label { font-weight: 700; color: var(--maroon); }
+:where(body.page-standards) .active-poll-name { margin-bottom: 0.35rem; font: 700 1.5rem/1.3 var(--font-serif); color: var(--ink); overflow-wrap: anywhere; }
+:where(body.page-standards) .active-poll-type { font-size: 0.9375rem; color: var(--muted); }
+:where(body.page-standards) .active-poll-type .poll-status { margin-left: 0.5rem; }
+:where(body.page-standards) .vote-count-bar { margin: 1rem 0 0.75rem; }
+:where(body.page-standards) .now-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; }
+:where(body.page-standards) .now-tiles .stat-hint:empty { display: none; }
+:where(body.page-standards) .vote-count-bar .bar { height: 8px; margin-top: 0.75rem; border-radius: 4px; background: var(--parchment); overflow: hidden; }
+:where(body.page-standards) .vote-count-bar .bar-fill { width: 0; height: 100%; background: var(--maroon); transition: width 0.3s; }
+:where(body.page-standards) .ap-waiting { margin-top: 0.25rem; }
+:where(body.page-standards) .ap-waiting:empty { display: none; }
+:where(body.page-standards) .now-actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.6rem; margin-top: 1rem; }
+:where(body.page-standards) .now-main { flex: 1 1 220px; min-height: 52px; font-size: 1.125rem; }
+:where(body.page-standards) .now-side, :where(body.page-standards) .btn.reopen { flex: 0 0 auto; }
 :where(body.page-standards) .now-hint { margin-top: 0.75rem; }
 
-/* ── Results / queue / connected ── */
-:where(body.page-standards) .results-summary { font-size: 1.05rem; font-weight: 600; margin-bottom: 0.75rem; }
-/* Elections */
-:where(body.page-standards) .check-row { display: flex; align-items: center; gap: 0.5rem; margin: 0.5rem 0; font-size: 0.9rem; cursor: pointer; }
-:where(body.page-standards) .election-preview { font-size: 0.9rem; margin: 0.5rem 0; }
-:where(body.page-standards) .election-preview .ep-error { color: #c62828; margin: 0.15rem 0; }
-:where(body.page-standards) .election-preview .ep-pos { margin: 0.15rem 0; }
-:where(body.page-standards) .election-runoff { margin: 1rem 0; padding: 0.85rem 1rem; border: 1px solid #FFCC33; border-radius: 8px; background: #fffde7; }
-:where(body.page-standards) .election-runoff h4 { margin: 0 0 0.35rem; color: #8B0000; }
-:where(body.page-standards) .election-winner td { font-weight: 700; color: #2e7d32; }
-:where(body.page-standards) .panel-collapse { margin-top: 0.75rem; border-top: 1px solid #eee; padding-top: 0.5rem; }
-:where(body.page-standards) .panel-collapse > summary { cursor: pointer; font-weight: 600; color: #8B0000; padding: 0.4rem 0; list-style: none; display: flex; align-items: center; gap: 0.5rem; }
-:where(body.page-standards) .panel-collapse > summary::-webkit-details-marker { display: none; }
-:where(body.page-standards) .panel-collapse > summary::before { content: '▸'; font-size: 0.8rem; color: #999; transition: transform 0.15s; }
-:where(body.page-standards) .panel-collapse[open] > summary::before { transform: rotate(90deg); }
-:where(body.page-standards) .count-pill { display: inline-block; background: #eee; color: #555; border-radius: 10px; padding: 0.05rem 0.55rem; font-size: 0.78rem; font-weight: 600; vertical-align: middle; }
-:where(body.page-standards) .standards-section .btn-small { padding: 0.45rem 0.9rem; font-size: 0.9rem; margin: 0.75rem 0 0; }
-:where(body.page-standards) .add-row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; }
-:where(body.page-standards) .add-row > div { flex: 1 1 200px; }
-:where(body.page-standards) .standards-section .add-row .btn-small { margin: 0 0 0.1rem; }
-:where(body.page-standards) .threshold-adjust label { font-size: 0.85rem; font-weight: 600; }
-:where(body.page-standards) .standards-section .threshold-adjust input { width: 80px; margin: 0; }
+/* ── Results ── */
+:where(body.page-standards) .results-summary { margin-bottom: 0.75rem; font-size: 1.0625rem; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums lining-nums; }
+:where(body.page-standards) .result-share { margin-right: 1rem; }
+:where(body.page-standards) .result-pass { color: var(--good); }
+:where(body.page-standards) .result-fail { color: var(--bad); }
+:where(body.page-standards) .threshold-adjust { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0.75rem; }
+:where(body.page-standards) .threshold-adjust label { font-size: 0.875rem; font-weight: 600; color: var(--ink); }
+:where(body.page-standards) .threshold-adjust input { width: 90px; min-height: 44px; padding: 0.45rem 0.6rem; margin: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--ink); font: inherit; font-size: 1rem; }
+:where(body.page-standards) .threshold-adjust input:focus { border-color: var(--maroon); }
 :where(body.page-standards) .standards-section .threshold-adjust .btn-small { margin: 0; }
+/* Tables: parchment header row with 13px caps muted labels, 1px line rows; a wide one scrolls inside the card */
+:where(body.page-standards) #results-leaderboard { overflow-x: auto; }
+:where(body.page-standards) .leaderboard-table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums lining-nums; }
+:where(body.page-standards) .leaderboard-table th, :where(body.page-standards) .leaderboard-table td { padding: 0.5rem 0.75rem; text-align: left; border-bottom: 1px solid var(--line); }
+:where(body.page-standards) .leaderboard-table th { background: var(--parchment); color: var(--muted); font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; white-space: nowrap; }
+:where(body.page-standards) .leaderboard-table td.result-pass, :where(body.page-standards) .leaderboard-table td.result-fail { font-weight: 600; }
+:where(body.page-standards) .election-winner td { font-weight: 700; color: var(--good); }
+/* Runoff or revote: a notice (parchment, old-gold rule) around its own small form */
+:where(body.page-standards) .election-runoff { margin: 1rem 0; padding: 0.85rem 1rem; border-left: 3px solid var(--old-gold); border-radius: 0 var(--radius) var(--radius) 0; background: var(--parchment); }
+:where(body.page-standards) .election-runoff h4 { margin: 0 0 0.35rem; font: 700 1rem/1.3 var(--font-serif); color: var(--maroon); }
+
+/* ── Queue: one row per poll (number and name, type and round under it; arrows, remove and status at the right) ── */
+:where(body.page-standards) .queue-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; padding: 0.75rem; border-bottom: 1px solid var(--line); }
+:where(body.page-standards) .queue-item:last-child { border-bottom: 0; }
+:where(body.page-standards) .queue-item.past { opacity: 0.7; }
+:where(body.page-standards) .queue-item.current { background: var(--maroon-50); box-shadow: inset 3px 0 0 var(--maroon); }
+:where(body.page-standards) .queue-item .qi-main { flex: 1 1 200px; min-width: 0; cursor: pointer; }
+:where(body.page-standards) .queue-item .qi-main:hover .qi-name { text-decoration: underline; }
+:where(body.page-standards) .queue-item .qi-name { display: block; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+:where(body.page-standards) .queue-item .qi-type { margin-right: 0.5rem; font-size: 0.9375rem; color: var(--muted); }
+:where(body.page-standards) .qi-actions { display: flex; align-items: center; gap: 0.25rem; flex-shrink: 0; margin-left: auto; }
+:where(body.page-standards) .qi-actions .poll-status { margin-left: 0.5rem; }
+:where(body.page-standards) .qi-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 0.5rem; margin: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--maroon); font: 600 1rem/1 var(--font-sans); cursor: pointer; }
+:where(body.page-standards) .qi-btn:hover:not(:disabled) { border-color: var(--maroon); background: var(--maroon-50); }
+:where(body.page-standards) .qi-btn:disabled { opacity: 0.3; cursor: default; }
+:where(body.page-standards) .qi-remove { color: var(--bad); }
+:where(body.page-standards) .qi-remove:hover:not(:disabled) { border-color: var(--bad); background: var(--bad-bg); }
+:where(body.page-standards) .queue-empty { padding: 0.75rem 0; color: var(--muted); }
+:where(body.page-standards) .add-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; }
+:where(body.page-standards) .add-row > div { flex: 1 1 200px; }
+/* Next round: the cutoff on its own line, the pacing choices under it (side by side they squeezed the choices) */
+:where(body.page-standards) .add-row > .nr-cutoff-wrap { flex: 1 1 100%; }
+:where(body.page-standards) .standards-section .add-row .btn-small { margin: 0; }
+:where(body.page-standards) .standards-section #ranked-min-score { width: 90px; }
+:where(body.page-standards) .standards-section #nr-cutoff { width: 110px; }
+/* Add polls: a row with a small chevron and a serif label; opens in place */
+:where(body.page-standards) .panel-collapse { margin-top: 0.75rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+:where(body.page-standards) .panel-collapse > summary { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0.4rem 0; list-style: none; font: 700 1rem/1.3 var(--font-serif); color: var(--maroon); cursor: pointer; }
+:where(body.page-standards) .panel-collapse > summary::-webkit-details-marker { display: none; }
+:where(body.page-standards) .panel-collapse > summary::before { content: '▸'; font-size: 0.8rem; color: var(--muted); transition: transform 150ms; }
+:where(body.page-standards) .panel-collapse[open] > summary::before { transform: rotate(90deg); }
+
+/* ── Next round: the candidates of the last round as tick rows (name; score or % yes in the good or bad colour) ── */
+:where(body.page-standards) .nr-list { max-height: 360px; overflow-y: auto; margin: 0.5rem 0 0.75rem; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--paper); }
+:where(body.page-standards) .nr-row { display: flex; align-items: center; gap: 0.75rem; min-height: 44px; padding: 0.45rem 0.75rem; border-bottom: 1px solid var(--line); font-size: 0.9375rem; cursor: pointer; }
+:where(body.page-standards) .nr-row:last-child { border-bottom: 0; }
+:where(body.page-standards) .nr-row input[type=checkbox] { width: 18px; height: 18px; margin: 0; flex-shrink: 0; }
+:where(body.page-standards) .nr-row .nr-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--ink); }
+:where(body.page-standards) .nr-row .nr-metric { flex-shrink: 0; font-weight: 700; font-variant-numeric: tabular-nums lining-nums; }
+:where(body.page-standards) .nr-row.fail .nr-name { color: var(--muted); }
+:where(body.page-standards) .nr-row.fail .nr-metric { color: var(--bad); }
+:where(body.page-standards) .nr-row.pass .nr-metric { color: var(--good); }
+
+/* ── In session: search and Remove offline, then one row per brother (dot, name, voted or offline chip, Kick) ── */
 :where(body.page-standards) #panel-connected h3 { margin: 0; }
-:where(body.page-standards) .connected-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
-:where(body.page-standards) .standards-section .connected-head .field { max-width: 240px; padding: 0.45rem 0.7rem; font-size: 0.9rem; }
-:where(body.page-standards) .brother-list { max-height: 520px; overflow-y: auto; }
-:where(body.page-standards) .brother-list li { gap: 0.5rem; }
-:where(body.page-standards) .brother-list li .bro-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:where(body.page-standards) .bro-voted { font-size: 0.75rem; font-weight: 600; color: #2e7d32; flex-shrink: 0; }
-:where(body.page-standards) .bro-voted.is-off { color: #999; font-weight: 500; }
-:where(body.page-standards) .bro-status { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; background: #2e7d32; }
-:where(body.page-standards) .bro-status.offline { background: #bbb; }
-:where(body.page-standards) .brother-list li { display: flex; align-items: center; }
-:where(body.page-standards) .standards-section .btn-remove-offline { margin: 0; }
-:where(body.page-standards) .standards-section .btn-remove-offline:disabled { opacity: 0.5; cursor: default; }
-:where(body.page-standards) .brother-list li.hidden { display: none; }
-:where(body.page-standards) .standards-section .btn-kick { margin: 0; }
+:where(body.page-standards) .connected-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; }
+:where(body.page-standards) .standards-section .connected-head .field { flex: 1 1 180px; max-width: 260px; }
+:where(body.page-standards) .standards-section .connected-head .btn-small { margin: 0; }
+:where(body.page-standards) .connected-hint { margin: 0 0 0.5rem; }
+:where(body.page-standards) .brother-list { max-height: 520px; overflow-y: auto; margin: 0.5rem 0 0; padding: 0; list-style: none; }
+:where(body.page-standards) .brother-list li { display: flex; align-items: center; gap: 0.5rem 0.75rem; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
+:where(body.page-standards) .brother-list li:last-child { border-bottom: 0; }
+:where(body.page-standards) .brother-list li .bro-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--ink); }
+:where(body.page-standards) .brother-list li.section-empty { color: var(--muted); padding: 0.75rem 0; }
+/* Online is a filled green dot, offline a hollow grey ring: shape as well as colour */
+:where(body.page-standards) .bro-status { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; background: var(--good); }
+:where(body.page-standards) .bro-status.offline { background: transparent; box-shadow: inset 0 0 0 2px var(--muted); }
+:where(body.page-standards) .bro-voted { flex-shrink: 0; padding: 0.1rem 0.625rem; border-radius: var(--radius-pill); background: var(--good-bg); color: var(--good); font-size: 0.8125rem; font-weight: 600; line-height: 1.5; white-space: nowrap; text-transform: capitalize; }
+:where(body.page-standards) .bro-voted.is-off { background: var(--waived-bg); color: var(--waived); }
+:where(body.page-standards) .bro-voted:empty { display: none; }
+:where(body.page-standards) .btn-kick { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-height: 44px; padding: 0 0.875rem; margin: 0; border: 1px solid var(--bad); border-radius: var(--radius); background: var(--paper); color: var(--bad); font: 600 0.9375rem/1 var(--font-sans); cursor: pointer; transition: background-color 150ms; }
+:where(body.page-standards) .btn-kick:hover { background: var(--bad-bg); }
+
+/* ── End session: the overlay covers the page (header included) while history saves; z-index 999 ── */
+:where(body.page-standards) .ending-overlay { position: fixed; inset: 0; z-index: 999; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(42, 13, 13, 0.6); }
+:where(body.page-standards) .ending-box { width: 100%; max-width: 400px; padding: 2rem 1.5rem; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--paper); text-align: center; box-shadow: 0 12px 32px rgba(42, 13, 13, 0.2); }
+:where(body.page-standards) .ending-box h3 { margin-bottom: 0.5rem; font: 700 1.25rem/1.3 var(--font-serif); color: var(--maroon); }
+:where(body.page-standards) .ending-box p { color: var(--muted); }
+:where(body.page-standards) .ending-box .spinner { display: inline-block; width: 28px; height: 28px; margin-bottom: 1rem; border: 3px solid var(--line); border-top-color: var(--maroon); border-radius: 50%; animation: standards-end-spin 0.8s linear infinite; }
+@keyframes standards-end-spin { to { transform: rotate(360deg); } }
+:where(body.page-standards) .reconnect-banner { background: var(--bad); }
 
 /* Desktop: two columns so the whole room fits on one screen. */
 :where(body.page-standards) .standards-main { max-width: 1500px; }
@@ -2528,8 +2541,12 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
   :where(body.page-standards) .live-grid .portal-card { margin-bottom: 1.5rem; }
 }
 
+@media (max-width: 768px) {
+  :where(body.page-standards) .standards-section { margin-bottom: 1rem; }
+}
+
 @media (max-width: 640px) {
-  :where(body.page-standards) .session-bar { gap: 0.75rem 1rem; }
+  :where(body.page-standards) .session-bar { gap: 0.75rem 1rem; padding: 1rem; }
   :where(body.page-standards) .sb-actions { margin-left: 0; width: 100%; justify-content: space-between; }
   :where(body.page-standards) .now-actions .now-side { flex: 1 1 100%; order: 2; }
   :where(body.page-standards) .now-actions .now-main { flex: 1 1 100%; order: 1; }

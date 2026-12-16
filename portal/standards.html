@@ -119,10 +119,10 @@
           </p>
           <input type="file" id="slides-file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation">
           <div id="slides-status" class="slides-status"></div>
-          <div id="slides-section-wrap" class="hidden" style="margin-top:0.5rem;">
+          <div id="slides-section-wrap" class="hidden">
             <label for="slides-section" class="field-label">Which round is tonight?</label>
-            <select id="slides-section" class="field" style="max-width:320px;"></select>
-            <p class="step-hint" style="margin-top:0.25rem;">This deck has several rounds. Only the slides under the round you pick are used.</p>
+            <select id="slides-section" class="field"></select>
+            <p class="step-hint">This deck has several rounds. Only the slides under the round you pick are used.</p>
           </div>
           <div id="slides-review" class="hidden">
             <div class="slides-review-head">
@@ -190,8 +190,18 @@
       <p class="active-poll-name" id="ap-name">—</p>
       <p class="active-poll-type"><span id="ap-type"></span><span class="poll-status" id="ap-status"></span></p>
       <div class="vote-count-bar" id="ap-vote-bar">
-        <span id="ap-vote-text">0 / 0 voted</span>
-        <div class="bar"><div class="bar-fill" id="ap-bar-fill" style="width:0%;"></div></div>
+        <div class="stat-tiles now-tiles">
+          <div class="stat-tile">
+            <span class="stat-label">Voted</span>
+            <span class="stat-value" id="ap-vote-text">0 / 0</span>
+            <span class="stat-hint" id="ap-vote-note"></span>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-label">Offline</span>
+            <span class="stat-value" id="ap-offline">0</span>
+          </div>
+        </div>
+        <div class="bar"><div class="bar-fill" id="ap-bar-fill"></div></div>
       </div>
       <p class="step-hint ap-waiting" id="ap-waiting"></p>
       <div class="now-actions">
@@ -238,7 +248,7 @@
             </div>
             <div>
               <label class="field-label">Cutoff (min score)</label>
-              <input type="number" id="ranked-min-score" value="0" class="field" style="width:90px;">
+              <input type="number" id="ranked-min-score" value="0" class="field">
             </div>
           </div>
           <label class="field-label">Candidate names, one per line or comma-separated</label>
@@ -275,9 +285,9 @@
       <button type="button" class="btn btn-primary btn-small" id="btn-build-round">Build next round</button>
       <div id="nr-builder" class="hidden">
         <div class="add-row">
-          <div style="flex:0 0 auto;">
+          <div class="nr-cutoff-wrap">
             <label class="field-label" id="nr-cutoff-label" for="nr-cutoff">Cutoff</label>
-            <input type="number" id="nr-cutoff" class="field" style="width:110px;">
+            <input type="number" id="nr-cutoff" class="field">
           </div>
           <div>
             <label class="field-label">How brothers move through the next round</label>
@@ -302,8 +312,8 @@
         <input type="search" id="connected-search" class="field" placeholder="Search a brother…" autocomplete="off">
         <button type="button" class="btn secondary btn-small btn-remove-offline" id="btn-remove-offline" disabled>Remove offline</button>
       </div>
-      <p class="step-hint" style="margin:0 0 0.5rem;">Everyone who joined stays counted until removed. A grey dot means their phone is asleep, closed, or has no signal.</p>
-      <ul class="brother-list" id="connected-list"></ul>
+      <p class="step-hint connected-hint">Everyone who joined stays counted until removed. A hollow grey dot means their phone is asleep, closed, or has no signal.</p>
+      <ul class="brother-list stack-list" id="connected-list"></ul>
     </div>
     </div>
     </div>

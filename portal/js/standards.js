@@ -227,15 +227,15 @@
       // Secret ballot: no per-name totals while ballots are still coming in. Next to the live
       // "waiting on" list they would show who voted for whom (one name drops off, one count goes up).
       summaryEl.innerHTML = t.cast + ' ballot' + (t.cast === 1 ? '' : 's') + ' cast. ' +
-        '<span style="font-weight:400;color:#666;">The names and totals show when you close the poll.</span>';
+        '<span class="muted-note">The names and totals show when you close the poll.</span>';
       runoffFor = null;   // refill the runoff names from the final count after a reopen
       box.classList.add('hidden');
       return;
     }
     var verdict;
     if (!t.cast) verdict = 'No ballots.';
-    else if (t.winner) verdict = '<span style="color:#2e7d32">' + esc(t.winner) + ' has a majority.</span>';
-    else verdict = '<span style="color:#c62828">No one has a majority.</span> Hold a runoff below.';
+    else if (t.winner) verdict = '<span class="result-pass">' + esc(t.winner) + ' has a majority.</span>';
+    else verdict = '<span class="result-fail">No one has a majority.</span> Hold a runoff below.';
     summaryEl.innerHTML = t.cast + ' ballot' + (t.cast === 1 ? '' : 's') + ' &middot; a majority is ' + t.needed + ' &middot; ' + verdict;
 
     var html = '<table class="leaderboard-table"><thead><tr><th>Name</th><th>Votes</th><th>Share</th></tr></thead><tbody>';
@@ -418,7 +418,7 @@
     var el = $('slides-status');
     if (!el) return;
     el.textContent = msg || '';
-    el.style.color = kind === 'error' ? '#c62828' : (kind === 'ok' ? '#2e7d32' : '#666');
+    el.style.color = kind === 'error' ? 'var(--bad)' : (kind === 'ok' ? 'var(--good)' : 'var(--muted)');
   }
 
   function renderRosterReview() {
@@ -1478,7 +1478,8 @@
       $('ap-type').textContent = '';
       $('ap-status').textContent = '';
       $('ap-status').className = 'poll-status hidden';
-      $('ap-vote-text').textContent = '0 / 0 voted';
+      $('ap-vote-text').textContent = '0 / 0';
+      $('ap-vote-note').textContent = '';
       $('ap-bar-fill').style.width = '0%';
       $('ap-hint').textContent = total
         ? 'Every poll has run. Export the results or end the session above.'
@@ -1543,9 +1544,9 @@
     // are called out separately so the bar never reads 50 / 45.
     var votedIn = Object.keys(cachedVotedMap).filter(function(uid) { return !!connectedBrothersData[uid]; }).length;
     var extra = cachedVotedCount - votedIn;
-    $('ap-vote-text').textContent = votedIn + ' / ' + total + ' voted' +
-      (total && onlineCount < total ? ' · ' + (total - onlineCount) + ' offline' : '') +
-      (extra > 0 ? ' · +' + extra + ' from removed' : '');
+    $('ap-vote-text').textContent = votedIn + ' / ' + total;
+    $('ap-vote-note').textContent = extra > 0 ? '+' + extra + ' from removed' : '';
+    $('ap-offline').textContent = total - onlineCount;
     $('ap-bar-fill').style.width = (total > 0) ? Math.min(100, Math.round(votedIn / total * 100)) + '%' : '0%';
     renderWaitingOn();
   }
@@ -1586,7 +1587,7 @@
     var q = (($('connected-search') && $('connected-search').value) || '').trim().toLowerCase();
     var uids = Object.keys(connectedBrothersData);
     if (uids.length === 0) {
-      list.innerHTML = '<li style="color:#999;">No brothers connected yet.</li>';
+      list.innerHTML = '<li class="section-empty">No brothers connected yet.</li>';
       return;
     }
     // Alphabetical once names are known; unknown names sink to the bottom.
@@ -1740,7 +1741,7 @@
         // totals would show how each brother voted (one name drops off, one count goes up).
         var cast = Object.keys(votes).length;
         summary.innerHTML = cast + ' ballot' + (cast === 1 ? '' : 's') + ' cast. ' +
-          '<span style="font-weight:400;color:#666;">The results show when you close the poll.</span>';
+          '<span class="muted-note">The results show when you close the poll.</span>';
         return;
       }
 
@@ -1759,21 +1760,21 @@
       } else if (p.type === 'regular') {
         var sh = PortalDb.optionShares(agg.optionCounts, p.options);
         var parts = sh.rows.map(function(r) {
-          return '<span style="margin-right:1rem;">' + esc(r.option) + ': <strong>' + r.pct + '%</strong></span>';
+          return '<span class="result-share">' + esc(r.option) + ': <strong>' + r.pct + '%</strong></span>';
         });
-        summary.innerHTML = parts.join('') + '<span style="color:#888; margin-left:0.5rem;">(' + ballotsText + ')</span>';
+        summary.innerHTML = parts.join('') + '<span class="muted-note">(' + ballotsText + ')</span>';
       } else if (p.type === 'rush_bid' || p.type === 'motion' || p.type === 'pnm_vote') {
         var total = (agg.yes || 0) + (agg.no || 0);
         var pct = total ? Math.round(100 * agg.yes / total) : 0;
         var thresh = p.threshold != null ? p.threshold : 75;
         var pass = pct >= thresh;
-        summary.innerHTML = '<span style="color:' + (pass ? '#2e7d32' : '#c62828') + '">' +
+        summary.innerHTML = '<span class="' + (pass ? 'result-pass' : 'result-fail') + '">' +
           pct + '% yes (need ' + thresh + '%) &middot; ' + ballotsText + ' &middot; <strong>' + (pass ? 'PASS' : 'FAIL') + '</strong></span>';
       } else if (p.type === 'pnm_depledge') {
         var dt = (agg.yes || 0) + (agg.no || 0);
         var dp = dt ? Math.round(100 * agg.yes / dt) : 0;
         var depledge = dp > 50;
-        summary.innerHTML = '<span style="color:' + (depledge ? '#c62828' : '#2e7d32') + '">' +
+        summary.innerHTML = '<span class="' + (depledge ? 'result-fail' : 'result-pass') + '">' +
           dp + '% for de-pledge (over 50% needed) &middot; ' + ballotsText + ' &middot; <strong>' + (depledge ? 'DE-PLEDGE' : 'REMAIN') + '</strong></span>';
       } else {
         summary.innerHTML = '';
@@ -1795,7 +1796,7 @@
     sorted.forEach(function(c, i) {
       var passes = c.score >= minScore;
       html += '<tr><td>' + (i + 1) + '</td><td>' + c.name + '</td><td>' + c.score + '</td>' +
-        '<td style="color:' + (passes ? '#2e7d32' : '#c62828') + '; font-weight:600;">' + (passes ? 'PASS' : 'Below cutoff') + '</td></tr>';
+        '<td class="' + (passes ? 'result-pass' : 'result-fail') + '">' + (passes ? 'PASS' : 'Below cutoff') + '</td></tr>';
     });
     html += '</tbody></table>';
     leaderboardEl.innerHTML = html;
