@@ -5,17 +5,20 @@ deployment and `/exec` URL:
 
 | File | Lives in | Serves |
 |---|---|---|
-| [`RosterGateway.gs`](RosterGateway.gs) | **Brother list** (the chapter roll) | Roll number ↔ name, for sign-up autofill |
+| [`RosterGateway.gs`](RosterGateway.gs) | **Brother list** (the chapter roll) | Roll number ↔ name, for sign-up autofill; the Brother List sync on the portal's Brother updates screen (exec only) |
 | [`NewsletterGateway.gs`](NewsletterGateway.gs) | **Newsletter Subscribers** (owned by thetatauusc@gmail.com) | The newsletter email list: public `subscribe` and `unsubscribe`, and the admin-only `notify` and `status` behind **Email subscribers** |
 
 They verify callers differently, and the reason matters:
 
-- The **Roster** gateway can't check a portal account, because someone signing up
-  has no portal account yet, which is the entire point of it. So it verifies the
-  Firebase token directly with Google instead. A valid Google sign-in is required;
-  a portal account is not. It never returns Phone or Email, and has no "list
-  everyone" action: every call is one exact match, so it can't be used to pull the
-  roll down in bulk.
+- The **Roster** gateway's sign-up `lookup` can't check a portal account, because
+  someone signing up has no portal account yet, which is the entire point of it. So
+  it verifies the Firebase token directly with Google instead. A valid Google sign-in
+  is required; a portal account is not. `lookup` never returns Phone or Email, and
+  there is no "list everyone" action: every lookup is one exact match, so it can't be
+  used to pull the roll down in bulk. Its Brother List sync (`rowsFor`, `updateRows`)
+  also checks the caller's portal account in the Realtime Database: admins and
+  officers with Member records (exec) only. See
+  [Brother List sync](#brother-list-sync-rowsfor-and-updaterows) below.
 - The **Newsletter** gateway's `subscribe` is open to anyone (it can only add an
 address), and `unsubscribe` needs the secret token from that person's email. Its
 `notify` and `status` check that the caller is an admin in the Realtime Database. See
@@ -25,9 +28,13 @@ address), and `unsubscribe` needs the secret token from that person's email. Its
 
 # Chapter roll gateway: setup
 
-Bound to the **brother list** spreadsheet. This is a brand-new
-Apps Script project, so there is nothing to preserve: paste it straight into
-`Code.gs`.
+Bound to the **brother list** spreadsheet. The file is [`RosterGateway.gs`](RosterGateway.gs). It answers two
+parts of the portal:
+
+- **Sign-up autofill** (`lookup`): someone registering types a roll number or a name and the other fills itself in.
+- **The Brother List sync** (`rowsFor`, `updateRows`, version 2): the Brother List tab of the Brother updates
+  screen shows what differs between each brother's update and his Brother List row, and writes the changes the
+  officer ticks. See [Brother List sync](#brother-list-sync-rowsfor-and-updaterows).
 
 1. Open the **brother list** spreadsheet → **Extensions → Apps Script**.
 2. Paste in [`RosterGateway.gs`](RosterGateway.gs).
@@ -35,52 +42,130 @@ Apps Script project, so there is nothing to preserve: paste it straight into
    - Execute as: **Me**
    - Who has access: **Anyone**
 4. Authorize when prompted.
-5. Copy the `/exec` URL. It lives in `portal/js/roster.js` as `ROSTER_GATEWAY_URL` (line 18). After changing it, bump
+5. Copy the `/exec` URL. It lives in `portal/js/roster.js` as `ROSTER_GATEWAY_URL` (near the top). After changing it, bump
    the `?v=` number on every page that loads `roster.js` (see CLAUDE.md → Every change).
 6. Set `FIREBASE_API_KEY` at the top of the script to the project's web key (the same key as
    `portal/js/firebase-config.js`; the key restriction is in `portal/README.md` → Firebase Setup, step 8).
+   `FIREBASE_DB_URL` is the `databaseURL` from the same file.
 
 ## Who owns it
 
 The roster Apps Script project is owned by the chapter Gmail account, the same chapter-owned account that owns
 the Newsletter gateway below. Apps Script runs as its owner and stops if that account is deleted, so it must never
-belong to a graduating brother's own account. The Brother List spreadsheet it reads is shared with that account.
+belong to a graduating brother's own account. The Brother List spreadsheet must be shared with that account as an
+**Editor**: version 2 writes cells (the Brother List sync), not only reads them. If a protected range covers the six
+columns it writes (Major, Minor(s), Graduation, Phone, School Email, Personal Email), it must allow that account too,
+or each of those cells comes back `refused`. Redeploying is an owner step: sign in as that account.
 
 ## Redeploy after a change
 
-After any edit to `RosterGateway.gs`: **Deploy → Manage deployments → edit (pencil) → Version: New version →
-Deploy**. That keeps the same `/exec` URL. Never use "New deployment": it makes a new URL and sign-up autofill stops
-until `roster.js` is changed.
+1. Before pasting a changed file, run `node scripts/roster-gateway-tests.js`. Every line must say OK.
+2. Signed in as the chapter Gmail, open the Brother List → **Extensions → Apps Script**. Select everything in
+   `Code.gs`, paste in [`RosterGateway.gs`](RosterGateway.gs) and press **Save**.
+3. Deploy → Manage deployments → pencil (**Edit**) → Version: **New version** → **Deploy**. That keeps the `/exec`
+   URL. Never press "New deployment": it makes a new URL the site does not know, sign-up autofill stops until
+   `roster.js` is changed, and the old version keeps serving.
+4. If Google asks for permission again, allow it. Version 2 needs no new permission: it already reads the
+   spreadsheet and connects to Google and Firebase.
+5. Open the `/exec` URL with `?action=ping` on the end. It must show `"version":2` and `"missing":[]` under
+   `brotherList`.
+6. **First-send check** (once, after the version 2 redeploy, as soon as an update window is open: the Brother List
+   tab lists only brothers who sent an update for it; harmless values only, never a link to another site). Use your
+   own row. The tab compares phones on their digits, with a leading US `1` dropped, so a phone that differs from the
+   cell only in its format (`+1 803 555 0100` and `803-555-0100`) is never listed: the check starts from an empty cell.
+   1. On your own semester update in the portal, write your phone with `+1` in front (your own digits, for example
+      `+1 803 555 0100`) and press Send.
+   2. In the Brother List, note what your own Phone cell holds, then clear that cell by hand.
+   3. Brother updates → **Brother List** → **Check the Brother List again**. Your phone is listed (empty to
+      `+1 803 555 0100`). Tick only it and press **Update Brother List (1 selected)**.
+   4. The page says "Updated" for it, never "The Brother List refused it" (a validation rule or a protection that
+      rejects the chapter Gmail). In the Brother List, your Phone cell shows exactly what you sent: every digit (the
+      leading `+` kept), text and not a number, no formula or `#ERROR!`, and no apostrophe showing.
+   5. Look over the six columns: typed values only, no formula and no ARRAYFORMULA.
+   6. To have the old format back, type it into your Phone cell by hand in the Brother List. Changing your update
+      back would list nothing: the portal never sends a phone that differs only in format.
+
+The ping shows the version (`ROSTER_GATEWAY_VERSION` at the top of the script, now `{"ok":true,"version":2,...}`),
+so if it shows no version or an older number, the live copy is not the one in this repository yet. Raise that number
+with every change. Version 2 (2026-12) added `rowsFor` and `updateRows`; `lookup` and `ping` are unchanged apart
+from the version and the `brotherList` report in the ping.
+
+**Order for version 2:** either order works. `lookup` does not change, so sign-up keeps working. Until the redeploy,
+the Brother List tab on Brother updates says "The Brother List script needs the new version (owner step)." and
+writes nothing.
 
 ## Expected columns
 
-Row 1 of the first tab, matched by name:
+The tab named **BrotherList** (`WRITE_SHEET_NAME`). Its header row is found in the first 20 rows (a title row above
+it is fine) and matched by name, trimmed and in any case:
 
-| Roll Number | Name |
-|---|---|
+| Roll Number | Name | Major | Minor(s) | Graduation | Phone | School Email | Personal Email |
+|---|---|---|---|---|---|---|---|
 
-Everything else on that sheet (`PC`, `Major`, `Graduation`, `Executive Roles`,
-`Phone`, `Email`) is ignored and never loaded into memory. If the roll ever moves
-to a different tab, set `ROLL_SHEET_NAME` at the top of the script.
+`PC` and `Executive Roles` are never read out or written. A column the tab lacks is named in the ping
+(`brotherList.missing`), and its changes come back as `no column`; nothing is guessed.
 
-Roll numbers are normalised, so `396`, `"396"` and `396.0` all match, and
-non-numeric entries like `1XX` are handled as-is.
+The six columns the sync writes (Major, Minor(s), Graduation, Phone, School Email, Personal Email) must hold plain
+typed values. A cell with its own formula is never written over (`formula`), but a cell filled by an ARRAYFORMULA
+spilling from another cell reads as a plain value, so a write there would break the spill: never fill these columns
+with a formula.
+
+Sign-up autofill reads only `Roll Number` and `Name`. It scans every tab and uses the one with the most rows; set
+`ROLL_SHEET_NAME` at the top of the script if that ever picks the wrong tab. The Brother List sync uses the
+BrotherList tab only, never another one.
+
+Roll numbers are matched on their digits, so `396`, `"396"`, `396.0` and `0396` match, and office letters such as
+`415X!` are ignored (the sheet keeps its own notation). The Brother List sync reads a roll as its first number, as the
+rest of the portal does (`OpsCore.rollKey`): the text `396.0` is 396 and a portal roll `501 (F23)` is 501.
 
 ## What it returns
 
-One exact match at a time, either direction:
+**`lookup`** (any Google sign-in): one exact match at a time, either direction.
 
 - Given a roll number → that brother's name
 - Given a name → that brother's roll number
 
 If two brothers share a name it reports `ambiguous` rather than guessing, so
-nobody ends up with the wrong roll number stamped on their portal account.
+nobody ends up with the wrong roll number stamped on their portal account. It never returns contact details.
+
+## Brother List sync (rowsFor and updateRows)
+
+Both are POST only (a GET is refused, so the sign-in token never goes in a URL) and answer only callers whose own
+portal record says `role: 'admin'` or `perms.members: true` (Member records; every exec position holds it). The
+script reads that record from the Realtime Database with the caller's own token.
+
+- **`rowsFor { idToken, rolls }`** returns, for each roll number asked (at most 200), the name and the six columns
+  (Major, Minor(s), Graduation, Phone, School Email, Personal Email) as the Sheet shows them. **This is the one
+  action that returns contact details, and it returns them to exec only** (admins and members holders), only for
+  roll numbers that belong to portal accounts (the `directory`), never `PC` or `Executive Roles`. A roll on two or
+  more rows comes back `ambiguous`, with nothing from any of them; a roll the list cannot hold (no number of 1 to 6
+  digits, or over 20 characters) comes back `bad roll` for that roll alone.
+- **`updateRows { idToken, rows: [{ roll, name, fields: { major: { to, from }, ... } }] }`** writes only those cells
+  of the one row with that roll number, and only while that row's Name is still `name` (what the officer saw, in
+  any case or spacing). Each field comes back `updated`, `same` (the cell already shows it), `changed since` (the
+  cell no longer shows `from`, what the officer saw: not written), `no column`, `bad value` (empty, over 200
+  characters, more than one line or a line separator, or a value that starts like a formula: not written),
+  `formula` (the cell holds a formula: never written over) or `refused` (the Sheet refused the write: a data
+  validation rule that rejects input, a protected range or another Sheets error; the cell is put back as it was).
+  A cell that is not written never stops the others. Each row comes back `updated` (at least one cell was really
+  written), `skipped`, `not found`, `ambiguous` (2 or more rows: nothing written) or `changed since` (the row now has
+  another name, so the roll may have moved to another brother: nothing written). It never adds or deletes a row,
+  never writes Roll Number, Name, PC or Executive Roles, and never clears a cell (an empty value is refused).
+  It works under a lock and saves (flush) before letting go. Each cell is written on its own and set to plain text
+  first, so a phone keeps its digits and leading zero. A value that starts like a formula is refused as `bad value`:
+  its first visible character is `=`, or it starts with `+`, `-` or `@` and then either a `(` comes first after the
+  signs and spaces, or the value holds anywhere a letter or any character other than digits, spaces and ASCII
+  punctuation (so `+1 803 555 0199 ext 12`, `-5 apples` and a phone written with en dashes are refused too). A phone
+  such as `+1 (803) 555-0199`, `-5` or a lone `-` is written as text. As a second guard, a written cell the Sheet
+  still holds as a formula is written again behind an apostrophe. The portal refuses the same values when a brother
+  sends them (`OpsCore.formulaLike`).
+- The script's log never holds a sign-in token: `auth=` values and anything shaped like a token are hidden.
 
 ## Checking it works
 
-Add `?action=ping` to the `/exec` URL. You should get back the row count of the
-roll, with no names and no contact details. `ping` is the only action that does not
-require a sign-in token, and it deliberately returns nothing but a number.
+Add `?action=ping` to the `/exec` URL. You should get back `"version":2`, the row count of the roll and
+`"brotherList":{"tab":"BrotherList","headerRow":...,"missing":[]}`, with no names and no contact details. `ping` is
+the only action that does not require a sign-in token.
 
 ---
 

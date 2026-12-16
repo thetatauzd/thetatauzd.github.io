@@ -78,6 +78,13 @@
                 "icon": "people",
                 "order": 5,
                 "audience": "all"
+            },
+            "resume-bank": {
+                "label": "Resume Bank",
+                "url": "resume-bank",
+                "icon": "doc",
+                "order": 6,
+                "audience": "all"
             }
         }
     },

@@ -7,3 +7,6 @@ Its rules that matter most are repeated here:
 - The site is the record since December 2026 (the Tracker sheet is retired). Fall 2026 keeps its own numbers in
   `settings/sheetPolicy`: never delete it. No sheet sync, switch back or Google Form fallback comes back.
 - Plain ES5 in IIFEs, no build step, no frameworks, Firebase Spark plan only. Ship code through GitHub pull requests.
+- Rules check capabilities (finance, attendance, standards, service, pledges, settings, tree, members); only an admin
+  grants settings, standards, tree or members. Negative demerit totals are allowed. GPA, phone, emails and birthday are
+  readable only by the brother, exec (members) and admins.

@@ -117,9 +117,9 @@
   // ── Positions ──
 
   // Only an admin may grant these: settings (this page and terms), standards (excuse reasons and photos) and
-  // tree (family tree standing). A non-admin sees the boxes disabled, and savePositions keeps their stored value.
-  var ADMIN_ONLY_PERMS = { settings: true, standards: true, tree: true };
-  function lockedFor(perm) { return !!ADMIN_ONLY_PERMS[perm] && !(me && me.role === 'admin'); }
+  // tree (family tree standing) and members (member records). A non-admin sees the boxes disabled, and savePositions
+  // keeps their stored value. The list is OpsCore.ADMIN_ONLY_PERMS, the same four the database rules guard.
+  function lockedFor(perm) { return C.ADMIN_ONLY_PERMS.indexOf(perm) !== -1 && !(me && me.role === 'admin'); }
 
   function renderPositions() {
     var list = C.sortByOrder(C.values(S.positions));
@@ -128,16 +128,18 @@
       return '<tr data-key="' + esc(p.key) + '"><td><code>' + esc(p.key) + '</code></td><td><input class="field pos-label" value="' + esc(p.label) + '" style="max-width:220px; padding:0.3rem 0.4rem;"></td>' +
         '<td><select class="field pos-group" style="max-width:120px; padding:0.3rem 0.4rem;">' + ['officer', 'board', 'chair'].map(function (g) { return '<option' + (p.group === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></td>' +
         '<td><input class="field pos-order" type="number" value="' + esc(p.order || 0) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td>' +
-        '<td>' + perms.map(function (k) { return '<label style="display:inline-flex; gap:0.25rem; align-items:center; margin-right:0.6rem; font-size:0.85rem;"><input type="checkbox" class="pos-perm" data-p="' + k + '"' + ((p.perms || {})[k] ? ' checked' : '') + (lockedFor(k) ? ' disabled title="Only an admin can change this"' : '') + '> ' + k + '</label>'; }).join('') + '</td></tr>';
+        '<td>' + perms.map(function (k) { return '<label style="display:inline-flex; gap:0.25rem; align-items:center; margin-right:0.6rem; font-size:0.85rem;"><input type="checkbox" class="pos-perm" data-p="' + k + '"' + ((p.perms || {})[k] ? ' checked' : '') + (lockedFor(k) ? ' disabled title="Only an admin can change this"' : '') + '> ' + esc(C.PERM_LABELS[k] || k) + '</label>'; }).join('') + '</td></tr>';
     }).join('');
     $('pos-admin-hint').classList.toggle('hidden', !(lockedFor('settings')));
   }
   function savePositions() {
     var next = {};
     $('pos-tbody').querySelectorAll('tr').forEach(function (tr) {
-      var k = tr.getAttribute('data-key'); var perms = {}, stored = ((S.positions[k] || {}).perms) || {};
-      // Store false too, or a default true comes back. A box this officer cannot change keeps its stored value.
-      tr.querySelectorAll('.pos-perm').forEach(function (cb) { var p = cb.getAttribute('data-p'); perms[p] = lockedFor(p) ? !!stored[p] : cb.checked; });
+      var k = tr.getAttribute('data-key'), checked = {}, locked = {};
+      // Store false too, or a default true comes back. A box this officer cannot change keeps its RAW stored value
+      // (not the defaults-merged one), or a non-admin save would send a value that differs from the database.
+      tr.querySelectorAll('.pos-perm').forEach(function (cb) { var p = cb.getAttribute('data-p'); checked[p] = cb.checked; locked[p] = lockedFor(p); });
+      var perms = C.positionPermsToSave((((S.rawPositions || {})[k]) || {}).perms, checked, locked);
       next[k] = { label: tr.querySelector('.pos-label').value.trim() || k, group: tr.querySelector('.pos-group').value, order: parseInt(tr.querySelector('.pos-order').value, 10) || 0, perms: perms };
     });
     var note = prompt('Why are positions changing? (kept in the history)', ''); if (note === null) return;

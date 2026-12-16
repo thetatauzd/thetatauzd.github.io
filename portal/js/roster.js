@@ -1,16 +1,20 @@
 /**
- * Chapter roll lookup, used to autofill sign-up.
+ * The roster Apps Script gateway (portal/apps-script/RosterGateway.gs), bound to the
+ * brother list spreadsheet.
  *
- * Talks to the roster Apps Script gateway (portal/apps-script/RosterGateway.gs),
- * which is bound to the brother list spreadsheet. A brother types their roll
- * number or their name and the other fills itself in, so roll numbers in the
- * portal match the chapter roll instead of being typed from memory.
+ * Sign-up autofill: a brother types his roll number or his name and the other fills
+ * itself in, so roll numbers in the portal match the chapter roll instead of being
+ * typed from memory. That lookup only ever returns a name and a roll number (never
+ * phone or email), one exact match per call. Registration still creates a PENDING
+ * account: this makes sign-up accurate, it does not grant access. An admin still
+ * approves.
  *
- * The gateway only ever returns a name and a roll number — never phone or email —
- * and only one exact match per call.
- *
- * Registration still creates a PENDING account: this makes sign-up accurate, it
- * does not grant access. An admin still approves.
+ * The Brother List sync (gateway version 2), for the Brother updates screen:
+ * version(), rowsFor(rolls) and updateRows(rows). The gateway answers those only for
+ * admins and members holders (exec), and rowsFor is the one call that returns contact
+ * details. Every failure is an Error with a code: 'network', 'bad-reply', 'old-script'
+ * (the live script predates version 2: the owner redeploys it), or the gateway's own
+ * ('not-allowed', 'busy', 'bad-request', 'no-sheet', 'server-error', ...).
  */
 (function (global) {
   'use strict';
@@ -78,7 +82,7 @@
 
   /**
    * Wire two inputs together. Filling one looks up the other and fills it in,
-   * but never overwrites something already typed — a brother who goes by a
+   * but never overwrites something already typed: a brother who goes by a
    * different name than the roll lists keeps what they entered.
    */
   function attachAutofill(opts) {
@@ -151,10 +155,107 @@
     });
   }
 
+  // ── Brother List sync (RosterGateway version 2: admins and members holders) ──
+
+  var OLD_SCRIPT = 'The Brother List script needs the new version (owner step).';
+  var LIST_MAX = 200;   // the script's MAX_ROWS: a longer list goes in parts of this many
+
+  function rosterError(message, code) {
+    var err = new Error(message);
+    err.code = code;
+    return err;
+  }
+
+  /**
+   * One POST, the same plain-text JSON body as call() (Apps Script cannot answer a CORS preflight). The sign-in token
+   * goes in the body, never the URL, and only when withToken. Resolves with the reply when it says ok: true.
+   */
+  function post(payload, withToken) {
+    if (!isConfigured()) return Promise.reject(rosterError('The Brother List script is not set up.', 'not-deployed'));
+    var user = withToken ? firebase.auth().currentUser : null;
+    if (withToken && !user) return Promise.reject(rosterError('You are signed out. Sign in again.', 'signed-out'));
+    return (withToken ? user.getIdToken() : Promise.resolve('')).then(function (idToken) {
+      var body = {};
+      Object.keys(payload).forEach(function (k) { body[k] = payload[k]; });
+      if (idToken) body.idToken = idToken;
+      return fetch(ROSTER_GATEWAY_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(body)
+      }).then(null, function () {
+        throw rosterError('Could not reach the Brother List script. Check your connection and try again.', 'network');
+      });
+    }).then(function (res) {
+      return res.json().then(null, function () {
+        throw rosterError('The Brother List script sent back something unexpected. Try again.', 'bad-reply');
+      });
+    }).then(function (data) {
+      if (data && data.ok === true) return data;
+      var msg = (data && typeof data.error === 'string' && data.error) || 'The Brother List script turned that down.';
+      // Version 1 answers an action it does not know with "Unknown action: ..." and no code.
+      if (data && !data.code && /^Unknown action/.test(msg)) throw rosterError(OLD_SCRIPT, 'old-script');
+      throw rosterError(msg, (data && data.code) || 'error');
+    });
+  }
+
+  /** The live script's version (no sign-in). Version 1 did not say, so a reply without a number is 1. */
+  function version() {
+    return post({ action: 'ping' }, false).then(function (d) {
+      return typeof d.version === 'number' ? d.version : 1;
+    });
+  }
+
+  /**
+   * The Brother List rows for these roll numbers: one answer per roll, in order (see RosterGateway.gs rowsFor). More
+   * than LIST_MAX rolls are asked in parts, one after another; any part that fails fails the whole read.
+   */
+  function rowsFor(rolls) {
+    var out = [];
+    function part(i) {
+      if (i >= rolls.length) return Promise.resolve(out);
+      return post({ action: 'rowsFor', rolls: rolls.slice(i, i + LIST_MAX) }, true).then(function (d) {
+        if (!Array.isArray(d.rows)) throw rosterError('The Brother List script sent back something unexpected. Try again.', 'bad-reply');
+        out = out.concat(d.rows);
+        return part(i + LIST_MAX);
+      });
+    }
+    return part(0);
+  }
+
+  /**
+   * Writes the ticked cells: rows [{ roll, name, fields: { field: { to, from } } }] -> one result per row, in order.
+   * More than LIST_MAX rows go in parts, one after another. When a later part fails, the earlier parts were written:
+   * it resolves with their results, the rows of the failed parts have none (the page says "no answer"), and the
+   * array's error property holds the error of the part that failed (the page shows its message).
+   */
+  function updateRows(rows) {
+    var out = [];
+    function part(i) {
+      if (i >= rows.length) return Promise.resolve(out);
+      return post({ action: 'updateRows', rows: rows.slice(i, i + LIST_MAX) }, true).then(function (d) {
+        if (!Array.isArray(d.results)) throw rosterError('The Brother List script sent back something unexpected. Check the Brother List again.', 'bad-reply');
+        return d.results;
+      }).then(function (results) {
+        out = out.concat(results);
+        return part(i + LIST_MAX);
+      }, function (err) {
+        if (!out.length) throw err;   // nothing written yet: the page shows the error
+        out.error = err;
+        return out;
+      });
+    }
+    return part(0);
+  }
+
   global.PortalRoster = {
     isConfigured: isConfigured,
     byRollNumber: byRollNumber,
     byName: byName,
-    attachAutofill: attachAutofill
+    attachAutofill: attachAutofill,
+    LIST_VERSION: 2,
+    OLD_SCRIPT: OLD_SCRIPT,
+    version: version,
+    rowsFor: rowsFor,
+    updateRows: updateRows
   };
 })(typeof window !== 'undefined' ? window : this);

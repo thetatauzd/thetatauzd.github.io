@@ -50,6 +50,31 @@
   }
 
   /**
+   * File → a square JPEG { data, w: side, h: side, bytes }: the middle of the picture, cut square and drawn at
+   * side x side px, with the quality lowered until the data URL is at most maxChars. Rejects when it cannot get that
+   * small, or when the browser makes no JPEG: the rules refuse both. The family tree photo and the profile photo use
+   * 192 px and 90000 characters.
+   */
+  function square(file, side, maxChars) {
+    return compress(file).then(function (p) {
+      return new Promise(function (resolve, reject) {
+        var img = new Image();
+        img.onload = function () {
+          var s = Math.min(img.width, img.height);
+          var c = document.createElement('canvas'); c.width = side; c.height = side;
+          c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, side, side);
+          var q = 0.84, data = c.toDataURL('image/jpeg', q);
+          while (data.length > maxChars && q > 0.3) { q -= 0.1; data = c.toDataURL('image/jpeg', q); }
+          if (data.length > maxChars || !isPhotoData(data)) return reject(new Error('That picture could not be made small enough. Try another one.'));
+          resolve({ data: data, w: side, h: side, bytes: Math.round(data.length * 0.75) });
+        };
+        img.onerror = function () { reject(new Error('Could not read that picture.')); };
+        img.src = p.data;
+      });
+    });
+  }
+
+  /**
    * Turn a <input type="file"> + preview box into a small photo picker.
    * Returns { photos(): [{data,w,h,bytes}], clear(), busy(): bool }.
    */
@@ -159,5 +184,5 @@
     document.body.appendChild(o);
   }
 
-  global.PortalPhotos = { compress: compress, picker: picker, save: save, load: load, buttonsHtml: buttonsHtml, photoIdList: photoIdList, wire: wire, loadAll: loadAll, view: view, isPhotoData: isPhotoData };
+  global.PortalPhotos = { compress: compress, square: square, picker: picker, save: save, load: load, buttonsHtml: buttonsHtml, photoIdList: photoIdList, wire: wire, loadAll: loadAll, view: view, isPhotoData: isPhotoData };
 })(typeof window !== 'undefined' ? window : this);

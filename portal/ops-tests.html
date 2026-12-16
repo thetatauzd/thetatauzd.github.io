@@ -202,7 +202,20 @@
     eq('pledge: fresh PNM not ready', pr2.ready, false);
 
     // People.
-    eq('perms: treasurer → finance + settings + tree', C.permsFor({ treasurer: true }, S), { finance: true, settings: true, tree: true });
+    eq('perms: treasurer → every capability but admin (every exec position holds all of them)', C.permsFor({ treasurer: true }, S),
+      { finance: true, attendance: true, standards: true, service: true, pledges: true, settings: true, tree: true, members: true });
+    eq('members is a capability', [C.PERMS.indexOf('members') !== -1, C.PERM_LABELS.members], [true, 'Member records']);
+    eq('only admins grant members (the guard list)', C.ADMIN_ONLY_PERMS, ['settings', 'standards', 'tree', 'members']);
+    eq('the guard list holds only capabilities', C.ADMIN_ONLY_PERMS.every(function (p) { return C.PERMS.indexOf(p) !== -1; }), true);
+    eq('every exec position holds every capability but admin', ['regent', 'vice_regent', 'scribe', 'treasurer', 'corresponding_secretary', 'marshal', 'standards_chair'].every(function (k) {
+      return C.PERMS.filter(function (p) { return p !== 'admin'; }).every(function (p) { return C.DEFAULTS.positions[k].perms[p] === true; }); }), true);
+    // Save positions as a non-admin: a locked box keeps what is stored (nothing stored: nothing sent), a free box follows its checkbox.
+    eq('positionPermsToSave: a locked box sends its stored value, or nothing when none is stored',
+      C.positionPermsToSave({ finance: true, members: true, tree: false }, { finance: false, members: false, tree: true, settings: true, service: true }, { members: true, tree: true, settings: true }),
+      { finance: false, members: true, tree: false, service: true });
+    eq('positionPermsToSave: an admin (nothing locked) writes every box, false included',
+      C.positionPermsToSave({}, { finance: false, members: true }, {}), { finance: false, members: true });
+    eq('positionPermsToSave: no stored perms at all, all locked: nothing is sent', C.positionPermsToSave(undefined, { members: true }, { members: true }), {});
     eq('legacyRole: standards chair → standards', C.legacyRole({ status: 'active', positions: { standards_chair: true, treasurer: true } }), 'standards');
     eq('legacyRole: plain active → brother', C.legacyRole({ status: 'active', positions: {} }), 'brother');
     eq('legacyRole: pnm', C.legacyRole({ status: 'pnm' }), 'pnm');
@@ -303,7 +316,7 @@
       C.rosterUpdates({ role: 'brother', status: 'active', name: 'Rowan Vale', rollNumber: '101' }, { name: 'Rowan Vale', rollNumber: '101', status: 'active' },
         { 'roster/101': { name: 'Avery Holt' }, 'rosterByName/rowan_vale': { roll: '101', name: 'Rowan Vale' } }),
       { 'rosterByName/rowan_vale': { roll: '101', name: 'Rowan Vale' } });
-    eq('perms: a stored false beats a default true', C.permsFor({ treasurer: true }, { positions: { treasurer: { perms: { finance: true, settings: false } } } }), { finance: true, tree: true });
+    eq('perms: a stored false beats a default true', C.permsFor({ treasurer: true }, { positions: { treasurer: { perms: { finance: true, settings: false } } } }), { finance: true, attendance: true, standards: true, service: true, pledges: true, tree: true, members: true });
     var up = C.upgradeUser({ role: 'regent', name: 'X' }, S);
     eq('upgradeUser: regent → active + regent position + settings perm', [up.status, up.positions.regent, up.perms.settings, up.role], ['active', true, true, 'regent']);
     // The rules refuse a stored setAdmin, admins included, so Upgrade records must never write one back.
@@ -399,6 +412,13 @@
 
     // ── Terms, carried balances, open items, service dates (exec handover) ──
     eq('term order: S26 < F26 < S27 < F27', ['F27', 'S27', 'F26', 'S26'].sort(C.termOrder), ['S26', 'F26', 'S27', 'F27']);
+    eq('nextTerm: S27 -> F27, F26 -> S27, F99 -> S100 is refused, junk -> null', [C.nextTerm('S27'), C.nextTerm('F26'), C.nextTerm('F99'), C.nextTerm('junk')], ['F27', 'S27', null, null]);
+    eq('nextTerm is the inverse of prevTerm', [C.prevTerm(C.nextTerm('F26')), C.prevTerm(C.nextTerm('S27'))], ['F26', 'S27']);
+    eq('termStartDay: a Spring term opens Jan 1, a Fall term Aug 1, of its year; junk is empty', [C.termStartDay('S27'), C.termStartDay('F27'), C.termStartDay('F05'), C.termStartDay('x')], ['2027-01-01', '2027-08-01', '2005-08-01', '']);
+    var ucDir = { a: { status: 'active' }, b: { status: 'coop' }, c: { status: 'abroad' }, d: { status: 'pnm' }, e: { status: 'alumnus' }, f: { status: 'pending' }, g: { status: 'active' } };
+    eq('updateCounts: counts the asked statuses (active, co-op, abroad, pledge) and those with an update; alumni and pending are left out',
+      [C.updateCounts(ucDir, { a: { status: 'active' }, d: { submittedAt: 'x' }, e: { status: 'alumnus' }, zz: { status: 'active' } })], [{ asked: 5, sent: 2 }]);
+    eq('updateCounts: no updates and nothing at all give zero', [C.updateCounts(ucDir, null), C.updateCounts(null, null)], [{ asked: 5, sent: 0 }, { asked: 0, sent: 0 }]);
     eq('prevTerm: S27 → F26, F26 → S26, junk → null', [C.prevTerm('S27'), C.prevTerm('F26'), C.prevTerm('junk')], ['F26', 'S26', null]);
     var tsSettings = C.withDefaults({ sheetPolicy: { term: 'F26', policy: { service: { hoursRequired: 8 } } } });
     function TS(term, tp) { return C.termSettings(tsSettings, term, tp); }
@@ -674,6 +694,861 @@
     eq('serviceHoursProblem: blank, text or a negative number asks for the hours', [C.serviceHoursProblem(''), C.serviceHoursProblem('abc'), C.serviceHoursProblem('-1'), C.serviceHoursProblem(null)],
       ['Enter the hours to approve (0 or more).', 'Enter the hours to approve (0 or more).', 'Enter the hours to approve (0 or more).', 'Enter the hours to approve (0 or more).']);
     eq('serviceHoursProblem: more than 24 hours asks to check the number', [C.MAX_SERVICE_HOURS, C.serviceHoursProblem('24.25'), C.serviceHoursProblem('100')], [24, 'More than 24 hours in one entry? Check the number.', 'More than 24 hours in one entry? Check the number.']);
+    // ── Brother updates: graduation terms (the Brother List's Graduation column is free text) ──
+    function gt(list) { return list.map(function (t) { return C.gradTermFromText(t); }); }
+    eq('gradTermFromText: a season or month and a year give the term', gt(['Spring 2028', 'May 2028', 'Fall 2026', 'Autumn 2026', 'December 2026']), ['S28', 'S28', 'F26', 'F26', 'F26']);
+    eq('gradTermFromText: summer and August are the spring term (done before fall); any case and spacing', gt([' summer 2027 ', 'AUGUST 2027', 'Sept 2027', 'May 10, 2028']), ['S27', 'S27', 'F27', 'S28']);
+    eq('gradTermFromText: a term code or a numeric date also works', gt(['S28', 'f26', '5/2028', '12/15/2026', '2028-05', '2026-12-15']), ['S28', 'F26', 'S28', 'F26', 'S28', 'F26']);
+    eq('gradTermFromText: a year alone, junk, two years or two halves is null (never guess)',
+      gt(['2029', 'junk', '', null, 'Spring', 'Spring 2027 or 2028', 'Fall 2027 or Spring 2028', '13/2028', 'constructor 2028', 'Spring 20281']), [null, null, null, null, null, null, null, null, null, null]);
+    eq('gradText: the term in words; empty for anything that is not a term code', [C.gradText('S28'), C.gradText('F26'), C.gradText(''), C.gradText('junk'), C.gradText(null)], ['Spring 2028', 'Fall 2026', '', '', '']);
+    eq('gradText and gradTermFromText go both ways', [C.gradTermFromText(C.gradText('F27')), C.gradTermFromText(C.gradText('S30'))], ['F27', 'S30']);
+    // ── Profile links shown to brothers (Family Tree card, Resume bank): https web addresses only ──
+    eq('httpsUrl: a plain https address comes back trimmed',
+      [C.httpsUrl('https://drive.google.com/file/d/abc/view'), C.httpsUrl(' https://example.com '), C.httpsUrl('https://docs.example.org/a?b=1#c'), C.httpsUrl('HTTPS://Example.com/x')],
+      ['https://drive.google.com/file/d/abc/view', 'https://example.com', 'https://docs.example.org/a?b=1#c', 'HTTPS://Example.com/x']);
+    eq('httpsUrl: anything else is empty (http, javascript:, data:, no host, a user part, a port, spaces, a backslash, not text)',
+      ['http://example.com/', 'javascript:alert(1)', 'data:text/html,x', 'https://', 'https:///x', 'https://localhost/x', 'https://evil.example@example.com/',
+        'https://example.com:8080/', 'https://example.com/a b', 'https://exa mple.com/', 'https://example.com\\@evil.example/', 'https://exam%2eple.com/', '//example.com/', 'example.com', '', null, 42, { href: 'https://example.com/' }].map(C.httpsUrl),
+      ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '']);
+    eq('linkedinUrl: linkedin.com and its subdomains, any case in the host',
+      [C.linkedinUrl('https://www.linkedin.com/in/pat-example'), C.linkedinUrl('https://linkedin.com/in/pat'), C.linkedinUrl('https://uk.linkedin.com/in/pat'), C.linkedinUrl('https://WWW.LinkedIn.com/in/pat')],
+      ['https://www.linkedin.com/in/pat-example', 'https://linkedin.com/in/pat', 'https://uk.linkedin.com/in/pat', 'https://WWW.LinkedIn.com/in/pat']);
+    eq('linkedinUrl: look-alike hosts and other addresses are empty',
+      ['https://linkedin.com.evil.example/in/pat', 'https://evillinkedin.com/in/pat', 'https://www.linkedin.co/in/pat', 'https://www.linkedin.com@evil.example/', 'http://www.linkedin.com/in/pat',
+        'javascript://www.linkedin.com/%0Aalert(1)', 'https://drive.google.com/x', '', null].map(C.linkedinUrl),
+      ['', '', '', '', '', '', '', '', '']);
+    var rbProfiles = {
+      u1: { resumeBankOk: true, resumeUrl: 'https://drive.google.com/r1', major: 'Mechanical Engineering', gradTerm: 'S28', linkedin: 'https://www.linkedin.com/in/riley-sample', bio: 'not shown', societies: 'ASME' },
+      u2: { resumeBankOk: true, resumeUrl: 'https://example.org/cv.pdf', major: ' Computer Science ', gradTerm: 'junk', linkedin: 'https://linkedin.com.evil.example/in/x' },
+      u3: { resumeBankOk: 'true', resumeUrl: 'https://example.org/3' },
+      u4: { resumeBankOk: true, resumeUrl: 'javascript:alert(1)' },
+      u5: { resumeBankOk: true },
+      u6: { resumeBankOk: true, resumeUrl: 'https://example.org/6' },
+      u7: { resumeBankOk: true, resumeUrl: 'https://example.org/7' },
+      u8: { resumeBankOk: true, resumeUrl: 'https://example.org/8' },
+      u9: { resumeBankOk: false, resumeUrl: 'https://example.org/9' },
+      u10: 'junk'
+    };
+    var rbDir = {
+      u1: { name: 'Riley Sample', rollNumber: '501', status: 'active', positions: { scribe: true } },
+      u2: { name: 'Avery Example', rollNumber: '502', status: 'coop' },
+      u3: { name: 'Third Person' }, u4: { name: 'Fourth Person' }, u5: { name: 'Fifth Person' },
+      u6: { name: '  ' }, u8: { name: 'Pending Person', status: 'pending' }, u9: { name: 'Ninth Person' }, u10: { name: 'Tenth Person' }
+    };
+    eq('resumeBankRows: only an OK (true) with an https resume link and a name in the directory, by name; name, major, graduation, LinkedIn and the link only',
+      C.resumeBankRows(rbProfiles, rbDir),
+      [{ uid: 'u2', name: 'Avery Example', major: 'Computer Science', grad: '', linkedin: '', resumeUrl: 'https://example.org/cv.pdf' },
+        { uid: 'u1', name: 'Riley Sample', major: 'Mechanical Engineering', grad: 'Spring 2028', linkedin: 'https://www.linkedin.com/in/riley-sample', resumeUrl: 'https://drive.google.com/r1' }]);
+    eq('resumeBankRows: nothing read gives no rows', [C.resumeBankRows(null, rbDir), C.resumeBankRows(rbProfiles, null), C.resumeBankRows({}, {})], [[], [], []]);
+    // ── Brother updates: who is sent to the update page (the takeover) ──
+    var muWin = { opensAtMs: 1000 };
+    function mu(entry, win, update, now) { return C.mustSendUpdate(entry, win === undefined ? muWin : win, update, now === undefined ? 2000 : now); }
+    eq('mustSendUpdate: active, co-op, abroad and pledges with no update must send', [mu({ status: 'active' }), mu({ status: 'coop' }), mu({ status: 'abroad' }), mu({ status: 'pnm' })], [true, true, true, true]);
+    eq('mustSendUpdate: alumni, pending sign-ups, no status and no entry are never asked', [mu({ status: 'alumnus' }), mu({ status: 'pending' }), mu({}), mu(null)], [false, false, false, false]);
+    eq('mustSendUpdate: not before the window opens, not once it closes',
+      [mu({ status: 'active' }, muWin, null, 999), mu({ status: 'active' }, muWin, null, 1000), mu({ status: 'active' }, { opensAtMs: 1000, closesAtMs: 1500 }), mu({ status: 'active' }, { opensAtMs: 1000, closesAtMs: 2000 }), mu({ status: 'active' }, { opensAtMs: 1000, closesAtMs: 2001 })],
+      [false, true, false, false, true]);
+    eq('mustSendUpdate: not once he has sent one (an empty node is not an update)',
+      [mu({ status: 'active' }, muWin, { status: 'active', submittedAt: '2027-01-02T10:00:00Z' }), mu({ status: 'pnm' }, muWin, { submittedAt: '2027-01-02T10:00:00Z' }), mu({ status: 'active' }, muWin, {}), mu({ status: 'active' }, muWin, null)],
+      [false, false, true, true]);
+    eq('mustSendUpdate: no window, a junk window or a junk time never sends anyone',
+      [mu({ status: 'active' }, null), mu({ status: 'active' }, {}), mu({ status: 'active' }, { opensAtMs: '1000' }), mu({ status: 'active' }, { opensAtMs: 1000, closesAtMs: 'soon' }), mu({ status: 'active' }, muWin, null, NaN), mu({ status: 'active' }, muWin, null, '2000')],
+      [false, false, false, false, false, false]);
+    function ex(list) { return list.map(function (p) { return C.isUpdateExempt(p); }); }
+    eq('isUpdateExempt: the update page, sign-in, pending and the voting pages, with .html, a query or a trailing slash',
+      ex(['/portal/voting?code=x', '/portal/update', '/portal/update.html', '/portal/update/', '/portal/login', '/portal/pending.html', '/portal/standards', '/portal/regent?x=1', '/portal/history', '/portal/chapter-results.html', '/portal/voting#top', '/portal/voting.html/']),
+      [true, true, true, true, true, true, true, true, true, true, true, true]);
+    eq('isUpdateExempt: every other page is not',
+      ex(['/portal/tracker', '/portal/', '/portal', '/portal/index.html', '/portal/brother-updates', '/portal/standards-board', '/portal/treasurer.html', '/portal/update-x', '', null]),
+      [false, false, false, false, false, false, false, false, false, false]);
+    eq('isUpdateExempt: the live-event pages too (the Event timer and Attendance: the window opens right before the first chapter)',
+      ex(['/portal/timer', '/portal/timer.html', '/portal/attendance?event=x', '/portal/attendance.html', '/portal/attendance/']), [true, true, true, true, true]);
+    eq('accountDeleteWrites: Delete on User Management removes the account, the directory entry, the private member record, the profile and the photo; ledger, attendance and history stay',
+      C.accountDeleteWrites('U42'), { 'users/U42': null, 'directory/U42': null, 'memberRecords/U42': null, 'memberProfiles/U42': null, 'memberPhotos/U42': null });
+    eq('accountDeleteWrites: a uid that is not a safe key writes nothing', [C.accountDeleteWrites(''), C.accountDeleteWrites('a/b'), C.accountDeleteWrites(null), C.accountDeleteWrites('x.y')], [{}, {}, {}, {}]);
+    function ws(win, now) { return C.windowState(win, now === undefined ? 2000 : now); }
+    eq('windowState: open now, not open yet, closed',
+      [ws({ opensAtMs: 1000 }), ws({ opensAtMs: 1000, closesAtMs: 3000 }), ws({ opensAtMs: 3000 }), ws({ opensAtMs: 1000, closesAtMs: 2000 }), ws({ opensAtMs: 1000, closesAtMs: 1500 })],
+      ['open now', 'open now', 'not open yet', 'closed', 'closed']);
+    eq('windowState: a window whose times cannot be read (no opening time, text times, no record) is unreadable, never closed',
+      [ws({ opensAt: '2027-01-01' }), ws({ opensAtMs: '1000' }), ws({ opensAtMs: 1000, closesAtMs: 'soon' }), ws({ opensAtMs: NaN }), ws(null), ws('open')],
+      ['unreadable', 'unreadable', 'unreadable', 'unreadable', 'unreadable', 'unreadable']);
+    // ── Brother updates: the newest open window (the takeover and the update page) ──
+    var ouWins = { F26: { opensAtMs: 100, closesAtMs: 500 }, S27: { opensAtMs: 500 }, F27: { opensAtMs: 9000 } };
+    function ou(now) { return C.openUpdateTerm(ouWins, now); }
+    eq('openUpdateTerm: the newest window open at that moment (each closes when the next one opens)',
+      [ou(99), ou(100), ou(499), ou(500), ou(8999), ou(9000)], [null, 'F26', 'F26', 'S27', 'S27', 'F27']);
+    eq('openUpdateTerm: two windows open at once gives the newer term, whatever the key order',
+      [C.openUpdateTerm({ S27: { opensAtMs: 2 }, F26: { opensAtMs: 1 } }, 10), C.openUpdateTerm({ F27: { opensAtMs: 1 }, S27: { opensAtMs: 2 } }, 10)], ['S27', 'F27']);
+    eq('openUpdateTerm: a closed newer window leaves an older open one', C.openUpdateTerm({ F26: { opensAtMs: 1 }, S27: { opensAtMs: 2, closesAtMs: 5 } }, 10), 'F26');
+    eq('openUpdateTerm: no windows, junk keys, junk windows or a junk time give null',
+      [C.openUpdateTerm({}, 10), C.openUpdateTerm(null, 10), C.openUpdateTerm({ fall: { opensAtMs: 1 }, S27: { opensAtMs: '1' }, F27: null, S28: { opensAtMs: 1, closesAtMs: 'later' } }, 10), ou(NaN), ou('600'), ou(undefined)],
+      [null, null, null, null, null, null]);
+    eq('openUpdateTerm: the term it picks is one mustSendUpdate sends an active brother to, at the same moment',
+      [100, 499, 500, 9000].map(function (now) { var t = ou(now); return C.mustSendUpdate({ status: 'active' }, ouWins[t], null, now); }), [true, true, true, true]);
+    // ── Brother updates: where the update page goes after Send (?return= from the takeover) ──
+    function rp(list) { return list.map(function (p) { return C.updateReturnPath(p); }); }
+    eq('updateReturnPath: a portal page on this site keeps its query and hash',
+      rp(['/portal/tracker', '/portal/tracker?term=F26', '/portal/', '/portal', '/portal?x=1', '/portal/voting?code=AB12#top', '/portal/member?uid=-Nx_1']),
+      ['/portal/tracker', '/portal/tracker?term=F26', '/portal/', '/portal', '/portal?x=1', '/portal/voting?code=AB12#top', '/portal/member?uid=-Nx_1']);
+    eq('updateReturnPath: another site, another folder, a way out of the folder, a script or junk goes to the portal home',
+      rp(['https://evil.example.com/portal/', '//evil.example.com/portal/x', '/\\evil.example.com/portal', 'javascript:alert(1)', '/portalx', '/portal/../index.html', '/portal/%2e%2e/x', '/portal/%2E%2e/x',
+        '/portal\\..\\x', '/portal/tr acker', '/portal/x\ny', '/portal/x\u0001', 'tracker', '/', '', null, undefined, 42, { toString: function () { return '/portal/x'; } }]),
+      ['/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/']);
+    eq('updateReturnPath: never back to the update page itself (no loop)',
+      rp(['/portal/update', '/portal/update.html', '/portal/update?return=%2Fportal%2Ftracker', '/portal/update/', '/portal/UPDATE']), ['/portal/', '/portal/', '/portal/', '/portal/', '/portal/']);
+    eq('updateReturnPath: dots, an encoded dot or a space in the query or hash are kept (they cannot leave the folder)',
+      rp(['/portal/tracker?term=F26#a..b', '/portal/settings?tab=dues%2Eearly', '/portal/family-tree#Alex Example', '/portal/member?next=../x', '/portal?q=a b', '/portal/tracker#%2e%2e']),
+      ['/portal/tracker?term=F26#a..b', '/portal/settings?tab=dues%2Eearly', '/portal/family-tree#Alex Example', '/portal/member?next=../x', '/portal?q=a b', '/portal/tracker#%2e%2e']);
+    eq('updateReturnPath: a way out or a space in the path before a query, or a control character anywhere, still goes to the portal home',
+      rp(['/portal/..?x=1', '/portal/%2e%2e#x', '/portal/a b?x=1', '/portal/a\\b#c', '/portal/x?y=a\nb', '/portal/x#a\u0000', '/portal/x?y=\u007f', '//evil.example?/portal', 'javascript:x//?/portal']),
+      ['/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/']);
+    // ── The sign-in page's ?redirect= (login.html): any portal page on this site, never another site or a script ──
+    function pp(list) { return list.map(function (p) { return C.portalPath(p); }); }
+    eq('portalPath: a portal page on this site keeps its query and hash, the update page included',
+      pp(['/portal/voting?code=AB12', '/portal', '/portal/', '/portal/update?return=%2Fportal%2Ftracker', '/portal/tracker?term=F26#a..b']),
+      ['/portal/voting?code=AB12', '/portal', '/portal/', '/portal/update?return=%2Fportal%2Ftracker', '/portal/tracker?term=F26#a..b']);
+    eq('portalPath: another site, a script, a protocol-relative address, another folder or junk goes to the portal home',
+      pp(['javascript:alert(document.domain)//portal', 'JavaScript:alert(1)//portal/', 'https://evil.example/portal', '//evil.example/portal/', '/\\evil.example/portal', '\\\\evil.example\\portal',
+        'data:text/html,portal', '/portalx', '/portal@evil.example', 'portal', '/x/portal', '/portal/../x', '/portal/%2E%2E/x', '', null, 42]),
+      ['/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/', '/portal/']);
+    // ── Brother updates: the status each brother starts a term with ──
+    var nsApproved = { decision: 'approved', meetingDate: '2027-01-18' }, nsDenied = { decision: 'denied', meetingDate: '2027-01-18' };
+    eq('nextStatus: an approved Early Alumnus becomes Alumni, whatever his update says',
+      [C.nextStatus({ status: 'active' }, { status: 'active' }, null, 'S27', nsApproved), C.nextStatus({ status: 'coop' }, null, null, 'S27', nsApproved)], ['alumnus', 'alumnus']);
+    eq('nextStatus: a pledge stays a pledge (initiation changes it)',
+      [C.nextStatus({ status: 'pnm' }, { status: 'active' }, { gradTerm: 'F26' }, 'S27'), C.nextStatus({ status: 'pnm' }, null, null, 'S27')], ['pnm', 'pnm']);
+    eq('nextStatus: his sent status (Active, Co-op, Abroad, Alumni)',
+      [C.nextStatus({ status: 'active' }, { status: 'coop' }, null, 'S27'), C.nextStatus({ status: 'active' }, { status: 'abroad' }, null, 'S27'), C.nextStatus({ status: 'active' }, { status: 'alumnus' }, null, 'S27'), C.nextStatus({ status: 'coop' }, { status: 'active' }, null, 'S27')],
+      ['coop', 'abroad', 'alumnus', 'active']);
+    eq('nextStatus: a sent status wins over a passed graduation (a fifth year); a denied request changes nothing',
+      [C.nextStatus({ status: 'active' }, { status: 'active' }, { gradTerm: 'F26' }, 'S27'), C.nextStatus({ status: 'active' }, { status: 'coop' }, null, 'S27', nsDenied)], ['active', 'coop']);
+    eq('nextStatus: no update and his graduation term is before the new term: Alumni',
+      [C.nextStatus({ status: 'active' }, null, { gradTerm: 'F26' }, 'S27'), C.nextStatus({ status: 'coop' }, {}, { gradTerm: 'S26' }, 'S27')], ['alumnus', 'alumnus']);
+    eq('nextStatus: otherwise unchanged (graduating this term or later, a junk graduation, no profile, already Alumni)',
+      [C.nextStatus({ status: 'active' }, null, { gradTerm: 'S27' }, 'S27'), C.nextStatus({ status: 'coop' }, null, { gradTerm: 'S28' }, 'S27'), C.nextStatus({ status: 'abroad' }, null, { gradTerm: 'Spring 2026' }, 'S27'), C.nextStatus({ status: 'active' }, null, null, 'S27'), C.nextStatus({ status: 'alumnus' }, null, { gradTerm: 'F26' }, 'S27'), C.nextStatus({ status: 'active' }, null, { gradTerm: 'F26' }, 'junk')],
+      ['active', 'coop', 'abroad', 'active', 'alumnus', 'active']);
+    eq('nextStatus: an update with no known status counts as no answer (the key is alumnus, not alumni)',
+      [C.nextStatus({ status: 'active' }, { status: 'alumni' }, null, 'S27'), C.nextStatus({ status: 'active' }, { status: 'alumni' }, { gradTerm: 'F26' }, 'S27'), C.nextStatus({ status: 'active' }, { earlyAlum: true }, null, 'S27')],
+      ['active', 'alumnus', 'active']);
+    eq('nextStatus: a pending sign-up stays pending; a missing status counts as active; no entry is null',
+      [C.nextStatus({ status: 'pending' }, { status: 'active' }, { gradTerm: 'F26' }, 'S27', nsApproved), C.nextStatus({}, null, null, 'S27'), C.nextStatus({}, { status: 'coop' }, null, 'S27'), C.nextStatus(null, null, null, 'S27')],
+      ['pending', 'active', 'coop', null]);
+    var scDir = {
+      u1: { name: 'Avery Quill', status: 'active' },     // sends Co-op
+      u2: { name: 'Blake Fenn', status: 'active' },      // sends Active: no change
+      u3: { name: 'Casey Moor', status: 'active' },      // no update, graduated in F26
+      u4: { name: 'Drew Tamsin', status: 'pnm' },        // pledge
+      u5: { name: 'Emery Vale', status: 'active' },      // Early Alumnus approved
+      u6: { name: 'Finley Rook', status: 'coop' },       // no update, no graduation
+      u7: { name: 'Gray Oakes', status: 'alumnus' },     // already Alumni
+      u8: null,
+      u9: { name: 'Ash Brook', status: 'abroad' }        // sends Active; listed first by name
+    };
+    var scUpdates = { u9: { status: 'active', submittedAt: '2027-01-03T12:00:00Z' }, u1: { status: 'coop' }, u2: { status: 'active' }, u4: {} };
+    var scProfiles = { u2: { gradTerm: 'S28' }, u3: { gradTerm: 'F26' }, u7: { gradTerm: 'S26' } };
+    eq('statusChanges: only the brothers whose status changes, with why, by name',
+      C.statusChanges(scDir, scUpdates, scProfiles, { u5: nsApproved, u2: nsDenied }, 'S27'),
+      [{ uid: 'u9', from: 'abroad', to: 'active', why: 'update' }, { uid: 'u1', from: 'active', to: 'coop', why: 'update' }, { uid: 'u3', from: 'active', to: 'alumnus', why: 'graduated' }, { uid: 'u5', from: 'active', to: 'alumnus', why: 'early alumnus' }]);
+    eq('statusChanges: nothing sent, nothing passed: no changes', [C.statusChanges(scDir, null, null, null, 'S27'), C.statusChanges(null, null, null, null, 'S27')], [[], []]);
+    // ── Brother updates: the changes for the Brother List row ──
+    var bdRecord = { phone: '8035550101', schoolEmail: 'aquill@school.example', personalEmail: '', gpa: 3.2 };
+    var bdProfile = { major: 'Mechanical Engineering', minor: ' Mathematics ', gradTerm: 'S28', bio: 'Hi' };
+    var bdRow = { roll: '901', found: true, name: 'Avery Quill', major: 'Mechanical Engineering ', minor: '', graduation: 'May 2028', phone: '803-555-0101', schoolEmail: 'aquill@school.example', personalEmail: 'avery@mail.example', missing: [] };
+    eq('brotherListDiff: only fields that differ, compared trimmed; an empty new value never clears a filled cell',
+      C.brotherListDiff(bdRecord, bdProfile, bdRow), [{ field: 'minor', from: '', to: 'Mathematics' }]);
+    eq('brotherListDiff: phone formatting and email case alone are not changes (phones compare on digits, a leading 1 dropped)',
+      [C.brotherListDiff({ phone: '8035550101', schoolEmail: 'aquill@school.example', personalEmail: 'avery@mail.example' }, { major: 'Mechanical Engineering', minor: '', gradTerm: 'S28' },
+        { major: 'Mechanical Engineering', minor: '', graduation: 'Spring 2028', phone: '(803) 555-0101', schoolEmail: 'AQuill@school.example', personalEmail: ' Avery@Mail.Example ', missing: [] }),
+        C.brotherListDiff({ phone: '8035550101' }, {}, { phone: '+1 803.555.0101' }), C.brotherListDiff({ phone: '18035550101' }, {}, { phone: '803-555-0101' })],
+      [[], [], []]);
+    eq('brotherListDiff: a different number or address is still a change, with from as the sheet shows it',
+      [C.brotherListDiff({ phone: '8035550199' }, {}, { phone: '(803) 555-0101' }), C.brotherListDiff({ phone: '8035550101' }, {}, { phone: 'ask him' }), C.brotherListDiff({ schoolEmail: 'avery@school.example' }, {}, { schoolEmail: 'AQuill@school.example' })],
+      [[{ field: 'phone', from: '(803) 555-0101', to: '8035550199' }], [{ field: 'phone', from: 'ask him', to: '8035550101' }], [{ field: 'schoolEmail', from: 'AQuill@school.example', to: 'avery@school.example' }]]);
+    eq('brotherListDiff: no Brother List row for his roll (found false): nothing to change',
+      C.brotherListDiff({ phone: '8035550101' }, { major: 'Chemistry', gradTerm: 'S28' }, { roll: '999', found: false, missing: [] }), []);
+    eq('brotherListDiff: graduation is written as the term in words; a cell that reads as the same term is left alone',
+      [C.brotherListDiff({}, { gradTerm: 'S28' }, { graduation: '2028' }), C.brotherListDiff({}, { gradTerm: 'S28' }, { graduation: 'Spring 2028' }), C.brotherListDiff({}, { gradTerm: 'F27' }, { graduation: 'May 2028' }), C.brotherListDiff({}, { gradTerm: 'junk' }, { graduation: 'May 2028' })],
+      [[{ field: 'graduation', from: '2028', to: 'Spring 2028' }], [], [{ field: 'graduation', from: 'May 2028', to: 'Fall 2027' }], []]);
+    eq('brotherListDiff: from is the cell as the sheet shows it (the gateway checks it has not changed since)',
+      C.brotherListDiff({}, { major: 'Civil Engineering' }, { major: ' Mechanical Engineering ' }), [{ field: 'major', from: ' Mechanical Engineering ', to: 'Civil Engineering' }]);
+    eq('brotherListDiff: a column the sheet lacks is skipped; numbers compare as text; with no row every filled value is listed',
+      [C.brotherListDiff({ phone: '8035550101' }, { minor: 'Physics' }, { phone: 8035550101, minor: '', missing: ['minor'] }), C.brotherListDiff({ schoolEmail: 'x@school.example' }, { major: 'Chemistry' }, null), C.brotherListDiff(null, null, null)],
+      [[], [{ field: 'major', from: '', to: 'Chemistry' }, { field: 'schoolEmail', from: '', to: 'x@school.example' }], []]);
+    eq('listText: a tab, a line break or a run of spaces becomes one space; zero-width and other invisible characters go; trimmed',
+      [C.listText('Mathematics\tPhysics'), C.listText(' Civil\r\n  Engineering '), C.listText('\u200b'), C.listText('a\u200bq@example.com\ufeff'), C.listText('Data\u00a0Science'), C.listText('x\u0001y'), C.listText(null), C.listText(42)],
+      ['Mathematics Physics', 'Civil Engineering', '', 'aq@example.com', 'Data Science', 'x y', '', '42']);
+    eq('formulaLike: = first (after spaces or invisible characters), or + - @ before a letter or a bracket, starts like a spreadsheet formula',
+      ['=HYPERLINK("https://example.com","x")', '=1+1', ' =x', '\u200b=IMPORTDATA("https://example.com/x")', '+SUM(1,2)', '-IMPORTDATA("x")', '@home', '+ IMAGE("x")', '-1+IMPORTDATA("x")', '+(1+2)', '--A1', '+\u00e9'].map(C.formulaLike),
+      [true, true, true, true, true, true, true, true, true, true, true, true]);
+    eq('formulaLike: a phone with + or -, a lone dash, a dash before digits, text with = or + inside, blanks and numbers are plain text',
+      ['+1 (803) 555-0199', '-5', '-', '- 2028', '@', 'a=b@example.com', 'aquill+2@school.example', 'C++ and Systems', '', null, undefined, 8035550101, "'=quoted"].map(C.formulaLike),
+      [false, false, false, false, false, false, false, false, false, false, false, false, false]);
+    eq('brotherListDiff: a value with a tab is offered with one space (the Brother List takes one line); an invisible value is no value and never clears a cell',
+      [C.brotherListDiff({}, { minor: 'Mathematics\tPhysics' }, { minor: 'Mathematics' }), C.brotherListDiff({ personalEmail: '\u200b' }, { minor: '\u200b\u200c' }, { minor: 'Mathematics', personalEmail: 'a@example.com' })],
+      [[{ field: 'minor', from: 'Mathematics', to: 'Mathematics Physics' }], []]);
+    eq('brotherListDiff: a cell that differs only in spaces, tabs or invisible characters is not a change',
+      C.brotherListDiff({}, { major: 'Civil  Engineering', minor: 'Mathematics' }, { major: 'Civil\tEngineering', minor: 'Mathe\u200bmatics' }), []);
+    eq('listNameMatches: the Brother List row can be his when either last name (Jr and the like dropped) is a word of the other name',
+      [C.listNameMatches('Avery Quill', 'Avery Quill'), C.listNameMatches('Avery Quill', 'Quill, Avery J.'), C.listNameMatches('Robert Smith', 'Bob Smith'), C.listNameMatches('Avery Quill Jr.', 'avery  quill'),
+        C.listNameMatches('Casey Notreal-Longsurname', 'Casey Notreal Longsurname'), C.listNameMatches('Jos\u00e9 Garc\u00eda', 'Jose Garcia'), C.listNameMatches('Jose Garcia Lopez', 'Jose Garcia')],
+      [true, true, true, true, true, true, true]);
+    eq('listNameMatches: another brother\'s row (even with the same first name), or no name on either side, does not match',
+      [C.listNameMatches('Avery Quill', 'Quinn Other'), C.listNameMatches('Chris Adams', 'Chris Baker'), C.listNameMatches('Avery Quill', ''), C.listNameMatches('', 'Avery Quill'), C.listNameMatches(null, undefined)],
+      [false, false, false, false, false]);
+    // ── Early Alumnus: the money entries when the chapter approves (Review Focus 4) ──
+    var eaS = C.withDefaults({ policy: { dues: { earlyAlumAmount: 75, demeritsIfLate: 2 } } });
+    var eaOpts = { term: 'S27', date: '2027-01-20', meetingDate: '2027-01-18', dueDate: '2027-02-19' };
+    // Factories, not shared objects: ledgerSummary stamps each entry with its key.
+    function eaDues() { return { type: 'charge', item: 'Dues', amount: 250, dueDate: '2027-02-01', date: '2027-01-10', accruesLate: true }; }
+    function eaPay(amount) { return { type: 'payment', chargeId: 'dues_S27', amount: amount, date: '2027-01-12', method: 'cash' }; }
+    function eaFee() { return { type: 'charge', item: 'Early Alumnus fee', amount: 75, dueDate: '2027-02-19', date: '2027-01-20', accruesLate: true, demeritsIfLate: 2 }; }
+    var eaUnpaid = C.earlyAlumEntries({ dues_S27: eaDues() }, eaS, eaOpts);
+    eq('earlyAlumEntries: dues unpaid: reverse the dues charge and charge the fee from settings',
+      eaUnpaid, { reversal: { type: 'reversal', reverses: 'dues_S27', date: '2027-01-20', note: 'Early Alumnus approved Jan 18, 2027' }, charge: eaFee(), paidDues: 0, chargeKey: 'earlyalum_S27', duesKept: false, otherDues: [] });
+    var eaPart = C.earlyAlumEntries({ dues_S27: eaDues(), p1: eaPay(100) }, eaS, eaOpts);
+    eq('earlyAlumEntries: dues partly paid: no reversal (the Treasurer reverses the payment first), the fee, and what he paid', [eaPart.reversal, eaPart.charge, eaPart.paidDues], [null, eaFee(), 100]);
+    var eaFull = C.earlyAlumEntries({ dues_S27: eaDues(), p1: eaPay(200), p2: eaPay(50) }, eaS, eaOpts);
+    eq('earlyAlumEntries: dues fully paid: no reversal, the fee, and all he paid', [eaFull.reversal, eaFull.charge, eaFull.paidDues], [null, eaFee(), 250]);
+    var eaNone = C.earlyAlumEntries({ fee_x: { type: 'charge', item: 'Formal', amount: 40, date: '2027-01-10' } }, eaS, eaOpts), eaEmpty = C.earlyAlumEntries(null, eaS, eaOpts);
+    eq('earlyAlumEntries: no dues charge: the fee only', [eaNone.reversal, eaNone.charge, eaNone.paidDues, eaEmpty.reversal, eaEmpty.charge, eaEmpty.paidDues], [null, eaFee(), 0, null, eaFee(), 0]);
+    eq('earlyAlumEntries: PNM dues and a dues charge already reversed are left alone',
+      [C.earlyAlumEntries({ pnmdues_S27: { type: 'charge', item: 'PNM dues', amount: 295, date: '2027-01-10' } }, eaS, eaOpts).reversal, C.earlyAlumEntries({ dues_S27: eaDues(), r1: { type: 'reversal', reverses: 'dues_S27', date: '2027-01-11' } }, eaS, eaOpts).reversal],
+      [null, null]);
+    var eaDefault = C.earlyAlumEntries({}, S, { term: 'S27', date: '2027-01-20', meetingDate: '2027-01-18' });
+    eq('earlyAlumEntries: the fee is the Chapter Settings amount ($90 by default), due 30 days after the decision when no due date is given',
+      [eaDefault.charge.amount, eaDefault.charge.dueDate, eaDefault.charge.demeritsIfLate, C.earlyAlumEntries({}, S, { term: 'F27', date: '2027-12-15', meetingDate: '2027-12-14' }).charge.dueDate],
+      [90, '2027-02-19', 0, '2028-01-14']);
+    eq('earlyAlumEntries: the fee key is earlyalum_<term>, or a fresh one after a reversed fee (the ledger never overwrites)',
+      [eaUnpaid.chargeKey, C.earlyAlumEntries({ earlyalum_S27: eaFee(), r1: { type: 'reversal', reverses: 'earlyalum_S27', date: '2027-01-21' } }, eaS, eaOpts).chargeKey],
+      ['earlyalum_S27', 'earlyalum_S27_2']);
+    // The refusal's message ('' when it does not refuse): the page shows it as is.
+    function eaThrows(entries, opts, settings) { try { C.earlyAlumEntries(entries, settings || eaS, opts); return ''; } catch (e) { return e.message; } }
+    function eaFeeSetting(v) { return C.withDefaults({ policy: { dues: { earlyAlumAmount: v } } }); }
+    eq('earlyAlumEntries: refuses a second fee, a bad term, a bad day and a fee setting that is not an amount of 0 or more, each with its own message',
+      [eaThrows({ earlyalum_S27: eaFee() }, eaOpts), eaThrows({ fee_ea: eaFee() }, eaOpts), eaThrows({}, { term: 'S2.7', date: '2027-01-20', meetingDate: '2027-01-18' }), eaThrows({}, { term: 'S27', date: '2027-02-30', meetingDate: '2027-01-18' }),
+        eaThrows({}, { term: 'S27', date: '2027-01-20', meetingDate: '' }), eaThrows({}, { term: 'S27', date: '2027-01-20', meetingDate: '2027-01-18', dueDate: 'soon' }), eaThrows({}, eaOpts, eaFeeSetting('ninety')), eaThrows({}, eaOpts, eaFeeSetting(-5)), eaThrows({}, eaOpts)],
+      ['He already has an Early Alumnus fee in S27.', 'He already has an Early Alumnus fee in S27.', 'Early Alumnus entries need the term code, like S27.', 'Early Alumnus entries need the decision day as YYYY-MM-DD.',
+        'Early Alumnus entries need the meeting date as YYYY-MM-DD.', 'Early Alumnus entries need the due date as YYYY-MM-DD.', 'The Early Alumnus fee in Chapter Settings is not a number.', 'The Early Alumnus fee in Chapter Settings must be 0 or more.', '']);
+    // A $0 fee (Chapter Settings allows 0): a $0 charge is never paid, so it never settles and the late ladder would run on it.
+    var eaZero = C.earlyAlumEntries({ dues_S27: eaDues() }, eaFeeSetting(0), eaOpts);
+    var eaZeroLed = { dues_S27: eaDues(), r1: JSON.parse(JSON.stringify(eaZero.reversal)) };   // what the page writes, read back months later
+    if (eaZero.charge) eaZeroLed[eaZero.chargeKey] = JSON.parse(JSON.stringify(eaZero.charge));
+    var eaZeroLater = C.ledgerSummary(eaZeroLed, eaFeeSetting(0), { asOf: '2027-04-30' });
+    eq('earlyAlumEntries: a $0 fee (or under a cent) writes no fee entry, so no late fee can build up; unpaid dues are still reversed',
+      [eaZero.reversal.reverses, eaZero.charge, eaZero.chargeKey, eaZeroLater.balance, eaZeroLater.charges.length, C.earlyAlumEntries({}, eaFeeSetting(0.004), eaOpts).charge, C.earlyAlumEntries({}, eaFeeSetting(75.499), eaOpts).charge.amount],
+      ['dues_S27', null, null, 0, 0, null, 75.5]);
+    eq('earlyAlumEntries: duesKept is true when his brother dues stay charged (paid on, or carried), so the page tells the Treasurer',
+      [eaUnpaid.duesKept, eaPart.duesKept, eaFull.duesKept, eaNone.duesKept, eaEmpty.duesKept, C.earlyAlumEntries({ dues_S27: eaDues(), k1: { type: 'carried', chargeId: 'dues_S27', amount: 50, date: '2027-01-15' } }, eaS, eaOpts).duesKept],
+      [false, true, true, false, false, true]);
+    var eaAfter = dcSum({ dues_S27: eaDues(), r1: JSON.parse(JSON.stringify(eaUnpaid.reversal)), earlyalum_S27: eaFee() });
+    eq('the Early Alumnus fee is not dues: duesCharge ignores it, before and after the approval',
+      [C.duesCharge(dcSum({ earlyalum_S27: eaFee() }), 'brother'), C.duesCharge(dcSum({ earlyalum_S27: eaFee() }), 'pnm'), C.duesCharge(eaAfter, 'brother'), eaAfter.balance], [null, null, null, 75]);
+    // ── duesStatusFlag: dues charged to a brother whose status no longer pays them (the Treasurer page flags it) ──
+    function dsSum(extra) {
+      var e = { dues_S27: eaDues() };
+      Object.keys(extra || {}).forEach(function (k) { e[k] = extra[k]; });
+      return C.ledgerSummary(e, S, { asOf: '2027-01-25' });
+    }
+    eq('duesStatusFlag: unpaid dues, now Co-op or Alumni: reverse', [C.duesStatusFlag(dsSum(), 'coop', S), C.duesStatusFlag(dsSum(), 'alumnus', S)], ['reverse', 'reverse']);
+    eq('duesStatusFlag: paid or partly paid dues, now Abroad or Alumni: refund', [C.duesStatusFlag(dsSum({ p1: eaPay(250) }), 'abroad', S), C.duesStatusFlag(dsSum({ p1: eaPay(100) }), 'alumnus', S)], ['refund', 'refund']);
+    eq('duesStatusFlag: nothing to fix when the status still pays, there are no brother dues, or the dues were waived',
+      [C.duesStatusFlag(dsSum(), 'active', S), C.duesStatusFlag(dsSum(), undefined, S), C.duesStatusFlag(dsSum(), 'coop', C.withDefaults({ statuses: { coop: { chargedDues: true } } })), C.duesStatusFlag(C.ledgerSummary({}, S), 'coop', S),
+        C.duesStatusFlag(C.ledgerSummary({ pnmdues_S27: { type: 'charge', item: 'PNM dues', amount: 295, date: '2027-01-10' } }, S), 'coop', S), C.duesStatusFlag(dsSum({ w1: { type: 'waiver', chargeId: 'dues_S27', amount: 0, date: '2027-01-15' } }), 'coop', S), C.duesStatusFlag(null, 'coop', S)],
+      [null, null, null, null, null, null, null]);
+    // A Treasurer fee whose free-text name holds "dues" ("National dues", "Formal dues") is not the chapter's dues: the
+    // charge under the fixed key (dues_<term>, pnmdues_<term>) that Semester Setup and Charge dues write comes first.
+    function eaNatFee(extra) { var f = { type: 'charge', item: 'National dues', amount: 45, dueDate: null, date: '2027-01-05', accruesLate: false }; Object.keys(extra || {}).forEach(function (k) { f[k] = extra[k]; }); return f; }
+    var dcNat = dcSum({ fee_national_dues_x: eaNatFee(), dues_S27: eaDues() }), dcFormal = dcSum({ fee_formal_dues_x: eaNatFee({ item: 'Formal dues', dueDate: '2027-01-15' }), dues_S27: eaDues() });
+    eq('duesCharge: the chapter charge under its fixed key comes before a fee whose name holds "dues", whatever their dates; a fee alone still counts (the sheet copy, a fee charged after a reversal)',
+      [C.duesCharge(dcNat, 'brother').key, C.duesCharge(dcFormal, 'brother').key, C.duesCharge(dcSum({ fee_pnm_dues_x: eaNatFee({ item: 'PNM dues shirt' }), pnmdues_S27: { type: 'charge', item: 'PNM dues', amount: 295, dueDate: '2027-02-01', date: '2027-01-10' } }), 'pnm').key,
+        C.duesCharge(dcSum({ fee_national_dues_x: eaNatFee() }), 'brother').key],
+      ['dues_S27', 'dues_S27', 'pnmdues_S27', 'fee_national_dues_x']);
+    eq('termDuesCharge: only the unreversed dues_<term> charge of that term (never a fee named "dues", a sheet copy or another term\'s key)',
+      [C.termDuesCharge(dcNat, 'S27').key, C.termDuesCharge(dcNat, 'F26'), C.termDuesCharge(dcSum({ fee_national_dues_x: eaNatFee() }), 'S27'), C.termDuesCharge(dcShDues, 'F26'), C.termDuesCharge(dcRev, 'F26'), C.termDuesCharge(null, 'S27')],
+      ['dues_S27', null, null, null, null, null]);
+    eq('duesStatusFlag: a paid fee named "National dues" beside his unpaid chapter dues, now Co-op: reverse (the chapter dues decide, not the fee)',
+      [C.duesStatusFlag(dsSum({ fee_nat: eaNatFee(), p9: { type: 'payment', chargeId: 'fee_nat', amount: 45, date: '2027-01-06', method: 'cash' } }), 'coop', S), C.duesStatusFlag(dsSum({ fee_nat: eaNatFee(), p1: eaPay(250) }), 'coop', S)],
+      ['reverse', 'refund']);
+    var eaNat = C.earlyAlumEntries({ fee_national_dues_x: eaNatFee(), dues_S27: eaDues() }, eaS, eaOpts);
+    eq('earlyAlumEntries: a fee named "National dues" is left alone and listed for the officer; his chapter dues (dues_<term>) are reversed',
+      [eaNat.reversal && eaNat.reversal.reverses, eaNat.duesKept, eaNat.paidDues, eaNat.otherDues], ['dues_S27', false, 0, [{ key: 'fee_national_dues_x', item: 'National dues', amount: 45, owed: 45 }]]);
+    var eaFormalOnly = C.earlyAlumEntries({ fee_formal_dues_x: eaNatFee({ item: 'Formal dues', dueDate: '2027-01-15' }) }, eaS, eaOpts);
+    eq('earlyAlumEntries: with no chapter dues charge, a fee named "Formal dues" is never reversed and never counts as dues paid; it is listed for the officer',
+      [eaFormalOnly.reversal, eaFormalOnly.duesKept, eaFormalOnly.paidDues, (eaFormalOnly.otherDues || []).map(function (o) { return o.key; }),
+        (C.earlyAlumEntries({ fee_formal_dues_x: eaNatFee({ item: 'Formal dues' }), p1: { type: 'payment', chargeId: 'fee_formal_dues_x', amount: 45, date: '2027-01-06' }, dues_S27: eaDues() }, eaS, eaOpts).reversal || {}).reverses],
+      [null, false, 0, ['fee_formal_dues_x'], 'dues_S27']);
+    // A decision before the term starts (the window opens in December): the fee lands in the new term's ledger, which
+    // the Treasurer sees only once that term starts, so it is never due sooner than 30 days after the term's first day.
+    var eaEarly = C.earlyAlumEntries({}, S, { term: 'S27', date: '2026-12-01', meetingDate: '2026-11-30' });
+    var eaEarlyLed = { earlyalum_S27: JSON.parse(JSON.stringify(eaEarly.charge)) };
+    eq('earlyAlumEntries: before the term starts the fee is due 30 days after the term\'s first day (Jan 1, Aug 1), so it owes no late fee in its first weeks',
+      [eaEarly.charge.dueDate, C.earlyAlumEntries({}, S, { term: 'S27', date: '2026-12-31', meetingDate: '2026-12-30' }).charge.dueDate, C.earlyAlumEntries({}, S, { term: 'F27', date: '2027-05-10', meetingDate: '2027-05-09' }).charge.dueDate,
+        C.earlyAlumEntries({}, S, { term: 'S27', date: '2027-01-02', meetingDate: '2027-01-02' }).charge.dueDate,
+        C.ledgerSummary(eaEarlyLed, S, { asOf: '2027-01-11' }).charges[0].owed, C.ledgerSummary(eaEarlyLed, S, { asOf: '2027-01-31' }).charges[0].owed],
+      ['2027-01-31', '2027-01-31', '2027-08-31', '2027-02-01', 90, 90]);
+    // ── The Brother updates screen: who has not sent, the Early Alumnus list, the status changes to apply ──
+    var bsDir = { u1: { name: 'Quinn Ash', status: 'active' }, u2: { name: 'avery Bell', status: 'pnm' }, u3: { name: 'Casey Dune', status: 'alumnus' }, u4: { name: 'Drew Elm', status: 'pending' },
+      u5: { name: 'Blake Fenn', status: 'coop' }, u6: { name: 'Emery Gale', status: 'abroad' } };
+    var bsUps = { u5: { submittedAt: '2027-01-02T10:00:00.000Z' }, u3: {}, u6: {} };
+    eq('updateNotSent: the asked brothers (active, co-op, abroad, pledge) with no update, by name; alumni and pending are left out, an empty node is not an update',
+      [C.updateNotSent(bsDir, bsUps), C.updateNotSent(bsDir, null), C.updateNotSent(null, bsUps)], [['u2', 'u6', 'u1'], ['u2', 'u5', 'u6', 'u1'], []]);
+    eq('updateNotSent agrees with updateCounts', C.updateNotSent(bsDir, bsUps).length, C.updateCounts(bsDir, bsUps).asked - C.updateCounts(bsDir, bsUps).sent);
+    var eaDir = { a: { name: 'Avery Quill', status: 'active' }, b: { name: 'Blake Fenn', status: 'active' }, c: { name: 'Casey Dune', status: 'coop' }, e: { name: 'Emery Gale', status: 'active' } };
+    var eaUps = { a: { status: 'active', earlyAlum: true, submittedAt: '2027-01-05T10:00:00.000Z' }, b: { status: 'active', earlyAlum: false, submittedAt: '2027-01-06T10:00:00.000Z' },
+      c: { status: 'coop', earlyAlum: true, submittedAt: '2027-01-04T10:00:00.000Z' }, d: { status: 'active', earlyAlum: true, submittedAt: '2027-01-04T10:00:00.000Z' }, e: { status: 'active', submittedAt: '2027-01-04T10:00:00.000Z' } };
+    var eaRecs = { b: { decision: 'denied', meetingDate: '2027-01-18', requestedAt: '2026-12-20T10:00:00.000Z' }, c: { decision: 'approved', meetingDate: '2027-01-18' }, e: { meetingDate: '2027-01-18' } };
+    eq('earlyAlumRequests: every brother who asks in his update or has a recorded decision; undecided first, then by name; not in the directory is left out',
+      C.earlyAlumRequests(eaDir, eaUps, eaRecs),
+      [{ uid: 'a', asked: true, requestedAt: '2027-01-05T10:00:00.000Z', record: null },
+        { uid: 'b', asked: false, requestedAt: '2026-12-20T10:00:00.000Z', record: eaRecs.b },
+        { uid: 'c', asked: true, requestedAt: '2027-01-04T10:00:00.000Z', record: eaRecs.c }]);
+    eq('earlyAlumRequests: nothing to list', [C.earlyAlumRequests(eaDir, null, null), C.earlyAlumRequests(null, eaUps, eaRecs)], [[], []]);
+    var stChanges = [{ uid: 'a', from: 'active', to: 'coop', why: 'update' }, { uid: 'b', from: 'active', to: 'alumnus', why: 'graduated' }, { uid: 'c', from: 'coop', to: 'active', why: 'update' },
+      { uid: 'd', from: 'active', to: 'alumnus', why: 'early alumnus' }, { uid: 'e', from: 'active', to: 'abroad', why: 'update' }, { uid: 'f', from: 'active', to: 'coop', why: 'update' },
+      { uid: 'g', from: 'active', to: 'abroad', why: 'update' }, { uid: 'h', from: 'active', to: 'alumnus', why: 'early alumnus' }];
+    var stUps = { a: { status: 'coop', submittedAt: '2027-01-20T10:00:00.000Z' }, c: { status: 'active', submittedAt: '2027-01-05T10:00:00.000Z' }, e: { status: 'abroad', submittedAt: '2027-01-21T10:00:00.000Z' },
+      f: { status: 'coop' }, g: { status: 'abroad', submittedAt: '2027-01-23T10:00:00.000Z' } };
+    var stEa = { d: { decision: 'approved', decidedAt: '2027-01-25T10:00:00.000Z' }, h: { decision: 'approved', decidedAt: '2027-01-11T10:00:00.000Z' } };
+    var stMarks = { e: { appliedAt: '2027-01-22T10:00:00.000Z' }, g: { appliedAt: '2027-01-22T10:00:00.000Z' } };
+    var stHist = { a: { h1: { at: '2027-01-10T10:00:00.000Z' }, h2: { at: 'junk' } }, c: { h1: { at: '2027-01-10T10:00:00.000Z' } }, h: { h1: { at: '2027-01-11T10:00:05.000Z' } } };
+    eq('statusesToApply: only an update or an Early Alumnus approval dated after his last status change and after it was last applied; a graduation waits for Start',
+      C.statusesToApply(stChanges, stUps, stEa, stMarks, stHist),
+      [{ uid: 'a', from: 'active', to: 'coop', why: 'update', since: '2027-01-20T10:00:00.000Z' }, { uid: 'd', from: 'active', to: 'alumnus', why: 'early alumnus', since: '2027-01-25T10:00:00.000Z' },
+        { uid: 'g', from: 'active', to: 'abroad', why: 'update', since: '2027-01-23T10:00:00.000Z' }]);
+    eq('statusesToApply: with no history or marks every dated change is listed; nothing given lists nothing',
+      [C.statusesToApply(stChanges, stUps, stEa, null, null).map(function (c) { return c.uid; }), C.statusesToApply(null, stUps, stEa, stMarks, stHist)], [['a', 'c', 'd', 'e', 'g', 'h'], []]);
+    // He re-sends his update to fix his company name: submittedAt is new, but his status answer did not change, so the
+    // time it last changed (statusAt, kept by PortalMembers.send) decides, and a newer hand change stays.
+    var saChanges = [{ uid: 'a', from: 'active', to: 'coop', why: 'update' }, { uid: 'c', from: 'coop', to: 'active', why: 'update' }, { uid: 'e', from: 'active', to: 'abroad', why: 'update' }];
+    var saUps = { a: { status: 'coop', statusAt: '2027-01-10T10:00:00.000Z', submittedAt: '2027-01-20T10:00:00.000Z' }, c: { status: 'active', statusAt: '2027-01-15T10:00:00.000Z', submittedAt: '2027-01-21T10:00:00.000Z' },
+      e: { status: 'abroad', statusAt: 'junk', submittedAt: '2027-01-21T10:00:00.000Z' } };
+    var saHist = { a: { h1: { at: '2027-01-12T10:00:00.000Z' } }, c: { h1: { at: '2027-01-12T10:00:00.000Z' } }, e: { h1: { at: '2027-01-12T10:00:00.000Z' } } };
+    eq('statusesToApply: an update counts from statusAt (when his status answer last changed), not from a later re-send; with no readable statusAt, from submittedAt',
+      C.statusesToApply(saChanges, saUps, null, null, saHist),
+      [{ uid: 'c', from: 'coop', to: 'active', why: 'update', since: '2027-01-15T10:00:00.000Z' }, { uid: 'e', from: 'active', to: 'abroad', why: 'update', since: '2027-01-21T10:00:00.000Z' }]);
+    // statusAt is never after the send it came with (PortalMembers.send sets it to that send's time or keeps an earlier
+    // one), so a later statusAt (a value typed into the database, a wrong clock) counts from submittedAt and never beats
+    // a later change by hand.
+    var fuChanges = [{ uid: 'e', from: 'active', to: 'abroad', why: 'update' }, { uid: 'f', from: 'active', to: 'coop', why: 'update' }];
+    var fuUps = { e: { status: 'abroad', statusAt: '2027-06-01T00:00:00.000Z', submittedAt: '2026-12-05T15:00:00.000Z' }, f: { status: 'coop', statusAt: '2026-12-20T00:00:00.000Z', submittedAt: 'junk' } };
+    var fuHist = { e: { h1: { at: '2026-12-08T15:00:00.000Z' } }, f: { h1: { at: '2026-12-08T15:00:00.000Z' } } };
+    eq('statusesToApply: an update counts from the earlier of statusAt and submittedAt, so a statusAt after his send never beats a later change by hand',
+      C.statusesToApply(fuChanges, fuUps, null, null, fuHist), [{ uid: 'f', from: 'active', to: 'coop', why: 'update', since: '2026-12-20T00:00:00.000Z' }]);
+    // ── Semester Setup's Start: the statuses it applies for the new term, and who it charges dues ──
+    var ssDir = {
+      a: { name: 'Avery Quill', status: 'active' },    // sends Co-op
+      b: { name: 'Blake Fenn', status: 'active' },     // sent Abroad, then an admin changed his status by hand
+      c: { name: 'Casey Dune', status: 'active' },     // no update, graduated in F26
+      d: { name: 'Drew Elm', status: 'active' },       // Early Alumnus approved
+      e: { name: 'Emery Gale', status: 'coop' },       // sent Active, already applied
+      f: { name: 'Finley Hart', status: 'pnm' },       // pledge
+      g: { name: 'Gray Isles', status: 'active' },     // sends Active: no change
+      h: { name: 'Harper Jun', status: 'active' },     // graduated in F26 but sends Active: his answer wins
+      j: null,
+      k: { name: 'Ash Brook', status: 'abroad' },      // sends Active (no statusAt): listed first by name
+      l: { name: 'Lane Moss', status: 'active' }       // Early Alumnus approved, then an admin changed his status by hand
+    };
+    var ssUps = { a: { status: 'coop', statusAt: '2026-12-10T10:00:00.000Z', submittedAt: '2026-12-11T10:00:00.000Z' }, b: { status: 'abroad', submittedAt: '2026-12-05T10:00:00.000Z' },
+      e: { status: 'active', submittedAt: '2026-12-09T10:00:00.000Z' }, g: { status: 'active', submittedAt: '2026-12-09T10:00:00.000Z' }, h: { status: 'active', submittedAt: '2026-12-03T10:00:00.000Z' },
+      k: { status: 'active', submittedAt: '2026-12-02T10:00:00.000Z' }, l: { earlyAlum: true, submittedAt: '2026-12-01T10:00:00.000Z' } };
+    var ssProfiles = { c: { gradTerm: 'F26' }, h: { gradTerm: 'F26' }, g: { gradTerm: 'S28' } };
+    var ssEa = { d: { decision: 'approved', decidedAt: '2026-12-12T10:00:00.000Z' }, l: { decision: 'approved', decidedAt: '2026-12-04T10:00:00.000Z' } };
+    var ssMarks = { e: { appliedAt: '2026-12-11T10:00:00.000Z', appliedBy: 'AD1' } };
+    var ssHist = { b: { h1: { at: '2026-12-08T10:00:00.000Z' } }, a: { h1: { at: '2026-09-01T10:00:00.000Z' } }, l: { h1: { at: '2026-12-06T10:00:00.000Z' } } };
+    eq('startStatusChanges: statusChanges for the new term, less an update or approval already applied or older than a later change by hand; every graduation; by name',
+      C.startStatusChanges(ssDir, ssUps, ssProfiles, ssEa, ssMarks, ssHist, 'S27'),
+      [{ uid: 'k', from: 'abroad', to: 'active', why: 'update', since: '2026-12-02T10:00:00.000Z' }, { uid: 'a', from: 'active', to: 'coop', why: 'update', since: '2026-12-10T10:00:00.000Z' },
+        { uid: 'c', from: 'active', to: 'alumnus', why: 'graduated' }, { uid: 'd', from: 'active', to: 'alumnus', why: 'early alumnus', since: '2026-12-12T10:00:00.000Z' }]);
+    eq('startStatusChanges: with no marks or history every change is listed; nothing given lists nothing',
+      [C.startStatusChanges(ssDir, ssUps, ssProfiles, ssEa, null, null, 'S27').map(function (c) { return c.uid; }), C.startStatusChanges(null, null, null, null, null, null, 'S27'),
+        C.startStatusChanges(ssDir, null, null, null, null, null, 'S27')],
+      [['k', 'a', 'b', 'c', 'd', 'e', 'l'], [], []]);
+    var sdDir = {
+      a: { name: 'Avery Quill', status: 'active' },                     // goes Co-op: no dues
+      b: { name: 'Blake Fenn', status: 'coop' },                        // comes back Active: dues
+      c: { name: 'Casey Dune', status: 'active' },                      // no change: dues
+      d: { name: 'Drew Elm', status: 'active' },                        // graduated: no dues
+      e: { name: 'Emery Gale', status: 'active' },                      // Early Alumnus approved, his change left out (a later change by hand): still no dues
+      f: { name: 'Finley Hart', status: 'active' },                     // Early Alumnus denied: dues
+      g: { name: 'Gray Isles', status: 'pnm' },                         // pledge: no brother dues
+      h: { name: 'Harper Jun', status: 'active', pledgedIn: 'F26' },    // initiated in F26: pays in S27
+      i: { name: 'Indigo Kade', status: 'active', pledgedIn: 'S27' },   // on pledge rules in S27: no dues
+      j: { name: 'Jules Lark', status: 'alumnus' },                     // Alumni: no dues
+      k: null
+    };
+    var sdChanges = [{ uid: 'a', from: 'active', to: 'coop', why: 'update' }, { uid: 'b', from: 'coop', to: 'active', why: 'update' }, { uid: 'd', from: 'active', to: 'alumnus', why: 'graduated' }];
+    var sdEa = { e: { decision: 'approved', decidedAt: '2026-12-04T10:00:00.000Z' }, f: { decision: 'denied', decidedAt: '2026-12-04T10:00:00.000Z' } };
+    eq('startDuesPayers: dues go by each brother\'s status in the new term; never an approved Early Alumnus, a pledge, or anyone on pledge rules there',
+      C.startDuesPayers(sdDir, sdChanges, sdEa, 'S27', C.withDefaults({})), ['b', 'c', 'f', 'h']);
+    eq('startDuesPayers: with no changes the current statuses decide; nothing given pays nothing',
+      [C.startDuesPayers(sdDir, null, null, 'S27', C.withDefaults({})), C.startDuesPayers(null, sdChanges, sdEa, 'S27', C.withDefaults({}))], [['a', 'c', 'd', 'e', 'f', 'h'], []]);
+    eq('startDuesPayers: a status Chapter Settings charges dues for follows the settings (Co-op charged here)',
+      C.startDuesPayers({ a: { status: 'active' } }, [{ uid: 'a', from: 'active', to: 'coop', why: 'update' }], null, 'S27', C.withDefaults({ statuses: { coop: { label: 'Co-op', chargedDues: true } } })), ['a']);
+    eq('startCarryUids: a roll-over needs his status now (the closing term) and his status in the new term to count as active: going Co-op, Alumni or an approved Early Alumnus carries none, and neither does coming back from Co-op (he owed no service)',
+      C.startCarryUids(sdDir, sdChanges, sdEa, C.withDefaults({})), ['c', 'f', 'h', 'i']);
+    eq('startCarryUids: with no changes the stored statuses decide; nothing given carries nothing; a status Chapter Settings counts as active follows the settings',
+      [C.startCarryUids(sdDir, null, null, C.withDefaults({})), C.startCarryUids(null, sdChanges, sdEa, C.withDefaults({})),
+        C.startCarryUids({ a: { status: 'active' } }, [{ uid: 'a', from: 'active', to: 'coop', why: 'update' }], null, C.withDefaults({ statuses: { coop: { label: 'Co-op', countsAsActive: true } } }))],
+      [['a', 'c', 'd', 'e', 'f', 'h', 'i'], [], ['a']]);
+    eq('startCarryUids: back from Abroad or Co-op to Active carries none; Active staying Active does; a returner carries when Chapter Settings counts his old status as active',
+      [C.startCarryUids({ ab: { status: 'abroad' }, cq: { status: 'coop' }, aa: { status: 'active' } },
+        [{ uid: 'ab', from: 'abroad', to: 'active', why: 'update' }, { uid: 'cq', from: 'coop', to: 'active', why: 'update' }], null, C.withDefaults({})),
+        C.startCarryUids({ cq: { status: 'coop' } }, [{ uid: 'cq', from: 'coop', to: 'active', why: 'update' }], null, C.withDefaults({ statuses: { coop: { label: 'Co-op', countsAsActive: true } } }))],
+      [['aa'], ['cq']]);
+    // An account that is never asked for an update (Alumni, or an old status) can still write one from the console while
+    // the window is open: the status in it never changes him, so Start, the list to apply and the dues all leave it out.
+    var naSent = { status: 'active', statusAt: '2026-12-10T10:00:00.000Z', submittedAt: '2026-12-10T10:00:00.000Z' };
+    eq('nextStatus: a status sent by an account that is not asked (Alumni, inactive, graduated) is never taken; a missing status counts as active and is',
+      [C.nextStatus({ status: 'alumnus' }, naSent, null, 'S27'), C.nextStatus({ status: 'alumnus' }, { status: 'coop', submittedAt: naSent.submittedAt }, null, 'S27'),
+        C.nextStatus({ status: 'inactive' }, naSent, null, 'S27'), C.nextStatus({ status: 'graduated' }, naSent, null, 'S27'), C.nextStatus({}, { status: 'abroad' }, null, 'S27')],
+      ['alumnus', 'alumnus', 'inactive', 'graduated', 'abroad']);
+    eq('nextStatus: an Alumni account\'s own update does not stop an approved Early Alumnus or a passed graduation from applying to an old status',
+      [C.nextStatus({ status: 'inactive' }, naSent, { gradTerm: 'F26' }, 'S27'), C.nextStatus({ status: 'alumnus' }, naSent, null, 'S27', { decision: 'approved', meetingDate: '2026-12-14' })],
+      ['alumnus', 'alumnus']);
+    var naDir = { al: { name: 'Alex Lowell', status: 'alumnus' }, ac: { name: 'Avery Quill', status: 'active' } };
+    var naUps = { al: naSent, ac: { status: 'coop', statusAt: naSent.statusAt, submittedAt: naSent.submittedAt } };
+    var naChanges = C.startStatusChanges(naDir, naUps, null, null, null, null, 'S27');
+    eq('an Alumni account that wrote himself an update (status Active): no change at Start, no dues, nothing to apply during the term',
+      [naChanges.map(function (c) { return c.uid + ':' + c.to; }), C.startDuesPayers(naDir, naChanges, null, 'S27', C.withDefaults({})),
+        C.statusesToApply(C.statusChanges(naDir, naUps, null, null, 'S27'), naUps, null, null, null).map(function (c) { return c.uid; })],
+      [['ac:coop'], [], ['ac']]);
+    // The one rule for "approved Early Alumnus, so no brother dues", shared by Start and the Treasurer's Charge dues.
+    var eaRev = { type: 'reversal', reverses: 'earlyalum_S27', date: '2027-01-15' };
+    eq('earlyAlumApproved: his decision says approved, or his ledger for the term holds an unreversed Early Alumnus fee (a denial reverses it); else false',
+      [C.earlyAlumApproved({ decision: 'approved' }, null), C.earlyAlumApproved({ decision: 'denied' }, null), C.earlyAlumApproved(null, C.ledgerSummary({ earlyalum_S27: eaFee() }, eaS)),
+        C.earlyAlumApproved(null, C.ledgerSummary({ earlyalum_S27: eaFee(), r1: eaRev }, eaS)), C.earlyAlumApproved(null, C.ledgerSummary({ dues_S27: eaDues() }, eaS)),
+        C.earlyAlumApproved(null, null), C.earlyAlumApproved({ decision: 'Approved' }, null), C.earlyAlumApproved('approved', null)],
+      [true, false, true, false, false, false, false, false]);
+    // Start never takes away the last admin: the records it would store decide who is still admin.
+    var adUsers = { a: { role: 'admin', adminVia: 'position', status: 'active', positions: { regent: true } }, b: { role: 'brother', status: 'active' }, c: { role: 'admin', status: 'active' }, d: null };
+    eq('adminsAfter: the uids still admin once the new records replace theirs (a Regent made Alumni is no longer one); by uid',
+      [C.adminsAfter(adUsers, { a: { role: 'brother', status: 'alumnus' } }), C.adminsAfter(adUsers, { a: { role: 'brother' }, c: { role: 'brother' } }),
+        C.adminsAfter({ a: adUsers.a }, { b: { role: 'admin' } }), C.adminsAfter(adUsers, null), C.adminsAfter(null, null)],
+      [['c'], [], ['a', 'b'], ['a', 'c'], []]);
+    // "Graduating, becoming Alumni" from a brother whose profile says he graduates later: the preview flags it.
+    function abg(to, why, grad) { return C.alumniBeforeGrad({ uid: 'a', from: 'active', to: to, why: why }, grad === undefined ? null : { gradTerm: grad }, 'S27'); }
+    eq('alumniBeforeGrad: his own update makes him Alumni in or before the term his profile says he graduates: that term; else null',
+      [abg('alumnus', 'update', 'S29'), abg('alumnus', 'update', 'S27'), abg('alumnus', 'update', 'F26'), abg('alumnus', 'early alumnus', 'S29'), abg('alumnus', 'graduated', 'S29'),
+        abg('coop', 'update', 'S29'), abg('alumnus', 'update'), abg('alumnus', 'update', ''), abg('alumnus', 'update', 's29'), C.alumniBeforeGrad(null, { gradTerm: 'S29' }, 'S27')],
+      ['S29', 'S27', null, null, null, null, null, null, null, null]);
+    // earlyAlumDecision: the whole decision as the page writes it, in one update (Review Focus 4)
+    var edNow = '2027-01-20T15:00:00.000Z', edMe = { uid: 'EX1', name: 'Riley Officer' };
+    function edIn(extra) {
+      var o = { term: 'S27', uid: 'u1', decision: 'approved', meetingDate: '2027-01-18', today: '2027-01-20', now: edNow, me: edMe, ledger: { dues_S27: eaDues() }, settings: eaS,
+        requestedAt: '2027-01-05T10:00:00.000Z', reversalKey: 'rk1', prior: null };
+      Object.keys(extra || {}).forEach(function (k) { o[k] = extra[k]; });
+      return o;
+    }
+    function edStamp(e) { e.createdBy = 'EX1'; e.createdByName = 'Riley Officer'; e.createdAt = edNow; return e; }
+    function edRec(extra) {
+      var r = { decision: 'approved', meetingDate: '2027-01-18', decidedBy: 'EX1', decidedByName: 'Riley Officer', decidedAt: edNow, requestedAt: '2027-01-05T10:00:00.000Z' };
+      Object.keys(extra || {}).forEach(function (k) { if (extra[k] === undefined) delete r[k]; else r[k] = extra[k]; });
+      return r;
+    }
+    function edThrows(extra) { try { C.earlyAlumDecision(edIn(extra)); return ''; } catch (e) { return e.message; } }
+    var edUnpaid = C.earlyAlumDecision(edIn());
+    eq('earlyAlumDecision: dues unpaid: the decision, the dues reversal and the fee, in one set of writes',
+      edUnpaid.writes, { 'earlyAlum/S27/u1': edRec({ feeChargeKey: 'earlyalum_S27', duesReversalKey: 'rk1' }),
+        'ledger/S27/u1/rk1': edStamp({ type: 'reversal', reverses: 'dues_S27', date: '2027-01-20', note: 'Early Alumnus approved Jan 18, 2027' }),
+        'ledger/S27/u1/earlyalum_S27': edStamp(eaFee()) });
+    eq('earlyAlumDecision: dues unpaid: what the page tells the officer',
+      [edUnpaid.fee.amount, edUnpaid.fee.dueDate, edUnpaid.duesReversal.reverses, edUnpaid.dues, edUnpaid.duesKept, edUnpaid.feeReversal, edUnpaid.duesStayReversed],
+      [75, '2027-02-19', 'dues_S27', { key: 'dues_S27', amount: 250, paid: 0, waived: 0, lateFee: 0, owed: 250 }, false, null, false]);
+    var edPart = C.earlyAlumDecision(edIn({ ledger: { dues_S27: eaDues(), p1: eaPay(100) } }));
+    eq('earlyAlumDecision: dues partly paid: no reversal (no duesReversalKey), the fee, and the Treasurer is told',
+      [Object.keys(edPart.writes), edPart.writes['earlyAlum/S27/u1'], edPart.duesReversal, edPart.dues, edPart.duesKept],
+      [['earlyAlum/S27/u1', 'ledger/S27/u1/earlyalum_S27'], edRec({ feeChargeKey: 'earlyalum_S27' }), null, { key: 'dues_S27', amount: 250, paid: 100, waived: 0, lateFee: 0, owed: 150 }, true]);
+    var edFull = C.earlyAlumDecision(edIn({ ledger: { dues_S27: eaDues(), p1: eaPay(250) } }));
+    eq('earlyAlumDecision: dues fully paid: no reversal, the fee, and the Treasurer is told',
+      [Object.keys(edFull.writes), edFull.dues, edFull.duesKept], [['earlyAlum/S27/u1', 'ledger/S27/u1/earlyalum_S27'], { key: 'dues_S27', amount: 250, paid: 250, waived: 0, lateFee: 0, owed: 0 }, true]);
+    var edNoDues = C.earlyAlumDecision(edIn({ ledger: null }));
+    eq('earlyAlumDecision: no dues charge: the decision and the fee only',
+      [Object.keys(edNoDues.writes), edNoDues.writes['earlyAlum/S27/u1'], edNoDues.dues, edNoDues.duesKept], [['earlyAlum/S27/u1', 'ledger/S27/u1/earlyalum_S27'], edRec({ feeChargeKey: 'earlyalum_S27' }), null, false]);
+    var edZero = C.earlyAlumDecision(edIn({ settings: eaFeeSetting(0) })), edZeroNone = C.earlyAlumDecision(edIn({ settings: eaFeeSetting(0), ledger: {} }));
+    eq('earlyAlumDecision: a $0 fee writes no fee entry and no fee key; unpaid dues are still reversed',
+      [Object.keys(edZero.writes), edZero.writes['earlyAlum/S27/u1'], edZero.fee, Object.keys(edZeroNone.writes)],
+      [['earlyAlum/S27/u1', 'ledger/S27/u1/rk1'], edRec({ duesReversalKey: 'rk1' }), null, ['earlyAlum/S27/u1']]);
+    eq('earlyAlumDecision: every ledger entry it writes carries createdBy (the officer), createdByName and createdAt',
+      [edUnpaid, edPart, edFull, edNoDues, edZero].map(function (d) {
+        return Object.keys(d.writes).filter(function (p) { return p.indexOf('ledger/') === 0; }).every(function (p) { var e = d.writes[p]; return e.createdBy === 'EX1' && e.createdByName === 'Riley Officer' && e.createdAt === edNow; });
+      }), [true, true, true, true, true]);
+    eq('earlyAlumDecision: no requestedAt (an officer recorded it without his request) leaves it out; the name is kept to 200 characters',
+      [Object.keys(C.earlyAlumDecision(edIn({ requestedAt: null, ledger: {} })).writes['earlyAlum/S27/u1']).indexOf('requestedAt'),
+        C.earlyAlumDecision(edIn({ me: { uid: 'EX1', name: new Array(250).join('n') }, ledger: {} })).writes['earlyAlum/S27/u1'].decidedByName.length], [-1, 200]);
+    var edDeny = C.earlyAlumDecision(edIn({ decision: 'denied', ledger: null, reversalKey: null }));
+    eq('earlyAlumDecision: a denial writes the decision only, no money',
+      [edDeny.writes, edDeny.fee, edDeny.duesReversal, edDeny.feeReversal, edDeny.duesKept, edDeny.duesStayReversed],
+      [{ 'earlyAlum/S27/u1': edRec({ decision: 'denied' }) }, null, null, null, false, false]);
+    var edPrior = { decision: 'approved', meetingDate: '2027-01-11', decidedBy: 'AD1', feeChargeKey: 'earlyalum_S27', duesReversalKey: 'rk0' };
+    var edLedApproved = { dues_S27: eaDues(), rk0: { type: 'reversal', reverses: 'dues_S27', date: '2027-01-12' }, earlyalum_S27: eaFee() };
+    var edUndo = C.earlyAlumDecision(edIn({ decision: 'denied', prior: edPrior, ledger: edLedApproved, me: { uid: 'AD1', name: 'Jordan Admin' } }));
+    eq('earlyAlumDecision: an admin changing an approval to a denial reverses the unpaid Early Alumnus fee in the same update; his dues stay reversed',
+      [edUndo.writes['ledger/S27/u1/rk1'], edUndo.writes['earlyAlum/S27/u1'].decision, Object.keys(edUndo.writes).length, edUndo.feeReversal.reverses, edUndo.duesStayReversed],
+      [{ type: 'reversal', reverses: 'earlyalum_S27', date: '2027-01-20', note: 'Early Alumnus denied Jan 18, 2027', createdBy: 'AD1', createdByName: 'Jordan Admin', createdAt: edNow }, 'denied', 2, 'earlyalum_S27', true]);
+    var edUndoNoFee = C.earlyAlumDecision(edIn({ decision: 'denied', prior: { decision: 'approved', meetingDate: '2027-01-11' }, ledger: { dues_S27: eaDues() } }));
+    eq('earlyAlumDecision: changing an approval with no fee left (a $0 fee, or already reversed) to a denial writes the decision only',
+      [Object.keys(edUndoNoFee.writes), edUndoNoFee.feeReversal, edUndoNoFee.duesStayReversed,
+        Object.keys(C.earlyAlumDecision(edIn({ decision: 'denied', prior: edPrior, ledger: { earlyalum_S27: eaFee(), r9: { type: 'reversal', reverses: 'earlyalum_S27', date: '2027-01-15' } } })).writes)],
+      [['earlyAlum/S27/u1'], null, false, ['earlyAlum/S27/u1']]);
+    // Approved before the term started, so Start charged him no dues; denied later: he has no dues charge at all.
+    var edUndoSkipped = C.earlyAlumDecision(edIn({ decision: 'denied', prior: edPrior, ledger: { earlyalum_S27: eaFee() }, me: { uid: 'AD1', name: 'Jordan Admin' } }));
+    eq('earlyAlumDecision: a denial after an approval when he has no dues charge in the term at all (Start skips an approved Early Alumnus): the fee is reversed and noDuesCharge tells the page',
+      [edUndoSkipped.feeReversal && edUndoSkipped.feeReversal.reverses, edUndoSkipped.duesStayReversed, edUndoSkipped.noDuesCharge, edUndo.noDuesCharge, edUndoNoFee.noDuesCharge, edDeny.noDuesCharge, edUnpaid.noDuesCharge],
+      ['earlyalum_S27', false, true, false, false, false, false]);
+    eq('earlyAlumDecision: a denial after a denial (another meeting date) and an approval after a denial are allowed',
+      [Object.keys(C.earlyAlumDecision(edIn({ decision: 'denied', prior: { decision: 'denied', meetingDate: '2027-01-11' }, ledger: null })).writes),
+        Object.keys(C.earlyAlumDecision(edIn({ prior: { decision: 'denied', meetingDate: '2027-01-11' } })).writes)],
+      [['earlyAlum/S27/u1'], ['earlyAlum/S27/u1', 'ledger/S27/u1/rk1', 'ledger/S27/u1/earlyalum_S27']]);
+    // What the confirm names: late dues are reversed with their late fee (the whole charge goes); waived dues owe nothing.
+    function edDuesWith(extra) { var d = eaDues(); Object.keys(extra).forEach(function (k) { d[k] = extra[k]; }); return d; }
+    var edLate = C.earlyAlumDecision(edIn({ ledger: { dues_S27: edDuesWith({ dueDate: '2026-11-01' }) } }));
+    var edWaived = C.earlyAlumDecision(edIn({ ledger: { dues_S27: eaDues(), w1: { type: 'waiver', chargeId: 'dues_S27', amount: 0, date: '2027-01-15' } } }));
+    eq('earlyAlumDecision: late dues: the reversal, and what he owed on them with the late fee ($250 plus $110); waived dues: the reversal, and nothing owed',
+      [(edLate.duesReversal || {}).reverses, edLate.dues, (edWaived.duesReversal || {}).reverses, edWaived.dues],
+      ['dues_S27', { key: 'dues_S27', amount: 250, paid: 0, waived: 0, lateFee: 110, owed: 360 }, 'dues_S27', { key: 'dues_S27', amount: 250, paid: 0, waived: 250, lateFee: 0, owed: 0 }]);
+    var edNat = C.earlyAlumDecision(edIn({ ledger: { fee_national_dues_x: eaNatFee(), dues_S27: eaDues() } }));
+    eq('earlyAlumDecision: a fee named "National dues" stays; the reversal is of dues_<term>, and the fee is listed for the confirm',
+      [(edNat.writes['ledger/S27/u1/rk1'] || {}).reverses, edNat.dues.key, (edNat.otherDues || []).map(function (o) { return o.key; }), edUnpaid.otherDues], ['dues_S27', 'dues_S27', ['fee_national_dues_x'], []]);
+    eq('earlyAlumDecision: a decision before the term starts: the fee is due 30 days after the term\'s first day',
+      C.earlyAlumDecision(edIn({ today: '2026-12-10', meetingDate: '2026-12-09', now: '2026-12-10T15:00:00.000Z' })).fee.dueDate, '2027-01-31');
+    // approve, deny, approve, deny by an admin: the second approval reverses nothing (the dues are already reversed), and
+    // every denial still says his dues stay reversed: it reads the reversal in the ledger, not the last record's key.
+    var ffLed = { dues_S27: eaDues() }, ffRec = null;
+    function ffStep(decision, n) {
+      var out = C.earlyAlumDecision(edIn({ decision: decision, prior: ffRec, ledger: JSON.parse(JSON.stringify(ffLed)), reversalKey: 'rf' + n, me: { uid: 'AD1', name: 'Jordan Admin' } }));
+      Object.keys(out.writes).forEach(function (p) { var ps = p.split('/'); if (ps[0] === 'ledger') ffLed[ps[3]] = JSON.parse(JSON.stringify(out.writes[p])); else ffRec = out.writes[p]; });
+      return out;
+    }
+    var ff = [ffStep('approved', 1), ffStep('denied', 2), ffStep('approved', 3), ffStep('denied', 4)];
+    eq('earlyAlumDecision: approve, deny, approve, deny: each denial says his dues stay reversed, and each one reverses the fee then charged',
+      [(ff[0].duesReversal || {}).reverses, ff[1].duesStayReversed, ff[2].duesReversal, ff[2].fee && ff[2].writes['earlyAlum/S27/u1'].feeChargeKey, ff[3].duesStayReversed, (ff[3].feeReversal || {}).reverses, C.ledgerSummary(ffLed, eaS, { asOf: '2027-01-20' }).balance],
+      ['dues_S27', true, null, 'earlyalum_S27_2', true, 'earlyalum_S27_2', 0]);
+    eq('earlyAlumDecision: refuses (nothing to write) with a plain message the page shows as is',
+      [edThrows({ meetingDate: '2027-01-21' }), edThrows({ meetingDate: '' }), edThrows({ meetingDate: '2027-02-30' }), edThrows({ prior: { decision: 'approved', meetingDate: '2027-01-11' } }),
+        edThrows({ ledger: { dues_S27: eaDues(), earlyalum_S27: eaFee() } }), edThrows({ decision: 'maybe' }), edThrows({ me: {} }), edThrows({ uid: 'a/b' }), edThrows({ term: 'spring' }),
+        edThrows({ reversalKey: '' }), edThrows({ today: '2027-1-20' }), edThrows({ now: '' }), edThrows({ settings: eaFeeSetting('ninety') }),
+        edThrows({ decision: 'denied', prior: edPrior, ledger: { dues_S27: eaDues(), earlyalum_S27: eaFee(), p1: { type: 'payment', chargeId: 'earlyalum_S27', amount: 20, date: '2027-01-19' } } }),
+        edThrows({ decision: 'denied', prior: edPrior, ledger: edLedApproved, reversalKey: '' })],
+      ['The meeting date cannot be after today.', 'Enter the meeting date.', 'Enter the meeting date.', 'He is already approved.',
+        'He already has an Early Alumnus fee in S27.', 'The decision must be approved or denied.', 'Sign in again to record the decision.', 'That brother was not found.', 'Early Alumnus entries need the term code, like S27.',
+        'The ledger key for the reversal is missing.', 'Early Alumnus entries need the decision day as YYYY-MM-DD.', 'Early Alumnus entries need the time (now).', 'The Early Alumnus fee in Chapter Settings is not a number.',
+        'Something was paid or carried on his Early Alumnus fee. Fix it on the Treasurer page first, then change the decision.', 'The ledger key for the reversal is missing.']);
+    eq('sheetCell: text a spreadsheet could run (= + - @, a tab or a return first) gets a leading apostrophe; other values pass, blanks are empty',
+      ['=1+1', '+1 803 555 0101', '-5', '@SUM(A1)', '\tx', '\rx', 'plain', ' =x', 3.5, null, undefined, true].map(C.sheetCell),
+      ["'=1+1", "'+1 803 555 0101", "'-5", "'@SUM(A1)", "'\tx", "'\rx", 'plain', ' =x', 3.5, '', '', true]);
+    // ── Fall 2026 import (import-updates.html): the CSV, the header row, each answer, the plan and the writes. Every
+    // name, roll, phone, email and link is invented; the header row is the form's questions (no answers). ──
+    eq('parseCsv: cells and rows; LF, CRLF and a lone CR end a row; a last line break adds no row',
+      [C.parseCsv('a,b\nc,d'), C.parseCsv('a,b\r\nc,d\r\n'), C.parseCsv('a\rb'), C.parseCsv('a,,c,'), C.parseCsv('x\n')],
+      [[['a', 'b'], ['c', 'd']], [['a', 'b'], ['c', 'd']], [['a'], ['b']], [['a', '', 'c', '']], [['x']]]);
+    eq('parseCsv: quoted cells keep commas, doubled quotes and line breaks (LF or CRLF) inside',
+      [C.parseCsv('"a,b",c'), C.parseCsv('"say ""hi""",x'), C.parseCsv('"line1\nline2",x\r\ny,z'), C.parseCsv('"a\r\nb"'), C.parseCsv('"",x'), C.parseCsv('"""a"""')],
+      [[['a,b', 'c']], [['say "hi"', 'x']], [['line1\nline2', 'x'], ['y', 'z']], [['a\r\nb']], [['', 'x']], [['"a"']]]);
+    eq('parseCsv: a byte order mark is dropped; a quote inside an unquoted cell is just a character; text that looks like a formula or markup stays text',
+      [C.parseCsv('﻿Timestamp,Name'), C.parseCsv('ab"c,d'), C.parseCsv('=HYPERLINK("x"),<b>hi</b>,+1')],
+      [[['Timestamp', 'Name']], [['ab"c', 'd']], [['=HYPERLINK("x")', '<b>hi</b>', '+1']]]);
+    eq('parseCsv: an empty file and junk give no rows', [C.parseCsv(''), C.parseCsv(null), C.parseCsv(undefined)], [[], [], []]);
+    eq('parseCsv: a quote that is never closed is refused (a cut-off file would merge rows)',
+      (function () { try { C.parseCsv('a,"b\nc,d'); return 'no error'; } catch (e) { return e.message; } })(),
+      'The file ends inside a quoted cell. Download the sheet as a .csv file again.');
+    eq('parseCsv: a file with characters that could not be read (saved as Windows-1252 and read as UTF-8) is refused, never imported with them',
+      (function () { try { C.parseCsv('Bio,Societies\r\n"I\ufffdm a junior \ufffd I like robots.",Soci\ufffdt\ufffd of Engineers'); return 'no error'; } catch (e) { return e.message; } })(),
+      'Some characters in the file cannot be read: it was not saved as UTF-8. Download the sheet as a .csv file again (or save it as CSV UTF-8).');
+
+    // The form's header row, as the sheet has it (Roll Number with a trailing space, the co-op question with line breaks).
+    var IMP_HEAD = ['Timestamp', 'Name (First + Last)', 'Roll Number ', 'Current Major(s)', 'Minor(s)', 'GPA', 'Expected Graduation Semester', 'Phone Number',
+      'Personal Email Address (Not School)', 'School Email Address (@email.sc.edu)', 'Birthday', 'Will you be on co-op or abroad this semester?',
+      'If yes to co-op or study abroad:\nWhere?\nWhat company or institution?\nWhen do you leave?\nWhen do you return?\nHow far from Columbia is it?',
+      'Are you planning on requesting Early Alumnus Status this semester? ($90 Fee)', 'LinkedIn Link', 'Upload Current Resume',
+      'Is it okay to put your resume in the resource bank?', 'Bio', 'List any technical societies that you are part of', 'Business Casual / Professional Picture of Yourself'];
+    var IMP_FIELDS = ['timestamp', 'name', 'roll', 'major', 'minor', 'gpa', 'grad', 'phone', 'personalEmail', 'schoolEmail', 'birthday', 'coop', 'coopDetails',
+      'earlyAlum', 'linkedin', 'resume', 'bankOk', 'bio', 'societies', 'picture'];
+    var impHead = C.importHeaderMap(IMP_HEAD);
+    eq('importHeaderMap: every column of the form is found (the co-op details before co-op, the resume bank question before the resume upload)',
+      IMP_FIELDS.map(function (f) { return impHead.map[f]; }), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
+    eq('importHeaderMap: the real header row has no problems and nothing missing', [impHead.problems, impHead.missing], [[], []]);
+    var impShuffled = C.importHeaderMap([' BIO ', 'Upload Current Resume', 'Is it okay to put your resume in the resource bank?', 'roll   number', 'TIMESTAMP', 'Name (First + Last)', 'Something new']);
+    eq('importHeaderMap: any order, any case, extra spaces; an unknown column is ignored; what is not there is listed by name',
+      [impShuffled.map.bio, impShuffled.map.resume, impShuffled.map.bankOk, impShuffled.map.roll, impShuffled.map.timestamp, impShuffled.map.name, impShuffled.problems, impShuffled.missing],
+      [0, 1, 2, 3, 4, 5, [], ['Major', 'Minor', 'GPA', 'Graduation', 'Phone', 'Personal email', 'School email', 'Birthday', 'LinkedIn', 'Technical societies']]);
+    eq('importHeaderMap: no Roll Number, Timestamp or Name column, or two columns for one question, is a problem (nothing can be imported)',
+      [C.importHeaderMap(['Timestamp', 'Name']).problems, C.importHeaderMap(['Roll Number']).problems, C.importHeaderMap(['Timestamp', 'Name', 'Roll Number', 'GPA', 'gpa']).problems, C.importHeaderMap(null).problems],
+      [['No Roll Number column.'], ['No Timestamp column.', 'No Name column.'], ['Two columns look like the GPA question (columns D and E).'], ['No Timestamp column.', 'No Name column.', 'No Roll Number column.']]);
+    eq('importHeaderMap: a question that is never imported, twice, is named in words too',
+      C.importHeaderMap(['Timestamp', 'Name', 'Roll Number', 'If yes to co-op or study abroad:\nWhere?', 'If yes to co-op, when?']).problems, ['Two columns look like the co-op details question (columns D and E).']);
+    eq('importHeaderMap: a resume column without the resume bank question is not imported either (a resume needs the bank OK), and it says so',
+      C.importHeaderMap(['Timestamp', 'Name', 'Roll Number', 'Upload Current Resume']).missing.filter(function (l) { return /^Resume/.test(l); }),
+      ['Resume (it needs the resume bank question)', 'Resume bank OK']);
+
+    var IMP_BASE = { timestamp: '12/14/2026 13:45:12', name: 'Avery Quill', roll: '901', major: 'Mechanical  Engineering ', minor: 'Mathematics', gpa: '3.57', grad: 'Spring 2028',
+      phone: '(803) 555-0101', personalEmail: ' Avery.Quill@Example.COM ', schoolEmail: 'AQUILL@example.edu', birthday: '1/31/2005', coop: 'Co-op',
+      coopDetails: 'Greenville, Example Works', earlyAlum: 'Yes', linkedin: 'linkedin.com/in/avery-quill', resume: 'https://drive.google.com/open?id=AbC_12-x',
+      bankOk: 'Yes', bio: ' Builds robots.\r\nRuns. ', societies: 'ASME,  Example Society', picture: 'https://drive.google.com/open?id=Pic9' };
+    function impCells(o) {
+      var r = JSON.parse(JSON.stringify(IMP_BASE));
+      Object.keys(o || {}).forEach(function (k) { r[k] = o[k]; });
+      return IMP_FIELDS.map(function (f) { return r[f] == null ? '' : String(r[f]); });
+    }
+    function imp(o) { return C.importRow(impHead.map, impCells(o)); }
+    function impPick(field) { return function (o) { var r = imp(o); return [r.record[field] === undefined ? r.profile[field] : r.record[field], r.problems]; }; }
+    eq('importRow: one answer becomes his record and profile, every value plain text (GPA a number, the bank OK true or false)', imp(), {
+      roll: '901', name: 'Avery Quill', timestamp: '12/14/2026 13:45:12', timeMs: new Date(2026, 11, 14, 13, 45, 12).getTime(), blank: false,
+      record: { gpa: 3.57, phone: '8035550101', personalEmail: 'avery.quill@example.com', schoolEmail: 'aquill@example.edu', birthday: '2005-01-31' },
+      profile: { major: 'Mechanical Engineering', minor: 'Mathematics', gradTerm: 'S28', linkedin: 'https://www.linkedin.com/in/avery-quill',
+        resumeUrl: 'https://drive.google.com/file/d/AbC_12-x/view', resumeBankOk: true, bio: 'Builds robots.\nRuns.', societies: 'ASME, Example Society' },
+      problems: [],
+      fields: ['gpa', 'phone', 'personalEmail', 'schoolEmail', 'birthday', 'major', 'minor', 'gradTerm', 'linkedin', 'resumeUrl', 'resumeBankOk', 'bio', 'societies'] });
+    eq('importRow: co-op or abroad, its details, the Early Alumnus answer and the picture are never imported (columns L, M, N and T)',
+      JSON.stringify(imp({ coop: 'Abroad', coopDetails: 'Far away', earlyAlum: 'No', picture: '' })) === JSON.stringify(imp({ coop: '', coopDetails: '', earlyAlum: '', picture: 'x' })), true);
+    eq('importRow: GPA is a number from 0 to 4 (/4, /4.0 or GPA after it allowed), two decimals; blank or N/A is left out quietly',
+      [imp({ gpa: '3.50/4.0' }).record.gpa, imp({ gpa: '3.456' }).record.gpa, imp({ gpa: ' 4 ' }).record.gpa, imp({ gpa: '0' }).record.gpa, imp({ gpa: '3.8 GPA' }).record.gpa,
+        imp({ gpa: '.5' }).record.gpa, imp({ gpa: '3.2 / 4' }).record.gpa,
+        imp({ gpa: '' }).record.gpa, imp({ gpa: 'N/A' }).record.gpa, imp({ gpa: '' }).problems, imp({ gpa: 'n/a' }).problems],
+      [3.5, 3.46, 4, 0, 3.8, 0.5, 3.2, undefined, undefined, [], []]);
+    eq('importRow: a GPA cell that is not just a GPA is reported, never guessed from a number in it',
+      ['1st semester', '2nd sem, no gpa yet', '3,5', '-1', 'N/A (1st semester)', 'Freshman, 2nd semester', '3.5 or 3.6'].map(function (g) { return impPick('gpa')({ gpa: g }); }),
+      [[undefined, ['GPA "1st semester" is not a number from 0 to 4.']], [undefined, ['GPA "2nd sem, no gpa yet" is not a number from 0 to 4.']],
+        [undefined, ['GPA "3,5" is not a number from 0 to 4.']], [undefined, ['GPA "-1" is not a number from 0 to 4.']],
+        [undefined, ['GPA "N/A (1st semester)" is not a number from 0 to 4.']], [undefined, ['GPA "Freshman, 2nd semester" is not a number from 0 to 4.']],
+        [undefined, ['GPA "3.5 or 3.6" is not a number from 0 to 4.']]]);
+    eq('importRow: a GPA over 4 or with no number is left out and reported',
+      [impPick('gpa')({ gpa: '4.3' }), impPick('gpa')({ gpa: 'good' }), impPick('gpa')({ gpa: '4.005' })],
+      [[undefined, ['GPA "4.3" is not a number from 0 to 4.']], [undefined, ['GPA "good" is not a number from 0 to 4.']], [undefined, ['GPA "4.005" is not a number from 0 to 4.']]]);
+    eq('importRow: graduation through gradTermFromText; a short form it cannot read is reported with the text, never guessed',
+      [impPick('gradTerm')({ grad: 'May 2028' }), impPick('gradTerm')({ grad: 'Fall 2026' }), impPick('gradTerm')({ grad: 'December 2027' }), impPick('gradTerm')({ grad: 'Spring \'28' }),
+        impPick('gradTerm')({ grad: 'SP28' }), impPick('gradTerm')({ grad: '2029' }), impPick('gradTerm')({ grad: '' })],
+      [['S28', []], ['F26', []], ['F27', []], [undefined, ['Graduation "Spring \'28" is not a semester the site can read (like Spring 2028). Fix it by hand.']],
+        [undefined, ['Graduation "SP28" is not a semester the site can read (like Spring 2028). Fix it by hand.']],
+        [undefined, ['Graduation "2029" is not a semester the site can read (like Spring 2028). Fix it by hand.']], [undefined, []]]);
+    eq('importRow: the birthday becomes YYYY-MM-DD from M/D/YYYY (or YYYY-MM-DD); a two-digit year or a day that does not exist is reported',
+      [impPick('birthday')({ birthday: '1/31/2005' }), impPick('birthday')({ birthday: '12/5/2004' }), impPick('birthday')({ birthday: '2005-01-31' }),
+        impPick('birthday')({ birthday: '1/31/05' }), impPick('birthday')({ birthday: '2/30/2005' }), impPick('birthday')({ birthday: 'Jan 31' }), impPick('birthday')({ birthday: '' })],
+      [['2005-01-31', []], ['2004-12-05', []], ['2005-01-31', []], [undefined, ['Birthday "1/31/05" is not a date like 1/31/2005.']],
+        [undefined, ['Birthday "2/30/2005" is not a date like 1/31/2005.']], [undefined, ['Birthday "Jan 31" is not a date like 1/31/2005.']], [undefined, []]]);
+    eq('importRow: the phone is kept as its 10 digits (a leading US 1 dropped); any other count is reported',
+      [impPick('phone')({ phone: '803.555.0101' }), impPick('phone')({ phone: '+1 (803) 555-0101' }), impPick('phone')({ phone: '555-0101' }), impPick('phone')({ phone: '' })],
+      [['8035550101', []], ['8035550101', []], [undefined, ['Phone "555-0101" is not a 10-digit number.']], [undefined, []]]);
+    eq('importRow: emails are trimmed and lower case; one that is not an address is reported',
+      [impPick('personalEmail')({ personalEmail: 'Q@Example.org' }), impPick('personalEmail')({ personalEmail: 'avery at example' }), impPick('schoolEmail')({ schoolEmail: 'aq@' })],
+      [['q@example.org', []], [undefined, ['Personal email "avery at example" is not an email address.']], [undefined, ['School email "aq@" is not an email address.']]]);
+    eq('importRow: LinkedIn gets https://www.linkedin.com (no scheme, m., a country host), then OpsCore.linkedinUrl must take it',
+      [impPick('linkedin')({ linkedin: 'https://www.linkedin.com/in/aq' }), impPick('linkedin')({ linkedin: 'http://uk.linkedin.com/in/aq/' }), impPick('linkedin')({ linkedin: 'M.LinkedIn.com/in/aq' }),
+        impPick('linkedin')({ linkedin: 'N/A' }), impPick('linkedin')({ linkedin: '' })],
+      [['https://www.linkedin.com/in/aq', []], ['https://www.linkedin.com/in/aq/', []], ['https://www.linkedin.com/in/aq', []], [undefined, []], [undefined, []]]);
+    eq('importRow: a LinkedIn answer the card could not show is reported, not stored (a name, another site, a look-alike, no profile, a script, a port, a backslash)',
+      ['Avery Quill', 'https://example.com/in/aq', 'https://www.linkedin.com@evil.example/in/x', 'linkedin.com.evil.example/in/x', 'linkedin.com', 'javascript:alert(1)',
+        'https://www.linkedin.com:8443/in/aq', 'linkedin.com/in/a\\b'].map(function (v) { var r = imp({ linkedin: v }); return [r.profile.linkedin, r.problems.length]; }),
+      [[undefined, 1], [undefined, 1], [undefined, 1], [undefined, 1], [undefined, 1], [undefined, 1], [undefined, 1], [undefined, 1]]);
+    eq('importRow: the LinkedIn problem names the answer', imp({ linkedin: 'Avery Quill' }).problems, ['LinkedIn "Avery Quill" is not a linkedin.com profile link.']);
+    eq('importRow: the resume (a Drive open?id= link, the first of several) becomes a Drive file link, kept only when the bank answer starts with y',
+      [[imp().profile.resumeUrl, imp().profile.resumeBankOk], [imp({ bankOk: 'yes, that is fine' }).profile.resumeUrl, imp({ bankOk: 'y' }).profile.resumeBankOk],
+        [imp({ resume: 'https://drive.google.com/open?id=One1, https://drive.google.com/open?id=Two2' }).profile.resumeUrl],
+        [imp({ resume: 'https://drive.google.com/file/d/Fd_9/view?usp=sharing' }).profile.resumeUrl]],
+      [['https://drive.google.com/file/d/AbC_12-x/view', true], ['https://drive.google.com/file/d/AbC_12-x/view', true],
+        ['https://drive.google.com/file/d/One1/view'], ['https://drive.google.com/file/d/Fd_9/view']]);
+    eq('importRow: a bank answer that is not yes (or blank) drops the resume link quietly and stores false',
+      [imp({ bankOk: 'No' }).profile, imp({ bankOk: '' }).profile.resumeBankOk, imp({ bankOk: 'No' }).problems],
+      [{ major: 'Mechanical Engineering', minor: 'Mathematics', gradTerm: 'S28', linkedin: 'https://www.linkedin.com/in/avery-quill', resumeBankOk: false, bio: 'Builds robots.\nRuns.', societies: 'ASME, Example Society' }, false, []]);
+    eq('importRow: a resume cell that is not a Drive file link (another site, an odd id) is reported, not stored; the bank OK stays',
+      [imp({ resume: 'https://evil.example/cv.pdf' }).profile.resumeUrl, imp({ resume: 'https://evil.example/cv.pdf' }).profile.resumeBankOk, imp({ resume: 'https://drive.google.com/open?id=a"b' }).profile.resumeUrl,
+        imp({ resume: 'javascript:alert(1)' }).problems],
+      [undefined, true, undefined, ['Resume "javascript:alert(1)" is not a Google Drive file link.']]);
+    var impLong = new Array(1001).join('b');
+    eq('importRow: a bio of 1000 characters is kept; over that it is reported and left out, never cut; the same for technical societies',
+      [imp({ bio: impLong }).profile.bio === impLong, imp({ bio: impLong + 'b' }).profile.bio, imp({ bio: impLong + 'b' }).problems,
+        imp({ societies: impLong + 's' }).profile.societies, imp({ societies: impLong + 's' }).problems],
+      [true, undefined, ['Bio is 1001 characters (1000 at most). Shorten it by hand.'], undefined, ['Technical societies is 1001 characters (1000 at most). Shorten it by hand.']]);
+    eq('importRow: a minor of N/A, none, no or a dash is left out; a major or minor over 200 characters is reported',
+      ['N/A', 'n/a ', 'None', 'no', '-', '--', 'NA', 'Not applicable'].map(function (v) { return imp({ minor: v }).profile.minor; }).concat([imp({ major: new Array(202).join('m') }).problems]),
+      [undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, ['Major is 201 characters (200 at most). Shorten it by hand.']]);
+    eq('importRow: a major of N/A, none or a dash is left out quietly too (never stored as his major)',
+      ['N/A', 'None', '-'].map(function (v) { var r = imp({ major: v }); return [r.profile.major, r.problems]; }), [[undefined, []], [undefined, []], [undefined, []]]);
+    eq('importRow: none, N/A and a dash for technical societies, bio and LinkedIn are left out quietly',
+      [imp({ societies: 'None' }).profile.societies, imp({ bio: 'N/A' }).profile.bio, imp({ linkedin: '-' }).profile.linkedin, imp({ societies: 'None', bio: 'n/a', linkedin: '-' }).problems],
+      [undefined, undefined, undefined, []]);
+    eq('importRow: text that looks like markup is kept as plain text',
+      [imp({ bio: '<img src=x onerror=alert(1)>' }).profile.bio, imp({ name: '<b>Avery</b> Quill' }).name],
+      ['<img src=x onerror=alert(1)>', '<b>Avery</b> Quill']);
+    eq('importRow: a major, minor or email that starts like a spreadsheet formula is reported, not stored (it would go to the Brother List)',
+      [impPick('major')({ major: '=IMPORTDATA("https://example.com/x")' }), impPick('minor')({ minor: '+SUM(1,2)' }), impPick('personalEmail')({ personalEmail: '=cmd@example.com' }),
+        impPick('schoolEmail')({ schoolEmail: '-x@example.edu' }), impPick('major')({ major: 'C++ and Systems' })],
+      [[undefined, ['Major "=IMPORTDATA("https://example.com/x")" starts like a spreadsheet formula.']], [undefined, ['Minor "+SUM(1,2)" starts like a spreadsheet formula.']],
+        [undefined, ['Personal email "=cmd@example.com" starts like a spreadsheet formula.']], [undefined, ['School email "-x@example.edu" starts like a spreadsheet formula.']],
+        ['C++ and Systems', []]]);
+    eq('importRow: the roll number is its first number (OpsCore.rollKey); the timestamp is read with or without AM/PM, else null',
+      [imp({ roll: '#0901 X!' }).roll, imp({ roll: 'N/A' }).roll, imp({ timestamp: '12/14/2026 1:45:12 PM' }).timeMs === imp().timeMs, imp({ timestamp: '2026-12-14 13:45:12' }).timeMs === imp().timeMs,
+        imp({ timestamp: '12/14/2026 12:05:00 AM' }).timeMs === new Date(2026, 11, 14, 0, 5, 0).getTime(), imp({ timestamp: 'yesterday' }).timeMs, imp({ timestamp: '2/30/2026 10:00:00' }).timeMs, imp({ timestamp: '' }).timeMs],
+      ['901', '', true, true, true, null, null, null]);
+    eq('importRow: a row with every cell blank is a blank row; junk gives a blank row too',
+      [C.importRow(impHead.map, IMP_FIELDS.map(function () { return ' '; })).blank, C.importRow(impHead.map, []).blank, C.importRow(null, null).blank, imp().blank],
+      [true, true, true, false]);
+    eq('importRow: only these record and profile fields, and every value a string but GPA (number) and the bank OK (boolean)',
+      (function () {
+        var r = imp(), types = {};
+        Object.keys(r.record).concat(Object.keys(r.profile)).forEach(function (k) { types[k] = typeof (k in r.record ? r.record[k] : r.profile[k]); });
+        return [Object.keys(r.record), Object.keys(r.profile), types];
+      })(),
+      [['gpa', 'phone', 'personalEmail', 'schoolEmail', 'birthday'], ['major', 'minor', 'gradTerm', 'linkedin', 'resumeUrl', 'resumeBankOk', 'bio', 'societies'],
+        { gpa: 'number', phone: 'string', personalEmail: 'string', schoolEmail: 'string', birthday: 'string', major: 'string', minor: 'string', gradTerm: 'string',
+          linkedin: 'string', resumeUrl: 'string', resumeBankOk: 'boolean', bio: 'string', societies: 'string' }]);
+
+    eq('namesAgree: the account name and the form name share a last name (the Family Tree rule); a first name alone, another last name or nothing does not',
+      [C.namesAgree('Avery Quill', 'Avery J. Quill'), C.namesAgree('Avery Quill Jr.', ['Avery Quill']), C.namesAgree('Sam Rivera Garcia', 'Sam Rivera'), C.namesAgree('José Peña', 'Jose Pena'),
+        C.namesAgree('Avery Quill', 'Avery'), C.namesAgree('Avery Quill', 'Avery Other'), C.namesAgree('Avery Quill', ''), C.namesAgree('', 'Avery Quill'), C.namesAgree('Avery Quill', ['', 'Avery Quill'])],
+      [true, true, true, true, false, false, false, false, true]);
+    eq('importNamesAgree: the import also needs the first names to agree (the same, or one starts the other: Sam and Samuel); a shared last name alone is not enough',
+      [['Avery Quill', 'Avery J. Quill'], ['Sam Rivera', 'Samuel Rivera'], ['Samuel J. Rivera', 'Sam Rivera'], ['José Peña', 'jose pena'], ['Avery Quill Jr.', 'AVERY QUILL'], ['Avery Quill', 'A. Quill'],
+        ['John Smith', 'Mike Smith'], ['Sam Rivera Garcia', 'Carlos Garcia Lopez'], ['Avery Quill', 'Blake Quill'], ['Avery Quill', 'Avery'], ['Avery Quill', 'Avery Other'], ['', 'Avery Quill'], ['Avery Quill', '']]
+        .map(function (p) { return C.importNamesAgree(p[0], p[1]); }),
+      [true, true, true, true, true, true, false, false, false, false, false, false, false]);
+
+    // The plan: rows in file order (row 2 is the first answer), matched to accounts by roll number.
+    var ipDir = {
+      u1: { name: 'Avery Quill', rollNumber: '901', status: 'active' }, u2: { name: 'Blake Fenn', rollNumber: '902X!', status: 'coop' },
+      u3: { name: 'Cam Rook', rollNumber: '903', status: 'active' }, u4: { name: 'Cal Rook', rollNumber: '0903', status: 'active' },
+      u5: { name: 'Dana Pend', rollNumber: '904', status: 'pending' }, u6: { name: 'Eli Pledge', rollNumber: '905', status: 'pnm' },
+      u7: { name: 'Finn Lund', rollNumber: '906', status: 'alumnus' }, u8: { name: 'Gray Moss', rollNumber: '907', status: 'active' },
+      u9: { name: 'Hale Park', rollNumber: '908', status: 'active' }, u10: { name: 'Ira Vance', rollNumber: '910', status: 'active' },
+      u11: { name: 'Jay Wren', rollNumber: '911', status: 'abroad' }, u12: { name: 'Kit Rook', rollNumber: '903', status: 'pnm' }, junk: 'x'
+    };
+    var ipRows = [
+      imp({ timestamp: '12/1/2026 9:00:00', gpa: '3.1' }),                                                            // 2: Avery, older
+      imp({ name: 'Blake Fenn', roll: '902', gpa: 'great' }),                                                          // 3
+      imp({ name: 'Cam Rook', roll: '903' }),                                                                          // 4: two brother accounts
+      imp({ name: 'Dana Pend', roll: '904' }),                                                                         // 5: pending only
+      imp({ name: 'Eli Pledge', roll: '905' }),                                                                        // 6: pledge only
+      imp({ name: 'Someone Else', roll: '906' }),                                                                      // 7: the name does not agree
+      imp({ name: 'No Roll', roll: '' }),                                                                              // 8
+      imp({ name: 'Jo Nobody', roll: '999' }),                                                                         // 9
+      imp({ name: 'Gray Moss', roll: '907' }),                                                                         // 10: sent his own update
+      imp({ name: 'Hale Park', roll: '908' }),                                                                         // 11: already imported
+      C.importRow(impHead.map, IMP_FIELDS.map(function () { return ''; })),                                            // 12: blank
+      imp(),                                                                                                           // 13: Avery, newer
+      imp({ name: 'Ira Vance', roll: '910', timestamp: 'yesterday' }),                                                 // 14
+      imp({ name: 'Ira Vance', roll: '910' }),                                                                         // 15
+      imp({ name: 'Jay Wren', roll: '911', timestamp: '' })                                                            // 16: one answer, no time
+    ];
+    function ipStamp(o, src) { var r = JSON.parse(JSON.stringify(o)); r.updatedAt = '2026-12-15T12:00:00.000Z'; r.updatedBy = 'uA'; r.source = src; return r; }
+    var ipRecords = { u8: ipStamp({ phone: '8035550199' }, 'update-S27'), u9: ipStamp(ipRows[9].record, 'form-F26-import') };
+    var ipProfiles = { u9: ipStamp(ipRows[9].profile, 'form-F26-import'), u2: ipStamp(ipRows[1].profile, 'form-F26-import') };
+    var ip = C.importPlan(ipRows, ipDir, ipRecords, ipProfiles);
+    eq('importPlan: counts (blank rows apart; the older answer of a roll is replaced by its latest)', [ip.answers, ip.blank, ip.older], [14, 1, 1]);
+    eq('importPlan: ready to import, by name: the latest answer per roll, and only the part that changed is written',
+      ip.ready.map(function (x) { return [x.uid, x.row, x.roll, x.name, x.formName, x.write, x.problems]; }),
+      [['u1', 13, '901', 'Avery Quill', 'Avery Quill', { record: true, profile: true }, []],
+        ['u2', 3, '902', 'Blake Fenn', 'Blake Fenn', { record: true, profile: false }, ['GPA "great" is not a number from 0 to 4.']],
+        ['u11', 16, '911', 'Jay Wren', 'Jay Wren', { record: true, profile: true }, []]]);
+    eq('importPlan: the latest answer wins (Avery\'s GPA from row 13, not row 2)', ip.ready[0].record.gpa, 3.57);
+    eq('importPlan: already imported with the same values: nothing to write', ip.same.map(function (x) { return [x.uid, x.row]; }), [['u9', 11]]);
+    eq('importPlan: a brother who sent his own update on the site is skipped (his data is never overwritten), with why', ip.skipped.map(function (x) { return [x.uid, x.row, x.name, x.why]; }),
+      [['u8', 10, 'Gray Moss', 'His details were saved on the site (by him or an officer).']]);
+    eq('importPlan: not imported, by row: two accounts, pending or pledge only, names that do not agree, no roll, no account, no time to tell the latest',
+      ip.unmatched.map(function (x) { return [x.row, x.roll, x.formName, x.account || '', x.why]; }),
+      [[4, '903', 'Cam Rook', '', 'Two or more accounts have this roll number.'],
+        [5, '904', 'Dana Pend', '', 'No brother account has this roll number.'],
+        [6, '905', 'Eli Pledge', '', 'No brother account has this roll number.'],
+        [7, '906', 'Someone Else', 'Finn Lund', 'The name does not match the account with this roll number.'],
+        [8, '', 'No Roll', '', 'No roll number.'],
+        [9, '999', 'Jo Nobody', '', 'No brother account has this roll number.'],
+        [14, '910', 'Ira Vance', '', 'Two or more answers for this roll number, and the time of one cannot be read.'],
+        [15, '910', 'Ira Vance', '', 'Two or more answers for this roll number, and the time of one cannot be read.']]);
+    eq('importPlan: two answers with the same time: the later row wins',
+      C.importPlan([imp({ gpa: '2.0' }), imp({ gpa: '2.5' })], ipDir, {}, {}).ready.map(function (x) { return [x.row, x.record.gpa]; }), [[3, 2.5]]);
+    eq('importPlan: junk in gives an empty plan', C.importPlan(null, null, null, null), { answers: 0, blank: 0, older: 0, ready: [], same: [], skipped: [], unmatched: [] });
+    var ipW = C.importWrites(ip, 'uA', '2026-12-15T13:00:00.000Z');
+    eq('importWrites: whole records and profiles with source form-F26-import, updatedAt and updatedBy (the admin); only the parts that changed',
+      [Object.keys(ipW).sort(), ipW['memberRecords/u1'], ipW['memberProfiles/u11'].source, ipW['memberProfiles/u11'].updatedBy],
+      [['memberProfiles/u1', 'memberProfiles/u11', 'memberRecords/u1', 'memberRecords/u11', 'memberRecords/u2'],
+        { gpa: 3.57, phone: '8035550101', personalEmail: 'avery.quill@example.com', schoolEmail: 'aquill@example.edu', birthday: '2005-01-31',
+          updatedAt: '2026-12-15T13:00:00.000Z', updatedBy: 'uA', source: 'form-F26-import' }, 'form-F26-import', 'uA']);
+    // Re-importing the same file: apply the writes, plan again, nothing left to write.
+    function ipApply(store, w, node) { var s = JSON.parse(JSON.stringify(store)); Object.keys(w).forEach(function (p) { var k = p.split('/'); if (k[0] === node) { if (w[p] === null) delete s[k[1]]; else s[k[1]] = w[p]; } }); return s; }
+    var ipRec2 = ipApply(ipRecords, ipW, 'memberRecords'), ipProf2 = ipApply(ipProfiles, ipW, 'memberProfiles');
+    var ip2 = C.importPlan(ipRows, ipDir, ipRec2, ipProf2);
+    eq('importPlan: re-importing the same file writes nothing (every match already imported, the same skipped and not matched)',
+      [ip2.ready.length, ip2.same.map(function (x) { return x.uid; }), ip2.skipped.map(function (x) { return x.uid; }), ip2.unmatched.length, C.importWrites(ip2, 'uA', 'later')],
+      [0, ['u1', 'u2', 'u9', 'u11'], ['u8'], 8, {}]);
+    var ipFix = [imp({ minor: 'None', gpa: '' })];
+    var ip3 = C.importPlan(ipFix, ipDir, ipRec2, ipProf2), ipW3 = C.importWrites(ip3, 'uA', 'later');
+    eq('importPlan: a corrected file replaces what the import stored (a field left blank goes away); a part left empty is removed',
+      [ip3.ready.map(function (x) { return x.write; }), 'gpa' in ipW3['memberRecords/u1'], 'minor' in ipW3['memberProfiles/u1'],
+        C.importWrites({ ready: [{ uid: 'u1', record: {}, profile: { major: 'X' }, write: { record: true, profile: false } }] }, 'uA', 't')],
+      [[{ record: true, profile: true }], false, false, { 'memberRecords/u1': null }]);
+    eq('importPlan: a record the import wrote but a profile he saved himself: the whole brother is skipped',
+      C.importPlan([imp()], ipDir, { u1: ipStamp({ gpa: 3 }, 'form-F26-import') }, { u1: ipStamp({ bio: 'mine' }, 'update-S27') }).skipped.map(function (x) { return x.uid; }), ['u1']);
+    eq('importPlan: data stored with no source at all counts as his own (skipped)',
+      C.importPlan([imp()], ipDir, { u1: { phone: '8035550100' } }, {}).skipped.map(function (x) { return x.uid; }), ['u1']);
+    eq('importWrites: refuses without the admin\'s uid or the time',
+      [function () { C.importWrites(ip, '', 't'); }, function () { C.importWrites(ip, 'uA', ''); }].map(function (f) { try { f(); return 'no error'; } catch (e) { return e.message; } }),
+      ['Sign in again to import.', 'The import needs the time (now).']);
+
+    // Answers that share a roll number are one man's only when the names agree with the account (both orders).
+    var ipMixDir = { u1: { name: 'Avery Quill', rollNumber: '901', status: 'active' }, u2: { name: 'Blake Fenn', rollNumber: '910', status: 'active' } };
+    var ipMixLater = C.importPlan([imp({ timestamp: '12/1/2026 9:00:00' }), imp({ name: 'Blake Fenn', roll: '901', timestamp: '12/2/2026 9:00:00', phone: '803-555-0110' })], ipMixDir, {}, {});
+    var ipMixEarlier = C.importPlan([imp({ name: 'Blake Fenn', roll: '901', timestamp: '12/1/2026 9:00:00', phone: '803-555-0110' }), imp({ timestamp: '12/2/2026 9:00:00' })], ipMixDir, {}, {});
+    function ipMixShow(p) { return [p.ready.map(function (x) { return [x.uid, x.row, x.record.phone]; }), p.unmatched.map(function (x) { return [x.row, x.formName, x.account, x.why]; }), p.older]; }
+    eq('importPlan: another man\'s LATER answer on his roll: his own answer is still imported, the other is its own not-matched row, nothing counted as older',
+      ipMixShow(ipMixLater), [[['u1', 2, '8035550101']], [[3, 'Blake Fenn', 'Avery Quill', 'The name does not match the account with this roll number.']], 0]);
+    eq('importPlan: another man\'s EARLIER answer on his roll: listed as not matched (never hidden in the older count), his own answer imported',
+      ipMixShow(ipMixEarlier), [[['u1', 3, '8035550101']], [[2, 'Blake Fenn', 'Avery Quill', 'The name does not match the account with this roll number.']], 0]);
+    var ipMix3 = C.importPlan([imp({ timestamp: '12/1/2026 9:00:00', gpa: '3.1' }), imp({ name: 'Blake Fenn', roll: '901', timestamp: '12/3/2026 9:00:00' }), imp({ timestamp: '12/2/2026 9:00:00', gpa: '3.2' })], ipMixDir, {}, {});
+    eq('importPlan: the latest of HIS answers wins and only his older ones count as replaced',
+      [ipMix3.ready.map(function (x) { return [x.row, x.record.gpa]; }), ipMix3.older, ipMix3.unmatched.map(function (x) { return x.row; })], [[[4, 3.2]], 1, [3]]);
+    var ipNoAcct = C.importPlan([imp({ roll: '999', timestamp: '12/1/2026 9:00:00' }), imp({ name: 'Jo Nobody', roll: '999', timestamp: '12/2/2026 9:00:00' })], ipMixDir, {}, {});
+    eq('importPlan: with no account (or two) for a roll, every answer is listed on its own row, none counted as older',
+      [ipNoAcct.unmatched.map(function (x) { return [x.row, x.formName, x.why]; }), ipNoAcct.older],
+      [[[2, 'Avery Quill', 'No brother account has this roll number.'], [3, 'Jo Nobody', 'No brother account has this roll number.']], 0]);
+
+    // A mistyped roll that lands on a brother with the same last name is not matched (the first names must agree too).
+    var ipSmith = C.importPlan([imp({ name: 'Mike Smith', roll: '601', phone: '803-555-0110', gpa: '2.1' }), imp({ name: 'Carlos Garcia Lopez', roll: '505' }), imp({ name: 'Samuel Rivera', roll: '507' })],
+      { john: { name: 'John Smith', rollNumber: '601', status: 'active' }, mike: { name: 'Mike Smith', rollNumber: '610', status: 'active' },
+        sam: { name: 'Sam Rivera Garcia', rollNumber: '505', status: 'active' }, sr: { name: 'Sam Rivera', rollNumber: '507', status: 'active' } }, {}, {});
+    eq('importPlan: Mike Smith on John Smith\'s roll, Carlos Garcia Lopez on Sam Rivera Garcia\'s: not matched, nothing written to either; Samuel Rivera on Sam Rivera\'s matches',
+      [ipSmith.ready.map(function (x) { return x.uid; }), ipSmith.unmatched.map(function (x) { return [x.row, x.formName, x.account]; })],
+      [['sr'], [[2, 'Mike Smith', 'John Smith'], [3, 'Carlos Garcia Lopez', 'Sam Rivera Garcia']]]);
+
+    // A question missing from the file (deleted or renamed column) keeps what the import stored for it.
+    var IMP_DROP = ['phone', 'linkedin', 'bankOk', 'bio'];
+    function impDropHead(drop) { return C.importHeaderMap(IMP_HEAD.filter(function (h, i) { return drop.indexOf(IMP_FIELDS[i]) === -1; })); }
+    function impDrop(drop, o) { return C.importRow(impDropHead(drop).map, impCells(o).filter(function (c, i) { return drop.indexOf(IMP_FIELDS[i]) === -1; })); }
+    var ipFullW = C.importWrites(C.importPlan([imp()], ipDir, {}, {}), 'uA', 't1');
+    var ipKeepRec = ipApply({}, ipFullW, 'memberRecords'), ipKeepProf = ipApply({}, ipFullW, 'memberProfiles');
+    var ipKeep = C.importPlan([impDrop(IMP_DROP, { major: 'Physics', phone: '803-555-0177' })], ipDir, ipKeepRec, ipKeepProf);
+    var ipKeepW = C.importWrites(ipKeep, 'uA', 't2'), ipKeepP = ipKeepW['memberProfiles/u1'] || {};
+    eq('importRow: fields lists only what the file\'s columns answer (no column, no field; the resume needs the bank question too)',
+      impDrop(IMP_DROP, {}).fields, ['gpa', 'personalEmail', 'schoolEmail', 'birthday', 'major', 'minor', 'gradTerm', 'societies']);
+    eq('importPlan: a question missing from the file keeps what the import stored for it (phone, LinkedIn, the resume and its bank OK, the bio); the rest is replaced',
+      [impDropHead(IMP_DROP).missing, ipKeep.ready.map(function (x) { return x.write; }), ipKeepW['memberRecords/u1'],
+        [ipKeepP.major, ipKeepP.linkedin, ipKeepP.resumeUrl, ipKeepP.resumeBankOk, ipKeepP.bio, ipKeepP.societies, ipKeepP.source]],
+      [['Phone', 'LinkedIn', 'Resume (it needs the resume bank question)', 'Resume bank OK', 'Bio'], [{ record: false, profile: true }], undefined,
+        ['Physics', 'https://www.linkedin.com/in/avery-quill', 'https://drive.google.com/file/d/AbC_12-x/view', true, 'Builds robots.\nRuns.', 'ASME, Example Society', 'form-F26-import']]);
+    eq('importPlan: the same file without those questions, again: nothing to write',
+      C.importPlan([impDrop(IMP_DROP, {})], ipDir, ipKeepRec, ipKeepProf).same.map(function (x) { return x.uid; }), ['u1']);
+    var ipNoCv = C.importPlan([impDrop(['resume'], { bankOk: 'No' })], ipDir, ipKeepRec, ipKeepProf), ipNoCvW = C.importWrites(ipNoCv, 'uA', 't3')['memberProfiles/u1'] || {};
+    eq('importPlan: a resume kept from before goes when the bank answer is now no (the rules and the Resume bank need the OK)',
+      [ipNoCvW.resumeBankOk, 'resumeUrl' in ipNoCvW, ipNoCvW.bio], [false, false, 'Builds robots.\nRuns.']);
+
+    // A brother whose update was sent on the site is skipped, even when the import wrote his record and he changed nothing.
+    var ipUp = C.importPlan([imp({ timestamp: '12/15/2026 9:00:00', phone: '803-555-0177' })], ipDir, ipKeepRec, ipKeepProf,
+      { S27: { u1: { status: 'active', submittedAt: '2027-01-10T12:00:00.000Z' }, u2: { status: 'active', submittedAt: '2027-01-10T12:00:00.000Z' } }, F26: null, junk: 'x' });
+    eq('importPlan: his update was sent on the site (any term): skipped, with why; nothing written',
+      [ipUp.ready.length, ipUp.skipped.map(function (x) { return [x.uid, x.why]; }), C.importWrites(ipUp, 'uA', 't')], [0, [['u1', 'His update was sent on the site.']], {}]);
+    eq('importPlan: updates that are empty or junk skip nobody',
+      C.importPlan([imp()], ipDir, {}, {}, { S27: { u1: {} }, F26: 'x', S28: { u1: 'x' } }).ready.map(function (x) { return x.uid; }), ['u1']);
+
+    // An answer is never imported while a later answer with his name is not matched (the later one has a mistyped roll).
+    var ipHoldDir = { u396: { name: 'Avery Quill', rollNumber: '396', status: 'active' }, u2: { name: 'Founder Two', rollNumber: '2', status: 'alumnus' } };
+    var ipHold = C.importPlan([imp({ roll: '396', timestamp: '12/1/2026 9:00:00', phone: '803-555-0101' }), imp({ roll: 'PC2 396', timestamp: '12/14/2026 9:00:00', phone: '803-555-0199' })], ipHoldDir, {}, {});
+    eq('importPlan: his later answer is not matched (roll "PC2 396" reads as 2): the older one is not imported either, and both rows say why',
+      [ipHold.ready.length, ipHold.older, ipHold.unmatched.map(function (x) { return [x.row, x.roll, x.why]; })],
+      [0, 0, [[2, '396', 'A later answer with his name (row 3) is not matched, so this one is not imported either. Fix that row in the file and pick it again.'],
+        [3, '2', 'The name does not match the account with this roll number.']]]);
+    var ipHold2 = C.importPlan([imp({ roll: '', timestamp: '12/1/2026 9:00:00' }), imp({ roll: '396', timestamp: '12/14/2026 9:00:00' })], ipHoldDir, {}, {});
+    eq('importPlan: an OLDER not-matched answer with his name does not hold back his later one',
+      [ipHold2.ready.map(function (x) { return [x.uid, x.row]; }), ipHold2.unmatched.map(function (x) { return [x.row, x.why]; })], [[['u396', 3]], [[2, 'No roll number.']]]);
+    eq('IMPORT_SOURCE is form-F26-import', C.IMPORT_SOURCE, 'form-F26-import');
     // ── Family tree (js/family-tree-core.js): a small chapter with one family of four and one loner ──
     var T = window.FamilyTreeCore;
     var tree = {
@@ -773,6 +1648,68 @@
     var again = T.restorePlan(forOfficers);
     eq('tree backup: restoring an officer backup gives the same private part', again.priv, { g: { status: 'removed', note: 'Name withheld' } });
     eq('tree backup: restoring an officer backup gives the same public records', again.members.g, T.cleanRecord(T.splitMember(gone).member));
+
+    // ── Family tree card: a brother's own profile (memberProfiles, sent on his semester update) over the tree's values ──
+    // Accounts match tree members by roll number with OpsCore.rollKey's rule (the first number, leading zeros dropped).
+    var ptTree = {
+      a: { name: 'Ava Lindqvist', roll: 1 }, b: { name: 'Ben Okafor', roll: 42 }, c: { name: 'Cal Dimitrov', roll: 55 },
+      d: { name: 'Theo Marsh', roll: 80 }, e: { name: 'Erin Castillo' }, f: { name: 'Fay Twin', roll: 90 }, g: { name: 'Gil Twin', roll: 90 }
+    };
+    var ptDir = {
+      uA: { name: 'Ava Lindqvist', rollNumber: '0001' }, uB: { name: 'Ben Okafor', rollNumber: '42X!' }, uC1: { name: 'Cal Dimitrov', rollNumber: '55' }, uC2: { name: 'Cal Dimitrov', rollNumber: '055' },
+      uE: { name: 'Erin Castillo', rollNumber: '' }, uF: { name: 'Fay Twin', rollNumber: '90' }, uP: { name: 'Theo Marsh', rollNumber: '80', status: 'pending' }, uJ: 'junk'
+    };
+    eq('tree profiles: an account matches the tree member with its roll (first number, leading zeros dropped, office signs ignored)', T.profileUids(ptTree, ptDir), { a: 'uA', b: 'uB' });
+    eq('tree profiles: a roll two accounts share, a roll two tree members share, no roll, or a pending account matches nobody (never guess)',
+      ['c', 'd', 'e', 'f', 'g'].map(function (id) { return T.profileUids(ptTree, ptDir)[id] || null; }), [null, null, null, null, null]);
+    eq('tree profiles: nothing read gives no matches', [T.profileUids(ptTree, null), T.profileUids(null, ptDir)], [{}, {}]);
+    // A pledge has no roll number yet: what is in his box was typed by him or filled in by the sign-up autofill. And a
+    // typo in any roll must not put one man's profile, photo and resume on another man's card.
+    var ptTree2 = { f12: { name: 'Founder Twelve', roll: 12 }, m7: { name: 'Founder Seven', roll: 7 }, k: { name: 'Kai Lund', roll: 30 }, p: { name: 'Parker Pledge' } };
+    eq('tree profiles: a pledge account never matches, even on a roll no one else has (Founder Twelve keeps his tree values)',
+      T.profileUids(ptTree2, { uP: { name: 'Parker Pledge', rollNumber: '12', status: 'pnm' } }), {});
+    eq('tree profiles: an account whose name does not agree with the tree member\'s matches nobody (a typo in the roll)',
+      T.profileUids(ptTree2, { u9: { name: 'Parker Pledge', rollNumber: '7', status: 'active' } }), {});
+    eq('tree profiles: a pledge on the same roll does not keep the brother from his own profile',
+      T.profileUids(ptTree2, { uK: { name: 'Kai Lund', rollNumber: '30', status: 'alumnus' }, uP: { name: 'Parker Pledge', rollNumber: '30', status: 'pnm' } }), { k: 'uK' });
+    eq('tree names agree when they share a last name: short first names, Jr., full name or nickname, any case, accents and apostrophes',
+      [T.namesAgree('Sam Rivera', { name: 'Samuel Rivera' }), T.namesAgree('Samuel Rivera Jr.', { name: 'Sam Rivera' }), T.namesAgree('Sam Rivera', { name: 'Sam', fullName: 'Samuel J. Rivera' }),
+        T.namesAgree('Sam Rivera Garcia', { name: 'Sam Rivera' }), T.namesAgree('Ana Smith', { name: 'Ana Smith-Jones' }), T.namesAgree('LIAM O\'BRIEN', { name: 'Liam OBrien' }),
+        T.namesAgree('José Peña', { name: 'Jose Pena' }), T.namesAgree('Bo Ng III', { name: 'Bo Ng' })],
+      [true, true, true, true, true, true, true, true]);
+    eq('tree names do not agree on another last name, a shared first name, a last name that is the other\'s first name, a lone initial, a first name alone, or nothing',
+      [T.namesAgree('Parker Pledge', { name: 'Founder Twelve' }), T.namesAgree('Sam Rivera', { name: 'Sam Lund' }), T.namesAgree('Sam Parker', { name: 'Parker Pledge' }), T.namesAgree('Sam R', { name: 'Sam', fullName: 'Samuel R Lund' }),
+        T.namesAgree('Sam', { name: 'Sam Rivera' }), T.namesAgree('', { name: 'Sam Rivera' }), T.namesAgree('Sam Rivera', {}), T.namesAgree('Sam Rivera', null), T.namesAgree(null, { name: 'Sam Rivera' }),
+        T.namesAgree('Jr.', { name: 'Jr' })],
+      [false, false, false, false, false, false, false, false, false, false]);
+    eq('tree Me: the one tree member with his roll whose name agrees (same rule), else nobody',
+      [T.memberByRoll(ptTree, '42Z!', 'Ben Okafor'), T.memberByRoll(ptTree, '001', 'Ava Lindqvist'), T.memberByRoll(ptTree, 42, 'Ben Okafor'), T.memberByRoll(ptTree, '90', 'Fay Twin'),
+        T.memberByRoll(ptTree, '7', 'Ben Okafor'), T.memberByRoll(ptTree, '', 'Ben Okafor'), T.memberByRoll(ptTree, null, 'Ben Okafor'), T.memberByRoll(ptTree2, '12', 'Parker Pledge'), T.memberByRoll(ptTree, '42')],
+      ['b', 'a', 'b', null, null, null, null, null, null]);
+    var treeCard = { id: 'b', name: 'Ben Okafor', fullName: 'Benjamin Okafor', roll: 42, pledgeClass: 'Beta', bigId: 'a', major: 'Chemical Engineering', minor: 'Math', grad: 'May 2027',
+      roles: 'Scribe - 2025', linkedin: 'https://www.linkedin.com/in/ben-tree', offices: { scribe: 'past' }, status: 'resigned', note: 'Officers only' };
+    var benProfile = { major: 'Biomedical Engineering', minor: 'Chemistry', gradTerm: 'F27', linkedin: 'https://uk.linkedin.com/in/ben-profile', bio: 'Builds robots.',
+      societies: 'BMES, IEEE', resumeUrl: 'https://drive.google.com/ben', resumeBankOk: true, updatedBy: 'uB', source: 'update-S27',
+      name: 'Not His Name', roll: 7, status: 'removed', note: 'forged', fullName: 'Forged Name', offices: { regent: 'current' } };
+    var cv = T.cardView(treeCard, benProfile);
+    eq('tree card: his profile wins for major, minor, graduation and LinkedIn, and adds bio, societies and the resume link',
+      [cv.major, cv.minor, cv.grad, cv.linkedin, cv.bio, cv.societies, cv.resumeUrl], ['Biomedical Engineering', 'Chemistry', 'Fall 2027', 'https://uk.linkedin.com/in/ben-profile', 'Builds robots.', 'BMES, IEEE', 'https://drive.google.com/ben']);
+    eq('tree card: name, roll, class, family, offices, roles, standing and note always come from the tree (a profile cannot set them)',
+      [cv.id, cv.name, cv.fullName, cv.roll, cv.pledgeClass, cv.bigId, cv.roles, cv.offices, cv.status, cv.note],
+      ['b', 'Ben Okafor', 'Benjamin Okafor', 42, 'Beta', 'a', 'Scribe - 2025', { scribe: 'past' }, 'resigned', 'Officers only']);
+    eq('tree card: no profile (none matched, not read yet, refused) shows the tree values', [T.cardView(treeCard, null), T.cardView(treeCard, undefined), T.cardView(treeCard, 'junk')].map(function (v) {
+      return [v.major, v.minor, v.grad, v.linkedin, v.bio, v.societies, v.resumeUrl];
+    }), [0, 1, 2].map(function () { return ['Chemical Engineering', 'Math', 'May 2027', 'https://www.linkedin.com/in/ben-tree', '', '', '']; }));
+    eq('tree card: blank or bad profile values fall back to the tree (graduation not a term code, a look-alike or http LinkedIn, text that is not text)',
+      (function () { var v = T.cardView(treeCard, { major: '   ', minor: 5, gradTerm: 'Spring 2028', linkedin: 'https://linkedin.com.evil.example/in/x', bio: { x: 1 }, societies: ' ' }); return [v.major, v.minor, v.grad, v.linkedin, v.bio, v.societies]; })(),
+      ['Chemical Engineering', 'Math', 'May 2027', 'https://www.linkedin.com/in/ben-tree', '', '']);
+    eq('tree card: the resume link only with the resume bank OK (true) and https',
+      [T.cardView(treeCard, { resumeUrl: 'https://drive.google.com/x' }).resumeUrl, T.cardView(treeCard, { resumeUrl: 'https://drive.google.com/x', resumeBankOk: 'true' }).resumeUrl,
+        T.cardView(treeCard, { resumeUrl: 'javascript:alert(1)', resumeBankOk: true }).resumeUrl, T.cardView(treeCard, { resumeUrl: 'http://example.com/cv', resumeBankOk: true }).resumeUrl], ['', '', '', '']);
+    eq('tree card: a bad LinkedIn left in the tree is dropped too', [T.cardView({ name: 'X', linkedin: 'javascript:alert(1)' }, null).linkedin, T.cardView({ name: 'X', linkedin: 'http://www.linkedin.com/in/x' }, null).linkedin], ['', '']);
+    eq('tree card: the graduation in words is OpsCore.gradText\'s', [T.cardView({}, { gradTerm: 'S28' }).grad, T.cardView({}, { gradTerm: 'F26' }).grad], [C.gradText('S28'), C.gradText('F26')]);
+    eq('tree card: neither the tree member nor the profile is changed', (function () {
+      var m = { name: 'A', major: 'X' }, p = { major: 'Y' }; T.cardView(m, p); return [m, p]; })(), [{ name: 'A', major: 'X' }, { major: 'Y' }]);
 
     // ── Family tree wheel zoom: the step follows the distance, not the number of events ──
     function r3(x) { return Math.round(x * 1000) / 1000; }

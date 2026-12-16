@@ -3,7 +3,9 @@
  * Runs the real portal/js/admin.js (User Management) render against a tiny fake DOM and a fake users listener.
  * Any Google account can write its own pending record, and the rules do not check that the name is text, so the
  * page must still list everyone when a pending name is a number, true or an object: one bad record must not stop
- * every admin from approving, editing or deleting anyone. Never touches the live database. Every name is invented.
+ * every admin from approving, editing or deleting anyone. Delete removes the account with his private member record,
+ * profile and photo in one update (OpsCore.accountDeleteWrites), and its confirm says what goes and what stays.
+ * Never touches the live database. Every name is invented.
  * Usage: node scripts/admin-tests.js
  */
 'use strict';
@@ -20,9 +22,14 @@ function eq(name, got, want) {
   else { fail++; console.log('FAIL — ' + name + '\n  got  ' + g + '\n  want ' + w); }
 }
 
-/** Loads admin.js on a fresh fake page and resolves with render(users) for that page. */
-function page() {
-  var els = {};
+/**
+ * Loads admin.js on a fresh fake page and resolves with render(users) for that page. render.deleteButton(uid, name)
+ * hands back the Delete button's click handler the page attached for that uid; render.log holds the confirm texts and
+ * the multi-path updates the page sent (opts.confirm: the answer to every confirm, default yes).
+ */
+function page(opts) {
+  opts = opts || {};
+  var els = {}, log = { confirms: [], updates: [], alerts: [] }, buttons = {};
   // A fake element: enough for admin.js to fill tables and keep the Show select's options (the "Show: Other"
   // option is added or removed by value, ahead of the "positions" option).
   function node(props) {
@@ -54,10 +61,23 @@ function page() {
     Array: Array, RegExp: RegExp, isNaN: isNaN, isFinite: isFinite, parseInt: parseInt, parseFloat: parseFloat,
     document: {
       readyState: 'complete', addEventListener: function () {},
-      getElementById: el, querySelectorAll: function () { return []; }, querySelector: function () { return null; },
+      getElementById: el, querySelector: function () { return null; },
+      // The Delete buttons the rows hold, one per uid in the last render (the fake DOM does not parse the rows' HTML).
+      querySelectorAll: function (sel) {
+        if (sel !== '.btn-delete-user') return [];
+        return Object.keys(buttons).map(function (uid) {
+          var b = buttons[uid];
+          return { getAttribute: function (a) { return a === 'data-uid' ? uid : (a === 'data-name' ? b.name : null); },
+            addEventListener: function (ev, fn) { if (ev === 'click') b.click = fn; } };
+        });
+      },
       createElement: function () { return node(); }
     },
-    firebase: { database: function () { return { ref: function () { return { on: function (ev, cb) { listener = cb; } }; } }; } }
+    confirm: function (m) { log.confirms.push(m); return opts.confirm !== false; },
+    alert: function (m) { log.alerts.push(m); },
+    firebase: { database: function () { return { ref: function () {
+      return { on: function (ev, cb) { listener = cb; }, update: function (u) { log.updates.push(JSON.parse(JSON.stringify(u))); return Promise.resolve(); } };
+    } }; } }
   };
   sandbox.window = sandbox;
   var context = vm.createContext(sandbox);
@@ -69,8 +89,10 @@ function page() {
   vm.runInContext(read('portal/js/admin.js'), context, { filename: 'portal/js/admin.js' });
   return new Promise(function (r) { setTimeout(r, 20); }).then(function () {
     if (!listener) throw new Error('admin.js did not listen to users');
-    return function render(users) {
+    function render(users) {
       ['count-pending', 'count-members', 'tbody-pending', 'tbody-members'].forEach(function (id) { delete els[id]; });
+      buttons = {};
+      Object.keys(users || {}).forEach(function (uid) { buttons[uid] = { name: (users[uid] && users[uid].name) || uid, click: null }; });
       try { listener({ val: function () { return users; } }); }
       catch (e) { return 'threw: ' + e.message; }
       // Member rows only: the section heads ("Active 3") are rows too, with the class group-row.
@@ -78,7 +100,10 @@ function page() {
         pendingRows: el('tbody-pending').children.length,
         memberRows: el('tbody-members').children.filter(function (tr) { return tr.className !== 'group-row'; }).length,
         show: el('member-filter').children.map(function (o) { return o.value; }).join(',') };
-    };
+    }
+    render.deleteButton = function (uid) { return buttons[uid] && buttons[uid].click; };
+    render.log = log;
+    return render;
   });
 }
 
@@ -105,6 +130,27 @@ page().then(function (render) {
   eq('a member with an unknown status is listed, and Show offers Other before Officers', render(odd),
     { pending: 2, members: 3, pendingRows: 2, memberRows: 3, show: ',active,coop,pnm,alumni,other,positions' });
   eq('Show drops Other again once nobody needs it', render(users('Rowan Vale')), WANT);
+}).then(function () {
+  // Delete removes the account with the private member record, the profile and the photo (readable by members holders
+  // and every approved member otherwise); ledger, attendance and status history stay.
+  return page().then(function (render) {
+    render(users('Rowan Vale'));
+    var click = render.deleteButton('B2');
+    eq('Delete: each row has its button', typeof click, 'function');
+    click.call({ getAttribute: function (a) { return a === 'data-uid' ? 'B2' : 'Jordan Pike'; } });
+    return new Promise(function (r) { setTimeout(r, 5); }).then(function () {
+      eq('Delete: the confirm names what is removed and what stays', render.log.confirms,
+        ['Delete "Jordan Pike"? Their account, private member record (GPA, phone, emails, birthday), profile and photo are removed. Ledger, attendance, status history and semester updates stay. This cannot be undone.']);
+      eq('Delete: ONE update removes users, directory, memberRecords, memberProfiles and memberPhotos for him, nothing else',
+        render.log.updates, [{ 'users/B2': null, 'directory/B2': null, 'memberRecords/B2': null, 'memberProfiles/B2': null, 'memberPhotos/B2': null }]);
+    });
+  });
+}).then(function () {
+  return page({ confirm: false }).then(function (render) {
+    render(users('Rowan Vale'));
+    render.deleteButton('P1').call({ getAttribute: function (a) { return a === 'data-uid' ? 'P1' : 'Cal Lowe'; } });
+    eq('Delete: a cancelled confirm writes nothing', [render.log.confirms.length, render.log.updates], [1, []]);
+  });
 }).then(function () {
   console.log('');
   console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');

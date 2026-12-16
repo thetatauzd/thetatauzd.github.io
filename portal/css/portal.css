@@ -2196,3 +2196,117 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 
 /* User Management: what a pending sign-up asked for */
 .asked-for { font-size: 0.875rem; font-weight: 400; color: var(--muted); }
+
+/* ── Semester update (update.html) ──
+   One reading column (760px): the page head (the semester, his name and roll), This semester (brothers only: the
+   status choices, the away details for co-op and abroad, the Early Alumnus request), then Your info with Send at its
+   end. Fields run the width of their card under 13px caps labels, like the Treasurer's forms. */
+.ops-section.update-page { max-width: calc(var(--reading-max) + 3rem); }
+.update-page .banner { margin: 0 0 1rem; }
+.update-page .card-note { margin-top: 0; }
+.ops-section.update-page .field { max-width: none; }
+.update-page .field-label { margin: 1rem 0 0.375rem; font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.update-page .up-set { min-width: 0; margin: 0; padding: 0; border: 0; }
+.update-page .up-set legend { margin-top: 0; padding: 0; }
+.update-page .up-choices { max-height: none; overflow: visible; }
+.update-page .pick-list input[type="radio"] { width: 1.15rem; height: 1.15rem; flex: 0 0 auto; margin: 0; }
+.update-page .check-line { margin-top: 0.5rem; }
+.update-page .check-line input { width: 20px; height: 20px; margin: 0; flex: 0 0 auto; }
+.update-page .up-early { margin-top: 1rem; }
+.update-page textarea.field { min-height: 6rem; resize: vertical; }
+/* The photo: a 96px square (the 192px picture), Add or Change, and Remove under it */
+.up-photo-row { display: flex; align-items: center; gap: 1rem; }
+.up-photo { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; width: 96px; height: 96px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--parchment); font-size: 0.8125rem; color: var(--muted); }
+.up-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.up-photo-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; min-width: 0; }
+.update-page .up-photo-status:empty { margin: 0; }
+/* A problem he must fix before Send: right above the field, under its label (above the choices for the status) */
+.update-page .up-field-error { margin: 0 0 0.375rem; font-weight: 600; }
+.update-page .up-continue { margin-top: 0.75rem; }
+/* "Go on" under the page message (cannot load, no window) lines up with that message; the one under Send stays centred */
+.update-page > .up-continue { text-align: left; }
+
+/* ── Brother updates (brother-updates.html) ──
+   One column (760px): the window line, four tiles, the tabs (Status, Not sent yet, Brother List) with Export to Excel
+   beside them, then the cards of the open tab. Lists are .stack-list rows with their buttons under the meta line;
+   the Everyone table is a .stack-table (a stacked row per brother on phones). */
+.ops-section.bu-page { max-width: calc(var(--reading-max) + 3rem); }
+.bu-page > .banner { margin: 0 0 1rem; }
+.bu-page .card-note { margin-top: 0; }
+.bu-page .stat-tiles { margin: 0 0 1.25rem; }
+.bu-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.ops-section .bu-bar .bu-tabs { flex: 1 1 16rem; min-width: 0; }
+.bu-bar .btn { flex: 0 0 auto; }
+.bu-page #export-status { margin: 0.5rem 0 1rem; }
+.bu-page #export-status:empty { margin: 0 0 1rem; }
+.bu-roll { font-weight: 400; color: var(--muted); white-space: nowrap; }
+.bu-page .portal-card .stack-list { margin-top: 0.75rem; }
+.bu-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+.bu-page .ea-form .field { max-width: 14rem; }
+.bu-page .ea-note { margin: 0.5rem 0 0; }
+.bu-page .ea-change { margin-top: 0.25rem; }
+.bu-page .ea-change > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; font-size: 0.9375rem; font-weight: 600; color: var(--maroon); }
+.bu-page #ea-treasurer { margin: 0.75rem 0 0; }
+.bu-page #everyone-search { margin-bottom: 0.75rem; }
+/* Changes for the Brother List: a row per brother (his name, the Brother List row it matched), then a 44px tick line
+   per cell ("Major  Mechanical Engineering to Civil Engineering", the old value struck through) and, after the update,
+   that cell's result chip under it. Long values wrap; chips may wrap too. */
+.bu-page .bl-fields { list-style: none; margin: 0.25rem 0 0; padding: 0; }
+.ops-section.bu-page .bl-field { align-items: flex-start; padding: 0.625rem 0; }
+.bu-page .bl-field input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0.125rem 0 0; accent-color: var(--maroon); }
+.bu-page .bl-text { min-width: 0; overflow-wrap: anywhere; }
+/* The meta lines and the row's key carry free-length text (a name from the Brother List, an officer's name, the
+   fields sent, a result): they wrap inside the card instead of the shared .stack-row-meta and .stack-row-key nowrap. */
+.bu-page .bl-card .stack-row-meta > * { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.bu-page .bl-card .stack-row-key { flex-shrink: 1; min-width: 0; max-width: 100%; white-space: normal; }
+.bu-page .bl-warn { color: var(--warn); font-weight: 600; overflow-wrap: anywhere; }
+.bu-page .bl-name { margin-right: 0.25rem; font-weight: 700; color: var(--ink); }
+.bu-page .bl-from { color: var(--muted); text-decoration: line-through; }
+.bu-page .bl-from.bl-empty { font-style: italic; text-decoration: none; }
+.bu-page .bl-to-word { color: var(--muted); }
+.bu-page .bl-to { font-weight: 600; color: var(--ink); }
+.bu-page .bl-result { margin: -0.375rem 0 0.375rem 1.85rem; }
+.bu-page .bl-card .chip { white-space: normal; text-align: left; }
+.bu-page .bl-sub { margin: 1.5rem 0 0; font-size: 1.0625rem; }
+.bu-page .bl-bar { margin-top: 1rem; }
+.bu-page .bl-bar:not(:has(.btn:not(.hidden))) { display: none; }
+@media (max-width: 768px) {
+  /* A long value ("Abroad, Dec 2 · Early Alumnus asked") wraps under the right edge of its line; its label ("His
+     update") keeps its width and never breaks inside a word. */
+  .bu-table td[data-label] { white-space: normal; overflow-wrap: break-word; }
+  .bu-table td[data-label]::before { flex: 0 0 auto; white-space: nowrap; }
+}
+
+/* ── Resume bank (resume-bank.html) ──
+   One reading column (760px): the page head, one card of .stack-list rows (name; major | graduation; Resume and
+   LinkedIn links), then how to add yours. A long name or major wraps inside the card instead of the shared
+   .stack-row-meta nowrap. */
+.ops-section.rb-page { max-width: calc(var(--reading-max) + 3rem); }
+.rb-page .stack-row-meta > * { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.rb-page .rb-links { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin: 0.5rem 0 0; font-weight: 600; }
+.rb-page .rb-links a { display: inline-block; padding: 0.5rem 0; }
+
+/* ── Fall 2026 import (import-updates.html, admins) ──
+   One reading column (760px): the file card, the counts, then the lists (to import, not matched, skipped, already
+   imported). A long name, answer, note or file name wraps inside the card instead of the shared .stack-row-meta nowrap. */
+.ops-section.iu-page { max-width: calc(var(--reading-max) + 3rem); }
+.iu-page #iu-preview > .card-note { margin-top: 0; }
+.iu-page #iu-missing { margin: 0 0 1rem; }
+.iu-page .stat-tiles { margin: 0 0 1.25rem; }
+.iu-page .portal-card .stack-list { margin-top: 0.75rem; }
+.iu-page .stack-row-meta > * { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.iu-page .stack-row-note { overflow-wrap: anywhere; }
+.iu-page .status-line { overflow-wrap: anywhere; }   /* a long file name with no spaces wraps inside the file card */
+.iu-page .iu-left-out { color: var(--warn); }
+.iu-page .iu-actions { margin-top: 1rem; }
+.iu-page .iu-actions:not(:has(.btn:not(.hidden))) { display: none; }
+
+/* Family tree card: a brother's own profile (bio, technical societies, resume link) under the head.
+   A long major and minor make the text beside the photo taller than the photo: the photo then stays at the top, next
+   to the name (a short head still centres the text on the photo). Technical societies sit under the head, full width. */
+.ft-card-head > .ft-card-photo { align-self: flex-start; }
+.ft-card-text { min-width: 0; overflow-wrap: anywhere; }
+.ft-card-links { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0.25rem 0 0; }
+.ft-card-links a { display: inline-block; padding: 0.5rem 0; }
+.ft-societies { margin: 0 0 0.6rem; overflow-wrap: anywhere; }
+.ft-bio { margin: 0 0 0.6rem; font-size: 0.9375rem; white-space: pre-line; overflow-wrap: anywhere; }

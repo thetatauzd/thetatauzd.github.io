@@ -12,7 +12,7 @@ thetatauzd.org, but they are still public on GitHub.
 ## Principles
 
 1. **Configuration is data.** Positions, statuses, event types and every policy number live under `settings/` and are edited on the Settings page (with history). Defaults are in `OpsCore.DEFAULTS`; `OpsCore.withDefaults(stored)` fills gaps, so a missing setting is never an error.
-2. **Rules know capabilities, not positions.** `users/{uid}/perms` is derived from the person's positions (`OpsCore.permsFor`) every time an admin saves them. Rules check `perms/finance`, `perms/attendance`, `perms/standards`, `perms/service`, `perms/pledges`, `perms/settings`, `perms/tree`; admin (`role === 'admin'`) passes everything. Adding a position never touches rules. Only an admin may give a position `settings`, `standards` or `tree` (Chapter Settings → Positions, `js/settings.js`); this is enforced by the page only, the rules guard is Phase 7 (not published yet).
+2. **Rules know capabilities, not positions.** `users/{uid}/perms` is derived from the person's positions (`OpsCore.permsFor`) every time an admin saves them. Rules check `perms/finance`, `perms/attendance`, `perms/standards`, `perms/service`, `perms/pledges`, `perms/settings`, `perms/tree`, `perms/members` (member records, label "Member records"; every exec position holds it, like every other capability); admin (`role === 'admin'`) passes everything. Adding a position never touches rules. Only an admin may give a position `settings`, `standards`, `tree` or `members` (Chapter Settings → Positions; the list is `OpsCore.ADMIN_ONLY_PERMS`, the page locks those boxes for non-admins and `savePositions` sends their raw stored value, or nothing when none is stored, via `OpsCore.positionPermsToSave`); the rules guard enforces the same four.
 3. **Terms.** Operational nodes are keyed by term (`F26`, `S27`). `settings/currentTerm` names the live one. Starting a term carries service shortfall demerits (`rollover/`) and, when ticked, unpaid balances (`carried` entries and one `balance_{old}` charge). It also saves the closing term's numbers (`terms/{old}/policy`) and pledge list (`pnm`, `pnmSaved`). See Term rollover.
 4. **Append-only money and discipline.** Ledger entries and adjustments are never edited; add a `reversal` or a correcting entry. The ledger rule refuses overwrites (`!data.exists()`); adjustments are append-only by the rules only once Phase 7 is published (today `adjustments` can be edited from the console). Every officer write carries `createdBy`, `createdByName`, `createdAt` (`PortalOps.audit`).
 5. **Legacy `role` string stays.** Older pages and the voting rules key on `users/{uid}/role`. It is recomputed by `OpsCore.roleFor` on every save:
@@ -34,12 +34,13 @@ directory/{uid}      { name, rollNumber, status, positions, sortOrder, pledgedIn
                                                                   -- pledgedIn only when set
 roster/{roll}        { name }                                             -- sign-up autofill (child reads only)
 rosterByName/{key}   { roll, name }                                       -- key = OpsCore.rosterNameKey(name) (none when empty or long)
-statusHistory/{uid}/{id}  { from, to, effective, by, byName, at }                   -- appended by saveUser on every status change
+statusHistory/{uid}/{id}  { from, to, effective, by, byName, at }                   -- appended on every status change (userWrites:
+                                                                                    -- saveUser, and an admin's Semester Start)
 meta/schemaVersion   2
 ```
 Statuses (`settings/statuses`): `pending, active, coop, abroad, pnm, alumnus` (labels Pending approval, Active, Co-op, Abroad, Pledge, Alumni; `inactive` and `graduated` were removed in December 2026, when nobody held them). Each has `countsAsActive` (on roll call, quorum, "active brothers"), `chargedDues`, `votes`. Every non-pending status can sign in. Only `active` votes. A status change takes effect at the next roll call: attendance only counts events where the person has a mark, and roll call only writes marks for people whose status `countsAsActive` that night.
 
-Write path: `PortalOps.saveUser(uid, patch, profile)`, which recomputes perms and role, mirrors `directory/`, `roster/`, `rosterByName/` in one multi-path update. `PortalOps.migrateUsers` upgrades old role-only records (idempotent).
+Write path: `PortalOps.saveUser(uid, patch, profile, extra)`, which recomputes perms and role, mirrors `directory/`, `roster/`, `rosterByName/` in one multi-path update. The users, directory and statusHistory paths come from `PortalOps.userWrites(uid, cur, patch, profile, settings)` (no reads, no write; the effective day is `patch.statusEffective`), which Semester Setup's Start also uses for the new term's statuses. `PortalOps.migrateUsers` upgrades old role-only records (idempotent).
 
 **Pledge rules** (owner's decision, December 2026). New initiates are full brothers from the day they are made
 active (they vote, are on roll call and the Demerits roster, and see brother links), but for the ONE term they
@@ -157,7 +158,12 @@ ledger/{term}/{uid}/{entryId}   { type: charge|payment|waiver|plan|carried|rever
 The dues charge for a term uses the fixed key `dues_{term}` so "Charge dues to all active" is idempotent. Charges copied from the Fall 2026 sheet, buy-outs and `balance_{old}` charges carry `accruesLate: false`. `OpsCore.ledgerSummary(entries, settings, {asOf})` returns each charge with `paid, waived, remaining, status (paid|waived|carried|plan|fee|late|unpaid), lateFee` and a `balance`; the totals are `totalCharged`, `totalPaid`, `totalWaived`, `totalCarried`, `lateFees` and `overpaid` (money only: payments beyond what the charge needed after waivers and carries, so a waiver bigger than the charge is not overpaid). Status `fee` means the principal is paid and only the late fee is left. `OpsCore.lateFeeFor` implements the ladder; accrual stops at settlement or waiver and pauses from a plan's date until its `planDueDate`.
 
 - A charge is reversed with a `reversal` whose `reverses` is the charge key, only when `OpsCore.canReverseCharge`: nothing paid or carried on it, not already reversed, and the key is not `buyout_` or `balance_`. Every reversal needs a reason (`note`).
-- `OpsCore.duesCharge` is the one "has a dues charge" rule (home tile, "Already charged" note, Charge dues). A reversed `dues_{term}` key can never be written again (`keyReversed`): charge a fee instead.
+- `OpsCore.duesCharge` is the one "has a dues charge" rule (home tile, "Already charged" note, Charge dues). The charge under the fixed key (`dues_{term}`, `pnmdues_{term}`) comes first, so a fee whose free-text name holds "dues" ("National dues") is never taken for the chapter dues; with no such key, the first charge whose item reads as dues (the Fall 2026 sheet copy, a fee charged after a reversal). `OpsCore.termDuesCharge(summary, term)` is that term's `dues_{term}` charge only (the Early Alumnus reversal uses it). A reversed `dues_{term}` key can never be written again (`keyReversed`): charge a fee instead.
+- An approved Early Alumnus pays his fee, never brother dues (`OpsCore.earlyAlumApproved`, the rule Start uses): the
+  Treasurer page reads `earlyAlum/{term}` (a refused read, `finance` alone, is fine) and leaves out of "Already charged",
+  the Dues paid tile and Charge dues anyone whose decision is approved or whose ledger holds an unreversed Early
+  Alumnus fee; Charge dues' confirm counts them ("N approved Early Alumni pay the Early Alumnus fee instead. They are
+  skipped.").
 - A payment is at least $0.01, in whole cents (a typed 0 is refused). A blank amount records the full amount owed.
 - A buy-out is a `buyout_{id}` charge + a `buyout_{id}_pay` payment (method `buyout`) + the Standards adjustment. To undo one: reverse the payment, **Waive** the buy-out charge (it cannot be reversed), and add a Standards counter-adjustment.
 - Overpaid advice on the Treasurer page: refund it, or reverse the payment and record it again on what they owe. A credit is never carried to the next term.
@@ -189,6 +195,261 @@ pledgeAttendance/{classId}/{meetingId}/{uid} { present, markedBy, markedAt }
 ```
 `OpsCore.pledgeReadiness` checks hours, events, weeks and exams against `policy.pledge`. `createClass` refuses a label whose key already exists.
 
+## Brother updates (member records)
+
+Each semester every brother (active, co-op, abroad) and every pledge sends an update: his status for the semester, an
+Early Alumnus request and his info. The math is pure in `ops-core.js` (`mustSendUpdate`, `openUpdateTerm`,
+`nextTerm`, `termStartDay`, `isUpdateExempt`, `portalPath`, `updateReturnPath`, `nextStatus`, `statusChanges`, `brotherListDiff`, `listText`, `formulaLike`, `listNameMatches`, `earlyAlumEntries`, `duesStatusFlag`, `termDuesCharge`, `gradTermFromText`,
+`gradText`, `updateCounts`, `updateNotSent`, `earlyAlumRequests`, `statusesToApply`, `startStatusChanges`, `startDuesPayers`, `startCarryUids`, `windowState`, `accountDeleteWrites`, `earlyAlumApproved`, `adminsAfter`, `alumniBeforeGrad`, `earlyAlumDecision`, `sheetCell`, `httpsUrl`, `linkedinUrl`, `resumeBankRows`; the Fall 2026 import: `parseCsv`, `importHeaderMap`,
+`importRow`, `namesAgree`, `importNamesAgree`, `importPlan`, `importWrites`, `IMPORT_SOURCE`). `members` is the capability
+("Member records").
+
+```
+memberRecords/{uid}       { gpa (number 0 to 4), phone, personalEmail, schoolEmail, birthday 'YYYY-MM-DD',
+                            updatedAt, updatedBy (the writer's uid),
+                            source ('update-S27', 'officer-update-S27', 'form-F26-import') }
+                            -- PRIVATE: only the brother, members holders and admins read it
+memberProfiles/{uid}      { major, minor, gradTerm 'S28', bio (<= 1000), linkedin 'https://www.linkedin.com/...',
+                            societies (<= 1000), resumeUrl 'https://...' (<= 500, only while resumeBankOk is true),
+                            resumeBankOk (boolean), updatedAt, updatedBy (the writer's uid), source }
+                            -- every approved member reads it (Family Tree card, Resume bank); .indexOn resumeBankOk
+memberPhotos/{uid}        { data: 'data:image/jpeg;base64,...' (<= 90000), w: 192, h: 192, bytes, createdAt, by (the writer's uid) }
+                            -- the family tree photo's shape and limit, kept apart so listing profiles downloads no photo
+updates/{term}/{uid}      { status: active|coop|abroad|alumnus, away: { where, org, leaveDate, returnDate, distance },
+                            earlyAlum (true: he asks for Early Alumnus), submittedAt (required),
+                            statusAt (when his status answer last changed: kept when he sends the same status again) }
+updateMarks/{term}/{uid}  { enteredBy, enteredByName, enteredAt,                    -- an officer filled it in for him
+                            appliedAt, appliedBy, appliedByName, appliedStatus,     -- his status was applied (Apply, or an admin's Start)
+                            brotherList: { sentAt, sentBy, sentByName,              -- the last send
+                                           fields: { major|minor|graduation|phone|schoolEmail|personalEmail: value sent } } }
+                                           -- fields: every field written this term, the last value of each
+updateWindows/{term}      { opensAt 'YYYY-MM-DD' (required), opensAtMs (number, required), closesAtMs (number),
+                            createdBy, createdByName, createdAt }
+earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 'YYYY-MM-DD' (both required),
+                            decidedBy (the writer's uid), decidedByName, decidedAt,
+                            feeChargeKey ('earlyalum_{term}', or 'earlyalum_{term}_2' when that key is taken), duesReversalKey }
+```
+- Every node lists its fields; the rules refuse any other field. Short text is at most 200 characters. `updatedBy`,
+  `by` and `decidedBy` must be the uid of whoever writes them.
+- A blank field is removed (written as `null`). An empty string is also accepted for `birthday`, `gradTerm`,
+  `linkedin`, `resumeUrl` and the away dates, so a blank form field never refuses a whole send. GPA has no blank: remove it.
+- **The window.** The rules cannot read a date string, so `opensAtMs` is the opening moment in ms. A brother may write
+  his own `updates/{term}/{uid}` only while `opensAtMs <= now` and (`closesAtMs` is missing or `now < closesAtMs`), by
+  the server clock. That is the same test as `OpsCore.mustSendUpdate`, so a brother the takeover sends to the update
+  page can always send it (`scripts/rules-check.js` checks that they agree). The takeover and the update page use the
+  server's clock too (the phone's clock plus `.info/serverTimeOffset`), so a phone set a day ahead changes nothing.
+  Opening the next term's window writes the previous one's `closesAtMs` in the same update, so a window stays open
+  until the next one opens. A `members` holder or an admin can write an update at any time.
+  Semester Setup's **Brother updates** card (admins and `settings` holders) opens the window for the term after the
+  current one only (`OpsCore.nextTerm`; the opening day defaults to `OpsCore.termStartDay`, January 1 or August 1),
+  through `PortalMembers.openWindow`. So a term's window must be opened before Start: once the term has started, no
+  page opens it, and the Brother updates screen (newest window older than the current term) names the next term's
+  window as the one to open. Its line names the newest window (`OpsCore.termName`) and its state
+  (`OpsCore.windowState`: open now, not open yet, closed, or times that cannot be read, never "closed" for those)
+  and how many have sent (`OpsCore.updateCounts`). A `settings` holder without `members` (or admin) cannot
+  read `updates/{term}`, so the count says it cannot be read; members holders and admins see it. When
+  `updateWindows` itself cannot be read (the rules not published), Open the window is off and the line says why.
+- **The takeover** (`requireAuth` in `js/auth.js`): on every page that is not exempt (`OpsCore.isUpdateExempt`: the
+  update page, sign-in, pending, the voting pages, and the live-event pages, the Event timer and Attendance, whatever
+  the query; checked before anything is fetched, so the voting pages never load `ops-core.js`; `auth.js`
+  `UPDATE_EXEMPT_PAGES` holds the same list), for an account whose `users/{uid}` record holds a status (one with none
+  is not asked, though `getUserProfile` calls it active), it reads `updateWindows` and the server clock, picks the
+  newest open window (`OpsCore.openUpdateTerm`) and, for a brother or pledge it asks, his `updates/{term}/{uid}`. When
+  `OpsCore.mustSendUpdate` says so it calls `location.replace('/portal/update?return=' + encodeURIComponent(path))`.
+  Any error, refused read, junk value or a wait over 4 s lets the page load. Pages without `ops-core.js` load it on demand
+  with the page's own `?v=` (read from its `auth.js` tag). The update page follows `?return=` only to a portal page on
+  this site (`OpsCore.updateReturnPath`: `OpsCore.portalPath`, never the update page itself; the sign-in page's
+  `?redirect=` goes through `portalPath` too). If it cannot load, or the database refuses his send, it says so, offers
+  "Go on to the portal" and sets `sessionStorage['updateSkip:' + uid]` to `{ term, at }` (`PortalAuth.letThroughUpdate`:
+  the open term, or null when the page could not read the window, and the time): that tab is not sent back for that
+  term (any term when it is null) for 12 hours; after that, for another term, or in a new tab, he is asked again. A field he typed wrong is named and does not let him through
+  (`PortalMembers.send` marks it `err.field`). The page's own checks (no status, a blank away detail, a half-typed
+  date) show the message right above that field, tied with `aria-describedby`, and bring it into view; photo messages
+  show under the photo. `scripts/takeover-tests.js` and `scripts/update-page-tests.js` pin all of this.
+- **Officer marks** live in `updateMarks`, not in the update, so a brother's own save of `updates/{term}/{uid}` can
+  never wipe them. A brother reads his own marks and never writes them.
+  `enteredBy`, `appliedBy` and `brotherList/sentBy` must be the writer's uid or keep the value already stored, and
+  `brotherList/fields` must hold at least one field.
+- **Who writes these nodes** (nothing else in the code does):
+  - `PortalMembers.send` (`portal/js/members-db.js`, the update page): `memberRecords`, `memberProfiles`,
+    `memberPhotos`, `updates/{term}/{uid}` and, when an officer sends, the `enteredBy` marks;
+  - `PortalMembers.openWindow` (Semester Setup): `updateWindows`;
+  - the Fall 2026 import (`OpsCore.importWrites`): `memberRecords` and `memberProfiles`;
+  - Delete on User Management (`OpsCore.accountDeleteWrites`): removes `memberRecords`, `memberProfiles` and
+    `memberPhotos`;
+  - the Brother updates screen (below): `earlyAlum`, the `applied*` marks (Apply) and the `brotherList` marks;
+  - an admin's Start on Semester Setup: the `applied*` marks (see Term rollover).
+  `send` cleans every field and names a bad one before it writes anything (`err.field`), writes only what changed,
+  writes the photo only when it changed, and adds the `enteredBy` marks only when an officer sends. A major, minor,
+  phone or email that starts like a spreadsheet formula is refused (`OpsCore.formulaLike`: the first visible
+  character is `=`, or it starts with `+`, `-` or `@` and then either a `(` comes first after the signs and spaces,
+  or the value holds anywhere a character other than digits, spaces and ASCII punctuation, such as a letter or an en
+  dash; `+1 (803) 555-0199`, `-5` and a lone `-` are fine), the same test the Brother List script makes. A GPA typed
+  with a comma (`3,5`) is read as 3.5. LinkedIn is stored as `https://www.linkedin.com/...`: an `m.` or country host
+  (such as `uk.`) becomes `www.`, because the rule takes only `linkedin.com` and `www.linkedin.com`; the card and the
+  bank still show an older value on any `linkedin.com` subdomain (`OpsCore.linkedinUrl`). `send` also stamps
+  `statusAt` on an update with a status: the stored `statusAt` (or the stored `submittedAt`) when the status is the
+  same as the stored update's, else now, so re-sending only to fix a company name does not make an old answer new
+  again.
+- **The update page** (`update.html`, `js/update.js`) fills the form from `PortalMembers.load(uid, term, { strict:
+  true })`: a refused or failed read shows that the page cannot load (and lets him go on), never a blank form that
+  Send would then write over his stored values. It remembers every box as loaded and Send sends only the boxes that
+  differ, so a value saved meanwhile by an officer, the import or another tab stays. His answer for the semester
+  (status, away details, Early Alumnus request) goes whole, only when it changed or none is stored
+  (`OpsCore.mustSendUpdate`). `send(uid, term, parts, me, loaded)` refuses the whole Send (`err.stale`, nothing
+  written) when that answer is sent and the stored one's `submittedAt` is not the one the page loaded: "Your update
+  was saved again since this page opened ... Reload the page to see it. Nothing was saved." A send with nothing
+  changed writes nothing ("Nothing changed, so there was nothing to send."). So `submittedAt` and `statusAt` change
+  only when his answer changes, and an officer's fill-in that changes only contact details writes no `enteredBy` mark.
+  A **Go to voting** link sits at the top, outside the form. Alumni are not asked and have no menu entry; they reach
+  the page only by its address.
+- **Resume bank.** A resume link is kept only while `resumeBankOk` is true. The test sits on the whole profile
+  (`memberProfiles/{uid}` `.validate`), because a removed field runs no rule of its own: unticking (`false`) or
+  removing `resumeBankOk` (`null`) while a link is stored is refused, for officers too. The page removes `resumeUrl`
+  in the same update. The update refuses, with a message, a resume link that `OpsCore.httpsUrl` or a LinkedIn link
+  that `OpsCore.linkedinUrl` would not show (a port, a user name, a backslash, a host with an underscore, an accent
+  or a trailing dot), so a link he saves is a link the card and the bank show. Unticking still removes an older stored
+  link that would now be refused.
+  The Resume bank page (`resume-bank.html`, `js/resume-bank.js`; every approved member, pledges included, never a
+  pending sign-up: `PortalAuth.isMember`; its menu entry and its default Portal Links tile are for everyone too; the
+  default tile shows only until the chapter saves its own links, after which an admin adds it on Portal Links)
+  reads `memberProfiles` through the `resumeBankOk` index (`equalTo(true)`) and the directory, and lists
+  `OpsCore.resumeBankRows`: only `resumeBankOk === true` with an https link (`OpsCore.httpsUrl`) and a name in the
+  directory; name, major, graduation (`OpsCore.gradText`), LinkedIn (`OpsCore.linkedinUrl`: linkedin.com or a
+  subdomain) and the resume link, opened in a new tab with `rel="noopener noreferrer"`. Never a phone, an email, a
+  status or a bio. Every value goes in as text. `scripts/resume-bank-tests.js` pins it.
+- **On the Family Tree card.** A tree member's card shows his profile over the tree's values
+  (`FamilyTreeCore.cardView`, below under Family tree).
+- **Early Alumnus.** His request is `updates/{term}/{uid}/earlyAlum: true`. `earlyAlum/{term}/{uid}` is written at
+  the decision: a denial by `members` holders or admins, an approval only by admins or holders of both `members` and
+  `finance`. Approving writes money, so a `members`-only approval is refused even when it is written without the
+  ledger entries. After that only an admin may change or delete it. The approval's ledger entries also need `finance`
+  (or admin): one refused path refuses the whole update. So the page offers Approve to admins and to holders of
+  `members` and `finance`, and Deny to admins and `members` holders.
+- **The Brother updates screen** (`brother-updates.html`, `js/brother-updates.js`; admins and `members` holders,
+  "Brother updates" in Chapter Ops) works on the newest window's term. It reads that term through
+  `PortalMembers.loadTerm`, whose `denied` list names every part it could not read: a refused read shows a plain
+  "cannot be read yet" line, never a count or a list. Tabs: Status (the status changes, the Early Alumnus requests,
+  everyone's status), Not sent yet and Brother List; Export to Excel (every update with his info; `OpsCore.sheetCell` puts an
+  apostrophe before text that starts with `= + - @`).
+  - Status changes: before the term starts, exactly the changes Start applies (`startStatusChanges`, the Start
+    preview's list: one already applied or older than a later change by hand is left out), nothing to do on the page.
+    Both lists need `statusHistory`; a holder who cannot read it (`members` alone) is told they cannot be listed with
+    his access. An update that makes him Alumni in or before the graduation term on his profile
+    (`alumniBeforeGrad`) gets a warning chip and the same note as the Start preview.
+    While it is the current term, `statusesToApply`: an update (the earlier of its `statusAt` and its `submittedAt`,
+    so a `statusAt` typed into the database or set by a wrong clock never beats a later change by hand) or an Early
+    Alumnus approval (its `decidedAt`) dated after his last `statusHistory` entry and after `updateMarks appliedAt`, so
+    an old answer never undoes a change an admin made by hand; a passed graduation waits for Start. Apply is admin only:
+    `PortalOps.saveUser(uid, { status }, me, extra)` with `extra` = `updateMarks/{term}/{uid}/appliedAt, appliedBy,
+    appliedByName, appliedStatus`, all in saveUser's one update.
+  - A tab can stay open for days. Before the confirm and again before the write, Apply reads his
+    `users/{uid}/status`, `statusHistory/{uid}`, `updateMarks`, update and Early Alumnus decision again and recomputes
+    the change; a decision reads `earlyAlum/{term}/{uid}` and his update again. Both also read `settings/currentTerm`
+    again (a tab opened before Start and used after it would decide by the old phase), and a decision that writes money
+    reads his `ledger/{term}/{uid}` again after the confirm (a payment recorded while the confirm was open would
+    otherwise have his now paid dues reversed). When any of it differs from what the page showed, nothing is written:
+    "His status changed since this page loaded. Reload the page." (or "His Early Alumnus request or decision changed
+    ...", "The semester changed since this page loaded. Reload the page.", "His {term} charges or payments changed since
+    this page read them. Reload the page."). After a good write a failed reload says it was saved.
+  - Early Alumnus decision: `OpsCore.earlyAlumDecision` builds `earlyAlum/{term}/{uid}` and the ledger entries of that
+    term only (the reversal of his unpaid chapter dues `dues_{term}`, never a fee named "... dues", which the confirm
+    names as staying; the fee under `chargeKey`, none for a $0 fee, due 30 days after the later of the decision and
+    the term's first day, Jan 1 or Aug 1, so a decision made before the term starts is not late when the Treasurer
+    first sees it), each with
+    `createdBy`, `createdByName` and `createdAt`, from his ledger read for sure (`loadTermFacts` +
+    `requireReadable(all, ['ledger'])`). It throws on a bad input, a meeting date after today, a second approval or
+    a second fee; the page shows the message and writes nothing. When an admin approves in the current term his status
+    (Alumni) goes in the same update through `saveUser`'s `extra`; anyone else's approval leaves it to an admin's Apply,
+    and before the term starts Start applies it. When his dues stay charged (`duesKept`: paid on or carried) nothing is
+    reversed and the page says "Dues already paid: reverse the payment and the charge on the Treasurer page, then
+    refund or record it." The confirm names what the reversal removes (what he owed, late fees included). An admin may
+    change a decision: approved to denied reverses the unpaid fee in the same update (refused while anything is paid or
+    carried on it); his dues stay reversed (read from the ledger) and his status is set on User Management. When he
+    has no `dues_{term}` charge at all in the current term (`noDuesCharge`: approved before Start, which charges an
+    approved Early Alumnus no dues), the confirm and the line after say to charge his dues on the Treasurer page.
+  - Brother List ("Changes for the Brother List"), read when the tab is first opened, never automatic. The page asks
+    the RosterGateway Apps Script (`portal/apps-script/RosterGateway.gs`, through `PortalRoster` in `js/roster.js`)
+    for its version first: below 2 (or an "Unknown action" reply) it says "The Brother List script needs the new
+    version (owner step)." and asks nothing more. Then `rowsFor` (in parts of at most 200) with the roll numbers of
+    the brothers who sent an update, each as `OpsCore.rollKey` (its first number). Pledges are left out; a sender with
+    no roll number, a roll the list cannot hold (over 6 digits), or a roll another portal account also has (sender or
+    not) is listed as not matched and never sent. For each matched row `OpsCore.brotherListDiff(record, profile, row)`
+    lists the cells that differ (his values as `OpsCore.listText`: one line, invisible characters dropped), each with
+    a box ticked by default; when the row's name is not his (`OpsCore.listNameMatches`: neither last name is in the
+    other name, as with a mistyped roll) the row is flagged and its boxes start unticked. A roll on 0 or 2+ rows of
+    the list is listed as not matched. "Update Brother List (N selected)" confirms, then sends the ticked cells with
+    `updateRows` (in parts of at most 200), each with `from` (what the page showed) and the row's `name`: the script
+    writes a cell only when the row still has that name and the cell still shows `from`, so a cell changed since
+    comes back `changed since` and a row whose name changed writes nothing. Each cell shows its result; besides
+    `updated`, `same`, `changed since`, `no column` and `bad value` (empty, too long, more than one line, or
+    `formulaLike`), a cell that holds a formula comes back `formula` ("A formula on the Brother List: not written":
+    change it there by hand) and one the Sheet refuses (a validation rule, a protected range) comes back `refused`
+    ("The Brother List refused it: not written"); neither stops the other cells. A part that fails keeps the
+    script's message in the status line. Then one update writes `updateMarks/{term}/{uid}/brotherList` sentAt,
+    sentBy (the officer) and sentByName of this send and
+    `fields/{field}` = the value written, field by field, for each brother with a cell written, so the fields of an
+    earlier send stay. A brother with nothing left to change and a mark is listed as already sent ("Last sent ...");
+    one who edits again later shows only the new differences. Sheet values are escaped.
+    The script answers only admins and `members` holders (it reads the caller's own `users/{uid}` with his token) and
+    returns contact details only for portal accounts' roll numbers; see `portal/apps-script/README.md`.
+  - The Treasurer page flags brother dues charged to a status that no longer pays them (`duesStatusFlag`): a chip
+    "Charged dues, now Co-op", a note on what to do, and the Balances filter "Dues to fix". It reads no new node.
+- An approved member (not a pending sign-up) may write his own record and profile but never delete the whole node;
+  he may remove his own photo. Delete on User Management (admin) removes `memberRecords/{uid}`, `memberProfiles/{uid}`
+  and `memberPhotos/{uid}` with `users/{uid}` and `directory/{uid}` in one update (`OpsCore.accountDeleteWrites`); his
+  ledger, attendance, status history and semester updates stay, and the confirm says so.
+- **The Fall 2026 import** (`import-updates.html`, `js/import-updates.js`; admins only, "Fall 2026 import" in the
+  Admin menu). The admin downloads the Brother Updates Fall 2026 (Responses) sheet as a .csv file and picks it. The
+  file is read in the browser and never uploaded, and it must never be added to the repository. `OpsCore.parseCsv`
+  reads the cells (quoted cells, doubled quotes, line breaks inside, CRLF, a byte order mark; a cut-off quote is
+  refused, and so is a file with characters that could not be read, U+FFFD, as when Excel saves it as Windows-1252). `OpsCore.importHeaderMap` finds each question by its header (trimmed, lower case, spaces and line breaks
+  made one; the co-op details before co-op, the resume bank question before the resume upload); no Timestamp, Name or
+  Roll Number column, or two columns for one question, stops it. Co-op or abroad, its details, the Early Alumnus
+  answer and the picture (columns L, M, N and T) are never imported. `OpsCore.importRow(map, cells)` converts one
+  answer: GPA only when the whole cell is one (3.5, 3.50/4.0, 3.8 GPA), 0 to 4, two decimals, never guessed from a
+  number in other text ("1st semester" is reported); graduation through `gradTermFromText` (a short form like
+  "Spring '28" is reported for a hand fix, never guessed); birthday YYYY-MM-DD from M/D/YYYY (four-digit year);
+  phone its 10 digits; emails lower case; LinkedIn made `https://www.linkedin.com/...` and kept only when
+  `linkedinUrl` takes it; the resume (a Drive `open?id=` link) made `https://drive.google.com/file/d/<id>/view`, kept
+  only when the bank answer starts with y and `httpsUrl` takes it (`resumeBankOk` true or false); bio and technical
+  societies at most 1000, major and minor at most 200 (longer is reported, never cut); N/A, none or a dash left out.
+  Anything it cannot take is left out and named on the page. Its `fields` are the stored keys the file's columns
+  answer. `OpsCore.importPlan` groups answers by roll (`rollKey`) and matches them to the one brother account with
+  that roll (pending and pledge accounts left out). In a group, each answer whose name does not agree with the
+  account's is its own Not matched row (`OpsCore.importNamesAgree`: the last names agree, the Family Tree card's
+  `namesAgree`, and so do the first names, the same or one starting the other, so a brother who shares a last name
+  and mistypes a roll never lands on the other's record); of his answers the latest wins (by Timestamp; the later row
+  on a tie; two with a time it cannot read are reported) and only his older ones count as replaced. No roll, no
+  account or two accounts list every answer. An answer is not imported either while a later answer with his name is
+  not matched (a mistyped roll on the later one). Skipped, with why: a brother whose update was sent on the site
+  (`updates/{term}/{uid}` of any update window's term; members-db only restamps a part he changed, so a send with no
+  change keeps the import's source) or whose record or profile has any source but `form-F26-import` (his own update,
+  an officer's, or data with no source), so the import never overwrites his own data. A key whose question is not in
+  the file (a deleted or renamed column, named on the page) keeps what the import stored before; a resume link is
+  kept only with the bank OK. A part with the same values as the import stored before is not written, so importing
+  the same file again writes nothing. On Import (and the confirm) the page reads `directory`, `memberRecords`,
+  `memberProfiles`, `updateWindows` and `updates/{term}` of every window's term again and writes nothing when the
+  plan changed since the preview. `OpsCore.importWrites` is ONE multi-path update: `memberRecords/{uid}` and
+  `memberProfiles/{uid}`, each changed part written whole with `updatedAt`, `updatedBy` (the admin) and `source:
+  'form-F26-import'`, or null when a corrected file leaves it empty. No audit row (`imports/` is `.write: false`): the
+  stamps on each record are the trail. It needs the rules for these nodes published first; until then it says the
+  member records cannot be read yet. `scripts/import-updates-tests.js` and `scripts/rules-check.js` (10l) pin it.
+- **Not published yet.** These seven nodes are in `firebase-database.rules.json` but not on the live database. While
+  Phase 7 (below) is still unpublished, the owner publishes both together, then checks that the live rules match:
+
+  ```
+  scripts/publish-rules.sh "users,settings,terms,imports,ledger,adjustments,proof,memberRecords,memberProfiles,memberPhotos,updates,updateMarks,updateWindows,earlyAlum"
+  firebase database:get "/.settings/rules"
+  ```
+
+  Once Phase 7 is live, the seven alone are
+  `scripts/publish-rules.sh "memberRecords,memberProfiles,memberPhotos,updates,updateMarks,updateWindows,earlyAlum"`.
+  Until then every read of them is refused, and the pages must treat a refused read as "nothing there" (never lock a
+  brother out): brothers are not asked, the Brother updates screen says the updates cannot be read yet, the import
+  says the member records cannot be read yet, Open the window is off, and Semester Setup holds Start. Once
+  published, replace this note with the date.
+
 ## Bookkeeping
 
 ```
@@ -215,6 +476,12 @@ imports/...                retired Refresh-from-sheet reports (F26): old mismatc
 | familyTree/members, photos, meta | every approved member | admin or `perms/tree` (exec by default); members may not hold `status` or `note`; name ≤ 80, roll a number, LinkedIn URL only; photo ≤ 90k chars JPEG data URL |
 | familyTree/private | the exec board: admin or `perms/tree` (chairs do not have it) | admin or `perms/tree`; `status` resigned or removed, `note` ≤ 1000, nothing else |
 | familyTree/history | officers (same as private): before/after copies hold standing | admin or `perms/tree`, append-only |
+| memberRecords (GPA, phone, emails, birthday) | **the brother, `members`, admin only**; no other brother | the brother (approved; never the whole node deleted), `members`, admin |
+| memberProfiles, memberPhotos | every approved member | the brother (approved), `members`, admin; profile: never the whole node deleted by the brother, and a resume link only while `resumeBankOk` is true (checked on the whole profile) |
+| updates/{term}/{uid} | the brother, `members`, admin | the brother while `updateWindows/{term}` is open by the server clock, `members`, admin |
+| updateMarks/{term}/{uid} | the brother, `members`, admin | `members`, admin |
+| updateWindows | every approved member | admin, `settings` |
+| earlyAlum/{term}/{uid} | the brother, `members`, admin | a denial: `members`, admin; an approval: `members` and `finance`, or admin; once a decision is recorded, admin only |
 | site/rush | **anyone, signed in or not** (the public rush page reads `/site/rush.json` over plain HTTPS, about 1 KB) | admin only (Admin → Website, `portal/site-admin.html`). Text only. Validated children: isOpen (required), nextSemester ≤ 60, rushTitle ≤ 80, subtitle/ctaLine ≤ 200, rushLinkUrl/interestFormUrl `https://` ≤ 500, heroAlt ≤ 200, updatedAt, events/0-9 {title (required) ≤ 80, detail ≤ 160, inviteOnly}. Never personal data: no names or emails. |
 | site/rushPictures | **anyone, signed in or not** (the rush page fetches `/site/rushPictures.json` only while rush is open) | admin only, written in the same update as site/rush. hero and events/0-9 (same index as site/rush/events), each a full JPEG data URL ≤ 100k chars. Closing rush needs no cleanup: a closed page never downloads them. |
 | ledger entries | | never overwritten (`!data.exists()`), must carry createdBy = auth.uid. On the live rules an admin can still delete a whole term (`ledger/$termId` `.write`); Phase 7 removes that rule |
@@ -224,18 +491,20 @@ imports/...                retired Refresh-from-sheet reports (F26): old mismatc
 
 ## Locked nodes (Phase 7)
 
-The rules hardening (Phase 7) is **in `firebase-database.rules.json` but not published yet**. The owner publishes it
-with `scripts/publish-rules.sh "users,settings,terms,imports,ledger,adjustments,proof"` (the top-level nodes it changes) and
-then checks that the live rules match the file. Until then the live rules are the older ones, and positions and
-capabilities are guarded in the page only. `node scripts/rules-check.js` checks that every change below is in the file.
-When it is live, replace "pending" with the date, and update the "not published yet" notes (Principles 2 and 4 above,
-`CLAUDE.md`, `portal/README.md`, `portal/docs/exec-handover.md`).
+The rules hardening (Phase 7) is **in `firebase-database.rules.json` but not published yet**. It changes the top-level
+nodes `users`, `settings`, `terms`, `imports`, `ledger`, `adjustments` and `proof`. The file now also adds the seven
+Brother updates nodes, so that list alone stops the script: the owner publishes both together with the combined
+command in Brother updates → Not published yet (above), then checks that the live rules match the file. Until then
+the live rules are the older ones, and positions and capabilities are guarded in the page only.
+`node scripts/rules-check.js` checks that every change below is in the file. When it is live, replace "pending" with
+the date, and update the "not published yet" notes (Principles 2 and 4 above, Brother updates → Not published yet,
+`CLAUDE.md`, `portal/README.md`, `portal/docs/exec-handover.md`, `portal/docs/semester-checklist.md`).
 
 | Change | Why | Live |
 |---|---|---|
 | Sign-up self-writes (`users/$uid`): a user writing his own missing or pending record may write only `email` (equal to `auth.token.email`), `name`, `rollNumber`, `createdAt` (text, at most 200 characters), `role` 'pending', `status` 'pending' and `requestedStatus` (active, pnm or alumnus). Any other field is refused (`$other`); admin writes are as before | The rules let a new sign-up write his own record while it is pending. Without this he could store any field, a very long text or someone else's email there, and admins read that record on User Management. Approval already keeps only the sign-up fields (`OpsCore.pendingBase`); the rule now refuses the rest when it is written | pending |
 | `users/$uid/setAdmin` is never stored (`.validate: false`, admins included) | `setAdmin` is an instruction in an admin's save (Make admin, Remove admin), never data. `saveUser` drops it; a stored one would only confuse | pending |
-| Capability guard on `settings/positions/$pos/perms/{settings,standards,tree,members}`: only an admin may change them (`newData.val() === data.val()` otherwise; a `false` where nothing was stored also passes, so a settings holder can still add a position or save the table after a new capability is added). The same comparison sits on `settings/positions/$pos` itself, because `.validate` does not run on a node that ends up empty: deleting one of the four keys, deleting a position's whole `perms` or replacing it is refused too. Every other position field stays with settings holders | `settings` opens Chapter Settings and terms, `standards` opens excuse reasons and photos, `tree` opens family tree standing, and `members` is the planned member records capability (brother updates). The Treasurer and the Technology Chair hold `settings` without being admins, so without the rule they could give any position those capabilities, or take one away (and a deleted key brings back its default, such as the Scribe's `tree`). A non-admin can still delete a whole position (nothing is left to validate; a default position then comes back with its default capabilities). Accepted: a page save is logged in `settings/history` (a console write is not), and a position's capabilities reach a brother only when an admin saves him on User Management | pending |
+| Capability guard on `settings/positions/$pos/perms/{settings,standards,tree,members}`: only an admin may change them (`newData.val() === data.val()` otherwise; a `false` where nothing was stored also passes, so a settings holder can still add a position or save the table after a new capability is added). The same comparison sits on `settings/positions/$pos` itself, because `.validate` does not run on a node that ends up empty: deleting one of the four keys, deleting a position's whole `perms` or replacing it is refused too. Every other position field stays with settings holders | `settings` opens Chapter Settings and terms, `standards` opens excuse reasons and photos, `tree` opens family tree standing, and `members` is the member records capability (brother updates). The Treasurer and the Technology Chair hold `settings` without being admins, so without the rule they could give any position those capabilities, or take one away (and a deleted key brings back its default, such as the Scribe's `tree`). A non-admin can still delete a whole position (nothing is left to validate; a default position then comes back with its default capabilities). Accepted: a page save is logged in `settings/history` (a console write is not), and a position's capabilities reach a brother only when an admin saves him on User Management | pending |
 | `settings/mode`, `settings/sheetAliases` and `settings/sheetPolicy` become `.write: false` | All three are retired with the sheet. `sheetPolicy` keeps Fall 2026's own numbers (the 12 hour service change is already written): changing or deleting it changes F26 totals | pending |
 | `imports` becomes `.write: false` (still readable by admins) | The import page is gone; nothing writes it any more | pending |
 | No whole-term ledger write (the `ledger/$termId` `.write` is removed) | It let an admin delete a whole term of money records in one write. Entries stay append-only | pending |
@@ -246,7 +515,7 @@ When it is live, replace "pending" with the date, and update the "not published 
 
 ## Photos (no Firebase Storage)
 
-`js/ops-photos.js` (`PortalPhotos`) shrinks a picture in the browser (longest edge 1600 px, JPEG, ≤ ~210 KB) and stores it as a data URL under `proof/{excuse|service}/{term}/{uid}/{photoId}`. Requests keep only `photoIds`, so lists stay small and a photo downloads only when opened. About 30–40 MB per semester against the free plan's 1 GB; Semester Setup zips and clears closed semesters. Images only (photograph or screenshot a document).
+`js/ops-photos.js` (`PortalPhotos`) shrinks a picture in the browser (longest edge 1600 px, JPEG, ≤ ~210 KB) and stores it as a data URL under `proof/{excuse|service}/{term}/{uid}/{photoId}`. `PortalPhotos.square(file, 192, 90000)` makes the square thumbnail of the family tree and the profile photo (`memberPhotos`), and refuses a picture it cannot get under the limit. Requests keep only `photoIds`, so lists stay small and a photo downloads only when opened. About 30–40 MB per semester against the free plan's 1 GB; Semester Setup zips and clears closed semesters. Images only (photograph or screenshot a document).
 
 ## Portal home links
 
@@ -272,6 +541,21 @@ familyTree/history/{push} { action: add|edit|delete|import, memberId, name, befo
 ```
 Facts are only "who is whose big"; `js/family-tree-core.js` (pure, tested in `ops-tests.html`) turns them into families, rows per pledge class and a tidy layout, and refuses loops. `family-tree.html` draws it as pannable SVG (one finger pans, two pinch), exports the same drawing to PNG on a canvas (≤ 15 M pixels on iOS, so a phone exports one family at a time), and lets `tree` holders edit in a side panel / bottom sheet. Co-big (`big2Id`) draws a dashed line. `name` is the everyday name, `fullName` the Brother List's legal name; both are searchable, and every approved member can read both. Office signs follow the national list: Regent X, Vice Regent Y, Scribe V, Treasurer Z, Corresponding Secretary R, Marshal W, Inner Guard T, Outer Guard U; doubled = past, tripled = grand (`FamilyTreeCore.OFFICES`, `signs`, `parseSigns`). Photos: ~116 × 15 KB ≈ 1.7 MB in the database, loaded once after the pills draw. Deleting a member re-attaches their littles to the deleted member's big.
 
+**Profiles on the card.** A person's card shows his own profile from his semester update over the tree's values
+(`FamilyTreeCore.cardView`, pure): major, minor, graduation (a term code, in words), LinkedIn (linkedin.com or a
+subdomain), plus his bio, technical societies and the resume link he shared (https, only while `resumeBankOk` is true).
+Name, roll, class, family, offices, standing and notes always come from the tree, and a bad link is never shown. The
+account is found by roll number (`FamilyTreeCore.profileUids`: the directory's `rollNumber` and the tree's `roll`,
+both by `OpsCore.rollKey`, the first number), and only when the names agree (`FamilyTreeCore.namesAgree`, which is
+`OpsCore.namesAgree` on the tree's name and full name: they share a last name, so "Sam Rivera" agrees with "Samuel J.
+Rivera"). Pending and pledge accounts never match: a pledge has no
+roll number yet, so his box holds what he typed or what the sign-up autofill guessed. A roll that two accounts or two
+tree members share, no roll, or names that do not agree show the tree's values only, so a typo in a roll never puts
+one man's profile on another man's card. The Me button finds you by the same rule (`FamilyTreeCore.memberByRoll`), then
+by name. A card opened before the directory arrives asks for its profile when it does.
+`memberProfiles/{uid}` and `memberPhotos/{uid}` are read only when that card opens, one brother at a time, and kept for
+the visit; his photo is used only when it is a JPEG data URL (`PortalPhotos.isPhotoData`), else the tree photo.
+
 **Standing is for officers only.** Officers (`FamilyTreeCore.isOfficer`, the same rule as the read rule) load `familyTree/private` and see the black pill, the standing chip and the note. Everyone else never asks for it, and resigned or removed brothers are drawn like everyone else. Save and remove write `members/{id}` and `private/{id}` separately. A picture export draws everyone alike unless an officer picks "Black pills (officers only)". A backup file keeps standing in a separate `private` map, and only when an officer whose private copy loaded downloads it.
 
 **First fill.** The tree is filled once by an admin with **Restore from a backup file** while it is empty, using a private copy of the 2026 poster file (the Canva poster reconciled against the Drive Brother List) that is kept in an officers-only Drive folder and NEVER in this repository. `FamilyTreeCore.restorePlan` reads both file shapes (status/note inside each member, or a `private` map), lists anything the rules would refuse before writing, and the page writes members, the whole `private` node, meta and history in one update, then photos in chunks of 40. Until the familyTree rules are published, that update is refused as a whole and nothing is saved.
@@ -285,6 +569,10 @@ The three header menus are built by `NAV` in `js/auth.js`. Every page ships empt
 - `officer: true`: officers only (`PortalAuth.isOfficer`: admin, `users/{uid}/positions` exists, or any
   `users/{uid}/perms/*` is true).
 - `section: 'Label'`: a heading line inside a menu (the Admin menu's Voting group).
+- `updateOpen: true`: only while a semester update window is open and he is asked (`profile.updateTerm`, set by the
+  takeover; the Semester update link). Not shown on the exempt pages, which read nothing.
+- `approved: true`: not for a pending sign-up (`PortalAuth.isMember`: role or status `pending`; pledges are members;
+  admins always). The Resume bank.
 
 `PortalAuth.visibleNav(group, profile)` gives the entries one person sees (the home page's officer card uses it).
 Regent View and Standards are admin-only.
@@ -301,20 +589,24 @@ Regent View and Standards are admin-only.
 | standards-board (menu: Demerits) | standards, settings (settings holders read-only) | dashboard, excuse queue, adjustments, overrides, roll-over, term backup |
 | treasurer / service / marshal | finance / service, standards / pledges, standards | their domains (the Treasurer and Demerits show the current term only) |
 | member?uid= | any officer capability | Member Record: one person's record, sections limited by rules, a term picker |
-| semester | settings, attendance | new term (Start needs settings; dues and carry need finance; photos need admin), bulk event schedule (creating events needs attendance or standards) |
-| settings | settings | every bylaw number, event types, positions (only admins grant settings, standards, tree), statuses, history |
+| brother-updates (menu: Brother updates) | members (admin always) | the newest window's updates: counts, status changes (Apply: admin), Early Alumnus approve (admin, or `finance`) and deny, everyone's status, Not sent yet with Fill in for him, the Brother List sync, Export to Excel |
+| semester | settings, attendance | the update window card (settings: open the next term's window, how many sent), new term (Start needs settings; dues and carry need finance; an admin when statuses change at Start, and nobody while they cannot be read; photos need admin), bulk event schedule (creating events needs attendance or standards) |
+| settings | settings | every bylaw number, event types, positions (only admins grant settings, standards, tree, members), statuses, history |
 | admin, portal-links, newsletters-admin, site-admin | admin | people, home page links, newsletters, public rush page settings |
+| import-updates | admin | the Fall 2026 form import (Admin menu "Fall 2026 import"): a .csv of the form's answers into member records and profiles, after a preview and a confirm |
 | standards, regent, history | admin | voting sessions, projector board, session history |
 | timer | everyone views; `rush_chair` and admin control | synced countdown |
 | voting | everyone; only `active` votes | enter the session code |
-| family-tree | every approved member (standing and notes: officers; edit: `tree`, exec by default) | big/little lineage: search, families, person cards, PNG export, editor, restore from a backup file (admin, empty tree) |
+| update | brothers and pledges (own); admin and `members` with `?uid=` | the semester update: status (brothers), away details, Early Alumnus request, profile, private details, photo; strict load, sends only the boxes changed; Go to voting at the top; the takeover sends him here (`?return=`) |
+| family-tree | every approved member (standing and notes: officers; edit: `tree`, exec by default) | big/little lineage: search, families, person cards (with his profile from the semester update), PNG export, editor, restore from a backup file (admin, empty tree) |
+| resume-bank | every approved member, pledges included | the resumes members shared on their semester update: name, major, graduation, LinkedIn, resume link |
 
 ## Term rollover (Semester Setup page)
 
 Start a new semester needs `settings`. Dues and carried balances write the ledger, so they also need `finance`:
 without it both boxes are unticked and disabled, because one refused path fails the whole update. The hint then says
-"Unpaid balances stay in {old} and are not carried. If anyone owes, ask the Treasurer or an admin to start the
-semester. The Treasurer can charge dues after you start."
+"Unpaid balances stay in {old} and are not carried. If anyone owes, ask an admin to start the semester. The
+Treasurer can charge dues after you start."
 
 **Only Start carries balances.** Nothing carries them later, and the Treasurer page shows only the current term, so a
 balance left behind stays owed in the closed term (the brother still sees it under Past terms on Stats). When
@@ -330,12 +622,42 @@ service date checks (`OpsCore.serviceDateProblem`) always have a lower bound in 
 - what is still open, from `OpsCore.openItems` as of today: brothers who owe and the total (Treasurer), excuses
   waiting (Demerits), service entries waiting (Service Hours), each linked to its page; zero counts are left
   out, and nothing open reads "Nothing is still open in {term}."
-- the roll-overs, for every status that counts as active: `serviceShortfallNext` from `OpsCore.computeDemerits` as
-  of today with `pnm: OpsCore.pledgeRules(entry, closing term)`. A new brother in the term he pledged is on pledge
-  rules, which carry nothing, so he is left out (before December 2026 a pledge was measured against the brother
-  requirement);
-- how many brothers would be charged dues in the new term: statuses with `chargedDues`, less anyone on pledge rules
-  in the new term (with no Dues due date: "Set a Dues due date to charge dues to the N brothers who pay them.");
+- the roll-overs, for every brother whose status now (the closing term's) AND whose status in the NEW term both count
+  as active (`OpsCore.startCarryUids`: the new status is the one Start gives him, else his status now, and never a
+  brother whose Early Alumnus request for the new term is approved). So a brother Start makes Co-op, Abroad or Alumni
+  carries none, as when his status was set by hand before Start, and neither does one Start brings back to Active
+  from Co-op or Abroad: he owed no service in the closing term, though `computeDemerits`, which ignores status, would
+  count him short. Each roll-over is `serviceShortfallNext` from `OpsCore.computeDemerits` as of today with
+  `pnm: OpsCore.pledgeRules(entry, closing term)`. A new brother in the term he pledged is on pledge rules, which
+  carry nothing, so he is left out (before December 2026 a pledge was measured against the brother requirement);
+- the new term's status changes, `OpsCore.startStatusChanges` on `updates/{new}`, `memberProfiles`, `earlyAlum/{new}`,
+  `updateMarks/{new}` and `statusHistory`: an update (his status answer) or an approved Early Alumnus, less one already
+  applied (`appliedAt`) or older than a later `statusHistory` entry (a change by hand stays), and every passed
+  graduation (`gradTerm` before the new term, no status sent). Each row: his name, the new status, his status now and
+  why; an update that makes him Alumni in or before the graduation term on his profile (`alumniBeforeGrad`) gets a
+  warning chip and the note "His profile says he graduates in {term}. Leaving before graduation is an Early Alumnus
+  vote with its fee: check with him before Start." With a graduation listed the line adds how to keep a graduate's
+  status: while the new term's update window is open, fill in his update on Brother updates before Start (his own
+  answer wins); otherwise (not open, or `updateWindows` cannot be read), correct the graduation term on his profile
+  before Start. An admin's Start changes them. Anyone else cannot
+  start while statuses change: "Only an admin can change statuses, so only an admin can start {term}: Start changes
+  them and charges dues by them in one step. Ask the Regent, the Vice-Regent or the Standards Chair to start it.", and
+  no Start button (the rules let only an admin write `users`; a Start that charged dues by statuses it could not store
+  would leave the Treasurer page, which goes by the stored statuses, disagreeing with it, and the graduations listed
+  nowhere). With no status change he starts as before. When any of those reads is refused or fails (the rules not
+  published, a settings holder without `members`), Start is held for everyone, admin included: no Start button, and
+  a Start pressed anyway writes nothing. A Start without them would apply no graduation (listed nowhere afterwards)
+  and charge no dues, and the Treasurer's Charge dues would then go by the stored statuses. The line says "The {term}
+  status changes cannot be read, so Start is held: without them it cannot tell who graduates or who pays dues." and
+  the cause: for a non-admin without `members`, "Your account does not have Member records access (only an admin can
+  give it), or the database rules for brother updates are not published yet."; otherwise "The database rules for
+  brother updates may not be published yet, or the read failed."; then "Press Preview again once that is fixed." The
+  dues line says only that who pays them is not known yet;
+- how many brothers would be charged dues in the new term, by each brother's NEW status (`OpsCore.startDuesPayers`:
+  statuses with `chargedDues`, less anyone on pledge rules in the new term, and never a brother whose Early Alumnus
+  request for the new term is approved, even when his status change was left out); "..., going by the {new}
+  statuses." when any status changes (with no Dues due date: "Set a Dues due date to charge dues to the N brothers who
+  pay them.");
 - what happens to the balances owed: "N brothers owe $X in {old}; ticked, their balances move to {new} as one charge
   each." or, with the carry box off, "... their balances will stay in {old}." This line follows the boxes.
 
@@ -348,8 +670,14 @@ now exists ("{id} already exists. Pick the next semester's code.") or `currentTe
 loaded ("The current term is now {X}. Reload the page."; "{old} is already closed. Reload the page." if it was
 closed), so a stale preview cannot overwrite a started term or close a term twice. Preview runs the same check.
 
-**Start the semester** reads the directory and the closing term's ledger again (a payment recorded after the preview
-is not carried) and writes ONE multi-path update:
+**Start the semester** reads the directory, the closing term's ledger and the new term's status facts again (a payment
+recorded after the preview is not carried; a status read that fails now stops Start with "The {new} status changes
+could not be read again, so nothing was started. Try again."). When the status changes it would apply, or (dues ticked)
+who it would charge dues, differ from the preview, or (roll-overs ticked) a brother the preview lists for a roll-over
+would no longer take one (`OpsCore.startCarryUids` on what it reads now), because of a change by hand, an update or a
+decision since, it stops with nothing written: "What Start changes in {new} is different now from the preview, so
+nothing was started. Press Preview again." So Start never changes a status, charges dues or writes a roll-over the
+officer was not shown. Then it writes ONE multi-path update:
 1. `terms/{old}/status = 'closed'`, `terms/{old}/closedAt = now` (ISO time).
 2. From `OpsCore.closingWrites` (pure, tested in `ops-tests.html`), for the closing term:
    - `terms/{old}/policy = { eventTypes, policy, savedAt }`: the numbers the term was run with, so a later settings
@@ -372,10 +700,23 @@ is not carried) and writes ONE multi-path update:
 3. `terms/{next}` (`label`, dates, `duesDueDate`, `status: 'active'`, `duesChargedAt` when dues are charged) and
    `settings/currentTerm = next`.
 4. `rollover/{next}/{uid} = { points, from, note }` for each roll-over in the preview (when ticked).
-5. `ledger/{next}/{uid}/dues_{next}` for every status with `chargedDues`, less anyone on pledge rules in the new term (when ticked and a dues date is set).
+5. `ledger/{next}/{uid}/dues_{next}` for every brother `OpsCore.startDuesPayers` gives: his status in the new term has
+   `chargedDues`, he is not on pledge rules there, and his Early Alumnus request for it is not approved (when ticked, a
+   dues date is set). An `earlyalum_*` fee already in `ledger/{next}` (a decision
+   made before Start) is left alone.
+6. An admin's Start only, for each `startStatusChanges` change (read again now): `PortalOps.userWrites` on his
+   `users/{uid}` read now (`users/{uid}`, `directory/{uid}`, a `statusHistory/{uid}` row with `effective` the new
+   term's start day) and `updateMarks/{next}/{uid}/appliedAt`, `appliedBy` (his uid), `appliedByName`, `appliedStatus`
+   as leaf paths (an officer's `enteredBy` mark stays), so the Brother updates page does not offer it again. A changed
+   brother with no `users` record stops Start ("The account of {name} cannot be found, so nothing was started.").
+   Start reads all of `users` for this and stops when no admin would be left (`OpsCore.adminsAfter` on the records it
+   would store: a Regent, Vice-Regent or Standards Chair made Alumni loses admin): "Start would leave the portal with
+   no admin ({name} would no longer be one), so nothing was started. Make another brother an admin on User Management
+   first." Anyone else's Start (only possible with no status change) writes none of these paths.
 
 No path is inside another (`terms/{old}/…` children sit beside `status` and `closedAt`; `duesChargedAt` goes inside
-the new term object). The ledger never overwrites, so `dues_{next}`, `balance_{old}` and the `carry_` keys are new
+the new term object; the status writes are added through a check that throws, writing nothing, on a path that is
+already there or sits above or below another). The ledger never overwrites, so `dues_{next}`, `balance_{old}` and the `carry_` keys are new
 keys.
 
 ## Decisions (owner, 2026)

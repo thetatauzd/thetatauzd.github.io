@@ -211,9 +211,10 @@
       btn.addEventListener('click', function() {
         var uid = this.getAttribute('data-uid');
         var name = this.getAttribute('data-name');
-        if (!confirm('Delete "' + name + '"? Their account record is removed; ledger and attendance history stay. This cannot be undone.')) return;
-        var updates = {}; updates['users/' + uid] = null; updates['directory/' + uid] = null;
-        db.ref().update(updates).catch(function(err) { alert(err.message || 'Failed to delete user.'); });
+        if (!confirm('Delete "' + name + '"? Their account, private member record (GPA, phone, emails, birthday), profile and photo are removed. Ledger, attendance, status history and semester updates stay. This cannot be undone.')) return;
+        // One update (OpsCore.accountDeleteWrites): his account with his member record, profile and photo, so none is
+        // left readable by members after he is gone.
+        db.ref().update(C.accountDeleteWrites(uid)).catch(function(err) { alert(err.message || 'Failed to delete user.'); });
       });
     });
   }

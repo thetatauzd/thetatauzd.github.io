@@ -6,7 +6,7 @@
   <title>Brother Portal – Semester setup</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=57">
+  <link rel="stylesheet" href="css/portal.css?v=58">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -42,9 +42,9 @@
       <details class="panel-collapse portal-card" style="margin-bottom:1rem;">
         <summary>Start-of-semester checklist</summary>
         <ol style="margin:0.5rem 0 0; padding-left:1.25rem; line-height:1.6;">
-          <li><a href="admin">User Management</a>: approve sign-ups; set every returning member's status (Active, Co-op, Abroad, Alumni). Make sure every brother initiated this term has <strong>Pledged in</strong> set to this term, including anyone approved after initiation (approving does not set it).</li>
+          <li><a href="admin">User Management</a>: approve sign-ups. Start applies the statuses from the brothers' updates, Early Alumnus approvals and passed graduations, so set by hand only a status none of those gives. Make sure every brother initiated this term has <strong>Pledged in</strong> set to this term, including anyone approved after initiation (approving does not set it).</li>
           <li>User Management: positions for the new exec board and chairs; remove positions from people who left them.</li>
-          <li>Step 1 below: new term code, dates, dues due date → Preview. The preview should list a handful of service shortfalls, not everyone. Then Start (no undo).</li>
+          <li>Step 1 below: new term code, dates, dues due date → Preview. The preview should list a handful of service shortfalls, not everyone, and the status changes from the brothers' updates. Then Start (no undo; an admin, when statuses change).</li>
           <li>Step 2 below: weekly chapters, then voting chapters, rush events, initiation, philanthropy, committee meetings → Create.</li>
           <li><a href="treasurer">Treasurer</a>: dues charged, or charge them when the national invoice arrives.</li>
           <li><a href="marshal">Marshal</a>: create the pledge class after bid day.</li>
@@ -57,6 +57,19 @@
       <div class="portal-card">
         <h2>This semester <span class="count-pill" id="sm-term"></span></h2>
         <p class="step-hint" id="sm-summary"></p>
+      </div>
+
+      <div class="portal-card hidden" id="card-updates">
+        <h2>Brother updates <span class="count-pill" id="bu-term"></span></h2>
+        <p class="step-hint">Opening the window asks every active, co-op, abroad and pledge brother to send a short update the next time he signs in. A new window closes the earlier one. The code is the semester after <span id="bu-cur"></span>, so it cannot be mistyped.</p>
+        <p class="step-hint" id="bu-current" aria-live="polite">Checking…</p>
+        <div class="add-row">
+          <div style="flex:0 0 170px;"><label class="field-label" for="bu-opens">Opens on</label><input id="bu-opens" class="field" type="date"></div>
+        </div>
+        <div class="req-actions">
+          <button type="button" class="btn btn-primary btn-small tap" id="btn-open-window">Open the window</button>
+        </div>
+        <p class="status-line" id="bu-status"></p>
       </div>
 
       <div class="live-grid live-grid--forms-left">
@@ -77,14 +90,14 @@
           <label class="check-line"><input type="checkbox" id="nt-rollover" checked> Carry service shortfalls in as roll-over demerits</label>
           <label class="check-line"><input type="checkbox" id="nt-dues" checked> Charge dues to every brother whose status pays dues</label>
           <label class="check-line"><input type="checkbox" id="nt-carry" checked> Carry unpaid balances into the new term</label>
-          <p class="step-hint hidden" id="nt-finance-hint">Unpaid balances stay in <span id="nt-old-term"></span> and are not carried. If anyone owes, ask the Treasurer or an admin to start the semester. The Treasurer can charge dues after you start.</p>
+          <p class="step-hint hidden" id="nt-finance-hint">Unpaid balances stay in <span id="nt-old-term"></span> and are not carried. If anyone owes, ask an admin to start the semester. The Treasurer can charge dues after you start.</p>
           <div id="nt-preview" class="step-hint"></div>
           <div class="req-actions">
             <button type="button" class="btn btn-primary btn-small" id="btn-preview-term">Preview</button>
             <button type="button" class="btn danger btn-small hidden" id="btn-start-term">Start the semester</button>
           </div>
           <p class="status-line" id="nt-status"></p>
-          <p class="step-hint">Before you start: check who is Active, Co-op, Abroad or Alumni in <a href="admin">User Management</a>. Dues and roll call follow those statuses. Make sure every brother initiated this term has <strong>Pledged in</strong> set to this term, including anyone approved after initiation: once the term closes it cannot be set for it.</p>
+          <p class="step-hint">Before you start: check who is Active, Co-op, Abroad or Alumni in <a href="admin">User Management</a>. Dues and roll call follow those statuses. Start also applies the new semester's statuses from the brothers' updates, Early Alumnus approvals and passed graduations (the preview lists them), and dues follow the new statuses. Only an admin can start a semester whose statuses change. Make sure every brother initiated this term has <strong>Pledged in</strong> set to this term, including anyone approved after initiation: once the term closes it cannot be set for it.</p>
         </div>
 
       </div>
@@ -139,10 +152,11 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=57"></script>
-  <script src="js/auth.js?v=57"></script>
-  <script src="js/ops-core.js?v=57"></script>
-  <script src="js/ops-db.js?v=57"></script>
-  <script src="js/semester.js?v=57"></script>
+  <script src="js/firebase-config.js?v=58"></script>
+  <script src="js/auth.js?v=58"></script>
+  <script src="js/ops-core.js?v=58"></script>
+  <script src="js/ops-db.js?v=58"></script>
+  <script src="js/members-db.js?v=58"></script>
+  <script src="js/semester.js?v=58"></script>
 </body>
 </html>

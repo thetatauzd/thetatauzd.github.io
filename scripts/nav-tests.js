@@ -35,9 +35,9 @@ function navHrefs(group, profile) {
   return A.visibleNav(group, profile).filter(function (it) { return it.href; }).map(function (it) { return it.href; });
 }
 var GUIDE = 'https://github.com/thetatauzd/thetatauzd.github.io/blob/main/portal/docs/officer-guide.md';
-var ME = ['/portal', 'voting', 'tracker', 'excuse', 'log-service', 'family-tree', '/'];
-var OPS = ['attendance', 'standards-board', 'treasurer', 'service', 'marshal', 'semester', 'settings', GUIDE];
-var ADMIN = ['admin', 'portal-links', 'newsletters-admin', 'site-admin', 'standards', 'regent', 'history'];
+var ME = ['/portal', 'voting', 'tracker', 'excuse', 'log-service', 'family-tree', 'resume-bank', '/'];
+var OPS = ['attendance', 'standards-board', 'treasurer', 'service', 'marshal', 'brother-updates', 'semester', 'settings', GUIDE];
+var ADMIN = ['admin', 'portal-links', 'newsletters-admin', 'site-admin', 'import-updates', 'standards', 'regent', 'history'];
 
 ok('PortalAuth.navSheetHtml exists', A && typeof A.navSheetHtml === 'function');
 if (!A || typeof A.navSheetHtml !== 'function') {
@@ -55,6 +55,39 @@ ok('brother: no Officer guide', h.indexOf('officer-guide') === -1);
 ok('brother: a Sign out button without a second #btn-signout id',
   /<button type="button" class="dd-signout">Sign out<\/button>$/.test(h) && h.indexOf('btn-signout') === -1);
 
+// The Semester update link: only while a window is open and he is asked (the takeover sets profile.updateTerm).
+eq('brother with an open update window: Semester update right after Portal home',
+  hrefs(A.navSheetHtml({ role: 'member', name: 'Alex Example', status: 'active', updateTerm: 'S27' })), ['/portal', 'update'].concat(ME.slice(1)));
+ok('the link reads Semester update', A.navSheetHtml({ role: 'member', name: 'Alex Example', updateTerm: 'S27' }).indexOf('<a href="update">Semester update</a>') !== -1);
+eq('no open window (no updateTerm): no Semester update link, for a brother or an admin',
+  [hrefs(A.navSheetHtml({ role: 'member', name: 'Alex Example', updateTerm: null })).indexOf('update'), navHrefs('me', { role: 'admin' }).indexOf('update')], [-1, -1]);
+eq('admin with an open window: the link too, laptop menu and phone sheet alike',
+  [navHrefs('me', { role: 'admin', updateTerm: 'S27' }).indexOf('update'), hrefs(A.navSheetHtml({ role: 'admin', name: 'Jordan Admin', updateTerm: 'S27' })).indexOf('update')], [1, 1]);
+
+// The Resume bank: every approved member, pledges included (owner's decision, December 2026); never a pending sign-up.
+ok('Resume bank: the link reads Resume bank, right after Family tree', A.navSheetHtml(brother).indexOf('<a href="family-tree">Family tree</a><a href="resume-bank">Resume bank</a>') !== -1);
+eq('Resume bank: a pledge sees it too (status pnm, or the legacy role pnm), laptop menu and phone sheet alike',
+  [navHrefs('me', { role: 'member', status: 'pnm' }).indexOf('resume-bank') !== -1, navHrefs('me', { role: 'pnm' }).indexOf('resume-bank') !== -1,
+    hrefs(A.navSheetHtml({ role: 'member', name: 'Parker Pledge', status: 'pnm' })).indexOf('resume-bank') !== -1], [true, true, true]);
+eq('Resume bank: a pledge has the same pages of his own as a brother', navHrefs('me', { role: 'member', status: 'pnm' }), ME);
+eq('Resume bank: active, co-op, abroad and alumni see it, and an admin',
+  ['active', 'coop', 'abroad', 'alumnus'].map(function (st) { return navHrefs('me', { role: 'member', status: st }).indexOf('resume-bank') !== -1; })
+    .concat([navHrefs('me', { role: 'admin', status: 'pnm' }).indexOf('resume-bank') !== -1]), [true, true, true, true, true]);
+eq('Resume bank: never a pending sign-up (role or status pending)',
+  [navHrefs('me', { role: 'pending', status: 'pending' }).indexOf('resume-bank'), navHrefs('me', { role: 'member', status: 'pending' }).indexOf('resume-bank')], [-1, -1]);
+eq('Resume bank: PortalAuth.isMember is the same test the page uses (an approved account, pledges included; admins always)',
+  [A.isMember({ role: 'member', status: 'active' }), A.isMember({ role: 'member', status: 'pnm' }), A.isMember({ role: 'pnm' }), A.isMember({ role: 'admin', status: 'pending' }), A.isMember(null),
+    A.isMember({ role: 'pending', status: 'pending' }), A.isMember({ role: 'pending' }), A.isMember({ role: 'member', status: 'pending' })],
+  [true, true, true, true, false, false, false, false]);
+var linksCtx = { console: console };
+linksCtx.window = linksCtx;
+vm.createContext(linksCtx);
+vm.runInContext(fs.readFileSync(path.join(root, 'portal/js/portal-links-core.js'), 'utf8'), linksCtx);
+var L = linksCtx.PortalLinks, rbTile = null;
+Object.keys(L.DEFAULT).forEach(function (sec) { var links = L.DEFAULT[sec].links || {}; if (links['resume-bank']) rbTile = links['resume-bank']; });
+eq('Resume bank: the default Portal Links tile is for everyone, so a pledge sees it on Home',
+  [rbTile && rbTile.audience, rbTile && L.canSee(rbTile, { role: 'member', status: 'pnm' })], ['all', true]);
+
 // Empty perms and positions are still a plain brother.
 eq('brother with empty perms and positions: same list',
   hrefs(A.navSheetHtml({ role: 'member', name: 'Alex Example', perms: { finance: false }, positions: {} })), ME);
@@ -65,13 +98,19 @@ h = A.navSheetHtml(treasurer);
 eq('treasurer: own pages, then Treasurer and the guide', hrefs(h), ME.concat(['treasurer', GUIDE]));
 eq('treasurer: name and Chapter Ops headings, no Admin', labels(h), ['Sam Sample', 'Chapter Ops']);
 
+// Brother updates: holders of members (and admins) only; finance alone does not open it.
+h = A.navSheetHtml({ role: 'member', name: 'Morgan Records', perms: { members: true } });
+eq('members holder: own pages, then Brother updates and the guide', hrefs(h), ME.concat(['brother-updates', GUIDE]));
+ok('Brother updates: the menu label reads Brother updates', h.indexOf('<a href="brother-updates">Brother updates</a>') !== -1);
+eq('Brother updates: not for a finance-only or a plain brother', [navHrefs('ops', treasurer).indexOf('brother-updates'), navHrefs('ops', brother).indexOf('brother-updates')], [-1, -1]);
+
 // A position without capabilities: an officer, so the guide only.
 h = A.navSheetHtml({ role: 'member', name: 'Pat Placeholder', positions: { historian: true } });
 eq('position only: Chapter Ops holds the guide alone', hrefs(h), ME.concat([GUIDE]));
 
 // The legacy rush_chair role: the Event Timer, nothing else extra.
 h = A.navSheetHtml({ role: 'rush_chair', name: 'Rory Rush' });
-eq('rush chair: own pages plus the Event Timer', hrefs(h), ['/portal', 'voting', 'tracker', 'excuse', 'log-service', 'family-tree', 'timer', '/']);
+eq('rush chair: own pages plus the Event Timer', hrefs(h), ['/portal', 'voting', 'tracker', 'excuse', 'log-service', 'family-tree', 'resume-bank', 'timer', '/']);
 ok('rush chair: no Admin heading', labels(h).indexOf('Admin') === -1);
 
 // A role that only looks like admin is not admin.
@@ -82,9 +121,13 @@ ok('role "Admin" (wrong case): no Admin items', ADMIN.every(function (x) { retur
 var admin = { role: 'admin', name: 'Jordan Admin' };
 h = A.navSheetHtml(admin);
 eq('admin: own pages (with timer), all of Chapter Ops, all of Admin', hrefs(h),
-  ['/portal', 'voting', 'tracker', 'excuse', 'log-service', 'family-tree', 'timer', '/'].concat(OPS, ADMIN));
+  ['/portal', 'voting', 'tracker', 'excuse', 'log-service', 'family-tree', 'resume-bank', 'timer', '/'].concat(OPS, ADMIN));
 eq('admin: headings in order, Voting inside Admin', labels(h), ['Jordan Admin', 'Chapter Ops', 'Admin', 'Voting']);
 ok('admin: the Officer guide opens in a new tab', h.indexOf('<a href="' + GUIDE + '" target="_blank" rel="noopener">Officer guide</a>') !== -1);
+eq('Fall 2026 import: in the Admin menu, after Website; an exec with every capability who is not an admin never sees it',
+  [h.indexOf('<a href="import-updates">Fall 2026 import</a>') !== -1,
+    hrefs(A.navSheetHtml({ role: 'member', name: 'Exec Example', perms: { members: true, settings: true, finance: true, standards: true, tree: true } })).indexOf('import-updates')],
+  [true, -1]);
 
 // Parity with the laptop menus for every profile above.
 [brother, treasurer, admin, { role: 'member', name: 'Lee Lab', perms: { attendance: true, service: true } }].forEach(function (p) {

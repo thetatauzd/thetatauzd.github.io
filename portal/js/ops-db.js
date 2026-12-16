@@ -27,6 +27,7 @@
       settingsCache = C.withDefaults({ positions: v.positions, statuses: v.statuses, eventTypes: v.eventTypes, policy: v.policy });
       settingsCache.currentTerm = termCache || guessTerm();
       settingsCache.sheetPolicy = v.sheetPolicy || null;
+      settingsCache.rawPositions = v.positions || {};   // as stored, without defaults (Save positions compares against it)
       return settingsCache;
     });
   }
@@ -85,6 +86,53 @@
   }
 
   /**
+   * The paths one save of users/{uid} writes, as { path: value } (no reads, no write):
+   *   users/{uid}                    cur (OpsCore.pendingBase) with the patch, perms and role recomputed, updatedBy, updatedAt
+   *   statusHistory/{uid}/{pushKey}  when the status changes: { from, to, effective, by, byName, at }
+   *   directory/{uid}                the public part (directoryEntry), or null for a pending record
+   * cur: users/{uid} as stored now (null or {} when there is none); patch and profile: as saveUser (the effective day of
+   * a status change is patch.statusEffective, 'YYYY-MM-DD', never stored; else today); settings: loadSettings(). saveUser
+   * sends these with the sign-up autofill and its extra paths; Semester Setup's Start puts them in its own update.
+   * Throws a refused pledgedIn (OpsCore.pledgedInAfter).
+   */
+  function userWrites(uid, cur, patch, profile, settings) {
+    cur = cur || {};
+    var base = C.pendingBase(cur);
+    var next = Object.assign({}, base, patch || {});
+    var effective = next.statusEffective || C.ymd(new Date());
+    delete next.statusEffective;
+    // patch.setAdmin true / false: an admin made them admin, or removed the admin they were given
+    // by hand (OpsCore.roleFor). It is an instruction read only from the admin's save, never stored.
+    var grant = patch && typeof patch.setAdmin === 'boolean' ? patch.setAdmin : undefined;
+    delete next.setAdmin;
+    if (!next.positions) next.positions = {};
+    if (!next.status) next.status = cur.role === 'pending' ? 'pending' : 'active';
+    // pnm -> active gets the current term; only the current term can be set; a pending sign-up keeps none (OpsCore.pledgedInAfter).
+    next.pledgedIn = C.pledgedInAfter(cur, patch, currentTerm());
+    if (!next.pledgedIn) delete next.pledgedIn;
+    if (next.status !== 'pending') delete next.requestedStatus;   // a sign-up's request, gone once approved
+    next.perms = C.permsFor(next.positions, settings);
+    // Admin: hand-made admins stay admin; the Regent, Vice-Regent and Standards Chair are admin
+    // while they hold the position (OpsCore.roleFor).
+    var r = C.roleFor(cur, next, grant);
+    next.role = r.role;
+    if (r.role === 'admin') next.perms.admin = true;
+    if (r.adminVia) next.adminVia = r.adminVia; else delete next.adminVia;
+    next.updatedBy = profile.uid;
+    next.updatedAt = new Date().toISOString();
+    var updates = {};
+    updates['users/' + uid] = next;
+    var before = cur.status || (cur.role === 'pending' ? 'pending' : (cur.role ? 'active' : ''));
+    if (before !== next.status) {
+      updates['statusHistory/' + uid + '/' + db.ref().push().key] = { from: before || null, to: next.status, effective: effective,
+        by: profile.uid, byName: profile.name || profile.email || '', at: new Date().toISOString() };
+    }
+    if (next.status === 'pending') updates['directory/' + uid] = null;
+    else updates['directory/' + uid] = directoryEntry(next);
+    return updates;
+  }
+
+  /**
    * Save membership fields for one user. Recomputes perms and the legacy role
    * and mirrors the public part into directory/ in the same write.
    * patch may contain: name, rollNumber, status, positions, sortOrder, inactiveSince, notes, pledgedIn (the current
@@ -99,49 +147,25 @@
    * the admin chose. The requested category is dropped once he is no longer pending.
    * The sign-up autofill (roster/, rosterByName/) follows OpsCore.rosterUpdates: it reads the entries first
    * and never replaces or removes another brother's entry.
+   * extra (optional): more { path: value } writes that go in the SAME update, all or nothing (the Brother updates
+   * screen sends an Early Alumnus decision with its ledger entries, or the applied mark, with the status change).
+   * A path saveUser writes itself is refused.
    */
-  function saveUser(uid, patch, profile) {
+  function saveUser(uid, patch, profile, extra) {
     return Promise.all([loadSettings(), db.ref('users/' + uid).once('value')]).then(function (r) {
-      var settings = r[0];
       var cur = r[1].val() || {};
-      var base = C.pendingBase(cur);
-      var next = Object.assign({}, base, patch || {});
-      var effective = next.statusEffective || C.ymd(new Date());
-      delete next.statusEffective;
-      // patch.setAdmin true / false: an admin made them admin, or removed the admin they were given
-      // by hand (OpsCore.roleFor). It is an instruction read only from the admin's save, never stored.
-      var grant = patch && typeof patch.setAdmin === 'boolean' ? patch.setAdmin : undefined;
-      delete next.setAdmin;
-      if (!next.positions) next.positions = {};
-      if (!next.status) next.status = cur.role === 'pending' ? 'pending' : 'active';
-      // pnm -> active gets the current term; only the current term can be set; a pending sign-up keeps none (OpsCore.pledgedInAfter).
-      next.pledgedIn = C.pledgedInAfter(cur, patch, currentTerm());
-      if (!next.pledgedIn) delete next.pledgedIn;
-      if (next.status !== 'pending') delete next.requestedStatus;   // a sign-up's request, gone once approved
-      next.perms = C.permsFor(next.positions, settings);
-      // Admin: hand-made admins stay admin; the Regent, Vice-Regent and Standards Chair are admin
-      // while they hold the position (OpsCore.roleFor).
-      var r = C.roleFor(cur, next, grant);
-      next.role = r.role;
-      if (r.role === 'admin') next.perms.admin = true;
-      if (r.adminVia) next.adminVia = r.adminVia; else delete next.adminVia;
-      next.updatedBy = profile.uid;
-      next.updatedAt = new Date().toISOString();
-      var updates = {};
-      updates['users/' + uid] = next;
-      var before = cur.status || (cur.role === 'pending' ? 'pending' : (cur.role ? 'active' : ''));
-      if (before !== next.status) {
-        updates['statusHistory/' + uid + '/' + db.ref().push().key] = { from: before || null, to: next.status, effective: effective,
-          by: profile.uid, byName: profile.name || profile.email || '', at: new Date().toISOString() };
-      }
-      if (next.status === 'pending') updates['directory/' + uid] = null;
-      else updates['directory/' + uid] = directoryEntry(next);
+      var updates = userWrites(uid, cur, patch, profile, r[0]);
+      var next = updates['users/' + uid];
       // Roster lookup for sign-up autofill: read the entries this save would touch, then write only his own.
       var reads = C.rosterReads(cur, next);
       return Promise.all(reads.map(function (p) { return db.ref(p).once('value').then(function (s) { return s.val(); }); })).then(function (vals) {
         var found = {};
         reads.forEach(function (p, i) { found[p] = vals[i]; });
         Object.assign(updates, C.rosterUpdates(cur, next, found));
+        Object.keys(extra || {}).forEach(function (k) {
+          if (Object.prototype.hasOwnProperty.call(updates, k)) throw new Error('saveUser: ' + k + ' is written by saveUser itself.');
+          updates[k] = extra[k];
+        });
         return db.ref().update(updates).then(function () { return next; });
       });
     });
@@ -335,7 +359,7 @@
     db: db,
     loadSettings: loadSettings, saveSettings: saveSettings, currentTerm: currentTerm, termSettings: termSettings,
     audit: audit, logChange: logChange,
-    loadUsers: loadUsers, loadDirectory: loadDirectory, saveUser: saveUser, migrateUsers: migrateUsers, needsUpgrade: needsUpgrade, hasPerm: hasPerm,
+    loadUsers: loadUsers, loadDirectory: loadDirectory, userWrites: userWrites, saveUser: saveUser, migrateUsers: migrateUsers, needsUpgrade: needsUpgrade, hasPerm: hasPerm,
     loadMyFacts: loadMyFacts, loadTermFacts: loadTermFacts, DEMERIT_NODES: DEMERIT_NODES, requireReadable: requireReadable, factsFor: factsFor,
     saveAttendance: saveAttendance, submitExcuses: submitExcuses, withdrawExcuse: withdrawExcuse, decideExcuse: decideExcuse, flagValue: flagValue,
     addLedgerEntry: addLedgerEntry, exportTermJson: exportTermJson

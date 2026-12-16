@@ -9,6 +9,13 @@
  * get them merged back (black pills, standing chip, note); everyone else draws
  * the tree without them. History entries (before/after copies) are officers-only too.
  *
+ * A person's card also shows his own profile from his semester update (memberProfiles/{uid}: major, minor,
+ * graduation, LinkedIn, bio, technical societies, the resume link he shared) and his photo (memberPhotos/{uid}),
+ * over the tree's values (FamilyTreeCore.cardView). The account is found by roll number from the directory
+ * (FamilyTreeCore.profileUids), and only when the names agree; a roll that two accounts or two tree members share, a
+ * pledge account or another man's name shows the tree's values only. Both are read only when a card opens, one brother
+ * at a time, and kept for the visit.
+ *
  * Phone first: one finger pans, two fingers pinch, a tap opens the person card
  * as a bottom sheet. Export draws the same tree on a canvas and hands over a PNG.
  */
@@ -23,6 +30,9 @@
   var pubMembers = {}, priv = {}, privState = 'none';      // privState: none (not an officer) | loading | ok | denied
   var members = {}, photos = {}, meta = {}, photosLoaded = false;
   var restoreNote = '';                                      // restore progress, shown in front of the summary line
+  // Profiles on the card: directory (read once), tree member id -> uid, and per uid { profile, photo } once read.
+  var directory = null, profileUidOf = {}, profileCache = {}, profileLoading = {};
+  var cardShown = null;                                      // the member whose card the panel shows (null: editor, export or closed)
   var classes = T.DEFAULT_CLASSES;
   var fullIdx = null, idx = null, lay = null;           // fullIdx = everyone; idx/lay = what is drawn (a family or all)
   var familyFilter = '', selectedId = null, editing = null;
@@ -65,16 +75,52 @@
       remerge();
       if (!photosLoaded) loadPhotos();
     }, function (err) { $('ft-summary').textContent = 'Could not load the tree: ' + err.message; });
+    // Roll numbers of the accounts, to find each card's profile. Unread, the cards show the tree's values. A card
+    // opened before this arrives asks for its profile now (and is redrawn when it lands, if still open).
+    db.ref('directory').once('value').then(function (s) {
+      directory = s.val() || {};
+      profileUidOf = T.profileUids(pubMembers, directory);
+      if (cardShown && cardProfile(cardShown)) showCard(cardShown);
+    }, function () { directory = null; });
   }
   /** Rebuild from the stored records, with standing and notes only for officers whose copy loaded. */
   function remerge() {
     members = T.viewMembers(pubMembers, privState === 'ok' ? priv : null);
+    profileUidOf = T.profileUids(pubMembers, directory);
     rebuild(true);
   }
   function loadPhotos() {
     photosLoaded = true;
-    db.ref('familyTree/photos').once('value').then(function (s) { photos = s.val() || {}; draw(); if (selectedId) showCard(selectedId); })
+    db.ref('familyTree/photos').once('value').then(function (s) { photos = s.val() || {}; draw(); if (cardShown) showCard(cardShown); })
       .catch(function () { photosLoaded = false; });
+  }
+
+  /**
+   * The card's profile for a tree member: { profile, photo } once read, else null (the tree's values). The first
+   * open reads memberProfiles/{uid} and memberPhotos/{uid} (that brother only) and redraws the card if it is still
+   * open and there is something to show (no profile and no photo: the card stays as drawn, scroll and focus kept).
+   * A read that fails or is refused leaves that part out; when both do, nothing is kept and the next open asks
+   * again. The photo is used only when it is a JPEG data URL (PortalPhotos.isPhotoData).
+   */
+  function cardProfile(id) {
+    var uid = profileUidOf[id];
+    if (!uid) return null;
+    if (profileCache[uid]) return profileCache[uid];
+    if (!profileLoading[uid]) {
+      profileLoading[uid] = true;
+      Promise.all([readOrNull('memberProfiles/' + uid), readOrNull('memberPhotos/' + uid)]).then(function (r) {
+        delete profileLoading[uid];
+        if (!r[0] && !r[1]) return;
+        var ph = r[1] && r[1].val;
+        var got = profileCache[uid] = { profile: r[0] ? r[0].val : null, photo: ph && global.PortalPhotos.isPhotoData(ph.data) ? ph.data : '' };
+        if ((got.profile || got.photo) && cardShown && profileUidOf[cardShown] === uid) showCard(cardShown);
+      }).catch(function (err) { delete profileLoading[uid]; console.error('Family tree card:', err); });
+    }
+    return null;
+  }
+  /** { val } for a path, or null when the read fails or is refused. */
+  function readOrNull(path) {
+    return db.ref(path).once('value').then(function (s) { return { val: s.val() }; }, function () { return null; });
   }
 
   // ── Build & draw ──
@@ -342,18 +388,25 @@
 
   function showCard(id) {
     editing = null;
-    var m = fullIdx.byId[id]; if (!m) return;
-    var rel = T.relations(fullIdx, id), ph = photoData(id), col = colorOf(id);
+    if (!fullIdx.byId[id]) return;
+    var prof = cardProfile(id);
+    var m = T.cardView(fullIdx.byId[id], prof && prof.profile);   // his profile over the tree's values; links checked
+    var rel = T.relations(fullIdx, id), ph = (prof && prof.photo) || photoData(id), col = colorOf(id);
     var fam = T.isSingle(fullIdx, rel.rootId) ? null : T.families(fullIdx).filter(function (f) { return f.rootId === rel.rootId; })[0];
+    var links = (m.linkedin ? '<a class="ft-linkedin tap" href="' + esc(m.linkedin) + '" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>' : '') +
+      (m.resumeUrl ? '<a class="ft-linkedin tap" href="' + esc(m.resumeUrl) + '" target="_blank" rel="noopener noreferrer">Resume ↗</a>' : '');
     var html = '<div class="ft-card-head">' +
-      (ph ? '<img class="ft-card-photo" data-photo-id="' + esc(id) + '" alt="">' : '<div class="ft-card-photo ft-card-initials" style="background:' + col.fill + ';color:' + col.text + '">' + esc(initials(m.name)) + '</div>') +
-      '<div><h2>' + esc(m.name) + (m.status ? ' <span class="ft-status-chip" title="Only officers see this">' + esc(T.STATUSES[m.status] || m.status) + '</span>' : '') + '</h2>' +
+      (ph ? '<img class="ft-card-photo" data-card-photo alt="">' : '<div class="ft-card-photo ft-card-initials" style="background:' + col.fill + ';color:' + col.text + '">' + esc(initials(m.name)) + '</div>') +
+      '<div class="ft-card-text"><h2>' + esc(m.name) + (m.status ? ' <span class="ft-status-chip" title="Only officers see this">' + esc(T.STATUSES[m.status] || m.status) + '</span>' : '') + '</h2>' +
       (T.signs(m.offices).length ? '<p class="ft-signs">' + T.signs(m.offices).map(function (s) { return '<span class="ft-mark-chip" title="' + esc(s.label) + '">' + esc(s.sign) + '</span> ' + esc(s.label); }).join(' · ') + '</p>' : '') +
       (m.fullName && m.fullName !== m.name ? '<p class="ft-card-full">' + esc(m.fullName) + '</p>' : '') +
       '<p class="ft-card-sub">' + esc([m.major, m.minor ? 'minor ' + m.minor : '', m.roll != null ? 'Roll #' + m.roll : '', m.pledgeClass ? m.pledgeClass + ' class' : '', m.grad ? 'grad ' + m.grad : ''].filter(Boolean).join(' · ')) + '</p>' +
       (m.roles ? '<p class="ft-card-sub">Exec: ' + esc(m.roles) + '</p>' : '') +
-      (m.linkedin ? '<a class="ft-linkedin" href="' + esc(m.linkedin) + '" target="_blank" rel="noopener">LinkedIn ↗</a>' : '') +
+      (links ? '<p class="ft-card-links">' + links + '</p>' : '') +
       '</div></div>';
+    // Under the head at full width: technical societies can be 1000 characters, too long for the column by the photo.
+    if (m.societies) html += '<p class="ft-card-sub ft-societies">Technical societies: ' + esc(m.societies) + '</p>';
+    if (m.bio) html += '<p class="ft-bio">' + esc(m.bio) + '</p>';
     if (m.note) html += '<p class="ft-note"><b>Officers only:</b> ' + esc(m.note) + '</p>';   // notes reach the page only for officers
     html += '<dl class="ft-rel">' +
       '<dt>Big</dt><dd>' + personLink(rel.big) + (rel.big2 ? ' &amp; ' + personLink(rel.big2) : '') + '</dd>' +
@@ -369,7 +422,9 @@
         '<button type="button" class="btn ghost btn-small" id="ft-add-little">+ Add a little</button></div>';
     }
     openPanel(html);
-    var body = $('ft-panel-body');
+    cardShown = id;
+    var body = $('ft-panel-body'), img = body.querySelector('[data-card-photo]');
+    if (img) img.src = ph;                                     // a checked JPEG data URL, set as a property (never markup)
     body.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function () { select(this.getAttribute('data-go')); }); });
     body.querySelectorAll('[data-family]').forEach(function (b) { b.addEventListener('click', function () { setFamily(this.getAttribute('data-family')); }); });
     if (canEdit) {
@@ -387,6 +442,7 @@
   }
 
   function openPanel(html) {
+    cardShown = null;
     $('ft-panel-body').innerHTML = html;
     fillPhotos($('ft-panel-body'));
     $('ft-panel-body').scrollTop = 0;
@@ -395,7 +451,7 @@
     document.body.classList.add('ft-panel-open');          // desktop: the page makes room so the toolbar stays reachable
   }
   function closePanel() {
-    editing = null;
+    editing = null; cardShown = null;
     $('ft-panel').classList.add('hidden'); $('ft-backdrop').classList.add('hidden');
     document.body.classList.remove('ft-panel-open');
     if (selectedId) { var n = document.querySelector('.ft-node[data-id="' + selectedId + '"]'); if (n) n.classList.remove('selected'); }
@@ -480,7 +536,8 @@
       var f = this.files && this.files[0]; this.value = '';
       if (!f) return;
       setStatus('fe-msg', 'Shrinking the photo…');
-      squareThumb(f).then(function (data) {
+      global.PortalPhotos.square(f, T.LIMITS.photoSide, T.LIMITS.photoChars).then(function (p) {
+        var data = p.data;
         newPhoto = data; removePhoto = false;
         var pv = $('fe-photo-preview'); pv.style.backgroundImage = 'url(' + data + ')'; pv.textContent = '';
         $('fe-photo-remove').classList.remove('hidden'); setStatus('fe-msg', '');
@@ -542,26 +599,6 @@
     return { action: action, memberId: memberId, name: name || '', before: before || null, after: after || null, by: me.uid, byName: me.name || me.email || '', at: new Date().toISOString() };
   }
 
-  /** Any picture → square 192 px JPEG data URL small enough for the rules. */
-  function squareThumb(file) {
-    return global.PortalPhotos.compress(file).then(function (p) {
-      return new Promise(function (resolve, reject) {
-        var img = new Image();
-        img.onload = function () {
-          var side = T.LIMITS.photoSide, s = Math.min(img.width, img.height);
-          var c = document.createElement('canvas'); c.width = side; c.height = side;
-          var ctx = c.getContext('2d');
-          ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, side, side);
-          var q = 0.84, data = c.toDataURL('image/jpeg', q);
-          while (data.length > T.LIMITS.photoChars && q > 0.3) { q -= 0.1; data = c.toDataURL('image/jpeg', q); }
-          resolve(data);
-        };
-        img.onerror = function () { reject(new Error('Could not read that picture.')); };
-        img.src = p.data;
-      });
-    });
-  }
-
   // ── Search, family, me ──
 
   function wireToolbar() {
@@ -577,8 +614,8 @@
     document.addEventListener('click', function (e) { if (!e.target.closest('.ft-search-wrap')) res.classList.add('hidden'); });
     $('ft-family').addEventListener('change', function () { setFamily(this.value); });
     $('ft-me').addEventListener('click', function () {
-      var hit = null;
-      if (me.rollNumber) hit = fullIdx.list.filter(function (m) { return String(m.roll) === String(parseInt(me.rollNumber, 10)); })[0];
+      var byRoll = T.memberByRoll(members, me.rollNumber, me.name);   // the profile match's rule: one member, and the names agree
+      var hit = byRoll ? fullIdx.byId[byRoll] : null;
       if (!hit && me.name) hit = T.search(fullIdx, me.name, 1)[0];
       if (hit) select(hit.id); else $('ft-summary').textContent = 'You are not in the tree yet. ' + (canEdit ? 'Press + Add brother.' : 'Ask an officer to add you.');
     });

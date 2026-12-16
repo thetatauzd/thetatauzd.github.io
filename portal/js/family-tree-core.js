@@ -445,6 +445,90 @@
     return out;
   }
 
+  // ── A brother's own profile on his card (memberProfiles, sent on his semester update) ──
+  // These use OpsCore (rollKey, namesAgree, gradText, httpsUrl, linkedinUrl): every page and test that loads this file
+  // loads ops-core.js first.
+
+  /**
+   * Ids grouped by roll number (OpsCore.rollKey: the first number, leading zeros and office signs dropped):
+   * { '42': ['b'] }. rollOf(value) gives the roll to read; a value with no roll is left out.
+   */
+  function byRollKey(map, rollOf) {
+    var out = {}, rk = global.OpsCore.rollKey;
+    Object.keys(map || {}).forEach(function (id) {
+      var v = map[id];
+      if (!v || typeof v !== 'object') return;
+      var r = rollOf(v);
+      var key = typeof r === 'string' || typeof r === 'number' ? rk(r) : '';
+      if (key) (out[key] = out[key] || []).push(id);
+    });
+    return out;
+  }
+
+  /**
+   * Whether an account's name and a tree member's (name or fullName) can be the same man: they share a last name
+   * (OpsCore.namesAgree, the rule the Fall 2026 import uses too). The account's last name is one of the tree name's or
+   * full name's words after the first, or the tree's last name is one of the account name's words after the first.
+   * "Sam Rivera" agrees with "Samuel J. Rivera" and "Sam Rivera Garcia"; "Parker Pledge" does not agree with "Founder
+   * Twelve", "Sam Parker" does not agree with "Parker Pledge", and a first name alone agrees with nobody.
+   */
+  function namesAgree(accountName, member) {
+    var m = member && typeof member === 'object' ? member : {};
+    return global.OpsCore.namesAgree(accountName, [m.name, m.fullName]);
+  }
+
+  /**
+   * Tree member id -> account uid, matched by roll number: members is familyTree/members, directory is
+   * directory/{uid} ({ name, rollNumber, status, ... }). Only a roll that exactly one account and exactly one tree
+   * member hold matches, and only when their names agree (namesAgree). Pending and pledge accounts are left out: a
+   * pledge has no roll number yet (what is in his box he typed, or the sign-up autofill guessed from his name). A
+   * shared roll, no roll, or names that do not agree match nobody: the card then shows the tree's values only (never a
+   * guess, so a typo in a roll never puts one man's profile on another man's card).
+   */
+  function profileUids(members, directory) {
+    var dir = {}, out = {}, mem = members || {};
+    Object.keys(directory || {}).forEach(function (uid) {
+      var d = directory[uid];
+      if (d && typeof d === 'object' && d.status !== 'pending' && d.status !== 'pnm') dir[uid] = d;
+    });
+    var accounts = byRollKey(dir, function (d) { return d.rollNumber; });
+    var tree = byRollKey(mem, function (m) { return m.roll; });
+    Object.keys(tree).forEach(function (key) {
+      var id = tree[key][0], uid = accounts[key] && accounts[key][0];
+      if (tree[key].length === 1 && accounts[key] && accounts[key].length === 1 && namesAgree(dir[uid].name, mem[id])) out[id] = uid;
+    });
+    return out;
+  }
+
+  /** The Me button: the id of the one tree member with this roll number whose name agrees with his (the same rule), or null. */
+  function memberByRoll(members, rollNumber, name) {
+    var key = typeof rollNumber === 'string' || typeof rollNumber === 'number' ? global.OpsCore.rollKey(rollNumber) : '';
+    var ids = key ? byRollKey(members, function (m) { return m.roll; })[key] : null;
+    return ids && ids.length === 1 && namesAgree(name, members[ids[0]]) ? ids[0] : null;
+  }
+
+  /**
+   * What a person's card shows: the tree member's record with his profile's values over it where they are present
+   * and valid: major, minor (text), graduation (a term code, in words: OpsCore.gradText), LinkedIn (linkedin.com
+   * only), plus bio, technical societies and the resume link (https, and only while resumeBankOk is true). Name,
+   * roll, class, family, offices, standing and notes always come from the tree. A bad LinkedIn left in the tree is
+   * dropped too. profile null, undefined or junk: the tree's values. Changes neither argument.
+   */
+  function cardView(member, profile) {
+    var C = global.OpsCore, out = Object.assign({}, member || {});
+    var p = profile && typeof profile === 'object' ? profile : {};
+    function text(v, max) { return typeof v === 'string' && v.trim() && v.length <= max ? v.trim() : ''; }
+    var major = text(p.major, 200), minor = text(p.minor, 200), grad = C.gradText(p.gradTerm), linkedin = C.linkedinUrl(p.linkedin);
+    if (major) out.major = major;
+    if (minor) out.minor = minor;
+    if (grad) out.grad = grad;
+    out.linkedin = linkedin || C.linkedinUrl(out.linkedin);
+    out.bio = text(p.bio, 1000);
+    out.societies = text(p.societies, 1000);
+    out.resumeUrl = p.resumeBankOk === true ? C.httpsUrl(p.resumeUrl) : '';
+    return out;
+  }
+
   /** Counts for the summary line: members, families, classes, photos. */
   function stats(idx, classes) {
     var fams = families(idx), photos = 0, cls = {};
@@ -488,6 +572,7 @@
     index: index, descendants: descendants, rootOf: rootOf, wouldCycle: wouldCycle, families: families, isSingle: isSingle, singles: singles, relations: relations,
     layout: layout, search: search, validate: validate, cleanRecord: cleanRecord, stats: stats,
     PRIVATE_FIELDS: PRIVATE_FIELDS, splitMember: splitMember, mergeMember: mergeMember, splitAll: splitAll, mergeAll: mergeAll,
-    viewMembers: viewMembers, isOfficer: isOfficer, restorePlan: restorePlan, backupFile: backupFile
+    viewMembers: viewMembers, isOfficer: isOfficer, restorePlan: restorePlan, backupFile: backupFile,
+    namesAgree: namesAgree, profileUids: profileUids, memberByRoll: memberByRoll, cardView: cardView
   };
 })(typeof window !== 'undefined' ? window : this);
