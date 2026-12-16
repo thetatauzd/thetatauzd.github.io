@@ -1376,7 +1376,7 @@
     var t = String(v).replace(/^[\s\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u206a-\u206f\ufeff]+/, ''), c = t.charAt(0);
     if (c === '=') return true;
     if (c !== '+' && c !== '-' && c !== '@') return false;
-    return t.replace(/^[+\-@\s\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u206a-\u206f\ufeff]+/, '').charAt(0) === '(' || /[^0-9\s!-\/:-@\[-`{-~]/.test(t);
+    return t.replace(/^[+\-@\s\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u206a-\u206f\ufeff]+/, '').charAt(0) === '(' || /[^0-9\s\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/.test(t);
   }
 
   /** The words of a name for comparing: lower case, accents dropped, letters and digits only, Jr, Sr, II, III and IV left out. */

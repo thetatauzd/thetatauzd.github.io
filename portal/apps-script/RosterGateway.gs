@@ -524,7 +524,7 @@ function formulaLike(v) {
   var t = String(v).replace(LEADING_INVISIBLE, ''), c = t.charAt(0);
   if (c === '=') return true;
   if (c !== '+' && c !== '-' && c !== '@') return false;
-  return t.replace(LEADING_SIGNS, '').charAt(0) === '(' || /[^0-9\s!-\/:-@\[-`{-~]/.test(t);
+  return t.replace(LEADING_SIGNS, '').charAt(0) === '(' || /[^0-9\s\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/.test(t);
 }
 
 /**
