@@ -12,9 +12,12 @@
  *   - rowsFor: the six fields and the name, as the Sheet shows them, only for portal accounts' roll numbers; a roll
  *     the list cannot hold is 'bad roll' for that roll alone; rolls match on their first number (text 396.0 is 396);
  *   - updateRows: only the given fields of the one matching row, and only while that row still has the name the
- *     officer saw; 'changed since', 'same', 'no column', 'bad value' (that cell alone), 'not found', 'ambiguous';
+ *     officer saw; 'changed since', 'same', 'no column', 'bad value' (that cell alone: empty, too long, a line break
+ *     or separator, or a value that starts like a formula), 'formula' (a cell holding a formula is never written
+ *     over), 'refused' (a cell the Sheet refuses: the other cells are still written), 'not found', 'ambiguous';
  *     never Roll Number, Name, PC or Executive Roles; never a row added or deleted; plain-text writes; the lock, and a
  *     flush before it is released;
+ *   - the sign-in token never reaches the log (a database URL that fails names it: redacted);
  *   - house rules: the database URL and key match firebase-config.js, version 2, the README, ES5, no em dashes.
  * Every name, roll, phone and email is invented. Usage: node scripts/roster-gateway-tests.js
  */
@@ -294,21 +297,21 @@ eq([w.snapshot() === snap0, w.writes.length, w.lock.taken], [true, 0, 0], 'nothi
 section('updateRows: plain-text writes (no number, no date, no formula)');
 try {
 w = world();
-var cases = [['phone', '8035550101', '8035551234'], ['minor', '', '0123'], ['graduation', 'Spring 2027', '05/2028'], ['major', 'Mechanical Engineering', '=HYPERLINK("https://example.com","x")'],
-  ['schoolEmail', 'aquill@school.example', '+1 803 555 0199'], ['personalEmail', 'avery.q@example.com', '@home']];
+var cases = [['phone', '8035550101', '8035551234'], ['minor', '', '0123'], ['graduation', 'Spring 2027', '05/2028'], ['major', 'Mechanical Engineering', '2028.0'],
+  ['schoolEmail', 'aquill@school.example', '+1 803 555 0199'], ['personalEmail', 'avery.q@example.com', '-']];
 var fs501 = {};
 cases.forEach(function (c) { fs501[c[0]] = field(c[1], c[2]); });
 res = upd(w, w.tok.members, [{ roll: '501', fields: fs501 }, { roll: '502', fields: { minor: field('Mathematics', '-5') } }]);
 var hdr = { phone: 'Phone', minor: 'Minor(s)', graduation: 'Graduation', major: 'Major', schoolEmail: 'School Email', personalEmail: 'Personal Email' };
 eq(cases.map(function (c) { var x = w.list.at(3, hdr[c[0]]); return [typeof x.v, x.v, x.f, x.fmt]; }),
-  cases.map(function (c) { return ['string', c[2], '', '@']; }), 'phone 8035551234 stays text, 0123 keeps its zero, 05/2028 stays as typed, = + @ are text, never a formula');
+  cases.map(function (c) { return ['string', c[2], '', '@']; }), 'phone 8035551234 stays text, 0123 keeps its zero, 05/2028 and 2028.0 stay as typed, a + phone and a lone - are text, never a formula');
 eq([w.list.at(4, 'Minor(s)').v, w.list.at(4, 'Minor(s)').f], ['-5', ''], 'a value starting with - is text too');
 var back = w.post({ action: 'rowsFor', idToken: w.tok.members, rolls: ['501'] }).rows[0];
 eq(cases.map(function (c) { return back[c[0]]; }), cases.map(function (c) { return c[2]; }), 'rowsFor shows each written value exactly as sent');
 var wg = world({ formulasIgnoreTextFormat: true });
-res = upd(wg, wg.tok.members, [{ roll: '501', fields: { major: field('Mechanical Engineering', '=1+1'), minor: field('', '+SUM(1,2)') } }]);
-eq([res.results[0].fields, wg.list.at(3, 'Major').f, wg.list.at(3, 'Major').v, wg.list.at(3, 'Minor(s)').f, wg.list.at(3, 'Minor(s)').v], [{ major: 'updated', minor: 'updated' }, '', '=1+1', '', '+SUM(1,2)'],
-  'second guard: a Sheet that still reads = or + as a formula in a plain-text cell gets the value again behind an apostrophe (text)');
+res = upd(wg, wg.tok.members, [{ roll: '501', fields: { schoolEmail: field('aquill@school.example', '+1 803 555 0199'), minor: field('', '-5') } }]);
+eq([res.results[0].fields, wg.list.at(3, 'School Email').f, wg.list.at(3, 'School Email').v, wg.list.at(3, 'Minor(s)').f, wg.list.at(3, 'Minor(s)').v], [{ minor: 'updated', schoolEmail: 'updated' }, '', '+1 803 555 0199', '', '-5'],
+  'second guard: a Sheet that still reads + or - as a formula in a plain-text cell gets the value again behind an apostrophe (text)');
 locksClean(wg, 'the second guard');
 
 } catch (err) { stopped(err); }
@@ -352,6 +355,110 @@ eq(res.results, [
   'a tab, a line break, an empty, blank or invisible value, or over 200 characters: bad value for that cell (an empty value never clears a cell); the other cells are written');
 eq(changedCells(snap0, w.list.snapshot()), ['3:Major', '4:Personal Email'], 'only the good cells were written');
 locksClean(w, 'bad values');
+
+} catch (err) { stopped(err); }
+section('updateRows: a value that starts like a formula is refused for that cell alone');
+try {
+var formulaLike = ['=HYPERLINK("https://example.com","x")', '=1+1', '\u200b=IMPORTDATA("https://example.com/x")', '+SUM(1,2)', '-IMPORTDATA("https://example.com/x")', '@home',
+  '+ IMAGE("https://example.com/x")', '-1+IMPORTDATA("https://example.com/x")', '+(1+2)', '--A1'];
+formulaLike.forEach(function (v) {
+  var wf2 = world(), before = wf2.list.snapshot();
+  var r = upd(wf2, wf2.tok.members, [{ roll: '501', fields: { major: field('Mechanical Engineering', v) } }]);
+  eq([r.ok, r.results[0].result, r.results[0].fields.major, changedCells(before, wf2.list.snapshot()), wf2.writes.length], [true, 'skipped', 'bad value', [], 0],
+    'refused, nothing written (not even a format): ' + JSON.stringify(v));
+});
+w = world();
+var plain = [['phone', '8035550101', '+1 (803) 555-0199'], ['minor', '', '-'], ['graduation', 'Spring 2027', '- 2028'], ['schoolEmail', 'aquill@school.example', 'aquill+2@school.example'],
+  ['personalEmail', 'avery.q@example.com', 'a=b@example.com'], ['major', 'Mechanical Engineering', 'C++ and Systems']];
+var pf = {};
+plain.forEach(function (c) { pf[c[0]] = field(c[1], c[2]); });
+res = upd(w, w.tok.members, [{ roll: '501', fields: pf }]);
+eq(plain.map(function (c) { return res.results[0].fields[c[0]]; }), plain.map(function () { return 'updated'; }),
+  'a + phone, a lone -, a dash before digits, a + or = inside an email and + inside a major are written');
+
+} catch (err) { stopped(err); }
+section('updateRows: a cell the Sheet refuses is refused for that cell alone');
+try {
+w = world();
+var colMajor = H.indexOf('Major') + 1, colPhone = H.indexOf('Phone') + 1, colMinor = H.indexOf('Minor(s)') + 1;
+w.refuseCell(4, colMajor, 'validation');   // 502's Major has a dropdown that rejects input
+w.refuseCell(6, colMinor, 'protected');    // 415's Minor(s) is in a protected range
+snap0 = w.list.snapshot();
+var sendRefused = [
+  { roll: '501', fields: { phone: field('8035550101', '803-555-0199') } },
+  { roll: '502', fields: { major: field('Civil Engineering', 'Systems Engineering'), phone: field('(803) 555-0102', '803-555-0198') } },
+  { roll: '415', fields: { minor: field('', 'Physics') } }
+];
+res = upd(w, w.tok.members, sendRefused);
+eq(res, { ok: true, results: [
+  { roll: '501', result: 'updated', fields: { phone: 'updated' } },
+  { roll: '502', result: 'updated', fields: { major: 'refused', phone: 'updated' } },
+  { roll: '415', result: 'skipped', fields: { minor: 'refused' } }] },
+  'a rejected or protected cell comes back refused; the cells before and after it, on its row and other rows, are written and reported');
+eq(changedCells(snap0, w.list.snapshot()), ['3:Phone', '4:Phone'], 'only the cells the Sheet took changed: a refused cell keeps its value and its number format');
+locksClean(w, 'a refused cell');
+res = upd(w, w.tok.members, sendRefused);
+eq(res.results.map(function (r) { return r.fields; }), [{ phone: 'same' }, { major: 'refused', phone: 'same' }, { minor: 'refused' }],
+  'sent again: what was written is the same, the refused cells are refused again (not a whole-send failure)');
+var wr = world({ formulasIgnoreTextFormat: true });
+var realGetRange = wr.list.getRange.bind(wr.list), rewrites = 0;
+wr.list.getRange = function (r, c, nr, nc) {   // the apostrophe rewrite of the second guard is refused
+  var range = realGetRange(r, c, nr, nc), set = range.setValue;
+  range.setValue = function (v) { if (String(v).charAt(0) === "'") { rewrites++; throw new Error('The data you entered violates the data validation rules set on this cell.'); } return set(v); };
+  return range;
+};
+res = upd(wr, wr.tok.members, [{ roll: '501', fields: { minor: field('', '-5'), major: field('Mechanical Engineering', 'Civil Engineering') } }]);
+eq([res.results[0].fields, rewrites, wr.list.at(3, 'Minor(s)').f, wr.list.at(3, 'Minor(s)').v], [{ major: 'updated', minor: 'refused' }, 1, '', ''],
+  'a cell the second guard cannot rewrite as text is refused and put back as it was (never left as a formula)');
+locksClean(wr, 'a refused rewrite');
+
+} catch (err) { stopped(err); }
+section('updateRows: a cell that holds a formula is never written over');
+try {
+w = world();
+var colSchool = H.indexOf('School Email') + 1;
+w.list.cellAt(3, colSchool).f = '=LOWER(LEFT(C3,1)&"quill")&"@school.example"';   // 501's School Email is computed
+w.list.cellAt(4, colSchool).f = '=LOWER("bfenn@school.example")';
+snap0 = w.list.snapshot();
+res = upd(w, w.tok.members, [
+  { roll: '501', fields: { schoolEmail: field('aquill@school.example', 'avery.quill@school.example'), minor: field('', 'Physics') } },
+  { roll: '502', fields: { schoolEmail: field('bfenn@school.example', 'bfenn@school.example') } }
+]);
+eq(res.results, [
+  { roll: '501', result: 'updated', fields: { minor: 'updated', schoolEmail: 'formula' } },
+  { roll: '502', result: 'skipped', fields: { schoolEmail: 'same' } }],
+  'a ticked cell that holds a formula comes back formula, not written; one already showing the value is same; the other cells are written');
+eq([changedCells(snap0, w.list.snapshot()), w.list.at(3, 'School Email').f], [['3:Minor(s)'], '=LOWER(LEFT(C3,1)&"quill")&"@school.example"'], '... the formula is still there');
+eq(w.writes.filter(function (x) { return x.col === colSchool; }), [], '... and no write of any kind touched it');
+locksClean(w, 'a formula cell');
+
+} catch (err) { stopped(err); }
+section('updateRows: a value with a line or paragraph separator is refused');
+try {
+w = world();
+snap0 = w.list.snapshot();
+res = upd(w, w.tok.members, [{ roll: '501', fields: { major: field('Mechanical Engineering', 'Civil\u2028Engineering'), minor: field('', 'Math\u2029Physics') } }]);
+eq([res.results[0].fields, changedCells(snap0, w.list.snapshot())], [{ major: 'bad value', minor: 'bad value' }, []], 'U+2028 and U+2029 are refused like a line break');
+
+} catch (err) { stopped(err); }
+section('The sign-in token is never logged');
+try {
+w = world();
+var realFetch = w.ctx.UrlFetchApp.fetch;
+w.ctx.UrlFetchApp.fetch = function (url, o) {   // Apps Script names the URL when the database cannot be reached
+  if (url.indexOf('firebaseio.com') !== -1) throw new Error('Address unavailable: ' + url);
+  return realFetch(url, o);
+};
+var tokLog = w.tok.admin;
+var r1 = w.post({ action: 'rowsFor', idToken: tokLog, rolls: ['501'] });
+eq([r1.ok, r1.code, /auth=|tok\./.test(r1.error)], [false, 'server-error', false], 'the database unreachable (fetch throws): a plain server-error');
+ok(!w.logs.some(function (l) { return l.indexOf(tokLog) !== -1 || l.indexOf(encodeURIComponent(tokLog)) !== -1 || /auth=(?!\[hidden\])/.test(l); }), 'no log line holds the token or an auth= value');
+w.ctx.UrlFetchApp.fetch = realFetch;
+var jwt = 'eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJBRDEifQ.c2lnbmF0dXJl';
+var logsBefore = w.logs.length;
+w.ctx.errorReply(new Error('Request failed for https://example.firebaseio.com/users/AD1.json?auth=' + jwt + '&x=1 with ' + jwt));
+var logged = w.logs.slice(logsBefore).join('\n');
+eq([logged.length > 0, logged.indexOf(jwt), /auth=\[hidden\]&x=1/.test(logged)], [true, -1, true], 'errorReply takes any auth= value and anything shaped like an ID token out of what it logs');
 
 } catch (err) { stopped(err); }
 section('updateRows: the row must still carry the name the officer saw');

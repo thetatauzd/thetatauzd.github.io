@@ -503,7 +503,9 @@
     same: ['Already the same', 'info'],
     'changed since': ['Changed since you looked: not written', 'warn'],
     'no column': ['No column for it: not written', 'warn'],
-    'bad value': ['Not a value the Brother List takes: not written', 'warn']
+    'bad value': ['Not a value the Brother List takes: not written', 'warn'],
+    formula: ['A formula on the Brother List: not written', 'warn'],
+    refused: ['The Brother List refused it: not written', 'warn']
   };
   var NO_ROSTER = 'The page could not load its Brother List code. Reload the page and try again.';
   var bl = null;          // the tab, once opened: { state: 'unread'|'loading'|'old'|'error'|'ready'|'sent', items, notes, sent, missing, msg }
@@ -689,16 +691,19 @@
     }, function (err) { return err || new Error('refused'); });
   }
 
-  /** What the update did, in one status line. */
-  function listDoneLine(n, people, marksErr) {
+  /** What the update did, in one status line. partErr: why a later part was not sent (PortalRoster.updateRows), or null. */
+  function listDoneLine(n, people, marksErr, partErr) {
     var parts = ['Updated ' + plural(n.updated, 'cell') + (n.updated ? ' for ' + plural(people, 'brother') : '') + ' on the Brother List.'];
     if (n.same) parts.push(plural(n.same, 'cell') + ' already showed the new value.');
     if (n['changed since']) parts.push(plural(n['changed since'], 'cell') + ' changed on the Brother List since you looked and ' + (n['changed since'] === 1 ? 'was' : 'were') + ' not written: check the Brother List again.');
     if (n['no column']) parts.push(plural(n['no column'], 'cell') + ' had no column on the Brother List.');
-    if (n['bad value']) parts.push(plural(n['bad value'], 'cell') + ' ' + (n['bad value'] === 1 ? 'was' : 'were') + ' not written: the Brother List does not take that value (empty, over 200 characters, or more than one line).');
+    if (n['bad value']) parts.push(plural(n['bad value'], 'cell') + ' ' + (n['bad value'] === 1 ? 'was' : 'were') + ' not written: the Brother List does not take that value (empty, over 200 characters, more than one line, or starting like a formula).');
+    if (n.refused) parts.push(plural(n.refused, 'cell') + ' ' + (n.refused === 1 ? 'was' : 'were') + ' refused by the Brother List (a rule or protection on the cell) and ' + (n.refused === 1 ? 'was' : 'were') + ' not written.');
+    if (n.formula) parts.push(plural(n.formula, 'cell') + ' ' + (n.formula === 1 ? 'holds a formula on the Brother List and was' : 'hold a formula on the Brother List and were') + ' not written: change ' + (n.formula === 1 ? 'it' : 'them') + ' there by hand.');
     if (n.rows) parts.push(plural(n.rows, 'brother') + ' no longer matched one row, so nothing was written for ' + (n.rows === 1 ? 'him.' : 'them.'));
     if (n.moved) parts.push('The name on ' + plural(n.moved, 'row') + ' changed since you looked, so nothing was written on ' + (n.moved === 1 ? 'it' : 'them') + ': check the Brother List again.');
     if (n.unknown) parts.push(plural(n.unknown, 'cell') + ' got no answer: check the Brother List again.');
+    if (partErr) parts.push('The rest was not sent: ' + ((partErr && partErr.message) || 'the Brother List script did not answer.'));
     if (marksErr) parts.push('The page could not record what was sent (' + (/permission/i.test(String(marksErr.message || marksErr.code || '')) ? 'the database refused it' : 'it did not save') + '), so it will not show as sent here.');
     return parts.join(' ');
   }
@@ -717,7 +722,7 @@
     listBusy = true;
     renderList();
     setStatus('list-status', 'Updating the Brother List…');
-    var n = { updated: 0, same: 0, 'changed since': 0, 'no column': 0, 'bad value': 0, rows: 0, moved: 0, unknown: 0 }, marks = {}, people = 0;
+    var n = { updated: 0, same: 0, 'changed since': 0, 'no column': 0, 'bad value': 0, formula: 0, refused: 0, rows: 0, moved: 0, unknown: 0 }, marks = {}, people = 0;
     R.updateRows(rows).then(function (results) {
       var byRoll = {};
       results.forEach(function (r) { if (r && typeof r === 'object' && typeof r.roll === 'string') byRoll[r.roll] = r; });
@@ -736,9 +741,10 @@
         if (any) { marks[it.uid] = wrote; people++; }
       });
       bl.state = 'sent';
+      var partErr = results.error || null;
       return saveListMarks(marks).then(function (marksErr) {
-        var bad = marksErr || n['changed since'] || n['bad value'] || n.rows || n.moved || n.unknown;
-        setStatus('list-status', listDoneLine(n, people, marksErr), bad ? 'error' : 'success');
+        var bad = marksErr || partErr || n['changed since'] || n['bad value'] || n.formula || n.refused || n.rows || n.moved || n.unknown;
+        setStatus('list-status', listDoneLine(n, people, marksErr, partErr), bad ? 'error' : 'success');
       });
     }).catch(function (err) {
       if (err && err.code === 'old-script') { bl.state = 'old'; bl.msg = R.OLD_SCRIPT; setStatus('list-status', ''); return; }

@@ -225,7 +225,8 @@
   /**
    * Writes the ticked cells: rows [{ roll, name, fields: { field: { to, from } } }] -> one result per row, in order.
    * More than LIST_MAX rows go in parts, one after another. When a later part fails, the earlier parts were written:
-   * it resolves with their results, and the rows of the failed parts have none (the page says "no answer").
+   * it resolves with their results, the rows of the failed parts have none (the page says "no answer"), and the
+   * array's error property holds the error of the part that failed (the page shows its message).
    */
   function updateRows(rows) {
     var out = [];
@@ -239,6 +240,7 @@
         return part(i + LIST_MAX);
       }, function (err) {
         if (!out.length) throw err;   // nothing written yet: the page shows the error
+        out.error = err;
         return out;
       });
     }

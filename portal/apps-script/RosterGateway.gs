@@ -24,7 +24,9 @@
  *     BrotherList tab. It never adds or deletes a row and never writes Roll Number, Name, PC or Executive Roles. It
  *     writes a cell only when the roll number matches exactly one row, that row still carries the name the officer
  *     saw, and the cell still shows what the officer saw. A value it does not take (empty, over 200 characters, more
- *     than one line) is refused for that cell alone.
+ *     than one line, or one that starts like a formula) is refused for that cell alone. It never writes over a cell
+ *     that holds a formula, and a cell the Sheet itself refuses (a validation rule, a protected range) is reported
+ *     for that cell alone while the other cells are still written.
  *   - rowsFor and updateRows refuse GET: a GET would put the sign-in token in the URL and in Google's logs.
  *
  * HOW IT KNOWS THE CALLER IS REAL
@@ -79,6 +81,9 @@ var MAX_FROM_CHARS = 2000;    // what the officer saw in the cell
 var LOCK_WAIT_MS = 10000;
 // Characters that show nothing: a value made only of these (and spaces) is empty and never written.
 var INVISIBLE = /[\s\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u206a-\u206f\ufeff]/g;
+// The same characters at the start of a value, and after a leading + - or @ (with more signs), for formulaLike.
+var LEADING_INVISIBLE = /^[\s\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u206a-\u206f\ufeff]+/;
+var LEADING_SIGNS = /^[+\-@\s\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u206a-\u206f\ufeff]+/;
 
 // -- Entry points -------------------------------------------------------------
 
@@ -196,12 +201,22 @@ function requireMembers(token) {
   return uid;
 }
 
-/** A Realtime Database read with the caller's own token: the rules decide. Throws `refused` on 401 or 403. */
+/**
+ * A Realtime Database read with the caller's own token: the rules decide. Throws `refused` on 401 or 403. The token
+ * rides in the URL, and Apps Script names the URL when it cannot reach the host, so that error is logged without it
+ * (redact) and answered with a plain message.
+ */
 function readDb(path, token, what, refused) {
-  var res = UrlFetchApp.fetch(
-    FIREBASE_DB_URL + '/' + path + '.json?auth=' + encodeURIComponent(token),
-    { muteHttpExceptions: true }
-  );
+  var res;
+  try {
+    res = UrlFetchApp.fetch(
+      FIREBASE_DB_URL + '/' + path + '.json?auth=' + encodeURIComponent(token),
+      { muteHttpExceptions: true }
+    );
+  } catch (err) {
+    console.error('Roster gateway: could not reach the database: ' + redact((err && err.message) || err));
+    throw codedError('server-error', 'Could not reach the database to read ' + what + '. Try again.');
+  }
   var code = res.getResponseCode();
   if (code === 401 || code === 403) throw refused;
   if (code !== 200) throw codedError('server-error', 'Could not read ' + what + ' (' + code + '). Try again.');
@@ -500,14 +515,28 @@ function rowsFor(rolls, token) {
 }
 
 /**
+ * True when a Sheet could read the value as a formula: its first visible character is '=', or it starts with '+', '-'
+ * or '@' and then either the first character after the signs and spaces is '(' or the value holds anything but digits,
+ * spaces and punctuation (a letter: a function or a cell name). A phone such as '+1 (803) 555-0199', '-5' or a lone
+ * '-' is plain text. The same test as OpsCore.formulaLike, which keeps such values out of the portal in the first place.
+ */
+function formulaLike(v) {
+  var t = String(v).replace(LEADING_INVISIBLE, ''), c = t.charAt(0);
+  if (c === '=') return true;
+  if (c !== '+' && c !== '-' && c !== '@') return false;
+  return t.replace(LEADING_SIGNS, '').charAt(0) === '(' || /[^0-9\s!-\/:-@\[-`{-~]/.test(t);
+}
+
+/**
  * A value to write, trimmed: { to, bad }. bad is true when the Brother List does not take it: nothing visible in it (an
- * empty value never clears a cell), over MAX_VALUE_CHARS characters, or a line break, tab or other control character.
- * A bad value is refused for its cell alone ('bad value'). A value that is not text is a bad request.
+ * empty value never clears a cell), over MAX_VALUE_CHARS characters, a line break, tab, line or paragraph separator or
+ * other control character, or a value that starts like a formula (formulaLike). A bad value is refused for its cell
+ * alone ('bad value'). A value that is not text is a bad request.
  */
 function cleanValue(v) {
   if (typeof v !== 'string') throw codedError('bad-request', 'Each value must be text.');
   var s = v.trim();
-  return { to: s, bad: !s.replace(INVISIBLE, '') || s.length > MAX_VALUE_CHARS || /[\u0000-\u001f\u007f-\u009f]/.test(s) };
+  return { to: s, bad: !s.replace(INVISIBLE, '') || s.length > MAX_VALUE_CHARS || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(s) || formulaLike(s) };
 }
 
 /** The rows of an updateRows request, checked whole before anything is read or written. */
@@ -548,10 +577,12 @@ function cleanUpdateRows(rows) {
  *    'changed since' (the row's Name is no longer the name sent, in any case or spacing: the roll may have moved to
  *    another brother's row, so nothing is written on it);
  *    fields { field: 'updated' | 'bad value' (a value the Brother List does not take, see cleanValue: not written) |
- *    'no column' | 'same' (the cell already shows the new value) | 'changed since' (the cell no longer shows from: not
- *    written) }.
- * Everything is read again inside the lock (rows can be sorted or inserted at any time), each cell is written on its
- * own (never a whole row), and the Sheet is flushed before the lock is released.
+ *    'no column' | 'same' (the cell already shows the new value) | 'formula' (the cell holds a formula: never written
+ *    over) | 'changed since' (the cell no longer shows from: not written) | 'refused' (the Sheet refused the write: a
+ *    data validation rule, a protected range or a Sheets error; the cell is left as it was) }.
+ * A row is 'updated' when at least one of its cells was written. Everything is read again inside the lock (rows can
+ * be sorted or inserted at any time), each cell is written on its own (never a whole row), a cell the Sheet refuses
+ * never stops the others, and the Sheet is flushed before the lock is released.
  */
 function updateRows(rows, token) {
   var asked = cleanUpdateRows(rows);
@@ -560,29 +591,34 @@ function updateRows(rows, token) {
   if (!lock.tryLock(LOCK_WAIT_MS)) return fail('busy', 'Someone else is updating the Brother List right now. Try again in a minute.');
   try {
     var list = readList();
+    var formulas = list.sheet.getDataRange().getFormulas();   // same rows as list.values: read inside the lock too
     var writes = [];
     var results = asked.map(function (r) {
       var hits = accounts[r.key] === true ? rowsWithRoll(list, r.key) : [];
       if (hits.length > 1) return { roll: r.roll, result: 'ambiguous', count: hits.length, fields: {} };
       if (!hits.length) return { roll: r.roll, result: 'not found', fields: {} };
-      var i = hits[0], out = {}, wrote = false;
+      var i = hits[0], res = { roll: r.roll, result: 'skipped', fields: {} };
       if (normalizeName(list.display[i][list.nameCol]) !== normalizeName(r.name)) return { roll: r.roll, result: 'changed since', fields: {} };
       LIST_FIELD_ORDER.forEach(function (f) {
         var want = r.fields[f];
         if (!want) return;
-        if (want.bad) { out[f] = 'bad value'; return; }
+        if (want.bad) { res.fields[f] = 'bad value'; return; }
         var col = list.cols[f];
-        if (col === -1) { out[f] = 'no column'; return; }
+        if (col === -1) { res.fields[f] = 'no column'; return; }
         var now = String(list.display[i][col]);
-        if (now === want.to) { out[f] = 'same'; return; }
-        if (now !== want.from) { out[f] = 'changed since'; return; }
-        writes.push({ row: i + 1, col: col, value: want.to });
-        out[f] = 'updated';
-        wrote = true;
+        if (now === want.to) { res.fields[f] = 'same'; return; }
+        if (formulas[i] && formulas[i][col]) { res.fields[f] = 'formula'; return; }
+        if (now !== want.from) { res.fields[f] = 'changed since'; return; }
+        writes.push({ row: i + 1, col: col, value: want.to, old: list.values[i][col], res: res, field: f });
+        res.fields[f] = 'updated';
       });
-      return { roll: r.roll, result: wrote ? 'updated' : 'skipped', fields: out };
+      return res;
     });
-    writeText(list.sheet, writes);
+    writeText(list.sheet, writes);   // marks each cell the Sheet refused
+    results.forEach(function (res) {
+      var f = res.fields;
+      if (res.result === 'skipped' && Object.keys(f).some(function (k) { return f[k] === 'updated'; })) res.result = 'updated';
+    });
     return { ok: true, results: results };
   } finally {
     SpreadsheetApp.flush();   // every write saved before the next caller can read
@@ -592,19 +628,45 @@ function updateRows(rows, token) {
 
 /**
  * Writes each value as plain text: the cell's number format becomes '@' first, so a phone keeps every digit (a
- * leading zero too), a date-like Graduation stays as typed, and text that starts with = + - or @ is text, never a
+ * leading zero too), a date-like Graduation stays as typed, and text that starts with + - or @ is text, never a
  * formula. Then, as a second guard, any written cell the Sheet still holds as a formula is written again behind an
  * apostrophe (the Sheet's own "this is text" mark), so an update can never put a formula in the Brother List.
- * writes: [{ row (1-based), col (0-based), value }].
+ * A cell the Sheet refuses (a data validation rule that rejects input, a protected range, any error from the Sheet)
+ * is marked 'refused' (w.res.fields[w.field]) and put back as it was (its number format, and its value when the second
+ * guard could not rewrite it); the other cells are still written.
+ * writes: [{ row (1-based), col (0-based), value, old (the cell's value before), res, field }].
  */
 function writeText(sheet, writes) {
+  function refuse(w) { w.res.fields[w.field] = 'refused'; }
+  function putBack(range, w, value) {
+    try { if (w.fmt !== null) range.setNumberFormat(w.fmt); } catch (ignored) {}
+    if (value !== undefined) { try { range.setValue(value); } catch (ignored2) {} }
+  }
+  var done = [];
   writes.forEach(function (w) {
-    sheet.getRange(w.row, w.col + 1).setNumberFormat('@').setValue(w.value);
+    var range = null;
+    w.fmt = null;
+    try {
+      range = sheet.getRange(w.row, w.col + 1);
+      w.fmt = range.getNumberFormat();
+      range.setNumberFormat('@').setValue(w.value);
+      done.push(w);
+    } catch (err) {
+      refuse(w);
+      if (range) putBack(range, w);
+    }
   });
-  if (!writes.length) return;
+  if (!done.length) return;
   var formulas = sheet.getDataRange().getFormulas();
-  writes.forEach(function (w) {
-    if (formulas[w.row - 1] && formulas[w.row - 1][w.col]) sheet.getRange(w.row, w.col + 1).setValue("'" + w.value);
+  done.forEach(function (w) {
+    if (!(formulas[w.row - 1] && formulas[w.row - 1][w.col])) return;
+    var range = sheet.getRange(w.row, w.col + 1);
+    try {
+      range.setValue("'" + w.value);
+    } catch (err) {
+      refuse(w);
+      putBack(range, w, w.old === null || w.old === undefined ? '' : w.old);   // never leave a formula behind
+    }
   });
 }
 
@@ -620,8 +682,16 @@ function codedError(code, message) {
 
 function errorReply(err) {
   if (err && err.gatewayError && err.code) return fail(err.code, err.message);
-  console.error('Roster gateway error: ' + String((err && err.stack) || err));
+  console.error('Roster gateway error: ' + redact((err && err.stack) || err));
   return fail('server-error', 'Something went wrong in the Brother List script. Try again later.');
+}
+
+/**
+ * Text for the log with every sign-in token taken out: the value after auth= (a database URL carries the caller's
+ * token there) and anything shaped like an ID token. The script's logs can be opened by the sheet's editors.
+ */
+function redact(text) {
+  return String(text).replace(/([?&]auth=)[^&\s"'<>]*/gi, '$1[hidden]').replace(/eyJ[A-Za-z0-9_\-]*\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]*/g, '[hidden]');
 }
 
 function fail(code, message) {

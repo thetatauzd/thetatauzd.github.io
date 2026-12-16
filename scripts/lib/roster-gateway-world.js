@@ -9,7 +9,10 @@
  *     and a leading apostrophe marks text and is not kept;
  *   - a cell whose number format is plain text ('@') keeps what is written, character for character, as text;
  *   - with opts.formulasIgnoreTextFormat the Sheet still reads = + - @ as a formula in a plain-text cell (a Sheet
- *     that behaves worse than expected), to test the gateway's second guard.
+ *     that behaves worse than expected), to test the gateway's second guard;
+ *   - w.refuseCell(row, col, kind) makes one cell refuse writes as a real Sheet can: 'validation' (a data validation
+ *     rule set to reject input: setValue throws, the number format can still change) or 'protected' (a protected range
+ *     the script's account cannot edit: setNumberFormat and setValue both throw). Nothing changes in a refused write.
  * Display values are what the Sheet shows: a number as its digits, a formula as its value.
  *
  * The Realtime Database REST reads (users/{uid}.json and directory.json, each ?auth=<token>) answer only with the
@@ -122,14 +125,21 @@ FakeSheet.prototype.getRange = function (r, c, nr, nc) {
     getDisplayValues: function () { w.reads++; return each(display); },
     getFormulas: function () { w.reads++; return each(function (x) { return x.f || ''; }); },
     getFormula: function () { one('getFormula'); return sheet.peek(r, c).f || ''; },
+    getNumberFormat: function () { one('getNumberFormat'); return sheet.peek(r, c).fmt || ''; },
     getDisplayValue: function () { one('getDisplayValue'); return display(sheet.peek(r, c)); },
     setNumberFormat: function (fmt) {
-      for (var i = 0; i < nr; i++) for (var j = 0; j < nc; j++) sheet.cellAt(r + i, c + j).fmt = fmt;
+      for (var i = 0; i < nr; i++) for (var j = 0; j < nc; j++) {
+        if (w.refused[sheet.name + ':' + (r + i) + ':' + (c + j)] === 'protected') throw new Error('You are trying to edit a protected cell or object. Please contact the spreadsheet owner to remove protection if you need to edit.');
+      }
+      for (var i2 = 0; i2 < nr; i2++) for (var j2 = 0; j2 < nc; j2++) sheet.cellAt(r + i2, c + j2).fmt = fmt;
       w.wrote(sheet, 'format', r, c, fmt);
       return range;
     },
     setValue: function (v) {
       one('setValue');
+      var refused = w.refused[sheet.name + ':' + r + ':' + c];
+      if (refused === 'protected') throw new Error('You are trying to edit a protected cell or object. Please contact the spreadsheet owner to remove protection if you need to edit.');
+      if (refused === 'validation') throw new Error('The data you entered in cell R' + r + 'C' + c + ' violates the data validation rules set on this cell.');
       var cell = sheet.cellAt(r, c), p = parse(v, cell.fmt === '@', w.opts.formulasIgnoreTextFormat);
       cell.v = p.v; cell.f = p.f;
       w.wrote(sheet, 'value', r, c, v);
@@ -163,7 +173,9 @@ FakeSheet.prototype.at = function (r, header) { return this.peek(r, HEADER.index
 function makeWorld(opts) {
   opts = opts || {};
   var src = fs.readFileSync(path.join(root, GS_PATH), 'utf8');
-  var w = { opts: opts, reads: 0, writes: [], fetches: [], logs: [] };
+  var w = { opts: opts, reads: 0, writes: [], fetches: [], logs: [], refused: {} };
+  /** One BrotherList cell (1-based row and column) refuses writes: 'validation' or 'protected' (see the top). */
+  w.refuseCell = function (r, c, kind) { w.refused['BrotherList:' + r + ':' + c] = kind; };
   // dirty: a Sheet write since the last flush. unsaved: locks released with a write not saved yet.
   var lock = { held: 0, taken: 0, fail: false, dirty: false, flushes: 0, unsaved: 0, writesOutsideLock: 0 };
   w.lock = lock;

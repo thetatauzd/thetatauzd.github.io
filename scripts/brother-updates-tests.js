@@ -1183,6 +1183,27 @@ t(function () {
     });
   });
 });
+t(function () {
+  var w = listWorld(), gw = gatewayFor(w, MEMBERS_ONLY), snap = null;
+  gw.refuseCell(2, GW.HEADER.indexOf('Major') + 1, 'validation');      // Avery's Major has a dropdown that rejects input
+  gw.list.cellAt(6, GW.HEADER.indexOf('Phone') + 1).f = '=TEXT(8035550105,"0")';   // Emery's Phone is computed
+  return listPage(MEMBERS_ONLY, w, gw).then(function (p) {
+    snap = gw.list.snapshot();
+    p.$('btn-list-send').fire('click');
+    return flush().then(function () {
+      eq('a cell the Brother List refuses and a cell that holds a formula: each says so, the other cells are written',
+        [listChips(p), changed(snap, gw.list.snapshot())],
+        [[['The Brother List refused it: not written', 'Updated'], ['Updated'], ['A formula on the Brother List: not written'], ['Updated']], ['2:Personal Email', '3:Minor(s)', '7:Major']]);
+      eq('... the marks hold only the cells written (no Major for Avery, nothing for Emery)',
+        [p.db.read('updateMarks/S27/U1/brotherList').fields, p.db.read('updateMarks/S27/U5/brotherList'), p.db.read('updateMarks/S27/U2/brotherList').fields],
+        [{ personalEmail: 'avery.q@example.com' }, null, { minor: 'Physics' }]);
+      eq('... and the status line names both, as an error',
+        [p.text('list-status'), p.$('list-status').className.indexOf('error') !== -1],
+        ['Updated 3 cells for 3 brothers on the Brother List. 1 cell was refused by the Brother List (a rule or protection on the cell) and was not written. ' +
+          '1 cell holds a formula on the Brother List and was not written: change it there by hand.', true]);
+    });
+  });
+});
 function manyWorld(n) {   // n more brothers who sent an update, each with a Brother List row whose Major differs
   var w = listWorld(), sheet = listSheet();
   for (var i = 0; i < n; i++) {
@@ -1225,6 +1246,8 @@ t(function () {
       eq('a later part refused (busy): what the first part wrote stands and is marked; the rest say no answer',
         [changed(snap, gw.list.snapshot()).length, flat.filter(function (c) { return c === 'Updated'; }).length, flat.filter(function (c) { return c === 'No answer: check again'; }).length,
           /9 cells got no answer: check the Brother List again/.test(p.text('list-status'))], [201, 201, 9, true]);
+      eq('... and the status line keeps the script\'s own reason for the part that failed',
+        / The rest was not sent: Someone else is updating the Brother List right now\. Try again in a minute\.$/.test(p.text('list-status')), true);
     });
   });
 });
