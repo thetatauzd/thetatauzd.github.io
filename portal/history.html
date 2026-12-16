@@ -11,88 +11,8 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <style id="auth-wall">.auth-pending>header,.auth-pending>main,.auth-pending>.portal-container{display:none!important}.auth-spinner{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f5f5f5;z-index:9999}.auth-spinner .sp{width:40px;height:40px;border:4px solid #eee;border-top-color:#8B0000;border-radius:50%;animation:authspin .7s linear infinite}@keyframes authspin{to{transform:rotate(360deg)}}</style>
-  <style>
-    .session-card { transition: border-color 0.2s; }
-    .session-card.expanded { border-color: #FFCC33; }
-    .session-head { cursor: pointer; }
-    .session-head-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
-    .session-head h3 { margin: 0; }
-    .session-title { color: #8B0000; }
-    .session-code { font-family: monospace; color: #888; font-weight: 500; font-size: 0.95rem; margin-left: 0.5rem; }
-    .session-meta { display: flex; gap: 1.25rem; flex-wrap: wrap; color: #888; font-size: 0.9rem; margin: 0.35rem 0 0; }
-    .session-actions .btn { font-size: 0.85rem; padding: 0.3rem 0.75rem; margin-left: 0.35rem; }
-    .delete-btn { font-size: 0.85rem; padding: 0.3rem 0.75rem; margin-left: 0.35rem; background: #c62828; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
-    .delete-btn:hover { background: #a01010; }
-    .session-body { display: none; margin-top: 1rem; border-top: 1px solid #eee; padding-top: 1rem; }
-    .session-card.expanded .session-body { display: block; }
-    .expand-hint { font-size: 0.8rem; color: #aaa; margin: 0.35rem 0 0; }
-    .no-history { color: #999; text-align: center; padding: 3rem; }
-
-    .section-title { font-size: 1rem; color: #8B0000; margin: 1rem 0 0.5rem; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
-    .section-title .count-pill { display: inline-block; background: #eee; color: #555; border-radius: 10px; padding: 0.05rem 0.55rem; font-size: 0.78rem; font-weight: 600; }
-    .cand-search { margin-left: auto; border: 1px solid #ccc; border-radius: 6px; padding: 0.4rem 0.7rem; font: inherit; font-size: 0.9rem; max-width: 240px; width: 100%; }
-
-    .cand { border: 1px solid #eee; border-radius: 8px; margin-bottom: 0.4rem; background: #fff; }
-    .cand[open] { border-color: #FFCC33; }
-    .cand > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0.8rem; }
-    .cand > summary::-webkit-details-marker { display: none; }
-    .cand > summary::before { content: '▸'; color: #999; font-size: 0.8rem; transition: transform 0.15s; flex-shrink: 0; }
-    .cand[open] > summary::before { transform: rotate(90deg); }
-    .cand-name { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .cand-chips { display: flex; gap: 0.35rem; flex-wrap: wrap; justify-content: flex-end; }
-    .rchip { font-family: monospace; font-size: 0.8rem; font-weight: 700; padding: 0.1rem 0.5rem; border-radius: 10px; background: #eee; color: #555; white-space: nowrap; }
-    .rchip.pass { background: #e8f5e9; color: #2e7d32; }
-    .rchip.fail { background: #ffebee; color: #c62828; }
-    .cand.hidden { display: none; }
-
-    .rd { padding: 0.6rem 0.9rem 0.9rem 2rem; border-top: 1px solid #f2f2f2; }
-    .rd-head { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.2rem; }
-    .rd-round { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: #b8960c; font-weight: 700; }
-    .rd-name { font-weight: 600; }
-    .rd-type { color: #999; font-size: 0.85rem; }
-    .rd-line { margin: 0 0 0.5rem; font-weight: 600; color: #444; font-size: 0.95rem; }
-    .rd-muted { color: #999; font-size: 0.9rem; margin: 0; }
-    .rd .results-table { border-collapse: collapse; margin: 0 0 0.5rem; font-size: 0.9rem; }
-    .rd .results-table th, .rd .results-table td { padding: 0.25rem 1rem 0.25rem 0; text-align: left; border-bottom: 1px solid #eee; }
-    .dist { display: grid; gap: 0.25rem; max-width: 420px; margin-bottom: 0.6rem; }
-    .dist-row { display: grid; grid-template-columns: 4.5rem 1fr 3rem; align-items: center; gap: 0.5rem; font-size: 0.85rem; }
-    .dist-k { font-family: monospace; font-weight: 700; text-align: right; }
-    .dist-n { color: #666; }
-    .hbar { display: block; height: 10px; background: #eee; border-radius: 5px; overflow: hidden; }
-    .hbar-fill { display: block; height: 100%; border-radius: 5px; }
-    .vgroups { display: grid; gap: 0.3rem; font-size: 0.88rem; }
-    .vgroup { display: flex; gap: 0.6rem; align-items: baseline; }
-    .vg-label { font-weight: 700; flex: 0 0 7.5rem; font-family: monospace; }
-    .vg-names { color: #444; line-height: 1.45; }
-
-    .secret-note { color: #777; font-size: 0.9rem; margin: 0 0 1rem; }
-    .year-group { margin-bottom: 1.25rem; }
-    .year-group > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.75rem; padding: 0.4rem 0; margin-bottom: 0.5rem; }
-    .year-group > summary::-webkit-details-marker { display: none; }
-    .year-group > summary::before { content: '▸'; color: #999; font-size: 0.95rem; transition: transform 0.15s; }
-    .year-group[open] > summary::before { transform: rotate(90deg); }
-    .yg-year { font-size: 1.35rem; font-weight: 700; color: #8B0000; }
-    .count-pill { display: inline-block; background: #eee; color: #555; border-radius: 10px; padding: 0.05rem 0.55rem; font-size: 0.78rem; font-weight: 600; }
-    .session-label { display: inline-block; vertical-align: middle; margin-left: 0.5rem; background: #fff8e1; color: #7a5d00; border: 1px solid #FFCC33; border-radius: 10px; padding: 0.05rem 0.6rem; font-size: 0.78rem; font-weight: 600; }
-    .session-edit { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: flex-end; margin-top: 0.75rem; padding: 0.75rem; background: #fafafa; border: 1px solid #eee; border-radius: 8px; }
-    .session-edit.hidden { display: none; }
-    .session-edit label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.8rem; color: #666; flex: 1 1 12rem; min-width: 0; }
-    .session-edit input { border: 1px solid #ccc; border-radius: 6px; padding: 0.45rem 0.6rem; font: inherit; font-size: 0.95rem; width: 100%; box-sizing: border-box; }
-    .se-buttons { display: flex; gap: 0.4rem; }
-    .se-buttons .btn { font-size: 0.85rem; padding: 0.4rem 0.85rem; }
-    .other-poll { border: 1px solid #eee; border-radius: 8px; margin-bottom: 0.4rem; }
-    .other-poll > summary { list-style: none; cursor: pointer; display: flex; gap: 0.75rem; align-items: center; padding: 0.55rem 0.8rem; }
-    .other-poll > summary::-webkit-details-marker { display: none; }
-    .other-poll .op-name { font-weight: 600; flex: 1; }
-    .other-poll .op-result { color: #444; font-size: 0.9rem; }
-    @media (max-width: 640px) {
-      .cand-chips { justify-content: flex-start; }
-      .vg-label { flex-basis: 5.5rem; }
-      .rd { padding-left: 1rem; }
-    }
-  </style>
 </head>
-<body class="auth-pending">
+<body class="auth-pending page-history">
   <div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div>
   <header class="portal-header">
     <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>Session History</h1></div>
