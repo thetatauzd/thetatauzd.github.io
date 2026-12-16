@@ -25,6 +25,15 @@ var HTML = fs.readFileSync(path.join(root, 'portal/resume-bank.html'), 'utf8');
 var CORE = fs.readFileSync(path.join(root, 'portal/js/ops-core.js'), 'utf8');
 var AUTH = fs.readFileSync(path.join(root, 'portal/js/auth.js'), 'utf8');
 var PAGE_FILE = path.join(root, 'portal/js/resume-bank.js');
+// The one ?v= cache number every portal page carries (CLAUDE.md: every page is bumped together), or null if they differ.
+var PAGE_V = (function () {
+  var seen = {};
+  fs.readdirSync(path.join(root, 'portal')).filter(function (f) { return /\.html$/.test(f); }).forEach(function (f) {
+    (fs.readFileSync(path.join(root, 'portal', f), 'utf8').match(/\?v=\d+/g) || []).forEach(function (m) { seen[m.slice(3)] = true; });
+  });
+  var all = Object.keys(seen);
+  return all.length === 1 ? all[0] : null;
+})();
 var PAGE = fs.existsSync(PAGE_FILE) ? fs.readFileSync(PAGE_FILE, 'utf8') : '';
 var pass = 0, fail = 0;
 function eq(name, got, want) {
@@ -195,8 +204,8 @@ run(brother, { memberProfiles: profiles, directory: directory }).then(function (
     [r.doc.getElementById('page-status').textContent, r.doc.getElementById('rb-list').children.length], ['The resume bank cannot be read yet.', 0]);
   ok('the page script is plain ES5 (no arrow functions, let, const, classes or template strings)',
     PAGE && !/=>|\blet\s|\bconst\s|\bclass\s|`/.test(PAGE.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')));
-  ok('the page loads auth.js, ops-core.js and resume-bank.js at ?v=57 like every page',
-    ['js/auth.js?v=57', 'js/ops-core.js?v=57', 'js/resume-bank.js?v=57'].every(function (s) { return HTML.indexOf(s) !== -1; }));
+  ok('the page loads auth.js, ops-core.js and resume-bank.js at the cache number every portal page uses',
+    ['js/auth.js?v=' + PAGE_V, 'js/ops-core.js?v=' + PAGE_V, 'js/resume-bank.js?v=' + PAGE_V].every(function (s) { return HTML.indexOf(s) !== -1; }));
 }).catch(function (e) { fail++; console.log('FAIL: the page threw: ' + (e && e.stack || e)); }).then(function () {
   console.log('');
   console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');

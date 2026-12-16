@@ -14,19 +14,35 @@ no page to settle it.
 3. Treasurer → **Export to Excel** → the same exec-only folder.
 4. Family Tree → Export picture → **Download a backup file** (once a semester; officers-only Drive folder).
 
+## Brother updates (before the semester: December for spring, July for fall)
+1. **Semester Setup → Brother updates** card (settings capability): pick the opening day (default January 1 or
+   August 1) and press **Open the window**. Every Active, Co-op and Abroad brother and every pledge is asked when he
+   opens the portal; Alumni are not. The voting pages, sign-in, the Event timer and Attendance are never taken over
+   (the list is in `js/auth.js` and `OpsCore.UPDATE_EXEMPT`: add any new voting or live-event page to both).
+2. **Brother updates** (Chapter Ops): follow up on **Not sent yet** (Fill in for him if he asks), record the Early
+   Alumnus votes, and check the graduation terms of brothers who will be listed as graduating.
+3. **Brother updates → Brother List**: send the changes to the Drive Brother List (do not sort its rows while it runs).
+
 ## Start of semester (Technology Chair + Standards Chair, the week before the first chapter)
-1. **User Management**: approve pending sign-ups. Set every returning member's status (Active / Co-op / Abroad /
-   Alumni). Graduated last term → Alumni. Co-op or abroad and back → Active. Brothers initiated in the closing term
-   show **Pledged in** = that term (set when a pledge is made Active). Check it before Start in step 3, including for
-   anyone initiated this term who signed up and was approved after initiation (approving does not set it): once the
-   term is closed it cannot be set for it.
+1. **User Management**: approve pending sign-ups. Start (step 3) applies the new statuses from the brothers' updates,
+   Early Alumnus approvals and passed graduations, so set by hand only a status none of those gives. Brothers
+   initiated in the closing term show **Pledged in** = that term (set when a pledge is made Active). Check it before
+   Start in step 3, including for anyone initiated this term who signed up and was approved after initiation
+   (approving does not set it): once the term is closed it cannot be set for it.
 2. **User Management**: positions for the new exec board and chairs. Remove positions from people who left them.
-3. **Semester Setup → 1** (signed in as an admin: Regent, Vice-Regent, Standards Chair or Technology Chair; or the
-   Treasurer). Start needs the settings capability; carrying balances and charging dues need finance, which every
-   exec position holds. Enter the new term code (F27 / S27: it must be new and later than the current one), label,
-   dates (the **start date is required**) and the dues due date → **Preview**. The preview lists what is still open
-   in the closing term, each linked to its page. Settle it, then Preview again.
-   CHECK: the preview lists last term's real service shortfalls, normally a handful of brothers, not everyone.
+3. **Semester Setup → 1**, signed in as an admin (Regent, Vice-Regent, Standards Chair or Technology Chair): Start
+   needs an admin whenever statuses change at Start, and they nearly always do. Start needs the settings capability;
+   carrying balances and charging dues need finance, which every exec position holds. Enter the new term code (F27 /
+   S27: it must be new and later than the current one), label, dates (the **start date is required**) and the dues
+   due date → **Preview**. The preview lists what is still open in the closing term, each linked to its page. Settle
+   it, then Preview again.
+   CHECK: the preview lists last term's real service shortfalls, normally a handful of brothers, not everyone. A
+   roll-over needs the brother active both before and after Start (back from Co-op or Abroad: none).
+   CHECK: the status changes. A brother whose graduation term has passed and who did not answer becomes Alumni. To
+   keep his status, fill in his update on Brother updates before Start (open the window first if it is not open), or
+   set him back on User Management after Start. Dues follow the new statuses and never go to an approved Early
+   Alumnus. If the preview says the status changes cannot be read, Start is held for everyone: the database rules may
+   not be published, or the account lacks Member records.
    Then **Start the semester**. There is no undo, so check the preview carefully. Closing saves the term's numbers
    and its pledge list.
 4. **Semester Setup → 2** (creating events needs the attendance or standards capability, or admin): weekly chapters (first and last date, day, time, skipped weeks) → **Add these to the list
@@ -50,9 +66,13 @@ no page to settle it.
 - When the Standards Chair changes, swap the admin role and the Firebase Owner seat the same week.
 
 ## Before Spring 2027 (steps for the owner)
+- After the Brother updates pull request is merged, in order: publish the rules, tick **Member records** for the
+  seven exec positions and press **Recompute permissions from positions**, share the Brother List with the chapter
+  Gmail as an Editor and redeploy RosterGateway, run the Fall 2026 import, then open the Spring 2027 window and do
+  the Brother List first-send check on your own row. The commands are in `exec-handover.md` → Owner-only steps.
+  Until the rules are published, Start for S27 is held.
 - Set **Pledged in** to F26 on User Management for the brothers initiated this fall, including any approved after
   initiation, BEFORE pressing Start for S27.
-- Check every brother's status (graduates to Alumni) before Start.
 - Do not record a Lock In event until the redesign is live.
 
 ## Admin succession (do this BEFORE the Technology Chair graduates)
@@ -69,7 +89,8 @@ no page to settle it.
    check the renewal date.
 5. Google Drive: transfer ownership of the old Tracker archive, the Budget sheet and the Forms to a chapter-owned
    account. The Apps Script projects (RosterGateway and NewsletterGateway) already belong to the chapter Gmail account;
-   check it, nothing to move.
+   check it, nothing to move. Check the Brother List is shared with that account as an **Editor** (the Brother List
+   sync writes to it).
    The old Gateway web app is archived in Phase 7. Apps Script web apps run as their owner and stop if
    that account is deleted.
 6. The NEW admin (not the outgoing one) sets the outgoing admin's status to Alumni, removes the Technology Chair
@@ -78,5 +99,5 @@ no page to settle it.
    the portal home.
 7. The incoming Technology Chair installs the Firebase CLI on their computer, logged in as a project Owner (to publish
    rules with `scripts/publish-rules.sh`), and gets GitHub write access to `main` (changes go through pull requests).
-8. Write down who owns the Brother List spreadsheet and the roster Apps Script project (the chapter Gmail account), and
-   point the new Technology Chair to `portal/docs/exec-handover.md`.
+8. Write down who owns the Brother List spreadsheet and the roster Apps Script project (the chapter Gmail account; the
+   Brother List shared with it as an Editor), and point the new Technology Chair to `portal/docs/exec-handover.md`.

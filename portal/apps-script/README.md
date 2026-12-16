@@ -52,8 +52,10 @@ parts of the portal:
 
 The roster Apps Script project is owned by the chapter Gmail account, the same chapter-owned account that owns
 the Newsletter gateway below. Apps Script runs as its owner and stops if that account is deleted, so it must never
-belong to a graduating brother's own account. The Brother List spreadsheet it reads is shared with that account.
-Redeploying is an owner step: sign in as that account.
+belong to a graduating brother's own account. The Brother List spreadsheet must be shared with that account as an
+**Editor**: version 2 writes cells (the Brother List sync), not only reads them. If a protected range covers the six
+columns it writes (Major, Minor(s), Graduation, Phone, School Email, Personal Email), it must allow that account too,
+or each of those cells comes back `refused`. Redeploying is an owner step: sign in as that account.
 
 ## Redeploy after a change
 
@@ -65,7 +67,19 @@ Redeploying is an owner step: sign in as that account.
    `roster.js` is changed, and the old version keeps serving.
 4. If Google asks for permission again, allow it. Version 2 needs no new permission: it already reads the
    spreadsheet and connects to Google and Firebase.
-5. Open the `/exec` URL with `?action=ping` on the end. It must show `"version":2`.
+5. Open the `/exec` URL with `?action=ping` on the end. It must show `"version":2` and `"missing":[]` under
+   `brotherList`.
+6. **First-send check** (once, after the version 2 redeploy, as soon as an update window is open: the Brother List
+   tab lists only brothers who sent an update for it; harmless values only, never a link to another site). Use your
+   own row:
+   1. On your own semester update in the portal, change your phone to your number written with `+1` in front (your
+      own digits, for example `+1 803 555 0100`) and press Send.
+   2. Brother updates → **Brother List**: tick only your own phone and press **Update Brother List (1 selected)**.
+   3. The page says "Updated" for it, never "The Brother List refused it" (a validation rule or a protection that
+      rejects the chapter Gmail). In the Brother List, your Phone cell shows exactly what you sent: every digit (a
+      leading `+` or `0` kept), text and not a number, no formula or `#ERROR!`, and no apostrophe showing.
+   4. Look over the six columns: typed values only, no formula and no ARRAYFORMULA.
+   5. Change your phone back on your update, send it, and send it to the Brother List the same way.
 
 The ping shows the version (`ROSTER_GATEWAY_VERSION` at the top of the script, now `{"ok":true,"version":2,...}`),
 so if it shows no version or an older number, the live copy is not the one in this repository yet. Raise that number
@@ -86,6 +100,11 @@ it is fine) and matched by name, trimmed and in any case:
 
 `PC` and `Executive Roles` are never read out or written. A column the tab lacks is named in the ping
 (`brotherList.missing`), and its changes come back as `no column`; nothing is guessed.
+
+The six columns the sync writes (Major, Minor(s), Graduation, Phone, School Email, Personal Email) must hold plain
+typed values. A cell with its own formula is never written over (`formula`), but a cell filled by an ARRAYFORMULA
+spilling from another cell reads as a plain value, so a write there would break the spill: never fill these columns
+with a formula.
 
 Sign-up autofill reads only `Roll Number` and `Name`. It scans every tab and uses the one with the most rows; set
 `ROLL_SHEET_NAME` at the top of the script if that ever picks the wrong tab. The Brother List sync uses the
@@ -120,13 +139,21 @@ script reads that record from the Realtime Database with the caller's own token.
 - **`updateRows { idToken, rows: [{ roll, name, fields: { major: { to, from }, ... } }] }`** writes only those cells
   of the one row with that roll number, and only while that row's Name is still `name` (what the officer saw, in
   any case or spacing). Each field comes back `updated`, `same` (the cell already shows it), `changed since` (the
-  cell no longer shows `from`, what the officer saw: not written), `no column` or `bad value` (empty, over 200
-  characters, or more than one line: not written, the other cells still are); each row `updated`, `skipped`,
-  `not found`, `ambiguous` (2 or more rows: nothing written) or `changed since` (the row now has another name, so
-  the roll may have moved to another brother: nothing written). It never adds or deletes a row, never writes Roll
-  Number, Name, PC or Executive Roles, and never clears a cell (an empty value is refused).
-  It works under a lock and saves (flush) before letting go. Each cell is set to plain text first, so a phone keeps
-  its digits and leading zero and text that starts with `=`, `+`, `-` or `@` stays text, never a formula.
+  cell no longer shows `from`, what the officer saw: not written), `no column`, `bad value` (empty, over 200
+  characters, more than one line or a line separator, or a value that starts like a formula: not written),
+  `formula` (the cell holds a formula: never written over) or `refused` (the Sheet refused the write: a data
+  validation rule that rejects input, a protected range or another Sheets error; the cell is put back as it was).
+  A cell that is not written never stops the others. Each row comes back `updated` (at least one cell was really
+  written), `skipped`, `not found`, `ambiguous` (2 or more rows: nothing written) or `changed since` (the row now has
+  another name, so the roll may have moved to another brother: nothing written). It never adds or deletes a row,
+  never writes Roll Number, Name, PC or Executive Roles, and never clears a cell (an empty value is refused).
+  It works under a lock and saves (flush) before letting go. Each cell is written on its own and set to plain text
+  first, so a phone keeps its digits and leading zero. A value that starts like a formula (its first visible
+  character is `=`, or it starts with `+`, `-` or `@` and then a `(` or a letter) is refused as `bad value`; a phone
+  such as `+1 (803) 555-0199`, `-5` or a lone `-` is written as text. As a second guard, a written cell the Sheet
+  still holds as a formula is written again behind an apostrophe. The portal refuses the same values when a brother
+  sends them (`OpsCore.formulaLike`).
+- The script's log never holds a sign-in token: `auth=` values and anything shaped like a token are hidden.
 
 ## Checking it works
 

@@ -24,6 +24,15 @@ var vm = require('vm');
 var root = path.join(__dirname, '..');
 var HTML = fs.readFileSync(path.join(root, 'portal/import-updates.html'), 'utf8');
 var CORE = fs.readFileSync(path.join(root, 'portal/js/ops-core.js'), 'utf8');
+// The one ?v= cache number every portal page carries (CLAUDE.md: every page is bumped together), or null if they differ.
+var PAGE_V = (function () {
+  var seen = {};
+  fs.readdirSync(path.join(root, 'portal')).filter(function (f) { return /\.html$/.test(f); }).forEach(function (f) {
+    (fs.readFileSync(path.join(root, 'portal', f), 'utf8').match(/\?v=\d+/g) || []).forEach(function (m) { seen[m.slice(3)] = true; });
+  });
+  var all = Object.keys(seen);
+  return all.length === 1 ? all[0] : null;
+})();
 var PAGE_FILE = path.join(root, 'portal/js/import-updates.js');
 var PAGE = fs.existsSync(PAGE_FILE) ? fs.readFileSync(PAGE_FILE, 'utf8') : '';
 var pass = 0, fail = 0;
@@ -361,7 +370,8 @@ test(function () {
 
 test(function () {
   ok('the page script is ES5 (no arrow functions, let, const, classes or template strings)', PAGE && !/=>|\blet\s|\bconst\s|\bclass\s|`/.test(PAGE.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')));
-  ok('the page loads ops-core.js and its script with ?v=57, and the file input takes .csv', /js\/ops-core\.js\?v=57/.test(HTML) && /js\/import-updates\.js\?v=57/.test(HTML) && /id="iu-file" accept="\.csv,text\/csv"/.test(HTML));
+  ok('the page loads ops-core.js and its script at the cache number every portal page uses, and the file input takes .csv',
+    !!PAGE_V && HTML.indexOf('js/ops-core.js?v=' + PAGE_V) !== -1 && HTML.indexOf('js/import-updates.js?v=' + PAGE_V) !== -1 && /id="iu-file" accept="\.csv,text\/csv"/.test(HTML));
   ok('the page never sets innerHTML', PAGE && PAGE.indexOf('innerHTML') === -1);
 });
 

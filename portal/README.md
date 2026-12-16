@@ -83,7 +83,17 @@ Rules are in `firebase-database.rules.json` at the repo root. Key principles:
 - Chapter Ops, family tree and site nodes check capabilities (`users/{uid}/perms`), not roles: see
   [`docs/ops-schema.md`](docs/ops-schema.md) → Rules summary and Locked nodes. The Phase 7 hardening (locked
   `settings/mode`, `sheetPolicy`, `sheetAliases` and `imports`; append-only adjustments; no whole-term ledger delete;
-  a rules guard on who may grant settings, standards and tree) is planned and **not published yet**.
+  a rules guard on who may grant settings, standards, tree and members) is planned and **not published yet**.
+- The Brother updates nodes (`memberRecords`, `memberProfiles`, `memberPhotos`, `updates`, `updateMarks`,
+  `updateWindows`, `earlyAlum`) are in the file and **not published yet**. GPA, phone, emails and birthday
+  (`memberRecords`), the semester answers (`updates`), officer marks and Early Alumnus decisions are readable only by
+  the brother, `members` holders (exec) and admins; profiles, photos and the windows by every approved member.
+  While both are unpublished, publish them together, then check the live rules:
+
+  ```
+  scripts/publish-rules.sh "users,settings,terms,imports,ledger,adjustments,proof,memberRecords,memberProfiles,memberPhotos,updates,updateMarks,updateWindows,earlyAlum"
+  firebase database:get "/.settings/rules"
+  ```
 
 **Publish the rules only with `scripts/publish-rules.sh`.** The live rules must never lose a node: an older copy of
 this file (for example from before Chapter Ops) silently removes rules and can let any Google account make itself admin.
@@ -123,10 +133,14 @@ portal/
 ├── attendance, standards-board (menu: Demerits), treasurer, service, marshal, member, semester, settings .html
 │                         # Chapter Ops officer pages (member = Member Record, opened from names)
 ├── family-tree.html      # Big/little family tree
+├── update.html           # The semester update (the takeover sends brothers here while a window is open)
+├── brother-updates.html  # Officers (members capability): updates, statuses, Early Alumnus, Brother List sync
+├── resume-bank.html      # Resumes members chose to share (every approved member)
+├── import-updates.html   # Admin: the one-time Fall 2026 form import (.csv read in the browser)
 ├── portal-links.html, site-admin.html   # Admin: home page links, public rush page
 ├── ops-tests.html       # Test page (pure code, invented names)
 ├── docs/                 # exec-handover.md, officer-guide.md, semester-checklist.md, ops-schema.md, specs/, plans/ (not served)
-├── apps-script/          # RosterGateway.gs (sign-up autofill), NewsletterGateway.gs, setup README
+├── apps-script/          # RosterGateway.gs (sign-up autofill, Brother List sync), NewsletterGateway.gs, setup README
 │
 ├── css/
 │   └── portal.css        # All portal styles: Collegiate heritage tokens at the top; shared header, cards,
@@ -145,7 +159,9 @@ portal/
     ├── ops-core.js         # Chapter Ops math (pure): demerits, dues, late fees, service, pledges
     ├── ops-db.js           # Chapter Ops Firebase glue (PortalOps)
     ├── ops-tracker.js      # Stats and the home tiles
-    ├── roster.js           # Sign-up autofill (ROSTER_GATEWAY_URL)
+    ├── roster.js           # Sign-up autofill and the Brother List sync (PortalRoster; ROSTER_GATEWAY_URL)
+    ├── members-db.js       # Brother updates data layer (PortalMembers: load, send, openWindow, loadTerm)
+    ├── update.js, brother-updates.js, resume-bank.js, import-updates.js   # one script per Brother updates page
     ├── attendance.js, standards-board.js, treasurer.js, service.js, marshal.js, semester.js, settings.js,
     │   member.js, excuse.js, log-service.js    # one script per Chapter Ops page
     ├── site-admin.js       # Admin → Website (rush page)
@@ -169,10 +185,18 @@ Role is stored in `users/{uid}/role` in the Realtime Database. It is recomputed 
 admin saves someone on User Management (`OpsCore.roleFor`; `legacyRole` is its fallback). The Standards and Regent View pages are admin-only, as
 they were before Chapter Ops, whatever the role says.
 
-Chapter Ops pages are opened by capabilities (`users/{uid}/perms`, derived from positions) instead of roles. An
-**officer** is an admin, anyone with a position, or anyone with a capability set to true (`PortalAuth.isOfficer`).
-Officers see the Chapter Ops menu and the **Officer tools** card on the home page. Menus are built from `NAV` in
-`js/auth.js`.
+Chapter Ops pages are opened by capabilities (`users/{uid}/perms`, derived from positions) instead of roles:
+`finance`, `attendance`, `standards`, `service`, `pledges`, `settings`, `tree` and `members` (Member records: the
+Brother updates screen and the private member records). Only an admin may grant `settings`, `standards`, `tree` or
+`members` (`OpsCore.ADMIN_ONLY_PERMS`). An **officer** is an admin, anyone with a position, or anyone with a capability
+set to true (`PortalAuth.isOfficer`). Officers see the Chapter Ops menu and the **Officer tools** card on the home page.
+Menus are built from `NAV` in `js/auth.js`.
+
+**The update takeover** (`requireAuth` in `js/auth.js`): while a semester update window is open, an Active, Co-op or
+Abroad brother or a pledge who has not sent his update is sent to `update.html` from every page except the exempt
+ones (update, login, pending, the voting pages, timer, attendance; the same list as `OpsCore.UPDATE_EXEMPT`). Any read
+that fails lets the page load: nobody is ever locked out. Details: [`docs/ops-schema.md`](docs/ops-schema.md) →
+Brother updates.
 
 ---
 

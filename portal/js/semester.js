@@ -199,7 +199,8 @@
    * changes them; for anyone else the line says only an admin can start (heldText). An update that makes him Alumni
    * before the graduation term on his profile (OpsCore.alumniBeforeGrad; profiles: memberProfiles) gets a warning chip
    * and a note. With a graduation listed, how to keep his status: fill in his update while the id window is open
-   * (windowOpen), else correct the graduation term on his profile.
+   * (windowOpen), else open that window on this page first and then fill it in, or set him back after Start (no page
+   * edits a graduation term while no window is open).
    */
   function statusesHtml(list, dir, id, profiles, windowOpen) {
     var t = esc(C.termName(id)), open = '<p id="nt-st-line" style="margin:0.6rem 0 0.4rem;">';
@@ -212,7 +213,7 @@
       // and an officer can fill it in only while the window is open.
       (!grads ? '' : windowOpen
         ? ' A graduation comes from the graduation term on his profile: to keep his status, fill in his update on the <a href="/portal/brother-updates">Brother updates</a> page before Start.'
-        : ' A graduation comes from the graduation term on his profile. The ' + t + ' update window is not open, so his update cannot be filled in for him: to keep his status, correct the graduation term on his profile before Start.');
+        : ' A graduation comes from the graduation term on his profile. The ' + t + ' update window is not open, so his update cannot be filled in for him yet. To keep his status, open the ' + t + ' update window on this page first (the Brother updates card above), then fill in his update with the new graduation term on the Brother updates page before Start, or set him back on User Management after Start.');
     return open + lead + '</p><ul class="stack-list" id="nt-st-list">' + list.map(function (c) {
       var d = dir[c.uid] || {}, grad = C.alumniBeforeGrad(c, (profiles || {})[c.uid], id);
       return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + esc(d.name || 'Unknown account') + '</span>' +

@@ -47,6 +47,10 @@ rules** for the term he pledged: the pledge service requirement (8 hours, 3 even
 current pledges), no service roll-over. **Pledged in** on User Management holds this: it is set automatically when a pledge is made
 Active, can only be the current term, and must be set BEFORE Semester Setup starts the next term.
 
+**Statuses at Start** come from the brothers' semester updates: each brother's answer, approved Early Alumni, and
+Alumni for a brother whose graduation term has passed and who did not answer. Start applies them (an admin's Start
+only), so set a status by hand only when none of those gives it.
+
 ---
 
 ## 2. Every page, by role
@@ -60,7 +64,9 @@ Active, can only be the current term, and must be set BEFORE Semester Setup star
 | Request an excuse | Absent, arriving late or leaving early; send 24 hours before; sickness: the bylaws ask for a doctor's note, a photo of it is optional; take it back while pending. Active and Pledge only |
 | Log service hours | Event name typed, up to 24 hours, not a future date, not before the term started, a photo or who vouches. Active and Pledge only |
 | Voting | Enter the session code; only Active brothers vote |
-| Family Tree | Search, families, PNG export, backup. Editing needs `tree`; standing and notes are for exec (admin or the `tree` capability) |
+| Family Tree | Search, families, PNG export, backup; each card shows the brother's profile from his update. Editing needs `tree`; standing and notes are for exec (admin or the `tree` capability) |
+| Semester update | While a window is open, every Active, Co-op, Abroad brother and pledge is taken here until he sends: status (brothers), away details, Early Alumnus request, profile, photo, GPA, phone, emails, birthday. Alumni are not asked. Menu entry only while he is asked |
+| Resume bank | The resumes members chose to share (every approved member, pledges included) |
 | Event Timer | Everyone views; admins and rush chairs control it |
 
 **Chapter Ops menu** (the capability that opens each page; admins pass every check)
@@ -72,7 +78,8 @@ Active, can only be the current term, and must be set BEFORE Semester Setup star
 | Treasurer | finance | Charge dues and PNM dues, fees, payments, plans, waivers, **reverse** and **reverse charge**, buy-outs, Overpaid note, balances, Export to Excel. Current term only |
 | Service Hours | service or standards | Review queue (with last term's late entries), progress, week board, credit hours in bulk |
 | Marshal | pledges or standards | Create a class (unique name), add PNMs, meeting attendance, exams, readiness, initiated or de-pledged |
-| Semester Setup | settings or attendance | Step 1 Start a new semester (settings; dues and carry need finance), step 2 schedule events (needs attendance or standards), step 3 zip and clear old photos (admin) |
+| Brother updates | members | Sent and not sent counts, status changes (Apply: admin), Early Alumnus approve (admin or finance) and deny, Fill in for him, Brother List sync, Export to Excel (holds GPA and contact details: exec devices only) |
+| Semester Setup | settings or attendance | Open the update window (settings); step 1 Start a new semester (settings; dues and carry need finance; an admin when statuses change; held for everyone while they cannot be read), step 2 schedule events (needs attendance or standards), step 3 zip and clear old photos (admin) |
 | Chapter Settings | settings | Bylaw numbers, event types, positions, member statuses, history |
 | Officer guide | any officer | This folder's `officer-guide.md` on GitHub |
 | Member Record (no menu entry) | any officer capability | One person's record for any term; opened from names on User Management, Demerits or Service progress |
@@ -81,7 +88,8 @@ Active, can only be the current term, and must be set BEFORE Semester Setup star
 
 | Page | What it does |
 |---|---|
-| User Management | Approve sign-ups; status, positions, rename, roll number, **Pledged in**; Make or Remove admin; Recompute permissions from positions. Members are listed in sections by roll number |
+| User Management | Approve sign-ups; status, positions, rename, roll number, **Pledged in**; Make or Remove admin; Recompute permissions from positions; Delete (also removes his member record, profile and photo). Members are listed in sections by roll number |
+| Fall 2026 import | Once: the Brother Updates Fall 2026 form answers (.csv) into member records and profiles, after a preview and a confirm |
 | Portal Links | Home links (label, address, who sees them, hide), the chapter calendar link |
 | Newsletters | Publish an issue (Drive link), **Send me a test**, **Email subscribers** (about 100 emails a day) |
 | Website | The public rush page: open or close, titles, GroupMe and interest form, poster and event cards |
@@ -93,12 +101,21 @@ adjustment for it (that would credit it twice). A lock-in held before the new te
 The September 2026 lock-in was credited by hand from the old sheet; leave its event type as Other (changing it to Lock
 In would credit it twice).
 
+**The update takeover**: while a window is open, a brother or pledge who has not sent his update is taken to the update
+page from any portal page except the update page, sign-in, pending, the voting pages (voting, standards, regent,
+history, chapter-results), the Event timer and Attendance, so a live vote or roll call is never blocked. If his window
+or record cannot be read, or his send is refused, the page lets him go on. The exempt list is in both `js/auth.js`
+(`UPDATE_EXEMPT_PAGES`) and `OpsCore.UPDATE_EXEMPT`: a new voting or live-event page must be added to both
+(`scripts/takeover-tests.js` checks they agree).
+
 **Money** shows with thousands separators and no cents for whole dollars ($23,095).
 
 ### What only an admin can do
 - Everything on the Admin menu; approve sign-ups; set statuses and positions; make or remove admins.
 - Recompute permissions after a Positions change.
-- Grant `settings`, `standards` or `tree` to a position.
+- Grant `settings`, `standards`, `tree` or `members` to a position.
+- Start a semester when statuses change at Start; Apply a status change on Brother updates; change an Early Alumnus
+  decision.
 - Read every excuse reason and photo.
 - Download and clear old photos (Semester Setup step 3).
 - Restore the family tree from a backup (only when it is empty).
@@ -111,9 +128,13 @@ In would credit it twice).
 - **Elections**: once a year in late November. An election session (Standards page), then new positions on User
   Management. The new exec takes over in December. Admin moves with the Regent, Vice-Regent and Standards Chair
   positions; swap the Firebase Owner seat for the Standards Chair the same week.
-- **Week before the first chapter of each semester**: follow `semester-checklist.md`: statuses and positions, settle the
-  old term, Semester Setup Preview then Start (code S27 or F27, start date required), schedule events, dues, photos zip
-  (to the exec-only Drive folder described below) and clear, Chapter Settings only if the bylaws changed.
+- **Before each semester** (December for spring, July for fall): open the next semester's update window on Semester
+  Setup (default opening day January 1 or August 1). Brothers are asked when they open the portal. Exec follows up on
+  Not sent yet, decides Early Alumnus requests after the chapter vote, and sends the changes to the Brother List.
+- **Week before the first chapter of each semester**: follow `semester-checklist.md`: positions, settle the old term,
+  Semester Setup Preview then Start (code S27 or F27, start date required; an admin presses Start, which applies the
+  statuses from the updates), schedule events, dues, photos zip (to the exec-only Drive folder described below) and
+  clear, Chapter Settings only if the bylaws changed.
 - **National invoice** (Oct 15 for fall, Mar 1 for spring): the Treasurer sets the due date and presses Charge dues.
   Dues are late the day after the due date, then $5, $5, then $10 a week.
 - **Weekly**: the Scribe takes roll; Standards rules on excuses; the Service Chair approves hours.
@@ -140,8 +161,10 @@ In would credit it twice).
 - **Shipping code**: through a GitHub pull request; only `main` deploys. Bump the `?v=` number on every portal page after
   any JS or CSS change (CLAUDE.md → Every change).
 - **Apps Script deployments** (Manage deployments → edit → New version keeps the URL; never "New deployment"):
-  - **RosterGateway** (sign-up autofill from the Brother List; URL in `portal/js/roster.js`) is owned by the chapter
-    Gmail account.
+  - **RosterGateway** (sign-up autofill from the Brother List, and the Brother List sync on Brother updates, exec only:
+    it returns and writes contact details; URL in `portal/js/roster.js`) is owned by the chapter Gmail account. The
+    Brother List must be shared with that account as an **Editor**, because the sync writes cells. Version 2 needs a
+    redeploy signed in as the chapter Gmail; `?action=ping` must then show `"version":2`.
   - **NewsletterGateway** (the newsletter email list; URL in `js/newsletter-config.js`) is owned by the same chapter
     Gmail account.
   - Both stop if that account is deleted. Steps: `portal/apps-script/README.md`.
@@ -152,6 +175,25 @@ In would credit it twice).
   - retire the `theta-tau-tracker-sync` skill.
 
   Record the date here when each is done.
+- **Brother updates, after the pull request is merged (owner, in this order):**
+  1. Publish the rules: `scripts/publish-rules.sh
+     "users,settings,terms,imports,ledger,adjustments,proof,memberRecords,memberProfiles,memberPhotos,updates,updateMarks,updateWindows,earlyAlum"`
+     (the Phase 7 nodes and the seven Brother updates nodes together), then check with
+     `firebase database:get "/.settings/rules"`. Do this before any Start: until then Start is held. Then replace
+     the "not published yet" notes (`ops-schema.md` → Locked nodes lists where they are).
+  2. Chapter Settings → Positions, signed in as an admin: make sure **Member records** is ticked for the seven exec
+     positions (it may already show ticked from the defaults) and save. Then press **Recompute permissions from
+     positions** on User Management, or re-save each holder: a position's boxes reach a brother only then.
+  3. Share the Brother List with the chapter Gmail as an Editor, redeploy RosterGateway (version 2) signed in as the
+     chapter Gmail, and check `?action=ping` shows `"version":2` and `"missing":[]`.
+  4. Share the chapter Gmail's form-upload Drive folder ("anyone with the link can view") so imported resume links
+     open. That opens every file uploaded to the form (resumes of brothers who did not tick the bank, and pictures) to
+     anyone holding a link; only links of brothers who ticked the bank reach the portal. Never share the responses
+     sheet. Then run Admin → **Fall 2026 import** and delete the downloaded .csv.
+  5. Open the Spring 2027 window on Semester Setup (after the import, so each form opens filled in). Once it is open,
+     send your own update and do the first-send check in `portal/apps-script/README.md` on your own row, before
+     anyone sends to the Brother List.
+  6. Treasurer → Balances → **Dues to fix**: look at the rows listed there.
 - **Google Cloud**: the API key is restricted to the Identity Toolkit and Token Service APIs; Firebase Authentication →
   Authorized domains lists the sign-in domains (`portal/README.md` → Firebase Setup).
 - **GitHub** organisation Owners; **domain registrar** renewal; **Drive** ownership of the Budget sheet, Forms and old
@@ -170,16 +212,32 @@ In would credit it twice).
 4. Buy-outs and carried balances ("{term} balance") cannot be reversed on the Treasurer page. Undoing a buy-out takes
    three steps: reverse the payment, **Waive** the buy-out charge, and a Standards counter-adjustment.
 5. A reversed dues charge cannot be charged again: charge a fee instead.
-6. **Database rules hardening (Phase 7) is not published yet.** Positions and capabilities are guarded in the page, not
-   yet in the rules; adjustments can still be edited from the console, and an admin can delete a whole term's ledger.
-   Plan: `ops-schema.md` → Locked nodes. The old Apps Script Gateway web app still runs until it is archived (Phase 7,
-   owner, in Chrome).
+6. **Database rules hardening (Phase 7) and the Brother updates rules are not published yet.** Positions and
+   capabilities are guarded in the page, not yet in the rules; adjustments can still be edited from the console, and an
+   admin can delete a whole term's ledger. Until the Brother updates rules are published, brothers are not asked and
+   Start is held. Plan: `ops-schema.md` → Locked nodes, and the owner steps above. The old Apps Script Gateway web app
+   still runs until it is archived (Phase 7, owner, in Chrome).
 7. Co-op, Abroad and Alumni members see Request an excuse and Log service hours, but the rules refuse their submissions.
 8. Photos count against the database's 1 GB (about 30 to 40 MB a semester): clear them each semester.
 9. There is no Firebase emulator: write paths are tested on the live database with "test" entries reversed after.
 10. Phones cache old files: every JS or CSS change needs the `?v=` bump on every `portal/*.html`.
-11. **Brother Updates** (a semester update form, Early Alumnus, Brother List sync) is planned, not built:
-    `portal/docs/specs/2026-12-14-brother-updates-design.md` and `portal/docs/plans/2026-12-15-brother-updates.md`.
+11. **Brother updates** (the semester update, Early Alumnus, the Brother List sync, the Resume bank, the Fall 2026
+    import) is built: `portal/docs/specs/2026-12-14-brother-updates-design.md`, `ops-schema.md` → Brother updates.
+    Known gaps:
+    - No page changes a graduation term while no update window is open: open the window, then fill in his update.
+    - Stats and Demerits still show a "next term carry" for a Co-op or Abroad brother; Start never writes it.
+    - Approved, then denied: the confirm reads oddly when his dues were reversed and charged again as a fee "Dues".
+    - A Treasurer page that cannot read the Early Alumnus decisions (no Member records access, or a failed read) knows
+      an approved Early Alumnus only by his fee, so with a $0 fee Charge dues could charge him dues.
+    - A `statusAt` or `appliedAt` typed in the database console, or a phone with a wrong clock, can change which
+      answer counts; two admins pressing Start at the same moment are not stopped.
+    - The Brother List sync cannot see a formula spilled from another cell (ARRAYFORMULA): keep the six columns typed
+      values. Sorting the Brother List during a send is not detected.
+    - A profile value a brother clears falls back to the Family Tree's value on his card. The card matches a profile
+      by roll number and a shared last name, so brothers (siblings) who share a last name and a mistyped roll could
+      swap profiles, and a name typed "Last, First" may not match.
+    - The import takes a first name that starts the other (Chris and Christopher) as the same man, so two brothers
+      like that who share a last name and a mistyped roll could be mixed up: check Not matched and the preview.
 
 ---
 

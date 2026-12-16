@@ -91,7 +91,8 @@ The page shows the **current term only**: settle the old term before Semester Se
 1. Set the due date (the bylaws make dues late one day after).
 2. Press **Charge dues to all active** once. Under the buttons, "Already charged this term: X of Y brothers who pay
    dues" tells you where you are. Anyone who already has a dues charge is skipped, including anyone whose dues
-   were reversed: charge them a fee if they owe. Press **Charge PNM dues** separately.
+   were reversed: charge them a fee if they owe. An approved Early Alumnus is skipped too: he pays the Early Alumnus
+   fee instead (the confirm counts them). Press **Charge PNM dues** separately.
 
 **Fees** (BEWE $135, pinning $30, initiation $90…): *Charge a fee or event*, name it, amount, due date, tick people,
 **Charge selected**.
@@ -121,12 +122,21 @@ be reversed, so it would stay owed); (3) ask Standards to add the counter-adjust
 
 **Balances**: show everyone charged, owing, late, on a plan or paid up. The tiles show Collected, Outstanding, Dues paid
 and Late.
+**Dues to fix** (a Balances filter): brothers charged dues whose status no longer pays them (a chip such as "Charged
+dues, now Co-op"). Open each one: unpaid, press **reverse charge** on the dues; paid, reverse the payment and the dues
+charge, then refund or record the money. Nothing changes until you press those buttons.
+
+**Early Alumnus**: an approval on Brother updates charges his Early Alumnus fee (Chapter Settings, "Early alumnus dues")
+and reverses his unpaid dues for that term. If his dues were already paid, nothing is reversed: reverse the payment and
+the dues charge here, then refund or record the money. If an admin later changes the decision to denied, his dues stay
+reversed: charge his dues as a fee named "Dues". Never type an "Early Alumnus fee" by hand: use Approve.
 **Export to Excel** gives you every balance. Keep the file in the exec-only Drive folder (it holds every excuse reason and
 photo, and every brother's demerits and balances), never a folder brothers can open.
 
 **End of term**: record every payment, refund or re-record any overpaid credit, and settle balances. Only
-**Start the semester** carries unpaid balances forward (it needs the finance capability, which every exec holds). The
-Treasurer page does not show the closed term, so anything left behind stays owed there.
+**Start the semester** carries unpaid balances forward (it needs the finance capability, which every exec holds, and
+an admin when statuses change at Start). The Treasurer page does not show the closed term, so anything left behind
+stays owed there.
 
 **Budget**: still the Budget Google Sheet.
 
@@ -164,12 +174,75 @@ Treasurer page does not show the closed term, so anything left behind stays owed
 
 ---
 
+## Every exec officer: Brother updates
+
+Each semester every Active, Co-op and Abroad brother and every pledge sends a short update: his status for the
+semester (brothers only), an Early Alumnus request if he wants one, and his info (profile, photo, GPA, phone, emails,
+birthday). Alumni are not asked. The window opens on **Semester Setup** (see below). Once it is open, a brother who has
+not sent his update is taken to the update page when he opens the portal, and back to where he was after Send. The
+voting pages, sign-in, the Event timer and Attendance are never taken over. If the page cannot load or his send is
+refused, it says so and offers **Go on to the portal**, so nobody is ever locked out.
+
+Who sees what: every member, pledges included, sees a brother's profile (photo, bio, LinkedIn, societies, major,
+minor, graduation and a resume link he shared) on his Family Tree card. GPA, phone, emails and birthday are seen only
+by the brother, exec (the `members` capability, "Member records") and admins.
+
+Open **Chapter Ops → Brother updates**. It works on the newest window's semester. The tiles show who sent, who has
+not, the Early Alumnus requests to decide and the status changes. A part the page cannot read says "cannot be read
+yet" instead of a number.
+
+**Status tab**
+- **Status changes**: before the semester starts, this is exactly the list Start will apply (nothing to do here). Once
+  it has started, the list holds changes sent since his status last changed, and an admin presses **Apply** on each.
+  A change made by hand on User Management is never undone by an older answer.
+- A "Graduating" answer before the graduation term on his profile gets a warning chip: leaving before graduation is an
+  Early Alumnus vote with its fee, so check with him.
+- **Early Alumnus requests**, after the chapter vote: type the meeting date, then **Approve** (an admin, or exec with
+  the finance capability) or **Deny** (exec or an admin). After a decision only an admin can change it.
+  - Approve charges the Early Alumnus fee (Chapter Settings, "Early alumnus dues"; none when it is $0), due 30 days
+    after the later of the decision and the semester's first day, with the usual late fees. It reverses his unpaid
+    dues for that semester only; a fee named "... dues" stays (the confirm names it). If his dues are already paid,
+    nothing is reversed and the page tells the Treasurer what to do.
+  - His status becomes Alumni: at once when an admin approves during the semester, at Start when the semester has not
+    started yet, otherwise when an admin presses Apply.
+  - Denied after an approval (admin): the unpaid fee is reversed, his dues stay reversed (the Treasurer charges them
+    as a fee named "Dues"), and his status is set on User Management.
+- **Everyone**: each brother's status now, what his update says and what comes next. Search by name or roll.
+
+**Not sent yet**: who still owes an update. While the window is open, **Fill in for him** opens his update page
+("Entering for ..."); it is marked as entered by you. Send writes only the boxes you changed. If he (or another
+officer) saved his update after you opened the page, Send saves nothing and asks you to reload.
+
+**Brother List tab** (usually the Corresponding Secretary). It reads the Drive Brother List when you open the tab and
+lists, for each brother who sent an update, the cells that differ from his row (major, minor, graduation, phone and
+both emails), each with a ticked box.
+1. Untick anything that should not go to the Brother List. A row flagged **Another name on the list** starts
+   unticked: his roll number may be wrong, so check it first. Brothers under **Not matched** (no roll number, a roll
+   another account also has, or a roll on no row or on two rows) are never sent: fix the roll on User Management or
+   in the Brother List.
+2. Press **Update Brother List (N selected)** and confirm. Do not sort or insert rows in the Brother List while it runs.
+3. Each cell shows its result. "Changed since you looked" (someone edited the cell), "A formula on the Brother List"
+   (change it there by hand), "The Brother List refused it" (a rule or protection on the cell) and "Not a value the
+   Brother List takes" are not written. After an error, press **Check the Brother List again**.
+Until the owner redeploys the Brother List script, the tab says it needs the new version and writes nothing.
+
+**Export to Excel** holds every update with GPA, phone, emails and birthday. Keep the file on exec devices or in the
+exec-only Drive folder; never upload it or share it with brothers.
+
+A page left open for days checks again before it writes. If anything changed since it loaded ("... changed since this
+page loaded. Reload the page."), nothing is saved: reload and look again.
+
+---
+
 ## Regent / Vice-Regent
 
 - You are admins by position, so you can do everything on every page, including approving excuses, adjustments and
   standing overrides, and you can read excuse reasons. Leave rulings and adjustments to the Standards Chair unless they
   ask.
-- **Semester Setup** step 2 schedules the semester's events.
+- **Semester Setup** step 2 schedules the semester's events. Step 1 **Start** needs an admin whenever statuses change
+  at Start (they nearly always do), so one of you, the Standards Chair or the Technology Chair presses it.
+- On **Brother updates**, only an admin presses **Apply** on a status change during the semester or changes an Early
+  Alumnus decision.
 - **Chapter Settings**: change numbers only between semesters and after a chapter vote, and write the bylaw section in
   the note. A change re-computes the whole current term; closed terms keep their saved numbers. Only an admin can tick
   `settings`, `standards`, `tree` or `members` for a position.
@@ -180,8 +253,21 @@ Treasurer page does not show the closed term, so anything left behind stays owed
 
 Open it with the settings capability (step 1) or the attendance capability (step 2). The full steps are in
 `semester-checklist.md`.
+- **Brother updates** card (settings): pick the day and press **Open the window** for the next semester (the code is
+  filled in, so it cannot be mistyped). A new window closes the earlier one. The card shows how many have sent; without
+  Member records access it says the number cannot be read.
 - **Preview** lists what is still open in the closing term (unpaid balances, credits, pending excuses, pending
   service), each linked to its page. Settle it, then Preview again.
+- The preview also lists the new semester's **status changes**: each brother's answer, approved Early Alumni, and
+  every brother whose graduation term has passed and who did not answer (he becomes Alumni). To keep a graduate's
+  status, fill in his update on Brother updates before Start; if the window is not open yet, open it on this page first.
+  After Start, an admin can set him back on User Management.
+- **Start the semester** applies those statuses, charges dues by the new statuses (never to an approved Early
+  Alumnus) and writes roll-overs only for brothers active both before and after Start (a brother back from Co-op or
+  Abroad starts at zero; one leaving for Co-op, Abroad or Alumni carries none).
+- When statuses change, only an admin can start (Regent, Vice-Regent, Standards Chair or Technology Chair). When the
+  status changes cannot be read (the database rules for brother updates not published yet, or an account without
+  Member records), Start is held for everyone, admins included, and the preview says why.
 - The new term code must be new and later than the current one, and the start date is required.
 - Without the finance capability the dues and carry boxes are off.
 - **Start the semester** has no undo.
@@ -239,6 +325,14 @@ and the sections follow what your capability may read.
   Active, can only be the current term, and must be set BEFORE Semester Setup starts the next term.
 - **Portal Links**: change the home-page links (the Suggestion Box and Standards forms, etc.). The excuse and service
   links open the site's own forms; the home page draws no icons, so there is nothing to pick; paste new Google Form links only for the Suggestion Box and the Standards forms.
+  The built-in Resume bank tile shows only until the chapter saves its own links: after the first save, add a Resume
+  bank link (address `resume-bank`, audience Everyone) yourself.
+- **Delete** (User Management) removes the account, his private member record (GPA, phone, emails, birthday), his
+  profile and his photo. His ledger, attendance, status history and semester updates stay. There is no undo.
+- **Fall 2026 import** (Admin menu, once): download the Brother Updates Fall 2026 (Responses) sheet as a .csv file and
+  pick it. The page shows what it would import and writes only after you confirm. Brothers who already sent an update
+  or saved their details on the site are skipped, and answers under **Not matched** need the roll or name fixed in the
+  file. Delete the downloaded file afterwards and never add it to the repository: it holds private details.
 - After changing what a position can do on Chapter Settings, press **Recompute permissions from positions** on User
   Management (or re-save each holder). Until then they keep their old permissions.
 - **Newsletters**: publish an issue (Drive link), **Send me a test**, then **Email subscribers** (about 100 emails a
@@ -269,5 +363,12 @@ and the sections follow what your capability may read.
   started), add a photo or who can vouch for you. Take it back while it is pending.
 - **Family Tree**: find anyone, tap a name for their big, littles and family, press **Me** for your own line.
   Wrong or missing? Tell any exec officer; they can fix it on the spot.
+- **Semester update**: while the window is open the portal asks you once a semester (it opens the update page for
+  you; voting is never blocked, and **Go to voting** sits at the top). Choose your status (brothers), ask for Early
+  Alumnus if you need it, and check your info. You can come back and change it while the window is open. Your
+  profile shows on your Family Tree card; only you, exec and admins see your GPA, phone, emails and birthday. Tick
+  "OK for the resume bank" to share your resume link.
+- **Resume bank** (menu): the resumes members chose to share, with major, graduation and LinkedIn. Every member,
+  pledges included, can open it.
 - A number looks wrong? Demerits: Standards Chair. Money: Treasurer. Hours: Service Chair. Site problems: Technology
   Chair.

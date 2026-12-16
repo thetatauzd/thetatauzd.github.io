@@ -24,7 +24,8 @@
  *   - Start reads the statuses again and stops (nothing written, Preview again) when the changes, the dues or the
  *     roll-overs differ from the preview, so it never changes what the officer was not shown;
  *   - the hints: a starter without finance is sent to an admin; a graduate is kept by filling in his update while the
- *     window is open, else by correcting the graduation term on his profile;
+ *     window is open, else by opening the window on this page first and then filling it in, or by setting him back on
+ *     User Management after Start;
  *   - an update that makes a brother Alumni before the graduation term on his profile is flagged in the preview;
  *   - Start never leaves the portal with no admin;
  *   - userWrites gives the same users, directory and statusHistory paths saveUser writes.
@@ -468,13 +469,13 @@ t(function () { return page({ me: SETTINGS_ONLY, world: world() }).then(function
     [false, 'Unpaid balances stay in F26 and are not carried. If anyone owes, ask an admin to start the semester. The Treasurer can charge dues after you start.']);
 }); });
 var GRAD_OPEN = 'A graduation comes from the graduation term on his profile: to keep his status, fill in his update on the Brother updates page before Start.';
-var GRAD_CLOSED = 'A graduation comes from the graduation term on his profile. The Spring 2027 update window is not open, so his update cannot be filled in for him: to keep his status, correct the graduation term on his profile before Start.';
+var GRAD_CLOSED = 'A graduation comes from the graduation term on his profile. The Spring 2027 update window is not open, so his update cannot be filled in for him yet. To keep his status, open the Spring 2027 update window on this page first (the Brother updates card above), then fill in his update with the new graduation term on the Brother updates page before Start, or set him back on User Management after Start.';
 function gradHint(p) { var s = p.text('nt-st-line'), i = s.indexOf('A graduation comes'); return i === -1 ? null : s.slice(i); }
 t(function () {
   var w = world(); w.updateWindows = { S27: { opensAt: '2099-01-01', opensAtMs: Date.parse('2099-01-01T05:00:00.000Z'), createdBy: 'AD1', createdAt: SENT } };
   return page({ me: ADMIN, world: w }).then(function (p) {
     return p.preview().then(function () {
-      eq('graduation hint, the S27 window not open yet: correct the graduation term on his profile (no fill-in link)', [gradHint(p), p.q('#nt-st-line a').length], [GRAD_CLOSED, 0]);
+      eq('graduation hint, the S27 window not open yet: open it on this page, then fill in his update, or set him back after Start (no link)', [gradHint(p), p.q('#nt-st-line a').length], [GRAD_CLOSED, 0]);
     });
   });
 });
@@ -485,7 +486,7 @@ t(function () {
   });
 });
 t(function () { return page({ me: ADMIN, world: world(), denied: ['updateWindows'] }).then(function (p) {
-  return p.preview().then(function () { eq('graduation hint, the windows cannot be read: the profile route (the fill-in may not work)', gradHint(p), GRAD_CLOSED); });
+  return p.preview().then(function () { eq('graduation hint, the windows cannot be read: the same steps (the window card says why it cannot be opened yet)', gradHint(p), GRAD_CLOSED); });
 }); });
 t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
   return p.preview().then(function () { eq('graduation hint, the S27 window open: fill in his update', gradHint(p), GRAD_OPEN); });
