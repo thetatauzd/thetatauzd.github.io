@@ -224,15 +224,14 @@
   }
 
   /**
-   * A brother, not a pledge: every approved account whose status (or legacy role) is not 'pnm'; admins always. A
-   * pending sign-up (role or status 'pending') is not one. The Resume bank's test (menu and page), the same rule as
-   * the Portal Links audience "Brothers (not PNMs)" (portal-links-core.js canSee) for approved accounts.
+   * An approved member: every account that is not a pending sign-up (role or status 'pending'), pledges included;
+   * admins always. The Resume bank's test (menu and page): every member may open it, pledges too (owner's decision,
+   * December 2026).
    */
-  function isBrother(profile) {
+  function isMember(profile) {
     if (!profile) return false;
     if (profile.role === 'admin') return true;
-    if (profile.role === 'pending' || profile.status === 'pending') return false;
-    return profile.status !== 'pnm' && profile.role !== 'pnm';
+    return profile.role !== 'pending' && profile.status !== 'pending';
   }
 
   /**
@@ -346,7 +345,7 @@
    *   roles: shown to those legacy roles
    *   officer: shown to officers only (see isOfficer)
    *   updateOpen: shown while a semester update window is open and he is asked (profile.updateTerm, set by the takeover)
-   *   brothers: not shown to pledges (isBrother)
+   *   approved: not shown to a pending sign-up (isMember)
    */
   var NAV = {
     me: [
@@ -357,7 +356,7 @@
       { href: 'excuse', label: 'Request an excuse' },
       { href: 'log-service', label: 'Log service hours' },
       { href: 'family-tree', label: 'Family tree' },
-      { href: 'resume-bank', label: 'Resume bank', brothers: true },
+      { href: 'resume-bank', label: 'Resume bank', approved: true },
       { href: 'timer', label: 'Event timer', roles: ['rush_chair', 'admin'] },
       { href: '/', label: 'Back to site' }
     ],
@@ -392,7 +391,7 @@
       if (it.roles && it.roles.indexOf((profile && profile.role) || '') === -1) return false;
       if (it.officer && !isOfficer(profile)) return false;
       if (it.updateOpen && !(profile && profile.updateTerm)) return false;
-      if (it.brothers && !isBrother(profile)) return false;
+      if (it.approved && !isMember(profile)) return false;
       return true;
     });
   }
@@ -686,7 +685,7 @@
     requirePerm: requirePerm,
     hasPerm: hasPerm,
     isOfficer: isOfficer,
-    isBrother: isBrother,
+    isMember: isMember,
     visibleNav: visibleNav,
     navSheetHtml: navSheetHtml,
     makeNavSheet: makeNavSheet,

@@ -64,20 +64,29 @@ eq('no open window (no updateTerm): no Semester update link, for a brother or an
 eq('admin with an open window: the link too, laptop menu and phone sheet alike',
   [navHrefs('me', { role: 'admin', updateTerm: 'S27' }).indexOf('update'), hrefs(A.navSheetHtml({ role: 'admin', name: 'Jordan Admin', updateTerm: 'S27' })).indexOf('update')], [1, 1]);
 
-// The Resume bank: every approved member but pledges (the Portal Links audience "Brothers (not PNMs)"), admins always.
+// The Resume bank: every approved member, pledges included (owner's decision, December 2026); never a pending sign-up.
 ok('Resume bank: the link reads Resume bank, right after Family tree', A.navSheetHtml(brother).indexOf('<a href="family-tree">Family tree</a><a href="resume-bank">Resume bank</a>') !== -1);
-eq('Resume bank: not for a pledge (status pnm, or the legacy role pnm), laptop menu and phone sheet alike',
-  [navHrefs('me', { role: 'member', status: 'pnm' }).indexOf('resume-bank'), navHrefs('me', { role: 'pnm' }).indexOf('resume-bank'),
-    hrefs(A.navSheetHtml({ role: 'member', name: 'Parker Pledge', status: 'pnm' })).indexOf('resume-bank')], [-1, -1, -1]);
-eq('Resume bank: a pledge keeps every other page of his own', navHrefs('me', { role: 'member', status: 'pnm' }), ME.filter(function (x) { return x !== 'resume-bank'; }));
+eq('Resume bank: a pledge sees it too (status pnm, or the legacy role pnm), laptop menu and phone sheet alike',
+  [navHrefs('me', { role: 'member', status: 'pnm' }).indexOf('resume-bank') !== -1, navHrefs('me', { role: 'pnm' }).indexOf('resume-bank') !== -1,
+    hrefs(A.navSheetHtml({ role: 'member', name: 'Parker Pledge', status: 'pnm' })).indexOf('resume-bank') !== -1], [true, true, true]);
+eq('Resume bank: a pledge has the same pages of his own as a brother', navHrefs('me', { role: 'member', status: 'pnm' }), ME);
 eq('Resume bank: active, co-op, abroad and alumni see it, and an admin',
   ['active', 'coop', 'abroad', 'alumnus'].map(function (st) { return navHrefs('me', { role: 'member', status: st }).indexOf('resume-bank') !== -1; })
     .concat([navHrefs('me', { role: 'admin', status: 'pnm' }).indexOf('resume-bank') !== -1]), [true, true, true, true, true]);
-eq('Resume bank: PortalAuth.isBrother is the same test the page uses',
-  [A.isBrother({ role: 'member', status: 'active' }), A.isBrother({ role: 'member', status: 'pnm' }), A.isBrother({ role: 'pnm' }), A.isBrother({ role: 'admin', status: 'pnm' }), A.isBrother(null)],
-  [true, false, false, true, false]);
-eq('Resume bank: a pending sign-up is not a brother (role or status pending)',
-  [A.isBrother({ role: 'pending', status: 'pending' }), A.isBrother({ role: 'pending' }), A.isBrother({ role: 'member', status: 'pending' })], [false, false, false]);
+eq('Resume bank: never a pending sign-up (role or status pending)',
+  [navHrefs('me', { role: 'pending', status: 'pending' }).indexOf('resume-bank'), navHrefs('me', { role: 'member', status: 'pending' }).indexOf('resume-bank')], [-1, -1]);
+eq('Resume bank: PortalAuth.isMember is the same test the page uses (an approved account, pledges included; admins always)',
+  [A.isMember({ role: 'member', status: 'active' }), A.isMember({ role: 'member', status: 'pnm' }), A.isMember({ role: 'pnm' }), A.isMember({ role: 'admin', status: 'pending' }), A.isMember(null),
+    A.isMember({ role: 'pending', status: 'pending' }), A.isMember({ role: 'pending' }), A.isMember({ role: 'member', status: 'pending' })],
+  [true, true, true, true, false, false, false, false]);
+var linksCtx = { console: console };
+linksCtx.window = linksCtx;
+vm.createContext(linksCtx);
+vm.runInContext(fs.readFileSync(path.join(root, 'portal/js/portal-links-core.js'), 'utf8'), linksCtx);
+var L = linksCtx.PortalLinks, rbTile = null;
+Object.keys(L.DEFAULT).forEach(function (sec) { var links = L.DEFAULT[sec].links || {}; if (links['resume-bank']) rbTile = links['resume-bank']; });
+eq('Resume bank: the default Portal Links tile is for everyone, so a pledge sees it on Home',
+  [rbTile && rbTile.audience, rbTile && L.canSee(rbTile, { role: 'member', status: 'pnm' })], ['all', true]);
 
 // Empty perms and positions are still a plain brother.
 eq('brother with empty perms and positions: same list',

@@ -273,7 +273,8 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   that `OpsCore.linkedinUrl` would not show (a port, a user name, a backslash, a host with an underscore, an accent
   or a trailing dot), so a link he saves is a link the card and the bank show. Unticking still removes an older stored
   link that would now be refused.
-  The Resume bank page (`resume-bank.html`, `js/resume-bank.js`; every brother, not pledges: `PortalAuth.isBrother`)
+  The Resume bank page (`resume-bank.html`, `js/resume-bank.js`; every approved member, pledges included, never a
+  pending sign-up: `PortalAuth.isMember`; its menu entry and its default Portal Links tile are for everyone too)
   reads `memberProfiles` through the `resumeBankOk` index (`equalTo(true)`) and the directory, and lists
   `OpsCore.resumeBankRows`: only `resumeBankOk === true` with an https link (`OpsCore.httpsUrl`) and a name in the
   directory; name, major, graduation (`OpsCore.gradText`), LinkedIn (`OpsCore.linkedinUrl`: linkedin.com or a
@@ -518,8 +519,8 @@ The three header menus are built by `NAV` in `js/auth.js`. Every page ships empt
 - `section: 'Label'`: a heading line inside a menu (the Admin menu's Voting group).
 - `updateOpen: true`: only while a semester update window is open and he is asked (`profile.updateTerm`, set by the
   takeover; the Semester update link). Not shown on the exempt pages, which read nothing.
-- `brothers: true`: not for pledges (`PortalAuth.isBrother`: status or legacy role `pnm`, or a pending sign-up;
-  admins always), the same rule as the Portal Links audience "Brothers (not PNMs)" (the Resume bank).
+- `approved: true`: not for a pending sign-up (`PortalAuth.isMember`: role or status `pending`; pledges are members;
+  admins always). The Resume bank.
 
 `PortalAuth.visibleNav(group, profile)` gives the entries one person sees (the home page's officer card uses it).
 Regent View and Standards are admin-only.
@@ -545,7 +546,7 @@ Regent View and Standards are admin-only.
 | voting | everyone; only `active` votes | enter the session code |
 | update | brothers and pledges (own); admin and `members` with `?uid=` | the semester update: status (brothers), away details, Early Alumnus request, profile, private details, photo; the takeover sends him here (`?return=`) |
 | family-tree | every approved member (standing and notes: officers; edit: `tree`, exec by default) | big/little lineage: search, families, person cards (with his profile from the semester update), PNG export, editor, restore from a backup file (admin, empty tree) |
-| resume-bank | every brother (not pledges) | the resumes brothers shared on their semester update: name, major, graduation, LinkedIn, resume link |
+| resume-bank | every approved member, pledges included | the resumes members shared on their semester update: name, major, graduation, LinkedIn, resume link |
 
 ## Term rollover (Semester Setup page)
 

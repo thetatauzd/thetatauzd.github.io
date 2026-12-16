@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 /**
  * The Resume bank page (portal/resume-bank.html + portal/js/resume-bank.js), run for real in node with the real
- * ops-core.js and auth.js (its isBrother), a stub document and a stub Firebase. Checks:
- *   - a brother sees the rows OpsCore.resumeBankRows picks (name order), read through the resumeBankOk index;
+ * ops-core.js and auth.js (its isMember), a stub document and a stub Firebase. Checks:
+ *   - a brother, and a pledge too (owner's decision, December 2026), sees the rows OpsCore.resumeBankRows picks (name
+ *     order), read through the resumeBankOk index;
  *   - every value goes in as text: a name or major that looks like markup stays text, and no markup is ever written
  *     from data (innerHTML is never set);
  *   - links are https only, open in a new tab with rel="noopener noreferrer"; a bad resume or LinkedIn link is not shown;
  *   - nothing else is shown: no phone, email, status, positions or bio, even when the reads hold them;
- *   - a pledge is sent to the portal home and nothing is read; a pending sign-up is left on his way to the pending page
- *     (the real requireAuth starts that redirect and still resolves his profile): no menus, nothing read;
+ *   - a pending sign-up is left on his way to the pending page (the real requireAuth starts that redirect and still
+ *     resolves his profile): no menus, nothing read; an account whose status is pending is sent to the portal home;
+ *   - the wording says members (pledges included), not brothers;
  *   - a refused read (the rules not yet published) and an empty bank each say so.
  * Every name is invented. Never touches the live database.
  * Usage: node scripts/resume-bank-tests.js
@@ -163,7 +165,11 @@ run(brother, { memberProfiles: profiles, directory: directory }).then(function (
   eq('brother: the loading line is cleared', r.doc.getElementById('page-status').textContent, '');
   return run({ uid: 'uP', role: 'member', status: 'pnm', name: 'Parker Pledge' }, { memberProfiles: profiles, directory: directory });
 }).then(function (r) {
-  eq('pledge: sent to the portal home, nothing read, no list', [r.loc.href, r.reads.length, r.doc.getElementById('rb-list').children.length], ['/portal', 0, 0]);
+  eq('pledge: sees the bank like a brother (menus built, the same rows, stays on the page)',
+    [r.loc.href, r.navs.length, rows(r.doc).map(function (x) { return x.name; })], ['/portal/resume-bank', 1, ['<img src=x onerror=alert(1)> Avery', 'Riley Sample']]);
+  return run({ uid: 'uS', role: 'member', status: 'pending', name: 'Sky Status' }, { memberProfiles: profiles, directory: directory });
+}).then(function (r) {
+  eq('an account whose status is pending: sent to the portal home, nothing read, no list', [r.loc.href, r.reads.length, r.doc.getElementById('rb-list').children.length], ['/portal', 0, 0]);
   return run({ uid: 'uPend', role: 'pending', status: 'pending', name: 'Penny Pending' }, { memberProfiles: profiles, directory: directory });
 }).then(function (r) {
   eq('pending sign-up: left on his way to the pending page, no menus, nothing read, no list',
@@ -181,7 +187,8 @@ run(brother, { memberProfiles: profiles, directory: directory }).then(function (
   return run(brother, { memberProfiles: null, directory: directory });
 }).then(function (r) {
   eq('empty bank: says nobody has shared one yet, no card',
-    [r.doc.getElementById('page-status').textContent, r.doc.getElementById('rb-card').classList.contains('hidden')], ['No brother has shared a resume yet.', true]);
+    [r.doc.getElementById('page-status').textContent, r.doc.getElementById('rb-card').classList.contains('hidden')], ['No member has shared a resume yet.', true]);
+  ok('the subtitle says members, pledges included, can share (not brothers)', /<p class="page-title-term">Resumes members chose to share<\/p>/.test(HTML));
   return run(brother, { memberProfiles: profiles, directory: directory, refuse: ['directory'] });
 }).then(function (r) {
   eq('directory refused: the same "cannot be read yet" line (no names, no rows)',

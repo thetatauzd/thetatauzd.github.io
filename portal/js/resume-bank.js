@@ -1,6 +1,7 @@
 /**
- * The Resume bank (resume-bank.html). Every brother (not pledges: PortalAuth.isBrother) sees the resumes brothers
- * chose to share on their semester update: memberProfiles where resumeBankOk is true (read through that index), with
+ * The Resume bank (resume-bank.html). Every approved member, pledges included (PortalAuth.isMember; never a pending
+ * sign-up), sees the resumes members chose to share on their semester update: memberProfiles where resumeBankOk is
+ * true (read through that index), with
  * the name from the directory, major, graduation, LinkedIn and the resume link. OpsCore.resumeBankRows picks the rows
  * and checks every link (https; LinkedIn on linkedin.com only). Nothing else is shown: no phone, email, status or bio.
  * Every value goes into the page as text (textContent), never as markup. A read the rules refuse (not yet published)
@@ -65,10 +66,10 @@
   A.requireAuth({ page: 'resume-bank' }).then(function (profile) {
     // A pending sign-up: requireAuth is already sending him to the pending page (it still hands back his profile).
     if (!profile || profile.role === 'pending') return;
-    if (!A.isBrother(profile)) { global.location.href = '/portal'; return; }
+    if (!A.isMember(profile)) { global.location.href = '/portal'; return; }
     A.initNav(profile);
     load().then(function (rows) {
-      if (!rows.length) { setStatus('No brother has shared a resume yet.'); return; }
+      if (!rows.length) { setStatus('No member has shared a resume yet.'); return; }
       render(rows);
       setStatus('');
       $('rb-card').classList.remove('hidden');

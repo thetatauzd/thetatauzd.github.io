@@ -414,6 +414,13 @@ t(function () { return page({ me: { uid: 'U2', name: 'Pat Example', role: 'membe
   return p.send().then(function () { eq('a pledge who already sent: only the changed box, no update part', p.log.send[0], { profile: { major: 'Example Engineering' } }); });
 }); });
 
+// ── Who sees what he shares: members, pledges included (the Resume bank and his tree card) ──
+t(function () { return page().then(function (p) {
+  eq('the consent lines say members, pledges included, see his profile and can open the resume bank',
+    [p.doc.querySelector('#card-info .card-sub').textContent, p.$('up-resume-ok').parentNode.textContent.trim()],
+    ['Members see your profile. Only you, exec and admins see your GPA, phone, emails and birthday.', 'OK for the resume bank (members, pledges included, can open it)']);
+}); });
+
 // ── Go to voting, at the top (a vote may be live when the window opens) ──
 t(function () { return page({ loadFails: true }).then(function (p) {
   var a = p.$('up-voting-link'), top = a && a.closest('p');

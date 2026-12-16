@@ -84,7 +84,7 @@
                 "url": "resume-bank",
                 "icon": "doc",
                 "order": 6,
-                "audience": "active"
+                "audience": "all"
             }
         }
     },
