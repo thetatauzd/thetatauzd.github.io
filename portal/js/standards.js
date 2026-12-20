@@ -1483,6 +1483,7 @@
       $('ap-vote-note').textContent = '';
       $('ap-offline').textContent = '\u2014';   // the stat tiles' empty placeholder: no poll, no count
       $('ap-bar-fill').style.width = '0%';
+      $('results-heading').textContent = 'Results';   // not the last poll's "Live results"
       $('ap-hint').textContent = total
         ? 'Every poll has run. Export the results or end the session above.'
         : 'Add a poll in the queue below and it will show up here.';
