@@ -121,7 +121,8 @@
     if (!nextPid) return;
     db.ref('sessions/' + sessionId + '/polls/' + nextPid + '/name').once('value').then(function(s) {
       var name = s.val();
-      if (name && call === nextUpCalls[line]) {
+      // Drop it if the session moved on meanwhile (the poll read may now be the open one)
+      if (name && call === nextUpCalls[line] && cachedPollOrder[cachedPollIndex + 1] === nextPid) {
         targetEl.textContent = 'Up next: ' + name;
         targetEl.classList.remove('hidden');
       }

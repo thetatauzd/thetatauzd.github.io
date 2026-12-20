@@ -80,7 +80,8 @@ Where the build differs from the tasks above:
   - Console: with no poll on screen the Offline tile shows the empty placeholder and the results card says Results;
     the "Waiting on" line keeps each name's text direction to itself.
   - Regent board: the code box also takes 24 characters; a closed poll reads "Voting is closed" until Standards moves
-    on, not "Poll hasn't opened yet".
+    on, not "Poll hasn't opened yet". A phone locking or joining no longer swaps a closed or upcoming poll's waiting
+    card for the live tally (that was also on main).
   - Every name that goes into markup on the five pages is escaped.
 - V2: no quorum tile. The console computes no quorum (that would be new settings reads and math); owner's decision,
   2026-12-16. Voted and Offline are the stat tiles.

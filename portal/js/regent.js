@@ -9,6 +9,7 @@
   var sessionId = null;
   var currentPollId = null;
   var currentPollType = null;
+  var currentPollWaiting = false; // upcoming or closed: the board shows the waiting card, not the live tally
   var roster = [];
   var unsubHasVoted = null;
   var unsubConnected = null;
@@ -240,6 +241,7 @@
           if (unsubHasVoted) { unsubHasVoted(); unsubHasVoted = null; }
           currentPollId = null;
           currentPollType = null;
+          currentPollWaiting = false;
           clearBoard();
           return;
         }
@@ -254,7 +256,8 @@
           renderRegentCandidate(p);
 
           var headingEl = document.getElementById('regent-heading');
-          if (p && p.status !== 'open') {
+          currentPollWaiting = !!(p && p.status !== 'open');
+          if (currentPollWaiting) {
             var closed = p.status === 'closed';
             if (headingEl) headingEl.textContent = closed ? 'Current poll' : 'Next poll';
             if (unsubHasVoted) { unsubHasVoted(); unsubHasVoted = null; }
@@ -282,10 +285,13 @@
     if (unsubConnected) unsubConnected();
     unsubConnected = PortalDb.onConnectedBrothers(sid, function() {
       if (currentPollType === 'pnm_depledge') return;
+      // A phone locking or joining must not swap the waiting card for the live tally
+      if (currentPollWaiting) return;
       if (currentPollId && PortalDb.hasVotedRef(sid, currentPollId)) {
         PortalDb.hasVotedRef(sid, currentPollId).once('value', function(snap) {
           var voted = snap.val() || {};
           PortalDb.connectedBrothersRef(sid).once('value', function(cSnap) {
+            if (currentPollWaiting) return;
             var conn = cSnap.val() || {};
             renderBoard(Object.keys(conn), voted, conn);
           });

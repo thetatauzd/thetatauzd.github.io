@@ -2294,7 +2294,7 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 :where(body.page-standards) .now-tiles .stat-hint:empty { display: none; }
 :where(body.page-standards) .vote-count-bar .bar { height: 8px; margin-top: 0.75rem; border-radius: 4px; background: var(--parchment); overflow: hidden; }
 :where(body.page-standards) .vote-count-bar .bar-fill { width: 0; height: 100%; background: var(--maroon); transition: width 0.3s; }
-:where(body.page-standards) .ap-waiting { margin-top: 0.25rem; }
+:where(body.page-standards) .ap-waiting { margin-top: 0.25rem; overflow-wrap: anywhere; }
 :where(body.page-standards) .ap-waiting:empty { display: none; }
 :where(body.page-standards) .now-actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.6rem; margin-top: 1rem; }
 :where(body.page-standards) .now-main { flex: 1 1 220px; min-height: 52px; font-size: 1.125rem; }
@@ -2498,7 +2498,7 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 :where(body.page-history) .rchip { font-weight: 700; }   /* a round result: the shared .chip, bold */
 :where(body.page-history) .cand.hidden { display: none; }
 :where(body.page-history) .other-poll .op-name { flex: 1; min-width: 0; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
-:where(body.page-history) .other-poll .op-result { color: var(--text); font-size: 0.9375rem; text-align: right; }
+:where(body.page-history) .other-poll .op-result { color: var(--text); font-size: 0.9375rem; text-align: right; overflow-wrap: anywhere; min-width: 0; }
 
 /* One round of one candidate */
 :where(body.page-history) .rd { padding: 0.6rem 0.9rem 0.9rem 2rem; border-top: 1px solid var(--line); }
@@ -2509,7 +2509,9 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 :where(body.page-history) .rd-line { margin: 0 0 0.5rem; font-size: 0.9375rem; font-weight: 600; color: var(--text); }
 :where(body.page-history) .rd-muted { margin: 0; color: var(--muted); font-size: 0.9375rem; }
 :where(body.page-history) .rd .results-table { border-collapse: collapse; margin: 0 0 0.5rem; font-size: 0.9375rem; }
-:where(body.page-history) .rd .results-table th, :where(body.page-history) .rd .results-table td { padding: 0.3rem 1rem 0.3rem 0; text-align: left; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+:where(body.page-history) .rd .results-table th, :where(body.page-history) .rd .results-table td { padding: 0.3rem 1rem 0.3rem 0; text-align: left; border-bottom: 1px solid var(--line); }
+/* Only the name column may break inside a word: Votes and Share stay whole */
+:where(body.page-history) .rd .results-table td:first-child { overflow-wrap: anywhere; }
 :where(body.page-history) .rd .results-table th { color: var(--muted); font-weight: 600; font-size: 0.8125rem; }
 :where(body.page-history) .dist { display: grid; gap: 0.25rem; max-width: 420px; margin-bottom: 0.6rem; }
 :where(body.page-history) .dist-row { display: grid; grid-template-columns: 4.5rem 1fr 3rem; align-items: center; gap: 0.5rem; font-size: 0.875rem; }
