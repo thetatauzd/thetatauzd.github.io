@@ -222,7 +222,7 @@
         sorted.forEach(function(c, i) {
           var passes = c.score >= minScore;
           var tr = document.createElement('tr');
-          tr.innerHTML = '<td>' + (i + 1) + '</td><td>' + esc(c.name) + '</td><td>' + c.score + '</td>' +
+          tr.innerHTML = '<td>' + (i + 1) + '</td><td>' + esc(c.name) + '</td><td>' + esc(c.score) + '</td>' +
             '<td><span class="chip ' + (passes ? 'chip--good' : 'chip--bad') + '">' + (passes ? 'PASS' : 'Below cutoff') + '</span></td>';
           tbody.appendChild(tr);
         });

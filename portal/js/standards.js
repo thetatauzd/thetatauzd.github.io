@@ -519,7 +519,7 @@
     }
     sel.innerHTML = sections.map(function(sec) {
       var n = parsedDeck.filter(function(c) { return c.section === sec; }).length;
-      return '<option value="' + sec.replace(/"/g, '&quot;') + '"' + (sec === wanted ? ' selected' : '') + '>' + sec + ' (' + n + ')</option>';
+      return '<option value="' + esc(sec) + '"' + (sec === wanted ? ' selected' : '') + '>' + esc(sec) + ' (' + n + ')</option>';
     }).join('');
     wrap.classList.remove('hidden');
     parsedRoster = parsedDeck.filter(function(c) { return c.section === wanted; });
@@ -1139,18 +1139,19 @@
       var canUp   = canManage && i > currentIndex + 1;
       var canDown = canManage && i < pollOrder.length - 1;
 
-      var roundBadge = (meta && meta.round > 1) ? '<span class="qi-round">Round ' + meta.round + '</span>' : '';
+      // Poll names come from typed text and slide decks: they go in as text, never as HTML (esc)
+      var roundBadge = (meta && meta.round > 1) ? '<span class="qi-round">Round ' + esc(meta.round) + '</span>' : '';
       var actions = '<div class="qi-actions">';
       actions += '<button class="qi-btn" data-action="up"   data-idx="' + i + '"' + (canUp   ? '' : ' disabled') + '>↑</button>';
       actions += '<button class="qi-btn" data-action="down" data-idx="' + i + '"' + (canDown ? '' : ' disabled') + '>↓</button>';
-      actions += '<button class="qi-btn qi-remove" data-action="remove" data-idx="' + i + '" data-pid="' + pid + '"' + (canManage ? '' : ' disabled') + '>✕</button>';
-      actions += '<span class="poll-status ' + status + '">' + status + '</span>';
+      actions += '<button class="qi-btn qi-remove" data-action="remove" data-idx="' + i + '" data-pid="' + esc(pid) + '"' + (canManage ? '' : ' disabled') + '>✕</button>';
+      actions += '<span class="poll-status ' + esc(status) + '">' + esc(status) + '</span>';
       actions += '</div>';
 
       return '<div class="' + cls + '">' +
         '<span class="qi-main" data-action="jump" data-idx="' + i + '" title="Jump to this poll">' +
-        '<span class="qi-name">' + (i + 1) + '. ' + name + '</span>' +
-        (type ? '<span class="qi-type">' + type + '</span>' : '') + roundBadge + '</span>' +
+        '<span class="qi-name">' + (i + 1) + '. ' + esc(name) + '</span>' +
+        (type ? '<span class="qi-type">' + esc(type) + '</span>' : '') + roundBadge + '</span>' +
         actions +
         '</div>';
     }).filter(Boolean).join('');
@@ -1769,7 +1770,7 @@
         var thresh = p.threshold != null ? p.threshold : 75;
         var pass = pct >= thresh;
         summary.innerHTML = '<span class="' + (pass ? 'result-pass' : 'result-fail') + '">' +
-          pct + '% yes (need ' + thresh + '%) &middot; ' + ballotsText + ' &middot; <strong>' + (pass ? 'PASS' : 'FAIL') + '</strong></span>';
+          pct + '% yes (need ' + esc(thresh) + '%) &middot; ' + ballotsText + ' &middot; <strong>' + (pass ? 'PASS' : 'FAIL') + '</strong></span>';
       } else if (p.type === 'pnm_depledge') {
         var dt = (agg.yes || 0) + (agg.no || 0);
         var dp = dt ? Math.round(100 * agg.yes / dt) : 0;
@@ -1790,12 +1791,12 @@
 
     var minScore = poll.minimumScore != null ? poll.minimumScore : 0;
 
-    summaryEl.innerHTML = sorted.length + ' candidates &middot; ' + (agg.totalVoters || 0) + ' voters &middot; min score: ' + minScore;
+    summaryEl.innerHTML = sorted.length + ' candidates &middot; ' + esc(agg.totalVoters || 0) + ' voters &middot; min score: ' + esc(minScore);
 
     var html = '<table class="leaderboard-table"><thead><tr><th>#</th><th>Name</th><th>Score</th><th>Status</th></tr></thead><tbody>';
     sorted.forEach(function(c, i) {
       var passes = c.score >= minScore;
-      html += '<tr><td>' + (i + 1) + '</td><td>' + c.name + '</td><td>' + c.score + '</td>' +
+      html += '<tr><td>' + (i + 1) + '</td><td>' + esc(c.name) + '</td><td>' + esc(c.score) + '</td>' +
         '<td class="' + (passes ? 'result-pass' : 'result-fail') + '">' + (passes ? 'PASS' : 'Below cutoff') + '</td></tr>';
     });
     html += '</tbody></table>';

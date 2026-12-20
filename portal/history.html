@@ -197,7 +197,7 @@
     function roundSummaryText(r) {
       if (r.kind === 'score') {
         return signed(r.total) + ' total · avg ' + signed(Number(r.avg.toFixed(2))) + ' · ' + plural(r.count, 'ballot') +
-          (r.minScore ? ' · cutoff ' + r.minScore : '');
+          (r.minScore ? ' · cutoff ' + esc(r.minScore) : '');
       }
       if (!r.stats.total) return 'No votes';
       if (r.stats.hasYN) return r.stats.pct + '% yes · ' + plural(r.stats.total, 'ballot');
@@ -239,8 +239,8 @@
     }
 
     function renderRoundDetail(r) {
-      var html = '<div class="rd"><div class="rd-head"><span class="rd-round">Round ' + r.round + '</span>' +
-        '<span class="rd-name">' + esc(r.pollName) + '</span><span class="rd-type">' + typeLabel(r.type) + '</span></div>';
+      var html = '<div class="rd"><div class="rd-head"><span class="rd-round">Round ' + esc(r.round) + '</span>' +
+        '<span class="rd-name">' + esc(r.pollName) + '</span><span class="rd-type">' + esc(typeLabel(r.type)) + '</span></div>';
       html += '<p class="rd-line">' + roundSummaryText(r) + '</p>';
       if (r.kind === 'score') {
         if (r.dist) {
@@ -256,7 +256,7 @@
 
     function renderCandidate(c) {
       var chips = c.rounds.map(function(r) {
-        return '<span class="rchip ' + roundOutcome(r) + '" title="Round ' + r.round + ': ' + esc(roundSummaryText(r)) + '">R' + r.round + ' ' + roundChipText(r) + '</span>';
+        return '<span class="rchip ' + roundOutcome(r) + '" title="Round ' + esc(r.round) + ': ' + esc(roundSummaryText(r)) + '">R' + esc(r.round) + ' ' + roundChipText(r) + '</span>';
       }).join('');
       return '<details class="cand" data-name="' + esc(c.name.toLowerCase()) + '"><summary>' +
         '<span class="cand-name">' + (c.number ? '#' + c.number + ' ' : '') + esc(c.name) + '</span>' +
@@ -311,7 +311,7 @@
       var counts = {};
       sh.rows.forEach(function(r) { counts[r.option] = r.votes; });
       return '<details class="other-poll"><summary><span class="op-name">' + esc(p.name || '(unnamed)') +
-        ' <span class="rd-type">' + typeLabel(p.type) + '</span></span><span class="op-result">' + otherPollResult(p, item.agg) + '</span></summary>' +
+        ' <span class="rd-type">' + esc(typeLabel(p.type)) + '</span></span><span class="op-result">' + otherPollResult(p, item.agg) + '</span></summary>' +
         '<div class="rd">' + choiceBars(sh.rows.map(function(r) { return r.option; }), counts) + '</div></details>';
     }
 
