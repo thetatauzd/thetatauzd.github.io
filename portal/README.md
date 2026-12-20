@@ -371,7 +371,7 @@ Session history is saved automatically when Standards clicks **End session**. It
   show each choice's share of the ballots. Secret ballot: totals and percentages only, never who voted what.
 - **Edit**: rename a past session and give it a label (for example "Bid vote" or "Motion"). Saved as
   `sessionTitle` and `label`; clearing a field removes it.
-- **Show Chapter**: opens `chapter-results.html`, alphabetical pass/fail list without percentages, suitable for chapter display.
+- **Show chapter**: opens `chapter-results.html`, alphabetical pass/fail list without percentages, suitable for chapter display.
 - **Export Excel**: downloads `.xlsx` with an **Overview** tab first (candidate or vote, round, result, ballots), then one
   tab per candidate and per other vote with each choice's share.
 - **Delete**: permanently removes the session from history.

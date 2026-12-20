@@ -57,7 +57,7 @@
   </header>
 
   <main class="portal-container">
-    <h2 class="page-title">Session history</h2>
+    <h1 class="page-title">Session history</h1>
     <span class="title-rule" aria-hidden="true"></span>
     <p class="secret-note banner">Every vote is a secret ballot: history keeps the totals only, never who voted what.</p>
     <datalist id="label-suggestions"></datalist>
@@ -256,7 +256,8 @@
 
     function renderCandidate(c) {
       var chips = c.rounds.map(function(r) {
-        return '<span class="rchip ' + roundOutcome(r) + '" title="Round ' + esc(r.round) + ': ' + esc(roundSummaryText(r)) + '">R' + esc(r.round) + ' ' + roundChipText(r) + '</span>';
+        var outcome = roundOutcome(r);
+        return '<span class="chip rchip' + (outcome === 'pass' ? ' chip--good' : (outcome === 'fail' ? ' chip--bad' : '')) + '" title="Round ' + esc(r.round) + ': ' + esc(roundSummaryText(r)) + '">R' + esc(r.round) + ' ' + roundChipText(r) + '</span>';
       }).join('');
       return '<details class="cand" data-name="' + esc(c.name.toLowerCase()) + '"><summary>' +
         '<span class="cand-name">' + (c.number ? '#' + c.number + ' ' : '') + esc(c.name) + '</span>' +
@@ -335,13 +336,13 @@
       var html = '<div class="session-head">';
       html += '<div class="session-head-row">';
       html += '<h3><span class="session-title">' + esc(sessionDisplayTitle(s)) + '</span>' +
-        (s.label ? '<span class="session-label">' + esc(s.label) + '</span>' : '') +
+        (s.label ? '<span class="chip chip--info session-label">' + esc(s.label) + '</span>' : '') +
         '<span class="session-code">' + esc(s.accessCode || sid.substring(0, 8)) + '</span></h3>';
       html += '<div class="session-actions">' +
         '<button type="button" class="btn secondary edit-btn">Edit</button>' +
         '<button type="button" class="btn secondary chapter-view-btn">Show chapter</button>' +
         '<button type="button" class="btn secondary export-btn">Export Excel</button>' +
-        '<button type="button" class="btn secondary delete-btn">Delete</button></div>';
+        '<button type="button" class="btn danger delete-btn">Delete</button></div>';
       html += '</div>';
       html += '<div class="session-edit hidden">' +
         '<label>Name<input type="text" class="se-title" maxlength="80" placeholder="' + esc(typeLabel(s.sessionType) || 'Session') + '"></label>' +
@@ -354,16 +355,16 @@
       if (a.others.length) html += '<span>' + plural(a.others.length, 'other vote') + '</span>';
       html += '<span>' + plural(pollCount, 'poll') + '</span>';
       if (a.maxBallots) html += '<span>up to ' + plural(a.maxBallots, 'ballot') + '</span>';
-      html += '</div><p class="expand-hint">Click to expand</p></div>';
+      html += '</div><p class="expand-hint">Show details</p></div>';
 
       html += '<div class="session-body">';
       if (a.candidates.length) {
-        html += '<div class="section-title">Candidates <span class="count-pill">' + a.candidates.length + '</span>' +
+        html += '<div class="section-title">Candidates <span class="chip">' + a.candidates.length + '</span>' +
           '<input type="search" class="cand-search" placeholder="Find a candidate…" autocomplete="off"></div>';
         html += '<div class="cand-list">' + a.candidates.map(renderCandidate).join('') + '</div>';
       }
       if (a.others.length) {
-        html += '<div class="section-title">Other votes <span class="count-pill">' + a.others.length + '</span></div>';
+        html += '<div class="section-title">Other votes <span class="chip">' + a.others.length + '</span></div>';
         html += a.others.map(renderOtherPoll).join('');
       }
       if (!a.candidates.length && !a.others.length) html += '<p class="rd-muted">No polls were run in this session.</p>';
@@ -577,7 +578,7 @@
             var group = document.createElement('details');
             group.className = 'year-group';
             if (i === 0) group.open = true;
-            group.innerHTML = '<summary><span class="yg-year">' + esc(y) + '</span><span class="count-pill yg-count"></span></summary>';
+            group.innerHTML = '<summary><span class="yg-year">' + esc(y) + '</span><span class="chip yg-count"></span></summary>';
             var body = document.createElement('div');
             body.className = 'year-body';
             groups[y].forEach(function(item) { body.appendChild(renderSession(item.sid, item.s)); });
