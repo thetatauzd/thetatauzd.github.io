@@ -6,13 +6,13 @@
   <title>Regent: Display Board</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=58">
+  <link rel="stylesheet" href="css/portal.css?v=59">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <style id="auth-wall">.auth-pending>header,.auth-pending>main,.auth-pending>.portal-container{display:none!important}.auth-spinner{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f5f5f5;z-index:9999}.auth-spinner .sp{width:40px;height:40px;border:4px solid #eee;border-top-color:#8B0000;border-radius:50%;animation:authspin .7s linear infinite}@keyframes authspin{to{transform:rotate(360deg)}}</style>
 </head>
-<body class="auth-pending regent-screen">
+<body class="auth-pending regent-screen page-regent">
   <div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div>
   <header class="portal-header">
     <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>Regent Display</h1></div>
@@ -57,45 +57,44 @@
   </header>
 
   <div class="portal-container">
-    <div id="regent-join" class="portal-card" style="text-align:center;">
+    <div id="regent-join" class="portal-card">
       <h2>Enter session code</h2>
-      <p style="margin-bottom:0.75rem;">Enter the access code to connect to the voting session.</p>
-      <div style="display:flex; gap:0.5rem; justify-content:center; flex-wrap:wrap;">
-        <input type="text" id="regent-code" placeholder="CODE" maxlength="12" style="text-transform:uppercase; font-size:1.1rem; padding:0.5rem 1rem; width:160px; text-align:center;">
-        <button type="button" class="btn btn-primary" id="btn-regent-join" style="padding:0.5rem 1.5rem;">Connect</button>
-      </div>
-      <p id="regent-join-error" class="hidden" style="color:#c62828; margin-top:0.5rem;"></p>
+      <p class="mb-2">Enter the access code to connect to the voting session.</p>
+      <input type="text" class="access-code-input" id="regent-code" placeholder="CODE" maxlength="24" autocomplete="off" aria-label="Session code">
+      <button type="button" class="btn btn-primary" id="btn-regent-join">Connect</button>
+      <p id="regent-join-error" class="hidden"></p>
     </div>
     <div id="regent-board" class="hidden">
       <h1 id="regent-heading">Current poll</h1>
       <p class="poll-name" id="regent-poll-name">—</p>
       <p id="regent-type-label" class="hidden"></p>
       <div id="regent-candidate" class="regent-candidate hidden"></div>
-      <div id="regent-waiting-open" class="hidden" style="text-align:center; padding:2rem 0;">
-        <p style="font-size:1.5rem; color:#FFCC33; font-weight:600;">Poll hasn't opened yet</p>
-        <p style="color:rgba(255,255,255,0.6); margin-top:0.5rem;">Waiting for Standards to open this poll...</p>
+      <div id="regent-waiting-open" class="hidden">
+        <p class="regent-waiting-title" id="regent-waiting-title">Poll hasn't opened yet</p>
+        <p class="regent-waiting-note" id="regent-waiting-note">Waiting for Standards to open this poll...</p>
       </div>
       <div id="regent-live-board">
+        <p class="counter-label">Voted</p>
         <p class="counter" id="regent-counter">0 / 0</p>
-        <h3 id="regent-not-voted-heading" style="text-align:center; color:#FFCC33; font-size:1.1rem; margin-bottom:0.75rem;">Still need to vote:</h3>
-        <ul class="not-voted-list" id="regent-not-voted"></ul>
+        <h3 id="regent-not-voted-heading">Still need to vote</h3>
+        <div class="nv-box"><ul class="not-voted-list" id="regent-not-voted"></ul></div>
         <div id="regent-banner-complete" class="banner-complete hidden">Everyone has voted</div>
       </div>
     </div>
-    <div id="regent-session-ended" class="hidden" style="text-align:center; padding:3rem 1.5rem;">
-      <img src="../Images/ThetaTau.png" alt="Theta Tau" style="height:80px; width:80px; object-fit:contain; margin-bottom:1rem;">
-      <h1 style="color:#FFCC33; font-size:2rem; margin-bottom:0.5rem;">Session Complete</h1>
-      <p style="color:rgba(255,255,255,0.7); font-size:1.2rem; margin-bottom:2rem;">All polls have been completed and the session has been closed.</p>
-      <a href="/portal" class="btn btn-primary" style="padding:0.75rem 2rem; font-size:1.1rem; text-decoration:none;">Back to Portal</a>
+    <div id="regent-session-ended" class="hidden">
+      <img src="../Images/ThetaTau.png" alt="Theta Tau" width="80" height="80">
+      <h1>Session complete</h1>
+      <p>All polls have been completed and the session has been closed.</p>
+      <a href="/portal" class="btn btn-primary">Back to Portal</a>
     </div>
   </div>
 
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=58"></script>
-  <script src="js/auth.js?v=58"></script>
-  <script src="js/db.js?v=58"></script>
-  <script src="js/regent.js?v=58"></script>
+  <script src="js/firebase-config.js?v=59"></script>
+  <script src="js/auth.js?v=59"></script>
+  <script src="js/db.js?v=59"></script>
+  <script src="js/regent.js?v=59"></script>
 </body>
 </html>

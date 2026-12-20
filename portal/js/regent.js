@@ -9,6 +9,7 @@
   var sessionId = null;
   var currentPollId = null;
   var currentPollType = null;
+  var currentPollWaiting = false; // upcoming or closed: the board shows the waiting card, not the live tally
   var roster = [];
   var unsubHasVoted = null;
   var unsubConnected = null;
@@ -18,6 +19,13 @@
   var orderCb = null;
   var updateGeneration = 0;
   var userNames = {};
+
+  // Names and other text go into the board's markup as text, never as HTML
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function(ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch];
+    });
+  }
 
   function loadUserNames(uids, cb) {
     if (!firebase.database) return cb();
@@ -43,9 +51,15 @@
     if (l) l.classList.remove('hidden');
   }
 
-  function showWaitingForOpen() {
+  /** The board between votes: a poll that has not opened yet, or (closed) the poll the room just voted on, which stays
+   *  the current one until Standards moves on (an election waits there for its runoff). */
+  function showWaitingForOpen(closed) {
     var w = document.getElementById('regent-waiting-open');
     var l = document.getElementById('regent-live-board');
+    var title = document.getElementById('regent-waiting-title');
+    var note = document.getElementById('regent-waiting-note');
+    if (title) title.textContent = closed ? 'Voting is closed' : 'Poll hasn\'t opened yet';
+    if (note) note.textContent = closed ? 'Waiting for Standards to move on...' : 'Waiting for Standards to open this poll...';
     if (w) w.classList.remove('hidden');
     if (l) l.classList.add('hidden');
   }
@@ -65,10 +79,10 @@
       var bannerEl = document.getElementById('regent-banner-complete');
       var headingEl = document.getElementById('regent-not-voted-heading');
       if (counterEl) counterEl.textContent = votedCount + ' / ' + total;
-      if (headingEl) headingEl.textContent = notVoted.length > 0 ? 'Still need to vote (' + notVoted.length + '):' : '';
+      if (headingEl) headingEl.textContent = notVoted.length > 0 ? 'Still need to vote (' + notVoted.length + ')' : '';
       if (listEl) {
         listEl.innerHTML = notVoted.map(function(uid) {
-          return '<li>' + (userNames[uid] || uid) + (offline(uid) ? ' <span style="color:#999; font-size:0.8em;">offline</span>' : '') + '</li>';
+          return '<li><span class="nv-name">' + esc(userNames[uid] || uid) + '</span>' + (offline(uid) ? ' <span class="nv-off">offline</span>' : '') + '</li>';
         }).join('');
       }
       if (bannerEl) {
@@ -181,7 +195,7 @@
     var counterEl = document.getElementById('regent-counter');
     var bannerEl = document.getElementById('regent-banner-complete');
     if (counterEl) counterEl.textContent = '';
-    if (listEl) listEl.innerHTML = '<li style="font-style:italic; color:#999;">Closed vote, details hidden</li>';
+    if (listEl) listEl.innerHTML = '<li class="nv-note">Closed vote, details hidden</li>';
     if (bannerEl) bannerEl.classList.add('hidden');
   }
 
@@ -227,6 +241,7 @@
           if (unsubHasVoted) { unsubHasVoted(); unsubHasVoted = null; }
           currentPollId = null;
           currentPollType = null;
+          currentPollWaiting = false;
           clearBoard();
           return;
         }
@@ -241,10 +256,12 @@
           renderRegentCandidate(p);
 
           var headingEl = document.getElementById('regent-heading');
-          if (p && p.status !== 'open') {
-            if (headingEl) headingEl.textContent = 'Next poll';
+          currentPollWaiting = !!(p && p.status !== 'open');
+          if (currentPollWaiting) {
+            var closed = p.status === 'closed';
+            if (headingEl) headingEl.textContent = closed ? 'Current poll' : 'Next poll';
             if (unsubHasVoted) { unsubHasVoted(); unsubHasVoted = null; }
-            showWaitingForOpen();
+            showWaitingForOpen(closed);
             return;
           }
           if (headingEl) headingEl.textContent = 'Current poll';
@@ -268,10 +285,13 @@
     if (unsubConnected) unsubConnected();
     unsubConnected = PortalDb.onConnectedBrothers(sid, function() {
       if (currentPollType === 'pnm_depledge') return;
+      // A phone locking or joining must not swap the waiting card for the live tally
+      if (currentPollWaiting) return;
       if (currentPollId && PortalDb.hasVotedRef(sid, currentPollId)) {
         PortalDb.hasVotedRef(sid, currentPollId).once('value', function(snap) {
           var voted = snap.val() || {};
           PortalDb.connectedBrothersRef(sid).once('value', function(cSnap) {
+            if (currentPollWaiting) return;
             var conn = cSnap.val() || {};
             renderBoard(Object.keys(conn), voted, conn);
           });

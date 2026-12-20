@@ -96,27 +96,33 @@
 
   // ── Next up display ──
 
+  // Per line (waiting card, ballot): only the newest call for a line may fill it, so a slow name read never lands after
+  // a move on, and redrawing one line never drops the other line's pending read
+  var nextUpCalls = {};
+
   function showNextUp(targetEl) {
     if (!targetEl || !sessionId) return;
+    var line = targetEl.id || '_';
+    var call = nextUpCalls[line] = (nextUpCalls[line] || 0) + 1;
 
-    // If current poll is not yet open, show its name as "up next"
-    if (currentPoll && currentPoll.status && currentPoll.status !== 'open') {
+    // If current poll is not yet open, show its name as "up next". A closed poll is done: name the one after it.
+    if (currentPoll && currentPoll.status && currentPoll.status !== 'open' && currentPoll.status !== 'closed') {
       targetEl.textContent = 'Up next: ' + (currentPoll.name || 'Poll');
       targetEl.classList.remove('hidden');
       return;
     }
 
+    // No line until the next poll's name is in (never a stale one meanwhile)
+    targetEl.textContent = '';
+    targetEl.classList.add('hidden');
     var nextIdx = cachedPollIndex + 1;
-    if (nextIdx >= cachedPollOrder.length) {
-      targetEl.textContent = '';
-      targetEl.classList.add('hidden');
-      return;
-    }
+    if (nextIdx >= cachedPollOrder.length) return;
     var nextPid = cachedPollOrder[nextIdx];
     if (!nextPid) return;
     db.ref('sessions/' + sessionId + '/polls/' + nextPid + '/name').once('value').then(function(s) {
       var name = s.val();
-      if (name) {
+      // Drop it if the session moved on meanwhile (the poll read may now be the open one)
+      if (name && call === nextUpCalls[line] && cachedPollOrder[cachedPollIndex + 1] === nextPid) {
         targetEl.textContent = 'Up next: ' + name;
         targetEl.classList.remove('hidden');
       }
@@ -159,7 +165,7 @@
         ? poll.options
         : ((sessionMeta && sessionMeta.voteOptions) || []);
       if (choices.length === 0) {
-        container.innerHTML = '<p style="color:#c62828;">No vote options configured for this session.</p>';
+        container.innerHTML = '<p class="vote-note-bad">No vote options configured for this session.</p>';
         return;
       }
 
@@ -253,7 +259,7 @@
     }
     var change = document.createElement('button');
     change.type = 'button';
-    change.className = 'btn btn-change lockin-keep';
+    change.className = 'btn secondary btn-change lockin-keep';
     change.textContent = 'Change vote';
     change.addEventListener('click', function() {
       if (label !== null) savePending(poll.pollId, label);
@@ -270,7 +276,7 @@
     opts = opts || {};
     var spec = choiceSpec(poll);
     if (!spec.values.length) {
-      container.innerHTML = '<p style="color:#c62828;">No vote options configured for this session.</p>';
+      container.innerHTML = '<p class="vote-note-bad">No vote options configured for this session.</p>';
       return;
     }
     var preload = opts.mode === 'preload';
@@ -290,13 +296,20 @@
       return v;
     }
 
+    // One pick marked at a time: after Change vote the vote that is in is marked, so a new tap moves the mark (and a
+    // refused write puts it back, since that vote is still the one in).
     function cast(v, group, btn) {
-      if (group) group.querySelectorAll('.quiz-score').forEach(function(b) { b.disabled = true; });
+      var was = [];
+      if (group) group.querySelectorAll('.quiz-score').forEach(function(b) {
+        b.disabled = true;
+        if (b.classList.contains('voted')) { was.push(b); b.classList.remove('voted'); }
+      });
       if (btn) btn.classList.add('voted');
       submitVote(valueFor(v), function(ok) {
         if (ok) { clearPending(poll.pollId); return; }
         if (group) group.querySelectorAll('.quiz-score').forEach(function(b) { b.disabled = false; });
         if (btn) btn.classList.remove('voted');
+        was.forEach(function(b) { b.classList.add('voted'); });
       });
     }
 
@@ -367,7 +380,7 @@
   function quizSubmitLabel() { return quizKind === 'score' ? 'Submit All Ratings' : 'Submit All Votes'; }
   function ballotValue(choice) { return quizKind === 'score' ? parseInt(choice, 10) : choice; }
 
-  /** One button per choice; scores get the +/- colouring, options share the row evenly. */
+  /** One button per choice; scores get the +/- colouring (0 a neutral one), options share the row evenly. */
   function buildChoiceButtons(name, onPick) {
     var group = document.createElement('div');
     group.className = 'quiz-scores' + (quizKind === 'option' ? ' quiz-options' : '');
@@ -384,6 +397,7 @@
       if (quizKind === 'score') {
         if (s.charAt(0) === '+') btn.classList.add('ranked-plus');
         else if (s.charAt(0) === '-') btn.classList.add('ranked-minus');
+        else btn.classList.add('ranked-zero');
       }
       if (scorecardState[name] === s) btn.classList.add('voted');
       btn.textContent = s;
@@ -772,21 +786,27 @@
 
     if (rated < total) {
       var note = document.createElement('p');
-      note.style.cssText = 'text-align:center; color:#b26a00; font-size:0.9rem; margin-top:0.5rem;';
+      note.className = 'quiz-missing';
       note.textContent = 'Tap any row above to answer the ' + (total - rated) + ' still missing.';
       host.appendChild(note);
     }
+  }
+
+  // The error line sits at the foot of the vote card. Under a long review list that is below a phone's screen, so a
+  // tap on the sticky submit would change nothing he can see: bring the line into view.
+  function showVoteError(message) {
+    var el = document.getElementById('vote-error');
+    if (!el) return;
+    el.textContent = message;
+    el.classList.remove('hidden');
+    if (el.scrollIntoView) { try { el.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
   }
 
   function submitScorecard() {
     var keys = Object.keys(scorecardState);
     var unrated = keys.filter(function(k) { return scorecardState[k] === null; });
     if (unrated.length > 0) {
-      var errorEl = document.getElementById('vote-error');
-      if (errorEl) {
-        errorEl.textContent = 'You must answer for all ' + keys.length + ' candidates. ' + unrated.length + ' remaining.';
-        errorEl.classList.remove('hidden');
-      }
+      showVoteError('You must answer for all ' + keys.length + ' candidates. ' + unrated.length + ' remaining.');
       return;
     }
     var ballot = {};
@@ -794,7 +814,6 @@
       ballot[PortalDb.ballotKey(name)] = ballotValue(scorecardState[name]);
     });
 
-    var errorEl = document.getElementById('vote-error');
     var submitBtn = document.getElementById('btn-submit-scorecard');
     if (submitBtn) {
       submitBtn.disabled = true;
@@ -814,10 +833,7 @@
     var errorEl = document.getElementById('vote-error');
 
     function fail(message) {
-      if (errorEl) {
-        errorEl.textContent = message;
-        errorEl.classList.remove('hidden');
-      }
+      showVoteError(message);
       if (doneCb) doneCb(false);
     }
 
@@ -1246,10 +1262,39 @@
 
   // ── Init ──
 
+  // The term under the page title ('Fall 2026'), display only. First worked out from today's date the way
+  // PortalOps.currentTerm falls back when the settings have none (ops-db.js guessTerm): July to December is fall.
+  // After sign-in, one read of settings/currentTerm (every approved member may read settings) replaces it, so the
+  // label matches every other page near a term change (Setup run in late December, or not yet run in early January).
+  // A missing or refused value keeps the date guess, silently; an id that is not F26-style shows as stored, as termName
+  // does on every other page.
+  function showTerm() {
+    var el = document.getElementById('vote-term');
+    if (!el) return;
+    var d = new Date();
+    el.textContent = (d.getMonth() >= 6 ? 'Fall ' : 'Spring ') + d.getFullYear();
+  }
+
+  // A term id as a name, as OpsCore.termName (this page does not load ops-core.js): 'F26' -> 'Fall 2026'
+  function termName(id) {
+    var m = /^([FS])(\d{2})$/.exec(id);
+    return m ? (m[1] === 'F' ? 'Fall 20' : 'Spring 20') + m[2] : id;
+  }
+
+  function readTerm() {
+    db.ref('settings/currentTerm').once('value').then(function(snap) {
+      var t = snap.val();
+      var el = document.getElementById('vote-term');
+      if (el && typeof t === 'string' && t.trim()) el.textContent = termName(t.trim());
+    }).catch(function() {});
+  }
+
   function init() {
+    showTerm();
     PortalAuth.requireAuth({ redirect: true }).then(function(profile) {
       if (!profile || profile.role === 'pending') return;
       PortalAuth.initNav(profile);
+      readTerm();
 
       document.getElementById('btn-join').addEventListener('click', function() {
         joinSession(document.getElementById('access-code').value);

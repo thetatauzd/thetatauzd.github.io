@@ -457,9 +457,9 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
 }
 
 /* Buttons on the voting pages (voting, regent, history, chapter results): the heritage button look. :where() keeps the
-   scope at zero specificity, so every page and component rule written below or inline still wins (.btn-change, the
-   sticky submit, history's small buttons). The Chapter Ops pages, Standards (its own gold console buttons), the login
-   card and the link-scope pages keep their own button rules. */
+   scope at zero specificity, so every page and component rule written below or inline still wins (the sticky submit,
+   history's small buttons). The Chapter Ops pages, Standards (its own console button rules, in the console section), the
+   login card and the link-scope pages keep their own button rules. */
 :where(.portal-container:not(.ops-section):not(.standards-main):not(.link-scope)) .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
   min-height: 44px; padding: 0.55rem 1rem;
@@ -472,10 +472,17 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
 :where(.portal-container:not(.ops-section):not(.standards-main):not(.link-scope)) .btn.secondary { background: var(--paper); color: var(--maroon); border-color: var(--maroon); }
 :where(.portal-container:not(.ops-section):not(.standards-main):not(.link-scope)) .btn.secondary:hover { background: var(--maroon-50); }
 :where(.portal-container:not(.ops-section):not(.standards-main):not(.link-scope)) .btn:disabled { opacity: 0.5; cursor: default; }
-/* History's Delete is a plain button, not a .btn: size it like the .btn buttons beside it in the session card */
-.session-actions .delete-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; font-family: var(--font-sans); font-weight: 600; }
+/* The danger button on the voting pages, one rule for all of them: History's Delete and the console's End session
+   (.btn.danger) and Kick (.btn-kick, sized by the console section). Paper with a red edge and red text, a red tint on
+   hover. The :is() weighs (0,2,0) and (0,4,0) with :hover:not(:disabled), so it beats each page's .btn, .btn.secondary
+   and their hovers wherever they sit in this file. */
+:where(.portal-container:not(.ops-section):not(.link-scope)) :is(.btn.danger, .btn-kick) { background: var(--paper); color: var(--bad); border-color: var(--bad); }
+:where(.portal-container:not(.ops-section):not(.link-scope)) :is(.btn.danger, .btn-kick):hover:not(:disabled) { background: var(--bad-bg); border-color: var(--bad); }
 
-/* Voting – large tap targets */
+/* ── Vote screen (voting.html; voting.js builds these classes) ──
+   Ballot choices are paper buttons with a maroon edge (green or red for + and - scores). The pick fills, gains a check
+   mark in its corner and a ring outside its edge, so it never rests on colour alone. The page pieces (title, step
+   cards, the crest seal) are in the vote screen section at the end of this file. */
 .vote-options {
   display: flex;
   flex-wrap: wrap;
@@ -490,36 +497,48 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   padding: 1rem 1.5rem;
   font-size: 1.1rem;
   font-weight: 600;
-  border-radius: 10px;
-  border: 2px solid var(--color-maroon);
-  background: #fff;
-  color: var(--color-maroon);
+  border-radius: var(--radius);
+  border: 2px solid var(--maroon);
+  background: var(--paper);
+  color: var(--maroon);
   cursor: pointer;
-  transition: background 0.2s, color 0.2s;
+  position: relative;   /* holds the pick's check mark */
+  transition: background-color 150ms, color 150ms, box-shadow 150ms;
 }
 
+.vote-btn.ranked-plus { border-color: var(--good); color: var(--good); }
 
+.vote-btn.ranked-minus { border-color: var(--bad); color: var(--bad); }
 
+/* 0 on a scorecard: the neutral pair's edge and ink text on paper, so it reads apart from the red -2 / -1 (the maroon
+   default sat close to that red) */
+.vote-btn.ranked-zero { border-color: var(--waived); color: var(--ink); }
+
+/* The pick (screen readers skip the check mark) */
 .vote-btn.voted {
-  background: var(--color-gold);
-  border-color: var(--color-gold);
-  color: var(--color-maroon);
-  box-shadow: 0 0 0 3px var(--color-gold), 0 0 0 5px var(--color-maroon);
+  background: var(--maroon);
+  border-color: var(--maroon);
+  color: var(--cream);
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--maroon);
 }
-
-.vote-btn.ranked-plus { border-color: #2e7d32; color: #2e7d32; }
-
-.vote-btn.ranked-minus { border-color: #c62828; color: #c62828; }
-
+.vote-btn.voted::before { content: '\2713'; content: '\2713' / ''; position: absolute; top: 0.15rem; left: 0.3rem; font-size: 0.75rem; line-height: 1; }
+.vote-btn.ranked-plus.voted { background: var(--good); border-color: var(--good); color: var(--cream); box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--good); }
+.vote-btn.ranked-minus.voted { background: var(--bad); border-color: var(--bad); color: var(--cream); box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--bad); }
+.vote-btn.ranked-zero.voted { background: var(--waived); border-color: var(--waived); color: var(--cream); box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--waived); }
+/* The global focus outline (2px at 2px) would sit exactly on the pick's ring: move it out, so focus shows as a second ring */
+.vote-btn.voted:focus-visible { outline-offset: 6px; }
+/* While a tap is being sent the other choices are locked */
+.vote-btn:disabled { cursor: default; }
+.vote-btn:disabled:not(.voted) { opacity: 0.55; }
 
 /* ── Candidate card (from an uploaded rushee slide deck) ── */
 .candidate-card {
   display: flex;
   gap: 1rem;
   align-items: flex-start;
-  background: #fff;
-  border: 1px solid #eee;
-  border-radius: 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
   padding: 1rem;
   margin-bottom: 1rem;
   text-align: left;
@@ -529,84 +548,91 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   width: 140px;
   height: 186px;
   object-fit: cover;
-  border-radius: 10px;
+  border-radius: var(--radius);
   flex-shrink: 0;
-  background: #f0f0f0;
+  background: var(--parchment);
 }
 
-.candidate-photo--empty { display: flex; align-items: center; justify-content: center; background: #eee; color: #999; font-size: 0.85rem; }
+.candidate-photo--empty { display: flex; align-items: center; justify-content: center; background: var(--parchment); color: var(--muted); font-size: 0.875rem; }
 /* Inside the vote container (a wrapping row) the card must own the whole row. */
 .vote-options > .candidate-card { flex: 1 1 100%; width: 100%; }
 .vote-options > .quiz-scores { flex: 1 1 100%; }
+/* The self-paced quiz too (as a flex item it shrank to its widest child, the 420px score row) */
+.vote-options > #quiz-host { flex: 1 1 100%; min-width: 0; }
 .candidate-body { flex: 1; min-width: 0; }
 /* Candidate shown on the waiting screen for Standards-paced polls (no buttons yet). */
 .waiting-candidate { text-align: left; margin: 1rem auto; max-width: 640px; }
 
 .candidate-name {
   font-size: 1.4rem;
-  color: var(--color-maroon);
+  color: var(--maroon);
   margin-bottom: 0.6rem;
   line-height: 1.2;
+  overflow-wrap: anywhere;   /* a name with no spaces breaks inside the card rather than widening the page */
 }
 
 .candidate-facts { display: grid; gap: 0.25rem; margin-bottom: 0.7rem; }
-.candidate-facts > div { display: flex; gap: 0.5rem; font-size: 0.92rem; }
-.cf-label { color: #888; min-width: 5.5rem; flex-shrink: 0; }
-.cf-value { font-weight: 600; }
+.candidate-facts > div { display: flex; gap: 0.5rem; font-size: 0.9375rem; }
+.cf-label { color: var(--muted); min-width: 5.5rem; flex-shrink: 0; }
+.cf-value { font-weight: 600; color: var(--ink); }
 
 .candidate-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 0.5rem; margin-bottom: 0.7rem; }
-.cs-tile { background: #f7f5f0; border-radius: 10px; padding: 0.5rem 0.6rem; display: flex; flex-direction: column; min-width: 0; }
-.cs-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: #888; }
-.cs-value { font-size: 1.35rem; font-weight: 700; color: var(--color-maroon); line-height: 1.2; font-variant-numeric: tabular-nums; }
-.cs-sub { font-size: 0.75rem; color: #777; min-height: 1em; }
-.pnm-week { display: inline-block; vertical-align: middle; margin-left: 0.5rem; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: #5d4500; background: var(--color-gold); border-radius: 20px; padding: 0.15rem 0.55rem; }
+.cs-tile { background: var(--parchment); border-radius: var(--radius-card); padding: 0.5rem 0.6rem; display: flex; flex-direction: column; min-width: 0; }
+.cs-label { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.cs-value { font-size: 1.35rem; font-weight: 700; color: var(--ink); line-height: 1.2; font-variant-numeric: tabular-nums lining-nums; }
+.cs-sub { font-size: 0.8125rem; color: var(--muted); min-height: 1em; }
+/* A chip in the warning pair (gold fill would be gold on a light surface) */
+.pnm-week { display: inline-block; vertical-align: middle; margin-left: 0.5rem; font-family: var(--font-sans); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--warn); background: var(--warn-bg); border-radius: var(--radius-pill); padding: 0.15rem 0.55rem; }
 
 .candidate-events { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+/* Rush events: attended in the good pair, missed struck through in the neutral pair. A long label with no spaces
+   breaks inside the chip rather than widening the page. */
 .ev-chip {
-  font-size: 0.72rem;
-  padding: 0.2rem 0.5rem;
-  border-radius: 20px;
-  background: #f3f3f3;
-  color: #999;
+  font-size: 0.8125rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: var(--radius-pill);
+  background: var(--waived-bg);
+  color: var(--waived);
   text-decoration: line-through;
+  overflow-wrap: anywhere;
 }
 .ev-chip.ev-yes {
-  background: #e8f5e9;
-  color: #2e7d32;
+  background: var(--good-bg);
+  color: var(--good);
   text-decoration: none;
   font-weight: 600;
 }
 
 /* ── Quiz-style scorecard ── */
 /* Hover styling only where a real pointer exists. On touch screens the last tap leaves
-   a sticky :hover on whatever renders under the finger — the next candidate's button. */
+   a sticky :hover on whatever renders under the finger: the next candidate's button.
+   Hover is a light tint, never the pick's fill. */
 @media (hover: hover) {
-  .vote-btn:hover {
-  background: var(--color-maroon);
-  color: #fff;
-}
-  .vote-btn.ranked-plus:hover { background: #2e7d32; color: #fff; }
-  .vote-btn.ranked-minus:hover { background: #c62828; color: #fff; }
+  .vote-btn:hover:not(.voted):not(:disabled) { background: var(--maroon-50); }
+  .vote-btn.ranked-plus:hover:not(.voted):not(:disabled) { background: var(--good-bg); }
+  .vote-btn.ranked-minus:hover:not(.voted):not(:disabled) { background: var(--bad-bg); }
+  .vote-btn.ranked-zero:hover:not(.voted):not(:disabled) { background: var(--waived-bg); }
 }
 
 .quiz-progress {
   height: 6px;
-  background: #eee;
+  background: var(--parchment);
   border-radius: 3px;
   overflow: hidden;
   margin-bottom: 0.5rem;
 }
 .quiz-progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--color-gold) 0%, var(--color-gold-dark) 100%);
+  background: var(--maroon);
   transition: width 0.25s ease;
 }
 .quiz-counter {
   text-align: center;
-  font-size: 0.88rem;
-  color: #888;
+  font-size: 0.875rem;
+  color: var(--muted);
   margin-bottom: 0.75rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 /* Five equal columns so -2..+2 is always one row, on any screen. A flex row
    wrapped on phones because .vote-btn's 1.5rem side padding and 120px
@@ -643,26 +669,30 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   flex-wrap: wrap;
 }
 .quiz-nav-btn {
-  background: none;
-  border: 1px solid #ddd;
-  border-radius: 8px;
+  min-height: 44px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
   padding: 0.5rem 0.9rem;
   font: inherit;
-  font-size: 0.9rem;
-  color: #555;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--maroon);
   cursor: pointer;
 }
-.quiz-nav-btn:hover:not(:disabled) { background: #f5f5f5; }
-.quiz-nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+@media (hover: hover) { .quiz-nav-btn:hover:not(:disabled) { background: var(--maroon-50); } }
+.quiz-nav-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
+/* "One more step": the warning pair as a notice, 3px left border */
 .quiz-submit-callout {
-  background: #fffde7;
-  border: 2px solid #FFCC33;
-  border-radius: 10px;
-  padding: 0.8rem 1rem;
-  margin: 0.5rem 0 0.9rem;
-  font-size: 0.98rem;
-  line-height: 1.4;
+  background: var(--warn-bg);
+  border-left: 3px solid var(--warn);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  padding: 0.75rem 1rem;
+  margin: 0.5rem 0 1rem;
+  font-size: 1rem;
+  line-height: 1.45;
+  color: var(--text);
   text-align: left;
 }
 .quiz-submit-btn {
@@ -673,42 +703,33 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   font-size: 1.2rem;
   position: sticky;
   bottom: 0.75rem;
-  box-shadow: 0 6px 18px rgba(0,0,0,0.18);
+  box-shadow: 0 4px 14px rgba(42, 13, 13, 0.22);
   animation: submit-nudge 1.6s ease-in-out 3;
 }
 @keyframes submit-nudge {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.03); }
 }
-.quiz-step-hint { text-align: center; color: #999; font-size: 0.8rem; margin: 0.6rem 0 0; }
+.quiz-step-hint { text-align: center; color: var(--muted); font-size: 0.875rem; margin: 0.6rem 0 0; }
+/* Under the review list: how many are still missing */
+.quiz-missing { text-align: center; color: var(--warn); font-size: 0.9375rem; font-weight: 600; margin-top: 0.5rem; }
 
-/* Pick-then-lock-in for single-choice polls */
+/* Pick-then-lock-in for single-choice polls. The note over the choices: "not open yet" is the heritage notice
+   (parchment, old-gold rule); "Selected" and "Sending" are the good pair. */
 .lockin-wrap { margin-top: 0.75rem; width: 100%; }
-.lockin-preload { background: #e3f2fd; border: 2px solid #1565c0; color: #0d47a1; border-radius: 10px; padding: 0.7rem 0.9rem; margin-bottom: 0.75rem; font-size: 0.95rem; line-height: 1.4; text-align: left; }
-.lockin-hint { text-align: center; color: #666; font-size: 0.9rem; margin: 0.5rem 0 0; }
-.lockin-box { border: 2px solid #FFCC33; border-radius: 12px; padding: 1rem; text-align: center; background: #fffde7; }
-.lockin-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.1em; color: #8B0000; font-weight: 700; }
-.lockin-choice { font-size: 2.3rem; font-weight: 800; margin: 0.2rem 0 0.75rem; color: #333; line-height: 1.1; }
-.lockin-choice.good { color: #2e7d32; }
-.lockin-choice.bad { color: #c62828; }
-.lockin-actions { display: flex; gap: 0.6rem; justify-content: center; flex-wrap: wrap; }
-.btn-lock { font-size: 1.1rem; padding: 0.85rem 1.75rem; min-width: 220px; }
-.btn-lock:disabled { opacity: 0.6; cursor: not-allowed; }
-.btn-change { background: #eee; color: #444; border-color: #ccc; }
-.btn-change:hover { background: #e0e0e0; border-color: #ccc; }
-.lockin-box.locked { border-color: #2e7d32; background: #f1f8e9; }
-.lockin-box.locked .lockin-label { color: #2e7d32; }
-.lockin-casting { border-color: #2e7d32; color: #1b5e20; background: #f1f8e9; text-align: center; }
-.lockin-selected { border-color: #2e7d32; color: #1b5e20; background: #f1f8e9; }
-#vote-confirm strong.good { color: #2e7d32; }
-#vote-confirm strong.bad { color: #c62828; }
-.lockin-box .lockin-hint { margin: 0 0 0.75rem; }
+.lockin-preload { background: var(--parchment); border-left: 3px solid var(--old-gold); border-radius: 0 var(--radius) var(--radius) 0; color: var(--text); padding: 0.7rem 0.9rem; margin-bottom: 0.75rem; font-size: 0.9375rem; line-height: 1.45; text-align: left; }
+.lockin-hint { text-align: center; color: var(--muted); font-size: 0.9375rem; margin: 0.5rem 0 0; }
+.lockin-casting { border-left-color: var(--good); color: var(--good); background: var(--good-bg); text-align: center; }
+.lockin-selected { border-left-color: var(--good); color: var(--good); background: var(--good-bg); }
+#vote-confirm strong.good { color: var(--good); }
+#vote-confirm strong.bad { color: var(--bad); }
 
 .quiz-review-list {
   max-height: 55vh;
   overflow-y: auto;
-  border: 1px solid #eee;
-  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--paper);
 }
 .quiz-review-row {
   display: flex;
@@ -716,25 +737,29 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   align-items: center;
   gap: 0.75rem;
   width: 100%;
+  min-height: 44px;
   padding: 0.7rem 0.9rem;
   border: none;
-  border-bottom: 1px solid #f2f2f2;
+  border-bottom: 1px solid var(--line);
   background: none;
   font: inherit;
+  color: var(--text);
   text-align: left;
   cursor: pointer;
 }
 .quiz-review-row:last-child { border-bottom: none; }
-.quiz-review-row:hover { background: #fafafa; }
-.qr-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.qr-score { font-weight: 700; font-family: monospace; flex-shrink: 0; }
-.quiz-review-row.unrated .qr-score { color: #b26a00; font-weight: 600; font-family: inherit; font-size: 0.85rem; }
+@media (hover: hover) { .quiz-review-row:hover { background: var(--maroon-50); } }
+/* The maroon focus ring sits inside the row: the scrolling list would clip a ring outside it */
+.quiz-review-list :focus-visible { outline-offset: -2px; }
+.qr-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }   /* a long name wraps, never cut */
+.qr-score { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums lining-nums; flex-shrink: 0; }
+.quiz-review-row.unrated .qr-score { color: var(--warn); font-weight: 600; font-size: 0.875rem; }
 
 @media (max-width: 768px) {
   .candidate-card { gap: 0.75rem; padding: 0.75rem; }
   .candidate-photo { width: 96px; height: 128px; }
   .candidate-name { font-size: 1.1rem; }
-  .candidate-facts > div { font-size: 0.85rem; }
+  .candidate-facts > div { font-size: 0.875rem; }
   .cf-label { min-width: 4.5rem; }
   .quiz-score { min-height: 56px; font-size: 1.05rem; }
 }
@@ -749,7 +774,9 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   .vote-stage .quiz-progress { order: 0; }
   .vote-stage .quiz-counter { order: 1; }
   .vote-stage .candidate-photo { order: 2; align-self: center; width: 210px; height: 280px; }
-  .vote-stage .candidate-name { order: 3; text-align: center; font-size: 1.45rem; line-height: 1.3; height: 1.3em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin: 0.6rem 0 0.75rem; }
+  /* The name is never cut: a long one wraps between words (onto a second line, so for that candidate the buttons sit
+     one line lower), and PNM of the Week sits on its own line under it */
+  .vote-stage .candidate-name { order: 3; text-align: center; font-size: 1.45rem; line-height: 1.3; overflow-wrap: anywhere; margin: 0.6rem 0 0.75rem; }
   .vote-stage .quiz-scores, .vote-stage > .vote-btn, .vote-stage .lockin-wrap { order: 4; }
   /* As a flex item the grid's auto margins would shrink it to its content; span the column instead. */
   .vote-stage .quiz-scores { width: 100%; max-width: none; margin: 0 0 0.75rem; }
@@ -759,196 +786,38 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   .vote-stage .candidate-facts > div { justify-content: flex-start; }
   .vote-stage .candidate-events { order: 6; justify-content: flex-start; }
   .vote-stage .quiz-nav { order: 7; }
-  .quiz-scores { gap: 0.35rem; }
+  /* The step hint and the review screen come after the counter and the nav (at order 0 they sorted first) */
+  .vote-stage .quiz-step-hint, .vote-stage .quiz-submit-callout, .vote-stage .quiz-review-list, .vote-stage .quiz-submit-btn, .vote-stage .quiz-missing { order: 8; }
   .quiz-score { min-height: 52px; padding: 0.6rem 0; font-size: 1rem; }
+  /* The pick's focus ring (5px out, 2px wide) stays inside the 0.5rem gap, clear of the next choice */
+  .vote-btn.voted:focus-visible { outline-offset: 5px; }
 }
 
+/* The session code box: big, centred, spaced capitals; never a fixed height (it would crop the text) */
 .access-code-input {
-  font-size: 1.25rem;
-  padding: 1rem;
-  text-align: center;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
+  display: block;
+  width: 100%;
   max-width: 280px;
   margin: 0 auto 1rem;
-  display: block;
-  border: 2px solid var(--color-maroon);
-  border-radius: 8px;
-}
-
-/* Regent display – large projector-friendly text */
-.regent-screen {
-  padding: 2rem;
-  min-height: 100vh;
-  background: var(--color-maroon);
-  color: #fff;
-}
-
-/* The white paper card on the maroon Regent page keeps dark text (its paragraph used to inherit the page's white) */
-.regent-screen .portal-card { color: var(--text); }
-/* A primary link-button sits on maroon (Back to Portal): gold fill, since a maroon button would have no edge there */
-.regent-screen a.btn-primary { background: var(--gold); border-color: var(--gold); color: var(--maroon-950); }
-.regent-screen a.btn-primary:hover { background: var(--color-gold-dark); border-color: var(--color-gold-dark); }
-
-.regent-screen h1 {
-  font-size: clamp(1.5rem, 4vw, 2.5rem);
-  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  font: 700 1.375rem/1.2 var(--font-sans);
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;   /* balances the spacing after the last letter, so the code sits in the middle */
+  text-transform: uppercase;
   text-align: center;
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--maroon);
+  border-radius: var(--radius);
 }
+.access-code-input::placeholder { color: var(--muted); font-weight: 400; opacity: 1; }
 
-.regent-screen .poll-name {
-  font-size: clamp(1.25rem, 3vw, 2rem);
-  text-align: center;
-  margin-bottom: 2rem;
-  color: var(--color-gold);
-}
+/* Regent board (.regent-screen): only regent.html uses it; its rules are in the Regent board section at the end of this
+   file. */
 
-.regent-screen .counter {
-  font-size: clamp(2rem, 8vw, 4rem);
-  font-weight: 700;
-  text-align: center;
-  margin: 2rem 0;
-}
-
-/* Candidate on the projector — shown when Standards paces one per poll. */
-.regent-candidate {
-  display: flex;
-  gap: clamp(1rem, 3vw, 2.5rem);
-  align-items: center;
-  justify-content: center;
-  max-width: 1000px;
-  margin: 0 auto 1.5rem;
-  padding: clamp(0.75rem, 2vw, 1.5rem);
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 16px;
-}
-
-.regent-candidate img {
-  width: clamp(140px, 18vw, 260px);
-  height: clamp(186px, 24vw, 346px);
-  object-fit: cover;
-  border-radius: 12px;
-  flex-shrink: 0;
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.regent-candidate .rc-info { text-align: left; min-width: 0; }
-
-.regent-candidate .rc-row {
-  display: flex;
-  gap: 0.75rem;
-  font-size: clamp(0.95rem, 1.9vw, 1.5rem);
-  margin-bottom: 0.35rem;
-}
-
-.regent-candidate .rc-label {
-  color: rgba(255, 255, 255, 0.55);
-  min-width: 6.5rem;
-  flex-shrink: 0;
-}
-
-.regent-candidate .rc-value { font-weight: 600; }
-
-.regent-candidate .rc-events {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-top: 0.8rem;
-}
-
-.regent-candidate .rc-chip {
-  font-size: clamp(0.7rem, 1.2vw, 0.95rem);
-  padding: 0.25rem 0.7rem;
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.4);
-  text-decoration: line-through;
-}
-
-.regent-candidate .rc-chip.rc-yes {
-  background: rgba(46, 125, 50, 0.35);
-  color: #a5d6a7;
-  text-decoration: none;
-  font-weight: 600;
-}
-
-@media (max-width: 768px) {
-  .regent-candidate { flex-direction: column; text-align: center; }
-  .regent-candidate .rc-info { text-align: center; }
-  .regent-candidate .rc-row { justify-content: center; }
-  .regent-candidate .rc-events { justify-content: center; }
-}
-
-.regent-screen .not-voted-list {
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.35rem 1.5rem;
-  font-size: clamp(0.85rem, 2vw, 1.25rem);
-  max-height: 55vh;
-  overflow-y: auto;
-  padding: 0.5rem;
-}
-
-.regent-screen .not-voted-list li {
-  padding: 0.3rem 0.5rem;
-  break-inside: avoid;
-  background: rgba(255,255,255,0.08);
-  border-radius: 4px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.regent-screen .banner-complete {
-  background: #2e7d32;
-  color: #fff;
-  padding: 1.5rem;
-  text-align: center;
-  font-size: 1.5rem;
-  font-weight: 700;
-  border-radius: 12px;
-  margin-top: 2rem;
-}
-
-/* Standards panel */
-.standards-section {
-  margin-bottom: 2rem;
-}
-
-.standards-section h3 {
-  font-size: 1.25rem;
-  margin-bottom: 0.75rem;
-  color: var(--color-maroon);
-}
-
-.standards-section input,
-.standards-section select,
-.standards-section button {
-  padding: 0.6rem 1rem;
-  margin-right: 0.5rem;
-  margin-bottom: 0.5rem;
-  border-radius: 6px;
-  border: 1px solid #ccc;
-  font-size: 1rem;
-}
-
-.standards-section button {
-  background: var(--color-gold);
-  color: var(--color-maroon);
-  border: none;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.standards-section button:hover {
-  background: var(--color-gold-dark);
-}
-
-.standards-section button.secondary {
-  background: #666;
-  color: #fff;
-}
+/* Standards panel (.standards-section): only standards.html uses it; its rules are in the Session console section at
+   the end of this file. */
 
 .results-table {
   width: 100%;
@@ -1061,12 +930,6 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   width: 100%;
   height: 100%;
   border: 0;
-}
-
-@media (min-width: 768px) {
-  .regent-screen .not-voted-list {
-    grid-template-columns: repeat(4, 1fr);
-  }
 }
 
 /* ── Mobile ── */
@@ -1219,13 +1082,6 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   .ops-section .photo-chip img { border-radius: 7px; }
   .ops-section .photo-chip-x, .ft-picker-clear { min-width: 0; min-height: 0; }
   .ops-section .photo-chip-x::after, .ft-picker-clear::after { content: ''; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
-}
-
-@media (max-width: 600px) {
-  .regent-screen .not-voted-list {
-    grid-template-columns: repeat(2, 1fr);
-    font-size: 0.85rem;
-  }
 }
 
 /* ── Event Timer ── */
@@ -2310,3 +2166,768 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 .ft-card-links a { display: inline-block; padding: 0.5rem 0; }
 .ft-societies { margin: 0 0 0.6rem; overflow-wrap: anywhere; }
 .ft-bio { margin: 0 0 0.6rem; font-size: 0.9375rem; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Voting pages: each page's own rules, moved as they were from its <style> block (standards.html, history.html,
+   chapter-results.html; voting.html and regent.html never had one). The page's body carries the class
+   (page-standards, page-history, page-chapter-results). :where() adds no specificity, and these blocks end the
+   file as the page block came after it, so every rule wins and loses exactly where it did: a tie still goes to the
+   page rule. The session console, session history and chapter results sections are restyled in place (the console's
+   now also holds the .standards-section rules, which only that page used). The regent board section (page-regent) holds the
+   .regent-screen rules that sat in the shared part of this file, restyled. The vote screen section (page-voting,
+   last) is new for the heritage restyle, not moved: voting.html never had a block. A rule for the body itself is
+   written body:where(.page-x), so it still beats the plain body rule at the top of the file.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Session console (standards.html) ──
+   Restyled in the heritage look (it began as the page's own <style> block). Paper cards; buttons: primary = maroon
+   fill, secondary = paper with a maroon edge, danger = paper with a red edge (End session, Kick, remove); never gold
+   on paper. Every console button is 44px tall. The counts sit in stat tiles and every list is rows divided by 1px
+   lines, like .stack-list. .standards-section is only on this page, so its rules live here too. */
+:where(body.page-standards) .standards-section { margin-bottom: 1.5rem; }
+:where(body.page-standards) .standards-section h3 { font-size: 1.25rem; line-height: 1.3; margin-bottom: 0.75rem; color: var(--maroon); }
+
+/* Buttons */
+:where(body.page-standards) .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 44px; padding: 0.55rem 1rem; margin: 0; border: 1px solid var(--maroon); border-radius: var(--radius); background: var(--maroon); color: var(--cream); font: 600 1rem/1.2 var(--font-sans); text-decoration: none; cursor: pointer; transition: background-color 150ms, color 150ms, border-color 150ms; }
+:where(body.page-standards) .btn:hover:not(:disabled) { background: var(--maroon-700); border-color: var(--maroon-700); }
+:where(body.page-standards) .btn.secondary, :where(body.page-standards) .btn.reopen { background: var(--paper); color: var(--maroon); border-color: var(--maroon); }
+:where(body.page-standards) .btn.secondary:hover:not(:disabled), :where(body.page-standards) .btn.reopen:hover:not(:disabled) { background: var(--maroon-50); border-color: var(--maroon); }
+/* Danger (End session, which also asks first, and Kick): the shared .btn.danger rule after the voting .btn block */
+:where(body.page-standards) .btn:disabled { opacity: 0.5; cursor: default; }
+:where(body.page-standards) .btn-small { padding: 0.45rem 0.9rem; font-size: 0.9375rem; }
+:where(body.page-standards) .standards-section .btn-small { margin: 0.75rem 0 0; }
+/* A quiet text button ("Clear deck", "+ Add several at once"): maroon, underlined, 44px tall */
+:where(body.page-standards) .standards-section .btn-text { display: inline-flex; align-items: center; min-height: 44px; padding: 0; margin: 0.25rem 0 0; border: 0; background: none; color: var(--maroon); font: 600 0.9375rem/1.3 var(--font-sans); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+:where(body.page-standards) .standards-section .btn-text:hover { color: var(--maroon-700); }
+
+/* Fields: paper, 1px line, 4px radius, 16px text, 44px tall; focus adds the maroon edge to the global focus ring */
+:where(body.page-standards) .standards-section .field { display: block; width: 100%; max-width: 420px; min-height: 44px; padding: 0.55rem 0.7rem; margin: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--ink); font: inherit; font-size: 1rem; }
+:where(body.page-standards) .standards-section .field:focus { border-color: var(--maroon); }
+:where(body.page-standards) .standards-section textarea.field { resize: vertical; line-height: 1.45; }
+:where(body.page-standards) .standards-section .field::placeholder { color: var(--muted); opacity: 1; }
+:where(body.page-standards) .standards-section .code-field { text-transform: uppercase; letter-spacing: 0.08em; font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; }
+:where(body.page-standards) .field-label { display: block; margin: 0.75rem 0 0.25rem; font-size: 0.875rem; font-weight: 600; color: var(--ink); }
+:where(body.page-standards) .step-hint { max-width: 72ch; margin: 0.25rem 0 0.5rem; font-size: 0.9375rem; line-height: 1.5; color: var(--muted); }
+:where(body.page-standards) .check-row { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; margin: 0.25rem 0; font-size: 0.9375rem; cursor: pointer; }
+:where(body.page-standards) .check-row input { width: 18px; height: 18px; margin: 0; flex-shrink: 0; }
+:where(body.page-standards) .standards-section input[type="checkbox"] { accent-color: var(--maroon); }
+
+/* Chips: the poll status ("Open" good, "Closed" neutral, "Upcoming" info), the queue's round and the card counts */
+:where(body.page-standards) .poll-status, :where(body.page-standards) .qi-round, :where(body.page-standards) .count-pill { display: inline-block; padding: 0.1rem 0.625rem; border-radius: var(--radius-pill); background: var(--parchment); color: var(--muted); font: 600 0.8125rem/1.5 var(--font-sans); white-space: nowrap; vertical-align: middle; font-variant-numeric: tabular-nums lining-nums; }
+:where(body.page-standards) .poll-status { text-transform: capitalize; }
+:where(body.page-standards) .poll-status.open { background: var(--good-bg); color: var(--good); }
+:where(body.page-standards) .poll-status.closed { background: var(--waived-bg); color: var(--waived); }
+:where(body.page-standards) .poll-status.upcoming { background: var(--info-bg); color: var(--info); }
+:where(body.page-standards) .count-pill { margin-left: 0.25rem; }
+:where(body.page-standards) .count-pill:empty { display: none; }
+
+/* ── Setup flow ── */
+:where(body.page-standards) #panel-setup h2 { margin-bottom: 0.25rem; }
+:where(body.page-standards) .setup-intro { margin: 0 0 1.25rem; color: var(--muted); }
+:where(body.page-standards) .setup-step { padding: 1.25rem 0 0.5rem; border-top: 1px solid var(--line); }
+:where(body.page-standards) .setup-step:first-of-type { border-top: 0; padding-top: 0.25rem; }
+:where(body.page-standards) .setup-step h3 { display: flex; align-items: center; gap: 0.6rem; font-size: 1.125rem; margin-bottom: 0.5rem; }
+:where(body.page-standards) .step-num { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--maroon); color: var(--cream); font: 700 0.875rem/1 var(--font-sans); flex-shrink: 0; }
+/* The vote types: choice cards; the picked one gets the maroon ring, a tint and a check mark (screen readers skip it) */
+:where(body.page-standards) .session-type-picker { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 0.75rem 0 1rem; }
+:where(body.page-standards) .session-type-btn { flex: 1 1 180px; padding: 1rem; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--paper); cursor: pointer; transition: border-color 150ms, background-color 150ms; }
+:where(body.page-standards) .session-type-btn:hover { border-color: var(--maroon); }
+:where(body.page-standards) .session-type-btn.selected { border-color: var(--maroon); background: var(--maroon-50); box-shadow: inset 0 0 0 1px var(--maroon); }
+:where(body.page-standards) .session-type-btn h4 { margin: 0 0 0.25rem; font: 700 1rem/1.3 var(--font-serif); color: var(--maroon); }
+:where(body.page-standards) .session-type-btn.selected h4::before { content: '\2713'; content: '\2713' / ''; margin-right: 0.4rem; font-family: var(--font-sans); }
+:where(body.page-standards) .session-type-btn p { margin: 0; font-size: 0.9375rem; color: var(--muted); }
+/* Presets: paper until picked; the picked one is tinted, ringed and bold */
+:where(body.page-standards) .option-presets { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
+:where(body.page-standards) .option-preset-btn { min-height: 44px; padding: 0.5rem 1rem; margin: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--text); font: 600 0.9375rem/1.2 var(--font-sans); cursor: pointer; transition: border-color 150ms, background-color 150ms; }
+:where(body.page-standards) .option-preset-btn:hover { border-color: var(--maroon); background: var(--maroon-50); }
+:where(body.page-standards) .option-preset-btn.selected { border-color: var(--maroon); background: var(--maroon-50); color: var(--maroon); font-weight: 700; box-shadow: inset 0 0 0 1px var(--maroon); }
+:where(body.page-standards) .election-preview { margin: 0.5rem 0; font-size: 0.9375rem; }
+:where(body.page-standards) .election-preview .ep-error { margin: 0.15rem 0; color: var(--bad); }
+:where(body.page-standards) .election-preview .ep-pos { margin: 0.15rem 0; }
+/* The deck: one row per candidate (photo, number, name box, details, remove) */
+:where(body.page-standards) .standards-section #slides-file { max-width: 100%; margin: 0; padding: 0.4rem 0; border: 0; font-size: 1rem; }
+:where(body.page-standards) .slides-status { margin-top: 0.5rem; min-height: 1.2em; font-size: 0.9375rem; }
+:where(body.page-standards) #slides-section-wrap { margin-top: 0.5rem; }
+:where(body.page-standards) .standards-section #slides-section { max-width: 320px; }
+:where(body.page-standards) .slides-review-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; margin-top: 0.75rem; }
+:where(body.page-standards) .slides-list { max-height: 320px; overflow-y: auto; margin-top: 0.5rem; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--paper); }
+:where(body.page-standards) .slide-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--line); }
+:where(body.page-standards) .slide-row:last-child { border-bottom: 0; }
+:where(body.page-standards) .slide-row img { width: 44px; height: 44px; object-fit: cover; border-radius: var(--radius); flex-shrink: 0; background: var(--parchment); }
+:where(body.page-standards) .slide-row .num { width: 2.5rem; flex-shrink: 0; font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums lining-nums; }
+:where(body.page-standards) .slide-row input.nm { flex: 1; min-width: 0; min-height: 44px; padding: 0.3rem 0.4rem; border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--ink); font: inherit; font-size: 1rem; }
+:where(body.page-standards) .slide-row input.nm:focus { border-color: var(--maroon); background: var(--paper); }
+:where(body.page-standards) .slide-row .meta { flex-shrink: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; color: var(--muted); }
+:where(body.page-standards) .slide-row button { flex-shrink: 0; min-width: 44px; min-height: 44px; padding: 0; margin: 0; border: 0; border-radius: var(--radius); background: none; color: var(--bad); font-size: 1.1rem; line-height: 1; cursor: pointer; }
+:where(body.page-standards) .slide-row button:hover { background: var(--bad-bg); }
+:where(body.page-standards) .slide-warn { font-size: 0.875rem; color: var(--warn); }
+@media (max-width: 768px) { :where(body.page-standards) .slide-row .meta { display: none; } }
+/* Name it and open the room */
+:where(body.page-standards) .launch-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 1.5rem; }
+:where(body.page-standards) .setup-summary { margin: 1rem 0 0.75rem; padding: 0.6rem 0.8rem; border-left: 3px solid var(--old-gold); border-radius: 0 var(--radius) var(--radius) 0; background: var(--parchment); color: var(--text); font-size: 0.9375rem; }
+:where(body.page-standards) .setup-summary:empty { display: none; }
+:where(body.page-standards) .btn-launch { min-height: 52px; padding: 0.8rem 1.75rem; font-size: 1.125rem; }
+
+/* ── Session bar: the title and type, the code (a tile), the Regent link and End session ── */
+:where(body.page-standards) .session-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; padding: 1rem 1.5rem; }
+:where(body.page-standards) .sb-main { flex: 1 1 220px; min-width: 0; }
+:where(body.page-standards) .sb-title { font: 700 1.25rem/1.3 var(--font-serif); color: var(--maroon); overflow-wrap: anywhere; }
+:where(body.page-standards) .sb-meta { margin-top: 0.125rem; font-size: 0.9375rem; color: var(--muted); font-variant-numeric: tabular-nums lining-nums; }
+:where(body.page-standards) .sb-dot { margin: 0 0.4rem; }
+:where(body.page-standards) .sb-code { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.5rem 1rem; border-radius: var(--radius-card); background: var(--parchment); line-height: 1.1; }
+:where(body.page-standards) .sb-code-label { font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+:where(body.page-standards) .sb-code-value { font-size: 1.75rem; font-weight: 700; letter-spacing: 0.08em; color: var(--ink); font-variant-numeric: tabular-nums lining-nums; }
+:where(body.page-standards) .sb-actions { display: flex; align-items: center; gap: 1rem; margin-left: auto; }
+:where(body.page-standards) .sb-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--maroon); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+:where(body.page-standards) .sb-link:hover { color: var(--maroon-700); }
+
+/* ── Now card: a maroon top rule, the poll name in serif, the counts as tiles over a thin bar, one main action ── */
+:where(body.page-standards) .active-poll-card { border-top: 3px solid var(--maroon); }
+:where(body.page-standards) .now-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; margin-bottom: 0.35rem; }
+:where(body.page-standards) .now-label, :where(body.page-standards) .now-counter { font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-variant-numeric: tabular-nums lining-nums; }
+:where(body.page-standards) .now-label { font-weight: 700; color: var(--maroon); }
+:where(body.page-standards) .active-poll-name { margin-bottom: 0.35rem; font: 700 1.5rem/1.3 var(--font-serif); color: var(--ink); overflow-wrap: anywhere; }
+:where(body.page-standards) .active-poll-type { font-size: 0.9375rem; color: var(--muted); }
+:where(body.page-standards) .active-poll-type .poll-status { margin-left: 0.5rem; }
+:where(body.page-standards) .vote-count-bar { margin: 1rem 0 0.75rem; }
+:where(body.page-standards) .now-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; }
+:where(body.page-standards) .now-tiles .stat-hint:empty { display: none; }
+:where(body.page-standards) .vote-count-bar .bar { height: 8px; margin-top: 0.75rem; border-radius: 4px; background: var(--parchment); overflow: hidden; }
+:where(body.page-standards) .vote-count-bar .bar-fill { width: 0; height: 100%; background: var(--maroon); transition: width 0.3s; }
+:where(body.page-standards) .ap-waiting { margin-top: 0.25rem; overflow-wrap: anywhere; }
+:where(body.page-standards) .ap-waiting:empty { display: none; }
+:where(body.page-standards) .now-actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.6rem; margin-top: 1rem; }
+:where(body.page-standards) .now-main { flex: 1 1 220px; min-height: 52px; font-size: 1.125rem; }
+:where(body.page-standards) .now-side, :where(body.page-standards) .btn.reopen { flex: 0 0 auto; }
+:where(body.page-standards) .now-hint { margin-top: 0.75rem; }
+
+/* ── Results ── */
+:where(body.page-standards) .results-summary { margin-bottom: 0.75rem; font-size: 1.0625rem; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums lining-nums; }
+:where(body.page-standards) .result-share { margin-right: 1rem; }
+:where(body.page-standards) .result-pass { color: var(--good); }
+:where(body.page-standards) .result-fail { color: var(--bad); }
+:where(body.page-standards) .threshold-adjust { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0.75rem 0; }
+:where(body.page-standards) .threshold-adjust label { font-size: 0.875rem; font-weight: 600; color: var(--ink); }
+:where(body.page-standards) .threshold-adjust input { width: 90px; min-height: 44px; padding: 0.45rem 0.6rem; margin: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--ink); font: inherit; font-size: 1rem; }
+:where(body.page-standards) .threshold-adjust input:focus { border-color: var(--maroon); }
+:where(body.page-standards) .standards-section .threshold-adjust .btn-small { margin: 0; }
+/* Tables: parchment header row with 13px caps muted labels, 1px line rows. Labels wrap between words ("I Don't Know"
+   over three lines), so the usual quiz table keeps "% Yes" on a phone screen; only a wider one scrolls inside the card. */
+:where(body.page-standards) #results-leaderboard { overflow-x: auto; }
+:where(body.page-standards) .leaderboard-table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums lining-nums; }
+:where(body.page-standards) .leaderboard-table th, :where(body.page-standards) .leaderboard-table td { padding: 0.5rem 0.75rem; text-align: left; border-bottom: 1px solid var(--line); }
+:where(body.page-standards) .leaderboard-table th { background: var(--parchment); color: var(--muted); font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; vertical-align: bottom; }
+:where(body.page-standards) .leaderboard-table td.result-pass, :where(body.page-standards) .leaderboard-table td.result-fail { font-weight: 600; }
+:where(body.page-standards) .election-winner td { font-weight: 700; color: var(--good); }
+/* Runoff or revote: a notice (parchment, old-gold rule) around its own small form */
+:where(body.page-standards) .election-runoff { margin: 1rem 0; padding: 0.85rem 1rem; border-left: 3px solid var(--old-gold); border-radius: 0 var(--radius) var(--radius) 0; background: var(--parchment); }
+:where(body.page-standards) .election-runoff h4 { margin: 0 0 0.35rem; font: 700 1rem/1.3 var(--font-serif); color: var(--maroon); }
+
+/* ── Queue: one row per poll (number and name, type and round under it; arrows, remove and status at the right) ── */
+:where(body.page-standards) .queue-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; padding: 0.75rem; border-bottom: 1px solid var(--line); }
+:where(body.page-standards) .queue-item:last-child { border-bottom: 0; }
+/* A poll that already ran: its name in the muted colour (5.8:1 on paper) instead of a faded row, so the type and status
+   under it keep their full contrast (a row at 0.7 opacity put them near 3:1) */
+:where(body.page-standards) .queue-item.past .qi-name { color: var(--muted); font-weight: 600; }
+:where(body.page-standards) .queue-item.current { background: var(--maroon-50); box-shadow: inset 3px 0 0 var(--maroon); }
+:where(body.page-standards) .queue-item .qi-main { flex: 1 1 200px; min-width: 0; cursor: pointer; }
+:where(body.page-standards) .queue-item .qi-main:hover .qi-name { text-decoration: underline; }
+:where(body.page-standards) .queue-item .qi-name { display: block; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+:where(body.page-standards) .queue-item .qi-type { margin-right: 0.5rem; font-size: 0.9375rem; color: var(--muted); }
+:where(body.page-standards) .qi-actions { display: flex; align-items: center; gap: 0.25rem; flex-shrink: 0; margin-left: auto; }
+:where(body.page-standards) .qi-actions .poll-status { margin-left: 0.5rem; }
+:where(body.page-standards) .qi-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 0.5rem; margin: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--maroon); font: 600 1rem/1 var(--font-sans); cursor: pointer; }
+:where(body.page-standards) .qi-btn:hover:not(:disabled) { border-color: var(--maroon); background: var(--maroon-50); }
+:where(body.page-standards) .qi-btn:disabled { opacity: 0.3; cursor: default; }
+:where(body.page-standards) .qi-remove { color: var(--bad); }
+:where(body.page-standards) .qi-remove:hover:not(:disabled) { border-color: var(--bad); background: var(--bad-bg); }
+:where(body.page-standards) .queue-empty { padding: 0.75rem 0; color: var(--muted); }
+:where(body.page-standards) .add-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; }
+:where(body.page-standards) .add-row > div { flex: 1 1 200px; }
+/* Next round: the cutoff on its own line, the pacing choices under it (side by side they squeezed the choices) */
+:where(body.page-standards) .add-row > .nr-cutoff-wrap { flex: 1 1 100%; }
+:where(body.page-standards) .standards-section .add-row .btn-small { margin: 0; }
+:where(body.page-standards) .standards-section #ranked-min-score { width: 90px; }
+:where(body.page-standards) .standards-section #nr-cutoff { width: 110px; }
+/* Add polls: a row with a small chevron and a serif label; opens in place */
+:where(body.page-standards) .panel-collapse { margin-top: 0.75rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+:where(body.page-standards) .panel-collapse > summary { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0.4rem 0; list-style: none; font: 700 1rem/1.3 var(--font-serif); color: var(--maroon); cursor: pointer; }
+:where(body.page-standards) .panel-collapse > summary::-webkit-details-marker { display: none; }
+:where(body.page-standards) .panel-collapse > summary::before { content: '▸'; font-size: 0.8rem; color: var(--muted); transition: transform 150ms; }
+:where(body.page-standards) .panel-collapse[open] > summary::before { transform: rotate(90deg); }
+
+/* ── Next round: the candidates of the last round as tick rows (name; score or % yes in the good or bad colour) ── */
+:where(body.page-standards) .nr-list { max-height: 360px; overflow-y: auto; margin: 0.5rem 0 0.75rem; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--paper); }
+:where(body.page-standards) .nr-row { display: flex; align-items: center; gap: 0.75rem; min-height: 44px; padding: 0.45rem 0.75rem; border-bottom: 1px solid var(--line); font-size: 0.9375rem; cursor: pointer; }
+:where(body.page-standards) .nr-row:last-child { border-bottom: 0; }
+:where(body.page-standards) .nr-row input[type=checkbox] { width: 18px; height: 18px; margin: 0; flex-shrink: 0; }
+:where(body.page-standards) .nr-row .nr-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--ink); }
+:where(body.page-standards) .nr-row .nr-metric { flex-shrink: 0; font-weight: 700; font-variant-numeric: tabular-nums lining-nums; }
+:where(body.page-standards) .nr-row.fail .nr-name { color: var(--muted); }
+:where(body.page-standards) .nr-row.fail .nr-metric { color: var(--bad); }
+:where(body.page-standards) .nr-row.pass .nr-metric { color: var(--good); }
+
+/* ── In session: search and Remove offline, then one row per brother (dot, name, voted or offline chip, Kick) ── */
+:where(body.page-standards) #panel-connected h3 { margin: 0; }
+:where(body.page-standards) .connected-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; }
+:where(body.page-standards) .standards-section .connected-head .field { flex: 1 1 180px; max-width: 260px; }
+:where(body.page-standards) .standards-section .connected-head .btn-small { margin: 0; }
+:where(body.page-standards) .connected-hint { margin: 0 0 0.5rem; }
+/* A row: dot, name, the voted or offline chip, Kick. The name wraps, so it is never cut. In a narrow list (a phone, the
+   side column of a small laptop) the chip moves under the name, so the name gets the row less the dot and Kick; the
+   outer grid rows centre the name and chip beside Kick. Without container queries the row stays on one line. */
+:where(body.page-standards) .brother-list { container-type: inline-size; max-height: 520px; overflow-y: auto; margin: 0.5rem 0 0; padding: 0; list-style: none; }
+:where(body.page-standards) .brother-list li { display: flex; align-items: center; gap: 0.5rem 0.75rem; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
+:where(body.page-standards) .brother-list li:last-child { border-bottom: 0; }
+:where(body.page-standards) .brother-list li .bro-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; color: var(--ink); }
+:where(body.page-standards) .brother-list li.section-empty { display: block; color: var(--muted); padding: 0.75rem 0; }
+@container (max-width: 439px) {
+  :where(body.page-standards) .brother-list li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) auto auto minmax(0, 1fr); gap: 0 0.75rem; }
+  :where(body.page-standards) .brother-list li .bro-status { grid-area: 2 / 1; }
+  :where(body.page-standards) .brother-list li .bro-name { grid-area: 2 / 2; }
+  :where(body.page-standards) .brother-list li .bro-voted { grid-area: 3 / 2; justify-self: start; margin-top: 0.125rem; }
+  :where(body.page-standards) .brother-list li .btn-kick { grid-area: 1 / 3 / -1; }
+}
+/* Online is a filled green dot, offline a hollow grey ring: shape as well as colour */
+:where(body.page-standards) .bro-status { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; background: var(--good); }
+:where(body.page-standards) .bro-status.offline { background: transparent; box-shadow: inset 0 0 0 2px var(--muted); }
+:where(body.page-standards) .bro-voted { flex-shrink: 0; padding: 0.1rem 0.625rem; border-radius: var(--radius-pill); background: var(--good-bg); color: var(--good); font-size: 0.8125rem; font-weight: 600; line-height: 1.5; white-space: nowrap; text-transform: capitalize; }
+:where(body.page-standards) .bro-voted.is-off { background: var(--waived-bg); color: var(--waived); }
+:where(body.page-standards) .bro-voted:empty { display: none; }
+:where(body.page-standards) .btn-kick { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-height: 44px; padding: 0 0.875rem; margin: 0; border: 1px solid; border-radius: var(--radius); font: 600 0.9375rem/1 var(--font-sans); cursor: pointer; transition: background-color 150ms; }   /* colours: the shared danger rule */
+/* Kick sits at the right edge of the scrolling In session list, which would clip a ring outside it: the focus ring sits
+   inside the button, clear of its red edge */
+:where(body.page-standards) .brother-list .btn-kick:focus-visible { outline-offset: -4px; }
+
+/* ── End session: the overlay covers the page (header included) while history saves; z-index 999 ── */
+:where(body.page-standards) .ending-overlay { position: fixed; inset: 0; z-index: 999; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(42, 13, 13, 0.6); }
+:where(body.page-standards) .ending-box { width: 100%; max-width: 400px; padding: 2rem 1.5rem; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--paper); text-align: center; box-shadow: 0 12px 32px rgba(42, 13, 13, 0.2); }
+:where(body.page-standards) .ending-box h3 { margin-bottom: 0.5rem; font: 700 1.25rem/1.3 var(--font-serif); color: var(--maroon); }
+:where(body.page-standards) .ending-box p { color: var(--muted); }
+:where(body.page-standards) .ending-box .spinner { display: inline-block; width: 28px; height: 28px; margin-bottom: 1rem; border: 3px solid var(--line); border-top-color: var(--maroon); border-radius: 50%; animation: standards-end-spin 0.8s linear infinite; }
+@keyframes standards-end-spin { to { transform: rotate(360deg); } }
+:where(body.page-standards) .reconnect-banner { background: var(--bad); }
+
+/* Desktop: two columns so the whole room fits on one screen. */
+:where(body.page-standards) .standards-main { max-width: 1500px; }
+@media (min-width: 1024px) {
+  :where(body.page-standards) .live-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(340px, 1fr); gap: 0 1.5rem; align-items: start; }
+  :where(body.page-standards) .live-grid .portal-card { margin-bottom: 1.5rem; }
+}
+
+@media (max-width: 768px) {
+  :where(body.page-standards) .standards-section { margin-bottom: 1rem; }
+}
+
+/* Phones: a tighter session bar and Now card, so the main action (Open, Close or Next poll) is on the first screen of a
+   small phone (320x568, 375x667) as before the restyle. The code tile is one line; each count tile is its label and
+   number side by side (a large number drops under its label). */
+@media (max-width: 640px) {
+  :where(body.page-standards) .session-bar { gap: 0.5rem 1rem; padding: 0.75rem 1rem; }
+  :where(body.page-standards) .sb-title { font-size: 1.125rem; }
+  :where(body.page-standards) .sb-code { flex-direction: row; align-items: baseline; gap: 0.6rem; padding: 0.35rem 0.75rem; }
+  :where(body.page-standards) .sb-code-value { font-size: 1.5rem; }
+  :where(body.page-standards) .sb-actions { margin-left: 0; width: 100%; justify-content: space-between; }
+  :where(body.page-standards) .vote-count-bar { margin: 0.75rem 0 0.5rem; }
+  :where(body.page-standards) .vote-count-bar .bar { margin-top: 0.5rem; }
+  :where(body.page-standards) .now-tiles { gap: 0.5rem; }
+  :where(body.page-standards) .now-tiles .stat-tile { flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 0.5rem; padding: 0.5rem 0.75rem; }
+  :where(body.page-standards) .now-tiles .stat-value { font-size: 1.25rem; }
+  :where(body.page-standards) .now-tiles .stat-hint { flex: 1 1 100%; }
+  :where(body.page-standards) .now-actions { margin-top: 0.75rem; }
+  :where(body.page-standards) .standards-section { margin-bottom: 0.75rem; }
+  :where(body.page-standards) .active-poll-name { font-size: 1.375rem; }
+  /* Narrower cells and tighter caps keep a quiz table with three options (and "% Yes") inside the card */
+  :where(body.page-standards) .leaderboard-table th, :where(body.page-standards) .leaderboard-table td { padding: 0.5rem 0.375rem; }
+  :where(body.page-standards) .leaderboard-table th { letter-spacing: 0.04em; }
+  :where(body.page-standards) .now-actions .now-side { flex: 1 1 100%; order: 2; }
+  :where(body.page-standards) .now-actions .now-main { flex: 1 1 100%; order: 1; }
+  :where(body.page-standards) .now-actions .btn.reopen { order: 3; flex: 1 1 100%; }
+}
+
+/* ── Session history (history.html) ──
+   Restyled in the heritage look (it began as the page's own <style> block). Sessions are paper cards, newest year first.
+   The four card buttons (Edit, Show chapter, Export Excel, Delete) are 44px .btn buttons: a 2 x 2 grid on phones, one
+   row from 560px; Delete is the shared danger button (.btn.danger, paper with a red edge), as End session on the
+   console. Counts, round results and labels are the shared .chip (good / bad / info pairs as tint with text, never
+   colour alone: every chip carries its figure); only the deltas are here. Fields are 16px, 44px. */
+:where(body.page-history) .secret-note { margin: 0 0 1.25rem; font-size: 0.9375rem; line-height: 1.5; }
+:where(body.page-history) #loading { text-align: center; color: var(--muted); }
+:where(body.page-history) .no-history { padding: 2.5rem 1.25rem; text-align: center; color: var(--muted); font: italic 400 1rem/1.5 var(--font-serif); }
+:where(body.page-history) .session-card { transition: border-color 150ms; }
+:where(body.page-history) .session-card.expanded { border-color: var(--maroon); }
+:where(body.page-history) .session-head { cursor: pointer; }
+:where(body.page-history) .session-head-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; align-items: start; }
+:where(body.page-history) .session-head h3 { margin: 0; font: 700 1.125rem/1.35 var(--font-serif); overflow-wrap: anywhere; }
+:where(body.page-history) .session-title { color: var(--maroon); }
+/* The space after the title and the label sits on their right, so a label chip or code that wraps under a long title
+   starts at the title's left edge */
+:where(body.page-history) .session-title, :where(body.page-history) .session-label { margin-right: 0.5rem; }
+:where(body.page-history) .session-code { display: inline-block; font: 600 0.875rem/1.4 var(--font-sans); letter-spacing: 0.06em; color: var(--muted); font-variant-numeric: tabular-nums lining-nums; vertical-align: middle; }
+:where(body.page-history) .session-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+:where(body.page-history) .session-actions .btn { margin: 0; padding: 0.45rem 0.75rem; font-size: 0.9375rem; white-space: nowrap; }
+:where(body.page-history) .session-meta { display: flex; flex-wrap: wrap; gap: 0.15rem 1rem; margin: 0.75rem 0 0; color: var(--muted); font-size: 0.9375rem; line-height: 1.5; }
+:where(body.page-history) .session-meta > span { white-space: nowrap; }
+:where(body.page-history) .expand-hint { margin: 0.25rem 0 0; font-size: 0.8125rem; color: var(--muted); }
+:where(body.page-history) .expand-hint::before { content: '\25B8\00a0'; content: '\25B8\00a0' / ''; }
+:where(body.page-history) .session-card.expanded .expand-hint { display: none; }   /* an open card needs no hint */
+:where(body.page-history) .session-body { display: none; margin-top: 1rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+:where(body.page-history) .session-card.expanded .session-body { display: block; }
+
+/* Section heading inside a card ("Candidates 12", with the finder on the right) */
+:where(body.page-history) .section-title { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin: 1rem 0 0.5rem; font: 700 1rem/1.3 var(--font-serif); color: var(--maroon); }
+:where(body.page-history) .section-title:first-child { margin-top: 0; }
+/* The shared .chip, in the page's sans face also where it sits in a serif heading (the counts, the label) */
+:where(body.page-history) .chip { font-family: var(--font-sans); }
+:where(body.page-history) .cand-search { flex: 1 1 14rem; margin-left: auto; max-width: 280px; width: 100%; min-height: 44px; padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--ink); font: 400 1rem/1.3 var(--font-sans); }
+:where(body.page-history) .cand-search:focus { border-color: var(--maroon); }
+:where(body.page-history) .cand-search::placeholder { color: var(--muted); opacity: 1; }
+
+/* Candidates and other votes: bordered rows that open */
+:where(body.page-history) .cand, :where(body.page-history) .other-poll { margin-bottom: 0.4rem; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--paper); }
+:where(body.page-history) .cand[open], :where(body.page-history) .other-poll[open] { border-color: var(--maroon); }
+:where(body.page-history) .cand > summary, :where(body.page-history) .other-poll > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.75rem; min-height: 44px; padding: 0.4rem 0.8rem; }
+:where(body.page-history) .cand > summary::-webkit-details-marker, :where(body.page-history) .other-poll > summary::-webkit-details-marker { display: none; }
+:where(body.page-history) .cand > summary::before { content: '\25B8'; color: var(--muted); font-size: 0.8rem; transition: transform 150ms; flex-shrink: 0; }
+:where(body.page-history) .cand[open] > summary::before { transform: rotate(90deg); }
+/* A candidate row: the name, then the round chips on the right. They share the line when they fit; when they do not,
+   the chips move under the name, still on the right. The name is never cut: a long one wraps. */
+:where(body.page-history) .cand > summary { flex-wrap: wrap; row-gap: 0.25rem; }
+:where(body.page-history) .cand-name { flex: 1 1 auto; min-width: 0; max-width: calc(100% - 1.5rem); overflow-wrap: anywhere; font-weight: 600; color: var(--ink); }   /* never pushed off the triangle's line */
+:where(body.page-history) .cand-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.35rem; margin-left: auto; }
+:where(body.page-history) .rchip { font-weight: 700; }   /* a round result: the shared .chip, bold */
+:where(body.page-history) .cand.hidden { display: none; }
+:where(body.page-history) .other-poll .op-name { flex: 1; min-width: 0; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+:where(body.page-history) .other-poll .op-result { color: var(--text); font-size: 0.9375rem; text-align: right; overflow-wrap: anywhere; min-width: 0; }
+
+/* One round of one candidate */
+:where(body.page-history) .rd { padding: 0.6rem 0.9rem 0.9rem 2rem; border-top: 1px solid var(--line); }
+:where(body.page-history) .rd-head { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.2rem; }
+:where(body.page-history) .rd-round { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--maroon); font-weight: 700; }
+:where(body.page-history) .rd-name { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+:where(body.page-history) .rd-type { color: var(--muted); font-size: 0.875rem; font-weight: 400; }
+:where(body.page-history) .rd-line { margin: 0 0 0.5rem; font-size: 0.9375rem; font-weight: 600; color: var(--text); }
+:where(body.page-history) .rd-muted { margin: 0; color: var(--muted); font-size: 0.9375rem; }
+:where(body.page-history) .rd .results-table { border-collapse: collapse; margin: 0 0 0.5rem; font-size: 0.9375rem; }
+:where(body.page-history) .rd .results-table th, :where(body.page-history) .rd .results-table td { padding: 0.3rem 1rem 0.3rem 0; text-align: left; border-bottom: 1px solid var(--line); }
+/* Only the name column may break inside a word: Votes and Share stay whole */
+:where(body.page-history) .rd .results-table td:first-child { overflow-wrap: anywhere; }
+:where(body.page-history) .rd .results-table th { color: var(--muted); font-weight: 600; font-size: 0.8125rem; }
+:where(body.page-history) .dist { display: grid; gap: 0.25rem; max-width: 420px; margin-bottom: 0.6rem; }
+:where(body.page-history) .dist-row { display: grid; grid-template-columns: 4.5rem 1fr 3rem; align-items: center; gap: 0.5rem; font-size: 0.875rem; }
+:where(body.page-history) .dist-k { text-align: right; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums lining-nums; }
+:where(body.page-history) .dist-n { color: var(--text); font-variant-numeric: tabular-nums lining-nums; }
+:where(body.page-history) .hbar { display: block; height: 10px; background: var(--parchment); border-radius: 5px; overflow: hidden; }
+:where(body.page-history) .hbar-fill { display: block; height: 100%; border-radius: 5px; }
+
+/* Year groups: a serif maroon year, the count beside it */
+:where(body.page-history) .year-group { margin-bottom: 1.25rem; }
+:where(body.page-history) .year-group > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.75rem; min-height: 44px; margin-bottom: 0.5rem; padding: 0.25rem 0; }
+:where(body.page-history) .year-group > summary::-webkit-details-marker { display: none; }
+:where(body.page-history) .year-group > summary::before { content: '\25B8'; color: var(--maroon); font-size: 0.95rem; transition: transform 150ms; }
+:where(body.page-history) .year-group[open] > summary::before { transform: rotate(90deg); }
+:where(body.page-history) .yg-year { font: 700 1.375rem/1.2 var(--font-serif); color: var(--maroon); }
+:where(body.page-history) .session-label { white-space: normal; }   /* a long label (up to 40 characters) wraps inside its chip */
+
+/* Edit form: Name and Label side by side from 560px, Save and Cancel under them */
+:where(body.page-history) .session-edit { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: flex-end; margin-top: 0.75rem; padding: 0.75rem; background: var(--parchment); border: 1px solid var(--line); border-radius: var(--radius-card); }
+:where(body.page-history) .session-edit.hidden { display: none; }
+:where(body.page-history) .session-edit label { display: flex; flex-direction: column; gap: 0.2rem; flex: 1 1 12rem; min-width: 0; font-size: 0.875rem; font-weight: 600; color: var(--ink); }
+:where(body.page-history) .session-edit input { width: 100%; min-height: 44px; padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--ink); font: 400 1rem/1.3 var(--font-sans); }
+:where(body.page-history) .session-edit input:focus { border-color: var(--maroon); }
+:where(body.page-history) .session-edit input::placeholder { color: var(--muted); opacity: 1; }
+:where(body.page-history) .se-buttons { display: flex; gap: 0.5rem; }
+:where(body.page-history) .se-buttons .btn { margin: 0; padding: 0.45rem 1rem; font-size: 0.9375rem; }
+
+@media (min-width: 560px) {
+  :where(body.page-history) .session-actions { grid-template-columns: repeat(4, auto); justify-content: start; }
+}
+@media (min-width: 900px) {
+  :where(body.page-history) .session-head-row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+}
+@media (max-width: 640px) {
+  :where(body.page-history) .cand-search { flex-basis: 100%; max-width: none; margin-left: 0; }
+  :where(body.page-history) .rd { padding-left: 1rem; }
+  :where(body.page-history) .other-poll > summary { flex-wrap: wrap; }
+  :where(body.page-history) .other-poll .op-result { flex-basis: 100%; text-align: left; }
+}
+
+/* ── Chapter results (chapter-results.html) ──
+   One paper sheet for the room (projected or printed): the coat of arms, the title and the date over the double
+   old-gold rule, then one section per kind of vote, divided by 1px line rules (none above the first or below the
+   last). Each section's figures are stat tiles, so no "·" separator is left dangling where a line wraps. Tables have a
+   parchment header, 1px line rows (none under the last row) and figures right-aligned under their labels; option
+   counts are ledger rows. The sheet's text grows with the screen (16px on phones, 20px at 1280, 25px at 1920) so the
+   back of the room can read it: every size inside is in em. */
+:where(body.page-chapter-results) main.portal-container { max-width: none; }
+:where(body.page-chapter-results) #loading, :where(body.page-chapter-results) #no-data { max-width: 40rem; margin-left: auto; margin-right: auto; }
+:where(body.page-chapter-results) #loading { text-align: center; color: var(--muted); }
+:where(body.page-chapter-results) #results-content {
+  max-width: 54em; margin: 0 auto; padding: 1.5em 1.75em 2em;
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-card);
+  font-size: clamp(1rem, 0.5rem + 0.9vw, 1.625rem); color: var(--text);
+}
+:where(body.page-chapter-results) .results-header { margin-bottom: 0.5em; text-align: center; }
+:where(body.page-chapter-results) .results-header img { display: block; width: auto; height: 3.5em; margin: 0 auto 0.75em; }
+:where(body.page-chapter-results) .results-header h1 { margin: 0; font: 700 2em/1.2 var(--font-serif); color: var(--maroon); }
+:where(body.page-chapter-results) .results-header p { margin-top: 0.25em; font: italic 400 1em/1.4 var(--font-serif); color: var(--muted); }
+:where(body.page-chapter-results) .results-header p:empty { display: none; }
+:where(body.page-chapter-results) .results-header .title-rule { margin: 0.75em auto 0; }
+:where(body.page-chapter-results) .results-section { margin-top: 2em; }
+:where(body.page-chapter-results) .results-section + .results-section { padding-top: 2em; border-top: 1px solid var(--line); }
+:where(body.page-chapter-results) .results-section h2 { margin: 0 0 0.75em; font: 700 1.4em/1.3 var(--font-serif); color: var(--maroon); overflow-wrap: anywhere; }
+
+/* The section's figures: stat tiles that share the row (five fit across a laptop; two on a phone). The tiles on a row
+   share it evenly, so a tile left alone on the last row takes the whole row instead of a narrow cell. */
+:where(body.page-chapter-results) .summary-info { display: flex; flex-wrap: wrap; gap: 0.6em; margin: 0 0 1.25em; }
+:where(body.page-chapter-results) .summary-info > .stat-tile { flex: 1 1 7.5em; }
+:where(body.page-chapter-results) .stat-tile { gap: 0.15em; padding: 0.6em 0.8em; }
+:where(body.page-chapter-results) .stat-tile .stat-label { font-size: max(0.8125rem, 0.7em); }
+/* The figures are key numbers in ink (14:1); "Did not pass" takes the shared .is-bad maroon (8:1) */
+:where(body.page-chapter-results) .stat-tile .stat-value { font-size: 1.6em; }
+
+/* Tables: the ranked scorecard (#, Name, Score, Status) and a quiz's per-candidate counts (#, Name, options, % Yes) */
+:where(body.page-chapter-results) .leaderboard-chapter, :where(body.page-chapter-results) .leaderboard-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums lining-nums; }
+:where(body.page-chapter-results) :is(.leaderboard-chapter, .leaderboard-table) :is(th, td) { padding: 0.45em 0.6em; border-bottom: 1px solid var(--line); text-align: left; vertical-align: baseline; }
+:where(body.page-chapter-results) :is(.leaderboard-chapter, .leaderboard-table) th { background: var(--parchment); font-size: max(0.8125rem, 0.7em); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); vertical-align: bottom; }
+:where(body.page-chapter-results) :is(.leaderboard-chapter, .leaderboard-table) tbody tr:last-child td { border-bottom: 0; }
+:where(body.page-chapter-results) :is(.leaderboard-chapter, .leaderboard-table) :is(th, td):first-child { width: 1%; text-align: right; white-space: nowrap; }
+:where(body.page-chapter-results) :is(.leaderboard-chapter, .leaderboard-table) td:first-child { color: var(--muted); }
+:where(body.page-chapter-results) :is(.leaderboard-chapter, .leaderboard-table) td:nth-child(2) { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+:where(body.page-chapter-results) .leaderboard-chapter :is(th, td):nth-child(n+3) { width: 1%; white-space: nowrap; }
+:where(body.page-chapter-results) .leaderboard-chapter :is(th, td):nth-child(3) { text-align: right; }
+:where(body.page-chapter-results) .leaderboard-chapter td:nth-child(3) { font-weight: 700; color: var(--ink); }
+:where(body.page-chapter-results) .leaderboard-table :is(th, td):nth-child(n+3) { width: 1%; padding-left: 1em; text-align: right; white-space: nowrap; }
+/* The quiz table's names wrap between words only; on a narrow phone the table scrolls in its box rather than break a
+   name in the middle (the ranked table has no box, so a very long name there may still break) */
+:where(body.page-chapter-results) .leaderboard-table td:nth-child(2) { overflow-wrap: break-word; }
+/* Status chips: the word in ink on the tint (14:1), a ring in the status colour */
+:where(body.page-chapter-results) .chip { font-size: max(0.8125rem, 0.85em); }
+:where(body.page-chapter-results) .chip--good { color: var(--ink); box-shadow: inset 0 0 0 1px var(--good); }
+:where(body.page-chapter-results) .chip--bad { color: var(--ink); box-shadow: inset 0 0 0 1px var(--bad); }
+:where(body.page-chapter-results) .cr-table { margin: 0.5em 0; }
+
+/* Yes/no votes: the names in two columns, passed ones with a green check, the rest struck through in muted ink.
+   The check hangs in the indent, so every name starts at the same line. */
+:where(body.page-chapter-results) .results-grid { columns: 2; column-gap: 2.5em; font-size: 1.15em; line-height: 1.45; }
+:where(body.page-chapter-results) .results-grid .name-item { position: relative; break-inside: avoid; padding: 0.2em 0 0.2em 1.35em; overflow-wrap: anywhere; }
+:where(body.page-chapter-results) .results-grid .name-pass { font-weight: 600; color: var(--ink); }
+:where(body.page-chapter-results) .results-grid .name-pass::before { content: '\2713'; content: '\2713' / ''; position: absolute; left: 0; color: var(--good); }
+:where(body.page-chapter-results) .results-grid .name-fail { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--bad); }
+
+/* Other votes: each poll a block under a line rule (none under the heading), its counts as ledger rows */
+:where(body.page-chapter-results) .regular-poll-card { padding: 1em 0; border-top: 1px solid var(--line); }
+:where(body.page-chapter-results) h2 + .regular-poll-card { padding-top: 0; border-top: 0; }
+:where(body.page-chapter-results) .regular-poll-card:last-child { padding-bottom: 0; }
+:where(body.page-chapter-results) .regular-poll-card h4 { margin: 0 0 0.4em; font: 700 1.1em/1.3 var(--font-serif); color: var(--ink); overflow-wrap: anywhere; }
+:where(body.page-chapter-results) .cr-verdict { margin: 0 0 0.25em; font-weight: 700; color: var(--ink); }
+:where(body.page-chapter-results) .option-counts-row { max-width: 26em; }
+:where(body.page-chapter-results) .option-counts-row .ledger-row { padding: 0.2em 0; }
+:where(body.page-chapter-results) .option-counts-row .ledger-leader { min-width: 1.5em; }
+:where(body.page-chapter-results) .cr-voters { margin-top: 0.4em; font-size: max(0.8125rem, 0.8em); color: var(--muted); }
+:where(body.page-chapter-results) .no-results { padding: 3rem 1rem; text-align: center; color: var(--muted); }
+:where(body.page-chapter-results) .cr-back { margin-top: 2em; text-align: center; }
+@media (max-width: 600px) {
+  :where(body.page-chapter-results) #results-content { padding: 1.25em 1em 1.5em; }
+  /* Option headers may wrap on a phone ("I Don't Know" over two lines) */
+  :where(body.page-chapter-results) .leaderboard-table th:nth-child(n+3) { white-space: normal; }
+  :where(body.page-chapter-results) .results-grid { columns: 1; }
+  :where(body.page-chapter-results) :is(.leaderboard-chapter, .leaderboard-table) :is(th, td) { padding: 0.45em 0.35em; }
+}
+@media print {
+  :where(body.page-chapter-results) header, :where(body.page-chapter-results) .btn { display: none !important; }
+  body:where(.page-chapter-results) { background: #fff; }
+  :where(body.page-chapter-results) #results-content { max-width: none; padding: 0; border: 0; box-shadow: none; font-size: 12pt; }
+  :where(body.page-chapter-results) .results-grid { font-size: 1em; }
+}
+
+/* ── Regent board (regent.html) ──
+   The projector view: a maroon field, white large type, gold only as thin rules (under the poll name, beside "Still
+   need to vote"). body.regent-screen stays for the focus rule near the heritage base.
+   On a laptop or projector (769px wide and 450px tall or more) the live board fills the screen under the header and the
+   page never scrolls. --u sizes the board: half of it follows the screen (1.15% of the width or a 16:9 share of the
+   height, whichever is less) and half is 0.4rem, so a browser zoom still makes the text larger. Text the old board
+   showed is never smaller than it was there: "Current poll" 2.5rem, the poll name 2rem, the count 4rem, the candidate's
+   facts and event chips at their old sizes. The names take the room that is left (.nv-box): the count of names and the
+   shape of that room pick the columns and rows (the step table), and each name's size fits those rows into the room's
+   height and those columns into its width, from a floor of 11px up to 2.6 --u. A crowded board (more than 40 names)
+   puts the count, "Still need to vote" and the offline key on one row, so every name shows (90 names at 1280x720,
+   1024x768 and 1366x768, beside a candidate too, at 11.7px or more). Only under the floor (past about 100 names
+   beside a candidate on 4:3, 120 on 16:9) do the names scroll inside their box, never the page. A name shows in full
+   up to about 22 letters, longer when a column has room. With a candidate on screen the poll name, photo and facts sit
+   at the left and the count and names at the right; the candidate panel scrolls inside itself if it cannot fit. Phones
+   (and short screens) get one scrolling column with names that wrap. */
+body:where(.page-regent) { min-height: 100vh; background: var(--maroon); color: #fff; }
+:where(body.page-regent) .portal-card { color: var(--text); }
+
+/* Join card */
+:where(body.page-regent) #regent-join { max-width: 30rem; margin: 2rem auto; text-align: center; }
+:where(body.page-regent) #btn-regent-join { width: 100%; max-width: 280px; }
+:where(body.page-regent) #regent-join-error { margin-top: 0.75rem; color: var(--bad); font-weight: 600; }
+
+/* The board: a label ("Current poll" or "Next poll"; caps on a phone, large plain words on the projector), the poll
+   name in the serif over a double gold rule */
+:where(body.page-regent) #regent-board { text-align: center; }
+:where(body.page-regent) #regent-heading,
+:where(body.page-regent) .counter-label { margin: 0 0 0.25rem; font: 600 0.8125rem/1.3 var(--font-sans); text-transform: uppercase; letter-spacing: 0.12em; color: rgba(255, 255, 255, 0.85); }
+:where(body.page-regent) .poll-name { margin: 0; font: 700 1.5rem/1.25 var(--font-serif); color: #fff; overflow-wrap: anywhere; }
+:where(body.page-regent) .poll-name::after { content: ''; display: block; box-sizing: content-box; width: 48px; height: 3px; margin: 0.75rem auto 0; border-top: 1px solid var(--gold); border-bottom: 1px solid var(--gold); }
+:where(body.page-regent) #regent-waiting-open { padding: 2rem 0; }
+:where(body.page-regent) .regent-waiting-title { font-size: 1.5rem; font-weight: 600; }
+:where(body.page-regent) .regent-waiting-note { margin-top: 0.5rem; color: rgba(255, 255, 255, 0.85); }
+
+/* The count ("Voted" over "12 / 40"); both give way while a closed vote hides its details */
+:where(body.page-regent) .counter-label { margin-top: 1.5rem; }
+:where(body.page-regent) #regent-live-board:has(#regent-counter:empty) .counter-label { display: none; }
+:where(body.page-regent) .counter { font-size: 3rem; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums lining-nums; }
+:where(body.page-regent) .counter:empty { display: none; }
+
+/* "Still need to vote (N)" between two thin gold rules; hidden when there are no names under it (everyone voted, no
+   poll is up) or a closed vote hides its details */
+:where(body.page-regent) #regent-not-voted-heading { display: flex; align-items: center; gap: 1rem; width: 100%; max-width: 40rem; margin: 1.25rem auto 0.75rem; font: 600 1.125rem/1.3 var(--font-sans); color: #fff; }
+:where(body.page-regent) #regent-not-voted-heading::before,
+:where(body.page-regent) #regent-not-voted-heading::after { content: ''; flex: 1 1 0; height: 1px; background: var(--gold); }
+:where(body.page-regent) #regent-not-voted-heading:empty,
+:where(body.page-regent) #regent-live-board:has(#regent-not-voted:empty) #regent-not-voted-heading,
+:where(body.page-regent) #regent-live-board:has(.nv-note) #regent-not-voted-heading { display: none; }
+
+/* The names still to vote: white on a faint white tile. A brother whose phone is offline has a dashed outline instead
+   of the fill, and the word "offline" after his name (on the projector the word gives way and a key under the names
+   says what the outline means). */
+:where(body.page-regent) .not-voted-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.35rem 0.75rem; margin: 0; padding: 0; list-style: none; text-align: left; }
+:where(body.page-regent) .not-voted-list:empty { display: none; }
+:where(body.page-regent) .not-voted-list li { display: flex; align-items: baseline; gap: 0.4em; min-width: 0; padding: 0.3rem 0.5rem; border-radius: var(--radius); background: rgba(255, 255, 255, 0.1); font-weight: 600; line-height: 1.4; }
+:where(body.page-regent) .not-voted-list li:has(> .nv-off) { background: none; outline: 2px dashed rgba(255, 255, 255, 0.7); outline-offset: -2px; }
+:where(body.page-regent) .nv-name { min-width: 0; overflow-wrap: anywhere; }
+:where(body.page-regent) .nv-off { flex: none; font-size: 0.7em; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255, 255, 255, 0.85); }
+:where(body.page-regent) .not-voted-list li.nv-note { display: block; grid-column: 1 / -1; background: none; text-align: center; font-style: italic; font-weight: 400; color: rgba(255, 255, 255, 0.85); }
+@media (min-width: 600px) {
+  :where(body.page-regent) .not-voted-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Everyone has voted: a paper band, the words in ink (17:1) after a green check */
+:where(body.page-regent) .banner-complete { max-width: 40rem; margin: 1.5rem auto 0; padding: 1rem 1.5rem; border-radius: var(--radius-card); background: var(--paper); color: var(--ink); font-size: 1.5rem; font-weight: 700; text-align: center; }
+:where(body.page-regent) .banner-complete::before { content: '\2713'; content: '\2713' / ''; margin-right: 0.4em; color: var(--good); }
+
+/* The candidate up for this poll (when Standards paces one per poll): photo, facts, events (a green check on the
+   ones attended, in ink on paper; the rest outlined and struck through) */
+:where(body.page-regent) .regent-candidate { display: flex; flex-direction: column; align-items: center; gap: 1rem; margin: 1.25rem auto 0; padding: 1rem; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: var(--radius-card); }
+:where(body.page-regent) .regent-candidate img { display: block; flex: none; width: 150px; height: 200px; object-fit: cover; border-radius: var(--radius); background: rgba(255, 255, 255, 0.1); }
+:where(body.page-regent) .rc-info { min-width: 0; text-align: left; }
+:where(body.page-regent) .rc-row { display: flex; gap: 0.75rem; margin-bottom: 0.35rem; font-size: 1.0625rem; line-height: 1.35; }
+:where(body.page-regent) .rc-label { flex: none; min-width: 5.5em; color: rgba(255, 255, 255, 0.85); }
+:where(body.page-regent) .rc-value { min-width: 0; font-weight: 600; overflow-wrap: break-word; }
+:where(body.page-regent) .rc-events { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.75rem; }
+:where(body.page-regent) .rc-chip { max-width: 100%; padding: 0.15em 0.7em; border: 1px solid rgba(255, 255, 255, 0.5); border-radius: var(--radius-pill); font-size: 0.875rem; line-height: 1.4; color: rgba(255, 255, 255, 0.85); text-decoration: line-through; }
+:where(body.page-regent) .rc-chip.rc-yes { border-color: var(--paper); background: var(--paper); color: var(--ink); font-weight: 600; text-decoration: none; }
+:where(body.page-regent) .rc-chip.rc-yes::before { content: '\2713'; content: '\2713' / ''; margin-right: 0.3em; color: var(--good); }
+
+/* Session complete: the crest, the title, one line, Back to Portal as a paper button (a maroon one has no edge here) */
+:where(body.page-regent) #regent-session-ended { padding: 3rem 1rem; text-align: center; }
+:where(body.page-regent) #regent-session-ended img { display: block; width: 80px; height: 80px; margin: 0 auto 1rem; object-fit: contain; }
+:where(body.page-regent) #regent-session-ended h1 { margin-bottom: 0.5rem; font: 700 2rem/1.25 var(--font-serif); color: #fff; }
+:where(body.page-regent) #regent-session-ended p { max-width: 34rem; margin: 0 auto 2rem; font-size: 1.2rem; color: rgba(255, 255, 255, 0.85); }
+:where(body.page-regent) #regent-session-ended .btn { background: var(--paper); border-color: var(--paper); color: var(--maroon); }
+:where(body.page-regent) #regent-session-ended .btn:hover { background: var(--parchment); border-color: var(--parchment); }
+
+/* Projector: the board fills the screen under the header and the page never scrolls */
+@media (min-width: 769px) and (min-height: 450px) {
+  body:where(.page-regent) { --u: calc(min(1.15vw, 1.7778vh) / 2 + 0.4rem); }
+  :where(body.page-regent):has(> .portal-container > #regent-board:not(.hidden)) { display: flex; flex-direction: column; height: 100vh; }
+  :where(body.page-regent) .portal-container:has(> #regent-board:not(.hidden)) { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; width: 100%; max-width: none; padding: calc(var(--u) * 1.25) calc(var(--u) * 2) calc(var(--u) * 1); }
+  :where(body.page-regent) #regent-board,
+  :where(body.page-regent) #regent-live-board { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+  /* "Current poll" / "Next poll" as large as the old board's title (40px), in the plain face and weight so the poll
+     name under it still reads as the title */
+  :where(body.page-regent) #regent-heading { margin-bottom: calc(var(--u) * 0.2); font: 400 max(2.5rem, calc(var(--u) * 2.6))/1.2 var(--font-sans); text-transform: none; letter-spacing: 0; }
+  :where(body.page-regent) .poll-name { font-size: max(2rem, calc(var(--u) * 3)); }
+  :where(body.page-regent) .poll-name::after { width: calc(var(--u) * 5); margin-top: calc(var(--u) * 0.8); }
+  :where(body.page-regent) #regent-waiting-open { padding: calc(var(--u) * 4) 0; }
+  :where(body.page-regent) .regent-waiting-title { font-size: calc(var(--u) * 2.75); }
+  :where(body.page-regent) .regent-waiting-note { margin-top: calc(var(--u) * 0.75); font-size: max(1rem, calc(var(--u) * 1.75)); }
+  :where(body.page-regent) .counter-label { margin-top: calc(var(--u) * 1.2); font-size: max(0.8125rem, calc(var(--u) * 1.5)); }
+  :where(body.page-regent) .counter { font-size: max(4rem, calc(var(--u) * 5)); }
+  :where(body.page-regent) #regent-not-voted-heading { max-width: calc(var(--u) * 50); gap: calc(var(--u) * 1.25); margin: calc(var(--u) * 0.8) auto calc(var(--u) * 0.7); font-size: max(1rem, calc(var(--u) * 1.8)); }
+  :where(body.page-regent) .banner-complete { max-width: calc(var(--u) * 50); margin-top: calc(var(--u) * 2); padding: calc(var(--u) * 1.25) calc(var(--u) * 2); font-size: calc(var(--u) * 2.5); }
+  /* A crowded board (more than 40 names) gives the names more room: a smaller poll name, and one row for
+     "Voted 12 / 90" and "Still need to vote (78)" (the offline key under it), so the names get the height of the two
+     rows and the key line. The 4:3 candidate layout below places these pieces itself. */
+  :where(body.page-regent) #regent-board:has(.not-voted-list > li:nth-child(41)) .poll-name { font-size: max(2rem, calc(var(--u) * 2.5)); }
+  :where(body.page-regent) #regent-live-board:has(.not-voted-list > li:nth-child(41)) { display: grid; grid-template: ". label count heading ." auto ". label count key ." auto "box box box box box" minmax(0, 1fr) / minmax(0, 1fr) auto auto minmax(0, calc(var(--u) * 50)) minmax(0, 1fr); column-gap: calc(var(--u) * 0.6); align-items: center; }   /* the outer columns centre the row */
+  :where(body.page-regent) #regent-live-board:has(.not-voted-list > li:nth-child(41)) .counter-label { grid-area: label; margin-top: 0; }
+  :where(body.page-regent) #regent-live-board:has(.not-voted-list > li:nth-child(41)) .counter { grid-area: count; white-space: nowrap; }
+  :where(body.page-regent) #regent-live-board:has(.not-voted-list > li:nth-child(41)) #regent-not-voted-heading { grid-area: 1 / 4 / 3 / 5; max-width: none; margin: 0 0 0 calc(var(--u) * 0.6); }
+  :where(body.page-regent) #regent-live-board:has(.not-voted-list > li:nth-child(41)):has(.nv-off) #regent-not-voted-heading { grid-row: 1; align-self: end; }
+  :where(body.page-regent) #regent-live-board:has(.not-voted-list > li:nth-child(41))::after { grid-area: key; align-self: start; margin-top: calc(var(--u) * 0.2); }
+  :where(body.page-regent) #regent-live-board:has(.not-voted-list > li:nth-child(41)) .nv-box { grid-area: box; align-self: stretch; margin-top: calc(var(--u) * 0.7); }
+
+  /* The names: .nv-box takes the room left and is the size container the names fit into (it scrolls only when the
+     names would be under the floor). A closed vote's note sits in the middle of that room instead (no size containment
+     then, so the box is as tall as the note). */
+  :where(body.page-regent) .nv-box { flex: 1 1 0; min-height: 4.5rem; container: nv / size; overflow-y: auto; }
+  :where(body.page-regent) .nv-box:has(> .not-voted-list:empty) { display: none; }
+  :where(body.page-regent) #regent-live-board:has(.nv-note) { justify-content: center; }
+  :where(body.page-regent) .nv-box:has(> .not-voted-list > .nv-note) { flex: none; min-height: 0; container-type: normal; overflow: visible; }
+  :where(body.page-regent) .not-voted-list li.nv-note { font-size: max(1.25rem, calc(var(--u) * 2)); }
+  /* Offline on the projector: the dashed outline marks the tile and the word gives way (screen readers still read it),
+     so the name keeps the whole tile; the key under the names says what the outline means */
+  :where(body.page-regent) .nv-off { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  :where(body.page-regent) #regent-live-board:has(.nv-off)::after { content: 'Dashed outline: phone offline'; content: 'Dashed outline: phone offline' / ''; margin-top: calc(var(--u) * 0.5); font-size: max(0.8125rem, calc(var(--u) * 1.25)); line-height: 1.3; color: rgba(255, 255, 255, 0.85); }
+
+  /* Step table. A name of size f takes a row of 1.67f plus the row gap g (0.35 --u) and a column of 11.25f plus the
+     column gap G (0.7 --u): 10.75em of name, about 22 letters, and the tile's padding. With c columns and r rows the
+     largest size that fits the box (W x H, read as 100cqw x 100cqh) is
+       f = min((H / r - g) / 1.67, ((W + G) / c - G) / 11.25),
+     held between the floor and 2.6 --u. The count of names (:has counts them) picks a step that covers N names up to
+     the next step's first count less one, with r = ceil(that count / c), so every count in the step fits. The shape
+     of the box (W / H, one of eight ranges, --c1/--r1 for the tallest to --c8/--r8 for the widest) picks c: the c that
+     gives the largest share, over every shape in its range and box heights of 22, 30, 40 and 55 --u, of the best size
+     any c could give that count. Each range keeps at least 73% of the best size (most keep 80% or more).
+     node scripts/regent-steps.js prints this table: change the 11.25, 1.67, gaps, cap or ranges there and here
+     together. */
+  :where(body.page-regent) .not-voted-list { --c1: 1; --r1: 2; --c2: 1; --r2: 2; --c3: 1; --r3: 2; --c4: 1; --r4: 2; --c5: 1; --r5: 2; --c6: 1; --r6: 2; --c7: 1; --r7: 2; --c8: 1; --r8: 2; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(3)) { --c1: 1; --r1: 4; --c2: 1; --r2: 4; --c3: 1; --r3: 4; --c4: 1; --r4: 4; --c5: 1; --r5: 4; --c6: 1; --r6: 4; --c7: 2; --r7: 2; --c8: 2; --r8: 2; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(5)) { --c1: 1; --r1: 6; --c2: 1; --r2: 6; --c3: 1; --r3: 6; --c4: 1; --r4: 6; --c5: 2; --r5: 3; --c6: 2; --r6: 3; --c7: 2; --r7: 3; --c8: 2; --r8: 3; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(7)) { --c1: 1; --r1: 8; --c2: 1; --r2: 8; --c3: 1; --r3: 8; --c4: 2; --r4: 4; --c5: 2; --r5: 4; --c6: 2; --r6: 4; --c7: 2; --r7: 4; --c8: 3; --r8: 3; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(9)) { --c1: 1; --r1: 10; --c2: 1; --r2: 10; --c3: 2; --r3: 5; --c4: 2; --r4: 5; --c5: 2; --r5: 5; --c6: 2; --r6: 5; --c7: 3; --r7: 4; --c8: 3; --r8: 4; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(11)) { --c1: 1; --r1: 12; --c2: 2; --r2: 6; --c3: 2; --r3: 6; --c4: 2; --r4: 6; --c5: 2; --r5: 6; --c6: 2; --r6: 6; --c7: 3; --r7: 4; --c8: 3; --r8: 4; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(13)) { --c1: 1; --r1: 14; --c2: 2; --r2: 7; --c3: 2; --r3: 7; --c4: 2; --r4: 7; --c5: 2; --r5: 7; --c6: 3; --r6: 5; --c7: 3; --r7: 5; --c8: 4; --r8: 4; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(15)) { --c1: 2; --r1: 8; --c2: 2; --r2: 8; --c3: 2; --r3: 8; --c4: 2; --r4: 8; --c5: 2; --r5: 8; --c6: 3; --r6: 6; --c7: 4; --r7: 4; --c8: 4; --r8: 4; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(17)) { --c1: 2; --r1: 9; --c2: 2; --r2: 9; --c3: 2; --r3: 9; --c4: 2; --r4: 9; --c5: 3; --r5: 6; --c6: 3; --r6: 6; --c7: 4; --r7: 5; --c8: 4; --r8: 5; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(19)) { --c1: 2; --r1: 10; --c2: 2; --r2: 10; --c3: 2; --r3: 10; --c4: 2; --r4: 10; --c5: 3; --r5: 7; --c6: 3; --r6: 7; --c7: 4; --r7: 5; --c8: 4; --r8: 5; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(21)) { --c1: 2; --r1: 11; --c2: 2; --r2: 11; --c3: 2; --r3: 11; --c4: 2; --r4: 11; --c5: 3; --r5: 8; --c6: 3; --r6: 8; --c7: 4; --r7: 6; --c8: 5; --r8: 5; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(23)) { --c1: 2; --r1: 12; --c2: 2; --r2: 12; --c3: 2; --r3: 12; --c4: 3; --r4: 8; --c5: 3; --r5: 8; --c6: 3; --r6: 8; --c7: 4; --r7: 6; --c8: 5; --r8: 5; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(25)) { --c1: 2; --r1: 13; --c2: 2; --r2: 13; --c3: 3; --r3: 9; --c4: 3; --r4: 9; --c5: 3; --r5: 9; --c6: 4; --r6: 7; --c7: 4; --r7: 7; --c8: 6; --r8: 5; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(27)) { --c1: 2; --r1: 14; --c2: 2; --r2: 14; --c3: 3; --r3: 10; --c4: 3; --r4: 10; --c5: 3; --r5: 10; --c6: 4; --r6: 7; --c7: 4; --r7: 7; --c8: 6; --r8: 5; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(29)) { --c1: 2; --r1: 15; --c2: 2; --r2: 15; --c3: 3; --r3: 10; --c4: 3; --r4: 10; --c5: 3; --r5: 10; --c6: 4; --r6: 8; --c7: 5; --r7: 6; --c8: 6; --r8: 5; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(31)) { --c1: 2; --r1: 16; --c2: 3; --r2: 11; --c3: 3; --r3: 11; --c4: 3; --r4: 11; --c5: 3; --r5: 11; --c6: 4; --r6: 8; --c7: 5; --r7: 7; --c8: 6; --r8: 6; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(33)) { --c1: 2; --r1: 18; --c2: 3; --r2: 12; --c3: 3; --r3: 12; --c4: 3; --r4: 12; --c5: 4; --r5: 9; --c6: 4; --r6: 9; --c7: 5; --r7: 8; --c8: 6; --r8: 6; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(37)) { --c1: 2; --r1: 20; --c2: 3; --r2: 14; --c3: 3; --r3: 14; --c4: 3; --r4: 14; --c5: 4; --r5: 10; --c6: 4; --r6: 10; --c7: 5; --r7: 8; --c8: 7; --r8: 6; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(41)) { --c1: 3; --r1: 16; --c2: 3; --r2: 16; --c3: 3; --r3: 16; --c4: 4; --r4: 12; --c5: 4; --r5: 12; --c6: 5; --r6: 10; --c7: 6; --r7: 8; --c8: 7; --r8: 7; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(49)) { --c1: 3; --r1: 19; --c2: 3; --r2: 19; --c3: 4; --r3: 14; --c4: 4; --r4: 14; --c5: 4; --r5: 14; --c6: 6; --r6: 10; --c7: 7; --r7: 8; --c8: 8; --r8: 7; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(57)) { --c1: 3; --r1: 22; --c2: 4; --r2: 16; --c3: 4; --r3: 16; --c4: 4; --r4: 16; --c5: 5; --r5: 13; --c6: 6; --r6: 11; --c7: 7; --r7: 10; --c8: 8; --r8: 8; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(65)) { --c1: 3; --r1: 24; --c2: 4; --r2: 18; --c3: 4; --r3: 18; --c4: 5; --r4: 15; --c5: 5; --r5: 15; --c6: 6; --r6: 12; --c7: 8; --r7: 9; --c8: 9; --r8: 8; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(73)) { --c1: 4; --r1: 20; --c2: 4; --r2: 20; --c3: 4; --r3: 20; --c4: 5; --r4: 16; --c5: 5; --r5: 16; --c6: 7; --r6: 12; --c7: 8; --r7: 10; --c8: 9; --r8: 9; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(81)) { --c1: 4; --r1: 23; --c2: 4; --r2: 23; --c3: 5; --r3: 18; --c4: 5; --r4: 18; --c5: 6; --r5: 15; --c6: 7; --r6: 13; --c7: 8; --r7: 12; --c8: 10; --r8: 9; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(91)) { --c1: 4; --r1: 25; --c2: 5; --r2: 20; --c3: 5; --r3: 20; --c4: 5; --r4: 20; --c5: 6; --r5: 17; --c6: 8; --r6: 13; --c7: 9; --r7: 12; --c8: 10; --r8: 10; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(101)) { --c1: 4; --r1: 28; --c2: 5; --r2: 23; --c3: 5; --r3: 23; --c4: 6; --r4: 19; --c5: 7; --r5: 16; --c6: 8; --r6: 14; --c7: 9; --r7: 13; --c8: 11; --r8: 11; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(113)) { --c1: 5; --r1: 26; --c2: 5; --r2: 26; --c3: 6; --r3: 21; --c4: 6; --r4: 21; --c5: 7; --r5: 18; --c6: 8; --r6: 16; --c7: 10; --r7: 13; --c8: 12; --r8: 11; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(127)) { --c1: 5; --r1: 29; --c2: 6; --r2: 24; --c3: 6; --r3: 24; --c4: 7; --r4: 21; --c5: 8; --r5: 18; --c6: 9; --r6: 16; --c7: 10; --r7: 15; --c8: 12; --r8: 12; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(145)) { --c1: 6; --r1: 27; --c2: 6; --r2: 27; --c3: 7; --r3: 24; --c4: 7; --r4: 24; --c5: 8; --r5: 21; --c6: 9; --r6: 18; --c7: 11; --r7: 15; --c8: 14; --r8: 12; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(163)) { --c1: 6; --r1: 30; --c2: 7; --r2: 26; --c3: 7; --r3: 26; --c4: 8; --r4: 23; --c5: 9; --r5: 20; --c6: 10; --r6: 18; --c7: 12; --r7: 15; --c8: 14; --r8: 13; }
+  :where(body.page-regent) .not-voted-list { --cols: var(--c6); --rows: var(--r6); }
+  @container nv (aspect-ratio < 0.95) { :where(body.page-regent) .not-voted-list { --cols: var(--c1); --rows: var(--r1); } }
+  @container nv (0.95 <= aspect-ratio < 1.25) { :where(body.page-regent) .not-voted-list { --cols: var(--c2); --rows: var(--r2); } }
+  @container nv (1.25 <= aspect-ratio < 1.5) { :where(body.page-regent) .not-voted-list { --cols: var(--c3); --rows: var(--r3); } }
+  @container nv (1.5 <= aspect-ratio < 1.75) { :where(body.page-regent) .not-voted-list { --cols: var(--c4); --rows: var(--r4); } }
+  @container nv (1.75 <= aspect-ratio < 2.5) { :where(body.page-regent) .not-voted-list { --cols: var(--c5); --rows: var(--r5); } }
+  @container nv (2.5 <= aspect-ratio < 3.6) { :where(body.page-regent) .not-voted-list { --cols: var(--c6); --rows: var(--r6); } }
+  @container nv (3.6 <= aspect-ratio < 5) { :where(body.page-regent) .not-voted-list { --cols: var(--c7); --rows: var(--r7); } }
+  @container nv (aspect-ratio >= 5) { :where(body.page-regent) .not-voted-list { --cols: var(--c8); --rows: var(--r8); } }
+  /* The list's own size is the names' size. A column is 11.25em (a name's budget) and takes more of a row's spare room
+     up to its longest name, so few names show in full and sit in the middle. The floor is 11px (0.6875rem, so a zoom
+     still enlarges it): smaller names are hard to read, and hidden ones give no sign they are there, so the floor is as
+     low as reading allows. Under it the columns stay 11.25em and the extra rows scroll. */
+  :where(body.page-regent) .not-voted-list {
+    --gap: calc(var(--u) * 0.35); --colgap: calc(var(--u) * 0.7);
+    font-size: max(0.8125rem, calc(var(--u) * 1.5));
+    font-size: clamp(0.6875rem, min(calc((100cqh / var(--rows) - var(--gap)) / 1.67), calc(((100cqw + var(--colgap)) / var(--cols) - var(--colgap)) / 11.25)), calc(var(--u) * 2.6));
+    grid-template-columns: repeat(auto-fit, minmax(min(calc(11.25em - 0.5px), 100%), max-content));
+    justify-content: center; align-content: start; gap: var(--gap) var(--colgap);
+  }
+  :where(body.page-regent) .not-voted-list li { position: relative; padding: 0.12em 0.25em; font-size: 1em; }   /* relative: the hidden word stays inside the box that scrolls */
+  :where(body.page-regent) .nv-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* A candidate on screen: the poll name, photo and facts at the left (the events under the photo), the count and
+     names at the right. The facts take the width beside the photo; every label has the same width (5.5em, or a fifth
+     of the panel when that is narrower), so the values line up and a long label ("Coffee chats") wraps, not a value. */
+  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: auto auto minmax(0, 1fr); column-gap: calc(var(--u) * 2.5); align-items: start; }
+  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) > #regent-heading { grid-area: 1 / 1; }
+  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) > .poll-name { grid-area: 2 / 1; font-size: max(2rem, calc(var(--u) * 2.6)); }
+  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) > #regent-candidate { grid-area: 3 / 1; max-height: calc(100% - var(--u) * 1.25); overflow-y: auto; }   /* 100% less its top margin */
+  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) > #regent-waiting-open { grid-area: 1 / 2 / -1 / 3; align-self: center; }
+  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) > #regent-live-board { grid-area: 1 / 2 / -1 / 3; align-self: stretch; height: 100%; }
+  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) .counter-label { margin-top: 0; }
+  :where(body.page-regent) .regent-candidate { display: flow-root; margin: calc(var(--u) * 1.25) 0 0; padding: calc(var(--u) * 1.1); text-align: left; container-type: inline-size; }
+  :where(body.page-regent) .regent-candidate img { float: left; width: min(calc(var(--u) * 9.5), 27cqi); height: auto; aspect-ratio: 3 / 4; margin: 0 calc(var(--u) * 1.1) calc(var(--u) * 0.6) 0; }
+  :where(body.page-regent) .rc-row { gap: calc(var(--u) * 0.6); margin-bottom: calc(var(--u) * 0.3); font-size: max(clamp(0.95rem, 1.9vw, 1.5rem), calc(var(--u) * 1.6)); line-height: 1.3; }
+  :where(body.page-regent) .regent-candidate:has(> img) .rc-row { margin-left: calc(min(calc(var(--u) * 9.5), 27cqi) + var(--u) * 1.1); }   /* a row under the photo keeps the column */
+  :where(body.page-regent) .rc-label { flex: none; width: min(5.5em, 21cqi); min-width: 0; }
+  :where(body.page-regent) .rc-events { clear: left; gap: calc(var(--u) * 0.35); margin: 0; padding-top: calc(var(--u) * 0.8); }
+  :where(body.page-regent) .rc-chip { overflow: hidden; padding: 0.1em 0.55em; font-size: max(clamp(0.7rem, 1.2vw, 0.95rem), calc(var(--u) * 1.1)); text-overflow: ellipsis; white-space: nowrap; }
+
+  :where(body.page-regent) #regent-session-ended { padding-top: 12vh; }
+  :where(body.page-regent) #regent-session-ended img { width: calc(var(--u) * 6); height: calc(var(--u) * 6); }
+  :where(body.page-regent) #regent-session-ended h1 { font-size: max(2rem, calc(var(--u) * 3.5)); }
+  :where(body.page-regent) #regent-session-ended p { max-width: calc(var(--u) * 60); font-size: max(1.2rem, calc(var(--u) * 1.75)); }
+}
+/* A squarer projector (4:3, 16:10) with a candidate: the halves are equal and the count moves to the left under the
+   poll name, so the facts have room beside the photo and the names at the right get the whole height (on 16:9, or a
+   short window, the left has no room for it). The live board's pieces become cells of the board's grid (this layout
+   places them itself, also when the board is crowded). From 73 names the names take 7 parts of 12, as on 16:9: half the
+   width holds only 3 columns of whole names at 11px, which run out of height at about 80 names; 7 parts hold 4. */
+@media (min-width: 769px) and (min-height: 700px) and (max-aspect-ratio: 17/10) {
+  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; grid-template-areas: "kicker heading" "poll box" "label box" "count box" "cand box" "cand key"; }
+  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)):has(.not-voted-list > li:nth-child(73)) { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) > #regent-heading { grid-area: kicker; }
+  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) > .poll-name { grid-area: poll; }
+  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) > #regent-candidate { grid-area: cand; margin-top: calc(var(--u) * 0.8); max-height: calc(100% - var(--u) * 0.8); }
+  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) > #regent-live-board { display: contents; }
+  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) .counter-label { grid-area: label; margin-top: calc(var(--u) * 0.7); }
+  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) .counter { grid-area: count; line-height: 1; }
+  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) #regent-not-voted-heading { grid-area: heading; align-self: center; max-width: calc(var(--u) * 50); margin: 0 auto; }
+  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) .nv-box { grid-area: box; align-self: stretch; margin-top: calc(var(--u) * 0.7); }
+  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) .nv-box:has(> .not-voted-list > .nv-note) { align-self: center; margin-top: 0; }
+  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) .banner-complete { grid-area: box; align-self: start; justify-self: center; width: 100%; }
+  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) #regent-live-board::after { grid-area: key; align-self: auto; margin-top: calc(var(--u) * 0.5); }
+}
+
+/* ── Vote screen (voting.html) ──
+   One reading column: the page title with the term, then one step card at a time (code, waiting, ballot, removed,
+   ended). The ballot pieces (choices, candidate card, lock-in, quiz) are the vote screen rules near the top of this file.
+   Nothing here gives a display (other than none) to an element the script hides with .hidden; nothing is !important. */
+:where(body.page-voting) main.portal-container { max-width: calc(var(--reading-max) + 3rem); }
+/* On phones (landscape too: wide but short) the page title gives way while a ballot or an upcoming candidate is on
+   screen, so the choices sit higher */
+@media (max-width: 768px), (max-height: 500px) {
+  :where(body.page-voting) main:has(> #step-vote:not(.hidden), > #step-waiting:not(.hidden) > #waiting-candidate:not(.hidden)) > .page-head { display: none; }
+}
+:where(body.page-voting) #step-enter-code, :where(body.page-voting) #step-waiting, :where(body.page-voting) #step-vote,
+:where(body.page-voting) #step-kicked, :where(body.page-voting) #step-ended { text-align: center; }
+
+/* Join card: the white crest on a maroon seal with a thin gold ring inside it (gold only on maroon), so it shows on paper */
+:where(body.page-voting) .vote-crest { display: block; box-sizing: content-box; width: 44px; height: 44px; padding: 10px; margin: 0 auto 0.75rem; object-fit: contain; border-radius: 50%; background: var(--maroon); box-shadow: inset 0 0 0 3px var(--maroon), inset 0 0 0 4px var(--gold); }
+:where(body.page-voting) #btn-join { width: 100%; max-width: 280px; }
+:where(body.page-voting) #join-error, :where(body.page-voting) #vote-error, :where(body.page-voting) .vote-note-bad { margin-top: 0.75rem; color: var(--bad); font-weight: 600; }
+
+/* "Poll 2 of 5": the 13px caps label over the card title. Empty lines take no room. */
+:where(body.page-voting) #poll-counter, :where(body.page-voting) #vote-counter { margin-bottom: 0.25rem; font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-variant-numeric: tabular-nums lining-nums; }
+:where(body.page-voting) #poll-counter:empty, :where(body.page-voting) #vote-counter:empty, :where(body.page-voting) #poll-type-label:empty,
+:where(body.page-voting) #waiting-next:empty, :where(body.page-voting) #waiting-debug:empty, :where(body.page-voting) #vote-options:empty { display: none; }
+/* The session's own title (what Standards typed) sits over the poll name like a term line */
+:where(body.page-voting) #session-title { margin-bottom: 0.15rem; font: italic 400 1rem/1.4 var(--font-serif); color: var(--muted); }
+:where(body.page-voting) #poll-title { margin-bottom: 0.25rem; }
+:where(body.page-voting) #poll-type-label { font-size: 0.9375rem; color: var(--muted); }
+/* What Standards typed can be one long unbroken run ("Treasurer/Corresponding-Secretary/..."): wrap it, never widen the page */
+:where(body.page-voting) #session-title, :where(body.page-voting) #poll-title, :where(body.page-voting) #waiting-next,
+:where(body.page-voting) #vote-next, :where(body.page-voting) #vote-confirm { overflow-wrap: anywhere; }
+/* "Up next: ..." in ink (gold text would vanish on paper), under a thin rule */
+:where(body.page-voting) #waiting-next, :where(body.page-voting) #vote-next { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--line); font-weight: 600; color: var(--ink); }
+:where(body.page-voting) #waiting-debug { margin-top: 0.5rem; font-size: 0.875rem; color: var(--muted); }
+
+/* After a vote: a notice in the good pair with a check mark, above Change vote (screen readers skip the mark) */
+:where(body.page-voting) #vote-confirm { margin: 0.5rem 0 0; padding: 0.75rem 1rem; background: var(--good-bg); border-left: 3px solid var(--good); border-radius: 0 var(--radius) var(--radius) 0; color: var(--ink); text-align: left; }
+:where(body.page-voting) #vote-confirm::before { content: '\2713'; content: '\2713' / ''; margin-right: 0.4em; font-weight: 700; color: var(--good); }
+
+/* The narrowest phones (320px): 16px card padding instead of 20px, so the five scorecard choices stay 44px wide with the
+   8px gap that keeps the pick's focus ring clear of the next choice */
+@media (max-width: 340px) {
+  :where(body.page-voting) main.portal-container > .portal-card { --card-pad: 16px; }
+}
+
+/* Removed and ended: a chip or the coat of arms, the title, one line, one action */
+:where(body.page-voting) #step-kicked, :where(body.page-voting) #step-ended { padding-top: 2rem; padding-bottom: 2rem; }
+:where(body.page-voting) #step-kicked .chip { margin-bottom: 0.75rem; }
+:where(body.page-voting) .vote-arms { display: block; width: auto; height: 56px; margin: 0 auto 1rem; }
+:where(body.page-voting) #step-kicked p, :where(body.page-voting) #step-ended p { max-width: 34rem; margin: 0 auto 1.5rem; }
+:where(body.page-voting) #step-ended p { color: var(--muted); }

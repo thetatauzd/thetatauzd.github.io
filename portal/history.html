@@ -6,93 +6,13 @@
   <title>Session History | Brother Portal</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=58">
+  <link rel="stylesheet" href="css/portal.css?v=59">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <style id="auth-wall">.auth-pending>header,.auth-pending>main,.auth-pending>.portal-container{display:none!important}.auth-spinner{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f5f5f5;z-index:9999}.auth-spinner .sp{width:40px;height:40px;border:4px solid #eee;border-top-color:#8B0000;border-radius:50%;animation:authspin .7s linear infinite}@keyframes authspin{to{transform:rotate(360deg)}}</style>
-  <style>
-    .session-card { transition: border-color 0.2s; }
-    .session-card.expanded { border-color: #FFCC33; }
-    .session-head { cursor: pointer; }
-    .session-head-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
-    .session-head h3 { margin: 0; }
-    .session-title { color: #8B0000; }
-    .session-code { font-family: monospace; color: #888; font-weight: 500; font-size: 0.95rem; margin-left: 0.5rem; }
-    .session-meta { display: flex; gap: 1.25rem; flex-wrap: wrap; color: #888; font-size: 0.9rem; margin: 0.35rem 0 0; }
-    .session-actions .btn { font-size: 0.85rem; padding: 0.3rem 0.75rem; margin-left: 0.35rem; }
-    .delete-btn { font-size: 0.85rem; padding: 0.3rem 0.75rem; margin-left: 0.35rem; background: #c62828; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
-    .delete-btn:hover { background: #a01010; }
-    .session-body { display: none; margin-top: 1rem; border-top: 1px solid #eee; padding-top: 1rem; }
-    .session-card.expanded .session-body { display: block; }
-    .expand-hint { font-size: 0.8rem; color: #aaa; margin: 0.35rem 0 0; }
-    .no-history { color: #999; text-align: center; padding: 3rem; }
-
-    .section-title { font-size: 1rem; color: #8B0000; margin: 1rem 0 0.5rem; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
-    .section-title .count-pill { display: inline-block; background: #eee; color: #555; border-radius: 10px; padding: 0.05rem 0.55rem; font-size: 0.78rem; font-weight: 600; }
-    .cand-search { margin-left: auto; border: 1px solid #ccc; border-radius: 6px; padding: 0.4rem 0.7rem; font: inherit; font-size: 0.9rem; max-width: 240px; width: 100%; }
-
-    .cand { border: 1px solid #eee; border-radius: 8px; margin-bottom: 0.4rem; background: #fff; }
-    .cand[open] { border-color: #FFCC33; }
-    .cand > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0.8rem; }
-    .cand > summary::-webkit-details-marker { display: none; }
-    .cand > summary::before { content: '▸'; color: #999; font-size: 0.8rem; transition: transform 0.15s; flex-shrink: 0; }
-    .cand[open] > summary::before { transform: rotate(90deg); }
-    .cand-name { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .cand-chips { display: flex; gap: 0.35rem; flex-wrap: wrap; justify-content: flex-end; }
-    .rchip { font-family: monospace; font-size: 0.8rem; font-weight: 700; padding: 0.1rem 0.5rem; border-radius: 10px; background: #eee; color: #555; white-space: nowrap; }
-    .rchip.pass { background: #e8f5e9; color: #2e7d32; }
-    .rchip.fail { background: #ffebee; color: #c62828; }
-    .cand.hidden { display: none; }
-
-    .rd { padding: 0.6rem 0.9rem 0.9rem 2rem; border-top: 1px solid #f2f2f2; }
-    .rd-head { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.2rem; }
-    .rd-round { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: #b8960c; font-weight: 700; }
-    .rd-name { font-weight: 600; }
-    .rd-type { color: #999; font-size: 0.85rem; }
-    .rd-line { margin: 0 0 0.5rem; font-weight: 600; color: #444; font-size: 0.95rem; }
-    .rd-muted { color: #999; font-size: 0.9rem; margin: 0; }
-    .rd .results-table { border-collapse: collapse; margin: 0 0 0.5rem; font-size: 0.9rem; }
-    .rd .results-table th, .rd .results-table td { padding: 0.25rem 1rem 0.25rem 0; text-align: left; border-bottom: 1px solid #eee; }
-    .dist { display: grid; gap: 0.25rem; max-width: 420px; margin-bottom: 0.6rem; }
-    .dist-row { display: grid; grid-template-columns: 4.5rem 1fr 3rem; align-items: center; gap: 0.5rem; font-size: 0.85rem; }
-    .dist-k { font-family: monospace; font-weight: 700; text-align: right; }
-    .dist-n { color: #666; }
-    .hbar { display: block; height: 10px; background: #eee; border-radius: 5px; overflow: hidden; }
-    .hbar-fill { display: block; height: 100%; border-radius: 5px; }
-    .vgroups { display: grid; gap: 0.3rem; font-size: 0.88rem; }
-    .vgroup { display: flex; gap: 0.6rem; align-items: baseline; }
-    .vg-label { font-weight: 700; flex: 0 0 7.5rem; font-family: monospace; }
-    .vg-names { color: #444; line-height: 1.45; }
-
-    .secret-note { color: #777; font-size: 0.9rem; margin: 0 0 1rem; }
-    .year-group { margin-bottom: 1.25rem; }
-    .year-group > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.75rem; padding: 0.4rem 0; margin-bottom: 0.5rem; }
-    .year-group > summary::-webkit-details-marker { display: none; }
-    .year-group > summary::before { content: '▸'; color: #999; font-size: 0.95rem; transition: transform 0.15s; }
-    .year-group[open] > summary::before { transform: rotate(90deg); }
-    .yg-year { font-size: 1.35rem; font-weight: 700; color: #8B0000; }
-    .count-pill { display: inline-block; background: #eee; color: #555; border-radius: 10px; padding: 0.05rem 0.55rem; font-size: 0.78rem; font-weight: 600; }
-    .session-label { display: inline-block; vertical-align: middle; margin-left: 0.5rem; background: #fff8e1; color: #7a5d00; border: 1px solid #FFCC33; border-radius: 10px; padding: 0.05rem 0.6rem; font-size: 0.78rem; font-weight: 600; }
-    .session-edit { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: flex-end; margin-top: 0.75rem; padding: 0.75rem; background: #fafafa; border: 1px solid #eee; border-radius: 8px; }
-    .session-edit.hidden { display: none; }
-    .session-edit label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.8rem; color: #666; flex: 1 1 12rem; min-width: 0; }
-    .session-edit input { border: 1px solid #ccc; border-radius: 6px; padding: 0.45rem 0.6rem; font: inherit; font-size: 0.95rem; width: 100%; box-sizing: border-box; }
-    .se-buttons { display: flex; gap: 0.4rem; }
-    .se-buttons .btn { font-size: 0.85rem; padding: 0.4rem 0.85rem; }
-    .other-poll { border: 1px solid #eee; border-radius: 8px; margin-bottom: 0.4rem; }
-    .other-poll > summary { list-style: none; cursor: pointer; display: flex; gap: 0.75rem; align-items: center; padding: 0.55rem 0.8rem; }
-    .other-poll > summary::-webkit-details-marker { display: none; }
-    .other-poll .op-name { font-weight: 600; flex: 1; }
-    .other-poll .op-result { color: #444; font-size: 0.9rem; }
-    @media (max-width: 640px) {
-      .cand-chips { justify-content: flex-start; }
-      .vg-label { flex-basis: 5.5rem; }
-      .rd { padding-left: 1rem; }
-    }
-  </style>
 </head>
-<body class="auth-pending">
+<body class="auth-pending page-history">
   <div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div>
   <header class="portal-header">
     <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>Session History</h1></div>
@@ -137,18 +57,20 @@
   </header>
 
   <main class="portal-container">
-    <p class="secret-note">Every vote is a secret ballot: history keeps the totals only, never who voted what.</p>
+    <h1 class="page-title">Session history</h1>
+    <span class="title-rule" aria-hidden="true"></span>
+    <p class="secret-note banner">Every vote is a secret ballot: history keeps the totals only, never who voted what.</p>
     <datalist id="label-suggestions"></datalist>
     <div id="history-list"></div>
-    <div id="loading" class="portal-card" style="text-align:center; color:#999;">Loading sessions...</div>
+    <div id="loading" class="portal-card">Loading sessions...</div>
   </main>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
-  <script src="js/firebase-config.js?v=58"></script>
-  <script src="js/auth.js?v=58"></script>
-  <script src="js/db.js?v=58"></script>
+  <script src="js/firebase-config.js?v=59"></script>
+  <script src="js/auth.js?v=59"></script>
+  <script src="js/db.js?v=59"></script>
   <script>
   (function() {
     'use strict';
@@ -275,7 +197,7 @@
     function roundSummaryText(r) {
       if (r.kind === 'score') {
         return signed(r.total) + ' total · avg ' + signed(Number(r.avg.toFixed(2))) + ' · ' + plural(r.count, 'ballot') +
-          (r.minScore ? ' · cutoff ' + r.minScore : '');
+          (r.minScore ? ' · cutoff ' + esc(r.minScore) : '');
       }
       if (!r.stats.total) return 'No votes';
       if (r.stats.hasYN) return r.stats.pct + '% yes · ' + plural(r.stats.total, 'ballot');
@@ -284,7 +206,7 @@
     }
     function optionColor(o) {
       var l = lower(o);
-      return l === 'yes' ? '#2e7d32' : (l === 'no' ? '#c62828' : '#999');
+      return l === 'yes' ? 'var(--good)' : (l === 'no' ? 'var(--bad)' : 'var(--waived)');
     }
     /** One bar per choice with its share of the ballots. rows: [{ label, pct, color }] */
     function shareBars(rows) {
@@ -317,13 +239,13 @@
     }
 
     function renderRoundDetail(r) {
-      var html = '<div class="rd"><div class="rd-head"><span class="rd-round">Round ' + r.round + '</span>' +
-        '<span class="rd-name">' + esc(r.pollName) + '</span><span class="rd-type">' + typeLabel(r.type) + '</span></div>';
+      var html = '<div class="rd"><div class="rd-head"><span class="rd-round">Round ' + esc(r.round) + '</span>' +
+        '<span class="rd-name">' + esc(r.pollName) + '</span><span class="rd-type">' + esc(typeLabel(r.type)) + '</span></div>';
       html += '<p class="rd-line">' + roundSummaryText(r) + '</p>';
       if (r.kind === 'score') {
         if (r.dist) {
           html += shareBars(PortalDb.SCORE_STEPS.map(function(k) {
-            return { label: signed(k), pct: pctOf(r.dist[String(k)] || 0, r.count), color: k > 0 ? '#2e7d32' : (k < 0 ? '#c62828' : '#999') };
+            return { label: signed(k), pct: pctOf(r.dist[String(k)] || 0, r.count), color: k > 0 ? 'var(--good)' : (k < 0 ? 'var(--bad)' : 'var(--waived)') };
           }));
         }
       } else if (r.stats.total) {
@@ -334,7 +256,8 @@
 
     function renderCandidate(c) {
       var chips = c.rounds.map(function(r) {
-        return '<span class="rchip ' + roundOutcome(r) + '" title="Round ' + r.round + ': ' + esc(roundSummaryText(r)) + '">R' + r.round + ' ' + roundChipText(r) + '</span>';
+        var outcome = roundOutcome(r);
+        return '<span class="chip rchip' + (outcome === 'pass' ? ' chip--good' : (outcome === 'fail' ? ' chip--bad' : '')) + '" title="Round ' + esc(r.round) + ': ' + esc(roundSummaryText(r)) + '">R' + esc(r.round) + ' ' + roundChipText(r) + '</span>';
       }).join('');
       return '<details class="cand" data-name="' + esc(c.name.toLowerCase()) + '"><summary>' +
         '<span class="cand-name">' + (c.number ? '#' + c.number + ' ' : '') + esc(c.name) + '</span>' +
@@ -389,7 +312,7 @@
       var counts = {};
       sh.rows.forEach(function(r) { counts[r.option] = r.votes; });
       return '<details class="other-poll"><summary><span class="op-name">' + esc(p.name || '(unnamed)') +
-        ' <span class="rd-type">' + typeLabel(p.type) + '</span></span><span class="op-result">' + otherPollResult(p, item.agg) + '</span></summary>' +
+        ' <span class="rd-type">' + esc(typeLabel(p.type)) + '</span></span><span class="op-result">' + otherPollResult(p, item.agg) + '</span></summary>' +
         '<div class="rd">' + choiceBars(sh.rows.map(function(r) { return r.option; }), counts) + '</div></details>';
     }
 
@@ -413,13 +336,13 @@
       var html = '<div class="session-head">';
       html += '<div class="session-head-row">';
       html += '<h3><span class="session-title">' + esc(sessionDisplayTitle(s)) + '</span>' +
-        (s.label ? '<span class="session-label">' + esc(s.label) + '</span>' : '') +
+        (s.label ? '<span class="chip chip--info session-label">' + esc(s.label) + '</span>' : '') +
         '<span class="session-code">' + esc(s.accessCode || sid.substring(0, 8)) + '</span></h3>';
       html += '<div class="session-actions">' +
         '<button type="button" class="btn secondary edit-btn">Edit</button>' +
-        '<button type="button" class="btn btn-primary chapter-view-btn">Show Chapter</button>' +
-        '<button type="button" class="btn btn-primary export-btn">Export Excel</button>' +
-        '<button type="button" class="delete-btn">Delete</button></div>';
+        '<button type="button" class="btn secondary chapter-view-btn">Show chapter</button>' +
+        '<button type="button" class="btn secondary export-btn">Export Excel</button>' +
+        '<button type="button" class="btn danger delete-btn">Delete</button></div>';
       html += '</div>';
       html += '<div class="session-edit hidden">' +
         '<label>Name<input type="text" class="se-title" maxlength="80" placeholder="' + esc(typeLabel(s.sessionType) || 'Session') + '"></label>' +
@@ -432,16 +355,16 @@
       if (a.others.length) html += '<span>' + plural(a.others.length, 'other vote') + '</span>';
       html += '<span>' + plural(pollCount, 'poll') + '</span>';
       if (a.maxBallots) html += '<span>up to ' + plural(a.maxBallots, 'ballot') + '</span>';
-      html += '</div><p class="expand-hint">Click to expand</p></div>';
+      html += '</div><p class="expand-hint">Show details</p></div>';
 
       html += '<div class="session-body">';
       if (a.candidates.length) {
-        html += '<div class="section-title">Candidates <span class="count-pill">' + a.candidates.length + '</span>' +
+        html += '<div class="section-title">Candidates <span class="chip">' + a.candidates.length + '</span>' +
           '<input type="search" class="cand-search" placeholder="Find a candidate…" autocomplete="off"></div>';
         html += '<div class="cand-list">' + a.candidates.map(renderCandidate).join('') + '</div>';
       }
       if (a.others.length) {
-        html += '<div class="section-title">Other votes <span class="count-pill">' + a.others.length + '</span></div>';
+        html += '<div class="section-title">Other votes <span class="chip">' + a.others.length + '</span></div>';
         html += a.others.map(renderOtherPoll).join('');
       }
       if (!a.candidates.length && !a.others.length) html += '<p class="rd-muted">No polls were run in this session.</p>';
@@ -655,7 +578,7 @@
             var group = document.createElement('details');
             group.className = 'year-group';
             if (i === 0) group.open = true;
-            group.innerHTML = '<summary><span class="yg-year">' + esc(y) + '</span><span class="count-pill yg-count"></span></summary>';
+            group.innerHTML = '<summary><span class="yg-year">' + esc(y) + '</span><span class="chip yg-count"></span></summary>';
             var body = document.createElement('div');
             body.className = 'year-body';
             groups[y].forEach(function(item) { body.appendChild(renderSession(item.sid, item.s)); });
