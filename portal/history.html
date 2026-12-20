@@ -57,10 +57,12 @@
   </header>
 
   <main class="portal-container">
-    <p class="secret-note">Every vote is a secret ballot: history keeps the totals only, never who voted what.</p>
+    <h2 class="page-title">Session history</h2>
+    <span class="title-rule" aria-hidden="true"></span>
+    <p class="secret-note banner">Every vote is a secret ballot: history keeps the totals only, never who voted what.</p>
     <datalist id="label-suggestions"></datalist>
     <div id="history-list"></div>
-    <div id="loading" class="portal-card" style="text-align:center; color:#999;">Loading sessions...</div>
+    <div id="loading" class="portal-card">Loading sessions...</div>
   </main>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
@@ -204,7 +206,7 @@
     }
     function optionColor(o) {
       var l = lower(o);
-      return l === 'yes' ? '#2e7d32' : (l === 'no' ? '#c62828' : '#999');
+      return l === 'yes' ? 'var(--good)' : (l === 'no' ? 'var(--bad)' : 'var(--waived)');
     }
     /** One bar per choice with its share of the ballots. rows: [{ label, pct, color }] */
     function shareBars(rows) {
@@ -243,7 +245,7 @@
       if (r.kind === 'score') {
         if (r.dist) {
           html += shareBars(PortalDb.SCORE_STEPS.map(function(k) {
-            return { label: signed(k), pct: pctOf(r.dist[String(k)] || 0, r.count), color: k > 0 ? '#2e7d32' : (k < 0 ? '#c62828' : '#999') };
+            return { label: signed(k), pct: pctOf(r.dist[String(k)] || 0, r.count), color: k > 0 ? 'var(--good)' : (k < 0 ? 'var(--bad)' : 'var(--waived)') };
           }));
         }
       } else if (r.stats.total) {
@@ -337,9 +339,9 @@
         '<span class="session-code">' + esc(s.accessCode || sid.substring(0, 8)) + '</span></h3>';
       html += '<div class="session-actions">' +
         '<button type="button" class="btn secondary edit-btn">Edit</button>' +
-        '<button type="button" class="btn btn-primary chapter-view-btn">Show Chapter</button>' +
-        '<button type="button" class="btn btn-primary export-btn">Export Excel</button>' +
-        '<button type="button" class="delete-btn">Delete</button></div>';
+        '<button type="button" class="btn secondary chapter-view-btn">Show chapter</button>' +
+        '<button type="button" class="btn secondary export-btn">Export Excel</button>' +
+        '<button type="button" class="btn secondary delete-btn">Delete</button></div>';
       html += '</div>';
       html += '<div class="session-edit hidden">' +
         '<label>Name<input type="text" class="se-title" maxlength="80" placeholder="' + esc(typeLabel(s.sessionType) || 'Session') + '"></label>' +
