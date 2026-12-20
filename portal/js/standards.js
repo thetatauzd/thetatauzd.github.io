@@ -1481,6 +1481,7 @@
       $('ap-status').className = 'poll-status hidden';
       $('ap-vote-text').textContent = '0 / 0';
       $('ap-vote-note').textContent = '';
+      $('ap-offline').textContent = '\u2014';   // the stat tiles' empty placeholder: no poll, no count
       $('ap-bar-fill').style.width = '0%';
       $('ap-hint').textContent = total
         ? 'Every poll has run. Export the results or end the session above.'
@@ -1539,6 +1540,9 @@
   }
 
   function updateVoteCount() {
+    // No poll on screen: the tiles keep the empty state renderActivePoll gave them (a brother joining or leaving
+    // would otherwise put back the last poll's counts).
+    if (!getCurrentPollData()) { renderWaitingOn(); return; }
     var total = connectedCount;
     // Count votes from people still in the session against the session size;
     // votes from brothers removed since are still counted in the result, and
