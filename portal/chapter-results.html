@@ -172,8 +172,8 @@
 
       var info = document.createElement('div');
       info.className = 'summary-info stat-tiles';
-      info.innerHTML = tile('Threshold', threshold + '%') + tile('Passed', passCount, 'cr-pass') +
-        tile('Did not pass', failCount, 'cr-fail');
+      info.innerHTML = tile('Threshold', threshold + '%') + tile('Passed', passCount) +
+        tile('Did not pass', failCount, 'is-bad');
       section.appendChild(info);
 
       var grid = document.createElement('div');
@@ -212,7 +212,7 @@
         var info = document.createElement('div');
         info.className = 'summary-info stat-tiles';
         info.innerHTML = tile('Candidates', sorted.length) + tile('Voters', agg.totalVoters || 0) + tile('Min score', minScore) +
-          tile('Passed', passCount, 'cr-pass') + tile('Did not pass', failCount, 'cr-fail');
+          tile('Passed', passCount) + tile('Did not pass', failCount, 'is-bad');
         section.appendChild(info);
 
         var table = document.createElement('table');
