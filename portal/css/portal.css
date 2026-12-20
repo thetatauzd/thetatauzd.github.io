@@ -2617,11 +2617,13 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
    showed is never smaller than it was there: "Current poll" 2.5rem, the poll name 2rem, the count 4rem, the candidate's
    facts and event chips at their old sizes. The names take the room that is left (.nv-box): the count of names and the
    shape of that room pick the columns and rows (the step table), and each name's size fits those rows into the room's
-   height and those columns into its width, from a floor of 13px (or 1 --u) up to 2.6 --u. Under the floor the names
-   scroll inside their box, never the page. A name shows in full up to about 22 letters, longer when a column has room.
-   With a candidate on screen the poll name, photo and facts sit at the left and the count and names at the right; the
-   candidate panel scrolls inside itself if it cannot fit. Phones (and short screens) get one scrolling column with
-   names that wrap. */
+   height and those columns into its width, from a floor of 11px up to 2.6 --u. A crowded board (more than 40 names)
+   puts the count, "Still need to vote" and the offline key on one row, so every name shows (90 names at 1280x720,
+   1024x768 and 1366x768, beside a candidate too, at 11.7px or more). Only under the floor (past about 100 names
+   beside a candidate on 4:3, 120 on 16:9) do the names scroll inside their box, never the page. A name shows in full
+   up to about 22 letters, longer when a column has room. With a candidate on screen the poll name, photo and facts sit
+   at the left and the count and names at the right; the candidate panel scrolls inside itself if it cannot fit. Phones
+   (and short screens) get one scrolling column with names that wrap. */
 body:where(.page-regent) { min-height: 100vh; background: var(--maroon); color: #fff; }
 :where(body.page-regent) .portal-card { color: var(--text); }
 
@@ -2714,8 +2716,17 @@ body:where(.page-regent) { min-height: 100vh; background: var(--maroon); color: 
   :where(body.page-regent) .counter { font-size: max(4rem, calc(var(--u) * 5)); }
   :where(body.page-regent) #regent-not-voted-heading { max-width: calc(var(--u) * 50); gap: calc(var(--u) * 1.25); margin: calc(var(--u) * 0.8) auto calc(var(--u) * 0.7); font-size: max(1rem, calc(var(--u) * 1.8)); }
   :where(body.page-regent) .banner-complete { max-width: calc(var(--u) * 50); margin-top: calc(var(--u) * 2); padding: calc(var(--u) * 1.25) calc(var(--u) * 2); font-size: calc(var(--u) * 2.5); }
-  /* A crowded board (more than 40 names) gives the names a little more room: a smaller poll name */
+  /* A crowded board (more than 40 names) gives the names more room: a smaller poll name, and one row for
+     "Voted 12 / 90" and "Still need to vote (78)" (the offline key under it), so the names get the height of the two
+     rows and the key line. The 4:3 candidate layout below places these pieces itself. */
   :where(body.page-regent) #regent-board:has(.not-voted-list > li:nth-child(41)) .poll-name { font-size: max(2rem, calc(var(--u) * 2.5)); }
+  :where(body.page-regent) #regent-live-board:has(.not-voted-list > li:nth-child(41)) { display: grid; grid-template: ". label count heading ." auto ". label count key ." auto "box box box box box" minmax(0, 1fr) / minmax(0, 1fr) auto auto minmax(0, calc(var(--u) * 50)) minmax(0, 1fr); column-gap: calc(var(--u) * 0.6); align-items: center; }   /* the outer columns centre the row */
+  :where(body.page-regent) #regent-live-board:has(.not-voted-list > li:nth-child(41)) .counter-label { grid-area: label; margin-top: 0; }
+  :where(body.page-regent) #regent-live-board:has(.not-voted-list > li:nth-child(41)) .counter { grid-area: count; white-space: nowrap; }
+  :where(body.page-regent) #regent-live-board:has(.not-voted-list > li:nth-child(41)) #regent-not-voted-heading { grid-area: 1 / 4 / 3 / 5; max-width: none; margin: 0 0 0 calc(var(--u) * 0.6); }
+  :where(body.page-regent) #regent-live-board:has(.not-voted-list > li:nth-child(41)):has(.nv-off) #regent-not-voted-heading { grid-row: 1; align-self: end; }
+  :where(body.page-regent) #regent-live-board:has(.not-voted-list > li:nth-child(41))::after { grid-area: key; align-self: start; margin-top: calc(var(--u) * 0.2); }
+  :where(body.page-regent) #regent-live-board:has(.not-voted-list > li:nth-child(41)) .nv-box { grid-area: box; align-self: stretch; margin-top: calc(var(--u) * 0.7); }
 
   /* The names: .nv-box takes the room left and is the size container the names fit into (it scrolls only when the
      names would be under the floor). A closed vote's note sits in the middle of that room instead (no size containment
@@ -2736,55 +2747,58 @@ body:where(.page-regent) { min-height: 100vh; background: var(--maroon); color: 
        f = min((H / r - g) / 1.67, ((W + G) / c - G) / 11.25),
      held between the floor and 2.6 --u. The count of names (:has counts them) picks a step that covers N names up to
      the next step's first count less one, with r = ceil(that count / c), so every count in the step fits. The shape
-     of the box (W / H, one of seven ranges, --c1/--r1 for the tallest to --c7/--r7 for the widest) picks c: the c that
+     of the box (W / H, one of eight ranges, --c1/--r1 for the tallest to --c8/--r8 for the widest) picks c: the c that
      gives the largest share, over every shape in its range and box heights of 22, 30, 40 and 55 --u, of the best size
      any c could give that count. Each range keeps at least 73% of the best size (most keep 80% or more).
-     node scripts/regent-steps.js prints this table: change the 11.25, 1.67, gaps or cap there and here together. */
-  :where(body.page-regent) .not-voted-list { --c1: 1; --r1: 2; --c2: 1; --r2: 2; --c3: 1; --r3: 2; --c4: 1; --r4: 2; --c5: 1; --r5: 2; --c6: 1; --r6: 2; --c7: 1; --r7: 2; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(3)) { --c1: 1; --r1: 4; --c2: 1; --r2: 4; --c3: 1; --r3: 4; --c4: 1; --r4: 4; --c5: 1; --r5: 4; --c6: 2; --r6: 2; --c7: 2; --r7: 2; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(5)) { --c1: 1; --r1: 6; --c2: 1; --r2: 6; --c3: 1; --r3: 6; --c4: 2; --r4: 3; --c5: 2; --r5: 3; --c6: 2; --r6: 3; --c7: 2; --r7: 3; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(7)) { --c1: 1; --r1: 8; --c2: 1; --r2: 8; --c3: 1; --r3: 8; --c4: 2; --r4: 4; --c5: 2; --r5: 4; --c6: 2; --r6: 4; --c7: 3; --r7: 3; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(9)) { --c1: 1; --r1: 10; --c2: 1; --r2: 10; --c3: 2; --r3: 5; --c4: 2; --r4: 5; --c5: 2; --r5: 5; --c6: 3; --r6: 4; --c7: 3; --r7: 4; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(11)) { --c1: 1; --r1: 12; --c2: 2; --r2: 6; --c3: 2; --r3: 6; --c4: 2; --r4: 6; --c5: 2; --r5: 6; --c6: 3; --r6: 4; --c7: 3; --r7: 4; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(13)) { --c1: 1; --r1: 14; --c2: 2; --r2: 7; --c3: 2; --r3: 7; --c4: 2; --r4: 7; --c5: 3; --r5: 5; --c6: 3; --r6: 5; --c7: 4; --r7: 4; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(15)) { --c1: 2; --r1: 8; --c2: 2; --r2: 8; --c3: 2; --r3: 8; --c4: 2; --r4: 8; --c5: 3; --r5: 6; --c6: 4; --r6: 4; --c7: 4; --r7: 4; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(17)) { --c1: 2; --r1: 9; --c2: 2; --r2: 9; --c3: 2; --r3: 9; --c4: 3; --r4: 6; --c5: 3; --r5: 6; --c6: 4; --r6: 5; --c7: 4; --r7: 5; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(19)) { --c1: 2; --r1: 10; --c2: 2; --r2: 10; --c3: 2; --r3: 10; --c4: 3; --r4: 7; --c5: 3; --r5: 7; --c6: 4; --r6: 5; --c7: 4; --r7: 5; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(21)) { --c1: 2; --r1: 11; --c2: 2; --r2: 11; --c3: 2; --r3: 11; --c4: 3; --r4: 8; --c5: 3; --r5: 8; --c6: 4; --r6: 6; --c7: 5; --r7: 5; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(23)) { --c1: 2; --r1: 12; --c2: 2; --r2: 12; --c3: 2; --r3: 12; --c4: 3; --r4: 8; --c5: 3; --r5: 8; --c6: 4; --r6: 6; --c7: 5; --r7: 5; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(25)) { --c1: 2; --r1: 13; --c2: 2; --r2: 13; --c3: 3; --r3: 9; --c4: 3; --r4: 9; --c5: 4; --r5: 7; --c6: 4; --r6: 7; --c7: 6; --r7: 5; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(27)) { --c1: 2; --r1: 14; --c2: 2; --r2: 14; --c3: 3; --r3: 10; --c4: 3; --r4: 10; --c5: 4; --r5: 7; --c6: 4; --r6: 7; --c7: 6; --r7: 5; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(29)) { --c1: 2; --r1: 15; --c2: 2; --r2: 15; --c3: 3; --r3: 10; --c4: 3; --r4: 10; --c5: 4; --r5: 8; --c6: 5; --r6: 6; --c7: 6; --r7: 5; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(31)) { --c1: 2; --r1: 16; --c2: 3; --r2: 11; --c3: 3; --r3: 11; --c4: 3; --r4: 11; --c5: 4; --r5: 8; --c6: 5; --r6: 7; --c7: 6; --r7: 6; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(33)) { --c1: 2; --r1: 18; --c2: 3; --r2: 12; --c3: 3; --r3: 12; --c4: 4; --r4: 9; --c5: 4; --r5: 9; --c6: 5; --r6: 8; --c7: 6; --r7: 6; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(37)) { --c1: 2; --r1: 20; --c2: 3; --r2: 14; --c3: 3; --r3: 14; --c4: 4; --r4: 10; --c5: 4; --r5: 10; --c6: 5; --r6: 8; --c7: 7; --r7: 6; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(41)) { --c1: 3; --r1: 16; --c2: 3; --r2: 16; --c3: 4; --r3: 12; --c4: 4; --r4: 12; --c5: 5; --r5: 10; --c6: 6; --r6: 8; --c7: 7; --r7: 7; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(49)) { --c1: 3; --r1: 19; --c2: 3; --r2: 19; --c3: 4; --r3: 14; --c4: 4; --r4: 14; --c5: 6; --r5: 10; --c6: 7; --r6: 8; --c7: 8; --r7: 7; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(57)) { --c1: 3; --r1: 22; --c2: 4; --r2: 16; --c3: 4; --r3: 16; --c4: 5; --r4: 13; --c5: 6; --r5: 11; --c6: 7; --r6: 10; --c7: 8; --r7: 8; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(65)) { --c1: 3; --r1: 24; --c2: 4; --r2: 18; --c3: 4; --r3: 18; --c4: 5; --r4: 15; --c5: 6; --r5: 12; --c6: 8; --r6: 9; --c7: 9; --r7: 8; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(73)) { --c1: 4; --r1: 20; --c2: 4; --r2: 20; --c3: 5; --r3: 16; --c4: 5; --r4: 16; --c5: 7; --r5: 12; --c6: 8; --r6: 10; --c7: 9; --r7: 9; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(81)) { --c1: 4; --r1: 23; --c2: 4; --r2: 23; --c3: 5; --r3: 18; --c4: 6; --r4: 15; --c5: 7; --r5: 13; --c6: 8; --r6: 12; --c7: 10; --r7: 9; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(91)) { --c1: 4; --r1: 25; --c2: 5; --r2: 20; --c3: 5; --r3: 20; --c4: 6; --r4: 17; --c5: 8; --r5: 13; --c6: 9; --r6: 12; --c7: 10; --r7: 10; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(101)) { --c1: 4; --r1: 28; --c2: 5; --r2: 23; --c3: 6; --r3: 19; --c4: 7; --r4: 16; --c5: 8; --r5: 14; --c6: 9; --r6: 13; --c7: 11; --r7: 11; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(113)) { --c1: 5; --r1: 26; --c2: 5; --r2: 26; --c3: 6; --r3: 21; --c4: 7; --r4: 18; --c5: 8; --r5: 16; --c6: 10; --r6: 13; --c7: 12; --r7: 11; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(127)) { --c1: 5; --r1: 29; --c2: 6; --r2: 24; --c3: 7; --r3: 21; --c4: 8; --r4: 18; --c5: 9; --r5: 16; --c6: 10; --r6: 15; --c7: 12; --r7: 12; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(145)) { --c1: 6; --r1: 27; --c2: 6; --r2: 27; --c3: 7; --r3: 24; --c4: 8; --r4: 21; --c5: 9; --r5: 18; --c6: 11; --r6: 15; --c7: 14; --r7: 12; }
-  :where(body.page-regent) .not-voted-list:has(> li:nth-child(163)) { --c1: 6; --r1: 30; --c2: 7; --r2: 26; --c3: 7; --r3: 26; --c4: 9; --r4: 20; --c5: 10; --r5: 18; --c6: 12; --r6: 15; --c7: 14; --r7: 13; }
-  :where(body.page-regent) .not-voted-list { --cols: var(--c5); --rows: var(--r5); }
+     node scripts/regent-steps.js prints this table: change the 11.25, 1.67, gaps, cap or ranges there and here
+     together. */
+  :where(body.page-regent) .not-voted-list { --c1: 1; --r1: 2; --c2: 1; --r2: 2; --c3: 1; --r3: 2; --c4: 1; --r4: 2; --c5: 1; --r5: 2; --c6: 1; --r6: 2; --c7: 1; --r7: 2; --c8: 1; --r8: 2; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(3)) { --c1: 1; --r1: 4; --c2: 1; --r2: 4; --c3: 1; --r3: 4; --c4: 1; --r4: 4; --c5: 1; --r5: 4; --c6: 1; --r6: 4; --c7: 2; --r7: 2; --c8: 2; --r8: 2; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(5)) { --c1: 1; --r1: 6; --c2: 1; --r2: 6; --c3: 1; --r3: 6; --c4: 1; --r4: 6; --c5: 2; --r5: 3; --c6: 2; --r6: 3; --c7: 2; --r7: 3; --c8: 2; --r8: 3; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(7)) { --c1: 1; --r1: 8; --c2: 1; --r2: 8; --c3: 1; --r3: 8; --c4: 2; --r4: 4; --c5: 2; --r5: 4; --c6: 2; --r6: 4; --c7: 2; --r7: 4; --c8: 3; --r8: 3; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(9)) { --c1: 1; --r1: 10; --c2: 1; --r2: 10; --c3: 2; --r3: 5; --c4: 2; --r4: 5; --c5: 2; --r5: 5; --c6: 2; --r6: 5; --c7: 3; --r7: 4; --c8: 3; --r8: 4; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(11)) { --c1: 1; --r1: 12; --c2: 2; --r2: 6; --c3: 2; --r3: 6; --c4: 2; --r4: 6; --c5: 2; --r5: 6; --c6: 2; --r6: 6; --c7: 3; --r7: 4; --c8: 3; --r8: 4; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(13)) { --c1: 1; --r1: 14; --c2: 2; --r2: 7; --c3: 2; --r3: 7; --c4: 2; --r4: 7; --c5: 2; --r5: 7; --c6: 3; --r6: 5; --c7: 3; --r7: 5; --c8: 4; --r8: 4; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(15)) { --c1: 2; --r1: 8; --c2: 2; --r2: 8; --c3: 2; --r3: 8; --c4: 2; --r4: 8; --c5: 2; --r5: 8; --c6: 3; --r6: 6; --c7: 4; --r7: 4; --c8: 4; --r8: 4; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(17)) { --c1: 2; --r1: 9; --c2: 2; --r2: 9; --c3: 2; --r3: 9; --c4: 2; --r4: 9; --c5: 3; --r5: 6; --c6: 3; --r6: 6; --c7: 4; --r7: 5; --c8: 4; --r8: 5; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(19)) { --c1: 2; --r1: 10; --c2: 2; --r2: 10; --c3: 2; --r3: 10; --c4: 2; --r4: 10; --c5: 3; --r5: 7; --c6: 3; --r6: 7; --c7: 4; --r7: 5; --c8: 4; --r8: 5; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(21)) { --c1: 2; --r1: 11; --c2: 2; --r2: 11; --c3: 2; --r3: 11; --c4: 2; --r4: 11; --c5: 3; --r5: 8; --c6: 3; --r6: 8; --c7: 4; --r7: 6; --c8: 5; --r8: 5; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(23)) { --c1: 2; --r1: 12; --c2: 2; --r2: 12; --c3: 2; --r3: 12; --c4: 3; --r4: 8; --c5: 3; --r5: 8; --c6: 3; --r6: 8; --c7: 4; --r7: 6; --c8: 5; --r8: 5; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(25)) { --c1: 2; --r1: 13; --c2: 2; --r2: 13; --c3: 3; --r3: 9; --c4: 3; --r4: 9; --c5: 3; --r5: 9; --c6: 4; --r6: 7; --c7: 4; --r7: 7; --c8: 6; --r8: 5; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(27)) { --c1: 2; --r1: 14; --c2: 2; --r2: 14; --c3: 3; --r3: 10; --c4: 3; --r4: 10; --c5: 3; --r5: 10; --c6: 4; --r6: 7; --c7: 4; --r7: 7; --c8: 6; --r8: 5; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(29)) { --c1: 2; --r1: 15; --c2: 2; --r2: 15; --c3: 3; --r3: 10; --c4: 3; --r4: 10; --c5: 3; --r5: 10; --c6: 4; --r6: 8; --c7: 5; --r7: 6; --c8: 6; --r8: 5; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(31)) { --c1: 2; --r1: 16; --c2: 3; --r2: 11; --c3: 3; --r3: 11; --c4: 3; --r4: 11; --c5: 3; --r5: 11; --c6: 4; --r6: 8; --c7: 5; --r7: 7; --c8: 6; --r8: 6; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(33)) { --c1: 2; --r1: 18; --c2: 3; --r2: 12; --c3: 3; --r3: 12; --c4: 3; --r4: 12; --c5: 4; --r5: 9; --c6: 4; --r6: 9; --c7: 5; --r7: 8; --c8: 6; --r8: 6; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(37)) { --c1: 2; --r1: 20; --c2: 3; --r2: 14; --c3: 3; --r3: 14; --c4: 3; --r4: 14; --c5: 4; --r5: 10; --c6: 4; --r6: 10; --c7: 5; --r7: 8; --c8: 7; --r8: 6; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(41)) { --c1: 3; --r1: 16; --c2: 3; --r2: 16; --c3: 3; --r3: 16; --c4: 4; --r4: 12; --c5: 4; --r5: 12; --c6: 5; --r6: 10; --c7: 6; --r7: 8; --c8: 7; --r8: 7; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(49)) { --c1: 3; --r1: 19; --c2: 3; --r2: 19; --c3: 4; --r3: 14; --c4: 4; --r4: 14; --c5: 4; --r5: 14; --c6: 6; --r6: 10; --c7: 7; --r7: 8; --c8: 8; --r8: 7; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(57)) { --c1: 3; --r1: 22; --c2: 4; --r2: 16; --c3: 4; --r3: 16; --c4: 4; --r4: 16; --c5: 5; --r5: 13; --c6: 6; --r6: 11; --c7: 7; --r7: 10; --c8: 8; --r8: 8; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(65)) { --c1: 3; --r1: 24; --c2: 4; --r2: 18; --c3: 4; --r3: 18; --c4: 5; --r4: 15; --c5: 5; --r5: 15; --c6: 6; --r6: 12; --c7: 8; --r7: 9; --c8: 9; --r8: 8; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(73)) { --c1: 4; --r1: 20; --c2: 4; --r2: 20; --c3: 4; --r3: 20; --c4: 5; --r4: 16; --c5: 5; --r5: 16; --c6: 7; --r6: 12; --c7: 8; --r7: 10; --c8: 9; --r8: 9; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(81)) { --c1: 4; --r1: 23; --c2: 4; --r2: 23; --c3: 5; --r3: 18; --c4: 5; --r4: 18; --c5: 6; --r5: 15; --c6: 7; --r6: 13; --c7: 8; --r7: 12; --c8: 10; --r8: 9; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(91)) { --c1: 4; --r1: 25; --c2: 5; --r2: 20; --c3: 5; --r3: 20; --c4: 5; --r4: 20; --c5: 6; --r5: 17; --c6: 8; --r6: 13; --c7: 9; --r7: 12; --c8: 10; --r8: 10; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(101)) { --c1: 4; --r1: 28; --c2: 5; --r2: 23; --c3: 5; --r3: 23; --c4: 6; --r4: 19; --c5: 7; --r5: 16; --c6: 8; --r6: 14; --c7: 9; --r7: 13; --c8: 11; --r8: 11; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(113)) { --c1: 5; --r1: 26; --c2: 5; --r2: 26; --c3: 6; --r3: 21; --c4: 6; --r4: 21; --c5: 7; --r5: 18; --c6: 8; --r6: 16; --c7: 10; --r7: 13; --c8: 12; --r8: 11; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(127)) { --c1: 5; --r1: 29; --c2: 6; --r2: 24; --c3: 6; --r3: 24; --c4: 7; --r4: 21; --c5: 8; --r5: 18; --c6: 9; --r6: 16; --c7: 10; --r7: 15; --c8: 12; --r8: 12; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(145)) { --c1: 6; --r1: 27; --c2: 6; --r2: 27; --c3: 7; --r3: 24; --c4: 7; --r4: 24; --c5: 8; --r5: 21; --c6: 9; --r6: 18; --c7: 11; --r7: 15; --c8: 14; --r8: 12; }
+  :where(body.page-regent) .not-voted-list:has(> li:nth-child(163)) { --c1: 6; --r1: 30; --c2: 7; --r2: 26; --c3: 7; --r3: 26; --c4: 8; --r4: 23; --c5: 9; --r5: 20; --c6: 10; --r6: 18; --c7: 12; --r7: 15; --c8: 14; --r8: 13; }
+  :where(body.page-regent) .not-voted-list { --cols: var(--c6); --rows: var(--r6); }
   @container nv (aspect-ratio < 0.95) { :where(body.page-regent) .not-voted-list { --cols: var(--c1); --rows: var(--r1); } }
   @container nv (0.95 <= aspect-ratio < 1.25) { :where(body.page-regent) .not-voted-list { --cols: var(--c2); --rows: var(--r2); } }
-  @container nv (1.25 <= aspect-ratio < 1.75) { :where(body.page-regent) .not-voted-list { --cols: var(--c3); --rows: var(--r3); } }
-  @container nv (1.75 <= aspect-ratio < 2.5) { :where(body.page-regent) .not-voted-list { --cols: var(--c4); --rows: var(--r4); } }
-  @container nv (2.5 <= aspect-ratio < 3.6) { :where(body.page-regent) .not-voted-list { --cols: var(--c5); --rows: var(--r5); } }
-  @container nv (3.6 <= aspect-ratio < 5) { :where(body.page-regent) .not-voted-list { --cols: var(--c6); --rows: var(--r6); } }
-  @container nv (aspect-ratio >= 5) { :where(body.page-regent) .not-voted-list { --cols: var(--c7); --rows: var(--r7); } }
+  @container nv (1.25 <= aspect-ratio < 1.5) { :where(body.page-regent) .not-voted-list { --cols: var(--c3); --rows: var(--r3); } }
+  @container nv (1.5 <= aspect-ratio < 1.75) { :where(body.page-regent) .not-voted-list { --cols: var(--c4); --rows: var(--r4); } }
+  @container nv (1.75 <= aspect-ratio < 2.5) { :where(body.page-regent) .not-voted-list { --cols: var(--c5); --rows: var(--r5); } }
+  @container nv (2.5 <= aspect-ratio < 3.6) { :where(body.page-regent) .not-voted-list { --cols: var(--c6); --rows: var(--r6); } }
+  @container nv (3.6 <= aspect-ratio < 5) { :where(body.page-regent) .not-voted-list { --cols: var(--c7); --rows: var(--r7); } }
+  @container nv (aspect-ratio >= 5) { :where(body.page-regent) .not-voted-list { --cols: var(--c8); --rows: var(--r8); } }
   /* The list's own size is the names' size. A column is 11.25em (a name's budget) and takes more of a row's spare room
-     up to its longest name, so few names show in full and sit in the middle; under the floor the columns stay 11.25em
-     and the extra rows scroll. */
+     up to its longest name, so few names show in full and sit in the middle. The floor is 11px (0.6875rem, so a zoom
+     still enlarges it): smaller names are hard to read, and hidden ones give no sign they are there, so the floor is as
+     low as reading allows. Under it the columns stay 11.25em and the extra rows scroll. */
   :where(body.page-regent) .not-voted-list {
     --gap: calc(var(--u) * 0.35); --colgap: calc(var(--u) * 0.7);
     font-size: max(0.8125rem, calc(var(--u) * 1.5));
-    font-size: clamp(max(0.8125rem, var(--u)), min(calc((100cqh / var(--rows) - var(--gap)) / 1.67), calc(((100cqw + var(--colgap)) / var(--cols) - var(--colgap)) / 11.25)), calc(var(--u) * 2.6));
+    font-size: clamp(0.6875rem, min(calc((100cqh / var(--rows) - var(--gap)) / 1.67), calc(((100cqw + var(--colgap)) / var(--cols) - var(--colgap)) / 11.25)), calc(var(--u) * 2.6));
     grid-template-columns: repeat(auto-fit, minmax(min(calc(11.25em - 0.5px), 100%), max-content));
     justify-content: center; align-content: start; gap: var(--gap) var(--colgap);
   }
@@ -2816,20 +2830,23 @@ body:where(.page-regent) { min-height: 100vh; background: var(--maroon); color: 
 }
 /* A squarer projector (4:3, 16:10) with a candidate: the halves are equal and the count moves to the left under the
    poll name, so the facts have room beside the photo and the names at the right get the whole height (on 16:9, or a
-   short window, the left has no room for it). The live board's pieces become cells of the board's grid. */
+   short window, the left has no room for it). The live board's pieces become cells of the board's grid (this layout
+   places them itself, also when the board is crowded). From 73 names the names take 7 parts of 12, as on 16:9: half the
+   width holds only 3 columns of whole names at 11px, which run out of height at about 80 names; 7 parts hold 4. */
 @media (min-width: 769px) and (min-height: 700px) and (max-aspect-ratio: 17/10) {
   :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; grid-template-areas: "kicker heading" "poll box" "label box" "count box" "cand box" "cand key"; }
+  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)):has(.not-voted-list > li:nth-child(73)) { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
   :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) > #regent-heading { grid-area: kicker; }
   :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) > .poll-name { grid-area: poll; }
   :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) > #regent-candidate { grid-area: cand; margin-top: calc(var(--u) * 0.8); max-height: calc(100% - var(--u) * 0.8); }
   :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) > #regent-live-board { display: contents; }
   :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) .counter-label { grid-area: label; margin-top: calc(var(--u) * 0.7); }
   :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) .counter { grid-area: count; line-height: 1; }
-  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) #regent-not-voted-heading { grid-area: heading; align-self: center; margin-top: 0; margin-bottom: 0; }
+  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) #regent-not-voted-heading { grid-area: heading; align-self: center; max-width: calc(var(--u) * 50); margin: 0 auto; }
   :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) .nv-box { grid-area: box; align-self: stretch; margin-top: calc(var(--u) * 0.7); }
   :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) .nv-box:has(> .not-voted-list > .nv-note) { align-self: center; margin-top: 0; }
   :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) .banner-complete { grid-area: box; align-self: start; justify-self: center; width: 100%; }
-  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) #regent-live-board::after { grid-area: key; }
+  :where(body.page-regent) #regent-board:has(> #regent-candidate:not(.hidden)) #regent-live-board::after { grid-area: key; align-self: auto; margin-top: calc(var(--u) * 0.5); }
 }
 
 /* ── Vote screen (voting.html) ──
