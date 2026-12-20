@@ -458,8 +458,8 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
 
 /* Buttons on the voting pages (voting, regent, history, chapter results): the heritage button look. :where() keeps the
    scope at zero specificity, so every page and component rule written below or inline still wins (the sticky submit,
-   history's small buttons). The Chapter Ops pages, Standards (its own gold console buttons), the login card and the
-   link-scope pages keep their own button rules. */
+   history's small buttons). The Chapter Ops pages, Standards (its own console button rules, in the console section), the
+   login card and the link-scope pages keep their own button rules. */
 :where(.portal-container:not(.ops-section):not(.standards-main):not(.link-scope)) .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
   min-height: 44px; padding: 0.55rem 1rem;
@@ -568,6 +568,7 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   color: var(--maroon);
   margin-bottom: 0.6rem;
   line-height: 1.2;
+  overflow-wrap: anywhere;   /* a name with no spaces breaks inside the card rather than widening the page */
 }
 
 .candidate-facts { display: grid; gap: 0.25rem; margin-bottom: 0.7rem; }
@@ -584,7 +585,8 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
 .pnm-week { display: inline-block; vertical-align: middle; margin-left: 0.5rem; font-family: var(--font-sans); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--warn); background: var(--warn-bg); border-radius: var(--radius-pill); padding: 0.15rem 0.55rem; }
 
 .candidate-events { display: flex; flex-wrap: wrap; gap: 0.3rem; }
-/* Rush events: attended in the good pair, missed struck through in the neutral pair */
+/* Rush events: attended in the good pair, missed struck through in the neutral pair. A long label with no spaces
+   breaks inside the chip rather than widening the page. */
 .ev-chip {
   font-size: 0.8125rem;
   padding: 0.1rem 0.55rem;
@@ -592,6 +594,7 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   background: var(--waived-bg);
   color: var(--waived);
   text-decoration: line-through;
+  overflow-wrap: anywhere;
 }
 .ev-chip.ev-yes {
   background: var(--good-bg);
@@ -716,21 +719,10 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
 .lockin-wrap { margin-top: 0.75rem; width: 100%; }
 .lockin-preload { background: var(--parchment); border-left: 3px solid var(--old-gold); border-radius: 0 var(--radius) var(--radius) 0; color: var(--text); padding: 0.7rem 0.9rem; margin-bottom: 0.75rem; font-size: 0.9375rem; line-height: 1.45; text-align: left; }
 .lockin-hint { text-align: center; color: var(--muted); font-size: 0.9375rem; margin: 0.5rem 0 0; }
-.lockin-box { border: 2px solid #FFCC33; border-radius: 12px; padding: 1rem; text-align: center; background: #fffde7; }
-.lockin-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.1em; color: #8B0000; font-weight: 700; }
-.lockin-choice { font-size: 2.3rem; font-weight: 800; margin: 0.2rem 0 0.75rem; color: #333; line-height: 1.1; }
-.lockin-choice.good { color: #2e7d32; }
-.lockin-choice.bad { color: #c62828; }
-.lockin-actions { display: flex; gap: 0.6rem; justify-content: center; flex-wrap: wrap; }
-.btn-lock { font-size: 1.1rem; padding: 0.85rem 1.75rem; min-width: 220px; }
-.btn-lock:disabled { opacity: 0.6; cursor: not-allowed; }
-.lockin-box.locked { border-color: #2e7d32; background: #f1f8e9; }
-.lockin-box.locked .lockin-label { color: #2e7d32; }
 .lockin-casting { border-left-color: var(--good); color: var(--good); background: var(--good-bg); text-align: center; }
 .lockin-selected { border-left-color: var(--good); color: var(--good); background: var(--good-bg); }
 #vote-confirm strong.good { color: var(--good); }
 #vote-confirm strong.bad { color: var(--bad); }
-.lockin-box .lockin-hint { margin: 0 0 0.75rem; }
 
 .quiz-review-list {
   max-height: 55vh;
@@ -757,6 +749,8 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
 }
 .quiz-review-row:last-child { border-bottom: none; }
 @media (hover: hover) { .quiz-review-row:hover { background: var(--maroon-50); } }
+/* The maroon focus ring sits inside the row: the scrolling list would clip a ring outside it */
+.quiz-review-list :focus-visible { outline-offset: -2px; }
 .qr-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }   /* a long name wraps, never cut */
 .qr-score { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums lining-nums; flex-shrink: 0; }
 .quiz-review-row.unrated .qr-score { color: var(--warn); font-weight: 600; font-size: 0.875rem; }
@@ -2178,8 +2172,8 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
    chapter-results.html; voting.html and regent.html never had one). The page's body carries the class
    (page-standards, page-history, page-chapter-results). :where() adds no specificity, and these blocks end the
    file as the page block came after it, so every rule wins and loses exactly where it did: a tie still goes to the
-   page rule. The session console and chapter results sections are restyled in place (the console's now also holds
-   the .standards-section rules, which only that page used). The regent board section (page-regent) holds the
+   page rule. The session console, session history and chapter results sections are restyled in place (the console's
+   now also holds the .standards-section rules, which only that page used). The regent board section (page-regent) holds the
    .regent-screen rules that sat in the shared part of this file, restyled. The vote screen section (page-voting,
    last) is new for the heritage restyle, not moved: voting.html never had a block. A rule for the body itself is
    written body:where(.page-x), so it still beats the plain body rule at the top of the file.
@@ -2332,7 +2326,9 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 /* ── Queue: one row per poll (number and name, type and round under it; arrows, remove and status at the right) ── */
 :where(body.page-standards) .queue-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; padding: 0.75rem; border-bottom: 1px solid var(--line); }
 :where(body.page-standards) .queue-item:last-child { border-bottom: 0; }
-:where(body.page-standards) .queue-item.past { opacity: 0.7; }
+/* A poll that already ran: its name in the muted colour (5.8:1 on paper) instead of a faded row, so the type and status
+   under it keep their full contrast (a row at 0.7 opacity put them near 3:1) */
+:where(body.page-standards) .queue-item.past .qi-name { color: var(--muted); font-weight: 600; }
 :where(body.page-standards) .queue-item.current { background: var(--maroon-50); box-shadow: inset 3px 0 0 var(--maroon); }
 :where(body.page-standards) .queue-item .qi-main { flex: 1 1 200px; min-width: 0; cursor: pointer; }
 :where(body.page-standards) .queue-item .qi-main:hover .qi-name { text-decoration: underline; }
@@ -2399,6 +2395,9 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 :where(body.page-standards) .bro-voted.is-off { background: var(--waived-bg); color: var(--waived); }
 :where(body.page-standards) .bro-voted:empty { display: none; }
 :where(body.page-standards) .btn-kick { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-height: 44px; padding: 0 0.875rem; margin: 0; border: 1px solid; border-radius: var(--radius); font: 600 0.9375rem/1 var(--font-sans); cursor: pointer; transition: background-color 150ms; }   /* colours: the shared danger rule */
+/* Kick sits at the right edge of the scrolling In session list, which would clip a ring outside it: the focus ring sits
+   inside the button, clear of its red edge */
+:where(body.page-standards) .brother-list .btn-kick:focus-visible { outline-offset: -4px; }
 
 /* ── End session: the overlay covers the page (header included) while history saves; z-index 999 ── */
 :where(body.page-standards) .ending-overlay { position: fixed; inset: 0; z-index: 999; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(42, 13, 13, 0.6); }
@@ -2510,7 +2509,7 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 :where(body.page-history) .rd-line { margin: 0 0 0.5rem; font-size: 0.9375rem; font-weight: 600; color: var(--text); }
 :where(body.page-history) .rd-muted { margin: 0; color: var(--muted); font-size: 0.9375rem; }
 :where(body.page-history) .rd .results-table { border-collapse: collapse; margin: 0 0 0.5rem; font-size: 0.9375rem; }
-:where(body.page-history) .rd .results-table th, :where(body.page-history) .rd .results-table td { padding: 0.3rem 1rem 0.3rem 0; text-align: left; border-bottom: 1px solid var(--line); }
+:where(body.page-history) .rd .results-table th, :where(body.page-history) .rd .results-table td { padding: 0.3rem 1rem 0.3rem 0; text-align: left; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 :where(body.page-history) .rd .results-table th { color: var(--muted); font-weight: 600; font-size: 0.8125rem; }
 :where(body.page-history) .dist { display: grid; gap: 0.25rem; max-width: 420px; margin-bottom: 0.6rem; }
 :where(body.page-history) .dist-row { display: grid; grid-template-columns: 4.5rem 1fr 3rem; align-items: center; gap: 0.5rem; font-size: 0.875rem; }
@@ -2518,10 +2517,6 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 :where(body.page-history) .dist-n { color: var(--text); font-variant-numeric: tabular-nums lining-nums; }
 :where(body.page-history) .hbar { display: block; height: 10px; background: var(--parchment); border-radius: 5px; overflow: hidden; }
 :where(body.page-history) .hbar-fill { display: block; height: 100%; border-radius: 5px; }
-:where(body.page-history) .vgroups { display: grid; gap: 0.3rem; font-size: 0.9375rem; }
-:where(body.page-history) .vgroup { display: flex; gap: 0.6rem; align-items: baseline; }
-:where(body.page-history) .vg-label { flex: 0 0 7.5rem; font-weight: 700; }
-:where(body.page-history) .vg-names { color: var(--text); line-height: 1.45; }
 
 /* Year groups: a serif maroon year, the count beside it */
 :where(body.page-history) .year-group { margin-bottom: 1.25rem; }
@@ -2550,7 +2545,6 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 }
 @media (max-width: 640px) {
   :where(body.page-history) .cand-search { flex-basis: 100%; max-width: none; margin-left: 0; }
-  :where(body.page-history) .vg-label { flex-basis: 5.5rem; }
   :where(body.page-history) .rd { padding-left: 1rem; }
   :where(body.page-history) .other-poll > summary { flex-wrap: wrap; }
   :where(body.page-history) .other-poll .op-result { flex-basis: 100%; text-align: left; }
@@ -2922,6 +2916,12 @@ body:where(.page-regent) { min-height: 100vh; background: var(--maroon); color: 
 /* After a vote: a notice in the good pair with a check mark, above Change vote (screen readers skip the mark) */
 :where(body.page-voting) #vote-confirm { margin: 0.5rem 0 0; padding: 0.75rem 1rem; background: var(--good-bg); border-left: 3px solid var(--good); border-radius: 0 var(--radius) var(--radius) 0; color: var(--ink); text-align: left; }
 :where(body.page-voting) #vote-confirm::before { content: '\2713'; content: '\2713' / ''; margin-right: 0.4em; font-weight: 700; color: var(--good); }
+
+/* The narrowest phones (320px): 16px card padding instead of 20px, so the five scorecard choices stay 44px wide with the
+   8px gap that keeps the pick's focus ring clear of the next choice */
+@media (max-width: 340px) {
+  :where(body.page-voting) main.portal-container > .portal-card { --card-pad: 16px; }
+}
 
 /* Removed and ended: a chip or the coat of arms, the title, one line, one action */
 :where(body.page-voting) #step-kicked, :where(body.page-voting) #step-ended { padding-top: 2rem; padding-bottom: 2rem; }

@@ -1576,7 +1576,10 @@
     shown.forEach(function(uid, i) {
       getName(uid, function(n) {
         var pr = progress[uid];
-        labels[i] = n + (pr && pr.total ? ' (' + pr.answered + '/' + pr.total + ')' : '') + (isOnline(uid) ? '' : ' · offline');
+        // One line of text: each name is isolated (FSI..PDI) with its own direction controls dropped, so a name with a
+        // right-to-left override cannot turn the names after it backwards
+        var shownName = '\u2068' + String(n).replace(/[\u202A-\u202E\u2066-\u2069]/g, '') + '\u2069';
+        labels[i] = shownName + (pr && pr.total ? ' (' + pr.answered + '/' + pr.total + ')' : '') + (isOnline(uid) ? '' : ' · offline');
         if (--pending === 0) {
           el.textContent = 'Waiting on ' + waiting.length + ': ' + labels.join(', ') +
             (waiting.length > shown.length ? ', and ' + (waiting.length - shown.length) + ' more' : '');

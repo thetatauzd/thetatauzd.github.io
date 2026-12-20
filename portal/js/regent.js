@@ -50,9 +50,15 @@
     if (l) l.classList.remove('hidden');
   }
 
-  function showWaitingForOpen() {
+  /** The board between votes: a poll that has not opened yet, or (closed) the poll the room just voted on, which stays
+   *  the current one until Standards moves on (an election waits there for its runoff). */
+  function showWaitingForOpen(closed) {
     var w = document.getElementById('regent-waiting-open');
     var l = document.getElementById('regent-live-board');
+    var title = document.getElementById('regent-waiting-title');
+    var note = document.getElementById('regent-waiting-note');
+    if (title) title.textContent = closed ? 'Voting is closed' : 'Poll hasn\'t opened yet';
+    if (note) note.textContent = closed ? 'Waiting for Standards to move on...' : 'Waiting for Standards to open this poll...';
     if (w) w.classList.remove('hidden');
     if (l) l.classList.add('hidden');
   }
@@ -249,9 +255,10 @@
 
           var headingEl = document.getElementById('regent-heading');
           if (p && p.status !== 'open') {
-            if (headingEl) headingEl.textContent = 'Next poll';
+            var closed = p.status === 'closed';
+            if (headingEl) headingEl.textContent = closed ? 'Current poll' : 'Next poll';
             if (unsubHasVoted) { unsubHasVoted(); unsubHasVoted = null; }
-            showWaitingForOpen();
+            showWaitingForOpen(closed);
             return;
           }
           if (headingEl) headingEl.textContent = 'Current poll';

@@ -60,7 +60,7 @@
     <div id="regent-join" class="portal-card">
       <h2>Enter session code</h2>
       <p class="mb-2">Enter the access code to connect to the voting session.</p>
-      <input type="text" class="access-code-input" id="regent-code" placeholder="CODE" maxlength="12" autocomplete="off" aria-label="Session code">
+      <input type="text" class="access-code-input" id="regent-code" placeholder="CODE" maxlength="24" autocomplete="off" aria-label="Session code">
       <button type="button" class="btn btn-primary" id="btn-regent-join">Connect</button>
       <p id="regent-join-error" class="hidden"></p>
     </div>
@@ -70,8 +70,8 @@
       <p id="regent-type-label" class="hidden"></p>
       <div id="regent-candidate" class="regent-candidate hidden"></div>
       <div id="regent-waiting-open" class="hidden">
-        <p class="regent-waiting-title">Poll hasn't opened yet</p>
-        <p class="regent-waiting-note">Waiting for Standards to open this poll...</p>
+        <p class="regent-waiting-title" id="regent-waiting-title">Poll hasn't opened yet</p>
+        <p class="regent-waiting-note" id="regent-waiting-note">Waiting for Standards to open this poll...</p>
       </div>
       <div id="regent-live-board">
         <p class="counter-label">Voted</p>

@@ -96,11 +96,14 @@
 
   // ── Next up display ──
 
-  var nextUpCall = 0;   // only the newest call may fill the line (a slow name read must not land after a move on)
+  // Per line (waiting card, ballot): only the newest call for a line may fill it, so a slow name read never lands after
+  // a move on, and redrawing one line never drops the other line's pending read
+  var nextUpCalls = {};
 
   function showNextUp(targetEl) {
     if (!targetEl || !sessionId) return;
-    var call = ++nextUpCall;
+    var line = targetEl.id || '_';
+    var call = nextUpCalls[line] = (nextUpCalls[line] || 0) + 1;
 
     // If current poll is not yet open, show its name as "up next". A closed poll is done: name the one after it.
     if (currentPoll && currentPoll.status && currentPoll.status !== 'open' && currentPoll.status !== 'closed') {
@@ -118,7 +121,7 @@
     if (!nextPid) return;
     db.ref('sessions/' + sessionId + '/polls/' + nextPid + '/name').once('value').then(function(s) {
       var name = s.val();
-      if (name && call === nextUpCall) {
+      if (name && call === nextUpCalls[line]) {
         targetEl.textContent = 'Up next: ' + name;
         targetEl.classList.remove('hidden');
       }

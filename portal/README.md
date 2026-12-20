@@ -272,7 +272,7 @@ Every vote is a secret ballot, not only elections. The portal never shows or sav
 
 ### Thresholds
 
-Thresholds are **not adjustable during an active vote**. They are fixed at poll creation. In **Session History**, a what-if threshold slider lets you retroactively recalculate pass/fail for any session.
+Thresholds are **not adjustable during an active vote**. They are fixed at poll creation. **Session History** shows each round's saved totals with a pass or fail mark (a scorecard round against its saved cutoff); it has no control to recalculate a past result.
 
 ---
 
@@ -284,7 +284,7 @@ Thresholds are **not adjustable during an active vote**. They are fixed at poll 
    - **Ranked Scorecard**, for Rush Prelim (add candidate list).
    - **Regular Vote**, choose Yes/No, Yes/No/IDK, or custom options.
    - **Election**, paste the slate, one position per line: `Regent vote: Alex Smith, Jordan Lee`. Each line becomes its own poll. More positions can be added once the session is open.
-2. Enter an access code (e.g. `CHAPTER26`) and click **Create session**.
+2. Enter an access code (e.g. `CHAPTER26`) and click **Open the session**.
 3. Add polls to the queue (name + type). Hit **Enter** or the Add button.
 4. Click **Open poll** to start voting. Brothers see the poll live.
 5. Click **Close poll**, votes are locked, aggregation is saved and the results show, next poll auto-advances (an election poll stays on screen to show who has a majority and offer a runoff; press **Next poll** to move on).
@@ -304,8 +304,9 @@ If the page is accidentally refreshed, the session auto-reconnects using the sam
 
 1. Go to **Regent** and enter the session code.
 2. Real-time display of who has **not** voted (names disappear as they vote).
-3. Vote count and progress bar update live.
-4. When all votes are in, a "Poll Complete" banner appears.
+3. The vote count (voted / in session) updates live.
+4. When all votes are in, an "Everyone has voted" banner appears.
+5. When Standards closes a poll, the board says voting is closed until Standards moves on (an election stays there while Standards checks the majority and adds a runoff).
 
 ---
 

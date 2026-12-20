@@ -8,10 +8,13 @@ in the Collegiate heritage look, read well on phones and on a projector, and vot
 
 **Architecture:** Move each page's inline `<style>` rules into page-scoped blocks of `portal/css/portal.css`, restyle
 them to the design tokens, and change markup and JS template strings only where the look needs it. No vote logic, no
-database path, no Firebase call, no timing changes.
+database path, no Firebase call, no timing changes. (Two rulings during the build relaxed this for display only: see
+"As built" at the end.)
 
 **Tech Stack:** Static GitHub Pages, plain ES5, Firebase Realtime Database; node test suites
-`scripts/election-tests.js` and `scripts/secret-ballot-tests.js`.
+`scripts/election-tests.js` and `scripts/secret-ballot-tests.js` (unchanged), plus the new
+`scripts/vote-screen-tests.js` and `scripts/voting-escape-tests.js`, and `scripts/regent-steps.js` (prints the Regent
+board's size steps).
 
 **Spec:** the owner's request (2026-12-15): "Look at and redesign voting pages with guidelines". Guidelines:
 `.superdesign/design-system.md` and the approved drafts in `.superdesign/drafts/` (the look every other page now has).
@@ -65,3 +68,22 @@ Code map: `.superdesign/recon/voting.md` (fences, risks, checks).
 ### Task V5: Full check
 - [ ] All node suites; ids-check; screenshots of all five pages at 375, 1366 and the projector sizes with in-memory fake
   sessions; bump `?v=`. Commit: `Voting pages: cache number`.
+
+## As built (2026-12-20)
+Where the build differs from the tasks above:
+- One new database read: the vote page reads `settings/currentTerm` once after sign-in for the term under its title
+  (display only; any approved member may read settings; a missing value or a refused read keeps the date guess).
+- Display-only fixes of old bugs, ruled in during the build (no ballot, path, secrecy or timing change):
+  - Vote page: "Up next" after a closed poll names the poll after it (one more read of that poll's name, the same read
+    the open state already made); one pick marked while a changed vote sends; a scorecard error is scrolled into view;
+    the code box takes 24 characters so a code pasted with spaces still joins.
+  - Console: with no poll on screen the Offline tile shows the empty placeholder and the results card says Results;
+    the "Waiting on" line keeps each name's text direction to itself.
+  - Regent board: the code box also takes 24 characters; a closed poll reads "Voting is closed" until Standards moves
+    on, not "Poll hasn't opened yet".
+  - Every name that goes into markup on the five pages is escaped.
+- V2: no quorum tile. The console computes no quorum (that would be new settings reads and math); owner's decision,
+  2026-12-16. Voted and Offline are the stat tiles.
+- V4: the four buttons (Edit, Show chapter, Export Excel, Delete) are one row from 560px and a 2 x 2 grid below it.
+  Delete is the shared outlined danger button (as End session and Kick); a confirm dialog still guards it.
+- Not done in the build: the test with a non-admin account (CLAUDE.md step 4). The owner does it before merging.

@@ -6,8 +6,9 @@
  * poll queue, the deck round picker, the results), Session history (portal/history.html), Chapter results
  * (portal/chapter-results.html) and the Regent board (portal/js/regent.js) in node, cut out of the page files at fixed
  * markers, with the real db.js and stand-ins for the page elements. The vote screen (voting.js) is checked on the real
- * page in scripts/vote-screen-tests.js. No Firebase is loaded, so nothing touches the live database. Every name is
- * invented.
+ * page in scripts/vote-screen-tests.js. Also: the console's "Waiting on" line keeps each name's text direction to itself
+ * (a right-to-left override in one name does not turn the names after it backwards). No Firebase is loaded, so nothing
+ * touches the live database. Every name is invented.
  * Usage: node scripts/voting-escape-tests.js
  */
 'use strict';
@@ -204,6 +205,27 @@ var stdType = cut(STD, '  function typeLabel(t) {', '\n  }\n', 'standards typeLa
   ok(written.length >= 4, 'chapter results: the sections were drawn');
   ok(written.every(noTags), 'chapter results: names, scores and counts add no tag or handler');
   ok(text(written.join('')).indexOf(IMG) !== -1, 'chapter results: a candidate name shows as text');
+})();
+
+// ── Console "Waiting on" line (standards.js): one text line of names, so a name with a right-to-left override in it
+// (U+202E, typed by an applicant into his own name) must not turn every name after it backwards ──
+(function waitingOn() {
+  var line = el();
+  var names = { u1: 'Alex \u202EMoreno', u2: 'Riley Chen', u3: 'Sam \u2069\u202EFox', u4: 'Avery Lane' };
+  var ctx = context({ $: function (id) { return id === 'ap-waiting' ? line : null; },
+    getCurrentPollData: function () { return { status: 'open', progress: { u2: { answered: 3, total: 5 } } }; },
+    connectedBrothersData: { u1: true, u2: true, u3: { online: false }, u4: true }, cachedVotedMap: {}, connectedCount: 4,
+    getName: function (uid, cb) { cb(names[uid]); },
+    isOnline: function (uid) { return uid !== 'u3'; } });
+  vm.runInContext(cut(STD, '  function renderWaitingOn() {', '  // ── Connected brothers list', 'renderWaitingOn') +
+    '\nthis.renderWaitingOn = renderWaitingOn;', ctx);
+  ctx.renderWaitingOn();
+  var t = line.textContent;
+  ok(!/[\u202A-\u202E]/.test(t), 'waiting on: no embedding or override character from a name reaches the line');
+  eq([(t.match(/\u2068/g) || []).length, (t.match(/\u2069/g) || []).length, /[\u2066\u2067]/.test(t)], [4, 4, false],
+    'waiting on: each name sits in its own isolate (one FSI and one PDI per name, nothing else)');
+  eq(t.replace(/[\u2068\u2069]/g, ''), 'Waiting on 4: Alex Moreno, Riley Chen (3/5), Sam Fox · offline, Avery Lane',
+    'waiting on: the names, progress and offline marks read as typed');
 })();
 
 // ── Regent board (regent.js) ──

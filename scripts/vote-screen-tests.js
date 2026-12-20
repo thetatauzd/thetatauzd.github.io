@@ -6,7 +6,8 @@
  * nothing touches the live database. Every name is invented.
  * Checks:
  *   - "Up next" after Standards closes a poll names the poll after it (nothing after the last poll), never the poll
- *     that just closed; while a poll is upcoming it still names that poll;
+ *     that just closed; while a poll is upcoming it still names that poll; a vote answered after the close (before the
+ *     next name is in) does not cost the waiting card its "Up next" line;
  *   - Change vote: while the new vote is sending only the new pick is marked; a refused write marks the vote that is
  *     still in again and unlocks the choices;
  *   - Submit with ratings missing on a scorecard: the error is brought into view (on a phone it sits below the long
@@ -119,7 +120,8 @@ function parseInto(doc, top0, html) {
 }
 
 // ── An in-memory firebase: once, on/off (listeners told of every change under or over their path), set, update,
-// remove, onDisconnect. world.writeMode: 'ok', 'hang' (the write never comes back, as offline) or 'fail' (refused).
+// remove, onDisconnect. world.writeMode: 'ok', 'hang' (the write never comes back, as offline), 'held' (the write lands,
+// its answer waits in world.heldWrites until the test releases it) or 'fail' (refused).
 // world.hold = { path: p, queue: [] } holds the next read of p (a slow network) until the test releases it. ──
 function makeFirebase(data, world) {
   var listeners = [];
@@ -144,6 +146,7 @@ function makeFirebase(data, world) {
   }
   function done() {
     if (world.writeMode === 'hang') return new Promise(function () {});
+    if (world.writeMode === 'held') return new Promise(function (res) { (world.heldWrites = world.heldWrites || []).push(res); });
     if (world.writeMode === 'fail') return Promise.reject(new Error('PERMISSION_DENIED: test'));
     return Promise.resolve();
   }
@@ -166,9 +169,9 @@ function makeFirebase(data, world) {
         return cb;
       },
       off: function (ev, cb) { listeners = listeners.filter(function (l) { return !(l.path === p && (!cb || l.cb === cb)); }); },
-      set: function (v) { if (world.writeMode === 'ok') { setRaw(p, v); notify(p); } return done(); },
+      set: function (v) { if (world.writeMode === 'ok' || world.writeMode === 'held') { setRaw(p, v); notify(p); } return done(); },
       update: function (u) {
-        if (world.writeMode === 'ok') Object.keys(u).forEach(function (k) { var q = norm(p + '/' + k); setRaw(q, u[k]); notify(q); });
+        if (world.writeMode === 'ok' || world.writeMode === 'held') Object.keys(u).forEach(function (k) { var q = norm(p + '/' + k); setRaw(q, u[k]); notify(q); });
         return done();
       },
       remove: function () { setRaw(p, null); notify(p); return Promise.resolve(); },
@@ -318,6 +321,31 @@ page().then(function (pg) {
       return settle();
     }).then(function () {
       eq('...and the late answer does not bring "Up next" back under his card', pg.hidden('waiting-next'), true);
+    });
+  });
+}).then(function () {
+  // A vote sent just before Standards closes the poll, answered after the close but before the next poll's name is in:
+  // the answer redraws the (hidden) ballot, and that must not cost the waiting card its "Up next" line
+  return page().then(function (pg) {
+    var hold = { path: 'sessions/s1/polls/p2/name', queue: [] };
+    return pg.join('TEST1').then(function () { return pg.poll('p1', 'open'); }).then(function () {
+      pg.world.writeMode = 'held';
+      return pg.tap('Yes');
+    }).then(function () {
+      pg.world.hold = hold;
+      pg.fb.set('sessions/s1/polls/p1/status', 'closed');
+      return settle();
+    }).then(function () {
+      eq('closed with the vote still on its way: the waiting card shows', pg.hidden('step-waiting'), false);
+      (pg.world.heldWrites || []).forEach(function (release) { release(); });
+      return settle();
+    }).then(function () {
+      hold.queue.forEach(function (release) { release(); });
+      return settle();
+    }).then(function () {
+      eq('...the vote is in', pg.fb.get('sessions/s1/polls/p1/votes/u-test/vote'), 'Yes');
+      eq('...and once the next name is in, "Up next" names it on the waiting card',
+        [pg.$('waiting-next').textContent, pg.hidden('waiting-next')], ['Up next: Drew Ford', false]);
     });
   });
 }).then(function () {
