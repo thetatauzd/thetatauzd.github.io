@@ -11,7 +11,11 @@
  *     still in again and unlocks the choices;
  *   - Submit with ratings missing on a scorecard: the error is brought into view (on a phone it sits below the long
  *     review list);
- *   - a code pasted with spaces around or inside it (as copied from a group chat) fits the code box and joins.
+ *   - a code pasted with spaces around or inside it (as copied from a group chat) fits the code box and joins;
+ *   - names go in as text: a candidate, option or poll named like <img src=x onerror=...> shows as typed on the card,
+ *     the "Selected" and "Sending" notes and "Your vote is in", and adds no element or handler;
+ *   - the term under the title is settings/currentTerm ('S27' -> 'Spring 2027') once signed in, and the date guess
+ *     when it is missing or the read is refused.
  * Usage: node scripts/vote-screen-tests.js
  */
 'use strict';
@@ -148,6 +152,7 @@ function makeFirebase(data, world) {
     return {
       child: function (c) { return ref(p + '/' + c); },
       once: function () {
+        if (world.denyRead && world.denyRead === p) return Promise.reject(new Error('PERMISSION_DENIED: test'));
         if (world.hold && world.hold.path === p) {
           var h = world.hold; world.hold = null;
           return new Promise(function (res) { h.queue.push(function () { res(snap(p)); }); });
@@ -204,10 +209,11 @@ function fixture() {
   };
 }
 
-/** Loads voting.html with the real db.js and voting.js. Resolves once the page has started. */
-function page() {
-  var world = { writeMode: 'ok' };
-  var fb = makeFirebase(fixture(), world);
+/** Loads voting.html with the real db.js and voting.js (on `data`, the invented session by default; `denyRead` refuses
+ *  one path's reads). Resolves once the page has started. */
+function page(data, denyRead) {
+  var world = { writeMode: 'ok', denyRead: denyRead || null };
+  var fb = makeFirebase(data || fixture(), world);
   var doc = { readyState: 'complete', listeners: {} };
   var rootEl = new El(doc, 'html', {});
   parseInto(doc, rootEl, HTML.slice(HTML.indexOf('<body'), HTML.lastIndexOf('</body>')));
@@ -243,6 +249,8 @@ function page() {
     $: $, fb: fb, world: world,
     hidden: function (id) { return $(id).classList.contains('hidden'); },
     q: function (sel) { return queryAll(rootEl, sel); },
+    /** Every element on the page. */
+    all: function () { return descendants(rootEl, []); },
     /** The choice buttons on the ballot, as "label" or "label*" when marked as the pick. */
     choices: function () { return queryAll($('vote-options'), '.vote-btn').map(function (b) { return b.textContent + (b.classList.contains('voted') ? '*' : ''); }); },
     tap: function (label) {
@@ -383,6 +391,60 @@ page().then(function (pg) {
       var max = parseInt(pg.$('access-code').getAttribute('maxlength'), 10);
       eq('the code box still has a length limit', isFinite(max) && max >= 12 && max <= 32, true);
     });
+  });
+}).then(function () {
+  // ── Names go in as text ──
+  var IMG = '<img src=x onerror=window.__xss=1>';
+  var data = fixture(), s1 = data.sessions.s1;
+  s1.meta.sessionTitle = 'Spring "rush" <b>night</b> & more';
+  s1.roster[0].name = IMG;
+  s1.polls.p1 = { name: IMG, type: 'regular', options: [IMG, 'Abstain'], rosterIndex: 0, status: 'upcoming' };
+  return page(data).then(function (pg) {
+    /** Elements a name could have brought in: an event handler attribute, the name's img, or a b, svg or script tag. */
+    function injected() {
+      return pg.all().filter(function (e) {
+        return /^(B|SVG|SCRIPT)$/.test(e.tagName) || (e.tagName === 'IMG' && e.getAttribute('src') === 'x') ||
+          Object.keys(e.attrs).some(function (a) { return /^on/i.test(a); });
+      }).length;
+    }
+    function waitingChoice(label) {
+      var b = pg.q('#waiting-candidate .vote-btn').filter(function (x) { return x.textContent === label; })[0];
+      if (!b) throw new Error('no choice ' + label);
+      b.click();
+      return settle();
+    }
+    return pg.join('TEST1').then(function () { return pg.poll('p1', 'upcoming'); }).then(function () {
+      eq('a candidate named like a tag: his card shows the name as typed', pg.q('#waiting-candidate .candidate-name')[0].textContent, '#4  ' + IMG);
+      eq('...and so does his choice button', pg.q('#waiting-candidate .vote-btn').map(function (b) { return b.textContent; }), [IMG, 'Abstain']);
+      return waitingChoice(IMG);
+    }).then(function () {
+      eq('picked before the poll opens: "Selected" names the pick as typed',
+        pg.q('#waiting-candidate .lockin-selected')[0].textContent, 'Selected: ' + IMG + '. It will be sent automatically when the poll opens. Tap another to change.');
+      eq('...and nothing was added to the page', injected(), 0);
+      return pg.poll('p1', 'open');
+    }).then(function () {
+      eq('the poll opens: the pick is sent, and "Your vote is in" names it as typed',
+        pg.$('vote-confirm').textContent, 'Your vote is in: ' + IMG + '. You can change it while the poll is open.');
+      eq('...the poll and session titles show as typed', [pg.$('poll-title').textContent, pg.$('session-title').textContent], [IMG, s1.meta.sessionTitle]);
+      eq('...the vote that went in is the name itself', pg.fb.get('sessions/s1/polls/p1/votes/u-test/vote'), IMG);
+      eq('...and nothing was added to the page', injected(), 0);
+    });
+  });
+}).then(function () {
+  // ── The term under the title ──
+  var d = new Date(), guess = (d.getMonth() >= 6 ? 'Fall ' : 'Spring ') + d.getFullYear();
+  return page().then(function (pg) {
+    eq('no settings/currentTerm: the term is the date guess', pg.$('vote-term').textContent, guess);
+    var data = fixture();
+    data.settings = { currentTerm: 'S27' };
+    return page(data);
+  }).then(function (pg) {
+    eq('settings/currentTerm S27: the term reads Spring 2027 (as on every other page)', pg.$('vote-term').textContent, 'Spring 2027');
+    var data = fixture();
+    data.settings = { currentTerm: 'F26' };
+    return page(data, 'settings/currentTerm');
+  }).then(function (pg) {
+    eq('a refused read: the date guess stays, and the page still works', [pg.$('vote-term').textContent, pg.hidden('step-enter-code')], [guess, false]);
   });
 }).then(function () {
   console.log('\n' + pass + ' passed, ' + fail + ' failed');

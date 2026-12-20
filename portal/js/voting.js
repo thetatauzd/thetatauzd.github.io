@@ -376,7 +376,7 @@
   function quizSubmitLabel() { return quizKind === 'score' ? 'Submit All Ratings' : 'Submit All Votes'; }
   function ballotValue(choice) { return quizKind === 'score' ? parseInt(choice, 10) : choice; }
 
-  /** One button per choice; scores get the +/- colouring, options share the row evenly. */
+  /** One button per choice; scores get the +/- colouring (0 a neutral one), options share the row evenly. */
   function buildChoiceButtons(name, onPick) {
     var group = document.createElement('div');
     group.className = 'quiz-scores' + (quizKind === 'option' ? ' quiz-options' : '');
@@ -393,6 +393,7 @@
       if (quizKind === 'score') {
         if (s.charAt(0) === '+') btn.classList.add('ranked-plus');
         else if (s.charAt(0) === '-') btn.classList.add('ranked-minus');
+        else btn.classList.add('ranked-zero');
       }
       if (scorecardState[name] === s) btn.classList.add('voted');
       btn.textContent = s;
@@ -809,7 +810,6 @@
       ballot[PortalDb.ballotKey(name)] = ballotValue(scorecardState[name]);
     });
 
-    var errorEl = document.getElementById('vote-error');
     var submitBtn = document.getElementById('btn-submit-scorecard');
     if (submitBtn) {
       submitBtn.disabled = true;
@@ -1258,10 +1258,12 @@
 
   // ── Init ──
 
-  // The term under the page title ('Fall 2026'). This page reads no settings, so it is worked out from today's date
-  // the way PortalOps.currentTerm falls back when the settings have none (ops-db.js guessTerm): July to December is
-  // fall. Known gap: near a term change it can differ from settings/currentTerm (Setup run in late December, or not
-  // yet run in early January). Matching it exactly needs one read of settings/currentTerm (the owner's call).
+  // The term under the page title ('Fall 2026'), display only. First worked out from today's date the way
+  // PortalOps.currentTerm falls back when the settings have none (ops-db.js guessTerm): July to December is fall.
+  // After sign-in, one read of settings/currentTerm (every approved member may read settings) replaces it, so the
+  // label matches every other page near a term change (Setup run in late December, or not yet run in early January).
+  // A missing or refused value keeps the date guess, silently; an id that is not F26-style shows as stored, as termName
+  // does on every other page.
   function showTerm() {
     var el = document.getElementById('vote-term');
     if (!el) return;
@@ -1269,11 +1271,26 @@
     el.textContent = (d.getMonth() >= 6 ? 'Fall ' : 'Spring ') + d.getFullYear();
   }
 
+  // A term id as a name, as OpsCore.termName (this page does not load ops-core.js): 'F26' -> 'Fall 2026'
+  function termName(id) {
+    var m = /^([FS])(\d{2})$/.exec(id);
+    return m ? (m[1] === 'F' ? 'Fall 20' : 'Spring 20') + m[2] : id;
+  }
+
+  function readTerm() {
+    db.ref('settings/currentTerm').once('value').then(function(snap) {
+      var t = snap.val();
+      var el = document.getElementById('vote-term');
+      if (el && typeof t === 'string' && t.trim()) el.textContent = termName(t.trim());
+    }).catch(function() {});
+  }
+
   function init() {
     showTerm();
     PortalAuth.requireAuth({ redirect: true }).then(function(profile) {
       if (!profile || profile.role === 'pending') return;
       PortalAuth.initNav(profile);
+      readTerm();
 
       document.getElementById('btn-join').addEventListener('click', function() {
         joinSession(document.getElementById('access-code').value);

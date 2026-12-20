@@ -504,6 +504,10 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
 
 .vote-btn.ranked-minus { border-color: var(--bad); color: var(--bad); }
 
+/* 0 on a scorecard: the neutral pair's edge and ink text on paper, so it reads apart from the red -2 / -1 (the maroon
+   default sat close to that red) */
+.vote-btn.ranked-zero { border-color: var(--waived); color: var(--ink); }
+
 /* The pick (screen readers skip the check mark) */
 .vote-btn.voted {
   background: var(--maroon);
@@ -514,6 +518,7 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
 .vote-btn.voted::before { content: '\2713'; content: '\2713' / ''; position: absolute; top: 0.15rem; left: 0.3rem; font-size: 0.75rem; line-height: 1; }
 .vote-btn.ranked-plus.voted { background: var(--good); border-color: var(--good); color: var(--cream); box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--good); }
 .vote-btn.ranked-minus.voted { background: var(--bad); border-color: var(--bad); color: var(--cream); box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--bad); }
+.vote-btn.ranked-zero.voted { background: var(--waived); border-color: var(--waived); color: var(--cream); box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--waived); }
 /* The global focus outline (2px at 2px) would sit exactly on the pick's ring: move it out, so focus shows as a second ring */
 .vote-btn.voted:focus-visible { outline-offset: 6px; }
 /* While a tap is being sent the other choices are locked */
@@ -597,6 +602,7 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   .vote-btn:hover:not(.voted):not(:disabled) { background: var(--maroon-50); }
   .vote-btn.ranked-plus:hover:not(.voted):not(:disabled) { background: var(--good-bg); }
   .vote-btn.ranked-minus:hover:not(.voted):not(:disabled) { background: var(--bad-bg); }
+  .vote-btn.ranked-zero:hover:not(.voted):not(:disabled) { background: var(--waived-bg); }
 }
 
 .quiz-progress {
@@ -745,7 +751,7 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
 }
 .quiz-review-row:last-child { border-bottom: none; }
 @media (hover: hover) { .quiz-review-row:hover { background: var(--maroon-50); } }
-.qr-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qr-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }   /* a long name wraps, never cut */
 .qr-score { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums lining-nums; flex-shrink: 0; }
 .quiz-review-row.unrated .qr-score { color: var(--warn); font-weight: 600; font-size: 0.875rem; }
 
@@ -768,10 +774,9 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   .vote-stage .quiz-progress { order: 0; }
   .vote-stage .quiz-counter { order: 1; }
   .vote-stage .candidate-photo { order: 2; align-self: center; width: 210px; height: 280px; }
-  .vote-stage .candidate-name { order: 3; text-align: center; font-size: 1.45rem; line-height: 1.3; height: 1.3em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin: 0.6rem 0 0.75rem; }
-  /* PNM of the Week sits on its own line under the one-line name: the name grows for it (it was cut off), so on that
-     candidate the buttons sit one badge line lower (the one exception to "the same height for every candidate") */
-  .vote-stage .candidate-name:has(.pnm-week) { height: auto; }
+  /* The name is never cut: a long one wraps between words (onto a second line, so for that candidate the buttons sit
+     one line lower), and PNM of the Week sits on its own line under it */
+  .vote-stage .candidate-name { order: 3; text-align: center; font-size: 1.45rem; line-height: 1.3; overflow-wrap: anywhere; margin: 0.6rem 0 0.75rem; }
   .vote-stage .quiz-scores, .vote-stage > .vote-btn, .vote-stage .lockin-wrap { order: 4; }
   /* As a flex item the grid's auto margins would shrink it to its content; span the column instead. */
   .vote-stage .quiz-scores { width: 100%; max-width: none; margin: 0 0 0.75rem; }
@@ -783,8 +788,9 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   .vote-stage .quiz-nav { order: 7; }
   /* The step hint and the review screen come after the counter and the nav (at order 0 they sorted first) */
   .vote-stage .quiz-step-hint, .vote-stage .quiz-submit-callout, .vote-stage .quiz-review-list, .vote-stage .quiz-submit-btn, .vote-stage .quiz-missing { order: 8; }
-  .quiz-scores { gap: 0.35rem; }
   .quiz-score { min-height: 52px; padding: 0.6rem 0; font-size: 1rem; }
+  /* The pick's focus ring (5px out, 2px wide) stays inside the 0.5rem gap, clear of the next choice */
+  .vote-btn.voted:focus-visible { outline-offset: 5px; }
 }
 
 /* The session code box: big, centred, spaced capitals; never a fixed height (it would crop the text) */
