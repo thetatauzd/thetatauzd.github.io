@@ -95,7 +95,7 @@ no page to settle it.
    account. The Apps Script projects (RosterGateway and NewsletterGateway) belong to regent@thetatauzd.org, the
    Workspace Regent account: hand its sign-in to the new Regent, nothing to move. Check the Brother List belongs to
    that account or is shared with it as an **Editor** (the Brother List sync writes to it).
-   The old Gateway web app is archived in Phase 7. Apps Script web apps run as their owner and stop if
+   The old Gateway web app was archived on 2026-12-21 (Phase 7). Apps Script web apps run as their owner and stop if
    that account is deleted.
 6. The NEW admin (not the outgoing one) sets the outgoing admin's status to Alumni, removes the Technology Chair
    position, and presses **Remove admin** in their Edit panel on User Management (admin given by hand stays until
