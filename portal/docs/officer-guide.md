@@ -331,7 +331,9 @@ and the sections follow what your capability may read.
 - **User Management**: approve sign-ups (each row says what the person asked for on the sign-up page: Active brother, Pledge (PNM) or Alumnus; the Approve menu starts on that choice, and you can change it), set statuses (the confirm box explains what each one means), edit positions
   after elections, **rename** people. Members are listed in sections (Active, Co-op & Abroad, Pledges, Alumni), each by
   roll number. **Pledged in** holds a new initiate's pledge rules: it is set automatically when a pledge is made
-  Active, can only be the current term, and must be set BEFORE Semester Setup starts the next term.
+  Active, can only be the current term, and must be set BEFORE Semester Setup starts the next term. The pledge class
+  under each name (for example "Beta Lambda class") comes from the Family Tree, matched by roll number and last name;
+  change it on the Family Tree. A brother whose roll number is missing or mistyped shows no class. You can search a class.
 - **Portal Links**: change the home-page links (the Suggestion Box and Standards forms, etc.). The excuse and service
   links open the site's own forms; the home page draws no icons, so there is nothing to pick; paste new Google Form links only for the Suggestion Box and the Standards forms.
   The built-in Resume bank tile shows only until the chapter saves its own links: after the first save, add a Resume

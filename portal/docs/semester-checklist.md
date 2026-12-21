@@ -70,8 +70,8 @@ no page to settle it.
 
 ## Before Spring 2027 (steps for the owner)
 - After the Brother updates pull request is merged, in order: tick **Member records** for the
-  seven exec positions and press **Recompute permissions from positions**, share the Brother List with the chapter
-  Gmail as an Editor and redeploy RosterGateway, run the Fall 2026 import, then open the Spring 2027 window and do
+  seven exec positions and press **Recompute permissions from positions**, move both Apps Script gateways to
+  regent@thetatauzd.org (`portal/apps-script/README.md` → Moving to the Workspace), run the Fall 2026 import, then open the Spring 2027 window and do
   the Brother List first-send check on your own row (it starts by clearing your own Phone cell in the Brother List by
   hand, because a phone that differs only in format is never listed). The commands are in `exec-handover.md` →
   Owner-only steps. The rules were published on 2026-12-16.
@@ -92,9 +92,9 @@ no page to settle it.
 4. GitHub → thetatauzd organisation → People: make them Owners. Domain registrar for thetatauzd.org: add them and
    check the renewal date.
 5. Google Drive: transfer ownership of the old Tracker archive, the Budget sheet and the Forms to a chapter-owned
-   account. The Apps Script projects (RosterGateway and NewsletterGateway) already belong to the chapter Gmail account;
-   check it, nothing to move. Check the Brother List is shared with that account as an **Editor** (the Brother List
-   sync writes to it).
+   account. The Apps Script projects (RosterGateway and NewsletterGateway) belong to regent@thetatauzd.org, the
+   Workspace Regent account: hand its sign-in to the new Regent, nothing to move. Check the Brother List belongs to
+   that account or is shared with it as an **Editor** (the Brother List sync writes to it).
    The old Gateway web app is archived in Phase 7. Apps Script web apps run as their owner and stop if
    that account is deleted.
 6. The NEW admin (not the outgoing one) sets the outgoing admin's status to Alumni, removes the Technology Chair
@@ -103,5 +103,5 @@ no page to settle it.
    the portal home.
 7. The incoming Technology Chair installs the Firebase CLI on their computer, logged in as a project Owner (to publish
    rules with `scripts/publish-rules.sh`), and gets GitHub write access to `main` (changes go through pull requests).
-8. Write down who owns the Brother List spreadsheet and the roster Apps Script project (the chapter Gmail account; the
-   Brother List shared with it as an Editor), and point the new Technology Chair to `portal/docs/exec-handover.md`.
+8. Write down who owns the Brother List spreadsheet and the roster Apps Script project (regent@thetatauzd.org; the
+   Brother List belongs to it or is shared with it as an Editor), and point the new Technology Chair to `portal/docs/exec-handover.md`.

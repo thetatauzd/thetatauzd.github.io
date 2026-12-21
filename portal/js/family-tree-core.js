@@ -500,6 +500,20 @@
     return out;
   }
 
+  /**
+   * User Management: account uid -> his pledge class, from the tree member his account matches (profileUids: one roll,
+   * names that agree, never a pledge or pending account). A class that is not text, or is blank, gives none. The class
+   * is stored on the Family Tree only, so it is changed there.
+   */
+  function classByUid(members, directory) {
+    var out = {}, mem = members || {}, match = profileUids(members, directory);
+    Object.keys(match).forEach(function (id) {
+      var c = mem[id] && mem[id].pledgeClass;
+      if (typeof c === 'string' && c.trim()) out[match[id]] = c.trim();
+    });
+    return out;
+  }
+
   /** The Me button: the id of the one tree member with this roll number whose name agrees with his (the same rule), or null. */
   function memberByRoll(members, rollNumber, name) {
     var key = typeof rollNumber === 'string' || typeof rollNumber === 'number' ? global.OpsCore.rollKey(rollNumber) : '';
@@ -573,6 +587,6 @@
     layout: layout, search: search, validate: validate, cleanRecord: cleanRecord, stats: stats,
     PRIVATE_FIELDS: PRIVATE_FIELDS, splitMember: splitMember, mergeMember: mergeMember, splitAll: splitAll, mergeAll: mergeAll,
     viewMembers: viewMembers, isOfficer: isOfficer, restorePlan: restorePlan, backupFile: backupFile,
-    namesAgree: namesAgree, profileUids: profileUids, memberByRoll: memberByRoll, cardView: cardView
+    namesAgree: namesAgree, profileUids: profileUids, classByUid: classByUid, memberByRoll: memberByRoll, cardView: cardView
   };
 })(typeof window !== 'undefined' ? window : this);

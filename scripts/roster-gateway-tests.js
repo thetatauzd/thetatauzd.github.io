@@ -570,12 +570,12 @@ ok(!/[\u2014]/.test(gsSrc) && !/[\u2014]/.test(rosterReadme) && !/[\u2014]/.test
   'no em dashes in the script, its README section, roster.js or these tests');
 ok(!/=>|`\$\{|^\s*(let|const|class)\s/m.test(gsSrc) && !/=>|`\$\{|^\s*(let|const|class)\s/m.test(rosterJs), 'the script and roster.js are plain ES5 (no arrows, let, const, class or template strings)');
 function emailsIn(text) { return text.match(/[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || []; }
-var allowed = { 'sotheta@mailbox.sc.edu': 1, 'thetatauusc@gmail.com': 1 };
+var allowed = { 'sotheta@mailbox.sc.edu': 1, 'thetatauusc@gmail.com': 1, 'regent@thetatauzd.org': 1 };
 var stray = emailsIn(gsSrc + '\n' + rosterReadme + '\n' + testsSrc + '\n' + worldSrc).filter(function (e) {
   var low = e.toLowerCase().replace(/^'+/, '');
   return !allowed[low] && !/@[a-z0-9.-]*example[a-z0-9.-]*$/.test(low);
 });
-eq(stray, [], 'no real email addresses besides the two chapter ones');
+eq(stray, [], 'no real email addresses besides the chapter ones');
 
 } catch (err) { stopped(err); }
 

@@ -164,12 +164,14 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
   any JS or CSS change (CLAUDE.md → Every change).
 - **Apps Script deployments** (Manage deployments → edit → New version keeps the URL; never "New deployment"):
   - **RosterGateway** (sign-up autofill from the Brother List, and the Brother List sync on Brother updates, exec only:
-    it returns and writes contact details; URL in `portal/js/roster.js`) is owned by the chapter Gmail account. The
-    Brother List must be shared with that account as an **Editor**, because the sync writes cells. Version 2 needs a
-    redeploy signed in as the chapter Gmail; `?action=ping` must then show `"version":2`.
-  - **NewsletterGateway** (the newsletter email list; URL in `js/newsletter-config.js`) is owned by the same chapter
-    Gmail account.
-  - Both stop if that account is deleted. Steps: `portal/apps-script/README.md`.
+    it returns and writes contact details; URL in `portal/js/roster.js`) is owned by **regent@thetatauzd.org**, the
+    Regent account in the chapter's Google Workspace. The Brother List must belong to that account or be shared with
+    it as an **Editor**, because the sync writes cells; `?action=ping` must show `"version":2`.
+  - **NewsletterGateway** (the newsletter email list, and the only email the site sends; URL in
+    `js/newsletter-config.js`) is owned by the same account, so newsletters come from regent@thetatauzd.org.
+  - Both stop if that account is deleted, so it passes from Regent to Regent. Until the December 2026 move both
+    belonged to the old chapter Gmail (thetatauusc@gmail.com). Steps, and the move itself:
+    `portal/apps-script/README.md` → Moving to the Workspace.
 - **Retire the old Tracker (Phase 7, pending, owner, not yet done):**
   - close the excuse and service Google Forms (Forms, Responses, not accepting);
   - make the Tracker sheet view-only;
@@ -190,12 +192,15 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
   2. Chapter Settings → Positions, signed in as an admin: make sure **Member records** is ticked for the seven exec
      positions (it may already show ticked from the defaults) and save. Then press **Recompute permissions from
      positions** on User Management, or re-save each holder: a position's boxes reach a brother only then.
-  3. Share the Brother List with the chapter Gmail as an Editor, redeploy RosterGateway (version 2) signed in as the
-     chapter Gmail, and check `?action=ping` shows `"version":2` and `"missing":[]`.
-  4. Share the chapter Gmail's form-upload Drive folder ("anyone with the link can view") so imported resume links
-     open. That opens every file uploaded to the form (resumes of brothers who did not tick the bank, and pictures) to
-     anyone holding a link; only links of brothers who ticked the bank reach the portal. Never share the responses
-     sheet. Then run Admin → **Fall 2026 import** and delete the downloaded .csv.
+  3. Move both Apps Script gateways to regent@thetatauzd.org (the Brother List now lives in the Workspace):
+     `portal/apps-script/README.md` → Moving to the Workspace. Send the two new `/exec` URLs for the site change;
+     the Brother List ping must show `"version":2` and `"missing":[]`.
+  4. Fall 2026 import: download the "Brother Updates Fall 2026 (Responses)" sheet as a .csv (File → Download →
+     Comma-separated values), run Admin → **Fall 2026 import** with it, check **Not matched** and the preview, confirm,
+     then delete the .csv. Resume links point to files in the old chapter Gmail's form-upload folder, and only the
+     links of brothers who ticked the Resume bank are imported: after the import, open the **Resume bank** page and,
+     signed in as the chapter Gmail, share each file it lists, one at a time, "anyone with the link can view". Never
+     share the whole folder (it holds every upload, pictures and other resumes too) or the responses sheet.
   5. Open the Spring 2027 window on Semester Setup (after the import, so each form opens filled in). Once it is open,
      do the first-send check in `portal/apps-script/README.md` on your own row, before anyone sends to the Brother
      List: send your own update with your phone written with `+1` in front, clear your own Phone cell in the Brother
