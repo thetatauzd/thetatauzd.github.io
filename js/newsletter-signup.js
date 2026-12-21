@@ -83,7 +83,7 @@
   var MAIL_JOIN = { before: 'Or email ', after: ' to get on the list.' };
   var MAIL_LEAVE = { before: 'Or email ', after: " and we'll take you off the list." };
   // A new sender's first emails often land in spam. Saving the address as a contact helps most.
-  var CONTACTS_TIP = 'The emails come from thetatauusc@gmail.com: add it to your contacts so they reach your inbox.';
+  var CONTACTS_TIP = 'The emails come from regent@thetatauzd.org: add it to your contacts so they reach your inbox.';
 
   function subscribeMessage(reply) {
     if (reply && reply.ok === true) {
