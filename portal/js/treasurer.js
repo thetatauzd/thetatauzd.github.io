@@ -237,8 +237,10 @@
     }).join('');
     var overNote = over ? '<div class="rd rd--warn">Overpaid ' + money(r.led.overpaid) + '. Refund it, or reverse the payment and record it again on what they owe.</div>' : '';
     // Dues charged, but the status no longer pays them: what to do (no money changes here; the buttons below do it)
-    var flagNote = !r.flag ? '' : '<div class="rd rd--warn">Status is now ' + esc(statusLabel(r.status)) + ', which does not pay dues: ' +
-      (r.flag === 'refund' ? 'reverse the payment and the dues charge, then refund or record it.' : 'reverse the dues charge (reverse charge, below).') + '</div>';
+    // Fix only dues charged by mistake: dues he owed before his status changed (Alumni at the end of the term) stand.
+    var flagNote = !r.flag ? '' : '<div class="rd rd--warn">Status is now ' + esc(statusLabel(r.status)) + ', which does not pay dues. If these dues were charged by mistake, ' +
+      (r.flag === 'refund' ? 'reverse the payment and the dues charge, then refund or record it.' : 'reverse the dues charge (reverse charge, below).') +
+      ' If he owed them before his status changed, leave them: this row goes away at Start. Settle it before Start either way.</div>';
     var buyout = r.dem.standing === 'bad' && r.dem.buyout ? '<div class="rd rd--bad"><p class="charge-bad">Bad standing · buy-out ' + money(r.dem.buyout) + ' resets ' + r.dem.total + ' demerits to 0</p><button type="button" class="btn secondary btn-block act" data-a="buyout" data-uid="' + esc(r.uid) + '" data-amount="' + r.dem.buyout + '" data-total="' + r.dem.total + '">Record buy-out paid</button></div>' : '';
     return '<details class="cand bal-row" data-uid="' + esc(r.uid) + '"><summary>' +
       '<span class="bal-row-name">' + esc(r.name) + (r.roll ? ' <span class="bal-row-roll">#' + esc(r.roll) + '</span>' : '') + (C.isActiveStatus(r.status, S) ? '' : ' ' + pill(r.status)) + (r.isNew ? ' ' + pill('New brother') : '') + '</span>' +

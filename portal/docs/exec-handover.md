@@ -209,11 +209,11 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
      share the whole folder (it holds every upload, pictures and other resumes too) or the responses sheet.
   5. Open the Spring 2027 window on Semester Setup (after the import, so each form opens filled in): **Opens on**
      starts on today, so press **Open the window** and check the confirm names today. Never press it again with a
-     later day while brothers are sending: that stops the window until then. Send your own update first: until you
-     do, the takeover sends you to the form from the officer pages (Semester Setup, Brother updates, User
-     Management, Settings). Once it is open,
-     do the first-send check in `portal/apps-script/README.md` on your own row, before anyone sends to the Brother
-     List: send your own update with your phone written with `+1` in front, clear your own Phone cell in the Brother
+     later day while brothers are sending: that stops the window until then. Then send your own update, with your
+     phone written with `+1` in front: that send is the first step of the first-send check below, and until you send,
+     the takeover sends you to the form from the officer pages (Semester Setup, Brother updates, User Management,
+     Settings). Then do the rest of the first-send check in `portal/apps-script/README.md` on your own row, before
+     anyone sends to the Brother List: clear your own Phone cell in the Brother
      List by hand (a phone that differs only in format is never listed), then send that one cell from the Brother
      List tab and look at it.
   6. Treasurer → Balances → **Dues to fix**, BEFORE Start: reverse or refund each row whose dues were charged by

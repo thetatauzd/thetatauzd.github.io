@@ -123,8 +123,12 @@ be reversed, so it would stay owed); (3) ask Standards to add the counter-adjust
 **Balances**: show everyone charged, owing, late, on a plan or paid up. The tiles show Collected, Outstanding, Dues paid
 and Late.
 **Dues to fix** (a Balances filter): brothers charged dues whose status no longer pays them (a chip such as "Charged
-dues, now Co-op"). Open each one: unpaid, press **reverse charge** on the dues; paid, reverse the payment and the dues
-charge, then refund or record the money. Nothing changes until you press those buttons.
+dues, now Co-op"). Do it BEFORE Start, and fix only dues charged by mistake (for example, a status that was already
+Co-op or Alumni when the dues were charged): unpaid, press **reverse charge** on the dues; paid, reverse the payment and
+the dues charge, then refund or record the money. A brother charged correctly who became Alumni at the end of the term
+needs nothing: his row goes away at Start, and unpaid dues carry into the old term's balance as they should. After
+Start the page works on the new term only, and a carried balance cannot be reversed (only waived whole). Nothing
+changes until you press those buttons.
 
 **Early Alumnus**: an approval on Brother updates charges his Early Alumnus fee (Chapter Settings, "Early alumnus dues")
 and reverses his unpaid dues for that term. If anything was already paid on his dues (in full or in part), nothing is
@@ -260,8 +264,12 @@ page loaded. Reload the page."), nothing is saved: reload and look again.
 
 Open it with the settings capability (step 1) or the attendance capability (step 2). The full steps are in
 `semester-checklist.md`.
-- **Brother updates** card (settings): pick the day and press **Open the window** for the next semester (the code is
-  filled in, so it cannot be mistyped). Open it BEFORE Start: the card offers only the semester after the current one,
+- **Brother updates** card (settings): press **Open the window** for the next semester (the code is filled in, so it
+  cannot be mistyped). **Opens on** starts on today in the month before the semester (December for spring, July for
+  fall), else on the semester's first day, so a press at another time only schedules it. Once the semester has a window
+  the box shows its day and the button says **Change the opening day**: never move an open window to a later day, it
+  stops the window until then. Send your own update first: until you do, the officer pages send you to the form. Open
+  it BEFORE Start: the card offers only the semester after the current one,
   so once a semester has started its window can no longer be opened. A new window closes the earlier one. The card
   shows how many have sent; without Member records access it says the number cannot be read.
 - **Preview** lists what is still open in the closing term (unpaid balances, credits, pending excuses, pending

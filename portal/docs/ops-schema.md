@@ -303,7 +303,11 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   changed writes nothing ("Nothing changed, so there was nothing to send."). So `submittedAt` and `statusAt` change
   only when his answer changes, and an officer's fill-in that changes only contact details writes no `enteredBy` mark.
   A **Go to voting** link sits at the top, outside the form. Alumni are not asked and have no menu entry; they reach
-  the page only by its address.
+  the page only by its address. Reads that have not answered after 10 seconds (`LOAD_WAIT_MS`, a dropped connection)
+  show the same cannot-load state and let him go on (for any term when the window was not read yet); a load that
+  answers later still shows the form. One exception to sending only changed boxes: ticking the resume bank again after
+  an untick was sent sends the link still in the box with the tick (the untick removed the stored link), so a link
+  saved meanwhile in another tab or by an officer is written over by the one on his screen.
 - **Resume bank.** A resume link is kept only while `resumeBankOk` is true. The test sits on the whole profile
   (`memberProfiles/{uid}` `.validate`), because a removed field runs no rule of its own: unticking (`false`) or
   removing `resumeBankOk` (`null`) while a link is stored is refused, for officers too. The page removes `resumeUrl`
