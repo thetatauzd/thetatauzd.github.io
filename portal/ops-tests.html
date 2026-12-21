@@ -1672,6 +1672,21 @@
       T.profileUids(ptTree2, { u9: { name: 'Parker Pledge', rollNumber: '7', status: 'active' } }), {});
     eq('tree profiles: a pledge on the same roll does not keep the brother from his own profile',
       T.profileUids(ptTree2, { uK: { name: 'Kai Lund', rollNumber: '30', status: 'alumnus' }, uP: { name: 'Parker Pledge', rollNumber: '30', status: 'pnm' } }), { k: 'uK' });
+    // User Management shows each brother's pledge class from the tree member his account matches (the same rule).
+    var pcTree = {
+      a: { name: 'Ava Lindqvist', roll: 1, pledgeClass: 'Beta Lambda' }, b: { name: 'Ben Okafor', roll: 42, pledgeClass: '  Beta Kappa ' },
+      c: { name: 'Cal Dimitrov', roll: 55 }, d: { name: 'Dee Rowe', roll: 60, pledgeClass: 7 }, e: { name: 'Eli Brandt', roll: 61, pledgeClass: '   ' }
+    };
+    var pcDir = {
+      uA: { name: 'Ava Lindqvist', rollNumber: '1' }, uB: { name: 'Ben Okafor', rollNumber: '42' }, uC: { name: 'Cal Dimitrov', rollNumber: '55' },
+      uD: { name: 'Dee Rowe', rollNumber: '60' }, uE: { name: 'Eli Brandt', rollNumber: '61' }, uX: { name: 'Parker Pledge', rollNumber: '1', status: 'pnm' },
+      uY: { name: 'Max Stone', rollNumber: '99' }
+    };
+    eq('pledge class by account: the matched tree member\'s class, trimmed; no class, a class that is not text, a blank one, no match or a pledge gives none',
+      T.classByUid(pcTree, pcDir), { uA: 'Beta Lambda', uB: 'Beta Kappa' });
+    eq('pledge class by account: a mistyped roll (the names do not agree) shows no class rather than another man\'s',
+      T.classByUid(pcTree, { uZ: { name: 'Zed Quill', rollNumber: '42' } }), {});
+    eq('pledge class by account: nothing read gives none', [T.classByUid(null, pcDir), T.classByUid(pcTree, null)], [{}, {}]);
     eq('tree names agree when they share a last name: short first names, Jr., full name or nickname, any case, accents and apostrophes',
       [T.namesAgree('Sam Rivera', { name: 'Samuel Rivera' }), T.namesAgree('Samuel Rivera Jr.', { name: 'Sam Rivera' }), T.namesAgree('Sam Rivera', { name: 'Sam', fullName: 'Samuel J. Rivera' }),
         T.namesAgree('Sam Rivera Garcia', { name: 'Sam Rivera' }), T.namesAgree('Ana Smith', { name: 'Ana Smith-Jones' }), T.namesAgree('LIAM O\'BRIEN', { name: 'Liam OBrien' }),

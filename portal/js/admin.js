@@ -12,6 +12,8 @@
   var settings = null;
   var users = {};
   var me = null;
+  var treeMembers = null;   // familyTree/members, read once: each brother's pledge class comes from his tree member
+  var classOf = {};         // uid -> pledge class (FamilyTreeCore.classByUid), rebuilt on every render
 
   var esc = C.esc;
   function $(id) { return document.getElementById(id); }
@@ -62,7 +64,8 @@
     tr.setAttribute('data-uid', uid);
     if (!C.isActiveStatus(u.status, settings)) tr.classList.add('row-muted');
     tr.innerHTML =
-      '<td><a class="member-name" href="member?uid=' + encodeURIComponent(uid) + '" title="Open their full record">' + esc(u.name || '—') + '</a> <button type="button" class="btn-text rename-btn" data-uid="' + uid + '">rename</button><span class="member-email">' + esc(u.email || '') + '</span></td>' +
+      '<td><a class="member-name" href="member?uid=' + encodeURIComponent(uid) + '" title="Open their full record">' + esc(u.name || '—') + '</a> <button type="button" class="btn-text rename-btn" data-uid="' + uid + '">rename</button>' +
+        (classOf[uid] ? '<span class="member-class">' + esc(classOf[uid]) + ' class</span>' : '') + '<span class="member-email">' + esc(u.email || '') + '</span></td>' +
       '<td><input type="text" class="roll-input" data-uid="' + uid + '" value="' + esc(u.rollNumber || '') + '" placeholder="—"><span class="roll-saved hidden" data-for="' + uid + '">saved</span></td>' +
       '<td>' + statusSelect(uid, u.status || 'active') + pledgedSelect(uid, u) + '</td>' +
       '<td><div class="pos-chips">' + positionChips(u.positions) + '<button type="button" class="pos-edit" data-uid="' + uid + '">' + (Object.keys(u.positions || {}).length ? 'Edit' : '+ Add') + '</button></div></td>' +
@@ -85,8 +88,9 @@
   }
 
   // Filter values: '' (everyone), 'positions' (officers and chairs, across groups) or a group key from OpsCore.groupMembers.
-  function matchesFilter(u, q, f) {
-    var hay = ((u.name || '') + ' ' + (u.rollNumber || '') + ' ' + Object.keys(u.positions || {}).join(' ') + ' ' + (u.email || '')).toLowerCase();
+  // cls: his pledge class (or ''), so a search for "beta lambda" lists that class.
+  function matchesFilter(u, q, f, cls) {
+    var hay = ((u.name || '') + ' ' + (u.rollNumber || '') + ' ' + Object.keys(u.positions || {}).join(' ') + ' ' + (u.email || '') + ' ' + (cls || '')).toLowerCase();
     if (q && hay.indexOf(q) === -1) return false;
     var hasPos = Object.keys(u.positions || {}).some(function(k) { return u.positions[k]; });
     if (f === 'positions') return hasPos || u.role === 'admin';
@@ -100,6 +104,21 @@
     return tr;
   }
 
+  /**
+   * uid -> pledge class, matched to the Family Tree by roll number with the Family Tree card's rule
+   * (FamilyTreeCore.classByUid). A record from before statuses (role 'pending', no status) counts as pending, so it
+   * never matches. Nothing until the tree has been read.
+   */
+  function pledgeClasses() {
+    if (!treeMembers || !global.FamilyTreeCore) return {};
+    var dir = {};
+    Object.keys(users).forEach(function(uid) {
+      var u = users[uid];
+      if (u && typeof u === 'object') dir[uid] = { name: u.name, rollNumber: u.rollNumber, status: u.status || (u.role === 'pending' ? 'pending' : 'active') };
+    });
+    return global.FamilyTreeCore.classByUid(treeMembers, dir);
+  }
+
   function render() {
     var pendingBody = $('tbody-pending'), memBody = $('tbody-members');
     pendingBody.innerHTML = ''; memBody.innerHTML = '';
@@ -110,6 +129,7 @@
       return String(users[a].name || '').toLowerCase().localeCompare(String(users[b].name || '').toLowerCase());
     });
     var pending = 0, members = 0, needsUpgrade = 0;
+    classOf = pledgeClasses();
     // Same test as PortalOps.migrateUsers: a record with a status is upgraded, with or without positions.
     var legacy = PortalOps.needsUpgrade || function(u) { return !u.status; };
     uids.forEach(function(uid) {
@@ -125,7 +145,7 @@
     else if (!hasOther && otherOpt) { if (fsel.value === 'other') { fsel.value = ''; f = ''; } fsel.removeChild(otherOpt); }
     groups.forEach(function(g) {
       if (f && f !== 'positions' && f !== g.key) return;
-      var shown = g.uids.filter(function(uid) { return matchesFilter(users[uid] || {}, q, f); });
+      var shown = g.uids.filter(function(uid) { return matchesFilter(users[uid] || {}, q, f, classOf[uid]); });
       if (!shown.length) return;
       memBody.appendChild(groupRow(g.label, shown.length));
       shown.forEach(function(uid) { memBody.appendChild(memberRow(uid, users[uid] || {})); });
@@ -321,6 +341,8 @@
           .catch(function(err) { b.disabled = false; st.textContent = 'Failed: ' + err.message; });
       });
       db.ref('users').on('value', function(snap) { users = snap.val() || {}; render(); });
+      // The classes are extra: a failed read leaves the list as it was, with no class under the names.
+      db.ref('familyTree/members').once('value').then(function(snap) { treeMembers = snap.val() || {}; render(); }).catch(function() {});
     });
   }
 

@@ -6,7 +6,7 @@
   <title>Brother Portal – User management</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=59">
+  <link rel="stylesheet" href="css/portal.css?v=60">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -34,6 +34,7 @@
     .row-muted td { color: var(--muted); }
     .member-name { font-weight: 600; color: var(--maroon); }
     .member-email { display: block; font-size: 0.8125rem; color: var(--muted); font-weight: 400; }
+    .member-class { display: block; font-size: 0.8125rem; color: var(--text); font-weight: 600; }
       .pos-panel .admin-note { font-size: 0.9375rem; color: var(--muted); margin: 0.25rem 0 0.5rem; max-width: 260px; }
     .btn-delete-user { background: var(--bad); color: #fff; border: 0; border-radius: var(--radius); padding: 0.3rem 0.75rem; font: inherit; font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
     .btn-delete-user:hover { background: var(--maroon-700); }
@@ -117,7 +118,7 @@
     <div class="portal-card">
       <div class="connected-head">
         <h2 style="margin:0;">Members <span class="count-pill" id="count-members"></span></h2>
-        <input type="search" id="member-search" class="field" placeholder="Search name, roll or position…" autocomplete="off">
+        <input type="search" id="member-search" class="field" placeholder="Search name, roll, class or position…" autocomplete="off">
         <select id="member-filter" class="field" style="max-width:200px;">
           <option value="">Show: Everyone</option>
           <option value="active">Show: Active</option>
@@ -127,7 +128,7 @@
           <option value="positions">Show: Officers &amp; chairs</option>
         </select>
       </div>
-      <p class="step-hint">Status controls dues, quorum and voting. <strong>Pledged in</strong> gives a new brother the pledge rules for the term they pledged: the pledge service hours, no brother dues and no roll-over. It is set when a pledge is made active. It can only be the current term, so set it before Semester Setup starts the next one. Positions grant what each person can do on the site (permissions are shown under the name). Roll numbers are digits only.</p>
+      <p class="step-hint">Status controls dues, quorum and voting. <strong>Pledged in</strong> gives a new brother the pledge rules for the term they pledged: the pledge service hours, no brother dues and no roll-over. It is set when a pledge is made active. It can only be the current term, so set it before Semester Setup starts the next one. Positions grant what each person can do on the site (permissions are shown under the name). Roll numbers are digits only. The pledge class under each name comes from the Family Tree, matched by roll number and last name: change it on the Family Tree.</p>
       <div class="table-scroll"><table class="admin-table" id="members-table">
         <thead><tr><th>Name</th><th>Roll #</th><th>Status</th><th>Positions</th><th>Access</th><th></th></tr></thead>
         <tbody id="tbody-members"></tbody>
@@ -138,10 +139,11 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=59"></script>
-  <script src="js/auth.js?v=59"></script>
-  <script src="js/ops-core.js?v=59"></script>
-  <script src="js/ops-db.js?v=59"></script>
-  <script src="js/admin.js?v=59"></script>
+  <script src="js/firebase-config.js?v=60"></script>
+  <script src="js/auth.js?v=60"></script>
+  <script src="js/ops-core.js?v=60"></script>
+  <script src="js/family-tree-core.js?v=60"></script>
+  <script src="js/ops-db.js?v=60"></script>
+  <script src="js/admin.js?v=60"></script>
 </body>
 </html>

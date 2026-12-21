@@ -5,6 +5,7 @@
  * page must still list everyone when a pending name is a number, true or an object: one bad record must not stop
  * every admin from approving, editing or deleting anyone. Delete removes the account with his private member record,
  * profile and photo in one update (OpsCore.accountDeleteWrites), and its confirm says what goes and what stays.
+ * Each brother's pledge class shows under his name, read from the Family Tree with the Family Tree card's match.
  * Never touches the live database. Every name is invented.
  * Usage: node scripts/admin-tests.js
  */
@@ -25,7 +26,9 @@ function eq(name, got, want) {
 /**
  * Loads admin.js on a fresh fake page and resolves with render(users) for that page. render.deleteButton(uid, name)
  * hands back the Delete button's click handler the page attached for that uid; render.log holds the confirm texts and
- * the multi-path updates the page sent (opts.confirm: the answer to every confirm, default yes).
+ * the multi-path updates the page sent (opts.confirm: the answer to every confirm, default yes). opts.tree is what the
+ * familyTree/members read gives (default nothing); opts.treeFail makes that read fail. render.rows(name) gives the HTML
+ * of the member rows that hold that text; render.search(q) types q into the search box.
  */
 function page(opts) {
   opts = opts || {};
@@ -75,13 +78,17 @@ function page(opts) {
     },
     confirm: function (m) { log.confirms.push(m); return opts.confirm !== false; },
     alert: function (m) { log.alerts.push(m); },
-    firebase: { database: function () { return { ref: function () {
+    firebase: { database: function () { return { ref: function (at) {
+      if (at === 'familyTree/members') return { once: function () {
+        return opts.treeFail ? Promise.reject(new Error('PERMISSION_DENIED')) : Promise.resolve({ val: function () { return opts.tree || null; } });
+      } };
       return { on: function (ev, cb) { listener = cb; }, update: function (u) { log.updates.push(JSON.parse(JSON.stringify(u))); return Promise.resolve(); } };
     } }; } }
   };
   sandbox.window = sandbox;
   var context = vm.createContext(sandbox);
   vm.runInContext(read('portal/js/ops-core.js'), context, { filename: 'portal/js/ops-core.js' });
+  vm.runInContext(read('portal/js/family-tree-core.js'), context, { filename: 'portal/js/family-tree-core.js' });
   var settings = sandbox.OpsCore.withDefaults({});
   sandbox.PortalAuth = { requireAdmin: function () { return Promise.resolve({ uid: 'ADMIN', name: 'Test Admin', role: 'admin' }); }, initNav: function () {} };
   sandbox.PortalOps = { loadSettings: function () { return Promise.resolve(settings); }, needsUpgrade: function (u) { return !(u && u.status); },
@@ -102,6 +109,12 @@ function page(opts) {
         show: el('member-filter').children.map(function (o) { return o.value; }).join(',') };
     }
     render.deleteButton = function (uid) { return buttons[uid] && buttons[uid].click; };
+    render.rows = function (text) {
+      return el('tbody-members').children.filter(function (tr) { return tr.className !== 'group-row' && tr.innerHTML.indexOf(text) !== -1; })
+        .map(function (tr) { return tr.innerHTML; });
+    };
+    render.search = function (q) { el('member-search').value = q; };
+    render.pendingHtml = function () { return el('tbody-pending').children.map(function (tr) { return tr.innerHTML; }).join('\n'); };
     render.log = log;
     return render;
   });
@@ -150,6 +163,36 @@ page().then(function (render) {
     render(users('Rowan Vale'));
     render.deleteButton('P1').call({ getAttribute: function (a) { return a === 'data-uid' ? 'P1' : 'Cal Lowe'; } });
     eq('Delete: a cancelled confirm writes nothing', [render.log.confirms.length, render.log.updates], [1, []]);
+  });
+}).then(function () {
+  // The pledge class comes from the Family Tree, matched by roll number with the card's rule (the names must agree).
+  var tree = {
+    t1: { name: 'Avery Holt', roll: 101, pledgeClass: 'Beta Lambda' },
+    t2: { name: 'Quinn Marlow', roll: 102, pledgeClass: 'Beta Kappa' },
+    t3: { name: 'Cal Lowe', roll: 960, pledgeClass: 'Beta Iota' }
+  };
+  return page({ tree: tree }).then(function (render) {
+    eq('class: the page still lists everyone with the tree read', render(users('Rowan Vale')), WANT);
+    var avery = render.rows('Avery Holt'), jordan = render.rows('Jordan Pike');
+    eq('class: a brother whose roll and name match a tree member shows his class under his name',
+      [avery.length, avery[0].indexOf('<span class="member-class">Beta Lambda class</span>') !== -1], [1, true]);
+    eq('class: a roll whose tree name does not agree (a typo in the roll) shows no class', jordan[0].indexOf('member-class'), -1);
+    eq('class: a pending sign-up shows no class, even on a roll and name the tree holds',
+      [render.pendingHtml().indexOf('Cal Lowe') !== -1, render.pendingHtml().indexOf('Beta Iota')], [true, -1]);
+    render.search('beta lambda');
+    var found = render(users('Rowan Vale'));
+    eq('class: searching a class lists that class', [found.memberRows, render.rows('Avery Holt').length], [1, 1]);
+    render.search('');
+  }).then(function () {
+    return page({ tree: { t1: { name: 'Avery Holt', roll: 101, pledgeClass: '<b>Beta</b>' } } }).then(function (render) {
+      render(users('Rowan Vale'));
+      eq('class: the class is shown as text, never as markup', render.rows('Avery Holt')[0].indexOf('&lt;b&gt;Beta&lt;/b&gt; class') !== -1, true);
+    });
+  }).then(function () {
+    return page({ treeFail: true }).then(function (render) {
+      eq('class: a refused tree read leaves the list as it was, with no class and no alert',
+        [render(users('Rowan Vale')), render.rows('member-class').length, render.log.alerts], [WANT, 0, []]);
+    });
   });
 }).then(function () {
   console.log('');
