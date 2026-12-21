@@ -15,8 +15,9 @@ no page to settle it.
 4. Family Tree → Export picture → **Download a backup file** (once a semester; officers-only Drive folder).
 
 ## Brother updates (before the semester: December for spring, July for fall)
-1. **Semester Setup → Brother updates** card (settings capability): pick the opening day (default January 1 or
-   August 1) and press **Open the window**. Do it BEFORE Start: the card opens only the window of the semester after
+1. **Semester Setup → Brother updates** card (settings capability): **Opens on** starts on today; press **Open the
+   window** (or pick a later day first). Once it is open the box shows its day and the button says **Change the
+   opening day**: never move an open window to a later day, it stops the window until then. Do it BEFORE Start: the card opens only the window of the semester after
    the current one, so once a semester has started its window can no longer be opened. Every Active, Co-op and Abroad
    brother and every pledge is asked when he opens the portal; Alumni are not. The voting pages, sign-in, the Event
    timer and Attendance are never taken over (the list is in `js/auth.js` and `OpsCore.UPDATE_EXEMPT`: add any new
@@ -24,8 +25,14 @@ no page to settle it.
 2. **Brother updates** (Chapter Ops): follow up on **Not sent yet** (Fill in for him if he asks), record the Early
    Alumnus votes, and check the graduation terms of brothers who will be listed as graduating.
 3. **Brother updates → Brother List**: send the changes to the Drive Brother List (do not sort its rows while it runs).
+4. The window stays open all semester, until the next one opens. An update a brother sends after Start is not applied
+   by Start: an admin applies its status change on Brother updates, one at a time.
 
 ## Start of semester (Technology Chair + Standards Chair, the week before the first chapter)
+0. **Treasurer → Balances → Dues to fix**, BEFORE Start: reverse or refund every row whose dues were charged by
+   mistake. After Start the Treasurer page works on the new term only, and unpaid flagged dues are carried into a
+   "<term> balance" charge that cannot be reversed (only waived whole). A brother who paid the closing term's dues and
+   became Alumni at its end needs nothing: his row goes away at Start.
 1. **User Management**: approve pending sign-ups. Start (step 3) applies the new statuses from the brothers' updates,
    Early Alumnus approvals and passed graduations, so set by hand only a status none of those gives. Brothers
    initiated in the closing term show **Pledged in** = that term (set when a pledge is made Active). Check it before
@@ -67,17 +74,20 @@ no page to settle it.
   open each big → + Add a little). Export a picture for the chapter Instagram and download a backup file.
 - Each new officer reads their section of `portal/docs/officer-guide.md` (Chapter Ops menu → Officer guide).
 - When the Standards Chair changes, swap the admin role and the Firebase Owner seat the same week.
+- When the Regent changes, the outgoing Regent hands the new one the sign-in of **regent@thetatauzd.org** (the
+  Workspace account that owns the site's Apps Script gateways, the newsletter email, the chapter calendar and the
+  shared drive's files) and changes its password and recovery details to the new Regent's.
 
 ## Before Spring 2027 (steps for the owner)
-- After the Brother updates pull request is merged, in order: tick **Member records** for the
-  seven exec positions and press **Recompute permissions from positions**, move both Apps Script gateways to
-  regent@thetatauzd.org (`portal/apps-script/README.md` → Moving to the Workspace), run the Fall 2026 import, then open the Spring 2027 window and do
-  the Brother List first-send check on your own row (it starts by clearing your own Phone cell in the Brother List by
-  hand, because a phone that differs only in format is never listed). The commands are in `exec-handover.md` →
-  Owner-only steps. The rules were published on 2026-12-16.
+- Done: the rules (published 2026-12-16); **Member records** on the seven exec positions and **Recompute permissions
+  from positions** (2026-12-21); both Apps Script gateways moved to regent@thetatauzd.org (2026-12-21); the Fall 2026
+  import (2026-12-21: 67 brothers, 29 resume files shared).
+- Still to do, in order: open the Spring 2027 window (Opens on today) and do the Brother List first-send check on your
+  own row (it starts by clearing your own Phone cell in the Brother List by hand, because a phone that differs only
+  in format is never listed); settle **Dues to fix**; then Start. The details are in `exec-handover.md` → Owner-only
+  steps.
 - Set **Pledged in** to F26 on User Management for the brothers initiated this fall, including any approved after
   initiation, BEFORE pressing Start for S27.
-- Do not record a Lock In event until the redesign is live.
 
 ## Admin succession (do this BEFORE the Technology Chair graduates)
 1. The incoming Technology Chair signs in to the portal once (creates their account) and is approved.
@@ -93,8 +103,9 @@ no page to settle it.
    check the renewal date.
 5. Google Drive: transfer ownership of the old Tracker archive, the Budget sheet and the Forms to a chapter-owned
    account. The Apps Script projects (RosterGateway and NewsletterGateway) belong to regent@thetatauzd.org, the
-   Workspace Regent account: hand its sign-in to the new Regent, nothing to move. Check the Brother List belongs to
-   that account or is shared with it as an **Editor** (the Brother List sync writes to it).
+   Workspace Regent account: hand its sign-in to the new Regent, nothing to move. Check that account can still edit
+   the Brother List in the chapter shared drive (Contributor or above on the drive, or Editor on the file): the
+   Brother List sync writes to it.
    The old Gateway web app was archived on 2026-12-21 (Phase 7). Apps Script web apps run as their owner and stop if
    that account is deleted.
 6. The NEW admin (not the outgoing one) sets the outgoing admin's status to Alumni, removes the Technology Chair
