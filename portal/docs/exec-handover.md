@@ -192,7 +192,7 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
   2. Chapter Settings → Positions, signed in as an admin: make sure **Member records** is ticked for the seven exec
      positions (it may already show ticked from the defaults) and save. Then press **Recompute permissions from
      positions** on User Management, or re-save each holder: a position's boxes reach a brother only then.
-  3. Move both Apps Script gateways to regent@thetatauzd.org (the Brother List now lives in the Workspace):
+  3. **Done 2026-12-21.** Move both Apps Script gateways to regent@thetatauzd.org (the Brother List now lives in the Workspace):
      `portal/apps-script/README.md` → Moving to the Workspace. Send the two new `/exec` URLs for the site change;
      the Brother List ping must show `"version":2` and `"missing":[]`.
   4. Fall 2026 import: download the "Brother Updates Fall 2026 (Responses)" sheet as a .csv (File → Download →

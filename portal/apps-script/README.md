@@ -28,7 +28,11 @@ Both belong to **regent@thetatauzd.org**, the Regent account in the chapter's Go
 Regent to Regent, so the scripts never stop because a brother graduates. Apps Script runs, and sends mail, as the
 account that owns the project. Before December 2026 both belonged to the old chapter Gmail (thetatauusc@gmail.com).
 
-## Moving to the Workspace (owner, December 2026)
+## Moving to the Workspace (owner, December 2026; done 2026-12-21)
+
+Done on 2026-12-21: RosterGateway version 2 and NewsletterGateway version 4 are deployed as regent@thetatauzd.org from
+the Brother List and Newsletter Subscribers sheets in the chapter shared drive, and the site points at them. The steps
+below stay for reference.
 
 A new deployment makes a new `/exec` URL, so each script is deployed once in the Workspace and the site is pointed
 at the new URL. Do it in a private window signed in only as regent@thetatauzd.org, so nothing is made under the

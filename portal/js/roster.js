@@ -19,7 +19,7 @@
 (function (global) {
   'use strict';
 
-  var ROSTER_GATEWAY_URL = 'https://script.google.com/macros/s/AKfycbycpuIGNkqEf5wCsRiIHdrUtVJh_WDkBF-c-Dc5SKC0FOcWzpROykVoTVIp8VSDWnLd/exec';
+  var ROSTER_GATEWAY_URL = 'https://script.google.com/macros/s/AKfycby4NdzBTPbi4xyT7Y8kE-xucpT5wulMt9EhAaznOt5uOICht9OrrG8lRseihKf-c9Y4/exec';
 
   function isConfigured() {
     return !!ROSTER_GATEWAY_URL;

@@ -452,7 +452,7 @@ function markupChecks() {
     (read(f).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || []).forEach(function (e) { emails.push(e.toLowerCase()); });
   });
   // The chapter's two addresses, or a made-up one on an example domain (including the broken ones tested above).
-  var allowed = /^(sotheta@mailbox\.sc\.edu|thetatauusc@gmail\.com)$|@[^@]*example[^@]*$/;
+  var allowed = /^(sotheta@mailbox\.sc\.edu|thetatauusc@gmail\.com|regent@thetatauzd\.org)$|@[^@]*example[^@]*$/;
   var bad = emails.filter(function (e) { return !allowed.test(e); });
   check('no real email addresses besides the chapter ones', bad.length === 0, bad);
 }

@@ -13,4 +13,4 @@
  * After changing this file, bump ?v= wherever it is loaded:
  * newsletter.html (/js/newsletter-config.js?v=N) and portal/newsletters-admin.html (../js/newsletter-config.js?v=N).
  */
-window.NEWSLETTER_GATEWAY_URL = 'https://script.google.com/macros/s/AKfycbxjnEt3Yr9yB7k6Kug6VaYvYjHA2XcGFefZPOtWia-G2Su3E3FchEwa5phu_SyG5Gbz/exec';
+window.NEWSLETTER_GATEWAY_URL = 'https://script.google.com/macros/s/AKfycbzEP5imxsvC1Oxi58UhgwlAGN-RwNsxpp7xSYVGjXGyRpPcDgJWTVjDmo7nzQPYluOX/exec';
