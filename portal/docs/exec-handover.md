@@ -129,7 +129,8 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
   Management. The new exec takes over in December. Admin moves with the Regent, Vice-Regent and Standards Chair
   positions; swap the Firebase Owner seat for the Standards Chair the same week.
 - **Before each semester** (December for spring, July for fall): open the next semester's update window on Semester
-  Setup (Opens on starts on today; never move an open window to a later day). Open it BEFORE Start: the card opens only the window of the
+  Setup (Opens on starts on today in December or July, else on the semester's first day; never move an open window
+  to a later day). Open it BEFORE Start: the card opens only the window of the
   semester after the current one, so a semester started without its window never gets one (the next chance is the
   semester after). Brothers are asked when they open the portal. Exec follows up on Not sent yet, decides Early
   Alumnus requests after the chapter vote, and sends the changes to the Brother List.
@@ -208,7 +209,8 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
      signed in as the chapter Gmail, share each file it lists, one at a time, "anyone with the link can view". Never
      share the whole folder (it holds every upload, pictures and other resumes too) or the responses sheet.
   5. Open the Spring 2027 window on Semester Setup (after the import, so each form opens filled in): **Opens on**
-     starts on today, so press **Open the window** and check the confirm names today. Never press it again with a
+     starts on today in December (Jan 1 if done in January, which opens it at once too), so press **Open the window**
+     and check the confirm names that day. Never press it again with a
      later day while brothers are sending: that stops the window until then. Then send your own update, with your
      phone written with `+1` in front: that send is the first step of the first-send check below, and until you send,
      the takeover sends you to the form from the officer pages (Semester Setup, Brother updates, User Management,
@@ -216,10 +218,10 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
      anyone sends to the Brother List: clear your own Phone cell in the Brother
      List by hand (a phone that differs only in format is never listed), then send that one cell from the Brother
      List tab and look at it.
-  6. Treasurer → Balances → **Dues to fix**, BEFORE Start: reverse or refund each row whose dues were charged by
-     mistake. After Start the Treasurer page works on Spring 2027 only, and unpaid flagged dues are carried into a
-     "Fall 2026 balance" that cannot be reversed. A brother who paid Fall 2026 dues and became Alumni at its end needs
-     nothing: his row goes away at Start.
+  6. Treasurer → Balances → **Dues to fix**, BEFORE Start: reverse or refund the dues of each brother who is Co-op,
+     Abroad or Alumni for Fall 2026. After Start the Treasurer page works on Spring 2027 only, and unpaid flagged dues are carried into a
+     "Fall 2026 balance" that cannot be reversed. A brother who owed Fall 2026 dues as a brother and became Alumni at its
+     end (he graduated) needs nothing: his row goes away at Start.
   7. Portal Links: nothing to do (checked 2026-12-21: the chapter has never saved its links, so Home shows the
      built-in Resume bank tile). If it ever saves them, add a Resume bank link (address `resume-bank`, audience
      Everyone). The menu entry works either way.

@@ -123,10 +123,10 @@ be reversed, so it would stay owed); (3) ask Standards to add the counter-adjust
 **Balances**: show everyone charged, owing, late, on a plan or paid up. The tiles show Collected, Outstanding, Dues paid
 and Late.
 **Dues to fix** (a Balances filter): brothers charged dues whose status no longer pays them (a chip such as "Charged
-dues, now Co-op"). Do it BEFORE Start, and fix only dues charged by mistake (for example, a status that was already
-Co-op or Alumni when the dues were charged): unpaid, press **reverse charge** on the dues; paid, reverse the payment and
-the dues charge, then refund or record the money. A brother charged correctly who became Alumni at the end of the term
-needs nothing: his row goes away at Start, and unpaid dues carry into the old term's balance as they should. After
+dues, now Co-op"). Do it BEFORE Start. Dues for a semester he is Co-op, Abroad or Alumni for (including a status
+applied after the dues were charged, such as an update or Early Alumnus answer applied after Start) are fixed: unpaid,
+press **reverse charge** on the dues; paid, reverse the payment and the dues charge, then refund or record the money. A
+brother who owed the dues as a brother and became Alumni at the end of the semester (he graduated) needs nothing: his row goes away at Start, and unpaid dues carry into the old term's balance as they should. After
 Start the page works on the new term only, and a carried balance cannot be reversed (only waived whole). Nothing
 changes until you press those buttons.
 
@@ -266,7 +266,8 @@ Open it with the settings capability (step 1) or the attendance capability (step
 `semester-checklist.md`.
 - **Brother updates** card (settings): press **Open the window** for the next semester (the code is filled in, so it
   cannot be mistyped). **Opens on** starts on today in the month before the semester (December for spring, July for
-  fall), else on the semester's first day, so a press at another time only schedules it. Once the semester has a window
+  fall), else on the semester's first day: earlier than that month a press only schedules it, and from the first day
+  until Start it opens at once. An early open that would close a window brothers are still answering asks first. Once the semester has a window
   the box shows its day and the button says **Change the opening day**: never move an open window to a later day, it
   stops the window until then. Send your own update first: until you do, the officer pages send you to the form. Open
   it BEFORE Start: the card offers only the semester after the current one,

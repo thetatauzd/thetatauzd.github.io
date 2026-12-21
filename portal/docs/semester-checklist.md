@@ -29,10 +29,10 @@ no page to settle it.
    by Start: an admin applies its status change on Brother updates, one at a time.
 
 ## Start of semester (Technology Chair + Standards Chair, the week before the first chapter)
-0. **Treasurer → Balances → Dues to fix**, BEFORE Start: reverse or refund every row whose dues were charged by
-   mistake. After Start the Treasurer page works on the new term only, and unpaid flagged dues are carried into a
-   "<term> balance" charge that cannot be reversed (only waived whole). A brother who paid the closing term's dues and
-   became Alumni at its end needs nothing: his row goes away at Start.
+0. **Treasurer → Balances → Dues to fix**, BEFORE Start: reverse or refund the dues of every brother who is Co-op,
+   Abroad or Alumni for the closing term. After Start the Treasurer page works on the new term only, and unpaid flagged dues are carried into a
+   "<term> balance" charge that cannot be reversed (only waived whole). A brother who owed the closing term's dues as a
+   brother and became Alumni at its end (he graduated) needs nothing: his row goes away at Start.
 1. **User Management**: approve pending sign-ups. Start (step 3) applies the new statuses from the brothers' updates,
    Early Alumnus approvals and passed graduations, so set by hand only a status none of those gives. Brothers
    initiated in the closing term show **Pledged in** = that term (set when a pledge is made Active). Check it before
