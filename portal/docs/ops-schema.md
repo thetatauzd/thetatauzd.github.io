@@ -241,8 +241,13 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   Opening the next term's window writes the previous one's `closesAtMs` in the same update, so a window stays open
   until the next one opens. A `members` holder or an admin can write an update at any time.
   Semester Setup's **Brother updates** card (admins and `settings` holders) opens the window for the term after the
-  current one only (`OpsCore.nextTerm`; the opening day defaults to `OpsCore.termStartDay`, January 1 or August 1),
-  through `PortalMembers.openWindow`. So a term's window must be opened before Start: once the term has started, no
+  current one only (`OpsCore.nextTerm`; **Opens on** defaults to today in the month before the term's first day
+  (`OpsCore.termStartDay`), else that first day, and is filled only while it holds the day the page put there; the
+  button stays off until the windows are read; once the term has a window the card shows its stored `opensAt` and the
+  button becomes **Change the opening day**, whose confirm warns when a later day would stop an open window; opening
+  at once before the season while another window is open asks first, because that window closes for good), through
+  `PortalMembers.openWindow`. Moving a window that has not opened yet also moves the closing time of the window it was
+  set to close; a closing time already passed is never moved, so no window opens again. So a term's window must be opened before Start: once the term has started, no
   page opens it, and the Brother updates screen (newest window older than the current term) names the next term's
   window as the one to open. Its line names the newest window (`OpsCore.termName`) and its state
   (`OpsCore.windowState`: open now, not open yet, closed, or times that cannot be read, never "closed" for those)
@@ -302,7 +307,11 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   changed writes nothing ("Nothing changed, so there was nothing to send."). So `submittedAt` and `statusAt` change
   only when his answer changes, and an officer's fill-in that changes only contact details writes no `enteredBy` mark.
   A **Go to voting** link sits at the top, outside the form. Alumni are not asked and have no menu entry; they reach
-  the page only by its address.
+  the page only by its address. Reads that have not answered after 10 seconds (`LOAD_WAIT_MS`, a dropped connection)
+  show the same cannot-load state and let him go on (for any term when the window was not read yet); a load that
+  answers later still shows the form. One exception to sending only changed boxes: ticking the resume bank again after
+  an untick was sent sends the link still in the box with the tick (the untick removed the stored link), so a link
+  saved meanwhile in another tab or by an officer is written over by the one on his screen.
 - **Resume bank.** A resume link is kept only while `resumeBankOk` is true. The test sits on the whole profile
   (`memberProfiles/{uid}` `.validate`), because a removed field runs no rule of its own: unticking (`false`) or
   removing `resumeBankOk` (`null`) while a link is stored is refused, for officers too. The page removes `resumeUrl`

@@ -89,8 +89,8 @@ parts of the portal:
 
 The roster Apps Script project is owned by regent@thetatauzd.org, the Workspace Regent account that owns the
 Newsletter gateway below too. Apps Script runs as its owner and stops if that account is deleted, so it must never
-belong to a graduating brother's own account. The Brother List spreadsheet must belong to that account or be shared with it as an
-**Editor**: version 2 writes cells (the Brother List sync), not only reads them. If a protected range covers the six
+belong to a graduating brother's own account. The Brother List spreadsheet lives in the chapter shared drive, and that account must be able to edit
+it (**Contributor** or above on the drive, or **Editor** on the file): version 2 writes cells (the Brother List sync), not only reads them. If a protected range covers the six
 columns it writes (Major, Minor(s), Graduation, Phone, School Email, Personal Email), it must allow that account too,
 or each of those cells comes back `refused`. Redeploying is an owner step: sign in as that account.
 

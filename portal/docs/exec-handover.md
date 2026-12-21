@@ -91,7 +91,7 @@ only), so set a status by hand only when none of those gives it.
 | User Management | Approve sign-ups; status, positions, rename, roll number, **Pledged in**; Make or Remove admin; Recompute permissions from positions; Delete (also removes his member record, profile and photo). Members are listed in sections by roll number |
 | Fall 2026 import | Once: the Brother Updates Fall 2026 form answers (.csv) into member records and profiles, after a preview and a confirm |
 | Portal Links | Home links (label, address, who sees them, hide), the chapter calendar link |
-| Newsletters | Publish an issue (Drive link), **Send me a test**, **Email subscribers** (about 100 emails a day) |
+| Newsletters | Publish an issue (Drive link), **Send me a test**, **Email subscribers** (about 1,500 emails a day) |
 | Website | The public rush page: open or close, titles, GroupMe and interest form, poster and event cards |
 | Standards, Regent View, Session History | Secret-ballot voting sessions, the projector board, past results and Excel export |
 
@@ -129,7 +129,8 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
   Management. The new exec takes over in December. Admin moves with the Regent, Vice-Regent and Standards Chair
   positions; swap the Firebase Owner seat for the Standards Chair the same week.
 - **Before each semester** (December for spring, July for fall): open the next semester's update window on Semester
-  Setup (default opening day January 1 or August 1). Open it BEFORE Start: the card opens only the window of the
+  Setup (Opens on starts on today in December or July, else on the semester's first day; never move an open window
+  to a later day). Open it BEFORE Start: the card opens only the window of the
   semester after the current one, so a semester started without its window never gets one (the next chance is the
   semester after). Brothers are asked when they open the portal. Exec follows up on Not sent yet, decides Early
   Alumnus requests after the chapter vote, and sends the changes to the Brother List.
@@ -165,8 +166,9 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 - **Apps Script deployments** (Manage deployments → edit → New version keeps the URL; never "New deployment"):
   - **RosterGateway** (sign-up autofill from the Brother List, and the Brother List sync on Brother updates, exec only:
     it returns and writes contact details; URL in `portal/js/roster.js`) is owned by **regent@thetatauzd.org**, the
-    Regent account in the chapter's Google Workspace. The Brother List must belong to that account or be shared with
-    it as an **Editor**, because the sync writes cells; `?action=ping` must show `"version":2`.
+    Regent account in the chapter's Google Workspace. The Brother List lives in the chapter shared drive, and that
+    account must be able to edit it (Contributor or above on the drive, or Editor on the file), because the sync
+    writes cells; `?action=ping` must show `"version":2`.
   - **NewsletterGateway** (the newsletter email list, and the only email the site sends; URL in
     `js/newsletter-config.js`) is owned by the same account, so newsletters come from regent@thetatauzd.org.
   - Both stop if that account is deleted, so it passes from Regent to Regent. Until the December 2026 move both
@@ -190,26 +192,41 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
      ```
 
      Start is no longer held by the rules.
-  2. Chapter Settings → Positions, signed in as an admin: make sure **Member records** is ticked for the seven exec
-     positions (it may already show ticked from the defaults) and save. Then press **Recompute permissions from
-     positions** on User Management, or re-save each holder: a position's boxes reach a brother only then.
+  2. **Done 2026-12-21.** Chapter Settings → Positions, signed in as an admin: **Member records** ticked for the seven
+     exec positions and saved, then **Recompute permissions from positions** on User Management (all seven exec
+     holders have it, nobody else). The boxes showed ticked before they were ever saved, because the page fills in
+     the built-in defaults: a box counts only once **Save positions** has stored it.
   3. **Done 2026-12-21.** Move both Apps Script gateways to regent@thetatauzd.org (the Brother List now lives in the Workspace):
      `portal/apps-script/README.md` → Moving to the Workspace. Send the two new `/exec` URLs for the site change;
      the Brother List ping must show `"version":2` and `"missing":[]`.
-  4. Fall 2026 import: download the "Brother Updates Fall 2026 (Responses)" sheet as a .csv (File → Download →
+  4. **Done 2026-12-21** (67 brothers; 29 resume files shared). **Keep the old chapter Gmail
+     (thetatauusc@gmail.com):** the imported Resume bank links are files in its Drive, so deleting that account breaks
+     every one of them until brothers replace their link or the resumes move to the Workspace. How it was done:
+     download the "Brother Updates Fall 2026 (Responses)" sheet as a .csv (File → Download →
      Comma-separated values), run Admin → **Fall 2026 import** with it, check **Not matched** and the preview, confirm,
      then delete the .csv. Resume links point to files in the old chapter Gmail's form-upload folder, and only the
      links of brothers who ticked the Resume bank are imported: after the import, open the **Resume bank** page and,
      signed in as the chapter Gmail, share each file it lists, one at a time, "anyone with the link can view". Never
      share the whole folder (it holds every upload, pictures and other resumes too) or the responses sheet.
-  5. Open the Spring 2027 window on Semester Setup (after the import, so each form opens filled in). Once it is open,
-     do the first-send check in `portal/apps-script/README.md` on your own row, before anyone sends to the Brother
-     List: send your own update with your phone written with `+1` in front, clear your own Phone cell in the Brother
+  5. Open the Spring 2027 window on Semester Setup (after the import, so each form opens filled in): **Opens on**
+     starts on today in December (Jan 1 if done in January, which opens it at once too), so press **Open the window**
+     and check the confirm names that day. Never press it again with a
+     later day while brothers are sending: that stops the window until then. Then send your own update, with your
+     phone written with `+1` in front: that send is the first step of the first-send check below, and until you send,
+     the takeover sends you to the form from the officer pages (Semester Setup, Brother updates, User Management,
+     Settings). Then do the rest of the first-send check in `portal/apps-script/README.md` on your own row, before
+     anyone sends to the Brother List: clear your own Phone cell in the Brother
      List by hand (a phone that differs only in format is never listed), then send that one cell from the Brother
      List tab and look at it.
-  6. Treasurer → Balances → **Dues to fix**: look at the rows listed there.
-  7. Portal Links: if the chapter has ever saved its links, the built-in Resume bank tile does not show on Home. Add a
-     Resume bank link (address `resume-bank`, audience Everyone). The menu entry works either way.
+  6. Treasurer → Balances → **Dues to fix**, BEFORE Start: reverse or refund the dues of each brother who is Co-op,
+     Abroad or Alumni for Fall 2026. After Start the Treasurer page works on Spring 2027 only, and unpaid flagged dues are carried into a
+     "Fall 2026 balance" that cannot be reversed. A brother who owed Fall 2026 dues as a brother and became Alumni at its
+     end (he graduated) needs nothing: his row goes away at Start.
+  7. Portal Links: nothing to do (checked 2026-12-21: the chapter has never saved its links, so Home shows the
+     built-in Resume bank tile). If it ever saves them, add a Resume bank link (address `resume-bank`, audience
+     Everyone). The menu entry works either way.
+  8. Start Spring 2027 (Semester Setup, admin; `semester-checklist.md` → Start of semester), then hand the next Regent
+     the regent@thetatauzd.org sign-in (`semester-checklist.md` → Officer change).
 - **Google Cloud**: the API key is restricted to the Identity Toolkit and Token Service APIs; Firebase Authentication →
   Authorized domains lists the sign-in domains (`portal/README.md` → Firebase Setup).
 - **Chapter calendar** (on portal Home): "Theta Tau Calendar", owned by regent@thetatauzd.org and public, id
@@ -218,8 +235,8 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
   (every event was copied). Add events there, signed in as regent@.
 - **Bylaws** (portal Resources): the public "Bylaws" folder in the chapter shared drive (Theta Tau Resource Bank →
   Bylaws), anyone with the link can view.
-- **GitHub** organisation Owners; **domain registrar** renewal; **Drive** ownership of the Budget sheet, Forms and old
-  Tracker archive (move them to a chapter-owned account).
+- **GitHub** organisation Owners; **domain registrar** renewal; **Drive** ownership of the Budget sheet and the old
+  Tracker archive (move them into the chapter shared drive; the forms the portal links to moved on 2026-12-21).
 
 ---
 

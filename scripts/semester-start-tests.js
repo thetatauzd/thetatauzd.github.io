@@ -150,7 +150,8 @@ function parseInto(doc, top0, html) {
 
 // ── An in-memory firebase.database(): once and on (a read refused under a denied path), push, update (all or nothing,
 // no ancestor paths, no undefined), set. Every update is kept, in order. ──
-function makeDb(world, denied, refuseWrites) {
+function makeDb(world, denied, refuseWrites, hold) {
+  var held = [];   // reads of a path in hold wait here until release(): a slow network
   var store = JSON.parse(JSON.stringify(world || {})), pushes = 0, log = { updates: [], reads: [] };
   function parts(p) { return String(p || '').split('/').filter(Boolean); }
   function clean(v, where) {
@@ -182,6 +183,9 @@ function makeDb(world, denied, refuseWrites) {
       once: function () {
         log.reads.push(parts(p).join('/'));
         if (isDenied(p)) { var e = new Error('PERMISSION_DENIED: Permission denied'); e.code = 'PERMISSION_DENIED'; return Promise.reject(e); }
+        if (hold && hold.indexOf(parts(p).join('/')) !== -1) {
+          return new Promise(function (resolve) { held.push(function () { var hv = read(p); resolve({ val: function () { return hv; }, exists: function () { return hv !== null; } }); }); });
+        }
         var v = read(p); return Promise.resolve({ val: function () { return v; }, exists: function () { return v !== null; } });
       },
       on: function (ev, cb) { var v = read(p); cb({ val: function () { return v; } }); },
@@ -207,7 +211,8 @@ function makeDb(world, denied, refuseWrites) {
       set: function (v) { write(p, v); return Promise.resolve(); }
     };
   }
-  return { firebase: { database: function () { return { ref: ref }; } }, read: read, log: log };
+  return { firebase: { database: function () { return { ref: ref }; } }, read: read, log: log,
+    release: function () { held.splice(0).forEach(function (go) { go(); }); } };
 }
 
 
@@ -225,7 +230,7 @@ function page(opts) {
   doc.querySelectorAll = function (sel) { return queryAll(rootEl, sel); };
   doc.createElement = function (tag) { return new El(doc, tag, {}); };
   doc.addEventListener = function () {};
-  var db = makeDb(opts.world, opts.denied);
+  var db = makeDb(opts.world, opts.denied, undefined, opts.hold);
   var log = { confirms: [], alerts: [], timers: 0 };
   var me = opts.me;
   var ctx = {
@@ -833,6 +838,139 @@ t(function () { return page({ me: ADMIN, world: world(), denied: ['updateWindows
   return flush().then(function () {
     eq('window card, the windows cannot be read: Open pressed anyway asks nothing and writes nothing, the reason shown',
       [p.log.confirms.length, p.db.log.updates.length, p.text('bu-status'), p.$('bu-status').className], [0, 0, WINDOWS_UNREAD, 'status-line error']);
+  });
+}); });
+
+// ── The window card's opening day: today while the next semester has no window, its stored day once it has one,
+// so pressing the button again never moves an open window to a later day by accident. ──
+function ymdOf(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function localToday() { return ymdOf(new Date()); }
+// The default while the term has no window: today in the month before its first day, else that first day. These
+// tests run on any date, so the expected day is worked out the same way here.
+function defaultFor(start) { var p = start.split('-'), from = ymdOf(new Date(+p[0], +p[1] - 2, +p[2])), today = localToday(); return today >= from && today < start ? today : start; }
+t(function () { var w = world(); delete w.updateWindows; return page({ me: ADMIN, world: w }).then(function (p) {
+  eq('window card, no window yet: Opens on starts on the default day (today in December), and the button opens it',
+    [p.$('bu-opens').value, p.text('btn-open-window'), p.$('btn-open-window').disabled], [defaultFor('2027-01-01'), 'Open the window', false]);
+  p.$('bu-opens').value = localToday();
+  p.$('btn-open-window').fire('click');
+  return flush().then(function () {
+    var w2 = p.db.read('updateWindows/S27');
+    eq('window card, the first open on today: the plain confirm, the day written, open now, and the box and button follow',
+      [p.log.confirms, w2.opensAt, p.C.windowState(w2, Date.now()), p.$('bu-opens').value, p.text('btn-open-window')],
+      [['Open the Spring 2027 update window on ' + p.C.shortDate(localToday()) + '? Any earlier window closes when this one opens.'], localToday(), 'open now', localToday(), 'Change the opening day']);
+  });
+}); });
+t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
+  eq('window card, the S27 window open: Opens on shows its stored day, and the button changes it',
+    [p.$('bu-opens').value, p.text('btn-open-window')], ['2026-12-01', 'Change the opening day']);
+  p.$('btn-open-window').fire('click');
+  return flush().then(function () {
+    eq('window card, the same day pressed again: nothing asked or written, and it says so',
+      [p.log.confirms.length, p.db.log.updates.length, p.text('bu-status')], [0, 0, 'The Spring 2027 window already opens on ' + p.C.shortDate('2026-12-01') + '.']);
+  });
+}); });
+t(function () { return page({ me: ADMIN, world: world(), confirm: false }).then(function (p) {
+  p.$('bu-opens').value = '2099-01-01';
+  p.$('btn-open-window').fire('click');
+  return flush().then(function () {
+    eq('window card, a later day while the window is open: the confirm says it stops the window until then; No writes nothing',
+      [p.log.confirms, p.db.log.updates.length],
+      [['The Spring 2027 window is open now. Moving its opening day to ' + p.C.shortDate('2099-01-01') + ' stops it until then: brothers are no longer asked, and anyone with the form open cannot send it. Move it?'], 0]);
+  });
+}); });
+t(function () {
+  var w = world(); w.updateWindows = { S27: { opensAt: '2099-01-01', opensAtMs: Date.parse('2099-01-01T05:00:00.000Z'), createdBy: 'AD1', createdAt: SENT } };
+  return page({ me: ADMIN, world: w }).then(function (p) {
+    eq('window card, a window not open yet: Opens on shows its day', p.$('bu-opens').value, '2099-01-01');
+    p.$('bu-opens').value = localToday();
+    p.$('btn-open-window').fire('click');
+    return flush().then(function () {
+      eq('window card, moving a window that is not open yet to today: asks plainly, writes the new day, and the box shows it',
+        [p.log.confirms, p.db.read('updateWindows/S27/opensAt'), p.$('bu-opens').value],
+        [['Change the Spring 2027 update window to open on ' + p.C.shortDate(localToday()) + '?'], localToday(), localToday()]);
+    });
+  });
+});
+t(function () { return page({ me: ADMIN, world: world(), denied: ['updateWindows'] }).then(function (p) {
+  eq('window card, the windows cannot be read: Opens on shows the default day and the button keeps its name (it is off)',
+    [p.$('bu-opens').value, p.text('btn-open-window'), p.$('btn-open-window').disabled], [defaultFor('2027-01-01'), 'Open the window', true]);
+}); });
+t(function () { return page({ me: ADMIN, world: world(), confirm: true }).then(function (p) {
+  p.$('bu-opens').value = localToday();
+  p.$('btn-open-window').fire('click');
+  return flush().then(function () {
+    eq('window card, the open window moved to today: a plain confirm, and it stays open',
+      [p.log.confirms, p.db.read('updateWindows/S27/opensAt'), p.C.windowState(p.db.read('updateWindows/S27'), Date.now())],
+      [['Change the Spring 2027 update window to open on ' + p.C.shortDate(localToday()) + '?'], localToday(), 'open now']);
+    p.$('bu-opens').value = '2099-01-01';
+    p.$('btn-open-window').fire('click');
+    return flush();
+  }).then(function () {
+    eq('window card, Yes on the stop warning: the later day is written, the window is not open now, and the box shows it',
+      [p.db.read('updateWindows/S27/opensAt'), p.C.windowState(p.db.read('updateWindows/S27'), Date.now()), p.$('bu-opens').value], ['2099-01-01', 'not open yet', '2099-01-01']);
+  });
+}); });
+// After Start: the current term's window is open and the card offers the next term. Far-future terms (S98, F98) keep
+// these checks the same on any date: F98's first day, Aug 1 2098, and its season (July 2098) are always ahead.
+function farWorld(extra) {
+  var w = world(); w.settings.currentTerm = 'S98';
+  w.terms = w.terms || {}; w.terms.S98 = { label: 'Spring 2098', status: 'active', startDate: '2098-01-11', endDate: '2098-05-07' };
+  w.updateWindows = { S98: { opensAt: '2026-12-01', opensAtMs: Date.parse('2026-12-01T05:00:00.000Z'), createdBy: 'AD1', createdAt: SENT } };
+  Object.keys(extra || {}).forEach(function (k) { w.updateWindows[k] = extra[k]; });
+  return w;
+}
+var EARLY_ASK = 'The Spring 2098 window is open now, and Fall 2098 starts on Aug 1, 2098. Opening Fall 2098 on ' + 'TODAY' +
+  ' closes the Spring 2098 window at once, and no page can open it again. Open it anyway?';
+function earlyAsk(p) { return EARLY_ASK.replace('TODAY', p.C.shortDate(localToday())); }
+t(function () { return page({ me: ADMIN, world: farWorld(), confirm: false }).then(function (p) {
+  eq('window card after Start: the next term with its first day, so a press only schedules it',
+    [p.text('bu-term'), p.$('bu-opens').value, p.text('btn-open-window')], ['F98', '2098-08-01', 'Open the window']);
+  p.$('bu-opens').value = localToday();
+  p.$('btn-open-window').fire('click');
+  return flush().then(function () {
+    eq('window card after Start, opened today before its season: the confirm says it closes the open window for good; No writes nothing',
+      [p.log.confirms, p.db.log.updates.length], [[earlyAsk(p)], 0]);
+  });
+}); });
+t(function () {
+  var f98 = { opensAt: '2098-08-01', opensAtMs: new Date(2098, 7, 1).getTime(), createdBy: 'AD1', createdAt: SENT };
+  var w = farWorld({ F98: f98 }); w.updateWindows.S98.closesAtMs = f98.opensAtMs;
+  return page({ me: ADMIN, world: w, confirm: false }).then(function (p) {
+    eq('window card, the next term scheduled: Opens on shows its day', [p.$('bu-opens').value, p.text('btn-open-window')], ['2098-08-01', 'Change the opening day']);
+    p.$('bu-opens').value = localToday();
+    p.$('btn-open-window').fire('click');
+    return flush().then(function () {
+      eq('window card, a scheduled window moved to today before its season: the same warning; No writes nothing',
+        [p.log.confirms, p.db.log.updates.length], [[earlyAsk(p)], 0]);
+    });
+  });
+});
+t(function () { return page({ me: ADMIN, world: world(), hold: ['updateWindows'] }).then(function (p) {
+  eq('window card, the windows not read yet: the button is off', p.$('btn-open-window').disabled, true);
+  p.$('bu-opens').value = '2027-03-03';
+  p.db.release();
+  return flush().then(function () {
+    eq('window card, the read answers late: the day he typed stays, and the button comes on with the stored window\'s label',
+      [p.$('bu-opens').value, p.$('btn-open-window').disabled, p.text('btn-open-window')], ['2027-03-03', false, 'Change the opening day']);
+  });
+}); });
+t(function () { var w = world(); delete w.updateWindows; return page({ me: ADMIN, world: w, hold: ['updateWindows'] }).then(function (p) {
+  p.db.release();
+  return flush().then(function () {
+    p.$('bu-opens').value = localToday();
+    p.$('btn-open-window').fire('click');
+    return flush();
+  }).then(function () {
+    p.db.release();   // the open's own read of the windows: it writes, then the card reads them again (held)
+    return flush();
+  }).then(function () {
+    eq('window card, right after a first open: written, and the button stays off until the windows are read again',
+      [p.db.read('updateWindows/S27/opensAt'), p.$('btn-open-window').disabled], [localToday(), true]);
+    p.db.release();
+    return flush();
+  }).then(function () {
+    eq('window card, the re-read answers: the button is back on, changing the window just opened',
+      [p.$('btn-open-window').disabled, p.text('btn-open-window')], [false, 'Change the opening day']);
   });
 }); });
 

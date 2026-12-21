@@ -363,8 +363,11 @@
 
   /**
    * Opens the update window for a term on a day (YYYY-MM-DD, local midnight). The window of an earlier term that
-   * is still open gets closesAtMs = this window's opening time, in the same update. opensAtMs and closesAtMs are
-   * numbers because the rules compare them with the server clock.
+   * is still open gets closesAtMs = this window's opening time, in the same update. When the term already has a
+   * window that has not opened yet, a window set to close at its old opening time closes at the new one instead, so
+   * the earlier window stays open until this one opens (a closing time already passed is never moved: that would
+   * open the earlier window again). opensAtMs and closesAtMs are numbers because the rules compare them with the
+   * server clock.
    */
   function openWindow(term, opensAt, me) {
     try {
@@ -382,10 +385,13 @@
         if (!isBlank(me.name)) u[base + '/createdByName'] = String(me.name).slice(0, 200);
         u[base + '/createdAt'] = new Date().toISOString();
         if (obj(all[term]).closesAtMs !== undefined) u[base + '/closesAtMs'] = null;   // opening it again
+        var oldMs = obj(all[term]).opensAtMs, now = Date.now();
         Object.keys(all).forEach(function (t) {
           var w = obj(all[t]);
-          if (t === term || !TERM_RE.test(t) || typeof w.opensAtMs !== 'number' || w.closesAtMs !== undefined || w.opensAtMs > ms) return;
-          u['updateWindows/' + t + '/closesAtMs'] = ms;
+          if (t === term || !TERM_RE.test(t) || typeof w.opensAtMs !== 'number' || w.opensAtMs > ms) return;
+          if (w.closesAtMs === undefined) { u['updateWindows/' + t + '/closesAtMs'] = ms; return; }
+          // Moving a window that has not opened yet: the earlier window it was going to close follows the new day.
+          if (typeof oldMs === 'number' && w.closesAtMs === oldMs && oldMs > now && ms !== oldMs) u['updateWindows/' + t + '/closesAtMs'] = ms;
         });
         return db().ref().update(u).then(function () { return { paths: Object.keys(u) }; });
       });

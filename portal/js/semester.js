@@ -405,6 +405,37 @@
   // ── Brother updates (the update window) ──
 
   var buTerm = null, windowsUnread = null;   // windowsUnread: why Open the window is off (the windows cannot be read), or null
+  var buWindow = null;   // the stored window of buTerm, or null: the card then shows its day and the button changes it
+  var allWindows = {};   // updateWindows as last read
+  var shownDay = null;   // the day this page last put in Opens on: a day the officer typed is never replaced
+
+  function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  /** Today as YYYY-MM-DD on this computer. */
+  function localToday() { return ymd(new Date()); }
+  /** The month before a term's first day (Dec 1 for Jan 1, Jul 1 for Aug 1): when the checklist opens its window. */
+  function openingSeason(startDay) { var p = startDay.split('-'); return ymd(new Date(+p[0], +p[1] - 2, +p[2])); }
+
+  /**
+   * The day Opens on starts on while buTerm has no window: today in the month before its first day (December for
+   * spring, July for fall), else its first day (OpsCore.termStartDay). So a press right after Start only schedules
+   * the next window and never closes the one brothers are still answering; a first day already passed opens at once.
+   */
+  function defaultOpensOn() {
+    var start = C.termStartDay(buTerm), today = localToday();
+    if (!start) return today;
+    return today >= openingSeason(start) && today < start ? today : start;
+  }
+
+  /**
+   * The Opens on box and the button for buTerm: its stored day and "Change the opening day" once it has a window,
+   * else defaultOpensOn and "Open the window". The box is filled only while it still holds the day this page put
+   * there, so a day the officer typed is never replaced by a read that answers late.
+   */
+  function showOpensOn() {
+    var day = buWindow && /^\d{4}-\d{2}-\d{2}$/.test(String(buWindow.opensAt)) ? buWindow.opensAt : defaultOpensOn();
+    if ($('bu-opens').value === shownDay) { $('bu-opens').value = day; shownDay = day; }
+    $('btn-open-window').textContent = buWindow ? 'Change the opening day' : 'Open the window';
+  }
   var WINDOWS_UNREAD = 'The update windows cannot be read yet, so a window cannot be opened from here: the database rules for brother updates may not be published yet. Everything else on this page works as usual.';
 
   /**
@@ -419,6 +450,9 @@
       windowsUnread = null;
       $('btn-open-window').disabled = !buTerm;
       all = all || {};
+      allWindows = all;
+      buWindow = buTerm && all[buTerm] && typeof all[buTerm] === 'object' ? all[buTerm] : null;
+      showOpensOn();
       var terms = Object.keys(all).filter(function (t) { return /^[FS]\d{2}$/.test(t); }).sort(C.termOrder);
       if (!terms.length) { el.textContent = 'No update window has been opened yet.'; return; }
       var t = terms[terms.length - 1], w = all[t] || {}, state = C.windowState(w, now);
@@ -440,13 +474,36 @@
     if (windowsUnread) return setStatus('bu-status', windowsUnread, 'error');   // the button is off; a press from a stale page
     if (!buTerm) return setStatus('bu-status', 'There is no next semester to open.', 'error');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return setStatus('bu-status', 'Pick the day the window opens.', 'error');
-    if (!confirm('Open the ' + C.termName(buTerm) + ' update window on ' + fmtDate(day) + '? Any earlier window closes when this one opens.')) return;
-    var btn = $('btn-open-window'); btn.disabled = true; setStatus('bu-status', 'Opening…');
+    var name = C.termName(buTerm), ask;
+    if (buWindow && buWindow.opensAt === day) return setStatus('bu-status', 'The ' + name + ' window already opens on ' + fmtDate(day) + '.');
+    var d = day.split('-'), dayMs = new Date(+d[0], +d[1] - 1, +d[2]).getTime(), now = Date.now();
+    var buOpen = buWindow && C.windowState(buWindow, now) === 'open now';
+    // Opening it at once (first open, or a scheduled window moved to a day already here), before its season, closes a
+    // window brothers may still be answering, for good: no page opens an older semester's window again.
+    var start = C.termStartDay(buTerm), openNow = Object.keys(allWindows).filter(function (t) {
+      return t !== buTerm && C.windowState(allWindows[t], now) === 'open now';
+    });
+    var closesEarly = !buOpen && dayMs <= now && openNow.length && start && localToday() < openingSeason(start);
+    if (closesEarly) {
+      ask = 'The ' + C.termName(openNow[0]) + ' window is open now, and ' + name + ' starts on ' + fmtDate(start) + '. Opening ' + name +
+        ' on ' + fmtDate(day) + ' closes the ' + C.termName(openNow[0]) + ' window at once, and no page can open it again. Open it anyway?';
+    } else if (buOpen && dayMs > now) {
+      ask = 'The ' + name + ' window is open now. Moving its opening day to ' + fmtDate(day) + ' stops it until then: brothers are no longer asked, and anyone with the form open cannot send it. Move it?';
+    } else if (buWindow) {
+      ask = 'Change the ' + name + ' update window to open on ' + fmtDate(day) + '?';
+    } else {
+      ask = 'Open the ' + name + ' update window on ' + fmtDate(day) + '? Any earlier window closes when this one opens.';
+    }
+    if (!confirm(ask)) return;
+    var btn = $('btn-open-window'), was = buWindow && buWindow.opensAt; btn.disabled = true; setStatus('bu-status', 'Opening…');
     PortalMembers.openWindow(buTerm, day, { uid: me.uid, name: me.name || '' }).then(function () {
-      PortalOps.logChange(term, 'updates', buTerm, 'Opened the ' + buTerm + ' update window on ' + day, me);
+      PortalOps.logChange(term, 'updates', buTerm, (was ? 'Moved the ' + buTerm + ' update window from ' + was + ' to ' : 'Opened the ' + buTerm + ' update window on ') + day, me);
       setStatus('bu-status', 'The ' + buTerm + ' window is set to open on ' + fmtDate(day) + '.', 'success');
-      renderWindow();
-    }).catch(function (err) { setStatus('bu-status', (err && err.message) || 'Could not open the window.', 'error'); }).then(function () { btn.disabled = !!windowsUnread || !buTerm; });
+      renderWindow();   // its read turns the button back on, with the window just written
+    }).catch(function (err) {
+      setStatus('bu-status', (err && err.message) || 'Could not open the window.', 'error');
+      btn.disabled = !!windowsUnread || !buTerm;
+    });
   }
 
   function initUpdates() {
@@ -454,8 +511,8 @@
     buTerm = C.nextTerm(term);
     $('bu-term').textContent = buTerm || '';
     $('bu-cur').textContent = term;
-    $('bu-opens').value = C.termStartDay(buTerm);
-    $('btn-open-window').disabled = !buTerm;
+    shownDay = $('bu-opens').value = defaultOpensOn();   // until the windows are read (showOpensOn)
+    $('btn-open-window').disabled = true;   // on once the windows are read, so a press never misses the stored window
     $('btn-open-window').addEventListener('click', openWindowNow);
     $('card-updates').classList.remove('hidden');
     renderWindow();

@@ -12,8 +12,8 @@
  *   notify -> { sent, total, alreadySent, remaining, quotaLeft, done, failed }
  *   test   -> { to }: one preview of the issue's email to the admin's own portal address
  * with the admin's Firebase ID token; the script checks the role is admin. Gmail lets the
- * chapter account send about 100 emails a day, so notify sends what it can and remembers who
- * has the issue. Pressing the button again carries on where it stopped.
+ * chapter's Workspace account (regent@thetatauzd.org) send about 1,500 emails a day, so notify
+ * sends what it can and remembers who has the issue. Pressing the button again carries on where it stopped.
  *
  * The email shows the issue's title, month, description and one photo from the website
  * (newsletters/{id}/photo, a key of EMAIL_PHOTOS below), and its button goes to the issue on
@@ -26,7 +26,7 @@
   var db = firebase.database();
 
   var BUTTON_LABEL = 'Email subscribers';
-  var DAILY_NOTE = '(Gmail lets the chapter account send about 100 a day)';
+  var DAILY_NOTE = '(Gmail lets the chapter account send about 1,500 a day)';
   // MAX_REFUSALS_IN_A_ROW in NewsletterGateway.gs: the script stops a press after this many
   // refusals with nothing sent between them, because then Gmail is refusing every email.
   var REFUSALS_IN_A_ROW = 5;

@@ -3,8 +3,8 @@
  * and by the portal's Newsletters admin page ("Email subscribers").
  *
  * NEWSLETTER_GATEWAY_URL is the /exec URL of the newsletter Apps Script web app, which keeps
- * the sign-up list in a chapter Google Sheet and is owned by the chapter Gmail
- * (see portal/apps-script/README.md). No email addresses live here, in Firebase or in the repo.
+ * the sign-up list in a chapter Google Sheet and is owned by regent@thetatauzd.org, the
+ * Workspace Regent account (see portal/apps-script/README.md). No email addresses live here, in Firebase or in the repo.
  *
  * Leave it '' until the script is deployed. While it is '':
  * - newsletter.html shows "Email sotheta@mailbox.sc.edu to get on the list" instead of the form.

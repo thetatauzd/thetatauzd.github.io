@@ -123,8 +123,12 @@ be reversed, so it would stay owed); (3) ask Standards to add the counter-adjust
 **Balances**: show everyone charged, owing, late, on a plan or paid up. The tiles show Collected, Outstanding, Dues paid
 and Late.
 **Dues to fix** (a Balances filter): brothers charged dues whose status no longer pays them (a chip such as "Charged
-dues, now Co-op"). Open each one: unpaid, press **reverse charge** on the dues; paid, reverse the payment and the dues
-charge, then refund or record the money. Nothing changes until you press those buttons.
+dues, now Co-op"). Do it BEFORE Start. Dues for a semester he is Co-op, Abroad or Alumni for (including a status
+applied after the dues were charged, such as an update or Early Alumnus answer applied after Start) are fixed: unpaid,
+press **reverse charge** on the dues; paid, reverse the payment and the dues charge, then refund or record the money. A
+brother who owed the dues as a brother and became Alumni at the end of the semester (he graduated) needs nothing: his row goes away at Start, and unpaid dues carry into the old term's balance as they should. After
+Start the page works on the new term only, and a carried balance cannot be reversed (only waived whole). Nothing
+changes until you press those buttons.
 
 **Early Alumnus**: an approval on Brother updates charges his Early Alumnus fee (Chapter Settings, "Early alumnus dues")
 and reverses his unpaid dues for that term. If anything was already paid on his dues (in full or in part), nothing is
@@ -260,8 +264,13 @@ page loaded. Reload the page."), nothing is saved: reload and look again.
 
 Open it with the settings capability (step 1) or the attendance capability (step 2). The full steps are in
 `semester-checklist.md`.
-- **Brother updates** card (settings): pick the day and press **Open the window** for the next semester (the code is
-  filled in, so it cannot be mistyped). Open it BEFORE Start: the card offers only the semester after the current one,
+- **Brother updates** card (settings): press **Open the window** for the next semester (the code is filled in, so it
+  cannot be mistyped). **Opens on** starts on today in the month before the semester (December for spring, July for
+  fall), else on the semester's first day: earlier than that month a press only schedules it, and from the first day
+  until Start it opens at once. An early open that would close a window brothers are still answering asks first. Once the semester has a window
+  the box shows its day and the button says **Change the opening day**: never move an open window to a later day, it
+  stops the window until then. Send your own update first: until you do, the officer pages send you to the form. Open
+  it BEFORE Start: the card offers only the semester after the current one,
   so once a semester has started its window can no longer be opened. A new window closes the earlier one. The card
   shows how many have sent; without Member records access it says the number cannot be read.
 - **Preview** lists what is still open in the closing term (unpaid balances, credits, pending excuses, pending
@@ -348,7 +357,7 @@ and the sections follow what your capability may read.
   file. Delete the downloaded file afterwards and never add it to the repository: it holds private details.
 - After changing what a position can do on Chapter Settings, press **Recompute permissions from positions** on User
   Management (or re-save each holder). Until then they keep their old permissions.
-- **Newsletters**: publish an issue (Drive link), **Send me a test**, then **Email subscribers** (about 100 emails a
+- **Newsletters**: publish an issue (Drive link), **Send me a test**, then **Email subscribers** (about 1,500 emails a
   day). **Website**: open or close the public rush page. The voting pages (**Standards**, **Regent View**, **Session
   History**) are admin only.
 - **Family Tree, if it is ever emptied**: open Family Tree and press **Restore from a backup file** (admin, empty tree

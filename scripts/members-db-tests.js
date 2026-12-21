@@ -317,7 +317,29 @@ Promise.resolve()
     eq('openWindow: closes an older window that was left open too, and leaves a closed one alone', [read('updateWindows/F25/closesAtMs'), read('updateWindows/S26/closesAtMs')], [ms, 3000]);
     eq('openWindow: one update, no closesAtMs on the new window', [updates.length, 'closesAtMs' in w], [1, false]);
     return M.openWindow('S27', '2027-01-06', OFF);
-  }).then(function () { eq('openWindow: opening the same term again leaves other windows closed as they were', [read('updateWindows/F26/closesAtMs'), read('updateWindows/S27/opensAt')], [new Date(2027, 0, 4).getTime(), '2027-01-06']); })
+  }).then(function () {
+    // Jan 4, 2027 is in the future until it passes; the cases below pin both sides with fixed years.
+    var future = new Date(2027, 0, 4).getTime() > Date.now();
+    eq('openWindow: opening the same term again before it opens: the window it closes follows the new day (after it opened: left as it was)',
+      [read('updateWindows/F26/closesAtMs'), read('updateWindows/S27/opensAt')], [future ? new Date(2027, 0, 6).getTime() : new Date(2027, 0, 4).getTime(), '2027-01-06']);
+  })
+  .then(function () {
+    reset();
+    store = { updateWindows: { F98: { opensAt: '2098-08-01', opensAtMs: 5000 }, S99: { opensAt: '2099-01-01', opensAtMs: new Date(2099, 0, 1).getTime() } } };
+    return M.openWindow('S99', '2099-01-01', OFF).then(function () { return M.openWindow('S99', '2099-01-10', OFF); });
+  }).then(function () {
+    eq('openWindow: a window not open yet moved later: the earlier window it was set to close keeps going until the new day',
+      [read('updateWindows/F98/closesAtMs'), read('updateWindows/S99/opensAt')], [new Date(2099, 0, 10).getTime(), '2099-01-10']);
+    return M.openWindow('S99', '2098-12-20', OFF);
+  }).then(function () {
+    eq('openWindow: moved earlier: the earlier window closes on the new day', read('updateWindows/F98/closesAtMs'), new Date(2098, 11, 20).getTime());
+    reset();
+    store = { updateWindows: { F19: { opensAt: '2019-08-01', opensAtMs: 5000, closesAtMs: new Date(2020, 0, 1).getTime() }, S20: { opensAt: '2020-01-01', opensAtMs: new Date(2020, 0, 1).getTime() } } };
+    return M.openWindow('S20', '2020-01-10', OFF);
+  }).then(function () {
+    eq('openWindow: a window already open moved later: the earlier window stays closed (it is never opened again)',
+      [read('updateWindows/F19/closesAtMs'), read('updateWindows/S20/opensAt')], [new Date(2020, 0, 1).getTime(), '2020-01-10']);
+  })
   .then(function () { reset(); return M.openWindow('S27', '2027-01-04', OFF); })
   .then(function () { eq('openWindow: with no earlier window writes only the new one', sorted(lastUpdate()).filter(function (k) { return k.indexOf('closesAtMs') !== -1; }), []); return M.openWindow('S27', 'January', OFF).then(null, function (e) { return e.message; }); })
   .then(function (m) { eq('openWindow: a bad day is refused by name', /Opening day/.test(m), true); return M.openWindow('spring', '2027-01-04', OFF).then(null, function (e) { return e.message; }); })

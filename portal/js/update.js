@@ -27,6 +27,8 @@
   var PROFILE = [['up-major', 'major'], ['up-minor', 'minor'], ['up-linkedin', 'linkedin'], ['up-societies', 'societies'], ['up-bio', 'bio'], ['up-resume', 'resumeUrl']];
 
   var me = null, target = null, open = null, stored = null, asked = false, brother = false, ownPage = true;
+  // How long the page waits for its reads before it offers Go on (a dropped connection never answers or fails).
+  var LOAD_WAIT_MS = 10000, loadSettled = false;
   var snap = null;                 // every box as fill() left it (or as the last good Send sent it): Send sends what differs
   var returnTo = '/portal/', goBack = false;
   var photo;                       // undefined: unchanged; null: remove the stored one; { data, w, h, bytes }: a new one
@@ -84,6 +86,7 @@
    * the open term, or for any term when the window could not be read, for a few hours: PortalAuth.letThroughUpdate).
    */
   function cannotLoad(msg) {
+    loadSettled = true;
     $('page-status').textContent = msg;
     show('page-body', false);
     show('up-continue-top', true);
@@ -211,6 +214,8 @@
     var now = formState(), parts = {};
     var rec = changed(snap.record, now.record), prof = changed(snap.profile, now.profile);
     if (Object.prototype.hasOwnProperty.call(prof, 'resumeUrl')) prof.resumeBankOk = now.profile.resumeBankOk;   // a link is kept only with the tick he sees
+    // Ticked again after an untick removed the stored link: the link still in the box goes back with the tick.
+    else if (prof.resumeBankOk === true && now.profile.resumeUrl.trim()) prof.resumeUrl = now.profile.resumeUrl;
     if (Object.keys(rec).length) parts.record = rec;
     if (Object.keys(prof).length) parts.profile = prof;
     if (photo !== undefined) parts.photo = photo;
@@ -282,10 +287,14 @@
       returnTo = C.updateReturnPath(q.get('return'));
       $('up-continue-link').href = returnTo;
       $('up-continue-top-link').href = returnTo;
+      global.setTimeout(function () {
+        if (!loadSettled) cannotLoad('The semester update could not be loaded right now. Try again later.');
+      }, LOAD_WAIT_MS);
       return Promise.all([findTarget(q.get('uid')), A.openUpdate().catch(function () { return null; }), earlyAlumFee()]).then(function (r) {
         target = r[0]; open = r[1];
         if (!open) return cannotLoad('The semester update could not be loaded right now. Try again later.');
         if (!open.term) {
+          loadSettled = true;
           $('page-status').textContent = 'There is no semester update to send right now.';
           show('up-continue-top', true);
           return null;
@@ -293,11 +302,13 @@
         asked = C.mustSendUpdate(target, open.windowRec, null, open.nowMs);
         brother = asked && target.status !== 'pnm';
         return M.load(target.uid, open.term, { strict: true }).then(function (s) {
+          loadSettled = true;
           stored = s;
           fill(r[2]);
           snap = formState();
           wire();
           show('page-status', false);
+          show('up-continue-top', false);   // a load that answered after the wait ran out: the form, not Go on
           show('page-body', true);
         }, function () { cannotLoad('The semester update could not be loaded right now. Try again later.'); });
       });
