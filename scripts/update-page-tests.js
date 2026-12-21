@@ -461,6 +461,19 @@ t(function () { return page({ openUpdate: function () { return new Promise(funct
       ['The semester update could not be loaded right now. Try again later.', true, false, [['U1', null]]]);
   });
 }); });
+t(function () {
+  var answer = null;
+  return page({ stored: FULL, openUpdate: function () { return new Promise(function (r) { answer = r; }); } }).then(function (p) {
+    return p.fireTimers().then(function () {
+      answer({ term: 'S27', windowRec: { opensAtMs: 1 }, nowMs: 2 });
+      return flush();
+    }).then(function () {
+      eq('a load that answers after the wait ran out: the form shows and Go on at the top goes away',
+        [p.$('page-body').classList.contains('hidden'), p.$('up-continue-top').classList.contains('hidden'), p.$('page-status').classList.contains('hidden'), p.$('up-gpa').value],
+        [false, true, true, '3.5']);
+    });
+  });
+});
 t(function () { return page({ stored: FULL }).then(function (p) {
   return p.fireTimers().then(function () {
     eq('the form already showing when the wait runs out: it stays, nothing is let through',

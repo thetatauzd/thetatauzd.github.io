@@ -308,6 +308,7 @@
           snap = formState();
           wire();
           show('page-status', false);
+          show('up-continue-top', false);   // a load that answered after the wait ran out: the form, not Go on
           show('page-body', true);
         }, function () { cannotLoad('The semester update could not be loaded right now. Try again later.'); });
       });
