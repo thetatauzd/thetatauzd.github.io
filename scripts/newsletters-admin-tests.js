@@ -16,7 +16,7 @@ var root = path.join(__dirname, '..');
 function read(rel) { return fs.readFileSync(path.join(root, rel), 'utf8'); }
 
 var SCRIPT_URL = 'https://script.google.com/macros/s/TEST-DEPLOYMENT/exec';
-var DAILY = '(Gmail lets the chapter account send about 100 a day)';
+var DAILY = '(Gmail lets the chapter account send about 1,500 a day)';
 
 // ── A tiny DOM ──
 function FakeEl(tag) {

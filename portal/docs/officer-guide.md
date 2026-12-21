@@ -348,7 +348,7 @@ and the sections follow what your capability may read.
   file. Delete the downloaded file afterwards and never add it to the repository: it holds private details.
 - After changing what a position can do on Chapter Settings, press **Recompute permissions from positions** on User
   Management (or re-save each holder). Until then they keep their old permissions.
-- **Newsletters**: publish an issue (Drive link), **Send me a test**, then **Email subscribers** (about 100 emails a
+- **Newsletters**: publish an issue (Drive link), **Send me a test**, then **Email subscribers** (about 1,500 emails a
   day). **Website**: open or close the public rush page. The voting pages (**Standards**, **Regent View**, **Session
   History**) are admin only.
 - **Family Tree, if it is ever emptied**: open Family Tree and press **Restore from a backup file** (admin, empty tree
