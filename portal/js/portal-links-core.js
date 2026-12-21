@@ -135,7 +135,7 @@
         "links": {
             "bylaws": {
                 "label": "Chapter Bylaws",
-                "url": "https://drive.google.com/drive/folders/1fj4oobTumOEYza9B6S82-hEgVXkeb-q7?usp=sharing",
+                "url": "https://drive.google.com/drive/folders/1OJ0HuAlmpGd72VOEMt4jf1Di9PP612bP?usp=sharing",
                 "icon": "gavel",
                 "order": 1,
                 "audience": "all"
