@@ -477,28 +477,33 @@
     var name = C.termName(buTerm), ask;
     if (buWindow && buWindow.opensAt === day) return setStatus('bu-status', 'The ' + name + ' window already opens on ' + fmtDate(day) + '.');
     var d = day.split('-'), dayMs = new Date(+d[0], +d[1] - 1, +d[2]).getTime(), now = Date.now();
-    if (buWindow && C.windowState(buWindow, now) === 'open now' && dayMs > now) {
+    var buOpen = buWindow && C.windowState(buWindow, now) === 'open now';
+    // Opening it at once (first open, or a scheduled window moved to a day already here), before its season, closes a
+    // window brothers may still be answering, for good: no page opens an older semester's window again.
+    var start = C.termStartDay(buTerm), openNow = Object.keys(allWindows).filter(function (t) {
+      return t !== buTerm && C.windowState(allWindows[t], now) === 'open now';
+    });
+    var closesEarly = !buOpen && dayMs <= now && openNow.length && start && localToday() < openingSeason(start);
+    if (closesEarly) {
+      ask = 'The ' + C.termName(openNow[0]) + ' window is open now, and ' + name + ' starts on ' + fmtDate(start) + '. Opening ' + name +
+        ' on ' + fmtDate(day) + ' closes the ' + C.termName(openNow[0]) + ' window at once, and no page can open it again. Open it anyway?';
+    } else if (buOpen && dayMs > now) {
       ask = 'The ' + name + ' window is open now. Moving its opening day to ' + fmtDate(day) + ' stops it until then: brothers are no longer asked, and anyone with the form open cannot send it. Move it?';
     } else if (buWindow) {
       ask = 'Change the ' + name + ' update window to open on ' + fmtDate(day) + '?';
     } else {
       ask = 'Open the ' + name + ' update window on ' + fmtDate(day) + '? Any earlier window closes when this one opens.';
-      // Opening it at once, before its season, closes a window brothers may still be answering, for good.
-      var start = C.termStartDay(buTerm), openNow = Object.keys(allWindows).filter(function (t) {
-        return t !== buTerm && C.windowState(allWindows[t], now) === 'open now';
-      });
-      if (dayMs <= now && openNow.length && start && localToday() < openingSeason(start)) {
-        ask = 'The ' + C.termName(openNow[0]) + ' window is open now, and ' + name + ' starts on ' + fmtDate(start) + '. Opening ' + name +
-          ' on ' + fmtDate(day) + ' closes the ' + C.termName(openNow[0]) + ' window at once, and no page can open it again. Open it anyway?';
-      }
     }
     if (!confirm(ask)) return;
     var btn = $('btn-open-window'), was = buWindow && buWindow.opensAt; btn.disabled = true; setStatus('bu-status', 'Opening…');
     PortalMembers.openWindow(buTerm, day, { uid: me.uid, name: me.name || '' }).then(function () {
       PortalOps.logChange(term, 'updates', buTerm, (was ? 'Moved the ' + buTerm + ' update window from ' + was + ' to ' : 'Opened the ' + buTerm + ' update window on ') + day, me);
       setStatus('bu-status', 'The ' + buTerm + ' window is set to open on ' + fmtDate(day) + '.', 'success');
-      renderWindow();
-    }).catch(function (err) { setStatus('bu-status', (err && err.message) || 'Could not open the window.', 'error'); }).then(function () { btn.disabled = !!windowsUnread || !buTerm; });
+      renderWindow();   // its read turns the button back on, with the window just written
+    }).catch(function (err) {
+      setStatus('bu-status', (err && err.message) || 'Could not open the window.', 'error');
+      btn.disabled = !!windowsUnread || !buTerm;
+    });
   }
 
   function initUpdates() {
