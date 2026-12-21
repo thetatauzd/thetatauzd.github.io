@@ -6,9 +6,9 @@
  * ==========================
  * A Google Apps Script web app bound to the chapter's "Newsletter Subscribers"
  * Google Sheet. It is a separate Apps Script project from
- * RosterGateway.gs, and it is owned and deployed by the chapter Gmail
- * (thetatauusc@gmail.com), because Apps Script sends mail as the account that
- * owns it. Replies go to sotheta@mailbox.sc.edu.
+ * RosterGateway.gs, and it is owned and deployed by the chapter's Google
+ * Workspace Regent account (regent@thetatauzd.org), because Apps Script sends
+ * mail as the account that owns it. Replies go to the same address.
  *
  * WHAT IT DOES
  *   - The public Newsletters page (newsletter.html) sends 'subscribe' when a
@@ -36,7 +36,7 @@
  *   borrowed token is refused by the database itself. role must be 'admin'.
  *
  * SETUP: see portal/apps-script/README.md, "Newsletter sign-up gateway".
- *   1. Create the Sheet while signed in as thetatauusc@gmail.com.
+ *   1. Create the Sheet while signed in as regent@thetatauzd.org.
  *   2. Extensions - Apps Script. Paste this file over Code.gs.
  *   3. Run setup once and allow the permissions it asks for.
  *   4. Deploy - New deployment - Web app. Execute as: Me. Who has access: Anyone.
@@ -53,7 +53,7 @@
 
 // -- Config -------------------------------------------------------------------
 
-var NEWSLETTER_GATEWAY_VERSION = 3;
+var NEWSLETTER_GATEWAY_VERSION = 4;
 
 // From portal/js/firebase-config.js (databaseURL).
 var FIREBASE_DB_URL = 'https://thetatauzd-2ab25-default-rtdb.firebaseio.com';
@@ -62,7 +62,7 @@ var SITE_URL = 'https://www.thetatauzd.org';
 var SITE_NEWSLETTER_URL = SITE_URL + '/newsletter';
 var INSTAGRAM_URL = 'https://www.instagram.com/thetatauzd/';
 var FROM_NAME = 'Theta Tau Zeta Delta';
-var REPLY_TO = 'sotheta@mailbox.sc.edu';
+var REPLY_TO = 'regent@thetatauzd.org';
 // The subject is the issue's title. A title without the word newsletter gets this in front.
 var SUBJECT_PREFIX = 'Zeta Delta Newsletter: ';
 
@@ -96,7 +96,7 @@ var DEFAULT_INTRO = 'Our newest newsletter is out. Catch up on what the Zeta Del
   'at the University of South Carolina has been up to in brotherhood, service and professional development. ' +
   'The full issue is on our website.';
 // A new sender's first emails often land in spam. Saving the address as a contact helps most.
-var CONTACTS_TIP = 'To make sure these emails reach your inbox, add thetatauusc@gmail.com to your contacts.';
+var CONTACTS_TIP = 'To make sure these emails reach your inbox, add regent@thetatauzd.org to your contacts.';
 // Pause between two sends, so a press goes out at a steady pace instead of in one burst.
 var SEND_PAUSE_MS = 1000;
 var DESCRIPTION_MAX = 1000;
@@ -121,7 +121,7 @@ var SIGNUPS_PER_DAY = 75;      // counted in Script Properties: the cache forget
 var DAY_COUNT_KEY = 'nl:rate:day';
 var SAME_EMAIL_SECONDS = 60;   // the same email again within this time is just 'already'
 
-// Sending. Free Gmail allows about 100 recipients a day. MailApp reports the
+// Sending. A Workspace account allows about 1,500 recipients a day (free Gmail about 100). MailApp reports the
 // exact number left, and the script never goes past it.
 var MAX_SENDS_PER_PRESS = 150;
 // This many refusals in a row, with nothing sent between them, means Gmail is refusing

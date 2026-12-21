@@ -309,7 +309,7 @@ section('Config');
 var fbConfig = fs.readFileSync(path.join(root, 'portal/js/firebase-config.js'), 'utf8');
 var dbUrl = (/databaseURL:\s*'([^']+)'/.exec(fbConfig) || [])[1];
 eq(G.FIREBASE_DB_URL, dbUrl, 'FIREBASE_DB_URL matches databaseURL in portal/js/firebase-config.js');
-eq(G.REPLY_TO, 'sotheta@mailbox.sc.edu', 'replies go to the chapter USC mailbox');
+eq(G.REPLY_TO, 'regent@thetatauzd.org', 'replies go to the chapter Workspace Regent account');
 eq(G.FROM_NAME, 'Theta Tau Zeta Delta', 'display name');
 eq(G.SITE_NEWSLETTER_URL + '?unsubscribe=abc', 'https://www.thetatauzd.org/newsletter?unsubscribe=abc', 'unsubscribe page is the public Newsletters page');
 eq([].slice.call(G.SUBSCRIBER_HEADERS), ['email', 'name', 'status', 'subscribedAt', 'unsubscribedAt', 'token', 'source'], 'Subscribers headers');
@@ -528,7 +528,7 @@ ok(mailOut.body.indexOf('https://www.thetatauzd.org/newsletter?unsubscribe=' + T
 ok(mailOut.htmlBody.indexOf('https://www.thetatauzd.org/newsletter?unsubscribe=' + T1) !== -1, 'html has the unsubscribe link');
 ok(/because you signed up/.test(mailOut.body) && /because you signed up/.test(mailOut.htmlBody), 'both say why they get it');
 ok(/Reply to this email/.test(mailOut.body) && /Reply to this email/.test(mailOut.htmlBody), 'both say replies are read');
-ok(mailOut.body.indexOf('add thetatauusc@gmail.com to your contacts') !== -1 && mailOut.htmlBody.indexOf('add thetatauusc@gmail.com to your contacts') !== -1, 'both ask readers to save the sender as a contact');
+ok(mailOut.body.indexOf('add regent@thetatauzd.org to your contacts') !== -1 && mailOut.htmlBody.indexOf('add regent@thetatauzd.org to your contacts') !== -1, 'both ask readers to save the sender as a contact');
 ok(/<meta name="color-scheme" content="light only">/.test(mailOut.htmlBody) && /:root\{color-scheme:light only;/.test(mailOut.htmlBody), 'light only: mail apps are asked not to recolor it');
 ok(/<!--\[if mso\]><table role="presentation" width="600"/.test(mailOut.htmlBody), 'an Outlook-only table holds the 600 px width');
 ok(/<style>[^<]*<\/style>/.test(mailOut.htmlBody) && !/var\(--|prefers-color-scheme|:is\(|:where\(/.test((mailOut.htmlBody.match(/<style>[^<]*<\/style>/g) || []).join('')), 'the style blocks use only CSS Gmail keeps');
@@ -604,14 +604,14 @@ eq(G.uidFromIdToken('garbage'), null, 'garbage token has no uid');
 
 section('Web app: GET');
 var w = makeWorld();
-eq(w.get({ action: 'ping' }), { ok: true, version: 3 }, 'GET ?action=ping');
-eq(w.get({}), { ok: true, version: 3 }, 'GET with no action is a ping');
+eq(w.get({ action: 'ping' }), { ok: true, version: 4 }, 'GET ?action=ping');
+eq(w.get({}), { ok: true, version: 4 }, 'GET with no action is a ping');
 eq(w.get({ action: 'subscribe', email: 'x@example.com' }).code, 'use-post', 'GET cannot subscribe');
 eq(w.get({ action: 'notify' }).code, 'use-post', 'GET cannot notify');
 eq(Object.keys(w.sheets).length, 0, 'ping touches no Sheet');
 
 section('Web app: POST basics');
-eq(w.post({ action: 'ping' }), { ok: true, version: 3 }, 'POST ping');
+eq(w.post({ action: 'ping' }), { ok: true, version: 4 }, 'POST ping');
 eq(w.post('').code, 'bad-request', 'empty POST');
 eq(w.post('not json').code, 'bad-request', 'non-JSON POST');
 eq(w.post({ action: 'drop-table' }).code, 'bad-request', 'unknown action');
@@ -729,7 +729,7 @@ while (dayN < 75) {
 eq(wr.sheets.Subscribers.records().length, 75, '75 rows by the daily cap');
 r = sub(wr, 'over@example.com');
 eq(r.code, 'rate-limited', 'the 76th sign-up in a UTC day is rate-limited, in a fresh hour and minute');
-ok(/tomorrow/.test(r.error) && r.error.indexOf('sotheta@mailbox.sc.edu') !== -1, 'the daily cap says try tomorrow or email the chapter');
+ok(/tomorrow/.test(r.error) && r.error.indexOf('regent@thetatauzd.org') !== -1, 'the daily cap says try tomorrow or email the chapter');
 eq(wr.sheets.Subscribers.records().length, 75, 'nothing written over the cap');
 wr.clock.now = Date.UTC(2026, 10, 4, 0, 30, 0);
 eq(sub(wr, 'over@example.com').status, 'subscribed', 'the next UTC day: sign-ups work again');
@@ -784,7 +784,7 @@ var handTok = WS.records().filter(function (x) { return /hand\.typed/i.test(x.em
 ok(G.isValidToken(handTok), 'the typed-in row got a token before sending');
 var first = wa.mail.sent[0];
 eq(Object.keys(first).sort(), ['body', 'htmlBody', 'name', 'replyTo', 'subject', 'to'], 'message fields: no cc or bcc');
-eq([first.name, first.replyTo, first.subject], ['Theta Tau Zeta Delta', 'sotheta@mailbox.sc.edu', 'Fall 2026 Newsletter'], 'from name, reply-to and subject');
+eq([first.name, first.replyTo, first.subject], ['Theta Tau Zeta Delta', 'regent@thetatauzd.org', 'Fall 2026 Newsletter'], 'from name, reply-to and subject');
 ok(wa.mail.sent.every(function (msg) { return G.isValidEmail(msg.to); }), 'one recipient per message');
 eq([wa.pauses.length, wa.pauses.every(function (ms) { return ms === G.SEND_PAUSE_MS; }), G.SEND_PAUSE_MS], [wa.mail.sent.length - 1, true, 1000],
   'a one-second pause between two sends, none before the first, so a press is not one burst');
@@ -1028,7 +1028,7 @@ eq(tmsg.to, 'uidadmin10@example.com', 'never to a subscriber');
 ok(tmsg.subject.indexOf('[Test] Zeta Delta Newsletter: Fall 2026') === 0, 'the subject says it is a test');
 ok(tmsg.htmlBody.indexOf('Images/email/soda-city.jpg') !== -1 && tmsg.htmlBody.indexOf('What is inside.') !== -1, 'it is the issue\'s real email (photo, description)');
 ok(tmsg.body.indexOf('?unsubscribe=' + G.SAMPLE_TOKEN) !== -1, 'its unsubscribe link carries the sample token, so it changes nothing');
-eq([tmsg.name, tmsg.replyTo], ['Theta Tau Zeta Delta', 'sotheta@mailbox.sc.edu'], 'same sender name and reply-to as the real emails');
+eq([tmsg.name, tmsg.replyTo], ['Theta Tau Zeta Delta', 'regent@thetatauzd.org'], 'same sender name and reply-to as the real emails');
 eq(wt.sheets.Sends ? wt.sheets.Sends.records().length : 0, 0, 'a test is not written to the Sends tab');
 eq(wt.post(withTok({ action: 'test', title: 'No id yet' }, wtAdmin)).ok, true, 'a test needs no newsletterId');
 eq(wt.post(withTok({ action: 'test', newsletterId: 'a/b', title: 'X' }, wtAdmin)).code, 'bad-request', 'a bad newsletterId is refused');
@@ -1069,7 +1069,7 @@ var readme = fs.readFileSync(path.join(root, 'portal/apps-script/README.md'), 'u
 var at = readme.indexOf('# Newsletter sign-up gateway');
 ok(at !== -1, 'README has the Newsletter sign-up gateway section');
 var readmeSection = at === -1 ? '' : readme.slice(at);
-eq(G.NEWSLETTER_GATEWAY_VERSION, 3, 'gateway version 3 (raise it with every change, so a ping shows the live copy is current)');
+eq(G.NEWSLETTER_GATEWAY_VERSION, 4, 'gateway version 4 (raise it with every change, so a ping shows the live copy is current)');
 ok(readmeSection.indexOf('{"ok":true,"version":' + G.NEWSLETTER_GATEWAY_VERSION + '}') !== -1, 'the README shows the ping reply for the current version');
 ok(readmeSection.indexOf('`version: ' + G.NEWSLETTER_GATEWAY_VERSION + '`') !== -1, 'the README actions table shows the current version');
 var intro = at === -1 ? readme : readme.slice(0, at);
@@ -1080,13 +1080,13 @@ var testsSrc = fs.readFileSync(__filename, 'utf8');
 ok(!/[\u2014]/.test(src) && !/[\u2014]/.test(readmeSection) && !/[\u2014]/.test(testsSrc), 'no em dashes in the script, the README section or the tests');
 ok(!/=>|`\$\{|^\s*(let|const|class)\s/m.test(src), 'the script is plain ES5 (no arrows, let, const, class or template strings)');
 function emailsIn(text) { return text.match(/[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || []; }
-var allowed = { 'sotheta@mailbox.sc.edu': 1, 'thetatauusc@gmail.com': 1 };
+var allowed = { 'sotheta@mailbox.sc.edu': 1, 'thetatauusc@gmail.com': 1, 'regent@thetatauzd.org': 1 };
 var stray = emailsIn(src + '\n' + readmeSection + '\n' + testsSrc).filter(function (e) {
   var low = e.toLowerCase().replace(/^'+/, '');
   // drive.google.com shows up after user:pw@ in a link test; it is not a mailbox.
   return !allowed[low] && !/@[a-z0-9.-]*example[a-z0-9.-]*$/.test(low) && !/@drive\.google\.com$/.test(low);
 });
-eq(stray, [], 'no real email addresses besides the two chapter ones');
+eq(stray, [], 'no real email addresses besides the chapter ones');
 
 // -- Report --------------------------------------------------------------------------
 

@@ -6,7 +6,7 @@ deployment and `/exec` URL:
 | File | Lives in | Serves |
 |---|---|---|
 | [`RosterGateway.gs`](RosterGateway.gs) | **Brother list** (the chapter roll) | Roll number ↔ name, for sign-up autofill; the Brother List sync on the portal's Brother updates screen (exec only) |
-| [`NewsletterGateway.gs`](NewsletterGateway.gs) | **Newsletter Subscribers** (owned by thetatauusc@gmail.com) | The newsletter email list: public `subscribe` and `unsubscribe`, and the admin-only `notify` and `status` behind **Email subscribers** |
+| [`NewsletterGateway.gs`](NewsletterGateway.gs) | **Newsletter Subscribers** (owned by regent@thetatauzd.org) | The newsletter email list: public `subscribe` and `unsubscribe`, and the admin-only `notify` and `status` behind **Email subscribers** |
 
 They verify callers differently, and the reason matters:
 
@@ -23,6 +23,39 @@ They verify callers differently, and the reason matters:
 address), and `unsubscribe` needs the secret token from that person's email. Its
 `notify` and `status` check that the caller is an admin in the Realtime Database. See
 [Newsletter sign-up gateway](#newsletter-sign-up-gateway) below.
+
+Both belong to **regent@thetatauzd.org**, the Regent account in the chapter's Google Workspace. It passes from
+Regent to Regent, so the scripts never stop because a brother graduates. Apps Script runs, and sends mail, as the
+account that owns the project. Before December 2026 both belonged to the old chapter Gmail (thetatauusc@gmail.com).
+
+## Moving to the Workspace (owner, December 2026)
+
+A new deployment makes a new `/exec` URL, so each script is deployed once in the Workspace and the site is pointed
+at the new URL. Do it in a private window signed in only as regent@thetatauzd.org, so nothing is made under the
+wrong account.
+
+1. **Brother List.** Open the Brother List in the Workspace Drive. Its roll tab must still be named `BrotherList`,
+   with the columns under [Expected columns](#expected-columns). **Extensions → Apps Script**, select everything in
+   `Code.gs`, paste in [`RosterGateway.gs`](RosterGateway.gs) and press **Save**. Then **Deploy → New deployment →**
+   gear → **Web app**, Execute as **Me**, Who has access **Anyone**, **Deploy**, and allow the permissions it asks
+   for. Open the `/exec` URL with `?action=ping`: it must show `"version":2` and `"missing":[]`.
+2. **Newsletter.** Share the old Newsletter Subscribers sheet with regent@thetatauzd.org, then, as regent@, open it
+   and **File → Make a copy** into the Workspace Drive. The copy keeps every subscriber, their unsubscribe codes and
+   the Sends tab, so links in emails already sent keep working and nobody gets an issue twice. In the copy:
+   **Extensions → Apps Script**, paste in [`NewsletterGateway.gs`](NewsletterGateway.gs) over `Code.gs`, **Save**, run
+   **setup** once and allow the permissions, then deploy it the same way. `?action=ping` must show
+   `{"ok":true,"version":4}`.
+3. If the deploy screen does not offer **Anyone**, a Workspace setting is blocking it: in the Admin console, the
+   Drive and Docs sharing settings must let users share outside the organization. Sign-up
+   autofill and the public sign-up form need **Anyone**: the scripts check every caller themselves.
+4. Send both `/exec` URLs to whoever ships the site change: they go into `portal/js/roster.js`
+   (`ROSTER_GATEWAY_URL`) and `js/newsletter-config.js` (`NEWSLETTER_GATEWAY_URL`), with the `?v=` bump, and the
+   public sign-up page's contacts tip (`js/newsletter-signup.js`) then names regent@thetatauzd.org.
+5. After the site change is live: sign up on the portal's sign-up page in a private window far enough to see the
+   autofill work (then close it), and press **Send me a test** on the portal's Newsletters page.
+6. Then, signed in as thetatauusc@gmail.com, archive the old deployments of both scripts (Deploy → Manage
+   deployments → Archive) and stop sharing the old Brother List and Subscribers sheet with anyone who no longer needs
+   them. Keep the old sheets themselves until the end of Spring 2027.
 
 ---
 
@@ -50,9 +83,9 @@ parts of the portal:
 
 ## Who owns it
 
-The roster Apps Script project is owned by the chapter Gmail account, the same chapter-owned account that owns
-the Newsletter gateway below. Apps Script runs as its owner and stops if that account is deleted, so it must never
-belong to a graduating brother's own account. The Brother List spreadsheet must be shared with that account as an
+The roster Apps Script project is owned by regent@thetatauzd.org, the Workspace Regent account that owns the
+Newsletter gateway below too. Apps Script runs as its owner and stops if that account is deleted, so it must never
+belong to a graduating brother's own account. The Brother List spreadsheet must belong to that account or be shared with it as an
 **Editor**: version 2 writes cells (the Brother List sync), not only reads them. If a protected range covers the six
 columns it writes (Major, Minor(s), Graduation, Phone, School Email, Personal Email), it must allow that account too,
 or each of those cells comes back `refused`. Redeploying is an owner step: sign in as that account.
@@ -60,7 +93,7 @@ or each of those cells comes back `refused`. Redeploying is an owner step: sign 
 ## Redeploy after a change
 
 1. Before pasting a changed file, run `node scripts/roster-gateway-tests.js`. Every line must say OK.
-2. Signed in as the chapter Gmail, open the Brother List → **Extensions → Apps Script**. Select everything in
+2. Signed in as regent@thetatauzd.org, open the Brother List → **Extensions → Apps Script**. Select everything in
    `Code.gs`, paste in [`RosterGateway.gs`](RosterGateway.gs) and press **Save**.
 3. Deploy → Manage deployments → pencil (**Edit**) → Version: **New version** → **Deploy**. That keeps the `/exec`
    URL. Never press "New deployment": it makes a new URL the site does not know, sign-up autofill stops until
@@ -79,7 +112,7 @@ or each of those cells comes back `refused`. Redeploying is an owner step: sign 
    3. Brother updates → **Brother List** → **Check the Brother List again**. Your phone is listed (empty to
       `+1 803 555 0100`). Tick only it and press **Update Brother List (1 selected)**.
    4. The page says "Updated" for it, never "The Brother List refused it" (a validation rule or a protection that
-      rejects the chapter Gmail). In the Brother List, your Phone cell shows exactly what you sent: every digit (the
+      rejects regent@thetatauzd.org). In the Brother List, your Phone cell shows exactly what you sent: every digit (the
       leading `+` kept), text and not a number, no formula or `#ERROR!`, and no apostrophe showing.
    5. Look over the six columns: typed values only, no formula and no ARRAYFORMULA.
    6. To have the old format back, type it into your Phone cell by hand in the Brother List. Changing your update
@@ -191,16 +224,17 @@ the chapter email a stranger.
 
 ## Who owns it
 
-The chapter Gmail, **thetatauusc@gmail.com**, owns the Sheet and the script. Apps
-Script sends mail as the account that owns it. The USC mailbox
-(sotheta@mailbox.sc.edu) is Microsoft 365, so Apps Script cannot send from it.
-Emails go out as "Theta Tau Zeta Delta". Replies go to sotheta@mailbox.sc.edu.
+The Workspace Regent account, **regent@thetatauzd.org**, owns the Sheet and the
+script. Apps Script sends mail as the account that owns it. Emails go out as "Theta
+Tau Zeta Delta" from regent@thetatauzd.org, and replies go to the same address. (The
+USC mailbox, sotheta@mailbox.sc.edu, is Microsoft 365, so Apps Script cannot send
+from it.)
 
 No email address goes into Firebase or this repository. The Sheet is the list.
 
 ## Setup (once)
 
-Do all of this signed in as thetatauusc@gmail.com. If your browser is signed in to
+Do all of this signed in as regent@thetatauzd.org. If your browser is signed in to
 other Google accounts too, use a private window, so nothing is made under the
 wrong account.
 
@@ -219,7 +253,7 @@ wrong account.
    The log should say `Ready. Tabs: Subscribers and Sends. Emails left today: 100.`
    (the number can differ). You can delete the empty `Sheet1` tab.
 5. Optional: run **sendTestEmail**. It sends one sample (sample text, the chapter
-   photo) to thetatauusc@gmail.com so you can see how it looks. Its unsubscribe link
+   photo) to regent@thetatauzd.org so you can see how it looks. Its unsubscribe link
    is a sample and changes nothing. Once the site is set up, **Send me a test** on
    the portal does the same for a real issue, to your own address.
 6. **Deploy → New deployment**. Press the gear and pick **Web app**.
@@ -230,7 +264,7 @@ wrong account.
    check inside the script is what protects sending, not this setting.
 7. Copy the **Web app URL**. It ends in `/exec`.
 8. Open that URL with `?action=ping` on the end. You should see
-   `{"ok":true,"version":3}`. If you get a Google sign-in page or an error, the
+   `{"ok":true,"version":4}`. If you get a Google sign-in page or an error, the
    access is probably not set to **Anyone**.
 9. Paste the URL into `js/newsletter-config.js` as `NEWSLETTER_GATEWAY_URL`. Bump
    the `?v=` wherever that file is loaded (`newsletter.html` and
@@ -245,7 +279,7 @@ Deploy → Manage deployments → pencil (**Edit**) → Version: **New version**
 a new URL the site does not know, and the old version keeps serving. Then check
 `?action=ping` again.
 
-The ping shows the version (`NEWSLETTER_GATEWAY_VERSION` at the top of the script, now `{"ok":true,"version":3}`), so if it shows an older number, the live copy is not the one in this repository yet. Raise that number with every change. Version 3 (2026-11) is the branded email with a photo, the description and the button to the website, plus the `test` action. It needs no new permissions.
+The ping shows the version (`NEWSLETTER_GATEWAY_VERSION` at the top of the script, now `{"ok":true,"version":4}`), so if it shows an older number, the live copy is not the one in this repository yet. Raise that number with every change. Version 3 (2026-11) is the branded email with a photo, the description and the button to the website, plus the `test` action. It needs no new permissions. Version 4 (2026-12) is the move to the Workspace: replies go to regent@thetatauzd.org and the contacts tip names it. It too needs no new permissions, but a project made in the Workspace asks for them once when you run **setup**.
 
 **Order for version 3: push the site first, then redeploy.** The email's pictures (`Images/email/`) and the issue links (`newsletter#issue-<id>`) must be live before any version 3 email goes out. In between, the old script answers the new portal page with an error ("The link must start with https://", or "Unknown action" for Send me a test), so nothing is sent. After redeploying, the ping must show version 3.
 
@@ -280,7 +314,7 @@ and someone presses Email subscribers on it again, everyone gets it again.
    real sentences help the email stay out of spam folders) and pick the photo.
 2. Press **Send me a test**. The email goes to your own portal address only. Check how
    it looks and whether it reached your inbox. If it landed in spam, mark it **Not
-   spam** and add thetatauusc@gmail.com to your contacts.
+   spam** and add regent@thetatauzd.org to your contacts.
 3. Press **Email subscribers** on that issue.
 4. The script emails each active subscriber who does not have that issue yet. Each
    person gets their own email, so nobody sees the list.
@@ -288,7 +322,7 @@ and someone presses Email subscribers on it again, everyone gets it again.
    says Gmail's daily limit is used up. It picks up where it stopped. Nobody gets the
    same issue twice.
 6. If it says Gmail turned down some addresses, find those rows: sign in as
-   thetatauusc@gmail.com, open the script (Extensions → Apps Script from the Sheet),
+   regent@thetatauzd.org, open the script (Extensions → Apps Script from the Sheet),
    then **Executions** on the left. The latest `doPost` run's log names each refused
    row by number. Fix a typo in the `email` cell, or set the row's `status` to
    `removed` if the address is junk. If it says Gmail is not taking emails right now,
@@ -298,7 +332,7 @@ and someone presses Email subscribers on it again, everyone gets it again.
 
 Built by `renderEmail` in the script, as plain text and HTML together. The subject is
 the issue's title (with "Zeta Delta Newsletter: " in front when the title does not
-say newsletter), from "Theta Tau Zeta Delta" <thetatauusc@gmail.com>.
+say newsletter), from "Theta Tau Zeta Delta" <regent@thetatauzd.org>.
 
 - the maroon header with the palmetto and "Theta Tau / Zeta Delta", as on the website;
 - the issue's photo, picked on the Newsletters admin page (each row has an **Email
@@ -325,7 +359,8 @@ files agree.
 
 ## Quota
 
-- A free Gmail account can email about **100 people a day** from Apps Script. The
+- A Google Workspace account like regent@thetatauzd.org can email about **1,500
+  people a day** from Apps Script (the old free Gmail could email about 100). The
   count refreshes once a day, not always at midnight. The script asks Gmail how
   many are left and never sends more.
 - `sendTestEmail` and **Send me a test** use the same quota (Send me a test at most
@@ -333,9 +368,8 @@ files agree.
 - One press sends at most 150 and stops after 4.5 minutes, because Apps Script stops
   any run at 6 minutes. Sends go out about one a second (`SEND_PAUSE_MS`), not in
   one burst, so 100 take about 2 to 3 minutes.
-- So 300 subscribers means an issue takes 3 days. If the list grows well past that,
-  the options are a Google Workspace account (about 1,500 a day) or a mailing
-  service.
+- So 300 subscribers means two presses on one day. Past about 1,500, an issue
+  takes more than a day, and a mailing service is the next step.
 - Sign-ups are capped at 10 a minute, 30 an hour and 75 a day (UTC) for the whole
   list. That keeps a bot from adding more rows in a day than Gmail can email. If
   real sign-ups hit the cap (say, right after a post asking alumni to sign up),
@@ -388,7 +422,7 @@ answers only `?action=ping`. Replies are `{ "ok": true, ... }` or
 
 | Action | Who | Sends | Gets back |
 |---|---|---|---|
-| `ping` | anyone | nothing | `version: 3` |
+| `ping` | anyone | nothing | `version: 4` |
 | `subscribe` | anyone | `email`, `name` (optional), `website` (honeypot, must be empty), `source` | `status`: `subscribed`, `already`, `resubscribed` or `held` (an admin set another status; nothing written). Errors: `invalid-email`, `rate-limited`, `bot` |
 | `unsubscribe` | anyone with the link | `token` | `status`: `unsubscribed` or `already`. Only active rows become `unsubscribed`; a `removed` or `paused` row keeps its status and gets `unsubscribedAt`, and with no active row the answer is `already`. Error: `unknown-token` |
 | `notify` | admins | `idToken`, `newsletterId`, `title`, `description`, `date`, `photo` | `sent`, `total`, `alreadySent`, `remaining`, `quotaLeft`, `done`, `failed`, `badAddresses` |
@@ -429,7 +463,7 @@ Admins are checked by reading the caller's own record: the script reads
   export opened in Excel cannot run a formula someone typed into the form.
 - The answer `already` tells a visitor that an address is on the list.
 - A new sender's first emails may still land in spam, or in Gmail's Promotions tab
-  (still the inbox). What helps most: readers adding thetatauusc@gmail.com to their
+  (still the inbox). What helps most: readers adding regent@thetatauzd.org to their
   contacts (the sign-up message asks them to), marking a stray copy **Not spam**,
   and replying. A description of a few real sentences helps too. Send yourself a
   test before every issue.
