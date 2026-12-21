@@ -166,13 +166,15 @@ function page(opts) {
   doc.querySelectorAll = function (sel) { return queryAll(root, sel); };
   doc.createElement = function (tag) { return new El(doc, tag, {}); };
   doc.addEventListener = function () {};
-  var log = { send: [], sendLoaded: [], loads: [], letThrough: [], replace: [] };
+  var log = { send: [], sendLoaded: [], loads: [], letThrough: [], replace: [], timers: [] };
   var me = opts.me || { uid: 'U1', name: 'Rowan Vale', rollNumber: '501', role: 'member', status: 'active' };
   var stored = opts.stored || { record: { phone: '555-0100' }, profile: { major: 'Example Engineering' }, photo: {}, update: {}, marks: {}, windowRec: {} };
   var ctx = {
     console: console, Promise: Promise, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, RegExp: RegExp,
     Math: Math, Date: Date, Error: Error, isFinite: isFinite, isNaN: isNaN, parseFloat: parseFloat, URLSearchParams: URLSearchParams,
     document: doc, innerHeight: 812,
+    // Timers are kept, not run: a test fires them with pg.fireTimers() to stand for the wait running out.
+    setTimeout: function (fn, ms) { log.timers.push({ fn: fn, ms: ms }); return log.timers.length; },
     location: { search: opts.search || '', pathname: '/portal/update', replace: function (u) { log.replace.push(u); } },
     PortalAuth: {
       requireAuth: function () { return Promise.resolve(me); }, initNav: function () {},
@@ -209,6 +211,7 @@ function page(opts) {
     pick: function (v) { var r = queryAll(root, 'input[name="up-status"]').filter(function (x) { x.checked = x.value === v; return x.checked; })[0]; r.fire('change'); },
     type: function (id, v) { $(id).value = v; $(id).fire('input'); },
     send: function () { $('btn-send').fire('click'); return flush(); },
+    fireTimers: function () { log.timers.splice(0).forEach(function (x) { x.fn(); }); return flush(); },
     under: function () { return $('up-status-line').textContent; },
     // The message shown beside a field: the role="alert" error in the form (null when none).
     beside: function () { return queryAll(root, '#page-body .up-field-error')[0] || null; },
@@ -427,6 +430,47 @@ t(function () { return page({ loadFails: true }).then(function (p) {
   eq('a Go to voting link at the top, outside the form, shown even when the form cannot load',
     [a && a.textContent, a && a.getAttribute('href'), top && top.classList.contains('hidden'), !!(a && a.closest('#page-body')), !!(a && a.closest('.page-head'))],
     ['Go to voting', '/portal/voting', false, false, false]);
+}); });
+
+// ── The resume pair after an untick: ticking again sends the link he sees, so it is not lost while the page says Sent ──
+t(function () { return page({ stored: FULL }).then(function (p) {
+  p.$('up-resume-ok').checked = false; p.$('up-resume-ok').fire('change');
+  return p.send().then(function () {
+    eq('resume: the untick sends only the tick (the data layer removes the link)', p.log.send[0], { profile: { resumeBankOk: false } });
+    p.$('up-resume-ok').checked = true; p.$('up-resume-ok').fire('change');
+    return p.send();
+  }).then(function () {
+    eq('resume: ticking again on the same page sends the link still in the box with the tick, so the bank gets it back',
+      p.log.send[1], { profile: { resumeBankOk: true, resumeUrl: 'https://drive.example.com/r1' } });
+  });
+}); });
+t(function () { return page({ stored: { record: {}, profile: { resumeBankOk: false }, photo: {}, update: {}, marks: {}, windowRec: {} } }).then(function (p) {
+  p.pick('active');
+  p.$('up-resume-ok').checked = true; p.$('up-resume-ok').fire('change');
+  return p.send().then(function () {
+    eq('resume: ticking with an empty link box sends only the tick', p.log.send[0] && p.log.send[0].profile, { resumeBankOk: true });
+  });
+}); });
+
+// ── A read that never answers (a dropped connection) does not leave him on "Loading…" ──
+t(function () { return page({ openUpdate: function () { return new Promise(function () {}); } }).then(function (p) {
+  eq('the load is still waiting: Loading stays, one wait is set', [p.$('page-body').classList.contains('hidden'), p.log.timers.length, p.log.timers[0] && p.log.timers[0].ms], [true, 1, 10000]);
+  return p.fireTimers().then(function () {
+    eq('the wait ran out: the calm cannot-load state with Go on, and he may go on for any term',
+      [p.$('page-status').textContent, p.$('page-body').classList.contains('hidden'), p.$('up-continue-top').classList.contains('hidden'), p.log.letThrough],
+      ['The semester update could not be loaded right now. Try again later.', true, false, [['U1', null]]]);
+  });
+}); });
+t(function () { return page({ stored: FULL }).then(function (p) {
+  return p.fireTimers().then(function () {
+    eq('the form already showing when the wait runs out: it stays, nothing is let through',
+      [p.$('page-body').classList.contains('hidden'), p.$('up-continue-top').classList.contains('hidden'), p.log.letThrough], [false, true, []]);
+  });
+}); });
+t(function () { return page({ openUpdate: function () { return Promise.resolve({ term: null, windowRec: null, nowMs: 2 }); } }).then(function (p) {
+  return p.fireTimers().then(function () {
+    eq('no semester update open when the wait runs out: its message stays', p.$('page-status').textContent, 'There is no semester update to send right now.');
+  });
 }); });
 
 chain.then(function () {
