@@ -176,9 +176,10 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
   - **Done 2026-12-21.** The excuse and service Google Forms are closed, renamed ARCHIVE, and their closed message
     points to the portal;
   - **Done 2026-12-21.** The Tracker's Gateway web app is archived, and the Tracker is renamed ARCHIVE;
-  - **Pending.** Make the Tracker sheet view-only (its editors inherit edit access from the old chapter folder);
+  - **Done 2026-12-21.** The Tracker is view-only: every editor of the old "Theta Tau: Zeta Delta (ARCHIVE)" folder is
+    now a Viewer (regent@thetatauzd.org stays an Editor);
   - **Done** (already gone by 2026-12-21). The Tracker's "Rebuild Template" menu;
-  - **Pending.** Retire the `theta-tau-tracker-sync` skill.
+  - **Pending (owner, in the Claude app).** Delete the `theta-tau-tracker-sync` skill.
 - **Brother updates, after the pull request is merged (owner, in this order):**
   1. **Done 2026-12-16.** The rules (the Phase 7 nodes and the seven Brother updates nodes together) were published
      and checked; the script reported that the live rules match the file:
@@ -211,6 +212,12 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
      Resume bank link (address `resume-bank`, audience Everyone). The menu entry works either way.
 - **Google Cloud**: the API key is restricted to the Identity Toolkit and Token Service APIs; Firebase Authentication →
   Authorized domains lists the sign-in domains (`portal/README.md` → Firebase Setup).
+- **Chapter calendar** (on portal Home): "Theta Tau Calendar", owned by regent@thetatauzd.org and public, id
+  `c_e3cd2f2a09d31783e746aed225811361d871d8527283c4056172c572e4cf7fc3@group.calendar.google.com`. Its embed is the
+  `data-calendar-src` in `portal/index.html`. It replaced the old thetataucalendar9@gmail.com calendar on 2026-12-21
+  (every event was copied). Add events there, signed in as regent@.
+- **Bylaws** (portal Resources): the public "Bylaws" folder in the chapter shared drive (Theta Tau Resource Bank →
+  Bylaws), anyone with the link can view.
 - **GitHub** organisation Owners; **domain registrar** renewal; **Drive** ownership of the Budget sheet, Forms and old
   Tracker archive (move them to a chapter-owned account).
 
