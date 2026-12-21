@@ -405,6 +405,24 @@
   // ── Brother updates (the update window) ──
 
   var buTerm = null, windowsUnread = null;   // windowsUnread: why Open the window is off (the windows cannot be read), or null
+  var buWindow = null;   // the stored window of buTerm, or null: the card then shows its day and the button changes it
+
+  /** Today as YYYY-MM-DD on this computer: the day Open the window opens it unless another day is picked. */
+  function localToday() {
+    var d = new Date();
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+
+  /**
+   * The Opens on box and the button for buTerm: its stored day and "Change the opening day" once it has a window,
+   * else today and "Open the window". Filled from what was read, so pressing again never moves an open window back
+   * to a default day.
+   */
+  function showOpensOn() {
+    var day = buWindow && /^\d{4}-\d{2}-\d{2}$/.test(String(buWindow.opensAt)) ? buWindow.opensAt : null;
+    $('bu-opens').value = day || localToday();
+    $('btn-open-window').textContent = buWindow ? 'Change the opening day' : 'Open the window';
+  }
   var WINDOWS_UNREAD = 'The update windows cannot be read yet, so a window cannot be opened from here: the database rules for brother updates may not be published yet. Everything else on this page works as usual.';
 
   /**
@@ -419,6 +437,8 @@
       windowsUnread = null;
       $('btn-open-window').disabled = !buTerm;
       all = all || {};
+      buWindow = buTerm && all[buTerm] && typeof all[buTerm] === 'object' ? all[buTerm] : null;
+      showOpensOn();
       var terms = Object.keys(all).filter(function (t) { return /^[FS]\d{2}$/.test(t); }).sort(C.termOrder);
       if (!terms.length) { el.textContent = 'No update window has been opened yet.'; return; }
       var t = terms[terms.length - 1], w = all[t] || {}, state = C.windowState(w, now);
@@ -440,7 +460,17 @@
     if (windowsUnread) return setStatus('bu-status', windowsUnread, 'error');   // the button is off; a press from a stale page
     if (!buTerm) return setStatus('bu-status', 'There is no next semester to open.', 'error');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return setStatus('bu-status', 'Pick the day the window opens.', 'error');
-    if (!confirm('Open the ' + C.termName(buTerm) + ' update window on ' + fmtDate(day) + '? Any earlier window closes when this one opens.')) return;
+    var name = C.termName(buTerm), ask;
+    if (buWindow && buWindow.opensAt === day) return setStatus('bu-status', 'The ' + name + ' window already opens on ' + fmtDate(day) + '.');
+    var d = day.split('-'), dayMs = new Date(+d[0], +d[1] - 1, +d[2]).getTime(), now = Date.now();
+    if (buWindow && C.windowState(buWindow, now) === 'open now' && dayMs > now) {
+      ask = 'The ' + name + ' window is open now. Moving its opening day to ' + fmtDate(day) + ' stops it until then: brothers are no longer asked, and anyone with the form open cannot send it. Move it?';
+    } else if (buWindow) {
+      ask = 'Change the ' + name + ' update window to open on ' + fmtDate(day) + '?';
+    } else {
+      ask = 'Open the ' + name + ' update window on ' + fmtDate(day) + '? Any earlier window closes when this one opens.';
+    }
+    if (!confirm(ask)) return;
     var btn = $('btn-open-window'); btn.disabled = true; setStatus('bu-status', 'Opening…');
     PortalMembers.openWindow(buTerm, day, { uid: me.uid, name: me.name || '' }).then(function () {
       PortalOps.logChange(term, 'updates', buTerm, 'Opened the ' + buTerm + ' update window on ' + day, me);
@@ -454,7 +484,7 @@
     buTerm = C.nextTerm(term);
     $('bu-term').textContent = buTerm || '';
     $('bu-cur').textContent = term;
-    $('bu-opens').value = C.termStartDay(buTerm);
+    $('bu-opens').value = localToday();   // until the windows are read (showOpensOn)
     $('btn-open-window').disabled = !buTerm;
     $('btn-open-window').addEventListener('click', openWindowNow);
     $('card-updates').classList.remove('hidden');

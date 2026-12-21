@@ -241,8 +241,9 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   Opening the next term's window writes the previous one's `closesAtMs` in the same update, so a window stays open
   until the next one opens. A `members` holder or an admin can write an update at any time.
   Semester Setup's **Brother updates** card (admins and `settings` holders) opens the window for the term after the
-  current one only (`OpsCore.nextTerm`; the opening day defaults to `OpsCore.termStartDay`, January 1 or August 1),
-  through `PortalMembers.openWindow`. So a term's window must be opened before Start: once the term has started, no
+  current one only (`OpsCore.nextTerm`; the opening day starts on today, and once the term has a window the card shows
+  its stored `opensAt` and the button becomes **Change the opening day**, whose confirm warns when a later day would
+  stop an open window), through `PortalMembers.openWindow`. So a term's window must be opened before Start: once the term has started, no
   page opens it, and the Brother updates screen (newest window older than the current term) names the next term's
   window as the one to open. Its line names the newest window (`OpsCore.termName`) and its state
   (`OpsCore.windowState`: open now, not open yet, closed, or times that cannot be read, never "closed" for those)

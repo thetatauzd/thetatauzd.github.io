@@ -836,6 +836,49 @@ t(function () { return page({ me: ADMIN, world: world(), denied: ['updateWindows
   });
 }); });
 
+// ── The window card's opening day: today while the next semester has no window, its stored day once it has one,
+// so pressing the button again never moves an open window to a later day by accident. ──
+function localToday() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+t(function () { var w = world(); delete w.updateWindows; return page({ me: ADMIN, world: w }).then(function (p) {
+  eq('window card, no window yet: Opens on starts on today, and the button opens it',
+    [p.$('bu-opens').value, p.text('btn-open-window')], [localToday(), 'Open the window']);
+}); });
+t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
+  eq('window card, the S27 window open: Opens on shows its stored day, and the button changes it',
+    [p.$('bu-opens').value, p.text('btn-open-window')], ['2026-12-01', 'Change the opening day']);
+  p.$('btn-open-window').fire('click');
+  return flush().then(function () {
+    eq('window card, the same day pressed again: nothing asked or written, and it says so',
+      [p.log.confirms.length, p.db.log.updates.length, p.text('bu-status')], [0, 0, 'The Spring 2027 window already opens on ' + p.C.shortDate('2026-12-01') + '.']);
+  });
+}); });
+t(function () { return page({ me: ADMIN, world: world(), confirm: false }).then(function (p) {
+  p.$('bu-opens').value = '2099-01-01';
+  p.$('btn-open-window').fire('click');
+  return flush().then(function () {
+    eq('window card, a later day while the window is open: the confirm says it stops the window until then; No writes nothing',
+      [p.log.confirms, p.db.log.updates.length],
+      [['The Spring 2027 window is open now. Moving its opening day to ' + p.C.shortDate('2099-01-01') + ' stops it until then: brothers are no longer asked, and anyone with the form open cannot send it. Move it?'], 0]);
+  });
+}); });
+t(function () {
+  var w = world(); w.updateWindows = { S27: { opensAt: '2099-01-01', opensAtMs: Date.parse('2099-01-01T05:00:00.000Z'), createdBy: 'AD1', createdAt: SENT } };
+  return page({ me: ADMIN, world: w }).then(function (p) {
+    eq('window card, a window not open yet: Opens on shows its day', p.$('bu-opens').value, '2099-01-01');
+    p.$('bu-opens').value = localToday();
+    p.$('btn-open-window').fire('click');
+    return flush().then(function () {
+      eq('window card, moving a window that is not open yet to today: asks plainly, writes the new day, and the box shows it',
+        [p.log.confirms, p.db.read('updateWindows/S27/opensAt'), p.$('bu-opens').value],
+        [['Change the Spring 2027 update window to open on ' + p.C.shortDate(localToday()) + '?'], localToday(), localToday()]);
+    });
+  });
+});
+t(function () { return page({ me: ADMIN, world: world(), denied: ['updateWindows'] }).then(function (p) {
+  eq('window card, the windows cannot be read: Opens on starts on today and the button keeps its name (it is off)',
+    [p.$('bu-opens').value, p.text('btn-open-window'), p.$('btn-open-window').disabled], [localToday(), 'Open the window', true]);
+}); });
+
 chain.then(function () {
   console.log('');
   console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
