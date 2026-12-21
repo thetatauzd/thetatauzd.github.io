@@ -108,21 +108,21 @@
             },
             "suggest": {
                 "label": "Suggestion Box",
-                "url": "https://forms.gle/J6VS1uHyRY5dmMLz8",
+                "url": "https://docs.google.com/forms/d/e/1FAIpQLSfvbJzLSBKPayUsSaG1Dr1lERnt1-7K3ablwRSXN2W-YjPCWQ/viewform",
                 "icon": "bulb",
                 "order": 3,
                 "audience": "all"
             },
             "report": {
                 "label": "Standards Report Form",
-                "url": "https://docs.google.com/forms/d/e/1FAIpQLSexPJKwoFsV5_OhqBOkf9dtI722QIqPeqpZT8AumJ8HnXwSFw/viewform",
+                "url": "https://docs.google.com/forms/d/e/1FAIpQLScPvTnJthI6PcW2G4gBAaDsFy24g2PWcb61JGjSEHgaKnQfCw/viewform",
                 "icon": "clipboard",
                 "order": 4,
                 "audience": "all"
             },
             "concern": {
                 "label": "Standards Concerns Form",
-                "url": "https://docs.google.com/forms/d/e/1FAIpQLSfiuC-GMeZIhcl6zoJcFIua_-vIkgigcsp6clA2oo2znpkWLQ/viewform",
+                "url": "https://docs.google.com/forms/d/e/1FAIpQLSfbwoY0e7h2slOlKGDLEFR8z7KMkugI1UjUTsyzL-jRcm_y4Q/viewform",
                 "icon": "alert",
                 "order": 5,
                 "audience": "all"

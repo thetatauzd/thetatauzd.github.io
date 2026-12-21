@@ -172,13 +172,13 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
   - Both stop if that account is deleted, so it passes from Regent to Regent. Until the December 2026 move both
     belonged to the old chapter Gmail (thetatauusc@gmail.com). Steps, and the move itself:
     `portal/apps-script/README.md` → Moving to the Workspace.
-- **Retire the old Tracker (Phase 7, pending, owner, not yet done):**
-  - close the excuse and service Google Forms (Forms, Responses, not accepting);
-  - make the Tracker sheet view-only;
-  - remove the Tracker's "Rebuild Template" menu;
-  - retire the `theta-tau-tracker-sync` skill.
-
-  Record the date here when each is done.
+- **Retire the old Tracker (Phase 7, owner):**
+  - **Done 2026-12-21.** The excuse and service Google Forms are closed, renamed ARCHIVE, and their closed message
+    points to the portal;
+  - **Done 2026-12-21.** The Tracker's Gateway web app is archived, and the Tracker is renamed ARCHIVE;
+  - **Pending.** Make the Tracker sheet view-only (its editors inherit edit access from the old chapter folder);
+  - **Done** (already gone by 2026-12-21). The Tracker's "Rebuild Template" menu;
+  - **Pending.** Retire the `theta-tau-tracker-sync` skill.
 - **Brother updates, after the pull request is merged (owner, in this order):**
   1. **Done 2026-12-16.** The rules (the Phase 7 nodes and the seven Brother updates nodes together) were published
      and checked; the script reported that the live rules match the file:
@@ -229,8 +229,8 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 5. A reversed dues charge cannot be charged again: charge a fee instead.
 6. **Database rules hardening (Phase 7) and the Brother updates rules are live (published 2026-12-16).** Positions and
    capabilities are guarded in the rules as well as the page, adjustments are append-only, and no one can delete a
-   whole term's ledger. See `ops-schema.md` → Locked nodes. The old Apps Script Gateway web app still runs until it is
-   archived (Phase 7, owner, in Chrome).
+   whole term's ledger. See `ops-schema.md` → Locked nodes. The old Apps Script Gateway web app was archived on
+   2026-12-21 (Phase 7).
 7. Co-op, Abroad and Alumni members see Request an excuse and Log service hours, but the rules refuse their submissions.
 8. Photos count against the database's 1 GB (about 30 to 40 MB a semester): clear them each semester.
 9. There is no Firebase emulator: write paths are tested on the live database with "test" entries reversed after.
