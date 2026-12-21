@@ -838,10 +838,22 @@ t(function () { return page({ me: ADMIN, world: world(), denied: ['updateWindows
 
 // ── The window card's opening day: today while the next semester has no window, its stored day once it has one,
 // so pressing the button again never moves an open window to a later day by accident. ──
-function localToday() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function ymdOf(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function localToday() { return ymdOf(new Date()); }
+// The default while the term has no window: today in the month before its first day, else that first day. These
+// tests run on any date, so the expected day is worked out the same way here.
+function defaultFor(start) { var p = start.split('-'), from = ymdOf(new Date(+p[0], +p[1] - 2, +p[2])), today = localToday(); return today >= from && today < start ? today : start; }
 t(function () { var w = world(); delete w.updateWindows; return page({ me: ADMIN, world: w }).then(function (p) {
-  eq('window card, no window yet: Opens on starts on today, and the button opens it',
-    [p.$('bu-opens').value, p.text('btn-open-window')], [localToday(), 'Open the window']);
+  eq('window card, no window yet: Opens on starts on the default day (today in December), and the button opens it',
+    [p.$('bu-opens').value, p.text('btn-open-window'), p.$('btn-open-window').disabled], [defaultFor('2027-01-01'), 'Open the window', false]);
+  p.$('bu-opens').value = localToday();
+  p.$('btn-open-window').fire('click');
+  return flush().then(function () {
+    var w2 = p.db.read('updateWindows/S27');
+    eq('window card, the first open on today: the plain confirm, the day written, open now, and the box and button follow',
+      [p.log.confirms, w2.opensAt, p.C.windowState(w2, Date.now()), p.$('bu-opens').value, p.text('btn-open-window')],
+      [['Open the Spring 2027 update window on ' + p.C.shortDate(localToday()) + '? Any earlier window closes when this one opens.'], localToday(), 'open now', localToday(), 'Change the opening day']);
+  });
 }); });
 t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
   eq('window card, the S27 window open: Opens on shows its stored day, and the button changes it',
@@ -875,8 +887,42 @@ t(function () {
   });
 });
 t(function () { return page({ me: ADMIN, world: world(), denied: ['updateWindows'] }).then(function (p) {
-  eq('window card, the windows cannot be read: Opens on starts on today and the button keeps its name (it is off)',
-    [p.$('bu-opens').value, p.text('btn-open-window'), p.$('btn-open-window').disabled], [localToday(), 'Open the window', true]);
+  eq('window card, the windows cannot be read: Opens on shows the default day and the button keeps its name (it is off)',
+    [p.$('bu-opens').value, p.text('btn-open-window'), p.$('btn-open-window').disabled], [defaultFor('2027-01-01'), 'Open the window', true]);
+}); });
+t(function () { return page({ me: ADMIN, world: world(), confirm: true }).then(function (p) {
+  p.$('bu-opens').value = localToday();
+  p.$('btn-open-window').fire('click');
+  return flush().then(function () {
+    eq('window card, the open window moved to today: a plain confirm, and it stays open',
+      [p.log.confirms, p.db.read('updateWindows/S27/opensAt'), p.C.windowState(p.db.read('updateWindows/S27'), Date.now())],
+      [['Change the Spring 2027 update window to open on ' + p.C.shortDate(localToday()) + '?'], localToday(), 'open now']);
+    p.$('bu-opens').value = '2099-01-01';
+    p.$('btn-open-window').fire('click');
+    return flush();
+  }).then(function () {
+    eq('window card, Yes on the stop warning: the later day is written, the window is not open now, and the box shows it',
+      [p.db.read('updateWindows/S27/opensAt'), p.C.windowState(p.db.read('updateWindows/S27'), Date.now()), p.$('bu-opens').value], ['2099-01-01', 'not open yet', '2099-01-01']);
+  });
+}); });
+// After Start (the current term S27, its window open): the card offers F27. It must not close the S27 window by default.
+function afterStart() {
+  var w = world(); w.settings.currentTerm = 'S27';
+  w.terms = w.terms || {}; w.terms.S27 = { label: 'Spring 2027', status: 'active', startDate: '2027-01-11', endDate: '2027-05-07' };
+  return w;
+}
+t(function () { return page({ me: ADMIN, world: afterStart(), confirm: false }).then(function (p) {
+  eq('window card after Start: F27 with its first day (today only in July), so a press only schedules it',
+    [p.text('bu-term'), p.$('bu-opens').value, p.text('btn-open-window')], ['F27', defaultFor('2027-08-01'), 'Open the window']);
+  p.$('bu-opens').value = localToday();
+  p.$('btn-open-window').fire('click');
+  return flush().then(function () {
+    var early = localToday() < '2027-07-01';
+    eq('window card after Start, F27 picked for today before July: the confirm says it closes the Spring 2027 window for good; No writes nothing',
+      [p.log.confirms[0], p.db.log.updates.length],
+      [early ? 'The Spring 2027 window is open now, and Fall 2027 starts on ' + p.C.shortDate('2027-08-01') + '. Opening Fall 2027 on ' + p.C.shortDate(localToday()) +
+        ' closes the Spring 2027 window at once, and no page can open it again. Open it anyway?' : p.log.confirms[0], 0]);
+  });
 }); });
 
 chain.then(function () {
