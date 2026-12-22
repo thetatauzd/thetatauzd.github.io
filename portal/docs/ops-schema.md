@@ -538,11 +538,16 @@ The three header menus are built by `NAV` in `js/auth.js`. Every page ships empt
 - `roles: [...]`: those legacy roles.
 - `officer: true`: officers only (`PortalAuth.isOfficer`: admin, `users/{uid}/positions` exists, or any
   `users/{uid}/perms/*` is true).
-- `section: 'Label'`: a heading line inside a menu (the Admin menu's Voting group).
+- `section: 'Label'`: a heading for the links after it. It shows only when the person can see one of them. Chapter Ops:
+  Week to week, Pledges and members, Semester, Help. Admin: People, Voting, Site. The personal menu has none.
 - `updateOpen: true`: only while a semester update window is open and he is asked (`profile.updateTerm`, set by the
   takeover; the Semester update link). Not shown on the exempt pages, which read nothing.
 - `approved: true`: not for a pending sign-up (`PortalAuth.isMember`: role or status `pending`; pledges are members;
   admins always). The Resume bank.
+
+On phones (768px and under) the same three lists are one Menu sheet, where Chapter Ops and Admin are buttons that fold
+their links open in place; the one holding the current page starts open. The page you are on is marked
+(`aria-current="page"`). Escape closes any menu. `scripts/nav-tests.js` pins which links each kind of person sees.
 
 `PortalAuth.visibleNav(group, profile)` gives the entries one person sees (the home page's officer card uses it).
 Regent View and Standards are admin-only.

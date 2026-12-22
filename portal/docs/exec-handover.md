@@ -16,7 +16,7 @@ Details for each officer are in `officer-guide.md`; the start and end of every s
   Vice-Regent and Standards Chair are admins while they hold the position. The Technology Chair is made admin by hand
   (User Management → Edit → **Make admin**). Nobody can remove their own admin.
 - **Officers** are admins, anyone with a position, or anyone with a capability. They see the Chapter Ops menu (on a
-  phone: Menu → Chapter Ops) and the **Officer tools** card on the portal home.
+  phone: Menu, then tap Chapter Ops to open its list) and the **Officer tools** card on the portal home.
 - **Capabilities** open pages: `finance`, `attendance`, `standards`, `service`, `pledges`, `settings`, `tree`, `members` (member records). Pages
   check capabilities, never position names. Positions are mapped to capabilities in **Chapter Settings → Positions**,
   and an admin presses **Recompute permissions from positions** on User Management afterwards.
@@ -69,7 +69,9 @@ only), so set a status by hand only when none of those gives it.
 | Resume bank | The resumes members chose to share (every approved member, pledges included) |
 | Event Timer | Everyone views; admins and rush chairs control it |
 
-**Chapter Ops menu** (the capability that opens each page; admins pass every check)
+**Chapter Ops menu** (the capability that opens each page; admins pass every check). Its headings: Week to week
+(Attendance, Demerits, Treasurer, Service hours), Pledges and members (Marshal, Brother updates), Semester (Semester
+setup, Chapter settings), Help (Officer guide). A heading shows only with a page under it that you can open.
 
 | Page | Opens with | What it does |
 |---|---|---|
@@ -84,15 +86,16 @@ only), so set a status by hand only when none of those gives it.
 | Officer guide | any officer | This folder's `officer-guide.md` on GitHub |
 | Member Record (no menu entry) | any officer capability | One person's record for any term; opened from names on User Management, Demerits or Service progress |
 
-**Admin menu** (admin only)
+**Admin menu** (admin only). Its headings: People (User management), Voting (Standards, Regent view, Session history),
+Site (Website, Newsletters, Portal links).
 
 | Page | What it does |
 |---|---|
 | User Management | Approve sign-ups; status, positions, rename, roll number, **Pledged in**; Make or Remove admin; Recompute permissions from positions; Delete (also removes his member record, profile and photo). Members are listed in sections by roll number |
-| Portal Links | Home links (label, address, who sees them, hide), the chapter calendar link |
-| Newsletters | Publish an issue (Drive link), **Send me a test**, **Email subscribers** (about 1,500 emails a day) |
-| Website | The public rush page: open or close, titles, GroupMe and interest form, poster and event cards |
 | Standards, Regent View, Session History | Secret-ballot voting sessions, the projector board, past results and Excel export |
+| Website | The public rush page: open or close, titles, GroupMe and interest form, poster and event cards |
+| Newsletters | Publish an issue (Drive link), **Send me a test**, **Email subscribers** (about 1,500 emails a day) |
+| Portal Links | Home links (label, address, who sees them, hide), the chapter calendar link |
 
 **Lock In**: officers create the event with the **Lock In** type and take roll. Everyone marked present gets 2 demerits
 taken off in that event's term; missing it costs nothing. Late and leaving-early count as present. Never enter a hand

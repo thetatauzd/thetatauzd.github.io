@@ -171,8 +171,10 @@ button, input, select, textarea { font-family: inherit; }
   padding: 0.25rem 0;
   min-width: 200px;
   max-width: calc(100vw - 1.5rem);
+  max-height: calc(100vh - 4.5rem);   /* a short screen: the menu scrolls under the header band */
   z-index: 100;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 /* The Chapter Ops and Admin dropdowns sit left of the name one, so their menus open rightward */
@@ -197,9 +199,11 @@ button, input, select, textarea { font-family: inherit; }
 .portal-header .nav-dropdown-menu button,
 .portal-header .nav-sheet a,
 .portal-header .nav-sheet button {
-  display: block;
+  display: flex;
+  align-items: center;
   width: 100%;
-  padding: 0.55rem 1rem;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
   color: var(--ink);
   text-decoration: none;
   font: 400 1rem/1.35 var(--font-sans);
@@ -223,22 +227,51 @@ button, input, select, textarea { font-family: inherit; }
   margin: 0.25rem 0;
 }
 
+/* The page you are on: a maroon bar and weight, not color alone */
+.portal-header .nav-dropdown-menu a[aria-current="page"],
+.portal-header .nav-sheet a[aria-current="page"] {
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--maroon);
+}
+
+/* A heading and its links (NAV sections); a line between groups */
+.portal-header .dd-group + .dd-group {
+  border-top: 1px solid var(--line);
+}
+
 .portal-header .nav-dropdown-menu .dd-section-label,
 .portal-header .nav-sheet .dd-section-label {
   padding: 0.6rem 1rem 0.3rem;
-  margin-top: 0.3rem;
-  border-top: 1px solid var(--line);
   font-size: 0.8125rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--muted);
+  overflow-wrap: anywhere;   /* a long email (no name) wraps instead of widening the page */
 }
 
-.portal-header .nav-sheet .dd-section-label:first-child {
-  margin-top: 0;
-  border-top: 0;
-  overflow-wrap: anywhere;   /* a long email (no name) wraps instead of widening the page */
+/* Chapter Ops and Admin in the phone sheet: a row that folds its links open under it, the links set in one step.
+   A closed panel is hidden by its hidden attribute, so never set display on it. */
+.portal-header .nav-sheet .nav-fold {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+}
+
+.portal-header .nav-sheet .nav-fold::after {
+  content: '';
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 6px solid var(--muted);
+}
+
+.portal-header .nav-sheet .nav-fold[aria-expanded="true"]::after {
+  transform: rotate(180deg);
+}
+
+.portal-header .nav-sheet .nav-fold-panel .dd-section-label,
+.portal-header .nav-sheet .nav-fold-panel a {
+  padding-left: 1.75rem;
 }
 
 .portal-header .nav-dropdown-menu .dd-signout,
@@ -1029,10 +1062,7 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
 
   .portal-header .nav-sheet a,
   .portal-header .nav-sheet button {
-    display: flex;
-    align-items: center;
     min-height: 48px;
-    padding: 0.5rem 1rem;
   }
 
   /* See-through: a tap anywhere outside the sheet closes it */

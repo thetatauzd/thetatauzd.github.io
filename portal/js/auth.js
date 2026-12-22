@@ -346,6 +346,7 @@
    *   officer: shown to officers only (see isOfficer)
    *   updateOpen: shown while a semester update window is open and he is asked (profile.updateTerm, set by the takeover)
    *   approved: not shown to a pending sign-up (isMember)
+   *   section: a heading for the links after it, shown only when the person can see one of them
    */
   var NAV = {
     me: [
@@ -361,29 +362,35 @@
       { href: '/', label: 'Back to site' }
     ],
     ops: [
+      { section: 'Week to week' },
       { href: 'attendance', label: 'Attendance', perm: ['attendance', 'standards'] },
       { href: 'standards-board', label: 'Demerits', perm: ['standards', 'settings'] },
       { href: 'treasurer', label: 'Treasurer', perm: ['finance'] },
       { href: 'service', label: 'Service hours', perm: ['service', 'standards'] },
+      { section: 'Pledges and members' },
       { href: 'marshal', label: 'Marshal', perm: ['pledges', 'standards'] },
       { href: 'brother-updates', label: 'Brother updates', perm: ['members'] },
+      { section: 'Semester' },
       { href: 'semester', label: 'Semester setup', perm: ['settings', 'attendance'] },
       { href: 'settings', label: 'Chapter settings', perm: ['settings'] },
+      { section: 'Help' },
       { href: 'https://github.com/thetatauzd/thetatauzd.github.io/blob/main/portal/docs/officer-guide.md', label: 'Officer guide', officer: true }
     ],
     admin: [
+      { section: 'People' },
       { href: 'admin', label: 'User management' },
-      { href: 'portal-links', label: 'Portal links' },
-      { href: 'newsletters-admin', label: 'Newsletters' },
-      { href: 'site-admin', label: 'Website' },
       { section: 'Voting' },
       { href: 'standards', label: 'Standards' },
       { href: 'regent', label: 'Regent view' },
-      { href: 'history', label: 'Session history' }
+      { href: 'history', label: 'Session history' },
+      { section: 'Site' },
+      { href: 'site-admin', label: 'Website' },
+      { href: 'newsletters-admin', label: 'Newsletters' },
+      { href: 'portal-links', label: 'Portal links' }
     ]
   };
 
-  /** The NAV entries of one group this profile may see (sections included). */
+  /** The NAV entries of one group this profile may see (sections included; a section with no link left under it is not). */
   function visibleNav(group, profile) {
     return (NAV[group] || []).filter(function(it) {
       if (it.perm && !it.perm.some(function(p) { return hasPerm(profile, p); })) return false;
@@ -392,15 +399,31 @@
       if (it.updateOpen && !(profile && profile.updateTerm)) return false;
       if (it.approved && !isMember(profile)) return false;
       return true;
+    }).filter(function(it, i, seen) {
+      return !it.section || !!(seen[i + 1] && seen[i + 1].href);
     });
   }
 
-  function navItemsHtml(items) {
-    return items.map(function(it) {
-      if (it.section) return '<div class="dd-section-label">' + it.section + '</div>';
-      return '<a href="' + it.href + '"' +
-        (/^https:/.test(it.href) ? ' target="_blank" rel="noopener"' : '') + '>' + it.label + '</a>';
-    }).join('');
+  /** Whether a menu entry is the page now open (index.html is Portal home; "Back to site" and the guide never are). */
+  function isCurrentPage(it) {
+    var here = pageName(global.location && global.location.pathname);
+    return !!here && !!it.href && pageName(it.href) === (here === 'index' ? 'portal' : here);
+  }
+
+  /** Menu entries as HTML. Each heading and its links are one labelled group; id starts the headings' ids (one per menu). */
+  function navItemsHtml(items, id) {
+    var html = '', groups = 0;
+    items.forEach(function(it) {
+      if (it.section) {
+        var label = id + '-' + (++groups);
+        html += (groups > 1 ? '</div>' : '') + '<div class="dd-group" role="group" aria-labelledby="' + label + '">' +
+          '<div class="dd-section-label" id="' + label + '">' + it.section + '</div>';
+        return;
+      }
+      html += '<a href="' + it.href + '"' + (/^https:/.test(it.href) ? ' target="_blank" rel="noopener"' : '') +
+        (isCurrentPage(it) ? ' aria-current="page"' : '') + '>' + it.label + '</a>';
+    });
+    return html + (groups ? '</div>' : '');
   }
 
   /** Text for innerHTML (a name is typed by the brother at registration). */
@@ -410,27 +433,35 @@
     });
   }
 
+  /** One menu folded into the phone sheet: a button that opens its links in place. It starts open on a page it holds. */
+  function navFoldHtml(key, label, items, html) {
+    var open = items.some(isCurrentPage);
+    return '<button type="button" class="nav-fold" aria-expanded="' + open + '" aria-controls="nav-fold-' + key + '">' + label + '</button>' +
+      '<div class="nav-fold-panel" id="nav-fold-' + key + '"' + (open ? '' : ' hidden') + '>' + html + '</div>';
+  }
+
   /**
    * The phone Menu sheet: the laptop menus in one list. The person's own pages under their name, then
    * Chapter Ops when it holds a page they can open, then Admin only for role 'admin' (visibleNav('admin')
    * has no filter of its own; on laptops the Admin dropdown stays hidden for everyone else), then Sign out.
+   * Chapter Ops and Admin fold (navFoldHtml), so an officer's own pages fit on one screen.
    */
   function navSheetHtml(profile) {
-    var html = '<div class="dd-section-label">' + escHtml(profile.name || profile.email || 'Brother') + '</div>' +
-      navItemsHtml(visibleNav('me', profile));
-    var ops = visibleNav('ops', profile);
-    if (ops.some(function(it) { return it.href; })) html += '<div class="dd-section-label">Chapter Ops</div>' + navItemsHtml(ops);
-    if (profile.role === 'admin') html += '<div class="dd-section-label">Admin</div>' + navItemsHtml(visibleNav('admin', profile));
-    return html + '<div class="dd-divider"></div><button type="button" class="dd-signout">Sign out</button>';
+    var ops = visibleNav('ops', profile), admin = profile.role === 'admin' ? visibleNav('admin', profile) : [];
+    return '<div class="dd-section-label">' + escHtml(profile.name || profile.email || 'Brother') + '</div>' +
+      navItemsHtml(visibleNav('me', profile), 'sheet-me') +
+      (ops.length ? navFoldHtml('ops', 'Chapter Ops', ops, navItemsHtml(ops, 'sheet-ops')) : '') +
+      (admin.length ? navFoldHtml('admin', 'Admin', admin, navItemsHtml(admin, 'sheet-admin')) : '') +
+      '<div class="dd-divider"></div><button type="button" class="dd-signout">Sign out</button>';
   }
 
   function buildMenus(profile) {
     var meMenu = document.getElementById('dd-menu');
-    if (meMenu) meMenu.innerHTML = navItemsHtml(visibleNav('me', profile)) + '<div class="dd-divider"></div><button type="button" class="dd-signout" id="btn-signout">Sign out</button>';
+    if (meMenu) meMenu.innerHTML = navItemsHtml(visibleNav('me', profile), 'dd-me') + '<div class="dd-divider"></div><button type="button" class="dd-signout" id="btn-signout">Sign out</button>';
     var opsMenu = document.getElementById('ops-dd-menu');
-    if (opsMenu) opsMenu.innerHTML = navItemsHtml(visibleNav('ops', profile));
+    if (opsMenu) opsMenu.innerHTML = navItemsHtml(visibleNav('ops', profile), 'dd-ops');
     var adminMenu = document.getElementById('admin-dd-menu');
-    if (adminMenu) adminMenu.innerHTML = navItemsHtml(visibleNav('admin', profile));
+    if (adminMenu) adminMenu.innerHTML = navItemsHtml(visibleNav('admin', profile), 'dd-admin');
     var sheet = document.getElementById('nav-sheet');
     if (sheet) sheet.innerHTML = navSheetHtml(profile);
   }
@@ -439,7 +470,8 @@
    * Phones (768px and under, see portal.css): one Menu button in place of the three dropdowns. It opens
    * #nav-sheet, a full-width list under the header. Both go inside the header, so the auth wall hides them
    * and the 5 voting pages need no new markup. Made once per page; buildMenus fills the list.
-   * Closed by the button, Escape, a tap outside (a see-through backdrop) or a link in it.
+   * Closed by the button, Escape, a tap outside (a see-through backdrop) or a link in it. A fold button (Chapter
+   * Ops, Admin) opens or closes its own links and leaves the sheet open.
    */
   function makeNavSheet() {
     var header = document.querySelector('.portal-header');
@@ -481,6 +513,13 @@
     btn.addEventListener('click', function() { setOpen(!isOpen(), true); });
     backdrop.addEventListener('click', function() { setOpen(false, true); });
     sheet.addEventListener('click', function(e) {
+      var fold = e.target.closest && e.target.closest('.nav-fold');
+      if (fold) {
+        var opening = fold.getAttribute('aria-expanded') !== 'true', panel = document.getElementById(fold.getAttribute('aria-controls'));
+        fold.setAttribute('aria-expanded', opening ? 'true' : 'false');
+        if (panel) panel.hidden = !opening;
+        return;
+      }
       var link = e.target.closest && e.target.closest('a');
       // A link that opens a new tab leaves this page behind: put focus back on the Menu button
       if (link) setOpen(false, link.getAttribute('target') === '_blank');
@@ -503,6 +542,42 @@
       var onMq = function() { setOpen(false, false); };
       if (mq.addEventListener) mq.addEventListener('change', onMq); else if (mq.addListener) mq.addListener(onMq);
     }
+  }
+
+  /**
+   * The laptop dropdowns: one open at a time, closed by its button, Escape (focus goes back to the button), a click
+   * outside, or focus moving on. The buttons' aria is set here, so no page (the voting pages included) needs new markup.
+   */
+  function wireDropdowns() {
+    var dropdowns = [].slice.call(document.querySelectorAll('.nav-dropdown')).filter(function(dd) { return dd.querySelector('.nav-dropdown-toggle'); });
+    function setOpen(dd, open) {
+      dd.classList.toggle('open', open);
+      dd.querySelector('.nav-dropdown-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    dropdowns.forEach(function(dd) {
+      var toggle = dd.querySelector('.nav-dropdown-toggle'), menu = dd.querySelector('.nav-dropdown-menu');
+      setOpen(dd, false);
+      if (menu && menu.id) toggle.setAttribute('aria-controls', menu.id);
+      toggle.addEventListener('click', function(e) {
+        e.stopPropagation();
+        var open = !dd.classList.contains('open');
+        dropdowns.forEach(function(other) { setOpen(other, other === dd && open); });
+      });
+      dd.addEventListener('focusout', function(e) {
+        if (e.relatedTarget && !dd.contains(e.relatedTarget)) setOpen(dd, false);
+      });
+    });
+    document.addEventListener('click', function(e) {
+      dropdowns.forEach(function(dd) { if (!dd.contains(e.target)) setOpen(dd, false); });
+    });
+    document.addEventListener('keydown', function(e) {
+      if (e.key !== 'Escape' && e.key !== 'Esc') return;
+      dropdowns.forEach(function(dd) {
+        if (!dd.classList.contains('open')) return;
+        setOpen(dd, false);
+        dd.querySelector('.nav-dropdown-toggle').focus();
+      });
+    });
   }
 
   /**
@@ -531,23 +606,7 @@
     var opsDd = document.getElementById('ops-dropdown');
     if (opsDd) opsDd.classList.toggle('hidden', !opsDd.querySelector('a'));
 
-    var dropdowns = [].slice.call(document.querySelectorAll('.nav-dropdown'));
-    dropdowns.forEach(function(dd) {
-      var toggle = dd.querySelector('.nav-dropdown-toggle');
-      if (!toggle) return;
-      toggle.addEventListener('click', function(e) {
-        e.stopPropagation();
-        dropdowns.forEach(function(other) {
-          if (other !== dd) other.classList.remove('open');
-        });
-        dd.classList.toggle('open');
-      });
-    });
-    document.addEventListener('click', function(e) {
-      dropdowns.forEach(function(dd) {
-        if (!dd.contains(e.target)) dd.classList.remove('open');
-      });
-    });
+    wireDropdowns();
 
     var sheetEl = document.getElementById('nav-sheet');
     [document.getElementById('btn-signout'), sheetEl && sheetEl.querySelector('.dd-signout')].forEach(function(signoutBtn) {

@@ -1,7 +1,7 @@
 # Brother Portal: officer guide
 
 Everything runs at **thetatauzd.org/portal**. Sign in with your Google account. Your position decides which pages
-appear under **Chapter Ops** in the header (on a phone: **Menu** → Chapter Ops). If a page you need is missing, ask the
+appear under **Chapter Ops** in the header (on a phone: **Menu**, then tap **Chapter Ops** to open its list). If a page you need is missing, ask the
 Technology Chair to check your position on User Management. New to the exec? Read `exec-handover.md` first.
 
 The site is the record. Every number it uses (demerits per event, thresholds, dues, late fees, service requirement)
