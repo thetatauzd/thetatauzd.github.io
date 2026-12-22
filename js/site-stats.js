@@ -1,7 +1,7 @@
 /**
  * Chapter numbers used on the public pages. Edit the values here and every
- * page updates. Sources: Theta Tau CMT census, the chapter service log and
- * the STEM Extravaganza count. Update once a semester.
+ * page updates. Sources: the Brother Portal (members, service hours, GPA), the family tree
+ * roll numbers and the STEM Extravaganza count. Update once a semester.
  *
  * Any element with data-stat="key" gets the value as its text. The numbers
  * are also typed into the HTML as a fallback; this file wins.
@@ -13,14 +13,14 @@
 
   var STATS = {
     charteredText: 'February 5, 2011',
-    brothersAllTime: '480+',          // CMT living census: 487
-    activeMembers: '67',
-    serviceHoursPerSemester: '900+',  // Spring 2026: 911.5, Spring 2025: 969.5
-    serviceHoursLatest: '911.5',
-    serviceHoursLatestTerm: 'Spring 2026',
+    brothersAllTime: '520+',          // family tree, 2026-12-22: 523 initiated
+    activeMembers: '88',              // portal, 2026-12-22, the Fall 2026 class included
+    serviceHoursSince2026: '1,750+',  // Spring 2026: 911.5, Fall 2026: 847
+    serviceHoursLatest: '847',
+    serviceHoursLatestTerm: 'Fall 2026',
     studentsReached: '1,000+',        // K-12 students at STEM Extravaganza 2026
     studentsReachedEvent: 'STEM Extravaganza 2026',
-    averageGpa: '3.8'
+    averageGpa: '3.8'                 // portal, 2026-12-22: 3.79 over 59 actives
   };
 
   /** Whole years since the charter date (15 on Feb 5, 2026 and after, until Feb 5, 2027). */
