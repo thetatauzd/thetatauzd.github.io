@@ -342,6 +342,13 @@ d1.toggle.fire('click', { stopPropagation: noStop.stopPropagation });
 stubDoc.handlers.click.forEach(function (f) { f({ target: stubNode('main') }); });
 eq('laptop: a click outside closes it', ddState(), SHUT);
 
+// Every page that is not a voting page ships its menus empty: auth.js fills them from NAV, so no page can hold an old list.
+var VOTING_PAGES = ['voting.html', 'standards.html', 'regent.html', 'history.html', 'chapter-results.html'];
+eq('no page outside the voting pages holds a hand-written menu', fs.readdirSync(path.join(root, 'portal')).filter(function (f) {
+  if (!/\.html$/.test(f) || VOTING_PAGES.indexOf(f) !== -1) return false;
+  return all(/<div class="nav-dropdown-menu"[^>]*>([\s\S]*?)<\/div>/g, fs.readFileSync(path.join(root, 'portal', f), 'utf8')).join('') !== '';
+}), []);
+
 // buildMenus fills #nav-sheet with navSheetHtml(profile) (source text only: no page here to run it on).
 var build = src.slice(src.indexOf('function buildMenus'), src.indexOf('function makeNavSheet'));
 ok('buildMenus source assigns navSheetHtml(profile) to #nav-sheet', /getElementById\('nav-sheet'\)/.test(build) && /navSheetHtml\(profile\)/.test(build));

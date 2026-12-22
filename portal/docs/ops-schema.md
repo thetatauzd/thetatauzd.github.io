@@ -533,7 +533,8 @@ the visit; his photo is used only when it is a JPEG data URL (`PortalPhotos.isPh
 ## Navigation
 
 The three header menus are built by `NAV` in `js/auth.js`. Every page ships empty shells (`#dd-menu`, `#ops-dd-menu`,
-`#admin-dd-menu`) and `initNav` fills them. Add a page to the site's menus by adding one line there. Item keys:
+`#admin-dd-menu`) and `initNav` fills them (the five voting pages still hold an old list in theirs, which `initNav`
+replaces). Add a page to the site's menus by adding one line there. Item keys:
 - `perm: [...]`: holders of any listed capability (admins always).
 - `roles: [...]`: those legacy roles.
 - `officer: true`: officers only (`PortalAuth.isOfficer`: admin, `users/{uid}/positions` exists, or any
