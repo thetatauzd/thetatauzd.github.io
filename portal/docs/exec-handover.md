@@ -93,7 +93,7 @@ Site (Website, Newsletters, Portal links).
 |---|---|
 | User Management | Approve sign-ups; status, positions, rename, roll number, **Pledged in**; Make or Remove admin; Recompute permissions from positions; Delete (also removes his member record, profile and photo). Members are listed in sections by roll number |
 | Standards, Regent View, Session History | Secret-ballot voting sessions, the projector board, past results and Excel export |
-| Website | The public rush page: open or close, titles, GroupMe and interest form, poster and event cards |
+| Website | The public rush page: open or close, titles, GroupMe and interest form, poster and event cards. The chapter numbers on the public pages: what they are now, and **Update now** (they recount by themselves once a day when exec opens the portal) |
 | Newsletters | Publish an issue (Drive link), **Send me a test**, **Email subscribers** (about 1,500 emails a day) |
 | Portal Links | Home links (label, address, who sees them, hide), the chapter calendar link |
 

@@ -976,6 +976,26 @@ refuses('Early Alumnus: a key that is not a term code is refused, admins include
   refuses('Start statuses: an applied mark signed as another officer is refused', BW, 'AD1', merge(start('AD1'), statuses('AD1'), { 'updateMarks/S27/BR2/appliedBy': 'EX1' }), '/updateMarks/S27/BR2/appliedBy .validate');
 })();
 
+// ── 11. site/stats: the numbers on the public pages. Anyone reads it, admins and members holders write it, and it can
+// hold nothing but the totals. ──
+(function () {
+  var N = { activeMembers: 88, brothersAllTime: 523, serviceHoursSince2026: 1758, serviceHoursLatest: 847, serviceHoursLatestTerm: 'Fall 2026', averageGpa: 3.8, updatedAt: STAMP };
+  function stats(extra) { var o = clone(N); Object.keys(extra || {}).forEach(function (k) { o[k] = extra[k]; }); return one('site/stats', o); }
+  ok('Stats: anyone reads site/stats, signed in or not', canRead(BW, null, 'site/stats') && canRead(BW, 'BR1', 'site/stats'));
+  ok('Stats: site itself is still not readable signed out', !canRead(BW, null, 'site'));
+  allows('Stats: an admin saves them', BW, 'AD1', stats());
+  allows('Stats: a members holder saves them', BW, 'MB1', stats());
+  allows('Stats: without the GPA and the latest term they pass', BW, 'MB1', stats({ averageGpa: null, serviceHoursLatest: null, serviceHoursLatestTerm: null }));
+  ['BR1', 'TR1', 'PD1', null].forEach(function (who) { refuses('Stats: ' + (who || 'nobody signed out') + ' cannot save them', BW, who, stats(), 'no .write grants /site/stats'); });
+  refuses('Stats: a members holder still cannot write site/rush', BW, 'MB1', one('site/rush/isOpen', true), 'no .write grants /site/rush/isOpen');
+  refuses('Stats: any other child (a name) is refused, admins included', BW, 'AD1', stats({ names: 'x' }), '/site/stats/names .validate');
+  refuses('Stats: 0 active members is refused', BW, 'AD1', stats({ activeMembers: 0 }), '/site/stats/activeMembers .validate');
+  refuses('Stats: text for a number is refused', BW, 'AD1', stats({ brothersAllTime: '523' }), '/site/stats/brothersAllTime .validate');
+  refuses('Stats: a GPA over 4 is refused', BW, 'AD1', stats({ averageGpa: 4.2 }), '/site/stats/averageGpa .validate');
+  refuses('Stats: a term that is not a term name is refused', BW, 'AD1', stats({ serviceHoursLatestTerm: 'Fall 2026 <b>' }), '/site/stats/serviceHoursLatestTerm .validate');
+  refuses('Stats: without the active members they are refused', BW, 'AD1', stats({ activeMembers: null }), '/site/stats .validate');
+})();
+
 console.log('');
 console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
 process.exit(fail ? 1 : 0);

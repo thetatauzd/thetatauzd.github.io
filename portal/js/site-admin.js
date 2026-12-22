@@ -7,6 +7,9 @@
  *
  * If nothing has ever been saved here, the public page keeps using js/rush-config.js and
  * the pictures checked into Images/rush/.
+ *
+ * Chapter numbers (site/stats) are not typed here: the card shows what is public and Update now recounts them
+ * (PortalOps.updateSiteNumbers).
  */
 (function (global) {
   'use strict';
@@ -402,10 +405,54 @@
     }).catch(function (err) { say(err.message, 'error'); });
   }
 
+  // ── Chapter numbers (site/stats) ──
+
+  var NUMBERS = [['activeMembers', 'Active members'], ['brothersAllTime', 'Brothers since 2011'], ['serviceHoursSince2026', 'Service hours since January 2026'],
+    ['serviceHoursLatest', ''], ['averageGpa', 'Average GPA']];
+
+  function showNumbers(n) {
+    var list = $('numbers-list');
+    list.innerHTML = '';
+    NUMBERS.forEach(function (row) {
+      if (!n || typeof n[row[0]] !== 'number') return;
+      var box = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = row[1] || 'Service hours in ' + (n.serviceHoursLatestTerm || 'the latest term');
+      dd.textContent = row[0] === 'averageGpa' ? n.averageGpa.toFixed(1) : n[row[0]].toLocaleString('en-US');
+      box.appendChild(dt); box.appendChild(dd); list.appendChild(box);
+    });
+    $('numbers-when').textContent = n ? 'Last counted ' + new Date(n.updatedAt).toLocaleString() + '. The pages round brothers and total hours down, with a plus sign.'
+      : 'Not counted yet: the public pages show the numbers typed in js/site-stats.js.';
+  }
+
+  function sayNumbers(text, kind) {
+    var el = $('numbers-status');
+    el.textContent = text || '';
+    el.className = 'site-status' + (kind ? ' ' + kind : '');
+  }
+
+  function numbersProblem(err) {
+    if (/permission[_ ]denied/i.test(String((err && (err.code || err.message)) || ''))) return 'The database refused it. Its rules for site/stats still need to be published (scripts/publish-rules.sh).';
+    return (err && err.message) || 'Could not update the numbers. Try again.';
+  }
+
+  function initNumbers(profile) {
+    var btn = $('btn-numbers');
+    db.ref('site/stats').once('value').then(function (s) { showNumbers(s.val()); }).catch(function (err) { showNumbers(null); sayNumbers(numbersProblem(err), 'error'); });
+    btn.addEventListener('click', function () {
+      btn.disabled = true;
+      sayNumbers('Counting…');
+      PortalOps.updateSiteNumbers(profile, true).then(function (n) {
+        showNumbers(n);
+        sayNumbers('Updated. The public pages show these now.', 'ok');
+      }).catch(function (err) { sayNumbers(numbersProblem(err), 'error'); }).then(function () { btn.disabled = false; });
+    });
+  }
+
   function init() {
     PortalAuth.requireAdmin().then(function (profile) {
       if (!profile) return;
       PortalAuth.initNav(profile);
+      initNumbers(profile);
 
       ['f-open', 'f-closed', 'f-title', 'f-next', 'f-subtitle', 'f-cta', 'f-groupme', 'f-interest', 'f-hero-alt'].forEach(function (id) {
         $(id).addEventListener('input', markDirty);

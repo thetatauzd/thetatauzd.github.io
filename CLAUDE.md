@@ -96,6 +96,8 @@ The eight pages in the root share one stylesheet (`css/design.css`). Their head,
 `scripts/site-parts/`: edit them there, then run `node scripts/site-parts.js` to copy them into every page, never by hand
 in one page. Bump `?v=` in `site-parts/head.html` or `footer.html` when the stylesheet or `js/nav.js` changes. Copy is plain
 facts: no slogans or hype. `newsletter.html` markup is checked by `scripts/newsletter-signup-tests.js`.
+Member, service hour and GPA numbers come from `site/stats`, counted by the portal (`OpsCore.siteNumbers`, see
+`ops-schema.md`); `js/site-stats.js` holds the typed fallback. Only totals may ever go in `site/stats`.
 
 ## Look
 The portal's Collegiate heritage tokens (maroon, gold only on maroon, cream and paper surfaces) are the `:root` block at

@@ -36,7 +36,7 @@ python3 dev-server.py 8080
 │   ├── nav.js               # Closes the phone menu on Escape or an outside tap (it opens without JavaScript)
 │   ├── rush-config.js       # Rush open/closed fallback, GroupMe and interest-form links
 │   ├── rush-strip.js        # "Next rush" line on the home page (same setting as the Rush page)
-│   ├── site-stats.js        # Chapter numbers shown on the home, brotherhood, service and sponsors pages
+│   ├── site-stats.js        # Chapter numbers on the home, brotherhood, service and sponsors pages (live totals from site/stats)
 │   ├── awards.js            # National awards list on the home page
 │   ├── newsletter-config.js # NEWSLETTER_GATEWAY_URL (the sign-up web app)
 │   └── newsletter-signup.js # "Get the next issue by email" box

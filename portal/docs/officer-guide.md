@@ -354,7 +354,8 @@ and the sections follow what your capability may read.
 - After changing what a position can do on Chapter Settings, press **Recompute permissions from positions** on User
   Management (or re-save each holder). Until then they keep their old permissions.
 - **Newsletters**: publish an issue (Drive link), **Send me a test**, then **Email subscribers** (about 1,500 emails a
-  day). **Website**: open or close the public rush page. The voting pages (**Standards**, **Regent View**, **Session
+  day). **Website**: open or close the public rush page. Its **Chapter numbers** card shows the member, service hour
+  and GPA totals on the public pages; they recount once a day when exec opens the portal, or press **Update now**. The voting pages (**Standards**, **Regent View**, **Session
   History**) are admin only.
 - **Family Tree, if it is ever emptied**: open Family Tree and press **Restore from a backup file** (admin, empty tree
   only), and pick the private backup from the officers-only Drive folder. Never put that file, or any file with
