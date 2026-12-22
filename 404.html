@@ -1,55 +1,99 @@
 <!DOCTYPE html>
-<html lang="en-US">
+<html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Page not found | Theta Tau Zeta Delta</title>
+    <meta name="description" content="This page does not exist.">
     <meta name="robots" content="noindex">
+    <!-- part:head -->
     <link rel="icon" href="/favicon.ico" sizes="32x32">
     <link rel="icon" type="image/png" sizes="192x192" href="/Images/brand/icon-192.png">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="manifest" href="/site.webmanifest">
     <meta name="theme-color" content="#8B0000">
-    <link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tinos:wght@700&text=%CE%98%CE%A4%CE%96%CE%94&display=swap">
-    <style>
-        /* 404.html page CSS. Tokens only. Type, buttons, .btn-row, .prose,
-           .coa and the focus ring come from css/design.css, which loads after this block, so the
-           rules that must beat it are scoped to body.page-404. This page loads no site.css, so it
-           brings its own border-box reset (design.css's 48px buttons assume one). */
-        .page-404, .page-404 *, .page-404 *::before, .page-404 *::after { box-sizing: border-box; }
-        body.page-404 { margin: 0; background: var(--surface-2); }
-        .page-404 main {
-            min-height: 100vh;
-            min-height: 100svh;
-            display: grid;
-            place-content: center;
-            justify-items: center;
-            text-align: center;
-            padding: var(--space-8) var(--gutter);
-        }
-        .page-404 .coa img { height: 140px; }
-        .page-404 .prose { margin-bottom: var(--space-6); }
-    </style>
-    <link rel="stylesheet" href="/css/design.css?v=2">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville&family=Source+Sans+3:wght@400;600&display=swap">
+    <link rel="stylesheet" href="/css/design.css?v=3">
+    <!-- /part:head -->
 </head>
-<body class="page-404">
-    <main>
-        <picture class="coa">
-          <source type="image/webp" srcset="/Images/brand/coat-of-arms-240.webp 1x, /Images/brand/coat-of-arms-480.webp 2x">
-          <img src="/Images/brand/coat-of-arms-240.png" width="82" height="140" alt="Theta Tau Coat of Arms" decoding="async">
-        </picture>
-        <h1>That page isn't here</h1>
-        <p class="prose">The link may be old or mistyped. Theta Tau Zeta Delta, the coed professional engineering fraternity at the University of South Carolina, lives at these pages:</p>
-        <nav class="btn-row" aria-label="Site pages">
-            <a class="btn-primary" href="/">Home</a>
-            <a class="btn-secondary" href="/rush">Rush</a>
-            <a class="btn-secondary" href="/profession">Profession</a>
-            <a class="btn-secondary" href="/brotherhood">Brotherhood</a>
-            <a class="btn-secondary" href="/service">Service</a>
-            <a class="btn-secondary" href="/newsletter">Newsletters</a>
+<body>
+  <!-- part:header -->
+  <a class="skip-link" href="#page">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/"><img src="/Images/brand/coat-of-arms-240.png" width="140" height="240" alt=""><span>Theta Tau, Zeta Delta<small>University of South Carolina</small></span></a>
+      <nav class="nav" aria-label="Main">
+        <a href="/rush">Rush</a>
+        <a href="/profession">Profession</a>
+        <a href="/brotherhood">Brotherhood</a>
+        <a href="/service">Service</a>
+        <a href="/sponsors">Sponsors</a>
+        <a href="/newsletter">Newsletters</a>
+        <a class="nav-portal" href="/portal">Brother Portal</a>
+      </nav>
+      <details class="menu">
+        <summary>Menu</summary>
+        <nav aria-label="Main, phone">
+          <a href="/">Home</a>
+          <a href="/rush">Rush</a>
+          <a href="/profession">Profession</a>
+          <a href="/brotherhood">Brotherhood</a>
+          <a href="/service">Service</a>
+          <a href="/sponsors">Sponsors</a>
+          <a href="/newsletter">Newsletters</a>
+          <a href="/portal">Brother Portal</a>
         </nav>
-    </main>
+      </details>
+    </div>
+  </header>
+  <!-- /part:header -->
+  <main id="page" tabindex="-1">
+    <div class="wrap section">
+      <h1>Page not found</h1>
+      <p class="lead">The link may be old or mistyped. Use the menu above, or go to the <a href="/">home page</a>.</p>
+    </div>
+  </main>
+  <!-- part:footer -->
+  <footer class="site-footer" id="footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <h2>Contact</h2>
+          <ul>
+            <li>Rush and general questions: <a href="mailto:sotheta@mailbox.sc.edu">sotheta@mailbox.sc.edu</a></li>
+            <li>Sponsors and recruiters: <a href="mailto:regent@thetatauzd.org">regent@thetatauzd.org</a></li>
+            <li>Instagram: <a href="https://www.instagram.com/thetatauzd/" target="_blank" rel="noopener">@thetatauzd</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Officers</h2>
+          <dl class="officers">
+            <div><dt>Regent:</dt><dd>Patrick Cox</dd></div>
+            <div><dt>Vice Regent:</dt><dd>Sean Bowker</dd></div>
+            <div><dt>Treasurer:</dt><dd>Felipe Williams</dd></div>
+            <div><dt>Scribe:</dt><dd>Kylie Park</dd></div>
+            <div><dt>Corresponding Secretary:</dt><dd>Gavin Carraway</dd></div>
+            <div><dt>Marshal:</dt><dd>Giulio Siciliano</dd></div>
+            <div><dt>Standards Chair:</dt><dd>Bryce Hitchler</dd></div>
+          </dl>
+        </div>
+        <div>
+          <h2>Links</h2>
+          <ul>
+            <li><a href="https://thetatau.org/" target="_blank" rel="noopener">National Theta Tau</a></li>
+            <li><a href="https://www.linkedin.com/company/thetatau-zetadelta/" target="_blank" rel="noopener">LinkedIn</a></li>
+            <li><a href="https://www.facebook.com/ThetaTauZetaDelta" target="_blank" rel="noopener">Facebook</a></li>
+            <li><a href="https://donate.sc.edu/AG/sfp/cec/theta-tau" target="_blank" rel="noopener">Donate</a></li>
+            <li><a href="/portal">Brother Portal</a></li>
+          </ul>
+        </div>
+      </div>
+      <p class="fineprint">Theta Tau Zeta Delta is a registered student organization at the University of South Carolina and is not an agent of the university. Theta Tau, its Greek letters and its Coat of Arms are trademarks of <a href="https://thetatau.org/" target="_blank" rel="noopener">Theta Tau Fraternity</a>.</p>
+    </div>
+  </footer>
+  <script src="/js/nav.js?v=3"></script>
+  <!-- /part:footer -->
 </body>
 </html>

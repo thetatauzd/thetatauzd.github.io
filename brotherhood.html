@@ -1,398 +1,169 @@
-<!doctype html>
-<html lang="en-US">
+<!DOCTYPE html>
+<html lang="en">
 <head>
-    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+    <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta charset="utf-8" />
     <title>Brotherhood | Theta Tau Zeta Delta at the University of South Carolina</title>
+    <meta name="description" content="Pledge classes, big and little families, beach and mountain weekends, formal, intramural teams and study groups in the Zeta Delta chapter of Theta Tau at the University of South Carolina.">
+    <link rel="canonical" href="https://www.thetatauzd.org/brotherhood">
+    <meta property="og:site_name" content="Theta Tau Zeta Delta">
+    <meta property="og:title" content="Brotherhood | Theta Tau Zeta Delta at the University of South Carolina">
+    <meta property="og:url" content="https://www.thetatauzd.org/brotherhood">
+    <meta property="og:type" content="website">
+    <meta property="og:description" content="Pledge classes, big and little families, beach and mountain weekends, formal, intramural teams and study groups in the Zeta Delta chapter of Theta Tau at the University of South Carolina.">
+    <meta property="og:image" content="https://www.thetatauzd.org/Images/og-cover.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="About seventy Theta Tau Zeta Delta brothers in black Theta Tau polos standing together on curved outdoor steps">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image:alt" content="About seventy Theta Tau Zeta Delta brothers in black Theta Tau polos standing together on curved outdoor steps">
+    <!-- part:head -->
     <link rel="icon" href="/favicon.ico" sizes="32x32">
     <link rel="icon" type="image/png" sizes="192x192" href="/Images/brand/icon-192.png">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="manifest" href="/site.webmanifest">
     <meta name="theme-color" content="#8B0000">
-    <link rel="canonical" href="https://www.thetatauzd.org/brotherhood"/>
-    <meta property="og:site_name" content="Theta Tau Zeta Delta"/>
-    <meta property="og:title" content="Brotherhood | Theta Tau Zeta Delta at the University of South Carolina"/>
-    <meta property="og:url" content="https://www.thetatauzd.org/brotherhood"/>
-    <meta property="og:type" content="website"/>
-    <meta property="og:description" content="Brotherhood at Theta Tau Zeta Delta: beach and mountain weekends, big/little families, intramurals and a lifelong network of University of South Carolina engineers."/>
-    <meta property="og:image" content="https://www.thetatauzd.org/Images/og-cover.jpg"/>
-    <meta property="og:image:width" content="1200"/>
-    <meta property="og:image:height" content="630"/>
-    <meta property="og:image:alt" content="About seventy Theta Tau Zeta Delta brothers in black Theta Tau polos standing together on curved outdoor steps"/>
-    <meta name="twitter:image:alt" content="About seventy Theta Tau Zeta Delta brothers in black Theta Tau polos standing together on curved outdoor steps"/>
-    <meta name="twitter:card" content="summary_large_image"/>
-    <meta name="description" content="Brotherhood at Theta Tau Zeta Delta: beach and mountain weekends, big/little families, intramurals and a lifelong network of University of South Carolina engineers."/>
-
-    <link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tinos:wght@700&text=%CE%98%CE%A4%CE%96%CE%94&display=swap">
-    <link rel="stylesheet" type="text/css" href="./css/site.css?v=2">
-    <link rel="stylesheet" type="text/css" href="./css/static.css?v=2">
-    <style>
-    /* brotherhood.html only. Tokens, the top band, buttons, section head, CTA card, reels, header and
-       footer all come from css/design.css, which loads after this block. Tokens only in here. */
-
-    /* Journey steps: photo above the copy on phones; side by side from
-       1024px, odd steps copy-first, even steps photo-first. No transforms. */
-    .brotherhood-journey{background:var(--surface)}
-    .brotherhood-journey .content-wrapper{max-width:var(--container);margin-inline:auto;padding:0}
-    .journey-step{display:grid;gap:var(--space-6);align-items:center;margin:0 0 var(--section-y)}
-    .journey-step:last-child{margin-bottom:0}
-    .journey-content{padding:0;background:none;box-shadow:none;text-align:left}
-    .journey-title{font-size:var(--fs-h3)}
-    .journey-description{max-width:var(--prose);margin:0;color:var(--text)}
-    .journey-highlights{display:none}
-    .journey-image{order:-1;margin:0}
-    .journey-image img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;
-      object-position:var(--focus,50% 50%);border-radius:var(--radius-lg)}
-    @media (min-width:1024px){
-      .journey-step{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-8)}
-      .journey-image{order:0}
-      .journey-step:nth-child(even) .journey-image{order:-1}
-    }
-
-    /* Photo gallery: 4:5 photos (design.css .tile styles each image), 2 columns on
-       phones, 4 from 768px. It sits on the same white as the journey and takes no top padding, so
-       the head follows the last step at the same --section-y rhythm as the steps. The two-class
-       selector outranks design.css's shared .content-section padding, which loads after this block. */
-    .brotherhood-gallery{background:var(--surface)}
-    .content-section.brotherhood-gallery{padding-top:0}
-    .gallery-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--grid-gap);
-      max-width:var(--container);margin:0 auto;padding:0;list-style:none}
-    .gallery-grid picture{display:block}
-    @media (min-width:768px){.gallery-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
-
-    /* "See it for yourself" reels (.reel-grid and .reel live in design.css) */
-    .brotherhood-reels{background:var(--surface-2)}
-    </style>
-    <link rel="stylesheet" href="./css/design.css?v=2">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville&family=Source+Sans+3:wght@400;600&display=swap">
+    <link rel="stylesheet" href="/css/design.css?v=3">
+    <!-- /part:head -->
 </head>
-
-<body id="collection-60f1b2b6e4c32d6f41f71ece" class="primary-button-style-solid primary-button-shape-square secondary-button-style-solid secondary-button-shape-square tertiary-button-style-solid tertiary-button-shape-square hide-opentable-icons">
-    <div id="siteWrapper" class="clearfix site-wrapper">
-      <header id="header" class="black header theme-col--primary" data-header-style="dynamic">
-        <div class="header-announcement-bar-wrapper">
-          <a href="#page" class="header-skip-link sqs-button-element--primary">
-            Skip to Content
-          </a>
-          
-          <div class="header-inner container--fluid header-mobile-layout-logo-left-nav-right header-layout-nav-right">
-            <!-- Background -->
-            <div class="header-background theme-bg--primary"></div>
-
-            <div class="header-display-desktop">
-              
-              <!-- Title and nav wrapper -->
-              <div class="header-title-nav-wrapper">
-                
-                <!-- Title -->
-                <div class="header-title">
-                  <div class="header-title-logo"><a href="/" class="brand-lockup">
-                    <img src="/Images/brand/palmetto-white-144.png" width="101" height="144" alt="">
-                    <span class="brand-lockup__text"><span class="brand-lockup__name">Theta Tau</span><span class="brand-lockup__chapter">Zeta Delta</span></span></a></div>
-                </div>
-
-                <!-- Nav -->
-                <div class="header-nav">
-                  <div class="header-nav-wrapper">
-                    <nav class="header-nav-list" aria-label="Main">
-                      <div class="header-nav-item header-nav-item--collection">
-                        <a href="/rush">Rush</a>
-                      </div>
-
-                      <div class="header-nav-item header-nav-item--collection">
-                        <a href="/profession">Profession</a>
-                      </div>
-
-                      <div class="header-nav-item header-nav-item--collection header-nav-item--active">
-                        <a href="/brotherhood" aria-current="page">Brotherhood</a>
-                      </div>
-                      
-                      <div class="header-nav-item header-nav-item--collection">
-                        <a href="/service">Service</a>
-                      </div>
-                      <div class="header-nav-item header-nav-item--collection">
-                          <a href="/newsletter">Newsletters</a>
-                      </div>
-                      <div class="header-nav-item header-nav-item--push-right">
-                        <a href="/portal">Brother Portal</a>
-                      </div>
-                    </nav>
-                  </div>
-                </div>
-              </div>
-            
-              <!-- Actions -->
-              <div class="header-actions header-actions--right"></div>
-
-              <!-- Burger Menu for Mobile -->
-              <div class="header-burger menu-overlay-has-visible-non-navigation-items">
-                <button class="header-burger-btn burger" data-test="header-burger" aria-label="Open menu" aria-haspopup="true">
-                  <span hidden class="js-header-burger-open-title visually-hidden">Open Menu</span>
-                  <span hidden class="js-header-burger-close-title visually-hidden">Close Menu</span>
-                  <div class="burger-box">
-                    <div class="burger-inner header-menu-icon-doubleLineHamburger">
-                      <div class="top-bun"></div>
-                      <div class="patty"></div>
-                      <div class="bottom-bun"></div>
-                    </div>
-                  </div>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-        
-        <!-- Mobile Menu Navigation -->
-        <div class="header-menu header-menu--folder-list">
-          <div class="header-menu-bg theme-bg--primary"></div>
-          <div class="header-menu-nav">
-            <nav class="header-menu-nav-list" aria-label="Main">
-              <div data-folder="root" class="header-menu-nav-folder">
-                <div class="header-menu-nav-folder-content">
-                  <!-- Menu Navigation -->
-                  <div class="header-menu-nav-wrapper">
-                    <div class="container header-menu-nav-item header-menu-nav-item--collection">
-                      <a href="/"><div class="header-menu-nav-item-content">Home</div></a>
-                    </div>
-                    <div class="container header-menu-nav-item header-menu-nav-item--collection">
-                      <a href="/rush"><div class="header-menu-nav-item-content">Rush</div></a>
-                    </div>
-                    <div class="container header-menu-nav-item header-menu-nav-item--collection">
-                      <a href="/profession"><div class="header-menu-nav-item-content">Profession</div></a>
-                    </div>
-                    <div class="container header-menu-nav-item header-menu-nav-item--collection header-menu-nav-item--active">
-                      <a href="/brotherhood" aria-current="page"><div class="header-menu-nav-item-content">Brotherhood</div></a>
-                    </div>
-                    <div class="container header-menu-nav-item header-menu-nav-item--collection">
-                      <a href="/service"><div class="header-menu-nav-item-content">Service</div></a>
-                    </div>
-                    <div class="container header-menu-nav-item header-menu-nav-item--collection">
-                        <a href="/newsletter"><div class="header-menu-nav-item-content">Newsletters</div></a>
-                    </div>
-                    <div class="container header-menu-nav-item">
-                      <a href="/portal"><div class="header-menu-nav-item-content">Brother Portal</div></a>
-                    </div>
-                  </div>
-                </div>
-                
-                <div class="header-menu-actions social-accounts">
-                </div>
-              </div>
-            </nav>
-            </div>
-          </div>
-        </header>
-  
-        <main id="page" class="container" role="main">
-          <article class="sections" id="sections" data-page-sections="60f1b2b6e4c32d6f41f71ecd">
-            
-            <!-- Brotherhood Header Section -->
-            <section class="page-section background-width--full-bleed section-height--small content-width--narrow horizontal-alignment--center vertical-alignment--middle has-background black">
-              <div class="section-border">
-                <div class="section-background">
-                  <picture>
-                    <source media="(max-width: 767px)" type="image/webp" sizes="100vw" srcset="/Images/photos/chapter-group-portrait-480.webp 480w, /Images/photos/chapter-group-portrait-768.webp 768w, /Images/photos/chapter-group-portrait-853.webp 853w">
-                    <source type="image/webp" sizes="100vw" srcset="/Images/photos/chapter-group-640.webp 640w, /Images/photos/chapter-group-960.webp 960w, /Images/photos/chapter-group-1280.webp 1280w, /Images/photos/chapter-group-1600.webp 1600w">
-                    <img src="/Images/photos/chapter-group-1280.jpg" width="1600" height="1066" alt="About seventy Theta Tau Zeta Delta brothers in black Theta Tau polos standing together on curved outdoor steps" fetchpriority="high" style="--focus:50% 35%">
-                  </picture>
-                  <div class="section-background-overlay"></div>
-                </div>
-              </div>
-              
-              <div class="content-wrapper">
-                <div class="content">
-                  <div class="sqs-layout sqs-grid-12 columns-12">
-                    <div class="row sqs-row">
-                      <div class="col sqs-col-12 span-12">
-                        <div class="sqs-block html-block sqs-block-html">
-                          <div class="sqs-block-content">
-                            <div class="sqs-html-content">
-                              <h1 class="band-statement"><span class="visually-hidden">Brotherhood: </span><strong>Brotherhood here is the people you study with, live with and travel with for four years, and the alumni who still show up after.</strong></h1>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </section>
-  
-            <!-- Brotherhood Journey Section -->
-            <section class="brotherhood-journey">
-              <div class="content-wrapper">
-
-                <div class="journey-step">
-                  <div class="journey-content">
-                    <h2 class="journey-title">Rush and pledging</h2>
-                    <p class="journey-description">After rush you join a pledge class and spend the semester getting to know every brother. You get a big, a family and a group of people taking the same classes you are.</p>
-                    <div class="journey-highlights">
-                      <span class="highlight-tag">Meet Brothers</span>
-                      <span class="highlight-tag">Social Events</span>
-                      <span class="highlight-tag">Brotherhood Dinners</span>
-                    </div>
-                  </div>
-                  <div class="journey-image">
-                    <picture>
-                      <source type="image/webp" sizes="(max-width: 1023px) calc(100vw - 32px), 580px" srcset="/Images/photos/big-little-480.webp 480w, /Images/photos/big-little-768.webp 768w, /Images/photos/big-little-1080.webp 1080w, /Images/photos/big-little-1350.webp 1350w">
-                      <img src="/Images/photos/big-little-768.jpg" width="1350" height="900" alt="Brothers in themed costumes at a big-little reveal, holding signs welcoming their new littles" loading="lazy" decoding="async">
-                    </picture>
-                  </div>
-                </div>
-
-                <div class="journey-step">
-                  <div class="journey-content">
-                    <h2 class="journey-title">Away weekends</h2>
-                    <p class="journey-description">Beach weekend, mountain weekend, formal, semi-formal, tubing, Carowinds and the state fair happen every year. They are where most of the friendships in this chapter start.</p>
-                    <div class="journey-highlights">
-                      <span class="highlight-tag">Mountain Retreats</span>
-                      <span class="highlight-tag">Group Adventures</span>
-                      <span class="highlight-tag">Team Building</span>
-                      <span class="highlight-tag">Lifelong Memories</span>
-                    </div>
-                  </div>
-                  <div class="journey-image">
-                    <picture>
-                      <source type="image/webp" sizes="(max-width: 1023px) calc(100vw - 32px), 580px" srcset="/Images/photos/mountain-weekend-480.webp 480w, /Images/photos/mountain-weekend-768.webp 768w, /Images/photos/mountain-weekend-1080.webp 1080w, /Images/photos/mountain-weekend-1440.webp 1440w">
-                      <img src="/Images/photos/mountain-weekend-768.jpg" width="1440" height="960" alt="The chapter on the cabin balconies at Mountain Weekend" loading="lazy" decoding="async">
-                    </picture>
-                  </div>
-                </div>
-
-                <div class="journey-step">
-                  <div class="journey-content">
-                    <h2 class="journey-title">School and everything else</h2>
-                    <p class="journey-description">Brothers in the same major share notes, study together before exams and pass down advice on professors, co-ops and internships.</p>
-                    <div class="journey-highlights">
-                      <span class="highlight-tag">Study Groups</span>
-                      <span class="highlight-tag">Peer Mentoring</span>
-                      <span class="highlight-tag">Academic Support</span>
-                      <span class="highlight-tag">Personal Growth</span>
-                    </div>
-                  </div>
-                  <div class="journey-image">
-                    <picture>
-                      <source type="image/webp" sizes="(max-width: 1023px) calc(100vw - 32px), 580px" srcset="/Images/photos/everyday-brotherhood-480.webp 480w, /Images/photos/everyday-brotherhood-768.webp 768w, /Images/photos/everyday-brotherhood-1080.webp 1080w, /Images/photos/everyday-brotherhood-1440.webp 1440w">
-                      <img src="/Images/photos/everyday-brotherhood-768.jpg" width="1440" height="960" alt="Brothers playing Spikeball outside Swearingen" loading="lazy" decoding="async">
-                    </picture>
-                  </div>
-                </div>
-
-              </div>
-            </section>
-
-            <!-- Photo gallery (heading "Photos", owner 2026-11-02). No captions: the alt text describes each photo. -->
-            <section class="content-section brotherhood-gallery">
-              <div class="section-head"><p class="eyebrow">Brotherhood</p><h2>Photos</h2></div>
-              <ul class="gallery-grid" role="list">
-                <li class="tile"><picture>
-                  <source type="image/webp" sizes="(max-width: 767px) calc(50vw - 24px), (max-width: 1263px) calc(25vw - 40px), 276px" srcset="/Images/photos/gallery-gameday-tile-480.webp 480w, /Images/photos/gallery-gameday-tile-768.webp 768w">
-                  <img src="/Images/photos/gallery-gameday-tile-480.jpg" width="768" height="960" alt="Brothers in the stands at Williams-Brice Stadium on gameday" loading="lazy" decoding="async">
-                </picture></li>
-                <li class="tile"><picture>
-                  <source type="image/webp" sizes="(max-width: 767px) calc(50vw - 24px), (max-width: 1263px) calc(25vw - 40px), 276px" srcset="/Images/photos/gallery-bench-tile-480.webp 480w, /Images/photos/gallery-bench-tile-768.webp 768w">
-                  <img src="/Images/photos/gallery-bench-tile-480.jpg" width="768" height="960" alt="Three brothers sitting arm in arm on a bench under string lights at night" loading="lazy" decoding="async">
-                </picture></li>
-                <li class="tile"><picture>
-                  <source type="image/webp" sizes="(max-width: 767px) calc(50vw - 24px), (max-width: 1263px) calc(25vw - 40px), 276px" srcset="/Images/photos/gallery-banner-group-tile-480.webp 480w, /Images/photos/gallery-banner-group-tile-768.webp 768w">
-                  <img src="/Images/photos/gallery-banner-group-tile-480.jpg" width="768" height="960" alt="Brothers in suits and business attire in front of a Theta Tau banner" loading="lazy" decoding="async">
-                </picture></li>
-                <li class="tile"><picture>
-                  <source type="image/webp" sizes="(max-width: 767px) calc(50vw - 24px), (max-width: 1263px) calc(25vw - 40px), 276px" srcset="/Images/photos/gallery-sweatshirts-tile-480.webp 480w, /Images/photos/gallery-sweatshirts-tile-768.webp 768w">
-                  <img src="/Images/photos/gallery-sweatshirts-tile-480.jpg" width="768" height="960" alt="Two brothers smiling in matching red Theta Tau letter sweatshirts" loading="lazy" decoding="async">
-                </picture></li>
-                <li class="tile"><picture>
-                  <source type="image/webp" sizes="(max-width: 767px) calc(50vw - 24px), (max-width: 1263px) calc(25vw - 40px), 276px" srcset="/Images/photos/gallery-fire-pit-tile-480.webp 480w, /Images/photos/gallery-fire-pit-tile-768.webp 768w">
-                  <img src="/Images/photos/gallery-fire-pit-tile-480.jpg" width="768" height="960" alt="Brothers gathered around a fire pit in a backyard strung with lights at night" loading="lazy" decoding="async">
-                </picture></li>
-                <li class="tile"><picture>
-                  <source type="image/webp" sizes="(max-width: 767px) calc(50vw - 24px), (max-width: 1263px) calc(25vw - 40px), 276px" srcset="/Images/photos/gallery-rooftop-suits-tile-480.webp 480w, /Images/photos/gallery-rooftop-suits-tile-768.webp 768w">
-                  <img src="/Images/photos/gallery-rooftop-suits-tile-480.jpg" width="768" height="960" alt="Four brothers in suits on a city rooftop in the evening sun" loading="lazy" decoding="async">
-                </picture></li>
-                <li class="tile"><picture>
-                  <source type="image/webp" sizes="(max-width: 767px) calc(50vw - 24px), (max-width: 1263px) calc(25vw - 40px), 276px" srcset="/Images/photos/gallery-sunrise-skyline-tile-480.webp 480w, /Images/photos/gallery-sunrise-skyline-tile-768.webp 768w">
-                  <img src="/Images/photos/gallery-sunrise-skyline-tile-480.jpg" width="768" height="960" alt="Brothers on a parking garage rooftop at sunrise over the Columbia skyline" loading="lazy" decoding="async">
-                </picture></li>
-                <li class="tile"><picture>
-                  <source type="image/webp" sizes="(max-width: 767px) calc(50vw - 24px), (max-width: 1263px) calc(25vw - 40px), 276px" srcset="/Images/photos/gallery-string-lights-tile-480.webp 480w, /Images/photos/gallery-string-lights-tile-768.webp 768w">
-                  <img src="/Images/photos/gallery-string-lights-tile-480.jpg" width="768" height="960" alt="A group of brothers under string lights at night beside an outdoor movie screen" loading="lazy" decoding="async">
-                </picture></li>
-              </ul>
-            </section>
-
-            <!-- Away weekend reels. NEW labels for owner approval: eyebrow "Away weekends",
-                 h2 "See it for yourself", captions "Beach Weekend" / "Mountain Weekend". Never autoplay. -->
-            <section class="page-section brotherhood-reels">
-              <div class="content-wrapper">
-                <div class="section-head"><p class="eyebrow">Away weekends</p><h2>See it for yourself</h2></div>
-                <div class="reel-grid">
-                  <figure class="reel"><video controls playsinline preload="none" poster="/Images/video/beach-weekend-poster.webp" width="720" height="1280" aria-label="Beach Weekend 2024 highlights (no sound)" aria-describedby="reel-beach-desc"><source src="/Images/video/beach-weekend.mp4" type="video/mp4"></video><p id="reel-beach-desc" class="visually-hidden">34-second video, no sound. A "Beach Weekend 2024" title, the Theta Tau flag on the beach beside a volleyball game, photo collages of brothers at the beach, brothers swimming in the ocean, and group photos of the chapter on the sand. It ends on the Theta Tau Zeta Delta palmetto logo.</p><figcaption>Beach Weekend</figcaption></figure>
-                  <figure class="reel reel--landscape"><video controls playsinline preload="none" poster="/Images/video/mountain-weekend-poster.webp" width="1280" height="720" aria-label="Mountain Weekend 2024 highlights (no sound)" aria-describedby="reel-mountain-desc"><source src="/Images/video/mountain-weekend.mp4" type="video/mp4"></video><p id="reel-mountain-desc" class="visually-hidden">50-second video, no sound. A "Mountain Weekend 2024" title, the chapter waving from the three balconies of a large log cabin, snowy mountain roads and views from the porch, brothers in the snow, the cabin's indoor pool and water slide, and brothers talking around the table. It ends on the palmetto logo.</p><figcaption>Mountain Weekend</figcaption></figure>
-                </div>
-              </div>
-            </section>
-
-            <!-- Call to Action Section -->
-            <section class="page-section white">
-              <div class="section-border">
-                <div class="section-background"></div>
-              </div>
-              
-              <div class="content-wrapper">
-                <div class="content">
-                  <div class="cta-section">
-                    <div class="letters-mark" aria-hidden="true">ΘΤ<br>ΖΔ</div>
-                    <h2 class="cta-title">Ready to Join Our Brotherhood?</h2>
-                    <p class="cta-subtitle">Come to a rush event and meet us. That is the whole first step.</p>
-                    <div class="cta-buttons">
-                      <a href="/rush" class="cta-button cta-primary">Join Our Brotherhood</a>
-                      <a href="#footer" class="cta-button cta-secondary">Contact Us</a>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </section>
-          </article>
-        </main>
-
-        <!-- Footer -->
-        <footer class="footer" id="footer">
-          <div class="footer-content">
-            <div class="footer-section">
-              <img class="footer-mark" src="/Images/brand/palmetto-white-144.png" width="101" height="144" alt="" loading="lazy" decoding="async">
-              <h3>Theta Tau Zeta Delta</h3>
-              <p>The Zeta Delta Chapter of Theta Tau Professional Engineering Fraternity at the University of South Carolina. Chartered February 5, 2011.</p>
-                    <p class="footer-tagline">Engineering Leaders for Service, Profession, and Brotherhood</p>
-            </div>
-            
-            <div class="footer-section">
-              <h3>Contact</h3>
-              <p><strong>Regent:</strong> Jack Schmitt</p>
-              <p><strong>Vice Regent:</strong> Nicole Hoeker</p>
-              <p><strong>Rush Chairs:</strong> Bradley Alford, Giulio Siciliano</p>
-              <p><strong>Alumni Correspondent:</strong> Carlos Arenas</p>
-                    <p><strong>Email:</strong> <a href="mailto:sotheta@mailbox.sc.edu">sotheta@mailbox.sc.edu</a></p>
-                    <p><strong>Instagram DMs:</strong> <a href="https://www.instagram.com/thetatauzd/" target="_blank" rel="noopener">@thetatauzd</a></p>
-            </div>
-            
-            
-            <div class="footer-section">
-              <h3>Connect</h3>
-              <p><a href="/newsletter">Newsletters</a></p>
-              <p><a href="https://thetatau.org/" target="_blank" rel="noopener">National Theta Tau</a></p>
-              <p><a href="https://www.instagram.com/thetatauzd/" target="_blank" rel="noopener">Instagram</a></p>
-              <p><a href="https://www.linkedin.com/company/thetatau-zetadelta/" target="_blank" rel="noopener">LinkedIn</a></p>
-              <p><a href="https://www.facebook.com/ThetaTauZetaDelta" target="_blank" rel="noopener">Facebook</a></p>
-              <p><a class="footer-donate" href="https://donate.sc.edu/AG/sfp/cec/theta-tau" target="_blank" rel="noopener">Donate</a></p>
-                    <p><a href="/portal">Brother Portal</a></p>
-            </div>
-                <p class="footer-fineprint">Theta Tau Zeta Delta is a registered student organization at the University of South Carolina and is not an agent of the university. Theta Tau, its Greek letters and its Coat of Arms are trademarks of <a href="https://thetatau.org/" target="_blank" rel="noopener">Theta Tau Fraternity</a>.</p>
-          </div>
-        </footer>
+<body>
+  <!-- part:header -->
+  <a class="skip-link" href="#page">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/"><img src="/Images/brand/coat-of-arms-240.png" width="140" height="240" alt=""><span>Theta Tau, Zeta Delta<small>University of South Carolina</small></span></a>
+      <nav class="nav" aria-label="Main">
+        <a href="/rush">Rush</a>
+        <a href="/profession">Profession</a>
+        <a href="/brotherhood" aria-current="page">Brotherhood</a>
+        <a href="/service">Service</a>
+        <a href="/sponsors">Sponsors</a>
+        <a href="/newsletter">Newsletters</a>
+        <a class="nav-portal" href="/portal">Brother Portal</a>
+      </nav>
+      <details class="menu">
+        <summary>Menu</summary>
+        <nav aria-label="Main, phone">
+          <a href="/">Home</a>
+          <a href="/rush">Rush</a>
+          <a href="/profession">Profession</a>
+          <a href="/brotherhood" aria-current="page">Brotherhood</a>
+          <a href="/service">Service</a>
+          <a href="/sponsors">Sponsors</a>
+          <a href="/newsletter">Newsletters</a>
+          <a href="/portal">Brother Portal</a>
+        </nav>
+      </details>
+    </div>
+  </header>
+  <!-- /part:header -->
+  <main id="page" tabindex="-1">
+    <div class="wrap hero">
+      <div>
+        <h1>Brotherhood</h1>
+        <p class="lead">The chapter is co-ed, and every member is called a brother. There are <span data-stat="activeMembers">67</span> active members, and there are events every week of the semester.</p>
+      </div>
+      <figure class="print"><picture><source type="image/webp" sizes="(max-width: 900px) calc(100vw - 70px), 640px" srcset="/Images/photos/home-brotherhood-640.webp 640w, /Images/photos/home-brotherhood-960.webp 960w, /Images/photos/home-brotherhood-1280.webp 1280w, /Images/photos/home-brotherhood-1620.webp 1620w"><img src="/Images/photos/home-brotherhood-1280.jpg" width="1620" height="1080" alt="The chapter on the cabin balconies at mountain weekend" fetchpriority="high" decoding="async"></picture><figcaption>Mountain weekend</figcaption></figure>
     </div>
 
-    <script src="./js/nav.js?v=2"></script>
+    <section class="paper">
+      <div class="wrap">
+        <div class="head"><h2>Trips and events</h2><p>Beach weekend, mountain weekend, formal, semi-formal, tubing, Carowinds and the state fair happen every year. Trips are not included in dues and usually cost $130 to $150 each.</p></div>
+        <div class="shoes">
+          <figure><div class="shoe"><picture><source type="image/webp" sizes="(max-width: 900px) calc(50vw - 50px), 255px" srcset="/Images/photos/beach-weekend-volleyball-tile-480.webp 480w, /Images/photos/beach-weekend-volleyball-tile-768.webp 768w"><img src="/Images/photos/beach-weekend-volleyball-tile-480.jpg" width="768" height="960" alt="The Theta Tau flag flying over a beach volleyball game" loading="lazy" decoding="async"></picture></div><figcaption>Beach weekend</figcaption></figure>
+          <figure><div class="shoe"><picture><source type="image/webp" sizes="(max-width: 900px) calc(50vw - 50px), 255px" srcset="/Images/photos/mountain-weekend-tile-480.webp 480w, /Images/photos/mountain-weekend-tile-768.webp 768w"><img src="/Images/photos/mountain-weekend-tile-480.jpg" width="768" height="960" alt="The chapter on the cabin balconies" loading="lazy" decoding="async"></picture></div><figcaption>Mountain weekend</figcaption></figure>
+          <figure><div class="shoe"><picture><source type="image/webp" sizes="(max-width: 900px) calc(50vw - 50px), 255px" srcset="/Images/photos/formal-tile-480.webp 480w, /Images/photos/formal-tile-768.webp 768w"><img src="/Images/photos/formal-tile-480.jpg" width="768" height="960" alt="Brothers in formal dresses and suits on a rooftop at sunset" loading="lazy" decoding="async"></picture></div><figcaption>Formal and semi-formal</figcaption></figure>
+          <figure><div class="shoe"><picture><source type="image/webp" sizes="(max-width: 900px) calc(50vw - 50px), 255px" srcset="/Images/photos/tubing-tile-480.webp 480w"><img src="/Images/photos/tubing-tile-480.jpg" width="480" height="601" alt="Brothers floating down a river in yellow tubes and life jackets" loading="lazy" decoding="async"></picture></div><figcaption>Tubing</figcaption></figure>
+          <figure><div class="shoe"><picture><source type="image/webp" sizes="(max-width: 900px) calc(50vw - 50px), 255px" srcset="/Images/photos/carowinds-fury-tile-480.webp 480w, /Images/photos/carowinds-fury-tile-768.webp 768w"><img src="/Images/photos/carowinds-fury-tile-480.jpg" width="768" height="960" alt="Brothers under the Fury 325 sign at Carowinds" loading="lazy" decoding="async"></picture></div><figcaption>Carowinds</figcaption></figure>
+          <figure><div class="shoe"><picture><source type="image/webp" sizes="(max-width: 900px) calc(50vw - 50px), 255px" srcset="/Images/photos/state-fair-tile-480.webp 480w, /Images/photos/state-fair-tile-680.webp 680w"><img src="/Images/photos/state-fair-tile-480.jpg" width="680" height="850" alt="Brothers at the state fair at night, with a Ferris wheel behind them" loading="lazy" decoding="async"></picture></div><figcaption>State fair</figcaption></figure>
+          <figure><div class="shoe"><picture><source type="image/webp" sizes="(max-width: 900px) calc(50vw - 50px), 255px" srcset="/Images/photos/gallery-gameday-tile-480.webp 480w, /Images/photos/gallery-gameday-tile-768.webp 768w"><img src="/Images/photos/gallery-gameday-tile-480.jpg" width="768" height="960" alt="Brothers in the stands at Williams-Brice Stadium" loading="lazy" decoding="async"></picture></div><figcaption>Football game</figcaption></figure>
+          <figure><div class="shoe"><picture><source type="image/webp" sizes="(max-width: 900px) calc(50vw - 50px), 255px" srcset="/Images/photos/gallery-fire-pit-tile-480.webp 480w, /Images/photos/gallery-fire-pit-tile-768.webp 768w"><img src="/Images/photos/gallery-fire-pit-tile-480.jpg" width="768" height="960" alt="Brothers gathered around a fire pit in a backyard strung with lights at night" loading="lazy" decoding="async"></picture></div><figcaption>Fire pit night</figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap section split">
+      <figure class="print"><picture><source type="image/webp" sizes="(max-width: 900px) calc(100vw - 70px), 640px" srcset="/Images/photos/big-little-480.webp 480w, /Images/photos/big-little-768.webp 768w, /Images/photos/big-little-1080.webp 1080w, /Images/photos/big-little-1350.webp 1350w"><img src="/Images/photos/big-little-768.jpg" width="1350" height="900" alt="Brothers in themed costumes at a big-little reveal, holding signs for their new littles" loading="lazy" decoding="async"></picture><figcaption>Big-little reveal</figcaption></figure>
+      <div>
+        <h2>Pledge classes and families</h2>
+        <p>After rush, new members join a pledge class and spend the semester getting to know every brother. Each new member gets a big and joins that big's family.</p>
+      </div>
+    </section>
+
+    <section class="wrap section split split--right">
+      <div>
+        <h2>School</h2>
+        <p>Brothers in the same major share notes and study together before exams. Older brothers give advice on professors, <span class="nowrap">co-ops</span> and internships. The chapter's average GPA is <span data-stat="averageGpa">3.8</span>.</p>
+      </div>
+      <figure class="print"><picture><source type="image/webp" sizes="(max-width: 900px) calc(100vw - 70px), 640px" srcset="/Images/photos/stoles-group-steps-480.webp 480w, /Images/photos/stoles-group-steps-768.webp 768w, /Images/photos/stoles-group-steps-1080.webp 1080w"><img src="/Images/photos/stoles-group-steps-768.jpg" width="1080" height="720" alt="A large group of graduating brothers in gold Theta Tau stoles on curved steps" loading="lazy" decoding="async"></picture><figcaption>Graduating brothers</figcaption></figure>
+    </section>
+
+    <section class="paper">
+      <div class="wrap">
+        <div class="head"><h2>Videos</h2><p>From the 2024 trips. No sound.</p></div>
+        <div class="reels">
+          <figure class="print reel"><video controls playsinline preload="none" poster="/Images/video/beach-weekend-poster.webp" width="720" height="1280" aria-label="Beach Weekend 2024 (no sound)" aria-describedby="reel-beach-desc"><source src="/Images/video/beach-weekend.mp4" type="video/mp4"></video><p id="reel-beach-desc" class="visually-hidden">34-second video, no sound. A "Beach Weekend 2024" title, the Theta Tau flag on the beach beside a volleyball game, photo collages of brothers at the beach, brothers swimming in the ocean, and group photos of the chapter on the sand. It ends on the Theta Tau Zeta Delta palmetto logo.</p><figcaption>Beach weekend 2024, 34 seconds</figcaption></figure>
+          <figure class="print reel reel--wide"><video controls playsinline preload="none" poster="/Images/video/mountain-weekend-poster.webp" width="1280" height="720" aria-label="Mountain Weekend 2024 (no sound)" aria-describedby="reel-mountain-desc"><source src="/Images/video/mountain-weekend.mp4" type="video/mp4"></video><p id="reel-mountain-desc" class="visually-hidden">50-second video, no sound. A "Mountain Weekend 2024" title, the chapter waving from the three balconies of a large log cabin, snowy mountain roads and views from the porch, brothers in the snow, the cabin's indoor pool and water slide, and brothers talking around the table. It ends on the palmetto logo.</p><figcaption>Mountain weekend 2024, 50 seconds</figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap section">
+      <h2>More photos</h2>
+      <div class="columns columns--photos">
+        <figure class="print"><picture><source type="image/webp" sizes="(max-width: 900px) calc(100vw - 70px), 330px" srcset="/Images/photos/gallery-bench-tile-480.webp 480w, /Images/photos/gallery-bench-tile-768.webp 768w"><img src="/Images/photos/gallery-bench-tile-480.jpg" width="768" height="960" alt="Three brothers sitting arm in arm on a bench under string lights at night" loading="lazy" decoding="async"></picture></figure>
+        <figure class="print"><picture><source type="image/webp" sizes="(max-width: 900px) calc(100vw - 70px), 330px" srcset="/Images/photos/gallery-banner-group-tile-480.webp 480w, /Images/photos/gallery-banner-group-tile-768.webp 768w"><img src="/Images/photos/gallery-banner-group-tile-480.jpg" width="768" height="960" alt="Brothers in suits and business attire in front of a Theta Tau banner" loading="lazy" decoding="async"></picture></figure>
+        <figure class="print"><picture><source type="image/webp" sizes="(max-width: 900px) calc(100vw - 70px), 330px" srcset="/Images/photos/gallery-sweatshirts-tile-480.webp 480w, /Images/photos/gallery-sweatshirts-tile-768.webp 768w"><img src="/Images/photos/gallery-sweatshirts-tile-480.jpg" width="768" height="960" alt="Two brothers smiling in matching red Theta Tau letter sweatshirts" loading="lazy" decoding="async"></picture></figure>
+        <figure class="print"><picture><source type="image/webp" sizes="(max-width: 900px) calc(100vw - 70px), 330px" srcset="/Images/photos/gallery-rooftop-suits-tile-480.webp 480w, /Images/photos/gallery-rooftop-suits-tile-768.webp 768w"><img src="/Images/photos/gallery-rooftop-suits-tile-480.jpg" width="768" height="960" alt="Four brothers in suits on a city rooftop in the evening sun" loading="lazy" decoding="async"></picture></figure>
+        <figure class="print"><picture><source type="image/webp" sizes="(max-width: 900px) calc(100vw - 70px), 330px" srcset="/Images/photos/gallery-sunrise-skyline-tile-480.webp 480w, /Images/photos/gallery-sunrise-skyline-tile-768.webp 768w"><img src="/Images/photos/gallery-sunrise-skyline-tile-480.jpg" width="768" height="960" alt="Brothers on a parking garage rooftop at sunrise over the Columbia skyline" loading="lazy" decoding="async"></picture></figure>
+        <figure class="print"><picture><source type="image/webp" sizes="(max-width: 900px) calc(100vw - 70px), 330px" srcset="/Images/photos/gallery-string-lights-tile-480.webp 480w, /Images/photos/gallery-string-lights-tile-768.webp 768w"><img src="/Images/photos/gallery-string-lights-tile-480.jpg" width="768" height="960" alt="A group of brothers under string lights at night beside an outdoor movie screen" loading="lazy" decoding="async"></picture></figure>
+      </div>
+      <p class="actions"><a class="btn" href="/rush">How to join</a></p>
+    </section>
+  </main>
+  <!-- part:footer -->
+  <footer class="site-footer" id="footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <h2>Contact</h2>
+          <ul>
+            <li>Rush and general questions: <a href="mailto:sotheta@mailbox.sc.edu">sotheta@mailbox.sc.edu</a></li>
+            <li>Sponsors and recruiters: <a href="mailto:regent@thetatauzd.org">regent@thetatauzd.org</a></li>
+            <li>Instagram: <a href="https://www.instagram.com/thetatauzd/" target="_blank" rel="noopener">@thetatauzd</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Officers</h2>
+          <dl class="officers">
+            <div><dt>Regent:</dt><dd>Patrick Cox</dd></div>
+            <div><dt>Vice Regent:</dt><dd>Sean Bowker</dd></div>
+            <div><dt>Treasurer:</dt><dd>Felipe Williams</dd></div>
+            <div><dt>Scribe:</dt><dd>Kylie Park</dd></div>
+            <div><dt>Corresponding Secretary:</dt><dd>Gavin Carraway</dd></div>
+            <div><dt>Marshal:</dt><dd>Giulio Siciliano</dd></div>
+            <div><dt>Standards Chair:</dt><dd>Bryce Hitchler</dd></div>
+          </dl>
+        </div>
+        <div>
+          <h2>Links</h2>
+          <ul>
+            <li><a href="https://thetatau.org/" target="_blank" rel="noopener">National Theta Tau</a></li>
+            <li><a href="https://www.linkedin.com/company/thetatau-zetadelta/" target="_blank" rel="noopener">LinkedIn</a></li>
+            <li><a href="https://www.facebook.com/ThetaTauZetaDelta" target="_blank" rel="noopener">Facebook</a></li>
+            <li><a href="https://donate.sc.edu/AG/sfp/cec/theta-tau" target="_blank" rel="noopener">Donate</a></li>
+            <li><a href="/portal">Brother Portal</a></li>
+          </ul>
+        </div>
+      </div>
+      <p class="fineprint">Theta Tau Zeta Delta is a registered student organization at the University of South Carolina and is not an agent of the university. Theta Tau, its Greek letters and its Coat of Arms are trademarks of <a href="https://thetatau.org/" target="_blank" rel="noopener">Theta Tau Fraternity</a>.</p>
+    </div>
+  </footer>
+  <script src="/js/nav.js?v=3"></script>
+  <!-- /part:footer -->
+  <script src="/js/site-stats.js?v=2"></script>
 </body>
 </html>

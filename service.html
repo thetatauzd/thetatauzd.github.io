@@ -1,433 +1,161 @@
-<!doctype html>
-<html lang="en-US">
+<!DOCTYPE html>
+<html lang="en">
 <head>
-    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+    <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta charset="utf-8" />
     <title>Service | Theta Tau Zeta Delta at the University of South Carolina</title>
+    <meta name="description" content="Service by the Theta Tau Zeta Delta chapter at the University of South Carolina: Habitat for Humanity builds, STEM Extravaganza, the Living Science Museum, Soda City Market and Clemson Car Smash.">
+    <link rel="canonical" href="https://www.thetatauzd.org/service">
+    <meta property="og:site_name" content="Theta Tau Zeta Delta">
+    <meta property="og:title" content="Service | Theta Tau Zeta Delta at the University of South Carolina">
+    <meta property="og:url" content="https://www.thetatauzd.org/service">
+    <meta property="og:type" content="website">
+    <meta property="og:description" content="Service by the Theta Tau Zeta Delta chapter at the University of South Carolina: Habitat for Humanity builds, STEM Extravaganza, the Living Science Museum, Soda City Market and Clemson Car Smash.">
+    <meta property="og:image" content="https://www.thetatauzd.org/Images/og-cover.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="About seventy Theta Tau Zeta Delta brothers in black Theta Tau polos standing together on curved outdoor steps">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image:alt" content="About seventy Theta Tau Zeta Delta brothers in black Theta Tau polos standing together on curved outdoor steps">
+    <!-- part:head -->
     <link rel="icon" href="/favicon.ico" sizes="32x32">
     <link rel="icon" type="image/png" sizes="192x192" href="/Images/brand/icon-192.png">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="manifest" href="/site.webmanifest">
     <meta name="theme-color" content="#8B0000">
-    <link rel="canonical" href="https://www.thetatauzd.org/service"/>
-    <meta property="og:site_name" content="Theta Tau Zeta Delta"/>
-    <meta property="og:title" content="Service | Theta Tau Zeta Delta at the University of South Carolina"/>
-    <meta property="og:url" content="https://www.thetatauzd.org/service"/>
-    <meta property="og:type" content="website"/>
-    <meta property="og:description" content="Community service by Theta Tau Zeta Delta: STEM outreach at Soda City, the Living Science partnership, the service house, the Clemson Car Smash and 900+ service hours a semester in Columbia, SC."/>
-    <meta property="og:image" content="https://www.thetatauzd.org/Images/og-cover.jpg"/>
-    <meta property="og:image:width" content="1200"/>
-    <meta property="og:image:height" content="630"/>
-    <meta property="og:image:alt" content="About seventy Theta Tau Zeta Delta brothers in black Theta Tau polos standing together on curved outdoor steps"/>
-    <meta name="twitter:image:alt" content="About seventy Theta Tau Zeta Delta brothers in black Theta Tau polos standing together on curved outdoor steps"/>
-    <meta name="twitter:card" content="summary_large_image"/>
-    <meta name="description" content="Community service by Theta Tau Zeta Delta: STEM outreach at Soda City, the Living Science partnership, the service house, the Clemson Car Smash and 900+ service hours a semester in Columbia, SC."/>
-
-    <link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tinos:wght@700&text=%CE%98%CE%A4%CE%96%CE%94&display=swap">
-    <link rel="stylesheet" type="text/css" href="./css/site.css?v=2">
-    <link rel="stylesheet" type="text/css" href="./css/static.css?v=2">
-    <style>
-    /*
-     * service.html page CSS: layout only, tokens only.
-     * css/design.css loads after this block and owns the shared parts: top band, scrims and text
-     * panels, header, cards (.feature-story, .sidebar-article, .signature-card), the photo-card
-     * caption (.feature-overlay), the light stat blocks (.hero-stat), the CTA card and the footer.
-     * Rules here that change a design.css component are scoped one class deeper so they still win.
-     */
-
-    /* Magazine intro: text and stats beside the photo from 1024px, stacked below that */
-    .service-magazine{max-width:var(--container);margin:0 auto;padding:0}
-    .hero-feature{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-7);align-items:center;margin-bottom:var(--section-y)}
-    .hero-content{padding:0}
-    .hero-title{font-size:var(--fs-h1);font-weight:700;color:var(--ink)}
-    .hero-subtitle{font-size:var(--fs-lead);color:var(--text-muted);margin-bottom:var(--space-6)}
-    .hero-image{border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-2)}
-    .hero-image img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
-    @media (min-width:1024px){.hero-feature{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-8)}}
-
-    /* Stats (design.css light stat component). Three columns from 600px while the intro is one
-       column wide. Below 600px, and from 1024px where the intro shares the row with the photo (a
-       third of that column is narrower than "1,000+" at --fs-h1), each stat is a row: number left,
-       labels right. subgrid lines the numbers up; without it each row falls back to auto 1fr. */
-    .hero-feature .hero-stats{max-width:none;margin:0}
-    @media (max-width:599.98px),(min-width:1024px){
-      .hero-feature .hero-stats{grid-template-columns:auto minmax(0,1fr);gap:var(--space-3)}
-      .hero-feature .hero-stat{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-columns:subgrid;
-        column-gap:var(--space-4);align-items:center;text-align:left;padding:var(--space-4) var(--space-5)}
-      .hero-feature .hero-stat-number{grid-row:1/span 2;margin:0}
-      .hero-feature .hero-stat-number:nth-last-child(2){grid-row:auto}  /* one label: centre it on the number */
-      .hero-feature .hero-stat-label{grid-column:2}
-    }
-    @media (min-width:600px) and (max-width:1023.98px){.hero-feature .hero-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
-
-    /* Feature story and sidebar cards */
-    .magazine-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--grid-gap);align-items:start;margin-bottom:var(--section-y)}
-    @media (min-width:1024px){.magazine-grid{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}}
-    /* Phones: a square crop keeps the top of the photo clear of the caption box, and a tighter inset and padding keep
-       the box low enough that the front row's faces stay above it at 360px. */
-    @media (max-width:599.98px){.feature-story .feature-image img{aspect-ratio:1/1}
-      .feature-story .feature-overlay{inset:auto var(--space-2) var(--space-2) var(--space-2);padding:var(--space-4)}}
-    .sidebar{display:flex;flex-direction:column;gap:var(--grid-gap)}
-
-    /* Signature events: section head + design.css cards; the story links are text links.
-       Four cards: 1, 2 or 4 per row (design.css auto-fit would leave a 3 + 1 orphan row) */
-    .signature-events .signature-grid{grid-template-columns:minmax(0,1fr)}
-    @media (min-width:600px){.signature-events .signature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-    @media (min-width:1280px){.signature-events .signature-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
-    .signature-card a{display:inline-flex;align-items:center;align-self:flex-start;min-height:44px;color:var(--link);font-weight:600;
-      text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em}
-    .signature-card a:hover{color:var(--link-hover);text-decoration-thickness:2px}
-
-    /* "Every brother serves": photo card with the design.css text panel over a .20 veil */
-    .full-width-feature{position:relative;margin:var(--section-y) 0;border-radius:var(--radius-lg);overflow:hidden}
-    .full-width-image{height:clamp(22.5rem,45vw,35rem);overflow:hidden}
-    .full-width-image img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:var(--focus,50% 50%)}
-    .full-width-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:var(--space-6) var(--gutter);text-align:center}
-    @media (max-width:599.98px){.full-width-overlay{align-items:flex-end}}  /* phones: panel low, faces (top quarter of the photo) clear */
-    .full-width-content h2{font-size:var(--fs-h2)}
-    .full-width-content p{font-size:var(--fs-lead);line-height:var(--lh-snug);max-width:var(--prose);margin-inline:auto}
-    </style>
-    <link rel="stylesheet" href="./css/design.css?v=2">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville&family=Source+Sans+3:wght@400;600&display=swap">
+    <link rel="stylesheet" href="/css/design.css?v=3">
+    <!-- /part:head -->
 </head>
-
-<body id="collection-60f1b2b6e4c32d6f41f71ece" class="primary-button-style-solid primary-button-shape-square secondary-button-style-solid secondary-button-shape-square tertiary-button-style-solid tertiary-button-shape-square hide-opentable-icons">
-    <div id="siteWrapper" class="clearfix site-wrapper">
-      <header id="header" class="black header theme-col--primary" data-header-style="dynamic">
-        <div class="header-announcement-bar-wrapper">
-          <a href="#page" class="header-skip-link sqs-button-element--primary">
-            Skip to Content
-          </a>
-          
-          <div class="header-inner container--fluid header-mobile-layout-logo-left-nav-right header-layout-nav-right">
-            <!-- Background -->
-            <div class="header-background theme-bg--primary"></div>
-
-            <div class="header-display-desktop">
-              
-              <!-- Title and nav wrapper -->
-              <div class="header-title-nav-wrapper">
-                
-                <!-- Title -->
-                <div class="header-title">
-                  <div class="header-title-logo"><a href="/" class="brand-lockup">
-                    <img src="/Images/brand/palmetto-white-144.png" width="101" height="144" alt="">
-                    <span class="brand-lockup__text"><span class="brand-lockup__name">Theta Tau</span><span class="brand-lockup__chapter">Zeta Delta</span></span></a></div>
-                </div>
-
-                <!-- Nav -->
-                <div class="header-nav">
-                  <div class="header-nav-wrapper">
-                    <nav class="header-nav-list" aria-label="Main">
-                      <div class="header-nav-item header-nav-item--collection">
-                        <a href="/rush">Rush</a>
-                      </div>
-
-                      <div class="header-nav-item header-nav-item--collection">
-                        <a href="/profession">Profession</a>
-                      </div>
-
-                      <div class="header-nav-item header-nav-item--collection">
-                        <a href="/brotherhood">Brotherhood</a>
-                      </div>
-                      
-                      <div class="header-nav-item header-nav-item--collection header-nav-item--active">
-                        <a href="/service" aria-current="page">Service</a>
-                      </div>
-                      <div class="header-nav-item header-nav-item--collection">
-                          <a href="/newsletter">Newsletters</a>
-                      </div>
-                      <div class="header-nav-item header-nav-item--push-right">
-                        <a href="/portal">Brother Portal</a>
-                      </div>
-                    </nav>
-                  </div>
-                </div>
-              </div>
-            
-              <!-- Actions -->
-              <div class="header-actions header-actions--right"></div>
-
-              <!-- Burger Menu for Mobile -->
-              <div class="header-burger menu-overlay-has-visible-non-navigation-items">
-                <button class="header-burger-btn burger" data-test="header-burger" aria-label="Open menu" aria-haspopup="true">
-                  <span hidden class="js-header-burger-open-title visually-hidden">Open Menu</span>
-                  <span hidden class="js-header-burger-close-title visually-hidden">Close Menu</span>
-                  <div class="burger-box">
-                    <div class="burger-inner header-menu-icon-doubleLineHamburger">
-                      <div class="top-bun"></div>
-                      <div class="patty"></div>
-                      <div class="bottom-bun"></div>
-                    </div>
-                  </div>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-        
-        <!-- Mobile Menu Navigation -->
-        <div class="header-menu header-menu--folder-list">
-          <div class="header-menu-bg theme-bg--primary"></div>
-          <div class="header-menu-nav">
-            <nav class="header-menu-nav-list" aria-label="Main">
-              <div data-folder="root" class="header-menu-nav-folder">
-                <div class="header-menu-nav-folder-content">
-                  <!-- Menu Navigation -->
-                  <div class="header-menu-nav-wrapper">
-                    <div class="container header-menu-nav-item header-menu-nav-item--collection">
-                      <a href="/"><div class="header-menu-nav-item-content">Home</div></a>
-                    </div>
-                    <div class="container header-menu-nav-item header-menu-nav-item--collection">
-                      <a href="/rush"><div class="header-menu-nav-item-content">Rush</div></a>
-                    </div>
-                    <div class="container header-menu-nav-item header-menu-nav-item--collection">
-                      <a href="/profession"><div class="header-menu-nav-item-content">Profession</div></a>
-                    </div>
-                    <div class="container header-menu-nav-item header-menu-nav-item--collection">
-                      <a href="/brotherhood"><div class="header-menu-nav-item-content">Brotherhood</div></a>
-                    </div>
-                    <div class="container header-menu-nav-item header-menu-nav-item--collection header-menu-nav-item--active">
-                      <a href="/service" aria-current="page"><div class="header-menu-nav-item-content">Service</div></a>
-                    </div>
-                    <div class="container header-menu-nav-item header-menu-nav-item--collection">
-                        <a href="/newsletter"><div class="header-menu-nav-item-content">Newsletters</div></a>
-                    </div>
-                    <div class="container header-menu-nav-item">
-                      <a href="/portal"><div class="header-menu-nav-item-content">Brother Portal</div></a>
-                    </div>
-                  </div>
-                </div>
-                
-                <div class="header-menu-actions social-accounts">
-                </div>
-              </div>
-            </nav>
-          </div>
-        </div>
-      </header>
-  
-        <main id="page" class="container" role="main">
-          <article class="sections" id="sections" data-page-sections="60f1b2b6e4c32d6f41f71ecd">
-            
-            <!-- Service Header Section -->
-            <section class="page-section background-width--full-bleed section-height--small content-width--narrow horizontal-alignment--center vertical-alignment--middle has-background black">
-              <div class="section-border">
-                <div class="section-background">
-                  <picture>
-                    <source media="(max-width: 767px)" type="image/webp" sizes="100vw" srcset="/Images/photos/service-build-portrait-480.webp 480w, /Images/photos/service-build-portrait-768.webp 768w, /Images/photos/service-build-portrait-900.webp 900w">
-                    <source type="image/webp" sizes="100vw" srcset="/Images/photos/service-build-640.webp 640w, /Images/photos/service-build-960.webp 960w, /Images/photos/service-build-1280.webp 1280w, /Images/photos/service-build-1500.webp 1500w">
-                    <img src="/Images/photos/service-build-1280.jpg" width="1500" height="1000" alt="Brothers building a house with Habitat for Humanity" fetchpriority="high" style="--focus:50% 12%">
-                  </picture>
-                  <div class="section-background-overlay"></div>
-                </div>
-              </div>
-              
-              <div class="content-wrapper">
-                <div class="content">
-                  <div class="sqs-layout sqs-grid-12 columns-12">
-                    <div class="row sqs-row">
-                      <div class="col sqs-col-12 span-12">
-                        <div class="sqs-block html-block sqs-block-html">
-                          <div class="sqs-block-content">
-                            <div class="sqs-html-content">
-                              <p class="band-statement"><strong>Two STEM outreach events a year, a table at Soda City Market, house projects and hundreds of service hours every semester.</strong></p>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <!-- Magazine-Style Service Content -->
-            <section class="page-section white">
-              <div class="section-border">
-                <div class="section-background"></div>
-              </div>
-              
-              <div class="service-magazine">
-                
-                <!-- Hero Feature Article -->
-                <div class="hero-feature">
-                  <div class="hero-content">
-                    <h1 class="hero-title">Service That Matters</h1>
-                    <p class="hero-subtitle">Most of our service is hands-on: showing local kids what engineers do, fixing up houses and volunteering with Columbia organizations that need the help.</p>
-                    
-                    <div class="hero-stats">
-                      <div class="hero-stat">
-                        <span class="hero-stat-number" data-stat="studentsReached">1,000+</span>
-                        <span class="hero-stat-label">K-12 students reached</span>
-                        <span class="hero-stat-label" data-stat="studentsReachedEvent">STEM Extravaganza 2026</span>
-                      </div>
-                      <div class="hero-stat">
-                        <span class="hero-stat-number" data-stat="serviceHoursPerSemester">900+</span>
-                        <span class="hero-stat-label">Service hours</span>
-                        <span class="hero-stat-label">Per semester</span>
-                      </div>
-                      <div class="hero-stat">
-                        <span class="hero-stat-number" data-stat="serviceHoursLatest">911.5</span>
-                        <span class="hero-stat-label">Hours in <span data-stat="serviceHoursLatestTerm">Spring 2026</span></span>
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div class="hero-image">
-                    <picture>
-                      <source type="image/webp" sizes="(max-width: 1023px) calc(100vw - 32px), 580px" srcset="/Images/photos/service-hero-image-480.webp 480w, /Images/photos/service-hero-image-768.webp 768w, /Images/photos/service-hero-image-1000.webp 1000w">
-                      <img src="/Images/photos/service-hero-image-768.jpg" width="1000" height="750" alt="Brothers in front of a house during a service project" loading="lazy" decoding="async">
-                    </picture>
-                  </div>
-                </div>
-
-                <!-- Magazine Grid Layout -->
-                <div class="magazine-grid">
-                  <!-- Feature Story -->
-                  <div class="feature-story">
-                    <div class="feature-image">
-                      <picture>
-                        <source type="image/webp" sizes="(max-width: 1023px) calc(100vw - 32px), 760px" srcset="/Images/photos/living-science-chapter-480.webp 480w, /Images/photos/living-science-chapter-768.webp 768w, /Images/photos/living-science-chapter-1080.webp 1080w, /Images/photos/living-science-chapter-1440.webp 1440w">
-                        <img src="/Images/photos/living-science-chapter-768.jpg" width="1440" height="960" alt="The chapter in matching polos with the Living Science Museum banner" loading="lazy" decoding="async">
-                      </picture>
-                      <div class="feature-overlay">
-                        <h2 class="feature-title">STEM Outreach Events</h2>
-                        <p class="feature-excerpt">Two events a year where local K-12 students build something, test it and take it home.</p>
-                      </div>
-                    </div>
-                    <div class="feature-content">
-                      <p>Theta Tau hosts two STEM outreach events a year for local K-12 students, where students are exposed to engineering and science in a fun and engaging way.</p>
-                      <p>Brothers plan each event over a semester with local schools and community partners, then run the stations on the day.</p>
-                    </div>
-                  </div>
-
-                  <!-- Sidebar Articles -->
-                  <div class="sidebar">
-                    <article class="sidebar-article">
-                      <div class="sidebar-image">
-                        <picture>
-                          <source type="image/webp" sizes="(max-width: 1023px) calc(100vw - 32px), 380px" srcset="/Images/photos/service-house-480.webp 480w, /Images/photos/service-house-768.webp 768w, /Images/photos/service-house-1080.webp 1080w, /Images/photos/service-house-1440.webp 1440w">
-                          <img src="/Images/photos/service-house-768.jpg" width="1440" height="959" alt="Brothers in front of the wooden frame of a house they are helping build" loading="lazy" decoding="async">
-                        </picture>
-                      </div>
-                      <div class="sidebar-content">
-                        <h3 class="sidebar-title">Making a Difference in the Community</h3>
-                        <p class="sidebar-excerpt">House renovations, shelters and partner organizations around Columbia.</p>
-                      </div>
-                    </article>
-
-                    <article class="sidebar-article">
-                      <div class="sidebar-image">
-                        <picture>
-                          <source type="image/webp" sizes="(max-width: 1023px) calc(100vw - 32px), 380px" srcset="/Images/photos/soda-city-480.webp 480w, /Images/photos/soda-city-768.webp 768w, /Images/photos/soda-city-1000.webp 1000w">
-                          <img src="/Images/photos/soda-city-768.jpg" width="1000" height="666" alt="Theta Tau table at Soda City Market" loading="lazy" decoding="async">
-                        </picture>
-                      </div>
-                      <div class="sidebar-content">
-                        <h3 class="sidebar-title">Soda City Science</h3>
-                        <p class="sidebar-excerpt">Find our table at Soda City Market, where we talk to parents and families about engineering and advertise our outreach events!</p>
-                      </div>
-                    </article>
-                  </div>
-                </div>
-
-                <!-- Signature events -->
-                <div class="signature-events" id="signature-events">
-                  <div class="section-head"><h2 class="signature-heading">Signature Events</h2></div>
-                  <div class="signature-grid">
-                    <article class="signature-card">
-                      <h3>STEM Extravaganza</h3>
-                      <p>Brothers ran 40 of the 56 exhibits at the 2026 event, which brought 1,000+ South Carolina K-12 students to Columbia.</p>
-                      <a href="https://carolinatv.org/1096/features/stem-extravaganza-brings-more-than-1000-south-carolina-students-to-columbia/" target="_blank" rel="noopener">Read the Carolina TV story</a>
-                    </article>
-                    <article class="signature-card">
-                      <h3>Living Science Museum</h3>
-                      <p>A spring science museum for K-12 students in Swearingen, held every year since 2019.</p>
-                    </article>
-                    <article class="signature-card">
-                      <h3>Clemson Car Smash</h3>
-                      <p>A tradition since 2015, revived in 2024 and now part of official Rivalry Week. Proceeds go to the USC Student Mental Health Fund.</p>
-                      <a href="https://www.dailygamecock.com/article/2025/11/usc-students-take-out-their-rivalry-fueled-emotions-at-the-clemson-car-smash-news-levin" target="_blank" rel="noopener">Read the Daily Gamecock story</a>
-                    </article>
-                    <article class="signature-card">
-                      <h3>Habitat for Humanity</h3>
-                      <p>Several build days every semester.</p>
-                    </article>
-                  </div>
-                </div>
-
-                <!-- Full Width Feature -->
-                <div class="full-width-feature">
-                  <div class="full-width-image">
-                    <picture>
-                      <source type="image/webp" sizes="(max-width: 575px) 540px, (max-width: 1263px) calc(100vw - 32px), 1200px" srcset="/Images/photos/every-brother-serves-640.webp 640w, /Images/photos/every-brother-serves-960.webp 960w, /Images/photos/every-brother-serves-1280.webp 1280w, /Images/photos/every-brother-serves-1500.webp 1500w">
-                      <img src="/Images/photos/every-brother-serves-1280.jpg" width="1500" height="1000" alt="Brothers in front of a Habitat for Humanity house they helped build" loading="lazy" decoding="async" style="--focus:50% 35%">
-                    </picture>
-                    <div class="full-width-overlay">
-                      <div class="full-width-content">
-                        <h2>Every brother serves</h2>
-                        <p>Service hours are part of membership. Every brother logs hours each semester.</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Call to Action -->
-                <div class="cta-section">
-                  <div class="letters-mark" aria-hidden="true">ΘΤ<br>ΖΔ</div>
-                  <h2 class="cta-title">Want to help?</h2>
-                  <p class="cta-subtitle">Rush Theta Tau, or message us if your organization needs volunteers.</p>
-                  <div class="cta-buttons">
-                    <a href="/rush" class="cta-button cta-primary">Join Our Brotherhood</a>
-                    <a href="#footer" class="cta-button cta-secondary">Contact Us</a>
-                  </div>
-                </div>
-
-              </div>
-            </section>
-          </article>
-        </main>
-
-        <!-- Footer -->
-        <footer class="footer" id="footer">
-          <div class="footer-content">
-            <div class="footer-section">
-              <img class="footer-mark" src="/Images/brand/palmetto-white-144.png" width="101" height="144" alt="" loading="lazy" decoding="async">
-              <h3>Theta Tau Zeta Delta</h3>
-              <p>The Zeta Delta Chapter of Theta Tau Professional Engineering Fraternity at the University of South Carolina. Chartered February 5, 2011.</p>
-                    <p class="footer-tagline">Engineering Leaders for Service, Profession, and Brotherhood</p>
-            </div>
-            
-            <div class="footer-section">
-              <h3>Contact</h3>
-              <p><strong>Regent:</strong> Jack Schmitt</p>
-              <p><strong>Vice Regent:</strong> Nicole Hoeker</p>
-              <p><strong>Rush Chairs:</strong> Bradley Alford, Giulio Siciliano</p>
-              <p><strong>Alumni Correspondent:</strong> Carlos Arenas</p>
-                    <p><strong>Email:</strong> <a href="mailto:sotheta@mailbox.sc.edu">sotheta@mailbox.sc.edu</a></p>
-                    <p><strong>Instagram DMs:</strong> <a href="https://www.instagram.com/thetatauzd/" target="_blank" rel="noopener">@thetatauzd</a></p>
-            </div>
-            
-            
-            <div class="footer-section">
-              <h3>Connect</h3>
-              <p><a href="/newsletter">Newsletters</a></p>
-              <p><a href="https://thetatau.org/" target="_blank" rel="noopener">National Theta Tau</a></p>
-              <p><a href="https://www.instagram.com/thetatauzd/" target="_blank" rel="noopener">Instagram</a></p>
-              <p><a href="https://www.linkedin.com/company/thetatau-zetadelta/" target="_blank" rel="noopener">LinkedIn</a></p>
-              <p><a href="https://www.facebook.com/ThetaTauZetaDelta" target="_blank" rel="noopener">Facebook</a></p>
-              <p><a class="footer-donate" href="https://donate.sc.edu/AG/sfp/cec/theta-tau" target="_blank" rel="noopener">Donate</a></p>
-                    <p><a href="/portal">Brother Portal</a></p>
-            </div>
-                <p class="footer-fineprint">Theta Tau Zeta Delta is a registered student organization at the University of South Carolina and is not an agent of the university. Theta Tau, its Greek letters and its Coat of Arms are trademarks of <a href="https://thetatau.org/" target="_blank" rel="noopener">Theta Tau Fraternity</a>.</p>
-          </div>
-        </footer>
+<body>
+  <!-- part:header -->
+  <a class="skip-link" href="#page">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/"><img src="/Images/brand/coat-of-arms-240.png" width="140" height="240" alt=""><span>Theta Tau, Zeta Delta<small>University of South Carolina</small></span></a>
+      <nav class="nav" aria-label="Main">
+        <a href="/rush">Rush</a>
+        <a href="/profession">Profession</a>
+        <a href="/brotherhood">Brotherhood</a>
+        <a href="/service" aria-current="page">Service</a>
+        <a href="/sponsors">Sponsors</a>
+        <a href="/newsletter">Newsletters</a>
+        <a class="nav-portal" href="/portal">Brother Portal</a>
+      </nav>
+      <details class="menu">
+        <summary>Menu</summary>
+        <nav aria-label="Main, phone">
+          <a href="/">Home</a>
+          <a href="/rush">Rush</a>
+          <a href="/profession">Profession</a>
+          <a href="/brotherhood">Brotherhood</a>
+          <a href="/service" aria-current="page">Service</a>
+          <a href="/sponsors">Sponsors</a>
+          <a href="/newsletter">Newsletters</a>
+          <a href="/portal">Brother Portal</a>
+        </nav>
+      </details>
+    </div>
+  </header>
+  <!-- /part:header -->
+  <main id="page" tabindex="-1">
+    <div class="wrap hero">
+      <div>
+        <h1>Service</h1>
+        <p class="lead">Every brother logs service hours each semester. Most of the work is house builds, STEM events for K-12 students and volunteering with local organizations.</p>
       </div>
-  
-      <script src="./js/site-stats.js"></script>
-      <script src="./js/nav.js?v=2"></script>
+      <figure class="print"><picture><source type="image/webp" sizes="(max-width: 900px) calc(100vw - 70px), 640px" srcset="/Images/photos/service-build-640.webp 640w, /Images/photos/service-build-960.webp 960w, /Images/photos/service-build-1280.webp 1280w, /Images/photos/service-build-1500.webp 1500w"><img src="/Images/photos/service-build-1280.jpg" width="1500" height="1000" alt="Brothers building a house with Habitat for Humanity" fetchpriority="high" decoding="async"></picture><figcaption>Habitat for Humanity build</figcaption></figure>
+    </div>
+
+    <!-- Numbers come from js/site-stats.js -->
+    <section class="wrap section" aria-label="Service in numbers">
+      <div class="figures figures--three">
+        <div><b data-stat="serviceHoursPerSemester">900+</b>service hours a semester</div>
+        <div><b data-stat="serviceHoursLatest">911.5</b>hours in <span data-stat="serviceHoursLatestTerm">Spring 2026</span></div>
+        <div><b data-stat="studentsReached">1,000+</b>K-12 students at <span data-stat="studentsReachedEvent">STEM Extravaganza 2026</span></div>
+      </div>
+    </section>
+
+    <section class="paper">
+      <div class="wrap">
+        <div class="head"><h2>STEM events for K-12 students</h2><p>Brothers plan each event over a semester with local schools and community partners, then run the stations on the day. Students build something, test it and take it home.</p></div>
+        <div class="split split--even">
+          <figure class="print"><picture><source type="image/webp" sizes="(max-width: 900px) calc(100vw - 70px), 640px" srcset="/Images/photos/living-science-chapter-480.webp 480w, /Images/photos/living-science-chapter-768.webp 768w, /Images/photos/living-science-chapter-1080.webp 1080w, /Images/photos/living-science-chapter-1440.webp 1440w"><img src="/Images/photos/living-science-chapter-768.jpg" width="1440" height="960" alt="The chapter in matching polos with the Living Science Museum banner" loading="lazy" decoding="async"></picture><figcaption>Living Science Museum</figcaption></figure>
+          <ul class="rows">
+            <li><h3>STEM Extravaganza</h3>In 2026 brothers ran 40 of the 56 exhibits. More than 1,000 South Carolina students came. <a href="https://carolinatv.org/1096/features/stem-extravaganza-brings-more-than-1000-south-carolina-students-to-columbia/" target="_blank" rel="noopener">Read the Carolina TV story</a></li>
+            <li><h3>Living Science Museum</h3>A science museum for K-12 students, held in Swearingen every spring since 2019.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap section">
+      <div class="head"><h2>Community service</h2></div>
+      <div class="columns">
+        <div><figure class="print"><picture><source type="image/webp" sizes="(max-width: 900px) calc(100vw - 70px), 330px" srcset="/Images/photos/service-house-480.webp 480w, /Images/photos/service-house-768.webp 768w, /Images/photos/service-house-1080.webp 1080w, /Images/photos/service-house-1440.webp 1440w"><img src="/Images/photos/service-house-768.jpg" width="1440" height="959" alt="Brothers in front of the wooden frame of a house they are helping build" loading="lazy" decoding="async"></picture></figure><h3>Habitat for Humanity</h3><p>Several build days every semester.</p></div>
+        <div><figure class="print"><picture><source type="image/webp" sizes="(max-width: 900px) calc(100vw - 70px), 330px" srcset="/Images/photos/service-hero-image-480.webp 480w, /Images/photos/service-hero-image-768.webp 768w, /Images/photos/service-hero-image-1000.webp 1000w"><img src="/Images/photos/service-hero-image-768.jpg" width="1000" height="750" alt="Brothers in front of a house during a service project" loading="lazy" decoding="async"></picture></figure><h3>Local organizations</h3><p>House repairs, shelters, Ronald McDonald House, Blue Star Mothers and Final Victory.</p></div>
+        <div><figure class="print"><picture><source type="image/webp" sizes="(max-width: 900px) calc(100vw - 70px), 330px" srcset="/Images/photos/soda-city-480.webp 480w, /Images/photos/soda-city-768.webp 768w, /Images/photos/soda-city-1000.webp 1000w"><img src="/Images/photos/soda-city-768.jpg" width="1000" height="666" alt="Theta Tau table at Soda City Market" loading="lazy" decoding="async"></picture></figure><h3>Soda City Market</h3><p>We run a table where we talk with families about engineering and our STEM events.</p></div>
+      </div>
+    </section>
+
+    <section class="paper">
+      <div class="wrap split">
+        <figure class="print"><picture><source type="image/webp" sizes="(max-width: 900px) calc(100vw - 70px), 640px" srcset="/Images/photos/rush-service-640.webp 640w, /Images/photos/rush-service-960.webp 960w, /Images/photos/rush-service-1280.webp 1280w, /Images/photos/rush-service-1920.webp 1920w, /Images/photos/rush-service-2560.webp 2560w"><img src="/Images/photos/rush-service-1280.jpg" width="2560" height="1706" alt="A brother with the Theta Tau flag at the Clemson Car Smash" loading="lazy" decoding="async"></picture><figcaption>Clemson Car Smash</figcaption></figure>
+        <div>
+          <h2>Clemson Car Smash</h2>
+          <p>Held first in 2015, brought back in 2024, and now part of the official Rivalry Week. Proceeds go to the USC Student Mental Health Fund.</p>
+          <p><a href="https://www.dailygamecock.com/article/2025/11/usc-students-take-out-their-rivalry-fueled-emotions-at-the-clemson-car-smash-news-levin" target="_blank" rel="noopener">Read the Daily Gamecock story</a></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap section">
+      <h2>Need volunteers?</h2>
+      <p>If your organization needs help with a project, email <a href="mailto:sotheta@mailbox.sc.edu">sotheta@mailbox.sc.edu</a>.</p>
+    </section>
+  </main>
+  <!-- part:footer -->
+  <footer class="site-footer" id="footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <h2>Contact</h2>
+          <ul>
+            <li>Rush and general questions: <a href="mailto:sotheta@mailbox.sc.edu">sotheta@mailbox.sc.edu</a></li>
+            <li>Sponsors and recruiters: <a href="mailto:regent@thetatauzd.org">regent@thetatauzd.org</a></li>
+            <li>Instagram: <a href="https://www.instagram.com/thetatauzd/" target="_blank" rel="noopener">@thetatauzd</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Officers</h2>
+          <dl class="officers">
+            <div><dt>Regent:</dt><dd>Patrick Cox</dd></div>
+            <div><dt>Vice Regent:</dt><dd>Sean Bowker</dd></div>
+            <div><dt>Treasurer:</dt><dd>Felipe Williams</dd></div>
+            <div><dt>Scribe:</dt><dd>Kylie Park</dd></div>
+            <div><dt>Corresponding Secretary:</dt><dd>Gavin Carraway</dd></div>
+            <div><dt>Marshal:</dt><dd>Giulio Siciliano</dd></div>
+            <div><dt>Standards Chair:</dt><dd>Bryce Hitchler</dd></div>
+          </dl>
+        </div>
+        <div>
+          <h2>Links</h2>
+          <ul>
+            <li><a href="https://thetatau.org/" target="_blank" rel="noopener">National Theta Tau</a></li>
+            <li><a href="https://www.linkedin.com/company/thetatau-zetadelta/" target="_blank" rel="noopener">LinkedIn</a></li>
+            <li><a href="https://www.facebook.com/ThetaTauZetaDelta" target="_blank" rel="noopener">Facebook</a></li>
+            <li><a href="https://donate.sc.edu/AG/sfp/cec/theta-tau" target="_blank" rel="noopener">Donate</a></li>
+            <li><a href="/portal">Brother Portal</a></li>
+          </ul>
+        </div>
+      </div>
+      <p class="fineprint">Theta Tau Zeta Delta is a registered student organization at the University of South Carolina and is not an agent of the university. Theta Tau, its Greek letters and its Coat of Arms are trademarks of <a href="https://thetatau.org/" target="_blank" rel="noopener">Theta Tau Fraternity</a>.</p>
+    </div>
+  </footer>
+  <script src="/js/nav.js?v=3"></script>
+  <!-- /part:footer -->
+  <script src="/js/site-stats.js?v=2"></script>
 </body>
 </html>

@@ -72,6 +72,8 @@ no page to settle it.
   changed what a position may do, press **Recompute permissions from positions** on User Management afterwards. Until then their stored permissions are the old ones.
 - After initiation: the Marshal or any exec officer adds the new class to the Family Tree (menu → Family tree →
   open each big → + Add a little). Export a picture for the chapter Instagram and download a backup file.
+- Public site: put the new officers in `scripts/site-parts/footer.html` and run `node scripts/site-parts.js` (it copies the
+  footer into every public page), then ship it.
 - Each new officer reads their section of `portal/docs/officer-guide.md` (Chapter Ops menu → Officer guide).
 - When the Standards Chair changes, swap the admin role and the Firebase Owner seat the same week.
 - When the Regent changes, the outgoing Regent hands the new one the sign-in of **regent@thetatauzd.org** (the

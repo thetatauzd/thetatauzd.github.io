@@ -25,33 +25,33 @@ python3 dev-server.py 8080
 ├── profession.html          # Professional development
 ├── service.html             # Community service
 ├── rush.html                # Rush information (dynamic open/closed)
-│
+├── sponsors.html            # Current sponsors, sponsorship levels, donations
 ├── newsletter.html          # Newsletter archive (read from Firebase)
 ├── 404.html                 # Not-found page
 │
 ├── css/
-│   ├── design.css           # The design system: tokens, components, legibility rules (loaded last)
-│   ├── site.css             # Legacy layout base (Squarespace export)
-│   └── static.css           # Legacy shared styles
+│   └── design.css           # The only public stylesheet: colors, type, header, footer, every section
 │
 ├── js/
-│   ├── nav.js               # Header state and the mobile menu (modal dialog)
+│   ├── nav.js               # Closes the phone menu on Escape or an outside tap (it opens without JavaScript)
 │   ├── rush-config.js       # Rush open/closed fallback, GroupMe and interest-form links
-│   ├── site-stats.js        # Chapter numbers shown on the home and service pages
+│   ├── rush-strip.js        # "Next rush" line on the home page (same setting as the Rush page)
+│   ├── site-stats.js        # Chapter numbers shown on the home, brotherhood, service and sponsors pages
 │   ├── awards.js            # National awards list on the home page
-│   ├── hero-video.js        # Home page highlight video
 │   ├── newsletter-config.js # NEWSLETTER_GATEWAY_URL (the sign-up web app)
 │   └── newsletter-signup.js # "Get the next issue by email" box
 │
 ├── Images/
 │   ├── photos/              # Responsive photo sets made by scripts/make-images.sh (<slug>-<width>.webp/.jpg)
 │   ├── brand/               # Palmetto logo, Coat of Arms, app icons
-│   ├── logos/               # Company logos for the rush logo strip
+│   ├── logos/               # Company logos on the profession page
 │   ├── video/               # Short silent highlight reels and their posters
 │   ├── email/               # Newsletter email pictures (never rename or delete them: sent emails link to them)
 │   └── rush/                # Rush poster and event cards (fallback for the Website page)
 │
 ├── scripts/
+│   ├── site-parts/          # The shared head, header, footer and rush facts (who, cost, time) of the public pages
+│   ├── site-parts.js        # Copies those parts into every public page; --check says if a page is out of step
 │   ├── make-images.sh       # Photo -> responsive WebP/JPEG sets (macOS: sips + cwebp; run in a normal Terminal)
 │   ├── brand-tool.swift     # Lifts/trims logos for Images/brand
 │   ├── publish-rules.sh     # Safe Firebase rules publish (needs a Firebase project Owner)
@@ -80,8 +80,11 @@ python3 dev-server.py 8080
 | **Rush open/closed, title, GroupMe link, interest form, poster and event cards** | Portal → Admin → **Website** (no code). Saved under `site/rush` in Firebase and read by `rush.html`. If nothing has been saved there, the page falls back to `js/rush-config.js` and the pictures in `Images/rush/`. |
 | **Photos anywhere on the site** | Put the original in a folder, run `sh scripts/make-images.sh <folder>` and paste the printed `<picture>` markup. Never reuse a published filename: give a new photo a new name. |
 | **Rush schedule graphics (fallback only)** | `rush.html`: the `FALL 2026 RUSH GRAPHICS` block, used only when nothing is saved on the Website page. |
-| **Leadership contacts** (Regent, VR, Rush Chairs, etc.) | Footer on every page: `index.html`, `brotherhood.html`, `profession.html`, `rush.html`, `service.html`, `newsletter.html` |
-| **Company logos** | `Images/logos/` (the rush logo strip); the profession page uses the collage in `Images/photos/companies-collage-*` |
+| **Officers and contact emails** (footer of every public page) | `scripts/site-parts/footer.html`, then run `node scripts/site-parts.js` |
+| **Dues, trip costs, who can join, hours a week** (home and rush pages) | `scripts/site-parts/rush-facts.html`, then run `node scripts/site-parts.js` |
+| **Menu of the public pages** | `scripts/site-parts/header.html`, then run `node scripts/site-parts.js` |
+| **Sponsors and sponsorship levels** | `sponsors.html`; the home page also thanks the current sponsor |
+| **Company logos and the summer internship list** | `profession.html`, with the logos in `Images/logos/` |
 | **Brotherhood / service / profession photos** | `Images/photos/`, made with `scripts/make-images.sh` (see "Photos anywhere on the site") |
 
 ### Rush Page Status (`js/rush-config.js`)
@@ -111,11 +114,11 @@ The comments at the top of `js/rush-config.js` say what to change when rush open
 |---|---|---|
 | Dark Red | `#8B0000` | Primary headings, buttons |
 | Gold | `#FFCC33` | Accents, active states, highlights |
-| Off-White | `#EDEAB5` | Background tones |
+| Cream | `#F7F5F0` | Page background |
 
 The Brother Portal uses its own Collegiate heritage palette (cream page, paper cards, maroon header with a gold line), defined at the top of `portal/css/portal.css`.
 
-From the 2018 Theta Tau style guide. Dark red and gold are the `--maroon` and `--gold` tokens at the top of `css/design.css`, the shared design system every public page loads last.
+From the 2018 Theta Tau style guide. Dark red and gold are the `--maroon` and `--gold` tokens at the top of `css/design.css`, the one stylesheet every public page loads.
 
 ---
 
@@ -137,5 +140,5 @@ Features: Google Sign-In, role-based access, live voting system (rush bids, moti
 
 ## Contact
 
-The current Regent, Vice Regent, Rush Chairs and Alumni Correspondent are listed in the footer of every public page
-(see "Leadership contacts" above). Update them there each year.
+The current officers are listed in the footer of every public page (see "Officers and contact emails" above). Update them
+after each election.
