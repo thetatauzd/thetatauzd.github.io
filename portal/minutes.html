@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brother Portal – Chapter minutes</title>
+  <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="css/portal.css?v=70">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <style id="auth-wall">.auth-pending>header,.auth-pending>main,.auth-pending>.portal-container{display:none!important}.auth-spinner{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f5f5f5;z-index:9999}.auth-spinner .sp{width:40px;height:40px;border:4px solid #eee;border-top-color:#8B0000;border-radius:50%;animation:authspin .7s linear infinite}@keyframes authspin{to{transform:rotate(360deg)}}</style>
+</head>
+<body class="auth-pending">
+  <div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div>
+  <header class="portal-header">
+    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>ΘΤ ΖΔ Brother Portal</h1></div>
+    <div class="user-info">
+      <div class="nav-dropdown hidden" id="ops-dropdown">
+        <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--ops" id="ops-dd-toggle">Chapter Ops</button>
+        <div class="nav-dropdown-menu" id="ops-dd-menu"></div>
+      </div>
+      <div class="nav-dropdown hidden" id="admin-dropdown">
+        <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--admin" id="admin-dd-toggle">Admin</button>
+        <div class="nav-dropdown-menu" id="admin-dd-menu"></div>
+      </div>
+      <div class="nav-dropdown" id="nav-dropdown">
+        <button type="button" class="nav-dropdown-toggle" id="dd-toggle"><span id="user-name">Menu</span></button>
+        <div class="nav-dropdown-menu" id="dd-menu"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="portal-container ops-section minutes-page">
+    <div class="page-head">
+      <h1 class="page-title">Chapter minutes</h1>
+      <p class="page-title-term" id="mn-term"></p>
+      <span class="title-rule" aria-hidden="true"></span>
+    </div>
+    <p id="page-status" class="step-hint">Loading…</p>
+    <div id="page-body" class="hidden">
+      <p class="hidden" id="mn-write"><a class="btn secondary" href="minutes-edit">Write minutes</a></p>
+      <div class="portal-card hidden" id="card-due">
+        <h2>Due soon</h2>
+        <div class="link-list" id="mn-due"></div>
+      </div>
+      <details class="portal-card card-collapse hidden" id="card-links"><summary><h2>All links and forms</h2></summary><div id="mn-links"></div></details>
+      <div id="mn-list"></div>
+      <div class="hidden" id="mn-past"><label class="field-label" for="mn-pick">Semester</label><select id="mn-pick" class="field"></select></div>
+    </div>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+  <script src="js/firebase-config.js?v=70"></script>
+  <script src="js/auth.js?v=70"></script>
+  <script src="js/ops-core.js?v=70"></script>
+  <script src="js/ops-db.js?v=70"></script>
+  <script src="js/minutes-core.js?v=70"></script>
+  <script src="js/minutes.js?v=70"></script>
+</body>
+</html>

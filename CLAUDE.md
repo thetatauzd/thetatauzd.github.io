@@ -59,6 +59,9 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
 - PD hours (`pdHours`, `settings/pdKinds`, `policy.pd`) count from S27 and never change a total; the shortfall is worth 0
   until Chapter settings says otherwise. Who may send an excuse, service or PD hours: the rules and
   `PortalAuth.canSubmit` must agree.
+- Chapter minutes (`minutes`, `minutesDrafts`): brothers read what is published, pledges and pending sign-ups never; a
+  draft only `attendance` holders and admins. The rules and `PortalAuth.canReadMinutes` must agree. Counts, never names
+  of who was absent. Exec meeting notes stay in Google Docs.
 - Negative demerit totals are allowed (owner's decision, December 2026): never clamp a total at zero.
 - Member records (`memberRecords`: GPA, phone, emails, birthday), the semester answers (`updates`), `updateMarks` and
   `earlyAlum` are readable only by the brother, `members` holders and admins; `memberProfiles`, `memberPhotos` and

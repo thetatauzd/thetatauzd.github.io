@@ -7,7 +7,8 @@ File locations (old tracker sheets, Budget, form responses, Apps Script projects
 Do this BEFORE Start: the Treasurer and Demerits pages show the current term only, so anything left in the old term has
 no page to settle it.
 1. Treasurer: record every payment, refund or re-record any Overpaid credit, and decide on the carry. Balances not
-   carried stay owed in the closed term. Standards: rule on every pending excuse (they cannot carry). Service Chair and
+   carried stay owed in the closed term. Standards: rule on every pending excuse (they cannot carry). Scribe: publish the last
+   chapter's minutes (Write minutes works on the current semester only). Service Chair and
    Professional Development Chair: approve or deny every pending entry.
 2. Demerits → **Download term backup (JSON)** → save to the exec-only Drive folder "Portal backups/<term>" (it holds
    every excuse reason and photo, and every brother's demerits and balances), never a folder brothers can open.

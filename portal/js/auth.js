@@ -244,6 +244,11 @@
     return profile.role === 'admin' || status === 'active' || status === 'pnm';
   }
 
+  /** May read the chapter minutes: every approved member but a pledge, as the rules of minutes/{term} say, and admins. */
+  function canReadMinutes(profile) {
+    return isMember(profile) && (profile.role === 'admin' || (profile.role !== 'pnm' && profile.status !== 'pnm'));
+  }
+
   /** What a form says when someone who may not send opens it. what: 'send excuse requests'; label: his status's name. */
   function cannotSubmitText(what, label) {
     return 'Only Active brothers and pledges can ' + what + '. You are listed as ' + label + '. If that is wrong, ask an admin to change your status.';
@@ -396,6 +401,7 @@
    *   updateOpen: shown while a semester update window is open and he is asked (profile.updateTerm, set by the takeover)
    *   approved: not shown to a pending sign-up (isMember)
    *   sends: a form only Active brothers and pledges may send (canSubmit)
+   *   minutes: brothers only, no pledges (canReadMinutes)
    *   section: a heading for the links after it, shown only when the person can see one of them
    */
   var NAV = {
@@ -404,6 +410,7 @@
       { href: 'update', label: 'Semester update', updateOpen: true },
       { href: 'voting', label: 'Voting' },
       { href: 'tracker', label: 'Stats' },
+      { href: 'minutes', label: 'Chapter minutes', minutes: true },
       { href: 'excuse', label: 'Request an excuse', sends: true },
       { href: 'log-service', label: 'Log service hours', sends: true },
       { href: 'log-pd', label: 'Log PD hours', sends: true },
@@ -415,6 +422,7 @@
     ops: [
       { section: 'Week to week' },
       { href: 'attendance', label: 'Attendance', perm: ['attendance', 'standards'] },
+      { href: 'minutes-edit', label: 'Write minutes', perm: ['attendance'] },
       { href: 'standards-board', label: 'Demerits', perm: ['standards', 'settings'] },
       { href: 'treasurer', label: 'Treasurer', perm: ['finance'] },
       { href: 'service', label: 'Service hours', perm: ['service', 'standards'] },
@@ -451,6 +459,7 @@
       if (it.updateOpen && !(profile && profile.updateTerm)) return false;
       if (it.approved && !isMember(profile)) return false;
       if (it.sends && !canSubmit(profile)) return false;
+      if (it.minutes && !canReadMinutes(profile)) return false;
       return true;
     }).filter(function(it, i, seen) {
       return !it.section || !!(seen[i + 1] && seen[i + 1].href);
@@ -800,6 +809,7 @@
     isOfficer: isOfficer,
     isMember: isMember,
     canSubmit: canSubmit,
+    canReadMinutes: canReadMinutes,
     cannotSubmitText: cannotSubmitText,
     visibleNav: visibleNav,
     navSheetHtml: navSheetHtml,

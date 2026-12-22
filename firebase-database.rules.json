@@ -307,6 +307,33 @@
       ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('pledges').val() === true || root.child('users').child(auth.uid).child('perms').child('standards').val() === true)",
       ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('pledges').val() === true)"
     },
+    "minutes": {
+      "$termId": {
+        ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (root.child('users').child(auth.uid).exists() && root.child('users').child(auth.uid).child('role').val() !== 'pending' && root.child('users').child(auth.uid).child('role').val() !== 'pnm' && root.child('users').child(auth.uid).child('status').val() !== 'pending' && root.child('users').child(auth.uid).child('status').val() !== 'pnm'))",
+        "$id": {
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('attendance').val() === true) && (newData.exists() || root.child('users').child(auth.uid).child('role').val() === 'admin')",
+          ".validate": "!newData.exists() || (newData.child('title').isString() && newData.child('title').val().length <= 120 && newData.child('date').isString() && newData.child('date').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.child('publishedAt').isString() && newData.child('publishedBy').isString())",
+          "slidesUrl": {
+            ".validate": "newData.isString() && newData.val().length <= 600 && newData.val().matches(/^https?:\\/\\//)"
+          },
+          "links": {
+            "$n": {
+              "url": {
+                ".validate": "newData.isString() && newData.val().length <= 600 && newData.val().matches(/^https?:\\/\\//)"
+              }
+            }
+          }
+        }
+      }
+    },
+    "minutesDrafts": {
+      "$termId": {
+        ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('attendance').val() === true)",
+        "$id": {
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('attendance').val() === true)"
+        }
+      }
+    },
     "changeLog": {
       "$termId": {
         ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('finance').val() === true || root.child('users').child(auth.uid).child('perms').child('attendance').val() === true || root.child('users').child(auth.uid).child('perms').child('standards').val() === true || root.child('users').child(auth.uid).child('perms').child('service').val() === true || root.child('users').child(auth.uid).child('perms').child('pledges').val() === true || root.child('users').child(auth.uid).child('perms').child('settings').val() === true)",

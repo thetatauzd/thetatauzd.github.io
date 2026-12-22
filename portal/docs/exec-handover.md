@@ -62,6 +62,7 @@ only), so set a status by hand only when none of those gives it.
 |---|---|
 | Portal home | One "Your standing" card (Demerits, Standing, Balance due, Service hours, PD hours from Spring 2027); quick actions (Request an excuse, Log service hours, Log PD hours, Voting: only the ones he may use); links (Portal Links); chapter calendar; officers also see Officer tools |
 | Stats | Standing, demerit history, attendance, dues and fees, service hours, PD hours, pledge progress, **Past terms** (read-only, opens as `tracker?term=F26`; appears once a term has closed) |
+| Chapter minutes | Forms due soon, every link by week, and each meeting's minutes. Brothers only: a pledge does not see it |
 | Request an excuse | Absent, arriving late or leaving early; send 24 hours before; sickness: the bylaws ask for a doctor's note, a photo of it is optional; take it back while pending. Active and Pledge only |
 | Log service hours | Event name typed, up to 24 hours, not a future date, not before the term started, a photo or who vouches. Active and Pledge only |
 | Log PD hours | From Spring 2027. Pick what it was (it sets the hours), the company or event, a photo or who vouches. Active and Pledge only |
@@ -72,12 +73,13 @@ only), so set a status by hand only when none of those gives it.
 | Event Timer | Everyone views; admins and rush chairs control it |
 
 **Chapter Ops menu** (the capability that opens each page; admins pass every check). Its headings: Week to week
-(Attendance, Demerits, Treasurer, Service hours, PD hours), Pledges and members (Marshal, Brother updates), Semester (Semester
+(Attendance, Write minutes, Demerits, Treasurer, Service hours, PD hours), Pledges and members (Marshal, Brother updates), Semester (Semester
 setup, Chapter settings), Help (Officer guide). A heading shows only with a page under it that you can open.
 
 | Page | Opens with | What it does |
 |---|---|---|
 | Attendance | attendance or standards | Add, edit or remove events; roll call (Everyone present, mark Absent, Save); E, L and ? letters from excuse flags; Lock In events |
+| Write minutes | attendance | The Scribe's page: a draft that saves itself, filled from roll call, then Publish; Copy for email |
 | Demerits | standards or settings (settings alone is read-only) | Demerit dashboard, excuse queue (approve, deny, bulk, link an unlisted event), adjustments, standing overrides, roll-over edits, **Download term backup (JSON)** |
 | Treasurer | finance | Charge dues and PNM dues, fees, payments, plans, waivers, **reverse** and **reverse charge**, buy-outs, Overpaid note, balances, Export to Excel. Current term only |
 | Service Hours | service or standards | Review queue (with last term's late entries), progress, week board, credit hours in bulk |
@@ -145,7 +147,7 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
   clear, Chapter Settings only if the bylaws changed.
 - **National invoice** (Oct 15 for fall, Mar 1 for spring): the Treasurer sets the due date and presses Charge dues.
   Dues are late the day after the due date, then $5, $5, then $10 a week.
-- **Weekly**: the Scribe takes roll; Standards rules on excuses; the Service Chair and the Professional Development Chair approve hours.
+- **Weekly**: the Scribe takes roll and publishes the minutes; Standards rules on excuses; the Service Chair and the Professional Development Chair approve hours.
 - **Rush** (each semester): Admin → Website open, then closed.
 - **Bid day**: PNMs approved as Pledge; the Marshal creates the class.
 - **Initiation**: the Marshal presses initiated, an admin sets them Active (this sets **Pledged in**), add the littles on

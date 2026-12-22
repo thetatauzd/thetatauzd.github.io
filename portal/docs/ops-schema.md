@@ -462,6 +462,8 @@ imports/...                retired Refresh-from-sheet reports (F26): old mismatc
 | attendance | attendance, standards, settings holders | attendance, standards |
 | myAttendance, excuses, adjustments, rollover, standing, ledger, service | officers per domain; **self reads own subtree** | officers; self may create pending excuses/service entries |
 | pdHours | admin, `pd`, standards, pledges, settings; self reads own | admin, `pd`; self while pending (active or pnm). Hours 0 to 24 |
+| minutes | every approved member but a pledge (status or old role `pnm`), and admins | admin, attendance, one meeting at a time; only an admin deletes. Addresses must be http(s) |
+| minutesDrafts | admin, attendance | the same |
 | excuses | **Standards + admin only** (every exec position holds standards); self reads own | self while pending (active or pnm), Standards |
 | excuseFlags | attendance, standards, finance, settings; self | self may set/clear `pending`; Standards sets the ruling |
 | proof/excuse, proof/service, proof/pd | Standards / Service+Marshal / `pd`; self (admin always) | self creates (≤ 400k chars, JPEG data URL; base64 characters only after the prefix) or deletes own; admin clears a term |
@@ -524,6 +526,23 @@ nodes (combined command in Brother updates → Live, above). The live rules matc
 | Each adjustment must carry `points` (a number; negative is a credit), `createdAt` and `createdBy` equal to the writer (`adjustments/$termId/$uid/$id/.validate`, the ledger's check) | Adjustments can no longer be removed, so one signed as another officer, or a bare number that Standards Board shows as "undefined", would stay for good | live 2026-12-16 |
 | A term's saved policy (`terms/$termId/policy`): a non-admin may write it only where none is stored, and only in the update that closes the term (the new `status` is 'closed', the old one was not). Admins as before | `OpsCore.termSettings` uses `terms/{term}/policy` before `settings/sheetPolicy`, so a settings or finance holder could change F26's numbers through it even with `sheetPolicy` locked, and change any closed term's numbers after it closed. Semester Start (admin, or the Treasurer with finance and settings) writes it once in the closing update and still passes. Not covered, an owner's call (it needs the `terms` rules restructured): a non-admin can still delete a closed term's policy or other fields (`.validate` does not run on deletes; F26 then falls back to `sheetPolicy`), or close a term and write its policy in one console update | live 2026-12-16 |
 | Photo `data` in `proof/excuse` and `proof/service` must match `/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/`, at most 400,000 characters; photo id keys as before | The pages already refuse to show anything else (`PortalPhotos.isPhotoData`, the same pattern); now the database refuses to store it | live 2026-12-16 |
+
+## Chapter minutes
+
+```
+minutes/{term}/{id}        { title, date, type, eventId, place, start, end, present, active, slidesUrl,
+                             links[]: { label, url, due }, business[]: { what, result: passed|failed|tabled|discussed, yes, no, abstain, note },
+                             sections: { key: text }, publishedAt, publishedBy, publishedByName, correctedAt, correctedBy, correctedNote }
+minutesDrafts/{term}/{id}  the same fields, unfinished, plus updatedAt, updatedBy, updatedByName
+```
+Design and reasons: `specs/2026-12-22-minutes-design.md`. Pure code: `js/minutes-core.js` (`MinutesCore`), tests `scripts/minutes-tests.js`. Pages: `minutes` (`js/minutes.js`) and `minutes-edit` (`js/minutes-edit.js`).
+
+- `MinutesCore.SECTIONS` is the chapter slides' headings in their order. A key never changes: it is where the text is stored. An empty field, row or heading is not stored.
+- A draft saves itself two seconds after the last change, to `minutesDrafts`, which brothers cannot read. It never overwrites a draft whose `updatedAt` changed since the page read it. Publish writes `minutes` and removes the draft in one update.
+- A later change is a new draft of the published one; publishing it needs a reason and shows as "Corrected". Only an admin can delete published minutes (no button: Firebase console).
+- `present` and `active` are counts. They are filled from roll call (active brothers only) and never name anyone. Quorum comes from `policy.quorum`.
+- `MinutesCore.warnings` points at phone numbers, emails, payment addresses, student IDs and ritual before publishing. It only warns.
+- Minutes are not part of any total, the term backup or Start. Publish a term's last minutes before Start: Write minutes works on the current term only.
 
 ## Photos (no Firebase Storage)
 
@@ -616,6 +635,8 @@ Regent View and Standards are admin-only.
 | voting | everyone; only `active` votes | enter the session code |
 | update | brothers and pledges (own); admin and `members` with `?uid=` | the semester update: status (brothers), away details, Early Alumnus request, profile, private details, photo; strict load, sends only the boxes changed; Go to voting at the top; the takeover sends him here (`?return=`) |
 | family-tree | every approved member (standing and notes: officers; edit: `tree`, exec by default) | big/little lineage: search, families, person cards (with his profile from the semester update), PNG export, editor, restore from a backup file (admin, empty tree) |
+| minutes | every approved member but a pledge | Chapter minutes: forms due soon, all links by week, one card per meeting, a semester picker (S27 on). `minutes?term=S27#m-{id}` opens one |
+| minutes-edit (menu: Write minutes) | attendance | drafts and published minutes of the current term, Copy for email |
 | resume-bank | every approved member, pledges included | the resumes members shared on their semester update: name, major, graduation, LinkedIn, resume link |
 
 ## Term rollover (Semester Setup page)

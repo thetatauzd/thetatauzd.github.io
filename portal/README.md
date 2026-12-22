@@ -133,6 +133,7 @@ portal/
 ├── family-tree.html      # Big/little family tree
 ├── update.html           # The semester update (the takeover sends brothers here while a window is open)
 ├── brother-updates.html  # Officers (members capability): updates, statuses, Early Alumnus, Brother List sync
+├── minutes.html, minutes-edit.html   # Chapter minutes (brothers, not pledges) and the Scribe's page to write them
 ├── resume-bank.html      # Resumes members chose to share (every approved member)
 ├── portal-links.html, site-admin.html   # Admin: home page links, public rush page
 ├── ops-tests.html       # Test page (pure code, invented names)
@@ -161,6 +162,7 @@ portal/
     ├── update.js, brother-updates.js, resume-bank.js   # one script per Brother updates page
     ├── attendance.js, standards-board.js, treasurer.js, service.js, pd-hours.js, marshal.js, semester.js, settings.js,
     │   member.js, excuse.js, log-service.js, log-pd.js    # one script per Chapter Ops page
+    ├── minutes-core.js, minutes.js, minutes-edit.js   # Chapter minutes: pure code, the page, the Scribe's page
     ├── site-admin.js       # Admin → Website (rush page)
     └── family-tree-core.js, family-tree.js, portal-links-core.js, ops-photos.js, …
 ```

@@ -279,9 +279,9 @@ function getAt(tree, ps) {
   for (var i = 0; i < ps.length; i++) { if (!isObj(cur)) return undefined; cur = cur[ps[i]]; }
   return cur === null ? undefined : cur;
 }
-function prune(v) {   // the database keeps no null and no empty object
+function prune(v) {   // the database keeps no null and no empty object, and a list as an object with the keys 0, 1, 2
   if (v === null || v === undefined) return undefined;
-  if (!isObj(v)) return v;
+  if (typeof v !== 'object') return v;
   var out = {}, any = false;
   Object.keys(v).forEach(function (k) { var c = prune(v[k]); if (c !== undefined) { out[k] = c; any = true; } });
   return any ? out : undefined;
@@ -1053,6 +1053,35 @@ refuses('Early Alumnus: a key that is not a term code is refused, admins include
   ['service', 'pdHours'].forEach(function (node) {
     ok(node + ': who may send is the same rule as an excuse', at(R, [node, '$termId', '$uid', '$id', '.write']) === at(R, ['excuses', '$termId', '$uid', '$id', '.write']), 'the .write differs');
   });
+})();
+
+// ── 13. Chapter minutes: brothers read what is published, never a draft and never a pledge; attendance holders write. ──
+(function () {
+  var w = clone(BW);
+  w.users.SC1 = { role: 'brother', status: 'active', perms: { attendance: true } };
+  w.users.SV1 = { role: 'brother', status: 'active', perms: { service: true, pd: true, standards: true, settings: true, finance: true, pledges: true, members: true } };
+  w.users.CO1 = { role: 'brother', status: 'coop' };
+  w.users.AL1 = { role: 'brother', status: 'alumnus' };
+  w.users.NS1 = { role: 'brother' };
+  w.users.PO1 = { role: 'pnm' };
+  w.users.PS1 = { role: 'brother', status: 'pending' };
+  function mins(o) { var m = { title: 'Chapter 2', date: '2027-01-24', present: 72, active: 88, publishedAt: STAMP, publishedBy: 'SC1', links: [{ label: 'Shirts', url: 'https://forms.example.com/a', due: '2027-01-31' }], sections: { service: 'x' } }; Object.keys(o || {}).forEach(function (k) { m[k] = o[k]; }); return m; }
+  w.minutes = { S27: { m1: mins() } };
+  w.minutesDrafts = { S27: { m2: { title: 'Not ready' } } };
+  ['AD1', 'BR1', 'SC1', 'SV1', 'CO1', 'AL1', 'NS1'].forEach(function (who) { ok('Minutes: ' + who + ' reads a term', canRead(w, who, 'minutes/S27')); });
+  ['PN1', 'PO1', 'PD1', 'PS1', null].forEach(function (who) { ok('Minutes: ' + (who || 'nobody signed out') + ' cannot (pledges, pending sign-ups)', !canRead(w, who, 'minutes/S27') && !canRead(w, who, 'minutes/S27/m1')); });
+  ['AD1', 'SC1'].forEach(function (who) { ok('Minutes drafts: ' + who + ' reads them', canRead(w, who, 'minutesDrafts/S27')); });
+  ['BR1', 'SV1', 'CO1', 'AL1', 'PN1', 'PD1', null].forEach(function (who) { ok('Minutes drafts: ' + (who || 'nobody signed out') + ' cannot', !canRead(w, who, 'minutesDrafts/S27') && !canRead(w, who, 'minutesDrafts/S27/m2')); });
+  ['minutes', 'minutesDrafts'].forEach(function (n) { ok(n + ': no one reads every term at once', !canRead(w, 'AD1', n)); });
+  var publish = { 'minutes/S27/m2': mins(), 'minutesDrafts/S27/m2': null };
+  ['AD1', 'SC1'].forEach(function (who) { allows('Minutes: ' + who + ' saves a draft', w, who, one('minutesDrafts/S27/m3', { title: 'x' })); allows('Minutes: ' + who + ' publishes and clears the draft in one update', w, who, publish); allows('Minutes: ' + who + ' corrects published ones', w, who, one('minutes/S27/m1', mins({ correctedAt: STAMP, correctedNote: 'x' }))); });
+  ['BR1', 'SV1', 'PN1', 'PD1'].forEach(function (who) { refuses('Minutes: ' + who + ' cannot publish', w, who, one('minutes/S27/m2', mins()), 'no .write grants /minutes/S27/m2'); refuses('Minutes: ' + who + ' cannot write a draft', w, who, one('minutesDrafts/S27/m3', { title: 'x' }), 'no .write grants /minutesDrafts/S27/m3'); });
+  allows('Minutes: an admin deletes one', w, 'AD1', one('minutes/S27/m1', null));
+  refuses('Minutes: the Scribe cannot delete published ones', w, 'SC1', one('minutes/S27/m1', null), 'no .write grants /minutes/S27/m1');
+  refuses('Minutes: nobody clears a term in one write', w, 'AD1', one('minutes/S27', null), 'no .write grants /minutes/S27');
+  [['no title', { title: null }], ['a long title', { title: new Array(123).join('x') }], ['a date that is not one', { date: 'Jan 24' }], ['no publisher', { publishedBy: null }], ['no publish time', { publishedAt: null }]].forEach(function (c) { refuses('Minutes: ' + c[0] + ' is refused, admins included', w, 'AD1', one('minutes/S27/m2', mins(c[1])), '/minutes/S27/m2 .validate'); });
+  refuses('Minutes: a link must be http(s)', w, 'AD1', one('minutes/S27/m2', mins({ links: [{ label: 'x', url: 'javascript:alert(1)' }] })), '/minutes/S27/m2/links/0/url .validate');
+  refuses('Minutes: so must the slides', w, 'AD1', one('minutes/S27/m2', mins({ slidesUrl: 'javascript:alert(1)' })), '/minutes/S27/m2/slidesUrl .validate');
 })();
 
 console.log('');

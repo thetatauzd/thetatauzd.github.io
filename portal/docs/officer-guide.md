@@ -36,6 +36,19 @@ enter an adjustment for it: that would credit it twice. A lock-in held before th
 old term. The September 2026 lock-in was credited by hand from the old sheet; leave its event type as Other (changing
 it to Lock In would credit it twice).
 
+**Write minutes** (Chapter Ops menu)
+1. Press **New minutes** and pick the chapter from the events list. The title, date, start time and count present fill in
+   from roll call, so take roll first.
+2. Paste each slide under its heading. Put every form under **Links and forms** with its due date: brothers see it under
+   Due soon until that day. Put motions and votes under **New business**.
+3. The draft saves itself and only officers can see it. Press **Publish** when it is ready. Every brother can then read
+   it; pledges cannot.
+4. **Copy for email** copies the whole text, ready to paste into the email you send the chapter.
+- Leave out ritual, anything said about a pledge, names next to demerits or money, phone numbers and payment addresses.
+  The page warns about what it can spot, not everything.
+- To fix something later, open it, change it, say what changed and publish again. Brothers see "Corrected" and your note.
+- Publish the last chapter's minutes before the next semester is started: the page works on the current semester only.
+
 **If something goes wrong**
 - Your phone reloaded or locked: open the event again and say **OK** to "Restore it?". Your taps are kept on the phone
   until you save.
@@ -393,6 +406,7 @@ and the sections follow what your capability may read.
 - **Stats**: standing, demerits with a dated history, free chapter absences left,
   attendance, dues and fees, service hours, PD hours, pledge progress for PNMs, and **Past terms** (from Spring 2027). The portal
   home shows one "Your standing" card: Demerits, Standing, Balance due, Service hours and, from Spring 2027, PD hours.
+- **Chapter minutes** (brothers): what happened at each chapter, the forms due soon, and every link by week.
 - **Request an excuse**: tick every event it covers. For partial absences choose *Arriving late* or *Leaving early*
   (you'll be marked present). Send it 24 h ahead. For sickness the bylaws ask for a doctor's note; a photo of it is optional. Take it back while it is pending. Only you,
   the exec officers and admins can read your reason.
