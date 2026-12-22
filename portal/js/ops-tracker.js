@@ -165,7 +165,7 @@
       else if (x && x.status === 'pending') cell = pill('Absent · excuse pending', 'warn');
       else cell = pill('Absent', credit && !(typeDef.unexcused || typeDef.excused) ? '' : 'bad');
       // Phones: the title with the mark at its right, then "Nov 29 | Chapter" (stack-table cell roles)
-      return '<tr><td>' + esc(ev.title) + '</td><td class="stack-meta">' + esc(day(ev.date)) + '</td><td class="att-type stack-meta">' + esc(typeDef.label) + '</td><td class="att-you stack-key">' + cell + '</td></tr>';
+      return '<tr><td>' + esc(ev.title) + '</td><td class="stack-meta' + (ev.date ? '' : ' stack-skip') + '">' + esc(day(ev.date)) + '</td><td class="att-type stack-meta">' + esc(typeDef.label) + '</td><td class="att-you stack-key">' + cell + '</td></tr>';
     });
     $('att-tbody').innerHTML = rowsHtml.length ? rowsHtml.join('') : '<tr><td colspan="4" class="section-empty">No events recorded' + yet + ' this term.</td></tr>';
     $('excuse-hours').textContent = p.attendance.excuseHoursBefore;

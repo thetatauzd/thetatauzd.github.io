@@ -503,7 +503,7 @@
       var tr = document.createElement('tr');
       var uploadedAt = item.uploadedAt ? shortDay(item.uploadedAt) : '—';
 
-      var titleTd = el('td');
+      var titleTd = el('td', 'wide');
       titleTd.appendChild(document.createTextNode(item.title || ''));
       // The photo this issue's email shows. Changing it saves straight away.
       var photoRow = el('label', 'nl-row-photo', 'Email photo: ');
@@ -520,10 +520,12 @@
       var note = el('div', 'nl-mail-note');
       titleTd.appendChild(note);
       tr.appendChild(titleTd);
-      tr.appendChild(el('td', '', issueMonth(item.date)));
-      tr.appendChild(el('td', '', uploadedAt));
+      var dateTd = el('td', '', issueMonth(item.date)), upTd = el('td', '', uploadedAt);
+      dateTd.setAttribute('data-label', 'Date'); upTd.setAttribute('data-label', 'Uploaded');   // phones: css/portal.css, "Edit table"
+      tr.appendChild(dateTd);
+      tr.appendChild(upTd);
 
-      var actions = el('td', 'actions');
+      var actions = el('td', 'actions wide');
       var view = el('a', 'tap', 'View');
       view.href = item.fileURL || '';
       view.target = '_blank';

@@ -39,7 +39,7 @@
     $('ev-count').textContent = list.length + ' events';
     $('ev-tbody').innerHTML = list.length ? list.map(function (ev) {
       var def = S.eventTypes[ev.type] || S.eventTypes.other;
-      return '<tr><td><strong>' + esc(ev.title) + '</strong></td><td class="stack-meta">' + esc(fmtDate(ev.date)) + '</td><td class="stack-meta">' + esc(ev.time || '') + '</td><td class="stack-meta">' + esc(def.label) + '</td><td class="stack-key">' + (ev.recorded ? 'taken' : '<span style="color:var(--muted);">not yet</span>') + '</td>' +
+      return '<tr><td><strong>' + esc(ev.title) + '</strong></td><td class="stack-meta' + (ev.date ? '' : ' stack-skip') + '">' + esc(fmtDate(ev.date)) + '</td><td class="stack-meta">' + esc(ev.time || '') + '</td><td class="stack-meta">' + esc(def.label) + '</td><td class="stack-key">' + (ev.recorded ? 'taken' : '<span style="color:var(--muted);">not yet</span>') + '</td>' +
         '<td>' + (ev.recorded ? '' : '<button type="button" class="btn-text ev-del" data-id="' + esc(ev.key) + '">remove</button>') + '</td></tr>';
     }).join('') : '<tr><td colspan="6" class="section-empty">Nothing scheduled yet.</td></tr>';
     $('ev-tbody').querySelectorAll('.ev-del').forEach(function (b) {

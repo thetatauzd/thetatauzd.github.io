@@ -332,6 +332,28 @@
    * Guard against the browser back-button restoring a cached authenticated page.
    * On bfcache restore, re-lock the page and verify the user is still signed in.
    */
+  /**
+   * Phones: in a table.edit-table.row-fold each row shows only its .fold-keep cell until its Edit button (ROW_MORE)
+   * is tapped (css/portal.css, "Edit table"). openRows(tbody) lists the open rows by their data-uid or data-key;
+   * openRows(tbody, list) opens them again after the rows were redrawn.
+   */
+  var ROW_MORE = '<button type="button" class="btn-text row-more" aria-expanded="false">Edit</button>';
+  function setRowOpen(tr, open) {
+    var b = tr.querySelector('.row-more');
+    tr.classList.toggle('is-open', open);
+    if (b) { b.setAttribute('aria-expanded', String(open)); b.textContent = open ? 'Close' : 'Edit'; }
+  }
+  function openRows(tbody, list) {
+    var id = function(tr) { return tr.getAttribute('data-uid') || tr.getAttribute('data-key'); };
+    if (!list) return Array.prototype.map.call(tbody.querySelectorAll('tr.is-open'), id);
+    Array.prototype.forEach.call(tbody.querySelectorAll('tr'), function(tr) { if (list.indexOf(id(tr)) !== -1) setRowOpen(tr, true); });
+    return list;
+  }
+  if (global.document && global.document.addEventListener) global.document.addEventListener('click', function(e) {
+    var b = e.target && e.target.closest ? e.target.closest('.row-more') : null;
+    if (b) setRowOpen(b.closest('tr'), !b.closest('tr').classList.contains('is-open'));
+  });
+
   function installBfcacheGuard() {
     if (bfcacheGuardInstalled) return;
     bfcacheGuardInstalled = true;
@@ -745,6 +767,8 @@
 
   global.PortalAuth = {
     getAuth: getAuth,
+    ROW_MORE: ROW_MORE,
+    openRows: openRows,
     setPersistence: setPersistence,
     getUserProfile: getUserProfile,
     getCurrentUserProfile: getCurrentUserProfile,

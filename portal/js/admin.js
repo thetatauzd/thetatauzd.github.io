@@ -64,13 +64,13 @@
     tr.setAttribute('data-uid', uid);
     if (!C.isActiveStatus(u.status, settings)) tr.classList.add('row-muted');
     tr.innerHTML =
-      '<td><a class="member-name" href="member?uid=' + encodeURIComponent(uid) + '" title="Open their full record">' + esc(u.name || '—') + '</a> <button type="button" class="btn-text rename-btn" data-uid="' + uid + '">rename</button>' +
-        (classOf[uid] ? '<span class="member-class">' + esc(classOf[uid]) + ' class</span>' : '') + '<span class="member-email">' + esc(u.email || '') + '</span></td>' +
-      '<td><input type="text" class="roll-input" data-uid="' + uid + '" value="' + esc(u.rollNumber || '') + '" placeholder="—"><span class="roll-saved hidden" data-for="' + uid + '">saved</span></td>' +
-      '<td>' + statusSelect(uid, u.status || 'active') + pledgedSelect(uid, u) + '</td>' +
-      '<td><div class="pos-chips">' + positionChips(u.positions) + '<button type="button" class="pos-edit" data-uid="' + uid + '">' + (Object.keys(u.positions || {}).length ? 'Edit' : '+ Add') + '</button></div></td>' +
-      '<td class="access-cell">' + accessCell(u) + '</td>' +
-      '<td><button type="button" class="btn-delete-user" data-uid="' + uid + '" data-name="' + esc(u.name || u.email || uid) + '">Delete</button></td>';
+      '<td class="fold-keep"><a class="member-name" href="member?uid=' + encodeURIComponent(uid) + '" title="Open their full record">' + esc(u.name || '—') + '</a> <button type="button" class="btn-text rename-btn" data-uid="' + uid + '">rename</button>' +
+        (classOf[uid] ? '<span class="member-class">' + esc(classOf[uid]) + ' class</span>' : '') + '<span class="member-email">' + esc(u.email || '') + '</span>' + PortalAuth.ROW_MORE + '</td>' +
+      '<td data-label="Roll #"><input type="text" class="roll-input" data-uid="' + uid + '" value="' + esc(u.rollNumber || '') + '" placeholder="—"><span class="roll-saved hidden" data-for="' + uid + '">saved</span></td>' +
+      '<td data-label="Status">' + statusSelect(uid, u.status || 'active') + pledgedSelect(uid, u) + '</td>' +
+      '<td class="wide" data-label="Positions"><div class="pos-chips">' + positionChips(u.positions) + '<button type="button" class="pos-edit" data-uid="' + uid + '">' + (Object.keys(u.positions || {}).length ? 'Edit' : '+ Add') + '</button></div></td>' +
+      '<td class="access-cell wide" data-label="Access">' + accessCell(u) + '</td>' +
+      '<td class="wide"><button type="button" class="btn-delete-user" data-uid="' + uid + '" data-name="' + esc(u.name || u.email || uid) + '">Delete</button></td>';
     return tr;
   }
 
@@ -79,10 +79,10 @@
     var ask = C.signupRequest(u);
     function opt(v, label) { return '<option value="' + v + '"' + (ask.status === v ? ' selected' : '') + '>' + label + '</option>'; }
     tr.innerHTML =
-      '<td>' + esc(u.name || '—') + '<div class="asked-for">Asked for: ' + esc(ask.label) + '</div></td><td>' + esc(u.email || '—') + '</td>' +
-      '<td><input type="text" class="roll-input" data-uid="' + uid + '" value="' + esc(u.rollNumber || '') + '" placeholder="—"><span class="roll-saved hidden" data-for="' + uid + '">saved</span></td>' +
-      '<td><select class="approve-as" data-uid="' + uid + '">' + opt('active', 'Active brother') + opt('pnm', 'Pledge') + opt('alumnus', 'Alumnus') + '</select></td>' +
-      '<td><button type="button" class="btn btn-primary btn-small btn-approve" data-uid="' + uid + '" style="margin:0 0.25rem 0 0;">Approve</button>' +
+      '<td class="wide"><strong>' + esc(u.name || '—') + '</strong><div class="asked-for">Asked for: ' + esc(ask.label) + '</div></td><td class="wide" data-label="Email">' + esc(u.email || '—') + '</td>' +
+      '<td data-label="Roll #"><input type="text" class="roll-input" data-uid="' + uid + '" value="' + esc(u.rollNumber || '') + '" placeholder="—"><span class="roll-saved hidden" data-for="' + uid + '">saved</span></td>' +
+      '<td data-label="Approve as"><select class="approve-as" data-uid="' + uid + '">' + opt('active', 'Active brother') + opt('pnm', 'Pledge') + opt('alumnus', 'Alumnus') + '</select></td>' +
+      '<td class="wide"><button type="button" class="btn btn-primary btn-small btn-approve" data-uid="' + uid + '" style="margin:0 0.25rem 0 0;">Approve</button>' +
       '<button type="button" class="btn-delete-user" data-uid="' + uid + '" data-name="' + esc(u.name || u.email || uid) + '">Delete</button></td>';
     return tr;
   }
@@ -121,6 +121,7 @@
 
   function render() {
     var pendingBody = $('tbody-pending'), memBody = $('tbody-members');
+    var open = PortalAuth.openRows(memBody);   // phones: a row opened with Edit stays open when the list redraws
     pendingBody.innerHTML = ''; memBody.innerHTML = '';
     var q = ($('member-search').value || '').trim().toLowerCase();
     var f = $('member-filter').value;
@@ -154,6 +155,7 @@
     $('count-pending').textContent = pending;
     $('count-members').textContent = members;
     $('card-pending').classList.toggle('hidden', pending === 0);
+    PortalAuth.openRows(memBody, open);
     if (members === 0) memBody.innerHTML = '<tr><td colspan="6" class="section-empty">No one matches.</td></tr>';
     $('card-migrate').style.display = needsUpgrade ? '' : 'none';
     $('migrate-count').textContent = needsUpgrade;

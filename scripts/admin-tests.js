@@ -90,7 +90,8 @@ function page(opts) {
   vm.runInContext(read('portal/js/ops-core.js'), context, { filename: 'portal/js/ops-core.js' });
   vm.runInContext(read('portal/js/family-tree-core.js'), context, { filename: 'portal/js/family-tree-core.js' });
   var settings = sandbox.OpsCore.withDefaults({});
-  sandbox.PortalAuth = { requireAdmin: function () { return Promise.resolve({ uid: 'ADMIN', name: 'Test Admin', role: 'admin' }); }, initNav: function () {} };
+  sandbox.PortalAuth = { requireAdmin: function () { return Promise.resolve({ uid: 'ADMIN', name: 'Test Admin', role: 'admin' }); }, initNav: function () {},
+    ROW_MORE: '<button type="button" class="btn-text row-more" aria-expanded="false">Edit</button>', openRows: function (tbody, list) { return list || []; } };
   sandbox.PortalOps = { loadSettings: function () { return Promise.resolve(settings); }, needsUpgrade: function (u) { return !(u && u.status); },
     currentTerm: function () { return 'F26'; } };
   vm.runInContext(read('portal/js/admin.js'), context, { filename: 'portal/js/admin.js' });

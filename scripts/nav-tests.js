@@ -442,7 +442,7 @@ var titleCase = navLabels.filter(function (l) { return NAMES.indexOf(l) === -1 &
 eq('menu labels are sentence case (names aside)', titleCase, []);
 ok('menu labels include the sentence-case ones', ['Family tree', 'Event timer', 'Service hours', 'Semester setup', 'Chapter settings', 'User management', 'Portal links'].every(function (l) { return navLabels.indexOf(l) !== -1; }));
 var trHtml = fs.readFileSync(path.join(root, 'portal/tracker.html'), 'utf8');
-ok('Stats: the menu label, tab title and header say Stats', /href: 'tracker', label: 'Stats'/.test(src) && /<title>Stats<\/title>/.test(trHtml) && /<h1>Stats<\/h1>/.test(trHtml) && !/Theta Tau Tracker/.test(trHtml + src));
+ok('Stats: the menu label, tab title and page heading say Stats', /href: 'tracker', label: 'Stats'/.test(src) && /<title>Stats<\/title>/.test(trHtml) && /<h1 class="page-title">Stats<\/h1>/.test(trHtml) && !/Theta Tau Tracker/.test(trHtml + src));
 
 console.log('');
 console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
