@@ -438,6 +438,19 @@ function markupChecks() {
   check('page: config loads before the sign-up script', ci !== -1 && si !== -1 && ci < si);
   check('page: design.css is bumped past v=1', /css\/design\.css\?v=([2-9]|\d\d+)"/.test(html));
   check('page: archive code still there', html.indexOf("firebase.database().ref('newsletters')") !== -1 && html.indexOf('id="newsletter-grid"') !== -1);
+  // An issue month must read the same everywhere: new Date('2026-08') is midnight UTC, still July in South Carolina.
+  var fmt = (html.match(/function formatDate\(value\) \{[\s\S]*?\n          \}/) || [''])[0], oldTz = process.env.TZ;
+  check('page: formatDate found', fmt !== '');
+  var formatDate = new Function('escapeHtml', fmt + '; return formatDate;')(function (x) { return 'esc:' + x; });
+  ['America/New_York', 'America/Los_Angeles', 'UTC', 'Asia/Tokyo'].forEach(function (tz) {
+    process.env.TZ = tz;
+    function same(v, y, m) { return formatDate(v) === new Date(y, m, 15).toLocaleDateString(undefined, { year: 'numeric', month: 'long' }); }
+    check('page: 2026-08 reads August 2026 in ' + tz, same('2026-08', 2026, 7), formatDate('2026-08'));
+    check('page: 2026-01 reads January 2026 in ' + tz, same('2026-01', 2026, 0), formatDate('2026-01'));
+    check('page: a full date keeps its month in ' + tz, same('2026-11-01', 2026, 10), formatDate('2026-11-01'));
+  });
+  if (oldTz === undefined) delete process.env.TZ; else process.env.TZ = oldTz;
+  check('page: an empty issue date shows nothing, junk is escaped', formatDate('') === '' && formatDate('soon') === 'esc:soon');
   check('page: no em dash in the new section', ((html.match(/<section id="subscribe"[\s\S]*?<\/section>/) || [''])[0]).indexOf('\u2014') === -1);
 
   var cfg = read('js/newsletter-config.js');
