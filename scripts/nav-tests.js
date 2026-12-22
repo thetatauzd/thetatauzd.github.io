@@ -37,7 +37,7 @@ function navHrefs(group, profile) {
 var GUIDE = 'https://github.com/thetatauzd/thetatauzd.github.io/blob/main/portal/docs/officer-guide.md';
 var ME = ['/portal', 'voting', 'tracker', 'excuse', 'log-service', 'family-tree', 'resume-bank', '/'];
 var OPS = ['attendance', 'standards-board', 'treasurer', 'service', 'marshal', 'brother-updates', 'semester', 'settings', GUIDE];
-var ADMIN = ['admin', 'portal-links', 'newsletters-admin', 'site-admin', 'import-updates', 'standards', 'regent', 'history'];
+var ADMIN = ['admin', 'portal-links', 'newsletters-admin', 'site-admin', 'standards', 'regent', 'history'];
 
 ok('PortalAuth.navSheetHtml exists', A && typeof A.navSheetHtml === 'function');
 if (!A || typeof A.navSheetHtml !== 'function') {
@@ -124,10 +124,9 @@ eq('admin: own pages (with timer), all of Chapter Ops, all of Admin', hrefs(h),
   ['/portal', 'voting', 'tracker', 'excuse', 'log-service', 'family-tree', 'resume-bank', 'timer', '/'].concat(OPS, ADMIN));
 eq('admin: headings in order, Voting inside Admin', labels(h), ['Jordan Admin', 'Chapter Ops', 'Admin', 'Voting']);
 ok('admin: the Officer guide opens in a new tab', h.indexOf('<a href="' + GUIDE + '" target="_blank" rel="noopener">Officer guide</a>') !== -1);
-eq('Fall 2026 import: in the Admin menu, after Website; an exec with every capability who is not an admin never sees it',
-  [h.indexOf('<a href="import-updates">Fall 2026 import</a>') !== -1,
-    hrefs(A.navSheetHtml({ role: 'member', name: 'Exec Example', perms: { members: true, settings: true, finance: true, standards: true, tree: true } })).indexOf('import-updates')],
-  [true, -1]);
+eq('every portal page the menus name exists', ['me', 'ops', 'admin'].reduce(function (out, g) {
+  return out.concat(navHrefs(g, { role: 'admin', name: 'Jordan Admin', updateTerm: 'S27' }));
+}, []).filter(function (x) { return !/^(\/|https:)/.test(x) && !fs.existsSync(path.join(root, 'portal', x + '.html')); }), []);
 
 // Parity with the laptop menus for every profile above.
 [brother, treasurer, admin, { role: 'member', name: 'Lee Lab', perms: { attendance: true, service: true } }].forEach(function (p) {

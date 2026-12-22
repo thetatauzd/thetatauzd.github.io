@@ -376,7 +376,6 @@
       { href: 'portal-links', label: 'Portal links' },
       { href: 'newsletters-admin', label: 'Newsletters' },
       { href: 'site-admin', label: 'Website' },
-      { href: 'import-updates', label: 'Fall 2026 import' },
       { section: 'Voting' },
       { href: 'standards', label: 'Standards' },
       { href: 'regent', label: 'Regent view' },

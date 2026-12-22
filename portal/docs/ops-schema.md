@@ -200,8 +200,7 @@ pledgeAttendance/{classId}/{meetingId}/{uid} { present, markedBy, markedAt }
 Each semester every brother (active, co-op, abroad) and every pledge sends an update: his status for the semester, an
 Early Alumnus request and his info. The math is pure in `ops-core.js` (`mustSendUpdate`, `openUpdateTerm`,
 `nextTerm`, `termStartDay`, `isUpdateExempt`, `portalPath`, `updateReturnPath`, `nextStatus`, `statusChanges`, `brotherListDiff`, `listText`, `formulaLike`, `listNameMatches`, `earlyAlumEntries`, `duesStatusFlag`, `termDuesCharge`, `gradTermFromText`,
-`gradText`, `updateCounts`, `updateNotSent`, `earlyAlumRequests`, `statusesToApply`, `startStatusChanges`, `startDuesPayers`, `startCarryUids`, `windowState`, `accountDeleteWrites`, `earlyAlumApproved`, `adminsAfter`, `alumniBeforeGrad`, `earlyAlumDecision`, `sheetCell`, `httpsUrl`, `linkedinUrl`, `resumeBankRows`; the Fall 2026 import: `parseCsv`, `importHeaderMap`,
-`importRow`, `namesAgree`, `importNamesAgree`, `importPlan`, `importWrites`, `IMPORT_SOURCE`). `members` is the capability
+`gradText`, `updateCounts`, `updateNotSent`, `earlyAlumRequests`, `statusesToApply`, `startStatusChanges`, `startDuesPayers`, `startCarryUids`, `windowState`, `accountDeleteWrites`, `earlyAlumApproved`, `adminsAfter`, `alumniBeforeGrad`, `earlyAlumDecision`, `sheetCell`, `httpsUrl`, `linkedinUrl`, `resumeBankRows`, `namesAgree`). `members` is the capability
 ("Member records").
 
 ```
@@ -279,7 +278,6 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   - `PortalMembers.send` (`portal/js/members-db.js`, the update page): `memberRecords`, `memberProfiles`,
     `memberPhotos`, `updates/{term}/{uid}` and, when an officer sends, the `enteredBy` marks;
   - `PortalMembers.openWindow` (Semester Setup): `updateWindows`;
-  - the Fall 2026 import (`OpsCore.importWrites`): `memberRecords` and `memberProfiles`;
   - Delete on User Management (`OpsCore.accountDeleteWrites`): removes `memberRecords`, `memberProfiles` and
     `memberPhotos`;
   - the Brother updates screen (below): `earlyAlum`, the `applied*` marks (Apply) and the `brotherList` marks;
@@ -408,42 +406,10 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   he may remove his own photo. Delete on User Management (admin) removes `memberRecords/{uid}`, `memberProfiles/{uid}`
   and `memberPhotos/{uid}` with `users/{uid}` and `directory/{uid}` in one update (`OpsCore.accountDeleteWrites`); his
   ledger, attendance, status history and semester updates stay, and the confirm says so.
-- **The Fall 2026 import** (`import-updates.html`, `js/import-updates.js`; admins only, "Fall 2026 import" in the
-  Admin menu). The admin downloads the Brother Updates Fall 2026 (Responses) sheet as a .csv file and picks it. The
-  file is read in the browser and never uploaded, and it must never be added to the repository. `OpsCore.parseCsv`
-  reads the cells (quoted cells, doubled quotes, line breaks inside, CRLF, a byte order mark; a cut-off quote is
-  refused, and so is a file with characters that could not be read, U+FFFD, as when Excel saves it as Windows-1252). `OpsCore.importHeaderMap` finds each question by its header (trimmed, lower case, spaces and line breaks
-  made one; the co-op details before co-op, the resume bank question before the resume upload); no Timestamp, Name or
-  Roll Number column, or two columns for one question, stops it. Co-op or abroad, its details, the Early Alumnus
-  answer and the picture (columns L, M, N and T) are never imported. `OpsCore.importRow(map, cells)` converts one
-  answer: GPA only when the whole cell is one (3.5, 3.50/4.0, 3.8 GPA), 0 to 4, two decimals, never guessed from a
-  number in other text ("1st semester" is reported); graduation through `gradTermFromText` (a short form like
-  "Spring '28" is reported for a hand fix, never guessed); birthday YYYY-MM-DD from M/D/YYYY (four-digit year);
-  phone its 10 digits; emails lower case; LinkedIn made `https://www.linkedin.com/...` and kept only when
-  `linkedinUrl` takes it; the resume (a Drive `open?id=` link) made `https://drive.google.com/file/d/<id>/view`, kept
-  only when the bank answer starts with y and `httpsUrl` takes it (`resumeBankOk` true or false); bio and technical
-  societies at most 1000, major and minor at most 200 (longer is reported, never cut); N/A, none or a dash left out.
-  Anything it cannot take is left out and named on the page. Its `fields` are the stored keys the file's columns
-  answer. `OpsCore.importPlan` groups answers by roll (`rollKey`) and matches them to the one brother account with
-  that roll (pending and pledge accounts left out). In a group, each answer whose name does not agree with the
-  account's is its own Not matched row (`OpsCore.importNamesAgree`: the last names agree, the Family Tree card's
-  `namesAgree`, and so do the first names, the same or one starting the other, so a brother who shares a last name
-  and mistypes a roll never lands on the other's record); of his answers the latest wins (by Timestamp; the later row
-  on a tie; two with a time it cannot read are reported) and only his older ones count as replaced. No roll, no
-  account or two accounts list every answer. An answer is not imported either while a later answer with his name is
-  not matched (a mistyped roll on the later one). Skipped, with why: a brother whose update was sent on the site
-  (`updates/{term}/{uid}` of any update window's term; members-db only restamps a part he changed, so a send with no
-  change keeps the import's source) or whose record or profile has any source but `form-F26-import` (his own update,
-  an officer's, or data with no source), so the import never overwrites his own data. A key whose question is not in
-  the file (a deleted or renamed column, named on the page) keeps what the import stored before; a resume link is
-  kept only with the bank OK. A part with the same values as the import stored before is not written, so importing
-  the same file again writes nothing. On Import (and the confirm) the page reads `directory`, `memberRecords`,
-  `memberProfiles`, `updateWindows` and `updates/{term}` of every window's term again and writes nothing when the
-  plan changed since the preview. `OpsCore.importWrites` is ONE multi-path update: `memberRecords/{uid}` and
-  `memberProfiles/{uid}`, each changed part written whole with `updatedAt`, `updatedBy` (the admin) and `source:
-  'form-F26-import'`, or null when a corrected file leaves it empty. No audit row (`imports/` is `.write: false`): the
-  stamps on each record are the trail. It needs the rules for these nodes published first; until then it says the
-  member records cannot be read yet. `scripts/import-updates-tests.js` and `scripts/rules-check.js` (10l) pin it.
+- **The Fall 2026 form import** ran once (2026-12-21: 67 brothers), and its page and code were removed after it; git
+  history keeps them. The records and profiles it wrote still say `source: 'form-F26-import'`; no code reads that
+  value. The resume links it stored are files in the old chapter Gmail's Drive, so that account must stay
+  (`exec-handover.md` → Owner-only steps).
 - **Live (published 2026-12-16).** These seven nodes went live together with Phase 7 (below), with one
   `scripts/publish-rules.sh` run that named every changed top-level node; the script reported that the live rules
   match the file:
@@ -597,7 +563,6 @@ Regent View and Standards are admin-only.
 | semester | settings, attendance | the update window card (settings: open the next term's window, how many sent), new term (Start needs settings; dues and carry need finance; an admin when statuses change at Start, and nobody while they cannot be read; photos need admin), bulk event schedule (creating events needs attendance or standards) |
 | settings | settings | every bylaw number, event types, positions (only admins grant settings, standards, tree, members), statuses, history |
 | admin, portal-links, newsletters-admin, site-admin | admin | people, home page links, newsletters, public rush page settings |
-| import-updates | admin | the Fall 2026 form import (Admin menu "Fall 2026 import"): a .csv of the form's answers into member records and profiles, after a preview and a confirm |
 | standards, regent, history | admin | voting sessions, projector board, session history |
 | timer | everyone views; `rush_chair` and admin control | synced countdown |
 | voting | everyone; only `active` votes | enter the session code |

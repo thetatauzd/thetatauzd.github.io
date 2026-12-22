@@ -6,7 +6,7 @@
  * writes anything. He can come back and change it while the window is open.
  * The form is filled from a strict load (a read that fails shows that the page cannot load, never a blank form), and
  * Send sends only the boxes changed since then: a box he did not touch is never written, so a newer value saved
- * meanwhile (an officer's fill-in, the import, another tab) stays. His answer for the semester (status, away details,
+ * meanwhile (an officer's fill-in, another tab) stays. His answer for the semester (status, away details,
  * request) goes whole, only when it changed or none is stored, and PortalMembers.send refuses it when the stored one
  * changed since the page loaded it.
  *   ?uid=<uid>      an admin or members holder fills it in for a brother ("Entering for <name>"; marked entered by)

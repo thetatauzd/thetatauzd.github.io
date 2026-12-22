@@ -134,7 +134,6 @@ portal/
 ├── update.html           # The semester update (the takeover sends brothers here while a window is open)
 ├── brother-updates.html  # Officers (members capability): updates, statuses, Early Alumnus, Brother List sync
 ├── resume-bank.html      # Resumes members chose to share (every approved member)
-├── import-updates.html   # Admin: the one-time Fall 2026 form import (.csv read in the browser)
 ├── portal-links.html, site-admin.html   # Admin: home page links, public rush page
 ├── ops-tests.html       # Test page (pure code, invented names)
 ├── docs/                 # exec-handover.md, officer-guide.md, semester-checklist.md, ops-schema.md, specs/, plans/ (not served)
@@ -159,7 +158,7 @@ portal/
     ├── ops-tracker.js      # Stats and the home tiles
     ├── roster.js           # Sign-up autofill and the Brother List sync (PortalRoster; ROSTER_GATEWAY_URL)
     ├── members-db.js       # Brother updates data layer (PortalMembers: load, send, openWindow, loadTerm)
-    ├── update.js, brother-updates.js, resume-bank.js, import-updates.js   # one script per Brother updates page
+    ├── update.js, brother-updates.js, resume-bank.js   # one script per Brother updates page
     ├── attendance.js, standards-board.js, treasurer.js, service.js, marshal.js, semester.js, settings.js,
     │   member.js, excuse.js, log-service.js    # one script per Chapter Ops page
     ├── site-admin.js       # Admin → Website (rush page)

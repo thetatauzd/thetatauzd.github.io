@@ -89,7 +89,6 @@ only), so set a status by hand only when none of those gives it.
 | Page | What it does |
 |---|---|
 | User Management | Approve sign-ups; status, positions, rename, roll number, **Pledged in**; Make or Remove admin; Recompute permissions from positions; Delete (also removes his member record, profile and photo). Members are listed in sections by roll number |
-| Fall 2026 import | Once: the Brother Updates Fall 2026 form answers (.csv) into member records and profiles, after a preview and a confirm |
 | Portal Links | Home links (label, address, who sees them, hide), the chapter calendar link |
 | Newsletters | Publish an issue (Drive link), **Send me a test**, **Email subscribers** (about 1,500 emails a day) |
 | Website | The public rush page: open or close, titles, GroupMe and interest form, poster and event cards |
@@ -199,17 +198,14 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
   3. **Done 2026-12-21.** Move both Apps Script gateways to regent@thetatauzd.org (the Brother List now lives in the Workspace):
      `portal/apps-script/README.md` → Moving to the Workspace. Send the two new `/exec` URLs for the site change;
      the Brother List ping must show `"version":2` and `"missing":[]`.
-  4. **Done 2026-12-21** (67 brothers; 29 resume files shared). **Keep the old chapter Gmail
-     (thetatauusc@gmail.com):** the imported Resume bank links are files in its Drive, so deleting that account breaks
-     every one of them until brothers replace their link or the resumes move to the Workspace. How it was done:
-     download the "Brother Updates Fall 2026 (Responses)" sheet as a .csv (File → Download →
-     Comma-separated values), run Admin → **Fall 2026 import** with it, check **Not matched** and the preview, confirm,
-     then delete the .csv. Resume links point to files in the old chapter Gmail's form-upload folder, and only the
-     links of brothers who ticked the Resume bank are imported: after the import, open the **Resume bank** page and,
-     signed in as the chapter Gmail, share each file it lists, one at a time, "anyone with the link can view". Never
-     share the whole folder (it holds every upload, pictures and other resumes too) or the responses sheet.
-  5. Open the Spring 2027 window on Semester Setup (after the import, so each form opens filled in): **Opens on**
-     starts on today in December (Jan 1 if done in January, which opens it at once too), so press **Open the window**
+  4. **Done 2026-12-21:** the Fall 2026 form answers were imported (67 brothers; 29 resume files shared), and the
+     import page was removed afterwards. **Keep the old chapter Gmail (thetatauusc@gmail.com):** the imported Resume
+     bank links are files in its Drive, so deleting that account breaks every one of them until brothers replace their
+     link or the resumes move to the Workspace. If another of those files ever has to be shared, share that one file
+     ("anyone with the link can view"), never the whole form-upload folder (it holds every upload, pictures and other
+     resumes too) or the responses sheet.
+  5. Open the Spring 2027 window on Semester Setup (the imported answers are in, so each form opens
+     filled in): **Opens on** starts on today in December (Jan 1 if done in January, which opens it at once too), so press **Open the window**
      and check the confirm names that day. Never press it again with a
      later day while brothers are sending: that stops the window until then. Then send your own update, with your
      phone written with `+1` in front: that send is the first step of the first-send check below, and until you send,
@@ -259,8 +255,8 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 8. Photos count against the database's 1 GB (about 30 to 40 MB a semester): clear them each semester.
 9. There is no Firebase emulator: write paths are tested on the live database with "test" entries reversed after.
 10. Phones cache old files: every JS or CSS change needs the `?v=` bump on every `portal/*.html`.
-11. **Brother updates** (the semester update, Early Alumnus, the Brother List sync, the Resume bank, the Fall 2026
-    import) is built: `portal/docs/specs/2026-12-14-brother-updates-design.md`, `ops-schema.md` → Brother updates.
+11. **Brother updates** (the semester update, Early Alumnus, the Brother List sync, the Resume bank) is
+    built: `portal/docs/specs/2026-12-14-brother-updates-design.md`, `ops-schema.md` → Brother updates.
     Known gaps:
     - No page changes a graduation term while no update window is open: open the window, then fill in his update.
     - Stats and Demerits still show a "next term carry" for a Co-op or Abroad brother; Start never writes it.
@@ -274,8 +270,6 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
     - A profile value a brother clears falls back to the Family Tree's value on his card. The card matches a profile
       by roll number and a shared last name, so brothers (siblings) who share a last name and a mistyped roll could
       swap profiles, and a name typed "Last, First" may not match.
-    - The import takes a first name that starts the other (Chris and Christopher) as the same man, so two brothers
-      like that who share a last name and a mistyped roll could be mixed up: check Not matched and the preview.
 
 ---
 

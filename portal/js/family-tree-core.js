@@ -467,7 +467,7 @@
 
   /**
    * Whether an account's name and a tree member's (name or fullName) can be the same man: they share a last name
-   * (OpsCore.namesAgree, the rule the Fall 2026 import uses too). The account's last name is one of the tree name's or
+   * (OpsCore.namesAgree). The account's last name is one of the tree name's or
    * full name's words after the first, or the tree's last name is one of the account name's words after the first.
    * "Sam Rivera" agrees with "Samuel J. Rivera" and "Sam Rivera Garcia"; "Parker Pledge" does not agree with "Founder
    * Twelve", "Sam Parker" does not agree with "Parker Pledge", and a first name alone agrees with nobody.

@@ -351,10 +351,6 @@ and the sections follow what your capability may read.
   emails, birthday), his profile and his photo. Everything else stays: his ledger, attendance, status history,
   semester updates, officer marks (`updateMarks`), Early Alumnus decisions and sign-up autofill entries (`roster`,
   `rosterByName`). There is no undo.
-- **Fall 2026 import** (Admin menu, once): download the Brother Updates Fall 2026 (Responses) sheet as a .csv file and
-  pick it. The page shows what it would import and writes only after you confirm. Brothers who already sent an update
-  or saved their details on the site are skipped, and answers under **Not matched** need the roll or name fixed in the
-  file. Delete the downloaded file afterwards and never add it to the repository: it holds private details.
 - After changing what a position can do on Chapter Settings, press **Recompute permissions from positions** on User
   Management (or re-save each holder). Until then they keep their old permissions.
 - **Newsletters**: publish an issue (Drive link), **Send me a test**, then **Email subscribers** (about 1,500 emails a
