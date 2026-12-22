@@ -201,6 +201,7 @@ Design and reasons: `specs/2026-12-22-pd-hours-design.md`. The chapter passed th
 - `OpsCore.pdSummary(entries, settings, { pnm, term })` is the only place PD hours are added up. `applies` is false before `fromTerm` (`pdApplies`), so Fall 2026 shows and totals exactly what it did.
 - `perHourShort` is 0: falling short is shown and costs nothing. Above 0, a brother carries `hoursShort × perHourShort` into the next term together with the service shortfall, in one `rollover` entry whose note names both (`shortfallNote`). A pledge, or a new brother in the term he pledged, carries none.
 - Extra PD hours erase nothing. PD hours are not on the initiation checklist (`pledgeReadiness`); the Marshal page shows them.
+- A closed term on Stats shows what Start really carried (`rollover/{next term}/{uid}`), not a new calculation, and says "short" only when that was above 0 or he was a pledge: his status back then is not known. Demerits and Member Record leave the "of 5" and the carry out for people who owe no hours (`owesHours`).
 - `pdHours` is not in `PortalOps.DEMERIT_NODES`: it never changes a total. Semester Setup asks for it by name (`requireReadable(all, ['pdHours'])`) when `perHourShort` is above 0.
 - Kinds with `dated: false` (an offer, a job, research, a leadership role) have no day of their own: they are filed on the day they are sent and approving them skips the date check. The others follow the service date rules.
 - Bulk credit uses the same key as service: `bulk_{nameKey}_{yyyymmdd}`.
@@ -466,7 +467,7 @@ imports/...                retired Refresh-from-sheet reports (F26): old mismatc
 | proof/excuse, proof/service, proof/pd | Standards / Service+Marshal / `pd`; self (admin always) | self creates (≤ 400k chars, JPEG data URL; base64 characters only after the prefix) or deletes own; admin clears a term |
 | statusHistory | officers; self | admin, append-only |
 | imports | admin only | nobody (`.write: false`; retired, Phase 7, live 2026-12-16) |
-| changeLog | admin and any ops capability (finance, attendance, standards, service, pd, pledges, settings) | the same |
+| changeLog | admin, finance, attendance, standards, service, pledges, settings (it names demerits, buy-outs and excuse rulings) | the same; `pd` may only add a line |
 | portalLinks | every member | admin |
 | familyTree/members, photos, meta | every approved member | admin or `perms/tree` (exec by default); members may not hold `status` or `note`; name ≤ 80, roll a number, LinkedIn URL only; photo ≤ 90k chars JPEG data URL |
 | familyTree/private | the exec board: admin or `perms/tree` (chairs do not have it) | admin or `perms/tree`; `status` resigned or removed, `note` ≤ 1000, nothing else |

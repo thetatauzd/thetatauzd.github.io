@@ -167,6 +167,7 @@
       ? 'PD hours start in ' + C.termName(from) + '. Nobody can send any until that semester is started on Semester setup, and nothing is required before then.'
       : 'PD hours are switched off: the first term on Chapter settings is not a term like S27.');
     $('btn-bulk').disabled = !on;
+    $('card-progress').classList.toggle('hidden', !on);   // nothing is required yet, so nobody is met or short
     renderReview(); renderProgress(); renderKinds(); renderBulkList();
   }
 

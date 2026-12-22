@@ -84,6 +84,8 @@ no page to settle it.
 - Done: the rules (published 2026-12-16); **Member records** on the seven exec positions and **Recompute permissions
   from positions** (2026-12-21); both Apps Script gateways moved to regent@thetatauzd.org (2026-12-21); the Fall 2026
   import (2026-12-21: 67 brothers, 29 resume files shared).
+- PD hours, before Start: publish the rules, ship the pages, then press **Recompute permissions from positions** on User
+  Management (exec gets the PD hours capability) and give each PD chair the **Professional Development Chair** position.
 - Still to do, in order: open the Spring 2027 window (Opens on today) and do the Brother List first-send check on your
   own row (it starts with your own update sent with your phone written with `+1`, then you clear your own Phone cell in
   the Brother List by hand, because a phone that differs only in format is never listed); settle **Dues to fix**; then

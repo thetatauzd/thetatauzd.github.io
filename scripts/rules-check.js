@@ -1034,6 +1034,11 @@ refuses('Early Alumnus: a key that is not a term code is refused, admins include
   ['SV1', 'ST1', 'ML1', 'TR1', 'BR2'].forEach(function (who) { refuses('PD: ' + who + ' cannot approve', w, who, decide, 'no .write grants /pdHours/S27/BR1/mine/status'); });
   allows('PD: the chair credits two people at once', w, 'PC1', { 'pdHours/S27/BR1/bulk_talk_20270201': entry({ status: 'approved' }), 'pdHours/S27/PN1/bulk_talk_20270201': entry({ status: 'approved' }) });
   allows('PD: the chair logs the change', w, 'PC1', one('changeLog/S27/k1', { what: 'x' }));
+  w.changeLog = { S27: { k0: { what: 'someone else\'s demerits' } } };
+  ok('PD: the chair cannot read the change log (it names demerits, buy-outs and excuses)', !canRead(w, 'PC1', 'changeLog/S27') && !canRead(w, 'PC1', 'changeLog/S27/k0'));
+  refuses('PD: the chair cannot change a line of it', w, 'PC1', one('changeLog/S27/k0', { what: 'y' }), 'no .write grants /changeLog/S27/k0');
+  refuses('PD: the chair cannot delete a line of it', w, 'PC1', one('changeLog/S27/k0', null), 'no .write grants /changeLog/S27/k0');
+  refuses('PD: the chair cannot clear it', w, 'PC1', one('changeLog/S27', null), 'no .write grants /changeLog/S27');
   // Shape
   [['more than 24 hours', { hours: 25 }], ['hours below 0', { hours: -1 }], ['hours as text', { hours: '3' }], ['an unknown status', { status: 'ok' }], ['no title', { title: null }], ['a title over 200 characters', { title: new Array(202).join('x') }], ['no kind', { kind: null }]].forEach(function (c) {
     refuses('PD: ' + c[0] + ' is refused, admins included', w, 'AD1', one('pdHours/S27/BR1/new', entry(c[1])), '/pdHours/S27/BR1/new .validate');

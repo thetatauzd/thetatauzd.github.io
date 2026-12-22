@@ -554,10 +554,10 @@
     Promise.all([
       loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'),
       PortalOps.loadDirectory(),
-      PortalOps.db.ref('proof/excuse/' + t).once('value'), PortalOps.db.ref('proof/service/' + t).once('value'), PortalOps.db.ref('proof/pd/' + t).once('value')
+      PortalOps.db.ref('proof/excuse/' + t).once('value'), PortalOps.db.ref('proof/service/' + t).once('value'), PortalOps.db.ref('proof/pd/' + t).once('value').catch(function () { return null; })   // refused until an admin has pressed Recompute: the other two still download
     ]).then(function (r) {
-      var dir = r[1], zip = new global.JSZip(), n = 0;
-      [['excuses', r[2].val()], ['service', r[3].val()], ['pd', r[4].val()]].forEach(function (pair) {
+      var dir = r[1], zip = new global.JSZip(), n = 0, noPd = !r[4] ? ' PD photos are not in it: you cannot read them. Ask an admin to press Recompute on User Management.' : '';
+      [['excuses', r[2].val()], ['service', r[3].val()], ['pd', r[4] && r[4].val()]].forEach(function (pair) {
         Object.keys(pair[1] || {}).forEach(function (uid) {
           var who = C.nameKey((dir[uid] || {}).name || uid);
           Object.keys(pair[1][uid]).forEach(function (id) {
@@ -566,10 +566,10 @@
           });
         });
       });
-      if (!n) { setStatus('ph-status', 'No photos in ' + t + '.'); return null; }
+      if (!n) { setStatus('ph-status', 'No photos in ' + t + '.' + noPd, noPd ? 'error' : ''); return null; }
       return zip.generateAsync({ type: 'blob' }).then(function (blob) {
         var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'theta-tau-photos-' + t + '.zip'; a.click();
-        setStatus('ph-status', 'Downloaded ' + n + ' photos from ' + t + '.', 'success');
+        setStatus('ph-status', 'Downloaded ' + n + ' photos from ' + t + '.' + noPd, noPd ? 'error' : 'success');
       });
     }).catch(function (err) { setStatus('ph-status', err.message || 'Failed.', 'error'); }).then(function () { btn.disabled = false; });
   }

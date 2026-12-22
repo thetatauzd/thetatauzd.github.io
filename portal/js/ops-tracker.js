@@ -72,9 +72,9 @@
       current = PortalOps.currentTerm();
       var past = pastTermFromUrl();
       term = past || current;
-      return load(term).then(function (f) {
-        facts = f;
-        renderAll(past ? { asOf: C.closeDay(terms[past]), past: true } : {});
+      return Promise.all([load(term), past ? readCarried(past) : null]).then(function (got) {
+        facts = got[0];
+        renderAll(past ? { asOf: C.closeDay(terms[past]), past: true, carried: got[1] } : {});
         if (past) showReadOnly();
         else $('card-past').classList.toggle('hidden', !closedTerms().length);
         $('tracker-status').classList.add('hidden');
@@ -102,18 +102,32 @@
     $('card-past').classList.add('hidden');
   }
 
-  /** opts.asOf: the day the numbers are computed for (a closed term's close day; now when missing). opts.past: a closed term. */
+  /**
+   * What Start carried from closed term t for me: rollover/{the next term}/{me}, which Standards may have corrected
+   * since. 0 when nothing was carried (away that term, or on pledge rules); null when it could not be read.
+   */
+  function readCarried(t) {
+    var next = Object.keys(terms).filter(function (x) { return TERM_ID.test(x) && C.termOrder(x, t) > 0; }).sort(C.termOrder)[0];
+    if (!next) return Promise.resolve(null);
+    return PortalOps.db.ref('rollover/' + next + '/' + me.uid).once('value').then(function (s) {
+      var r = s.val();
+      return r && (!r.from || r.from === t) ? Number(r.points) || 0 : 0;
+    }).catch(function () { return null; });
+  }
+
+  /** opts.asOf: the day the numbers are computed for (a closed term's close day; now when missing). opts.past: a closed term, with opts.carried from readCarried. */
   function renderAll(opts) {
     opts = opts || {};
     var asOf = opts.asOf, past = !!opts.past, yet = past ? '' : ' yet';
     var S = past ? PortalOps.termSettings(siteSettings, term, terms[term]) : facts.settings, isPnm = past ? C.pnmInTerm(terms[term], me.uid, me.status) : C.pledgeRules(me, term);   // a pledge, or a new brother in the term he pledged
     var dem = C.computeDemerits(me.uid, facts, S, { pnm: isPnm, asOf: asOf, term: term });
-    // Co-op, Abroad and Alumni members owe no hours and carry none forward, so nothing here asks them for any. A closed
-    // term keeps its numbers: his status back then is not known.
+    // Co-op, Abroad and Alumni members owe no hours and carry none forward, so nothing here asks them for any. His status
+    // in a closed term is not known, so there "short" is said only when it cost him something or he was a pledge.
     var owes = past || C.owesHours({ status: me.status, pledgedIn: me.pledgedIn }, term, S);
     var none = C.statusLabel(me.status, S) + ' members owe no ';
     var led = C.ledgerSummary(facts.ledger, S, { asOf: asOf });
-    var svc = dem.service, pd = dem.pd, next = owes ? dem.shortfallNext : 0, pdCosts = pd.applies && Number(S.policy.pd.perHourShort) > 0;
+    var svc = dem.service, pd = dem.pd, next = past ? opts.carried : (owes ? dem.shortfallNext : 0), pdCosts = pd.applies && Number(S.policy.pd.perHourShort) > 0;
+    var endedShort = isPnm || next === null || next > 0, noneCarried = 'Nothing was carried to the next term.';
     ['link-excuse', 'link-service', 'link-pd'].forEach(function (id) { $(id).parentNode.classList.toggle('hidden', !PortalAuth.canSubmit(me)); });
 
     // Standing
@@ -122,7 +136,7 @@
     $('st-standing').innerHTML = pill(standingLabel(dem.standing), standingCls(dem.standing));
     $('st-buyout').textContent = dem.buyout ? money(dem.buyout) : '—';
     $('st-buyout').parentNode.classList.toggle('hidden', !dem.buyout);   // the Buy-out row shows only when a buy-out applies
-    $('st-next').textContent = next ? '+' + next : '0';
+    $('st-next').textContent = next === null ? '—' : next > 0 ? '+' + next : String(next);
     $('st-next-label').textContent = past ? 'Carried to the next term' : 'Carry to next term';
     $('st-history-intro').textContent = past ? 'This term\'s changes, oldest first. The last running total was your demerit count when the term closed.'
       : 'Every change this term, oldest first. The last running total is your demerit count.';
@@ -209,7 +223,7 @@
     $('svc-of').classList.toggle('hidden', !owes);
     $('svc-events').textContent = svc.distinctEvents + (owes ? ' of ' + svc.eventsRequired : '');
     $('svc-explain').textContent = !owes ? none + 'service hours.' : svc.met ? 'Requirement met.' + (erases > 0 ? ' Each extra approved hour erases ' + demeritsWord(erases) + '.' : '') :
-      (past ? 'Ended ' + svc.hoursShort + ' hour' + (svc.hoursShort === 1 ? '' : 's') + ' short' + (svc.eventsShort ? ' and ' + svc.eventsShort + ' event' + (svc.eventsShort === 1 ? '' : 's') + ' short' : '') + '.' :
+      (past && !endedShort ? noneCarried : past ? 'Ended ' + svc.hoursShort + ' hour' + (svc.hoursShort === 1 ? '' : 's') + ' short' + (svc.eventsShort ? ' and ' + svc.eventsShort + ' event' + (svc.eventsShort === 1 ? '' : 's') + ' short' : '') + '.' :
         'Still need ' + svc.hoursShort + ' hour' + (svc.hoursShort === 1 ? '' : 's') + (svc.eventsShort ? ' and ' + svc.eventsShort + ' more event' + (svc.eventsShort === 1 ? '' : 's') : '') + '.' + (svc.shortfallDemerits ? ' Falling short adds ' + svc.shortfallDemerits + ' demerits next term.' : ''));
     var entries = svc.entries.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
     // One row per entry: the event with its chips stacked at the right, then "Oct 15 | 4 hours", then any review note
@@ -227,7 +241,7 @@
     $('pd-pending').textContent = pd.pendingHours ? '+' + pd.pendingHours + ' pending' : '';
     $('pd-pending').classList.toggle('hidden', !pd.pendingHours);
     $('pd-explain').textContent = unread ? 'Your PD hours could not be read. Reload, or tell an admin if it keeps happening.' : !owes ? none + 'PD hours.' : pd.met ? 'Requirement met.'
-      : (past ? 'Ended ' + hoursWord(pd.hoursShort) + ' short.' : 'Still need ' + hoursWord(pd.hoursShort) + '.' + (pd.shortfallDemerits ? ' Falling short adds ' + demeritsWord(pd.shortfallDemerits) + ' next term.' : ''));
+      : (past && !endedShort ? noneCarried : past ? 'Ended ' + hoursWord(pd.hoursShort) + ' short.' : 'Still need ' + hoursWord(pd.hoursShort) + '.' + (pd.shortfallDemerits ? ' Falling short adds ' + demeritsWord(pd.shortfallDemerits) + ' next term.' : ''));
     $('pd-tbody').innerHTML = pd.entries.length ? pd.entries.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); }).map(function (e) {
       return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + esc(e.title || e.kindLabel || '') + '</span><span class="stack-row-key">' + pill(cap(e.status), e.status === 'approved' ? 'good' : (e.status === 'denied' ? 'bad' : 'warn')) + '</span></div>' +
         '<div class="stack-row-meta"><span>' + esc(day(e.date)) + '</span><span>' + esc(hoursWord(Number(e.hours) || 0)) + '</span>' + (e.kindLabel && e.title ? '<span>' + esc(e.kindLabel) + '</span>' : '') + '</div>' +

@@ -41,6 +41,7 @@
     }).map(function (uid) {
       var r = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), S, { pnm: C.pledgeRules(all.directory[uid], term), term: term });   // a new brother owes the pledge hours in the term he pledged
       r.name = name(uid); r.roll = C.rollKey(all.directory[uid].rollNumber); r.status = all.directory[uid].status;
+      r.owes = C.owesHours(all.directory[uid], term, S);   // Co-op, Abroad and Alumni members owe no hours and carry none
       return r;
     });
   }
@@ -71,7 +72,7 @@
       var meta = [active ? '' : '<span>' + esc(statusLabel(r.status)) + '</span>',
         '<span' + (r.buyout ? ' class="is-bad"' : '') + '>Buy-out ' + (r.buyout ? esc(money(r.buyout)) : 'none') + '</span>',
         override ? '<span>Override</span>' : ''].filter(Boolean).join(' ');
-      var svc = r.service.approvedHours + ' of ' + r.service.hoursRequired + '\u00a0h \u00b7 ' + r.service.distinctEvents + (r.service.distinctEvents === 1 ? '\u00a0event' : '\u00a0events');
+      var svc = r.service.approvedHours + (r.owes ? ' of ' + r.service.hoursRequired : '') + '\u00a0h \u00b7 ' + r.service.distinctEvents + (r.service.distinctEvents === 1 ? '\u00a0event' : '\u00a0events');
       return '<details class="roster-item' + (active ? '' : ' is-muted') + '" data-uid="' + esc(r.uid) + '"' + (openRows[r.uid] ? ' open' : '') + '>' +
         '<summary><span class="roster-line">' +
           '<span class="roster-name">' + esc(r.name) + (r.roll ? ' <span class="roster-roll">#' + esc(r.roll) + '</span>' : '') + '</span>' +
@@ -94,8 +95,8 @@
           '<ul class="ledger roster-foot">' +
             ledgerRow('Buy-out', r.buyout ? money(r.buyout) : 'none', r.buyout ? 'is-bad' : '') +
             ledgerRow('Service', svc) +
-            (r.pd.applies && canReadPd() ? ledgerRow('PD hours', r.pd.approvedHours + ' of ' + r.pd.hoursRequired + '\u00a0h') : '') +
-            ledgerRow('Next term carry', r.shortfallNext ? '+' + r.shortfallNext : '0') +
+            (r.pd.applies && canReadPd() ? ledgerRow('PD hours', r.pd.approvedHours + (r.owes ? ' of ' + r.pd.hoursRequired : '') + '\u00a0h') : '') +
+            ledgerRow('Next term carry', r.owes && r.shortfallNext ? '+' + r.shortfallNext : '0') +
           '</ul>' +
           (override ? '<p class="roster-note">Standing set to ' + esc(standingLabel(ov.override)) + ' by override' + (ov.reason ? ': ' + esc(ov.reason) : '') + '</p>' : '') +
           '<div class="roster-actions"><a class="btn secondary" href="member?uid=' + encodeURIComponent(r.uid) + '">Member page</a>' +

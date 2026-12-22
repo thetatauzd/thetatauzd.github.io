@@ -45,6 +45,8 @@
     var S = ctx.S, asOfOpts = ctx.asOf ? { asOf: ctx.asOf } : {};
     // A closed term answers from its saved pledge list; an open one from pledgeRules (a pledge, or a new brother in the term he pledged).
     var isPnm = C.isClosedTerm(ctx.pnmRec) ? C.pnmInTerm(ctx.pnmRec, uid, person.status) : C.pledgeRules(person, ctx.term);
+    // In the current term Co-op, Abroad and Alumni members owe no hours; a closed one keeps its numbers (his status then is not known).
+    var owes = C.isClosedTerm(ctx.pnmRec) || C.owesHours(person, ctx.term, S);
     var attendance = {};
     Object.keys(d.att.val || {}).forEach(function (eid) { attendance[eid] = {}; attendance[eid][uid] = d.att.val[eid]; });
     var excusedEvents = {};
@@ -100,8 +102,8 @@
     show('sec-service', d.service.ok);
     if (d.service.ok) {
       var svc = C.serviceSummary(facts.service, S, { pnm: isPnm });
-      tiles.push(['Service', svc.approvedHours + ' of ' + svc.hoursRequired + ' h']);
-      $('m-svc').textContent = svc.approvedHours + ' of ' + svc.hoursRequired + ' h · ' + svc.distinctEvents + ' of ' + svc.eventsRequired + ' events';
+      tiles.push(['Service', svc.approvedHours + (owes ? ' of ' + svc.hoursRequired : '') + ' h']);
+      $('m-svc').textContent = owes ? svc.approvedHours + ' of ' + svc.hoursRequired + ' h · ' + svc.distinctEvents + ' of ' + svc.eventsRequired + ' events' : svc.approvedHours + ' h, none owed';
       var canEdit = PortalOps.hasPerm(me, 'service');
       var es = svc.entries.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
       $('m-service').innerHTML = es.length ? es.map(function (e) {
@@ -130,7 +132,7 @@
     // PD hours: only from the first PD term, or when he has an entry anyway.
     var pd = C.pdSummary(facts.pdHours, S, { pnm: isPnm, term: ctx.term }), pdShown = d.pd.ok && (pd.applies || pd.entries.length > 0);
     show('sec-pd', pdShown);
-    if (pdShown) renderPd(pd, tiles);
+    if (pdShown) renderPd(pd, tiles, owes);
 
     show('sec-status', d.history.ok);
     if (d.history.ok) {
@@ -146,11 +148,11 @@
   }
 
   /** PD hours, with the approved hours editable for the PD chair (the same rule as approving on the PD hours page). */
-  function renderPd(pd, tiles) {
+  function renderPd(pd, tiles, owes) {
     var box = $('m-pd'), canEdit = PortalOps.hasPerm(me, 'pd'), t = term;
     function say(msg, kind) { $('m-pd-status').textContent = msg; $('m-pd-status').className = 'status-line ' + kind; }
-    if (pd.applies) tiles.push(['PD', pd.approvedHours + ' of ' + pd.hoursRequired + ' h']);
-    $('m-pd-count').textContent = pd.applies ? pd.approvedHours + ' of ' + pd.hoursRequired + ' h' : '';
+    if (pd.applies) tiles.push(['PD', pd.approvedHours + (owes ? ' of ' + pd.hoursRequired : '') + ' h']);
+    $('m-pd-count').textContent = !pd.applies ? '' : owes ? pd.approvedHours + ' of ' + pd.hoursRequired + ' h' : pd.approvedHours + ' h, none owed';
     box.innerHTML = pd.entries.length ? pd.entries.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); }).map(function (e) {
       return '<div class="req-card"><div class="req-head"><strong>' + esc(e.title || e.kindLabel || '') + '</strong>' + pill(e.hours + ' h') + pill(e.status, statusCls(e.status)) + '</div><div class="pick-sub">' + esc([e.title ? e.kindLabel : '', fmtDate(e.date), e.vouchedBy ? 'vouched by ' + e.vouchedBy : '', e.reviewedByName].filter(Boolean).join(' · ')) + '</div>' +
         (e.reviewNote ? '<div class="req-note">' + esc(e.reviewNote) + '</div>' : '') + PortalPhotos.buttonsHtml('pd', t, uid, e.photoIds) +

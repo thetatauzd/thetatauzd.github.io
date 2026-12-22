@@ -201,6 +201,10 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
      exec positions and saved, then **Recompute permissions from positions** on User Management (all seven exec
      holders have it, nobody else). The boxes showed ticked before they were ever saved, because the page fills in
      the built-in defaults: a box counts only once **Save positions** has stored it.
+  - **PD hours (December 2026).** In this order: `scripts/publish-rules.sh "pdHours,proof,changeLog"`, merge the pages, then
+    **Recompute permissions from positions** on User Management. Until Recompute, only admins can open the PD hours page, and
+    the photo zip on Semester Setup leaves the PD photos out and says so. Then give each PD chair the **Professional
+    Development Chair** position on User Management.
   3. **Done 2026-12-21.** Move both Apps Script gateways to regent@thetatauzd.org (the Brother List now lives in the Workspace):
      `portal/apps-script/README.md` → Moving to the Workspace. Send the two new `/exec` URLs for the site change;
      the Brother List ping must show `"version":2` and `"missing":[]`.

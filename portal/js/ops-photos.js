@@ -5,8 +5,8 @@
  *
  *   proof/{kind}/{term}/{uid}/{photoId} = { data: 'data:image/jpeg;base64,…', w, h, bytes, createdAt }
  *
- * kind is 'excuse' (read by the brother + Standards) or 'service' (the brother +
- * the Service Chair). Requests only store the photo ids, so lists stay small and a
+ * kind is 'excuse' (read by the brother + Standards), 'service' (the brother + the
+ * Service Chair) or 'pd' (the brother + the PD chair). Requests only store the photo ids, so lists stay small and a
  * picture is downloaded only when someone opens it. Old terms are cleared from
  * Semester Setup.
  */

@@ -60,7 +60,7 @@
         <select id="db-filter" class="field" aria-label="Which brothers to list"><option value="">Active brothers</option><option value="bad">Bad standing</option><option value="warning">Warning</option><option value="all">Everyone (incl. co-op and alumni)</option></select>
       </div>
       <div class="roster" id="db-list"></div>
-      <p class="step-hint board-hint">Totals are computed live from attendance, fees, adjustments and last term's roll-over, using the numbers in Chapter Settings. Open a row to see how it adds up. "Next term carry" is the service shortfall that will be added at roll-over.</p>
+      <p class="step-hint board-hint">Totals are computed live from attendance, fees, adjustments and last term's roll-over, using the numbers in Chapter Settings. Open a row to see how it adds up. "Next term carry" is the service shortfall, and the PD shortfall once it has a number in Chapter settings, that Start adds next term.</p>
       <button type="button" class="btn ghost board-export" id="btn-export-json">Download term backup (JSON)</button>
     </div>
 
@@ -111,7 +111,7 @@
       </div>
       <div class="portal-card" id="card-rollover">
         <h2>Roll-over from last term</h2>
-        <p class="step-hint">Service shortfalls carried in. Edit a number if the previous term's count was wrong; the change is logged.</p>
+        <p class="step-hint">Service and PD shortfalls carried in. Edit a number if the previous term's count was wrong; the change is logged.</p>
         <ul class="stack-list ro-list" id="ro-list"></ul>
       </div>
     </div>
