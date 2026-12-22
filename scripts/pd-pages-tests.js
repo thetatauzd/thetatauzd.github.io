@@ -94,7 +94,7 @@ function row(pg, key) { return pg.all('#pk-tbody tr').filter(function (t) { retu
   w = world(); p = await open('log-pd', makeDb(w), 'AD');
   eq('an admin on Co-op is not told to do hours', [p.text('pd-rule'), p.text('pd-left'), p.text('pd-explain')], ['Co-op members owe no PD hours.', '0', '']);
   p = await open('log-pd', makeDb(w), 'A'); has('an active brother is', p.text('pd-rule'), /^This term: 5 hours/); has('with what falling short costs', p.text('pd-explain'), /1 per hour/);
-  p = await open('log-pd', makeDb(w), 'P'); eq('a pledge gets no form', [p.$('page-body').classList.contains('hidden'), p.text('pd-kind')], [true, '']);
+  p = await open('log-pd', makeDb(w), 'P'); eq('a pledge gets no form', [p.$('page-body').classList.contains('hidden'), p.text('page-status'), p.text('pd-kind')], [true, 'log PD hours', '']);
   w.users.B.pledgedIn = w.directory.B.pledgedIn = 'S27'; p = await open('log-pd', makeDb(w), 'B'); has('nor does a new brother in the term he pledged', p.text('page-status'), /owe no PD hours in the semester you pledge/);
   // PD hours: the pledge, the new brother and the admin on Co-op are on no list; last term's new brother is
   function names(pg, sel) { return pg.all(sel).map(function (e) { return e.textContent; }); }
