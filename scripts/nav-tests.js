@@ -1,10 +1,14 @@
 #!/usr/bin/env node
 /**
- * Runs the real portal/js/auth.js (with a stub Firebase, no DOM) and checks the phone Menu sheet that
- * PortalAuth.navSheetHtml builds: it lists the same visibleNav sets as the laptop menus, the Admin items only
- * for role 'admin' (visibleNav('admin') has no filter of its own: on laptops the Admin dropdown stays hidden
- * for everyone else), Chapter Ops only when the person can open a page in it, the name escaped, and no second
- * #btn-signout id. Invented names only. Never touches the live database.
+ * Runs the real portal/js/auth.js (with a stub Firebase, no DOM) and checks the header menus:
+ *  - every kind of person has exactly the links he had before the menus got headings (December 2026), on a laptop and
+ *    in the phone Menu sheet that PortalAuth.navSheetHtml builds;
+ *  - a heading shows only with a link under it; Chapter Ops and Admin are groups that fold open in the phone sheet,
+ *    closed to start except the one holding the current page;
+ *  - the Admin items only for role 'admin' (visibleNav('admin') has no filter of its own: on laptops the Admin
+ *    dropdown stays hidden for everyone else), the name escaped, and no second #btn-signout id;
+ *  - the wiring: the sheet, its folds and the laptop dropdowns open and close by click, Escape and leaving focus.
+ * Invented names only. Never touches the live database.
  * Usage: node scripts/nav-tests.js
  */
 'use strict';
@@ -30,14 +34,24 @@ var A = ctx.PortalAuth;
 
 function all(re, s) { var out = [], m; while ((m = re.exec(s))) out.push(m[1]); return out; }
 function hrefs(html) { return all(/<a href="([^"]+)"/g, html); }
-function labels(html) { return all(/<div class="dd-section-label">([^<]*)<\/div>/g, html); }
+function labels(html) { return all(/<div class="dd-section-label"[^>]*>([^<]*)<\/div>/g, html); }
+/** The fold buttons of the phone sheet: [label, aria-expanded, the id it controls]. */
+function folds(html) {
+  var re = /<button type="button" class="nav-fold" aria-expanded="(true|false)" aria-controls="([^"]+)">([^<]*)<\/button>/g, out = [], m;
+  while ((m = re.exec(html))) out.push([m[3], m[1], m[2]]);
+  return out;
+}
+/** The panel a fold button controls: its opening tag, right after the button. */
+function panelTag(html, id) { var m = new RegExp('</button>(<div [^>]*id="' + id + '"[^>]*>)').exec(html); return m ? m[1] : ''; }
+/** One menu as text: headings as '# Week to week', then the labels of the links under each. */
+function outline(group, profile) { return A.visibleNav(group, profile).map(function (it) { return it.section ? '# ' + it.section : it.label; }); }
 function navHrefs(group, profile) {
   return A.visibleNav(group, profile).filter(function (it) { return it.href; }).map(function (it) { return it.href; });
 }
 var GUIDE = 'https://github.com/thetatauzd/thetatauzd.github.io/blob/main/portal/docs/officer-guide.md';
 var ME = ['/portal', 'voting', 'tracker', 'excuse', 'log-service', 'family-tree', 'resume-bank', '/'];
 var OPS = ['attendance', 'standards-board', 'treasurer', 'service', 'marshal', 'brother-updates', 'semester', 'settings', GUIDE];
-var ADMIN = ['admin', 'portal-links', 'newsletters-admin', 'site-admin', 'import-updates', 'standards', 'regent', 'history'];
+var ADMIN = ['admin', 'standards', 'regent', 'history', 'site-admin', 'newsletters-admin', 'portal-links'];
 
 ok('PortalAuth.navSheetHtml exists', A && typeof A.navSheetHtml === 'function');
 if (!A || typeof A.navSheetHtml !== 'function') {
@@ -50,7 +64,7 @@ var brother = { role: 'member', name: 'Alex Example' };
 var h = A.navSheetHtml(brother);
 eq('brother: only his own pages', hrefs(h), ME);
 eq('brother: one section, headed by his name', labels(h), ['Alex Example']);
-ok('brother: no Chapter Ops or Admin heading', h.indexOf('Chapter Ops') === -1 && h.indexOf('>Admin<') === -1);
+ok('brother: no Chapter Ops or Admin heading', folds(h).length === 0 && h.indexOf('Chapter Ops') === -1 && h.indexOf('>Admin<') === -1);
 ok('brother: no Officer guide', h.indexOf('officer-guide') === -1);
 ok('brother: a Sign out button without a second #btn-signout id',
   /<button type="button" class="dd-signout">Sign out<\/button>$/.test(h) && h.indexOf('btn-signout') === -1);
@@ -96,7 +110,8 @@ eq('brother with empty perms and positions: same list',
 var treasurer = { role: 'member', name: 'Sam Sample', perms: { finance: true } };
 h = A.navSheetHtml(treasurer);
 eq('treasurer: own pages, then Treasurer and the guide', hrefs(h), ME.concat(['treasurer', GUIDE]));
-eq('treasurer: name and Chapter Ops headings, no Admin', labels(h), ['Sam Sample', 'Chapter Ops']);
+eq('treasurer: his name, then only the headings that have a link for him', labels(h), ['Sam Sample', 'Week to week', 'Help']);
+eq('treasurer: Chapter Ops folds, no Admin', folds(h), [['Chapter Ops', 'false', 'nav-fold-ops']]);
 
 // Brother updates: holders of members (and admins) only; finance alone does not open it.
 h = A.navSheetHtml({ role: 'member', name: 'Morgan Records', perms: { members: true } });
@@ -111,7 +126,7 @@ eq('position only: Chapter Ops holds the guide alone', hrefs(h), ME.concat([GUID
 // The legacy rush_chair role: the Event Timer, nothing else extra.
 h = A.navSheetHtml({ role: 'rush_chair', name: 'Rory Rush' });
 eq('rush chair: own pages plus the Event Timer', hrefs(h), ['/portal', 'voting', 'tracker', 'excuse', 'log-service', 'family-tree', 'resume-bank', 'timer', '/']);
-ok('rush chair: no Admin heading', labels(h).indexOf('Admin') === -1);
+eq('rush chair: no Chapter Ops or Admin group', folds(h), []);
 
 // A role that only looks like admin is not admin.
 h = A.navSheetHtml({ role: 'Admin', name: 'Case Test' });
@@ -122,18 +137,79 @@ var admin = { role: 'admin', name: 'Jordan Admin' };
 h = A.navSheetHtml(admin);
 eq('admin: own pages (with timer), all of Chapter Ops, all of Admin', hrefs(h),
   ['/portal', 'voting', 'tracker', 'excuse', 'log-service', 'family-tree', 'resume-bank', 'timer', '/'].concat(OPS, ADMIN));
-eq('admin: headings in order, Voting inside Admin', labels(h), ['Jordan Admin', 'Chapter Ops', 'Admin', 'Voting']);
+eq('admin: headings in order', labels(h), ['Jordan Admin', 'Week to week', 'Pledges and members', 'Semester', 'Help', 'People', 'Voting', 'Site']);
+eq('admin: Chapter Ops and Admin fold, both closed to start', folds(h), [['Chapter Ops', 'false', 'nav-fold-ops'], ['Admin', 'false', 'nav-fold-admin']]);
+ok('admin: a closed group is hidden (Tab skips it)', / hidden>$/.test(panelTag(h, 'nav-fold-ops')) && / hidden>$/.test(panelTag(h, 'nav-fold-admin')));
+eq('Chapter Ops by heading', outline('ops', admin), ['# Week to week', 'Attendance', 'Demerits', 'Treasurer', 'Service hours',
+  '# Pledges and members', 'Marshal', 'Brother updates', '# Semester', 'Semester setup', 'Chapter settings', '# Help', 'Officer guide']);
+eq('Admin by heading', outline('admin', admin), ['# People', 'User management', '# Voting', 'Standards', 'Regent view', 'Session history',
+  '# Site', 'Website', 'Newsletters', 'Portal links']);
+eq('the personal menu has no headings', outline('me', admin).filter(function (l) { return l.charAt(0) === '#'; }), []);
 ok('admin: the Officer guide opens in a new tab', h.indexOf('<a href="' + GUIDE + '" target="_blank" rel="noopener">Officer guide</a>') !== -1);
-eq('Fall 2026 import: in the Admin menu, after Website; an exec with every capability who is not an admin never sees it',
-  [h.indexOf('<a href="import-updates">Fall 2026 import</a>') !== -1,
-    hrefs(A.navSheetHtml({ role: 'member', name: 'Exec Example', perms: { members: true, settings: true, finance: true, standards: true, tree: true } })).indexOf('import-updates')],
-  [true, -1]);
+eq('every portal page the menus name exists', ['me', 'ops', 'admin'].reduce(function (out, g) {
+  return out.concat(navHrefs(g, { role: 'admin', name: 'Jordan Admin', updateTerm: 'S27' }));
+}, []).filter(function (x) { return !/^(\/|https:)/.test(x) && !fs.existsSync(path.join(root, 'portal', x + '.html')); }), []);
 
 // Parity with the laptop menus for every profile above.
 [brother, treasurer, admin, { role: 'member', name: 'Lee Lab', perms: { attendance: true, service: true } }].forEach(function (p) {
   var want = navHrefs('me', p).concat(navHrefs('ops', p), p.role === 'admin' ? navHrefs('admin', p) : []);
   eq('parity with the laptop menus: ' + p.name, hrefs(A.navSheetHtml(p)), want);
 });
+
+// Every kind of person keeps exactly the links he had before the headings (the old menus minus the Fall 2026 import).
+// Each list is written out, taken from the old auth.js, so a change to NAV that drops or adds a link fails here.
+var opsCtx = { console: console };
+opsCtx.window = opsCtx;
+vm.createContext(opsCtx);
+vm.runInContext(fs.readFileSync(path.join(root, 'portal/js/ops-core.js'), 'utf8'), opsCtx);
+var POS = opsCtx.OpsCore.DEFAULTS.positions;
+function holder(position, role, status) {
+  var positions = {}; positions[position] = true;
+  return { role: role || 'member', name: POS[position].label, status: status || 'active', positions: positions, perms: POS[position].perms };
+}
+var ME_TIMER = ['/portal', 'voting', 'tracker', 'excuse', 'log-service', 'family-tree', 'resume-bank', 'timer', '/'];
+var NO_ADMIN = [];
+[
+  ['pledge', { role: 'member', name: 'Parker Pledge', status: 'pnm' }, ME, [], NO_ADMIN, []],
+  ['pledge (old role pnm)', { role: 'pnm', name: 'Parker Pledge' }, ME, [], NO_ADMIN, []],
+  ['active brother', { role: 'member', name: 'Alex Example', status: 'active' }, ME, [], NO_ADMIN, []],
+  ['co-op brother', { role: 'member', name: 'Casey Coop', status: 'coop' }, ME, [], NO_ADMIN, []],
+  ['brother abroad', { role: 'member', name: 'Ari Abroad', status: 'abroad' }, ME, [], NO_ADMIN, []],
+  ['alumnus', { role: 'member', name: 'Al Umnus', status: 'alumnus' }, ME, [], NO_ADMIN, []],
+  ['chair with no capabilities', holder('social_chair'), ME, [GUIDE], NO_ADMIN, ['Help']],
+  ['Recruitment Chair', holder('recruitment_chair', 'rush_chair'), ME_TIMER, [GUIDE], NO_ADMIN, ['Help']],
+  ['Community Service Chair', holder('community_service_chair'), ME, ['service', GUIDE], NO_ADMIN, ['Week to week', 'Help']],
+  ['settings holder, not an admin', holder('technology_chair'), ME, ['standards-board', 'semester', 'settings', GUIDE], NO_ADMIN, ['Week to week', 'Semester', 'Help']],
+  ['exec, not an admin', holder('scribe'), ME, OPS, NO_ADMIN, ['Week to week', 'Pledges and members', 'Semester', 'Help']],
+  ['admin', holder('regent', 'admin'), ME_TIMER, OPS, ['admin', 'portal-links', 'newsletters-admin', 'site-admin', 'standards', 'regent', 'history'],
+    ['Week to week', 'Pledges and members', 'Semester', 'Help']]
+].forEach(function (c) {
+  var p = c[1], isAdmin = p.role === 'admin', sheetHtml = A.navSheetHtml(p);
+  eq('same links as before, ' + c[0] + ': name menu, Chapter Ops, Admin',
+    [navHrefs('me', p), navHrefs('ops', p), isAdmin ? navHrefs('admin', p).sort() : []], [c[2], c[3], c[4].slice().sort()]);
+  eq('same links as before, ' + c[0] + ': the phone sheet has them all, once each', hrefs(sheetHtml).sort(), c[2].concat(c[3], c[4]).sort());
+  eq('headings, ' + c[0] + ': only those with a link under them', labels(sheetHtml), [p.name].concat(c[5], isAdmin ? ['People', 'Voting', 'Site'] : []));
+  eq('groups that fold, ' + c[0], folds(sheetHtml).map(function (f) { return f[0]; }), (c[3].length ? ['Chapter Ops'] : []).concat(isAdmin ? ['Admin'] : []));
+});
+
+// The current page: marked in the menu, and its group starts open in the phone sheet.
+function sheetAt(pathname, profile) { ctx.location = { pathname: pathname }; var out = A.navSheetHtml(profile); delete ctx.location; return out; }
+function openFolds(html) { return folds(html).filter(function (f) { return f[1] === 'true'; }).map(function (f) { return f[0]; }); }
+function current(html) { return all(/<a href="([^"]+)" aria-current="page"/g, html); }
+h = sheetAt('/portal/treasurer', admin);
+eq('on Treasurer: Chapter Ops starts open, Admin closed, Treasurer marked', [openFolds(h), current(h)], [['Chapter Ops'], ['treasurer']]);
+ok('on Treasurer: the open group is not hidden, the closed one is', panelTag(h, 'nav-fold-ops') && !/ hidden/.test(panelTag(h, 'nav-fold-ops')) && / hidden>$/.test(panelTag(h, 'nav-fold-admin')));
+h = sheetAt('/portal/standards.html', admin);
+eq('on the voting Standards page: Admin starts open, and Demerits (standards-board) is not marked', [openFolds(h), current(h)], [['Admin'], ['standards']]);
+eq('on one of his own pages: both groups closed, the page marked', [openFolds(sheetAt('/portal/tracker', admin)), current(sheetAt('/portal/tracker', admin))], [[], ['tracker']]);
+eq('on Portal home (/portal, /portal/ and index.html): Portal home marked, never Back to site',
+  ['/portal', '/portal/', '/portal/index.html'].map(function (u) { return current(sheetAt(u, admin)).join(); }), ['/portal', '/portal', '/portal']);
+eq('on a page with no menu entry (Member Record): nothing marked, both groups closed', [openFolds(sheetAt('/portal/member', admin)), current(sheetAt('/portal/member', admin))], [[], []]);
+
+// Each heading names its links (role group), with an id used once on the page: the laptop menus and the sheet are both on it.
+var groupIds = all(/<div class="dd-group" role="group" aria-labelledby="([^"]+)"/g, A.navSheetHtml(admin));
+eq('every group is labelled by its own heading', groupIds, all(/<div class="dd-section-label" id="([^"]+)"/g, A.navSheetHtml(admin)));
+eq('seven groups, seven ids', groupIds.filter(function (x, i) { return groupIds.indexOf(x) === i; }).length, 7);
 
 // The name is escaped (brothers type it at registration) and falls back like the laptop toggle.
 h = A.navSheetHtml({ role: 'member', name: '<img src=x onerror=alert(1)> & "Q"' });
@@ -146,7 +222,9 @@ eq('no name or email: Brother', labels(A.navSheetHtml({ role: 'member' }))[0], '
 function stubNode(tag) {
   var n = { tag: tag, children: [], attrs: {}, handlers: {}, cls: {}, parent: null, id: '', className: '', hasFocus: false };
   n.classList = {
-    toggle: function (c, on) { if (on) n.cls[c] = true; else delete n.cls[c]; },
+    toggle: function (c, on) { if (on === undefined ? !n.cls[c] : on) n.cls[c] = true; else delete n.cls[c]; },
+    add: function (c) { n.cls[c] = true; },
+    remove: function (c) { delete n.cls[c]; },
     contains: function (c) { return !!n.cls[c]; }
   };
   n.setAttribute = function (k, v) { n.attrs[k] = String(v); };
@@ -157,7 +235,7 @@ function stubNode(tag) {
   n.contains = function (o) { for (; o; o = o.parent) if (o === n) return true; return false; };
   n.querySelector = function (sel) { return sel === 'a, button' ? n.firstFocusable || null : (n.byClass && n.byClass[sel.replace('.', '')]) || null; };
   n.focus = function () { stubDoc.activeElement = n; };
-  n.closest = function (sel) { return sel === 'a' && n.tag === 'a' ? n : null; };
+  n.closest = function (sel) { return sel === n.tag || sel === '.' + n.className ? n : null; };
   return n;
 }
 var stubDoc = { handlers: {}, activeElement: null };
@@ -214,11 +292,89 @@ ok('a (max-width: 768px) media query is watched', mqHandlers.length === 1);
 mqHandlers[0]({ matches: false });
 ok('crossing 768px closes the sheet and resets aria-expanded', !sheet.classList.contains('open') && !backdrop.classList.contains('open') && menuBtn.getAttribute('aria-expanded') === 'false');
 
+// A group in the sheet folds open and closed in place, by its button (click, or Enter and Space, which click it).
+var fold = stubNode('button'), panel = stubNode('div'), byId = { 'nav-fold-ops': panel };
+stubDoc.getElementById = function (id) { return byId[id] || null; };
+fold.className = 'nav-fold'; fold.parent = sheet; panel.hidden = true;
+fold.setAttribute('aria-expanded', 'false'); fold.setAttribute('aria-controls', 'nav-fold-ops');
+menuBtn.fire('click');
+sheet.fire('click', { target: fold });
+eq('tapping a closed group opens it and keeps the sheet open', [fold.getAttribute('aria-expanded'), panel.hidden, sheet.classList.contains('open')], ['true', false, true]);
+sheet.fire('click', { target: fold });
+eq('tapping it again closes it', [fold.getAttribute('aria-expanded'), panel.hidden, sheet.classList.contains('open')], ['false', true, true]);
+pressEscape();
+
+// The laptop dropdowns, wired by initNav on every page (the voting pages included): the same manners as the sheet.
+function stubDropdown(name) {
+  var dd = stubNode('div'), toggle = stubNode('button'), menu = stubNode('div');
+  toggle.parent = dd; menu.parent = dd; menu.id = name + '-menu';
+  dd.byClass = { 'nav-dropdown-toggle': toggle, 'nav-dropdown-menu': menu };
+  return { dd: dd, toggle: toggle, menu: menu };
+}
+var d1 = stubDropdown('ops'), d2 = stubDropdown('me');
+stubDoc.body = stubNode('body');
+stubDoc.querySelectorAll = function (sel) { return sel === '.nav-dropdown' ? [d1.dd, d2.dd] : []; };
+byId['nav-sheet'] = sheet;
+A.initNav(brother);
+function ddState() { return [d1, d2].map(function (d) { return [d.dd.classList.contains('open'), d.toggle.getAttribute('aria-expanded')]; }); }
+var SHUT = [[false, 'false'], [false, 'false']], FIRST = [[true, 'true'], [false, 'false']];
+eq('laptop: closed to start, each button names its menu', [ddState(), d1.toggle.getAttribute('aria-controls'), d2.toggle.getAttribute('aria-controls')], [SHUT, 'ops-menu', 'me-menu']);
+var noStop = { stopPropagation: function () {} };
+d1.toggle.fire('click', { stopPropagation: noStop.stopPropagation });
+eq('laptop: a click opens it and says so', ddState(), FIRST);
+d2.toggle.fire('click', { stopPropagation: noStop.stopPropagation });
+eq('laptop: opening another closes the first', ddState(), [[false, 'false'], [true, 'true']]);
+stubDoc.activeElement = null;
+pressEscape();
+eq('laptop: Escape closes it and puts focus back on its button', [ddState(), stubDoc.activeElement === d2.toggle], [SHUT, true]);
+stubDoc.activeElement = null;
+pressEscape();
+ok('laptop: Escape with everything closed moves nothing', stubDoc.activeElement === null);
+d1.toggle.fire('click', { stopPropagation: noStop.stopPropagation });
+var inMenu = stubNode('a'); inMenu.parent = d1.menu;
+d1.dd.fire('focusout', { relatedTarget: inMenu });
+eq('laptop: focus moving into the menu keeps it open', ddState(), FIRST);
+d1.dd.fire('focusout', { relatedTarget: null });
+eq('laptop: a click that takes focus nowhere keeps it open (a click outside closes it)', ddState(), FIRST);
+d1.dd.fire('focusout', { relatedTarget: stubNode('a') });
+eq('laptop: focus leaving the menu closes it', ddState(), SHUT);
+d1.toggle.fire('click', { stopPropagation: noStop.stopPropagation });
+stubDoc.handlers.click.forEach(function (f) { f({ target: stubNode('main') }); });
+eq('laptop: a click outside closes it', ddState(), SHUT);
+
+// PortalAuth.loadFailed: the one message the officer pages show when their first load fails.
+var statusLine = stubNode('p');
+statusLine.cls.hidden = true;
+byId['page-status'] = statusLine;
+var logged = [], realConsole = ctx.console;
+ctx.console = { error: function (a, b) { logged.push([a, b]); } };
+A.loadFailed('no network');
+delete byId['page-status'];
+A.loadFailed('no line to show it on');
+ctx.console = realConsole;
+eq('loadFailed: shows the message at the top of the page and logs the details; a page without the line is left alone',
+  [statusLine.textContent, statusLine.classList.contains('hidden'), logged],
+  ['Could not load this page. Reload, or check that you are signed in.', false, [['Page load failed', 'no network'], ['Page load failed', 'no line to show it on']]]);
+eq('every page whose script uses loadFailed has the status line and loads auth.js',
+  ['attendance', 'marshal', 'service', 'settings', 'standards-board', 'treasurer'].map(function (p) {
+    var html = fs.readFileSync(path.join(root, 'portal', p + '.html'), 'utf8'), js = fs.readFileSync(path.join(root, 'portal/js', p + '.js'), 'utf8');
+    return /\.catch\(PortalAuth\.loadFailed\)/.test(js) && !/function loadFailed/.test(js) && html.indexOf('id="page-status"') !== -1 && /src="js\/auth\.js/.test(html);
+  }), [true, true, true, true, true, true]);
+
+// Every page that is not a voting page ships its menus empty: auth.js fills them from NAV, so no page can hold an old list.
+var VOTING_PAGES = ['voting.html', 'standards.html', 'regent.html', 'history.html', 'chapter-results.html'];
+eq('no page outside the voting pages holds a hand-written menu', fs.readdirSync(path.join(root, 'portal')).filter(function (f) {
+  if (!/\.html$/.test(f) || VOTING_PAGES.indexOf(f) !== -1) return false;
+  return all(/<div class="nav-dropdown-menu"[^>]*>([\s\S]*?)<\/div>/g, fs.readFileSync(path.join(root, 'portal', f), 'utf8')).join('') !== '';
+}), []);
+
 // buildMenus fills #nav-sheet with navSheetHtml(profile) (source text only: no page here to run it on).
 var build = src.slice(src.indexOf('function buildMenus'), src.indexOf('function makeNavSheet'));
 ok('buildMenus source assigns navSheetHtml(profile) to #nav-sheet', /getElementById\('nav-sheet'\)/.test(build) && /navSheetHtml\(profile\)/.test(build));
 var added = src.slice(src.indexOf('function escHtml'), src.indexOf('global.PortalAuth'));
 ok('the new menu code is plain ES5', added.length > 0 && !/=>|`|^\s*(let|const|class)\s/m.test(added));
+
+ok('the laptop menus and the sheet take their ids from different menus', /navItemsHtml\(visibleNav\('ops', profile\), 'dd-ops'\)/.test(build) && /navItemsHtml\(ops, 'sheet-ops'\)/.test(src));
 
 // Timeline header (Stats, member page): 13px label, wraps at spaces only, narrower number columns under 360px.
 var css = require('fs').readFileSync(require('path').join(__dirname, '..', 'portal', 'css', 'portal.css'), 'utf8');
@@ -226,6 +382,14 @@ var tlPhone = css.slice(css.indexOf('@media (max-width: 600px) {\n  .ops-section
 ok('timeline header keeps the 13px label size on phones', !/tl-head[^}]*font-size/.test(tlPhone));
 ok('timeline header never breaks inside a word', !/overflow-wrap:\s*anywhere/.test(tlPhone));
 ok('timeline columns are narrowed at 360px and under', /@media \(max-width: 360px\) \{\s*\.ops-section \.timeline li \{ grid-template-columns: 3\.6rem minmax\(0, 1fr\) 3\.2rem 2\.8rem/.test(tlPhone));
+
+// Menu rows: 44px on laptops and iPads, 48px in the phone sheet; a tall menu scrolls on a short screen; the current page is
+// marked by a bar and weight, not color alone; a closed group stays hidden (no display on its panel).
+ok('laptop menu rows are 44px', /\.portal-header \.nav-sheet button \{[^}]*min-height: 44px/.test(css));
+ok('phone sheet rows are 48px', /  \.portal-header \.nav-sheet button \{[^}]*min-height: 48px/.test(css));
+ok('a laptop menu never runs past the screen: it scrolls', /\n\.portal-header \.nav-dropdown-menu \{[^}]*max-height: calc\(100vh[^}]*overflow-y: auto/.test(css));
+ok('the current page is marked by weight and a bar', /\[aria-current="page"\] \{[^}]*font-weight: 600[^}]*box-shadow: inset/.test(css));
+ok('a folded group is hidden by its hidden attribute: the panel sets no display', css.indexOf('.nav-fold-panel') !== -1 && !/\.nav-fold-panel \{[^}]*display/.test(css));
 
 // Shared heritage patterns (Task 3 hand-offs, first used by Stats).
 function rule(sel) { var i = css.indexOf('\n' + sel + ' {'); return i < 0 ? '' : css.slice(i, css.indexOf('}', i) + 1); }

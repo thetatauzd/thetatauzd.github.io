@@ -240,7 +240,7 @@
    * Saves what the brother (or an officer for him) filled in, as ONE multi-path update.
    * parts: { record, profile, photo, update }. A part left out is not touched, and so is a field left out of a part;
    * a blank field removes its value. The update page sends only the boxes he changed since it loaded, so a newer value
-   * saved meanwhile (an officer, the import, another tab) is never written over by a box he did not touch.
+   * saved meanwhile (an officer, another tab) is never written over by a box he did not touch.
    * me: { uid, name }. When me.uid is not the brother, the update is marked as entered by that officer
    * (updateMarks/{term}/{uid}); a brother's own send never writes updateMarks. An update with a status gets statusAt:
    * the stored one when the status is the same as the stored update's, else now (submittedAt is always now).

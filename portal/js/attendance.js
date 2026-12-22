@@ -21,13 +21,6 @@
 
   function $(id) { return document.getElementById(id); }
 
-  /** The first load failed (network, rules, a bug): say so at the top of the page; the details go to the console. */
-  function loadFailed(err) {
-    console.error('Page load failed', err);
-    var el = $('page-status');
-    el.textContent = 'Could not load this page. Reload, or check that you are signed in.';
-    el.classList.remove('hidden');
-  }
   function setStatus(id, msg, kind) { var el = $(id); el.textContent = msg || ''; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
 
   function activeUids() {
@@ -217,9 +210,9 @@
       PortalOps.db.ref('events/' + term).on('value', function (s) {
         events = s.val() || {};
         renderEvents();
-      }, loadFailed);
-      PortalOps.db.ref('attendance/' + term).on('value', function (s) { attendance = s.val() || {}; renderEvents(); }, loadFailed);
-    }).catch(loadFailed);
+      }, PortalAuth.loadFailed);
+      PortalOps.db.ref('attendance/' + term).on('value', function (s) { attendance = s.val() || {}; renderEvents(); }, PortalAuth.loadFailed);
+    }).catch(PortalAuth.loadFailed);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof window !== 'undefined' ? window : this);

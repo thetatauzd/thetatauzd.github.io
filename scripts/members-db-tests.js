@@ -443,7 +443,7 @@ Promise.resolve()
   .then(function () { reset(); return send('BR1', { update: { status: 'active', earlyAlum: false } }, BR); })
   .then(function (r) { eq('earlyAlum false is accepted and stores no request', [r.error, 'earlyAlum' in (read('updates/F26/BR1') || {})], [undefined, false]); })
   // ── 18. A form left open (PROFILE-1): the page sends only the boxes changed since it loaded, and passes what it loaded
-  // of his update ({ update }), so a newer save by an officer, the import or another tab is never undone ──
+  // of his update ({ update }), so a newer save by an officer or another tab is never undone ──
   .then(function () {
     reset();
     store = { updateWindows: { F26: { opensAt: '2026-12-01', opensAtMs: 1 } } };

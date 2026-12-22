@@ -6,7 +6,7 @@
   <title>Event timer | Brother Portal</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=66">
+  <link rel="stylesheet" href="css/portal.css?v=67">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -19,38 +19,15 @@
     <div class="user-info">
       <div class="nav-dropdown hidden" id="ops-dropdown">
         <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--ops" id="ops-dd-toggle">Chapter Ops</button>
-        <div class="nav-dropdown-menu" id="ops-dd-menu">
-          <a href="attendance" data-perm="attendance" class="hidden">Attendance</a>
-          <a href="standards-board" data-perm="standards" class="hidden">Demerits</a>
-          <a href="treasurer" data-perm="finance" class="hidden">Treasurer</a>
-          <a href="service" data-perm="service" class="hidden">Service Hours</a>
-          <a href="marshal" data-perm="pledges" class="hidden">Marshal</a>
-          <a href="settings" data-perm="settings" class="hidden">Chapter Settings</a>
-        </div>
+        <div class="nav-dropdown-menu" id="ops-dd-menu"></div>
       </div>
       <div class="nav-dropdown hidden" id="admin-dropdown">
         <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--admin" id="admin-dd-toggle">Admin</button>
-        <div class="nav-dropdown-menu" id="admin-dd-menu">
-          <a href="admin">User Management</a>
-          <a href="newsletters-admin">Newsletters</a>
-          <a href="site-admin">Website</a>
-          <div class="dd-section-label">Voting</div>
-          <a href="standards">Standards</a>
-          <a href="regent">Regent View</a>
-          <a href="history">Session History</a>
-        </div>
+        <div class="nav-dropdown-menu" id="admin-dd-menu"></div>
       </div>
       <div class="nav-dropdown" id="nav-dropdown">
         <button type="button" class="nav-dropdown-toggle" id="dd-toggle"><span id="user-name">Menu</span></button>
-        <div class="nav-dropdown-menu" id="dd-menu">
-          <a href="/portal">Portal home</a>
-          <a href="voting">Voting</a>
-          <a href="tracker">Stats</a>
-          <a href="timer" id="link-timer" class="hidden">Event timer</a>
-          <a href="/">Back to site</a>
-          <div class="dd-divider"></div>
-          <button type="button" class="dd-signout" id="btn-signout">Sign out</button>
-        </div>
+        <div class="nav-dropdown-menu" id="dd-menu"></div>
       </div>
     </div>
   </header>
@@ -110,9 +87,9 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=66"></script>
-  <script src="js/auth.js?v=66"></script>
-  <script src="js/db.js?v=66"></script>
-  <script src="js/timer.js?v=66"></script>
+  <script src="js/firebase-config.js?v=67"></script>
+  <script src="js/auth.js?v=67"></script>
+  <script src="js/db.js?v=67"></script>
+  <script src="js/timer.js?v=67"></script>
 </body>
 </html>

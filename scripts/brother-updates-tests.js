@@ -248,6 +248,7 @@ function page(opts) {
         return Promise.resolve(list.some(function (p) { return me.role === 'admin' || !!(me.perms && me.perms[p]); }) ? me : null);
       },
       initNav: function () {},
+      loadFailed: function (err) { eq('the page loaded', String(err), ''); },
       hasPerm: function (p, perm) { return !!p && (p.role === 'admin' || !!(p.perms && p.perms[perm])); }
     },
     XLSX: {

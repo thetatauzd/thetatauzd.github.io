@@ -134,7 +134,6 @@ portal/
 ├── update.html           # The semester update (the takeover sends brothers here while a window is open)
 ├── brother-updates.html  # Officers (members capability): updates, statuses, Early Alumnus, Brother List sync
 ├── resume-bank.html      # Resumes members chose to share (every approved member)
-├── import-updates.html   # Admin: the one-time Fall 2026 form import (.csv read in the browser)
 ├── portal-links.html, site-admin.html   # Admin: home page links, public rush page
 ├── ops-tests.html       # Test page (pure code, invented names)
 ├── docs/                 # exec-handover.md, officer-guide.md, semester-checklist.md, ops-schema.md, specs/, plans/ (not served)
@@ -159,7 +158,7 @@ portal/
     ├── ops-tracker.js      # Stats and the home tiles
     ├── roster.js           # Sign-up autofill and the Brother List sync (PortalRoster; ROSTER_GATEWAY_URL)
     ├── members-db.js       # Brother updates data layer (PortalMembers: load, send, openWindow, loadTerm)
-    ├── update.js, brother-updates.js, resume-bank.js, import-updates.js   # one script per Brother updates page
+    ├── update.js, brother-updates.js, resume-bank.js   # one script per Brother updates page
     ├── attendance.js, standards-board.js, treasurer.js, service.js, marshal.js, semester.js, settings.js,
     │   member.js, excuse.js, log-service.js    # one script per Chapter Ops page
     ├── site-admin.js       # Admin → Website (rush page)
@@ -188,7 +187,7 @@ Chapter Ops pages are opened by capabilities (`users/{uid}/perms`, derived from 
 Brother updates screen and the private member records). Only an admin may grant `settings`, `standards`, `tree` or
 `members` (`OpsCore.ADMIN_ONLY_PERMS`). An **officer** is an admin, anyone with a position, or anyone with a capability
 set to true (`PortalAuth.isOfficer`). Officers see the Chapter Ops menu and the **Officer tools** card on the home page.
-Menus are built from `NAV` in `js/auth.js`.
+Menus are built from `NAV` in `js/auth.js`, under headings; on a phone Chapter Ops and Admin fold open in the Menu list.
 
 **The update takeover** (`requireAuth` in `js/auth.js`): while a semester update window is open, an Active, Co-op or
 Abroad brother or a pledge who has not sent his update is sent to `update.html` from every page except the exempt
@@ -364,7 +363,7 @@ with their rules in [`docs/ops-schema.md`](docs/ops-schema.md).
 
 ## Session History & Export
 
-Session history is saved automatically when Standards clicks **End session**. It is accessible from the dropdown menu (admin only).
+Session history is saved automatically when Standards clicks **End session**. It is under **Admin → Session history** (admin only).
 
 **History page features:**
 - Sessions are grouped by year: one dropdown per year, newest first, and the newest year starts open.
