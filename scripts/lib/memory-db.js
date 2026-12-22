@@ -4,13 +4,14 @@
  *   db.stalled     true, or a function (kind, path): those calls wait until db.resume()
  *   db.fails       true, or a function (kind, path): those calls are refused
  *   db.loseAnswer  true, or a function (kind, path): the next such write arrives, but the page is told it did not, once.
- *                  That is what Firebase does to a transaction when the connection drops before the answer.
+ *                  That is what Firebase does to a transaction when the connection drops before the answer. For one tick
+ *                  after that it still answers a read there from what it knew before the write, and so does this.
  */
 'use strict';
 function copy(v) { return v === undefined || v === null ? null : JSON.parse(JSON.stringify(v)); }
 
 function makeDb(world) {
-  var store = copy(world) || {}, n = 0, waiting = [], db = { stalled: false, fails: false, loseAnswer: false };
+  var store = copy(world) || {}, n = 0, waiting = [], old = null, db = { stalled: false, fails: false, loseAnswer: false };
   function parts(p) { return String(p || '').split('/').filter(Boolean); }
   function is(rule, kind, path) { return typeof rule === 'function' ? rule(kind, path) : !!rule; }
   function strip(v) {   // no null, no empty object or list
@@ -23,11 +24,20 @@ function makeDb(world) {
   }
   db.get = function (p) { var o = store; parts(p).forEach(function (k) { o = o && typeof o === 'object' ? o[k] : undefined; }); return copy(o); };
   db.put = function (p, v) { var ps = parts(p), last = ps.pop(), o = store; ps.forEach(function (k) { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; o = o[k]; }); v = strip(copy(v)); if (v === null) delete o[last]; else o[last] = v; };
+  /** What a read of p gets: for one tick after a lost answer, what was there before the write. */
+  function known(p) {
+    if (!old || (p + '/').indexOf(old.path + '/') !== 0) return db.get(p);
+    var o = old.was; parts(p.slice(old.path.length)).forEach(function (k) { o = o && typeof o === 'object' ? o[k] : undefined; }); return copy(o);
+  }
   function when(kind, path, run) {
     return new Promise(function (ok) { if (is(db.stalled, kind, path)) waiting.push(ok); else ok(); }).then(function () {
       if (is(db.fails, kind, path)) throw new Error('PERMISSION_DENIED: Permission denied');
-      var out = run();
-      if (kind !== 'once' && is(db.loseAnswer, kind, path)) { db.loseAnswer = false; throw new Error('disconnect'); }
+      var was = db.get(path), out = run();
+      if (kind !== 'once' && is(db.loseAnswer, kind, path)) {
+        db.loseAnswer = false;
+        if (kind === 'transaction') { old = { path: path, was: was }; setImmediate(function () { old = null; }); }
+        throw new Error('disconnect');
+      }
       return out;
     });
   }
@@ -37,7 +47,7 @@ function makeDb(world) {
     function set(v) { return when('set', p, function () { db.put(p, v); }); }
     return {
       limitToLast: function () { return db.ref(p); }, orderByChild: function () { return db.ref(p); },   // a test holds few enough rows
-      once: function () { return when('once', p, function () { var v = db.get(p); return { val: function () { return v; }, exists: function () { return v !== null; }, forEach: function (f) { Object.keys(v || {}).forEach(function (k) { f({ key: k, val: function () { return v[k]; } }); }); } }; }); },
+      once: function () { return when('once', p, function () { var v = known(p); return { val: function () { return v; }, exists: function () { return v !== null; }, forEach: function (f) { Object.keys(v || {}).forEach(function (k) { f({ key: k, val: function () { return v[k]; } }); }); } }; }); },
       push: function (v) { var key = 'new' + (++n), r = db.ref(p + '/' + key), done = v === undefined ? null : r.set(v); return { key: key, then: function (a, b) { return done.then(a, b); }, catch: function (f) { return done.catch(f); } }; },
       set: set, remove: function () { return set(null); },
       update: function (u) { return when('update', p, function () { Object.keys(u).forEach(function (k) { db.put(p + '/' + k, u[k]); }); }); },

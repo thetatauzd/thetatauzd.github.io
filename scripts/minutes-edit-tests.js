@@ -29,7 +29,7 @@ function load(opts) {
   Object.defineProperty(ls, 'length', { get: function () { return Object.keys(storage).length; } });
   var box = { console: console, document: doc, localStorage: ls, URLSearchParams: URLSearchParams, navigator: {}, location: { origin: 'https://thetatauzd.org', search: opts.search || '', hash: opts.hash || '' },
     confirm: function (m) { pg.asked.push(m); return typeof pg.answer === 'function' ? pg.answer(m) : pg.answer; }, addEventListener: function (t, f) { doc.addEventListener('window:' + t, f); },
-    setTimeout: function (f, ms) { timers.push({ f: f, at: clock + (ms || 0) }); return timers[timers.length - 1]; }, clearTimeout: function (t) { timers = timers.filter(function (x) { return x !== t; }); } };
+    setTimeout: function (f, ms) { if (!ms) { setImmediate(f); return null; } timers.push({ f: f, at: clock + (ms || 0) }); return timers[timers.length - 1]; }, clearTimeout: function (t) { timers = timers.filter(function (x) { return x !== t; }); } };
   box.window = box; vm.createContext(box);
   vm.runInContext('(function(){var R=Date,t=R.parse("' + NOW + '");function D(a,b,c,d,e,f){var n=arguments.length;return n===0?new R(t+=1000):n===1?new R(a):new R(a,b,c,d||0,e||0,f||0)}D.prototype=R.prototype;D.parse=R.parse;D.UTC=R.UTC;D.now=function(){return t+=1000};Date=D})()', box);
   vm.runInContext(CORE, box, { filename: 'ops-core.js' }); vm.runInContext(MCORE, box, { filename: 'minutes-core.js' });
@@ -150,6 +150,7 @@ var DA = 'minutesDrafts/S27/a', DB = 'minutesDrafts/S27/b', L1 = 'minutes/S27/li
   // The save arrived, its answer did not (a phone goes to sleep, the connection drops)
   p = await editor(); await p.open('a'); p.db.loseAnswer = true; p.type('s-regent', 'first'); await p.wait(2000); eq('an answer that never came: not called saved', [p.db.get(DA).sections.regent, p.unsaved()], ['first', true]);
   p.type('s-regent', 'first and more'); await p.wait(2000); eq('my own save is not called someone else\'s', [p.db.get(DA).sections.regent, p.$('btn-publish').disabled, p.unsaved()], ['first and more', false, false]);
+  p = await editor(); await p.open('a'); p.db.stalled = true; p.type('s-regent', 'one'); await p.wait(2000); p.type('s-regent', 'one two'); await p.wait(2000); p.db.loseAnswer = function (kind) { return kind === 'transaction'; }; p.db.resume(); await settle(); await p.wait(2000); eq('nor by a save that waited for it', [p.db.get(DA).sections.regent, p.$('btn-publish').disabled], ['one two', false]);
   p = await editor(); await p.open('a'); p.db.loseAnswer = true; p.type('s-regent', 'first'); await p.wait(2000); await p.click('btn-publish'); eq('nor when Publish comes next', p.db.get('minutes/S27/a').sections.regent, 'first');
   p = await editor(); await p.open('a'); p.db.loseAnswer = true; p.type('s-regent', 'first'); await p.wait(2000); p.db.put(DA, { title: 'Theirs', updatedAt: '2027-01-25T10:00:00Z' }); p.type('me-place', 'x'); await p.wait(2000); eq('but theirs after that still is', [p.db.get(DA).title, p.text('btn-discard')], ['Theirs', 'Open the newer version']);
   p = await editor(); await p.open('a'); p.db.loseAnswer = true; await p.click('btn-discard'); has('Delete draft without an answer says so', p.text('me-status'), /Could not delete/); await p.click('btn-discard'); eq('and works when pressed again', [p.db.get(DA), p.text('me-list-status')], [null, 'Draft deleted.']);
@@ -174,7 +175,7 @@ var DA = 'minutesDrafts/S27/a', DB = 'minutesDrafts/S27/b', L1 = 'minutes/S27/li
 
   // ── Publish on a bad connection ──
   function held(kind, path) { return kind !== 'once' && /^minutes\//.test(path) || kind === 'update'; }
-  p = await editor(); await p.open('a'); p.type('s-regent', 'text of mine'); p.db.stalled = held; await p.click('btn-publish'); p.db.put(DA, { title: 'Draft A', date: '2027-01-12', updatedAt: '2027-01-25T16:00:00Z', sections: { regent: 'text of B' } }); p.db.resume(); await settle();
+  p = await editor(); await p.open('a'); p.type('s-regent', 'text of mine'); p.db.stalled = held; await p.click('btn-publish'); eq('it says that it is still publishing', p.text('me-status'), 'Publishing…'); p.db.put(DA, { title: 'Draft A', date: '2027-01-12', updatedAt: '2027-01-25T16:00:00Z', sections: { regent: 'text of B' } }); p.db.resume(); await settle();
   eq('a late Publish leaves the draft someone saved since', p.db.get(DA) && p.db.get(DA).sections.regent, 'text of B'); eq('and is a Publish all the same', [p.db.get('minutes/S27/a').sections.regent, p.text('me-status'), p.text('btn-publish'), p.$('btn-publish').disabled], ['text of mine', 'Published. Every brother can read it now.', 'Publish the changes', false]);
   p.type('me-place', 'x'); await p.wait(2000); eq('and my next change does not go over it', p.db.get(DA).sections.regent, 'text of B');
   p = await editor(); await p.open('a'); p.type('s-regent', 'text of mine'); p.db.stalled = held; await p.click('btn-publish'); p.db.put(DA, null); p.db.put('minutes/S27/a', { title: 'Draft A', date: '2027-01-12', publishedAt: '2027-01-25T16:00:00Z', publishedBy: 'B2', sections: { regent: 'fixed by B' } }); p.db.resume(); await settle();

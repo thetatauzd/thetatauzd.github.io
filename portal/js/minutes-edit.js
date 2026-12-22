@@ -229,11 +229,13 @@
   /**
    * One write that only goes through while fits(what is there now) is true: the database settles a tie, and Firebase never
    * sends it again later on its own, as it does with a plain update. It asks with null before it has read: had says that
-   * something was there, and then null is the answer, so what someone deleted meanwhile does not come back.
+   * something was there, and then null is the answer, so what someone deleted meanwhile does not come back. A failure is
+   * passed on one tick later: until then Firebase answers a read from its old copy, not from the database.
    */
   function put(path, m, fits, had) {
     return PortalOps.db.ref(path).transaction(function (now) { return now ? (fits(now) ? m : undefined) : had ? null : m; }, undefined, false)
-      .then(function (r) { if (!r.committed || (m && !r.snapshot.exists())) throw clash(); });
+      .then(function (r) { if (!r.committed || (m && !r.snapshot.exists())) throw clash(); },
+        function (err) { return new Promise(function (ok, no) { setTimeout(function () { no(err); }, 0); }); });
   }
   /** Writes the draft; null deletes it. */
   function putDraft(k, m) {
@@ -274,7 +276,7 @@
       if (!confirm((pub ? 'Publish the changes to "' : 'Publish "') + m.title + '" to every brother?' + (warn.length ? '\n\nCheck first:\n' + warn.join('\n') : ''))) return say(dirty ? 'Not saved yet.' : '');
       say('Publishing…'); dirty = true;
       return save().then(function () {
-        now = new Date().toISOString();
+        say('Publishing…'); now = new Date().toISOString();
         m.publishedAt = pub ? pub.publishedAt : now; m.publishedBy = pub ? pub.publishedBy : me.uid; m.publishedByName = pub ? pub.publishedByName || '' : me.name || '';
         if (pub) { m.correctedAt = now; m.correctedBy = me.uid; m.correctedNote = why; }
         return put(livePath(k), m, function (cur) { return version(cur) === seen; }).catch(function (err) {
