@@ -49,8 +49,9 @@ function navHrefs(group, profile) {
   return A.visibleNav(group, profile).filter(function (it) { return it.href; }).map(function (it) { return it.href; });
 }
 var GUIDE = 'https://github.com/thetatauzd/thetatauzd.github.io/blob/main/portal/docs/officer-guide.md';
-var ME = ['/portal', 'voting', 'tracker', 'excuse', 'log-service', 'family-tree', 'resume-bank', '/'];
-var OPS = ['attendance', 'standards-board', 'treasurer', 'service', 'marshal', 'brother-updates', 'semester', 'settings', GUIDE];
+var ME = ['/portal', 'voting', 'tracker', 'minutes', 'excuse', 'log-service', 'log-pd', 'family-tree', 'resume-bank', '/'];
+var ME_PLEDGE = ME.filter(function (h) { return h !== 'minutes' && h !== 'log-pd'; });   // no chapter minutes (chapter talks about pledges) and no PD hours (pledges owe none)
+var OPS = ['attendance', 'minutes-edit', 'standards-board', 'treasurer', 'service', 'pd-hours', 'marshal', 'brother-updates', 'semester', 'settings', GUIDE];
 var ADMIN = ['admin', 'standards', 'regent', 'history', 'site-admin', 'newsletters-admin', 'portal-links'];
 
 ok('PortalAuth.navSheetHtml exists', A && typeof A.navSheetHtml === 'function');
@@ -83,7 +84,7 @@ ok('Resume bank: the link reads Resume bank, right after Family tree', A.navShee
 eq('Resume bank: a pledge sees it too (status pnm, or the legacy role pnm), laptop menu and phone sheet alike',
   [navHrefs('me', { role: 'member', status: 'pnm' }).indexOf('resume-bank') !== -1, navHrefs('me', { role: 'pnm' }).indexOf('resume-bank') !== -1,
     hrefs(A.navSheetHtml({ role: 'member', name: 'Parker Pledge', status: 'pnm' })).indexOf('resume-bank') !== -1], [true, true, true]);
-eq('Resume bank: a pledge has the same pages of his own as a brother', navHrefs('me', { role: 'member', status: 'pnm' }), ME);
+eq('a pledge has the same pages of his own as a brother, but for the chapter minutes and PD hours', navHrefs('me', { role: 'member', status: 'pnm' }), ME_PLEDGE);
 eq('Resume bank: active, co-op, abroad and alumni see it, and an admin',
   ['active', 'coop', 'abroad', 'alumnus'].map(function (st) { return navHrefs('me', { role: 'member', status: st }).indexOf('resume-bank') !== -1; })
     .concat([navHrefs('me', { role: 'admin', status: 'pnm' }).indexOf('resume-bank') !== -1]), [true, true, true, true, true]);
@@ -101,6 +102,27 @@ var L = linksCtx.PortalLinks, rbTile = null;
 Object.keys(L.DEFAULT).forEach(function (sec) { var links = L.DEFAULT[sec].links || {}; if (links['resume-bank']) rbTile = links['resume-bank']; });
 eq('Resume bank: the default Portal Links tile is for everyone, so a pledge sees it on Home',
   [rbTile && rbTile.audience, rbTile && L.canSee(rbTile, { role: 'member', status: 'pnm' })], ['all', true]);
+
+// Who may send an excuse or hours: Active brothers and pledges, as the database rules say, and admins.
+var WHO = [{ role: 'member', status: 'active' }, { role: 'member' }, { role: 'member', status: 'pnm' }, { role: 'pnm' }, { role: 'admin', status: 'alumnus' },
+  { role: 'member', status: 'coop' }, { role: 'member', status: 'abroad' }, { role: 'member', status: 'alumnus' }, { role: 'pending', status: 'pending' }, null];
+eq('canSubmit: active, no status, pledges and admins; never co-op, abroad, alumni, a pending sign-up or nobody', WHO.map(function (p) { return A.canSubmit(p); }),
+  [true, true, true, true, true, false, false, false, false, false]);
+eq('canLogPd: the same people but for pledges, old role pnm included', WHO.map(function (p) { return A.canLogPd(p); }),
+  [true, true, false, false, true, false, false, false, false, false]);
+eq('Home links: the same people see the three forms (no PD hours for pledges), and everyone still sees the other links', WHO.slice(0, 8).map(function (p) {
+  return [L.canSee({ url: 'excuse' }, p), L.canSee({ url: 'log-service' }, p), L.canSee({ url: 'log-pd', audience: 'all' }, p), L.canSee({ url: 'tracker' }, p)].join(' ');
+}), WHO.slice(0, 8).map(function (p) { return A.canLogPd(p) ? 'true true true true' : A.canSubmit(p) ? 'true true false true' : 'false false false true'; }));
+eq('canReadMinutes: every approved member but a pledge, old role pnm included; admins always; never a pending sign-up or nobody',
+  WHO.concat([{ role: 'admin', status: 'pnm' }]).map(function (p) { return A.canReadMinutes(p); }),
+  WHO.concat([{ role: 'admin', status: 'pnm' }]).map(function (p) { return !!p && (p.role === 'admin' || (p.role !== 'pending' && p.status !== 'pending' && p.role !== 'pnm' && p.status !== 'pnm')); }));
+ok('Home links: Log PD Hours is one of the default links', Object.keys(L.DEFAULT.forms.links).some(function (k) { return L.DEFAULT.forms.links[k].url === 'log-pd'; }));
+ok('cannotSubmitText says the status and who to ask', A.cannotSubmitText('log service hours', 'Co-op') === 'Only Active brothers and pledges can log service hours. You are listed as Co-op. If that is wrong, ask an admin to change your status.' &&
+  A.cannotSubmitText('log PD hours', 'Pledge', true) === 'Only Active brothers can log PD hours. You are listed as Pledge. If that is wrong, ask an admin to change your status.');
+['excuse', 'log-service', 'log-pd'].forEach(function (p) {
+  var gate = 'if (!PortalAuth.' + (p === 'log-pd' ? 'canLogPd' : 'canSubmit') + "(me)) { $('page-status')";
+  ok('opened directly, ' + p + ' checks who may send before it shows the form', fs.readFileSync(path.join(root, 'portal/js', p + '.js'), 'utf8').indexOf(gate) !== -1);
+});
 
 // Empty perms and positions are still a plain brother.
 eq('brother with empty perms and positions: same list',
@@ -125,7 +147,7 @@ eq('position only: Chapter Ops holds the guide alone', hrefs(h), ME.concat([GUID
 
 // The legacy rush_chair role: the Event Timer, nothing else extra.
 h = A.navSheetHtml({ role: 'rush_chair', name: 'Rory Rush' });
-eq('rush chair: own pages plus the Event Timer', hrefs(h), ['/portal', 'voting', 'tracker', 'excuse', 'log-service', 'family-tree', 'resume-bank', 'timer', '/']);
+eq('rush chair: own pages plus the Event Timer', hrefs(h), ['/portal', 'voting', 'tracker', 'minutes', 'excuse', 'log-service', 'log-pd', 'family-tree', 'resume-bank', 'timer', '/']);
 eq('rush chair: no Chapter Ops or Admin group', folds(h), []);
 
 // A role that only looks like admin is not admin.
@@ -136,11 +158,11 @@ ok('role "Admin" (wrong case): no Admin items', ADMIN.every(function (x) { retur
 var admin = { role: 'admin', name: 'Jordan Admin' };
 h = A.navSheetHtml(admin);
 eq('admin: own pages (with timer), all of Chapter Ops, all of Admin', hrefs(h),
-  ['/portal', 'voting', 'tracker', 'excuse', 'log-service', 'family-tree', 'resume-bank', 'timer', '/'].concat(OPS, ADMIN));
+  ['/portal', 'voting', 'tracker', 'minutes', 'excuse', 'log-service', 'log-pd', 'family-tree', 'resume-bank', 'timer', '/'].concat(OPS, ADMIN));
 eq('admin: headings in order', labels(h), ['Jordan Admin', 'Week to week', 'Pledges and members', 'Semester', 'Help', 'People', 'Voting', 'Site']);
 eq('admin: Chapter Ops and Admin fold, both closed to start', folds(h), [['Chapter Ops', 'false', 'nav-fold-ops'], ['Admin', 'false', 'nav-fold-admin']]);
 ok('admin: a closed group is hidden (Tab skips it)', / hidden>$/.test(panelTag(h, 'nav-fold-ops')) && / hidden>$/.test(panelTag(h, 'nav-fold-admin')));
-eq('Chapter Ops by heading', outline('ops', admin), ['# Week to week', 'Attendance', 'Demerits', 'Treasurer', 'Service hours',
+eq('Chapter Ops by heading', outline('ops', admin), ['# Week to week', 'Attendance', 'Write minutes', 'Demerits', 'Treasurer', 'Service hours', 'PD hours',
   '# Pledges and members', 'Marshal', 'Brother updates', '# Semester', 'Semester setup', 'Chapter settings', '# Help', 'Officer guide']);
 eq('Admin by heading', outline('admin', admin), ['# People', 'User management', '# Voting', 'Standards', 'Regent view', 'Session history',
   '# Site', 'Website', 'Newsletters', 'Portal links']);
@@ -167,18 +189,20 @@ function holder(position, role, status) {
   var positions = {}; positions[position] = true;
   return { role: role || 'member', name: POS[position].label, status: status || 'active', positions: positions, perms: POS[position].perms };
 }
-var ME_TIMER = ['/portal', 'voting', 'tracker', 'excuse', 'log-service', 'family-tree', 'resume-bank', 'timer', '/'];
+var ME_TIMER = ['/portal', 'voting', 'tracker', 'minutes', 'excuse', 'log-service', 'log-pd', 'family-tree', 'resume-bank', 'timer', '/'];
+var ME_AWAY = ['/portal', 'voting', 'tracker', 'minutes', 'family-tree', 'resume-bank', '/'];   // co-op, abroad, alumni: no form they may not send
 var NO_ADMIN = [];
 [
-  ['pledge', { role: 'member', name: 'Parker Pledge', status: 'pnm' }, ME, [], NO_ADMIN, []],
-  ['pledge (old role pnm)', { role: 'pnm', name: 'Parker Pledge' }, ME, [], NO_ADMIN, []],
+  ['pledge', { role: 'member', name: 'Parker Pledge', status: 'pnm' }, ME_PLEDGE, [], NO_ADMIN, []],
+  ['pledge (old role pnm)', { role: 'pnm', name: 'Parker Pledge' }, ME_PLEDGE, [], NO_ADMIN, []],
   ['active brother', { role: 'member', name: 'Alex Example', status: 'active' }, ME, [], NO_ADMIN, []],
-  ['co-op brother', { role: 'member', name: 'Casey Coop', status: 'coop' }, ME, [], NO_ADMIN, []],
-  ['brother abroad', { role: 'member', name: 'Ari Abroad', status: 'abroad' }, ME, [], NO_ADMIN, []],
-  ['alumnus', { role: 'member', name: 'Al Umnus', status: 'alumnus' }, ME, [], NO_ADMIN, []],
+  ['co-op brother', { role: 'member', name: 'Casey Coop', status: 'coop' }, ME_AWAY, [], NO_ADMIN, []],
+  ['brother abroad', { role: 'member', name: 'Ari Abroad', status: 'abroad' }, ME_AWAY, [], NO_ADMIN, []],
+  ['alumnus', { role: 'member', name: 'Al Umnus', status: 'alumnus' }, ME_AWAY, [], NO_ADMIN, []],
   ['chair with no capabilities', holder('social_chair'), ME, [GUIDE], NO_ADMIN, ['Help']],
   ['Recruitment Chair', holder('recruitment_chair', 'rush_chair'), ME_TIMER, [GUIDE], NO_ADMIN, ['Help']],
   ['Community Service Chair', holder('community_service_chair'), ME, ['service', GUIDE], NO_ADMIN, ['Week to week', 'Help']],
+  ['Professional Development Chair', holder('professional_development_chair'), ME, ['pd-hours', GUIDE], NO_ADMIN, ['Week to week', 'Help']],
   ['settings holder, not an admin', holder('technology_chair'), ME, ['standards-board', 'semester', 'settings', GUIDE], NO_ADMIN, ['Week to week', 'Semester', 'Help']],
   ['exec, not an admin', holder('scribe'), ME, OPS, NO_ADMIN, ['Week to week', 'Pledges and members', 'Semester', 'Help']],
   ['admin', holder('regent', 'admin'), ME_TIMER, OPS, ['admin', 'portal-links', 'newsletters-admin', 'site-admin', 'standards', 'regent', 'history'],
@@ -356,10 +380,10 @@ eq('loadFailed: shows the message at the top of the page and logs the details; a
   [statusLine.textContent, statusLine.classList.contains('hidden'), logged],
   ['Could not load this page. Reload, or check that you are signed in.', false, [['Page load failed', 'no network'], ['Page load failed', 'no line to show it on']]]);
 eq('every page whose script uses loadFailed has the status line and loads auth.js',
-  ['attendance', 'marshal', 'service', 'settings', 'standards-board', 'treasurer'].map(function (p) {
+  ['attendance', 'marshal', 'pd-hours', 'service', 'settings', 'standards-board', 'treasurer'].map(function (p) {
     var html = fs.readFileSync(path.join(root, 'portal', p + '.html'), 'utf8'), js = fs.readFileSync(path.join(root, 'portal/js', p + '.js'), 'utf8');
     return /\.catch\(PortalAuth\.loadFailed\)/.test(js) && !/function loadFailed/.test(js) && html.indexOf('id="page-status"') !== -1 && /src="js\/auth\.js/.test(html);
-  }), [true, true, true, true, true, true]);
+  }), [true, true, true, true, true, true, true]);
 
 // Every page that is not a voting page ships its menus empty: auth.js fills them from NAV, so no page can hold an old list.
 var VOTING_PAGES = ['voting.html', 'standards.html', 'regent.html', 'history.html', 'chapter-results.html'];
@@ -438,7 +462,7 @@ ok('Demerits: the menu label, page title and header say Demerits', /href: 'stand
 // Menu labels are sentence case; "Stats" and "Demerits" are names. Stats says the same in the menu, tab and header.
 var navLabels = all(/label: '([^']*)'/g, src.slice(src.indexOf('var NAV = {'), src.indexOf('function visibleNav')));
 var NAMES = ['Stats', 'Demerits', 'Chapter Ops', 'Voting', 'Standards', 'Treasurer', 'Marshal', 'Attendance', 'Newsletters', 'Website'];
-var titleCase = navLabels.filter(function (l) { return NAMES.indexOf(l) === -1 && /\s[A-Z]/.test(l.replace(/\bPortal home\b/, '')); });
+var titleCase = navLabels.filter(function (l) { return NAMES.indexOf(l) === -1 && /\s[A-Z]/.test(l.replace(/\bPortal home\b/, '').replace(/\bPD\b/, 'pd')); });
 eq('menu labels are sentence case (names aside)', titleCase, []);
 ok('menu labels include the sentence-case ones', ['Family tree', 'Event timer', 'Service hours', 'Semester setup', 'Chapter settings', 'User management', 'Portal links'].every(function (l) { return navLabels.indexOf(l) !== -1; }));
 var trHtml = fs.readFileSync(path.join(root, 'portal/tracker.html'), 'utf8');

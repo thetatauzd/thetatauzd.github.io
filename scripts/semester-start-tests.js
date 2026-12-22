@@ -444,6 +444,39 @@ t(function () {
     });
   });
 });
+// PD hours: nothing about them while the closing term has none (F26 above). In a term that counts them and gives a
+// shortfall a number, Start carries service and PD together, names both in the note, and needs the PD hours readable.
+function pdWorld(perHourShort) {
+  var w = world(), done = { kind: 'job_offer', title: 'Example Works', hours: 5, status: 'approved', submittedAt: 1 };
+  w.settings.policy = w.settings.policy || {};
+  w.settings.policy.pd = { fromTerm: 'F26', hoursRequired: 5, perHourShort: perHourShort };
+  if (w.settings.sheetPolicy) w.settings.sheetPolicy.pd = undefined;
+  w.settings = JSON.parse(JSON.stringify(w.settings));
+  w.pdHours = { F26: { U5: { a: done }, U8: { b: { kind: 'interview', title: 'Example Works', hours: 1, status: 'approved', submittedAt: 1 }, c: { kind: 'interview', title: 'Example Labs', hours: 1, status: 'pending', submittedAt: 2 } } } };
+  return w;
+}
+t(function () { return page({ me: ADMIN, world: pdWorld(0) }).then(function (p) {
+  return p.preview().then(function () {
+    eq('PD hours: with no number for falling short they carry nothing, and the entry waiting is linked',
+      [/would carry service shortfall demerits into S27/.test(p.text('nt-lead')), /1 PD entry waiting/.test(p.text('nt-open'))], [true, true]);
+    return p.start();
+  }).then(function () { eq('PD hours: the note then speaks of service only', /PD/.test(p.db.read('rollover/S27/U8').note), false); });
+}); });
+t(function () { return Promise.all([page({ me: ADMIN, world: pdWorld(0) }), page({ me: ADMIN, world: pdWorld(2) })]).then(function (ps) {
+  return ps[0].preview().then(function () { return ps[0].start(); }).then(function () { return ps[1].preview(); }).then(function () {
+    eq('PD hours: with a number, the preview says service and PD', /would carry service and PD shortfall demerits into S27/.test(ps[1].text('nt-lead')), true);
+    return ps[1].start();
+  }).then(function () {
+    var a = ps[0].db.read('rollover/S27'), b = ps[1].db.read('rollover/S27');
+    eq('PD hours: 4 hours short at 2 each adds 8 to the service carry; the brother with 5 hours gets the service carry only', [b.U8.points - a.U8.points, b.U5.points - a.U5.points], [8, 0]);
+    eq('PD hours: the note names both', [/PD/.test(b.U8.note), /service/i.test(b.U8.note), /PD/.test(b.U5.note)], [true, true, false]);
+  });
+}); });
+t(function () { return Promise.all([page({ me: ADMIN, world: pdWorld(2), denied: ['pdHours/F26'] }), page({ me: ADMIN, world: pdWorld(0), denied: ['pdHours/F26'] })]).then(function (ps) {
+  return Promise.all([ps[0].preview(), ps[1].preview()]).then(function () {
+    eq('PD hours that cannot be read stop the preview when a shortfall costs demerits, and only then', [ps[0].hidden('btn-start-term'), ps[1].hidden('btn-start-term')], [true, false]);
+  });
+}); });
 t(function () { return page({ me: EXEC, world: quietWorld() }).then(function (p) {
   return p.preview().then(function () { return p.start(); }).then(function () {
     eq('roll-overs with no status change: everyone Active who is short, never the approved Early Alumnus whose change was left out (Indigo)',

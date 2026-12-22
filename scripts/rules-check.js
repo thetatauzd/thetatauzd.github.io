@@ -239,11 +239,11 @@ ok('Adjustments: a plain brother cannot add one', !adjOk('BR1', undefined, ADJ))
 
 // ── 8. Photo data: a JPEG data URL with base64 characters only, under the length cap ──
 var RE = '.matches(/^data:image\\/jpeg;base64,[A-Za-z0-9+\\/=]+$/)';
-['excuse', 'service'].forEach(function (kind) {
+['excuse', 'service', 'pd'].forEach(function (kind) {
   var node = at(R, ['proof', kind, '$termId', '$uid', '$photoId']) || {};
   ok('proof/' + kind + ' photo data must match the base64 JPEG data URL', has(node['.validate'], "newData.child('data').val()" + RE));
   ok('proof/' + kind + ' photo data keeps the 400000 cap', has(node['.validate'], "newData.child('data').val().length <= 400000"));
-  if (M) ok('proof/' + kind + ' write rules and photo id keys are unchanged', node['.write'] === at(M.rules, ['proof', kind, '$termId', '$uid', '$photoId', '.write']) &&
+  if (M && at(M.rules, ['proof', kind])) ok('proof/' + kind + ' write rules and photo id keys are unchanged', node['.write'] === at(M.rules, ['proof', kind, '$termId', '$uid', '$photoId', '.write']) &&
     JSON.stringify(Object.keys(at(R, ['proof', kind, '$termId', '$uid']))) === JSON.stringify(Object.keys(at(M.rules, ['proof', kind, '$termId', '$uid']))));
 });
 var photoRule = at(R, ['proof', 'excuse', '$termId', '$uid', '$photoId', '.validate']);
@@ -279,9 +279,9 @@ function getAt(tree, ps) {
   for (var i = 0; i < ps.length; i++) { if (!isObj(cur)) return undefined; cur = cur[ps[i]]; }
   return cur === null ? undefined : cur;
 }
-function prune(v) {   // the database keeps no null and no empty object
+function prune(v) {   // the database keeps no null and no empty object, and a list as an object with the keys 0, 1, 2
   if (v === null || v === undefined) return undefined;
-  if (!isObj(v)) return v;
+  if (typeof v !== 'object') return v;
   var out = {}, any = false;
   Object.keys(v).forEach(function (k) { var c = prune(v[k]); if (c !== undefined) { out[k] = c; any = true; } });
   return any ? out : undefined;
@@ -994,6 +994,105 @@ refuses('Early Alumnus: a key that is not a term code is refused, admins include
   refuses('Stats: a GPA over 4 is refused', BW, 'AD1', stats({ averageGpa: 4.2 }), '/site/stats/averageGpa .validate');
   refuses('Stats: a term that is not a term name is refused', BW, 'AD1', stats({ serviceHoursLatestTerm: 'Fall 2026 <b>' }), '/site/stats/serviceHoursLatestTerm .validate');
   refuses('Stats: without the active members they are refused', BW, 'AD1', stats({ activeMembers: null }), '/site/stats .validate');
+})();
+
+// ── 12. PD hours: the pd holder decides, an Active brother sends his own while it is pending (pledges owe none), and only pd holders,
+// admins and he himself see the proof. ──
+(function () {
+  var w = clone(BW);
+  w.users.PC1 = { role: 'brother', status: 'active', perms: { pd: true } };
+  w.users.SV1 = { role: 'brother', status: 'active', perms: { service: true } };
+  w.users.ST1 = { role: 'brother', status: 'active', perms: { standards: true } };
+  w.users.ML1 = { role: 'brother', status: 'active', perms: { pledges: true } };
+  w.users.CO1 = { role: 'brother', status: 'coop' };
+  w.users.AB1 = { role: 'brother', status: 'abroad' };
+  w.users.AL1 = { role: 'brother', status: 'alumnus' };
+  w.users.NS1 = { role: 'brother' };
+  var JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+  function entry(o) { var e = { kind: 'interview', kindLabel: 'Interview', title: 'Example Works', hours: 1, requestedHours: 1, date: '2027-02-01', vouchedBy: 'x', status: 'pending', submittedAt: 1 }; Object.keys(o || {}).forEach(function (k) { e[k] = o[k]; }); return e; }
+  w.pdHours = { S27: { BR1: { mine: entry(), done: entry({ status: 'approved', hours: 3 }) }, BR2: { his: entry() } } };
+  w.proof = { pd: { S27: { BR1: { p1: { data: JPEG, createdAt: STAMP } } } } };
+  // Reads
+  ['AD1', 'PC1', 'ST1', 'TR1'].forEach(function (who) { ok('PD: ' + who + ' reads the term', canRead(w, who, 'pdHours/S27')); });
+  ['BR1', 'SV1', 'ML1', 'PN1', 'PD1', 'MB1', null].forEach(function (who) { ok('PD: ' + (who || 'nobody signed out') + ' cannot read the term, or another brother', !canRead(w, who, 'pdHours/S27') && !canRead(w, who, 'pdHours/S27/BR2')); });
+  ok('PD: a brother reads his own', canRead(w, 'BR1', 'pdHours/S27/BR1'));
+  ['AD1', 'PC1', 'BR1'].forEach(function (who) { ok('PD proof: ' + who + ' sees BR1\'s photo', canRead(w, who, 'proof/pd/S27/BR1/p1')); });
+  ['BR2', 'SV1', 'ST1', 'ML1', 'TR1', 'PN1', 'PD1', null].forEach(function (who) { ok('PD proof: ' + (who || 'nobody signed out') + ' does not (an offer letter is private)', !canRead(w, who, 'proof/pd/S27/BR1/p1')); });
+  // A brother sends his own
+  w.users.PN0 = { role: 'pnm' };
+  ['BR1', 'NS1'].forEach(function (who) { allows('PD: ' + who + ' sends a pending entry of his own', w, who, one('pdHours/S27/' + who + '/new', entry())); });
+  ['CO1', 'AB1', 'AL1', 'PD1', 'PN1', 'PN0'].forEach(function (who) { refuses('PD: ' + who + ' cannot (the page hides the form for the same people)', w, who, one('pdHours/S27/' + who + '/new', entry()), 'no .write grants /pdHours/S27/' + who + '/new'); });
+  refuses('PD: a brother cannot send one already approved', w, 'BR1', one('pdHours/S27/BR1/new', entry({ status: 'approved' })), 'no .write grants /pdHours/S27/BR1/new');
+  refuses('PD: a brother cannot approve his own pending one', w, 'BR1', one('pdHours/S27/BR1/mine/status', 'approved'), 'no .write grants /pdHours/S27/BR1/mine/status');
+  refuses('PD: a brother cannot change an approved one', w, 'BR1', one('pdHours/S27/BR1/done', entry({ hours: 5 })), 'no .write grants /pdHours/S27/BR1/done');
+  refuses('PD: a brother cannot write another brother\'s', w, 'BR1', one('pdHours/S27/BR2/new', entry()), 'no .write grants /pdHours/S27/BR2/new');
+  allows('PD: a brother takes a pending one back', w, 'BR1', one('pdHours/S27/BR1/mine', null));
+  allows('PD: and its photo with it', w, 'BR1', { 'pdHours/S27/BR1/mine': null, 'proof/pd/S27/BR1/p1': null });
+  allows('PD: everything the form sends', w, 'BR1', one('pdHours/S27/BR1/new', entry({ photoIds: ['p1'], description: new Array(501).join('x'), vouchedBy: new Array(121).join('x'), name: 'Ben Example' })));
+  ['description', 'vouchedBy', 'kindLabel', 'name', 'date', 'reviewNote'].forEach(function (f) { var o = {}; o[f] = { toString: 'x' }; refuses('PD: ' + f + ' has to be text', w, 'BR1', one('pdHours/S27/BR1/new', entry(o)), '/pdHours/S27/BR1/new .validate'); });
+  refuses('PD: a description of 1,001 characters is refused', w, 'BR1', one('pdHours/S27/BR1/new', entry({ description: new Array(1002).join('x') })), '/pdHours/S27/BR1/new .validate');
+  refuses('PD: a brother cannot delete an approved one', w, 'BR1', one('pdHours/S27/BR1/done', null), 'no .write grants /pdHours/S27/BR1/done');
+  // The chair decides
+  var ref = 'pdHours/S27/BR1/mine/', decide = {}; decide[ref + 'status'] = 'approved'; decide[ref + 'hours'] = 0.5; decide[ref + 'reviewedBy'] = 'PC1'; decide[ref + 'reviewNote'] = '';
+  allows('PD: the PD chair approves', w, 'PC1', decide);
+  allows('PD: an admin approves', w, 'AD1', decide);
+  ['SV1', 'ST1', 'ML1', 'TR1', 'BR2'].forEach(function (who) { refuses('PD: ' + who + ' cannot approve', w, who, decide, 'no .write grants /pdHours/S27/BR1/mine/status'); });
+  allows('PD: the chair credits two people at once', w, 'PC1', { 'pdHours/S27/BR1/bulk_talk_20270201': entry({ status: 'approved' }), 'pdHours/S27/BR2/bulk_talk_20270201': entry({ status: 'approved' }) });
+  allows('PD: the chair puts one kind in place of another', w, 'PC1', { 'pdHours/S27/BR1/bulk_workshop_talk_20270201': entry({ status: 'approved' }), 'pdHours/S27/BR1/done': null });
+  w.changeLog = { S27: { k0: { what: 'someone else\'s demerits' } } };
+  [['PC1', 'the PD chair'], ['SV1', 'the service chair']].forEach(function (c) {
+    allows('Change log: ' + c[1] + ' logs a change', w, c[0], one('changeLog/S27/k1', { what: 'x' }));
+    ok('Change log: ' + c[1] + ' cannot read it (it names demerits, buy-outs and excuses)', !canRead(w, c[0], 'changeLog/S27') && !canRead(w, c[0], 'changeLog/S27/k0'));
+    refuses('Change log: ' + c[1] + ' cannot change a line of it', w, c[0], one('changeLog/S27/k0', { what: 'y' }), 'no .write grants /changeLog/S27/k0');
+    refuses('Change log: ' + c[1] + ' cannot delete a line of it', w, c[0], one('changeLog/S27/k0', null), 'no .write grants /changeLog/S27/k0');
+    refuses('Change log: ' + c[1] + ' cannot clear it', w, c[0], one('changeLog/S27', null), 'no .write grants /changeLog/S27');
+  });
+  ['AD1', 'ST1', 'TR1'].forEach(function (who) { ok('Change log: ' + who + ' still reads it', canRead(w, who, 'changeLog/S27')); });
+  refuses('Change log: a brother cannot add to it', w, 'BR1', one('changeLog/S27/k1', { what: 'x' }), 'no .write grants /changeLog/S27/k1');
+  // Shape
+  [['more than 24 hours', { hours: 25 }], ['hours below 0', { hours: -1 }], ['hours as text', { hours: '3' }], ['an unknown status', { status: 'ok' }], ['no title', { title: null }], ['a title over 200 characters', { title: new Array(202).join('x') }], ['no kind', { kind: null }]].forEach(function (c) {
+    refuses('PD: ' + c[0] + ' is refused, admins included', w, 'AD1', one('pdHours/S27/BR1/new', entry(c[1])), '/pdHours/S27/BR1/new .validate');
+  });
+  // Photos
+  allows('PD proof: a brother adds his own photo', w, 'BR1', one('proof/pd/S27/BR1/p2', { data: JPEG, createdAt: STAMP }));
+  ['CO1', 'PN1'].forEach(function (who) { refuses('PD proof: ' + who + ' cannot (he sends no PD hours)', w, who, one('proof/pd/S27/' + who + '/p2', { data: JPEG, createdAt: STAMP }), 'no .write grants /proof/pd/S27/' + who + '/p2'); });
+  refuses('PD proof: nobody swaps a photo already sent', w, 'BR1', one('proof/pd/S27/BR1/p1', { data: JPEG + 'AA', createdAt: STAMP }), 'no .write grants /proof/pd/S27/BR1/p1');
+  allows('PD proof: an admin clears a term with the other two kinds', w, 'AD1', { 'proof/excuse/S27': null, 'proof/service/S27': null, 'proof/pd/S27': null });
+  refuses('PD proof: the PD chair cannot clear a term', w, 'PC1', one('proof/pd/S27', null), 'no .write grants /proof/pd/S27');
+  ok('service: who may send is the same rule as an excuse', at(R, ['service', '$termId', '$uid', '$id', '.write']) === at(R, ['excuses', '$termId', '$uid', '$id', '.write']), 'the .write differs');
+})();
+
+// ── 13. Chapter minutes: brothers read what is published, never a draft and never a pledge; attendance holders write. ──
+(function () {
+  var w = clone(BW);
+  w.users.SC1 = { role: 'brother', status: 'active', perms: { attendance: true } };
+  w.users.SV1 = { role: 'brother', status: 'active', perms: { service: true, pd: true, standards: true, settings: true, finance: true, pledges: true, members: true } };
+  w.users.CO1 = { role: 'brother', status: 'coop' };
+  w.users.AL1 = { role: 'brother', status: 'alumnus' };
+  w.users.NS1 = { role: 'brother' };
+  w.users.PO1 = { role: 'pnm' };
+  w.users.PS1 = { role: 'brother', status: 'pending' };
+  function mins(o) { var m = { title: 'Chapter 2', date: '2027-01-24', present: 72, active: 88, publishedAt: STAMP, publishedBy: 'SC1', links: [{ label: 'Shirts', url: 'https://forms.example.com/a', due: '2027-01-31' }], sections: { service: 'x' } }; Object.keys(o || {}).forEach(function (k) { m[k] = o[k]; }); return m; }
+  w.minutes = { S27: { m1: mins() } };
+  w.minutesDrafts = { S27: { m2: { title: 'Not ready' } } };
+  ['AD1', 'BR1', 'SC1', 'SV1', 'CO1', 'AL1', 'NS1'].forEach(function (who) { ok('Minutes: ' + who + ' reads a term', canRead(w, who, 'minutes/S27')); });
+  ['PN1', 'PO1', 'PD1', 'PS1', null].forEach(function (who) { ok('Minutes: ' + (who || 'nobody signed out') + ' cannot (pledges, pending sign-ups)', !canRead(w, who, 'minutes/S27') && !canRead(w, who, 'minutes/S27/m1')); });
+  ['AD1', 'SC1'].forEach(function (who) { ok('Minutes drafts: ' + who + ' reads them', canRead(w, who, 'minutesDrafts/S27')); });
+  ['BR1', 'SV1', 'CO1', 'AL1', 'PN1', 'PD1', null].forEach(function (who) { ok('Minutes drafts: ' + (who || 'nobody signed out') + ' cannot', !canRead(w, who, 'minutesDrafts/S27') && !canRead(w, who, 'minutesDrafts/S27/m2')); });
+  ['minutes', 'minutesDrafts'].forEach(function (n) { ok(n + ': no one reads every term at once', !canRead(w, 'AD1', n)); });
+  var publish = { 'minutes/S27/m2': mins(), 'minutesDrafts/S27/m2': null };
+  allows('Minutes: publishing writes the minutes alone; the draft goes in a second write', w, 'SC1', one('minutes/S27/m2', mins()));
+  allows('Minutes: a draft may hold a row that is not finished', w, 'SC1', one('minutesDrafts/S27/m3', { links: [{ due: '2027-02-01' }], business: [{ yes: 45, no: 3 }] }));
+  ['AD1', 'SC1'].forEach(function (who) { allows('Minutes: ' + who + ' saves a draft', w, who, one('minutesDrafts/S27/m3', { title: 'x' })); allows('Minutes: ' + who + ' publishes and clears the draft in one update', w, who, publish); allows('Minutes: ' + who + ' corrects published ones', w, who, one('minutes/S27/m1', mins({ correctedAt: STAMP, correctedNote: 'x' }))); });
+  ['BR1', 'SV1', 'PN1', 'PD1'].forEach(function (who) { refuses('Minutes: ' + who + ' cannot publish', w, who, one('minutes/S27/m2', mins()), 'no .write grants /minutes/S27/m2'); refuses('Minutes: ' + who + ' cannot write a draft', w, who, one('minutesDrafts/S27/m3', { title: 'x' }), 'no .write grants /minutesDrafts/S27/m3'); });
+  allows('Minutes: an admin deletes one', w, 'AD1', one('minutes/S27/m1', null));
+  refuses('Minutes: the Scribe cannot delete published ones', w, 'SC1', one('minutes/S27/m1', null), 'no .write grants /minutes/S27/m1');
+  refuses('Minutes: nobody clears a term in one write', w, 'AD1', one('minutes/S27', null), 'no .write grants /minutes/S27');
+  [['no title', { title: null }], ['a long title', { title: new Array(123).join('x') }], ['a date that is not one', { date: 'Jan 24' }], ['no publisher', { publishedBy: null }], ['no publish time', { publishedAt: null }]].forEach(function (c) { refuses('Minutes: ' + c[0] + ' is refused, admins included', w, 'AD1', one('minutes/S27/m2', mins(c[1])), '/minutes/S27/m2 .validate'); });
+  refuses('Minutes: a link must be http(s)', w, 'AD1', one('minutes/S27/m2', mins({ links: [{ label: 'x', url: 'javascript:alert(1)' }] })), '/minutes/S27/m2/links/0/url .validate');
+  allows('Minutes: Https:// with a capital, and an address of 2,000 characters', w, 'SC1', one('minutes/S27/m2', mins({ slidesUrl: 'Https://a.example.com', links: [{ label: 'x', url: 'https://' + new Array(1993).join('x') }] })));
+  refuses('Minutes: an address of 2,001 characters is refused', w, 'SC1', one('minutes/S27/m2', mins({ links: [{ label: 'x', url: 'https://' + new Array(1994).join('x') }] })), '/minutes/S27/m2/links/0/url .validate');
+  refuses('Minutes: so must the slides', w, 'AD1', one('minutes/S27/m2', mins({ slidesUrl: 'javascript:alert(1)' })), '/minutes/S27/m2/slidesUrl .validate');
 })();
 
 console.log('');

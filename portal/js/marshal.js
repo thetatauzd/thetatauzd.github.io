@@ -71,12 +71,12 @@
         var passed = !!(pl[e] && pl[e].passed);
         return '<label><input type="checkbox" class="exam" data-uid="' + esc(uid) + '" data-e="' + e + '"' + (passed ? ' checked' : '') + '></label>';
       }
-      return '<tr><td><strong>' + esc(name(uid)) + '</strong>' + (pl.initiatedAt ? ' ' + pill('initiated', 'good') : '') + '</td><td data-label="Hours">' + chk('hours') + '</td><td data-label="Events">' + chk('events') + '</td><td data-label="Weeks">' + chk('weeks') + '</td>' +
+      return '<tr><td><strong>' + esc(name(uid)) + '</strong>' + (pl.initiatedAt ? ' ' + pill('initiated', 'good') : '') + '</td><td data-label="Hours">' + chk('hours') + '</td><td data-label="Events">' + chk('events') + '</td>' + '<td data-label="Weeks">' + chk('weeks') + '</td>' +
         '<td data-label="National">' + exam('nationalExam') + '</td>' +
         '<td data-label="Chapter">' + exam('chapterExam') + '</td>' +
         '<td data-label="Meetings">' + attended + ' / ' + recorded + '</td><td class="stack-key">' + (r.ready ? pill('Ready', 'good') : pill('Not yet', 'warn')) + '</td>' +
         '<td><button type="button" class="btn-text act" data-a="initiate" data-uid="' + esc(uid) + '">initiated</button> · <button type="button" class="btn-text act" data-a="depledge" data-uid="' + esc(uid) + '">de-pledge</button></td></tr>';
-    }).join('') : '<tr><td colspan="9" class="section-empty">No PNMs in this class yet.</td></tr>';
+    }).join('') : '<tr><td colspan="10" class="section-empty">No PNMs in this class yet.</td></tr>';
     $('rd-count').textContent = members.length ? ready + ' of ' + members.length + ' ready' : '';
     $('rd-tbody').querySelectorAll('.exam').forEach(function (cb) {
       cb.addEventListener('change', function () {

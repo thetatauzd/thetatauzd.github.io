@@ -120,7 +120,7 @@
         clearTimeout(authTimeout);
         if (!user) {
           if (opts.redirect !== false) {
-            window.location.href = 'login?redirect=' + encodeURIComponent(window.location.pathname + window.location.search);
+            window.location.href = 'login?redirect=' + encodeURIComponent(window.location.pathname + window.location.search + window.location.hash);
           } else {
             resolve(null);
           }
@@ -232,6 +232,31 @@
     if (!profile) return false;
     if (profile.role === 'admin') return true;
     return profile.role !== 'pending' && profile.status !== 'pending';
+  }
+
+  /**
+   * May send hours and excuse requests: Active brothers and pledges, as the database rules say, and admins. Co-op,
+   * Abroad and Alumni members may not, so the menu, Home and Stats leave those forms out for them.
+   */
+  function canSubmit(profile) {
+    if (!isMember(profile)) return false;
+    var status = profile.status || 'active';
+    return profile.role === 'admin' || status === 'active' || status === 'pnm';
+  }
+
+  /** May log PD hours: Active brothers, as the rules of pdHours/{term} say, and admins. Pledges owe none. */
+  function canLogPd(profile) {
+    return canSubmit(profile) && (profile.role === 'admin' || (profile.role !== 'pnm' && profile.status !== 'pnm'));
+  }
+
+  /** May read the chapter minutes: every approved member but a pledge, as the rules of minutes/{term} say, and admins. */
+  function canReadMinutes(profile) {
+    return isMember(profile) && (profile.role === 'admin' || (profile.role !== 'pnm' && profile.status !== 'pnm'));
+  }
+
+  /** What a form says when someone who may not send opens it. what: 'send excuse requests'; label: his status's name; brothersOnly: pledges may not either. */
+  function cannotSubmitText(what, label, brothersOnly) {
+    return 'Only Active brothers ' + (brothersOnly ? '' : 'and pledges ') + 'can ' + what + '. You are listed as ' + label + '. If that is wrong, ask an admin to change your status.';
   }
 
   /**
@@ -380,6 +405,9 @@
    *   officer: shown to officers only (see isOfficer)
    *   updateOpen: shown while a semester update window is open and he is asked (profile.updateTerm, set by the takeover)
    *   approved: not shown to a pending sign-up (isMember)
+   *   sends: a form only Active brothers and pledges may send (canSubmit)
+   *   pd: the PD hours form, Active brothers only (canLogPd)
+   *   minutes: brothers only, no pledges (canReadMinutes)
    *   section: a heading for the links after it, shown only when the person can see one of them
    */
   var NAV = {
@@ -388,8 +416,10 @@
       { href: 'update', label: 'Semester update', updateOpen: true },
       { href: 'voting', label: 'Voting' },
       { href: 'tracker', label: 'Stats' },
-      { href: 'excuse', label: 'Request an excuse' },
-      { href: 'log-service', label: 'Log service hours' },
+      { href: 'minutes', label: 'Chapter minutes', minutes: true },
+      { href: 'excuse', label: 'Request an excuse', sends: true },
+      { href: 'log-service', label: 'Log service hours', sends: true },
+      { href: 'log-pd', label: 'Log PD hours', pd: true },
       { href: 'family-tree', label: 'Family tree' },
       { href: 'resume-bank', label: 'Resume bank', approved: true },
       { href: 'timer', label: 'Event timer', roles: ['rush_chair', 'admin'] },
@@ -398,9 +428,11 @@
     ops: [
       { section: 'Week to week' },
       { href: 'attendance', label: 'Attendance', perm: ['attendance', 'standards'] },
+      { href: 'minutes-edit', label: 'Write minutes', perm: ['attendance'] },
       { href: 'standards-board', label: 'Demerits', perm: ['standards', 'settings'] },
       { href: 'treasurer', label: 'Treasurer', perm: ['finance'] },
       { href: 'service', label: 'Service hours', perm: ['service', 'standards'] },
+      { href: 'pd-hours', label: 'PD hours', perm: ['pd'] },
       { section: 'Pledges and members' },
       { href: 'marshal', label: 'Marshal', perm: ['pledges', 'standards'] },
       { href: 'brother-updates', label: 'Brother updates', perm: ['members'] },
@@ -432,6 +464,9 @@
       if (it.officer && !isOfficer(profile)) return false;
       if (it.updateOpen && !(profile && profile.updateTerm)) return false;
       if (it.approved && !isMember(profile)) return false;
+      if (it.sends && !canSubmit(profile)) return false;
+      if (it.pd && !canLogPd(profile)) return false;
+      if (it.minutes && !canReadMinutes(profile)) return false;
       return true;
     }).filter(function(it, i, seen) {
       return !it.section || !!(seen[i + 1] && seen[i + 1].href);
@@ -780,6 +815,10 @@
     hasPerm: hasPerm,
     isOfficer: isOfficer,
     isMember: isMember,
+    canSubmit: canSubmit,
+    canLogPd: canLogPd,
+    canReadMinutes: canReadMinutes,
+    cannotSubmitText: cannotSubmitText,
     visibleNav: visibleNav,
     navSheetHtml: navSheetHtml,
     makeNavSheet: makeNavSheet,

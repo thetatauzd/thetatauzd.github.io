@@ -12,8 +12,8 @@ thetatauzd.org, but they are still public on GitHub.
 ## Principles
 
 1. **Configuration is data.** Positions, statuses, event types and every policy number live under `settings/` and are edited on the Settings page (with history). Defaults are in `OpsCore.DEFAULTS`; `OpsCore.withDefaults(stored)` fills gaps, so a missing setting is never an error.
-2. **Rules know capabilities, not positions.** `users/{uid}/perms` is derived from the person's positions (`OpsCore.permsFor`) every time an admin saves them. Rules check `perms/finance`, `perms/attendance`, `perms/standards`, `perms/service`, `perms/pledges`, `perms/settings`, `perms/tree`, `perms/members` (member records, label "Member records"; every exec position holds it, like every other capability); admin (`role === 'admin'`) passes everything. Adding a position never touches rules. Only an admin may give a position `settings`, `standards`, `tree` or `members` (Chapter Settings → Positions; the list is `OpsCore.ADMIN_ONLY_PERMS`, the page locks those boxes for non-admins and `savePositions` sends their raw stored value, or nothing when none is stored, via `OpsCore.positionPermsToSave`); the rules guard enforces the same four.
-3. **Terms.** Operational nodes are keyed by term (`F26`, `S27`). `settings/currentTerm` names the live one. Starting a term carries service shortfall demerits (`rollover/`) and, when ticked, unpaid balances (`carried` entries and one `balance_{old}` charge). It also saves the closing term's numbers (`terms/{old}/policy`) and pledge list (`pnm`, `pnmSaved`). See Term rollover.
+2. **Rules know capabilities, not positions.** `users/{uid}/perms` is derived from the person's positions (`OpsCore.permsFor`) every time an admin saves them. Rules check `perms/finance`, `perms/attendance`, `perms/standards`, `perms/service`, `perms/pd` (label "PD hours"), `perms/pledges`, `perms/settings`, `perms/tree`, `perms/members` (member records, label "Member records"; every exec position holds it, like every other capability); admin (`role === 'admin'`) passes everything. Adding a position never touches rules. Only an admin may give a position `settings`, `standards`, `tree` or `members` (Chapter Settings → Positions; the list is `OpsCore.ADMIN_ONLY_PERMS`, the page locks those boxes for non-admins and `savePositions` sends their raw stored value, or nothing when none is stored, via `OpsCore.positionPermsToSave`); the rules guard enforces the same four.
+3. **Terms.** Operational nodes are keyed by term (`F26`, `S27`). `settings/currentTerm` names the live one. Starting a term carries service (and, once they have a number, PD) shortfall demerits (`rollover/`) and, when ticked, unpaid balances (`carried` entries and one `balance_{old}` charge). It also saves the closing term's numbers (`terms/{old}/policy`) and pledge list (`pnm`, `pnmSaved`). See Term rollover.
 4. **Append-only money and discipline.** Ledger entries and adjustments are never edited; add a `reversal` or a correcting entry. The ledger rule refuses overwrites (`!data.exists()`); adjustments are append-only by the rules too (Phase 7, live since 2026-12-16). Every officer write carries `createdBy`, `createdByName`, `createdAt` (`PortalOps.audit`).
 5. **Legacy `role` string stays.** Older pages and the voting rules key on `users/{uid}/role`. It is recomputed by `OpsCore.roleFor` on every save:
    - a hand-made admin (role `admin`, no `adminVia`: **Make admin** on User Management, which saves with `setAdmin: true`) stays admin until an admin presses **Remove admin** (`setAdmin: false`). `setAdmin` is an instruction read only from the admin's save (the patch), never from the stored record, and it is never stored;
@@ -146,7 +146,7 @@ Excuse flow: `excuse.html` → `PortalOps.submitExcuses` (one request per ticked
 - `total = rollover + attendance + payment + adjustments − extraServiceHours × extraHourErases + attendanceCredit`
 - standing: `bad` at `badStandingThreshold`, `warning` at `warningThreshold`, override wins; buy-out from the ladder
 - `OpsCore.demeritTimeline` returns the same total as dated lines (roll-over, each absence incl. "free absence 1 of 2", excused-at-cost, adjustments, late fees, extra-service credit) with a running total; `OpsCore.freeAbsences` gives `{ allowed, used, left }`
-- `serviceShortfallNext` is shown but not added to the total (policy applies it next term at rollover)
+- `serviceShortfallNext` is shown but not added to the total (policy applies it next term at rollover). `shortfallNext` is that plus the PD shortfall, and is what the pages show and Start carries; the two are equal before `policy.pd.fromTerm`, for pledges, and when `policy.pd.perHourShort` is 0
 
 ## Finances (per term)
 
@@ -185,6 +185,29 @@ There is no list of service events on the site: the event name is typed (`log-se
 - Dates: a future date is refused, and a date before the term's `startDate` is refused when the term has one (F26 has none; `serviceDateProblem`). The check runs in log-service, bulk credit and approve, never in `serviceSummary`, so F26 totals do not change.
 - The previous term's pending entries (stragglers) stay in the Service Hours queue, marked with their term. Approving one changes the closed term; Standards corrects the roll-over on the Demerits page.
 - Bulk credit key `bulk_{nameKey}_{yyyymmdd}` replaces an earlier credit with the same event and date.
+
+## PD hours (per term)
+
+```
+pdHours/{term}/{uid}/{id}       { kind (key of settings/pdKinds), kindLabel (as it read when sent), title, hours, requestedHours, date,
+                                  photoIds[], vouchedBy, description, name, status: pending|approved|denied, submittedAt,
+                                  reviewedBy, reviewedByName, reviewedAt, reviewNote, updatedBy/updatedAt (Member Record edits) }
+proof/pd/{term}/{uid}/{photoId} same shape as excuse photos (an offer letter is private: pd holders, admins and the brother only)
+settings/pdKinds/{key}          { label, order, hours (0: the brother types them), dated, off, hint }
+policy.pd                       { fromTerm: 'S27', hoursRequired: 5, perHourShort: 1 }
+```
+Design and reasons: `specs/2026-12-22-pd-hours-design.md`. The chapter passed the requirement; the bylaws text is still to come, so every number is on Chapter Settings.
+
+- `OpsCore.pdSummary(entries, settings, { pnm, term })` is the only place PD hours are added up. `applies` is false before `fromTerm` (`pdApplies`), so Fall 2026 shows and totals exactly what it did, and false on pledge rules (`pnm`), so every page leaves PD hours out for a pledge.
+- `perHourShort` is 1 (owner's decision, December 2026): a brother carries `hoursShort × perHourShort` into the next term together with the service shortfall, in one `rollover` entry whose note names both (`shortfallNote`). 4 of 5 hours is 1 demerit next term.
+- Pledges owe no PD hours (the Marshal gives them a PD project of their own), nor does a new brother in the term he pledged: `OpsCore.owesPd` is the list Progress and Credit an event use.
+- Extra PD hours erase nothing. PD hours are not on the initiation checklist (`pledgeReadiness`) or on the Marshal page.
+- A closed term on Stats shows what Start really carried (`rollover/{next term}/{uid}`), not a new calculation, and says "short" only when that was above 0 or he was a pledge: his status back then is not known. Demerits and Member Record leave the "of 5" and the carry out for people who owe no hours (`owesHours`).
+- `pdHours` is not in `PortalOps.DEMERIT_NODES`: it never changes a total. Semester Setup asks for it by name (`requireReadable(all, ['pdHours'])`) when `perHourShort` is above 0.
+- Kinds with `dated: false` (an offer, a job, research, a leadership role) have no day of their own: they are filed on the day they are sent and approving them skips the date check. The others follow the service date rules.
+- Bulk credit key: `bulk_{kind}_{nameKey}_{yyyymmdd}`. The same event credited again replaces the first credit. Credited under another kind, the page asks whether to replace the first one (a wrong kind put right) or keep both.
+- Taking a pending entry back deletes its photos too (service hours as well).
+- Who may send an excuse or service hours is one rule (Active, no status yet, or pledge); PD hours the same without pledges. `PortalAuth.canSubmit` and `canLogPd` say the same on the page: the menu, Home, Stats and Portal Links hide the three forms from everyone else, and a form opened directly says why.
 
 ## Pledges
 
@@ -440,12 +463,15 @@ imports/...                retired Refresh-from-sheet reports (F26): old mismatc
 | directory, events, settings, terms, portalLinks | every non-pending member | attendance/settings/service/finance holders as noted. `settings/mode`, `sheetPolicy`, `sheetAliases`: nobody (`.write: false`, Phase 7, live 2026-12-16). `settings/positions`: admin and settings holders, and only an admin may change a position's `settings`, `standards`, `tree` or `members` capability, including by deleting it or replacing the position's `perms`. `terms`: admin, settings, finance; a term's `policy` is written once, by the update that closes the term, and only an admin can change it after. `events/{term}`: admin, attendance, standards |
 | attendance | attendance, standards, settings holders | attendance, standards |
 | myAttendance, excuses, adjustments, rollover, standing, ledger, service | officers per domain; **self reads own subtree** | officers; self may create pending excuses/service entries |
+| pdHours | admin, `pd`, standards, settings; self reads own | admin, `pd`; self while pending (active only, no pledges). Hours 0 to 24 |
+| minutes | every approved member but a pledge (status or old role `pnm`), and admins | admin, attendance, one meeting at a time; only an admin deletes. Addresses must be http(s) |
+| minutesDrafts | admin, attendance | the same |
 | excuses | **Standards + admin only** (every exec position holds standards); self reads own | self while pending (active or pnm), Standards |
 | excuseFlags | attendance, standards, finance, settings; self | self may set/clear `pending`; Standards sets the ruling |
-| proof/excuse, proof/service | Standards / Service+Marshal; self | self creates (≤ 400k chars, JPEG data URL; base64 characters only after the prefix) or deletes own; admin clears a term |
+| proof/excuse, proof/service, proof/pd | Standards / Service+Marshal / `pd`; self (admin always) | self creates (≤ 400k chars, JPEG data URL; base64 characters only after the prefix) or deletes own; admin clears a term |
 | statusHistory | officers; self | admin, append-only |
 | imports | admin only | nobody (`.write: false`; retired, Phase 7, live 2026-12-16) |
-| changeLog | admin and any ops capability (finance, attendance, standards, service, pledges, settings) | the same |
+| changeLog | admin, finance, attendance, standards, pledges, settings (it names demerits, buy-outs and excuse rulings) | the same; `pd` and `service` may only add a line |
 | portalLinks | every member | admin |
 | familyTree/members, photos, meta | every approved member | admin or `perms/tree` (exec by default); members may not hold `status` or `note`; name ≤ 80, roll a number, LinkedIn URL only; photo ≤ 90k chars JPEG data URL |
 | familyTree/private | the exec board: admin or `perms/tree` (chairs do not have it) | admin or `perms/tree`; `status` resigned or removed, `note` ≤ 1000, nothing else |
@@ -503,15 +529,35 @@ nodes (combined command in Brother updates → Live, above). The live rules matc
 | A term's saved policy (`terms/$termId/policy`): a non-admin may write it only where none is stored, and only in the update that closes the term (the new `status` is 'closed', the old one was not). Admins as before | `OpsCore.termSettings` uses `terms/{term}/policy` before `settings/sheetPolicy`, so a settings or finance holder could change F26's numbers through it even with `sheetPolicy` locked, and change any closed term's numbers after it closed. Semester Start (admin, or the Treasurer with finance and settings) writes it once in the closing update and still passes. Not covered, an owner's call (it needs the `terms` rules restructured): a non-admin can still delete a closed term's policy or other fields (`.validate` does not run on deletes; F26 then falls back to `sheetPolicy`), or close a term and write its policy in one console update | live 2026-12-16 |
 | Photo `data` in `proof/excuse` and `proof/service` must match `/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/`, at most 400,000 characters; photo id keys as before | The pages already refuse to show anything else (`PortalPhotos.isPhotoData`, the same pattern); now the database refuses to store it | live 2026-12-16 |
 
+## Chapter minutes
+
+```
+minutes/{term}/{id}        { title, date, type, eventId, place, start, end, present, active, slidesUrl,
+                             links[]: { label, url, due }, business[]: { what, result: passed|failed|tabled|discussed, yes, no, abstain, note },
+                             sections: { key: text }, publishedAt, publishedBy, publishedByName, correctedAt, correctedBy, correctedNote }
+minutesDrafts/{term}/{id}  the same fields, unfinished, plus updatedAt, updatedBy, updatedByName
+```
+Design and reasons: `specs/2026-12-22-minutes-design.md`. Pure code: `js/minutes-core.js` (`MinutesCore`), tests `scripts/minutes-tests.js` and, for the two pages, `scripts/minutes-edit-tests.js`. Pages: `minutes` (`js/minutes.js`) and `minutes-edit` (`js/minutes-edit.js`).
+
+- `MinutesCore.SECTIONS` is the chapter slides' headings in their order. A key never changes: it is where the text is stored. An empty field, row or heading is not stored.
+- A draft saves itself two seconds after the last change, to `minutesDrafts`, which brothers cannot read. Publish writes `minutes`, then removes the draft.
+- Nobody's save goes over someone else's: before a save, a publish or a delete, the page compares the draft's `updatedAt` and the published `correctedAt` or `publishedAt` with what it last read, and every write is a transaction. Never a plain `set` or `update` here: Firebase sends those again by itself after a dropped connection, over whatever is there by then. If they differ, the text stays on screen and the only ways on are to copy it or open the newer version. A draft of this page that arrived without an answer is recognised by its time (`sent`) and is not a conflict; a Publish without an answer looks whether the minutes went out before it says anything. A draft someone published or deleted meanwhile does not come back.
+- What is not saved yet is also in this device's `localStorage` (`minutes:{uid}:{term}:{id}:{tab}`) until the database has it. The next visit marks it "Not saved yet" in the list; opening it saves it. No question is asked, because a browser may answer one by itself. The form is locked while minutes open, publish or are deleted.
+- An address over 2,000 characters or a report over 8,000 stops Publish with a message. Nothing is cut.
+- A later change is a new draft of the published one; publishing it needs a reason and shows as "Corrected". Only an admin can delete published minutes (no button: Firebase console).
+- `present` and `active` are counts. They are filled from roll call (active brothers only) and never name anyone. Quorum comes from the term's own `policy.quorum`; 0.6667 there means two thirds (60 of 90), on Attendance too (`OpsCore.quorum`).
+- `MinutesCore.warnings` points at phone numbers, emails, payment addresses, student IDs and ritual before publishing. It only warns.
+- Minutes are not part of any total, the term backup or Start. Publish a term's last minutes before Start: Write minutes works on the current term only.
+
 ## Photos (no Firebase Storage)
 
-`js/ops-photos.js` (`PortalPhotos`) shrinks a picture in the browser (longest edge 1600 px, JPEG, ≤ ~210 KB) and stores it as a data URL under `proof/{excuse|service}/{term}/{uid}/{photoId}`. `PortalPhotos.square(file, 192, 90000)` makes the square thumbnail of the family tree and the profile photo (`memberPhotos`), and refuses a picture it cannot get under the limit. Requests keep only `photoIds`, so lists stay small and a photo downloads only when opened. About 30–40 MB per semester against the free plan's 1 GB; Semester Setup zips and clears closed semesters. Images only (photograph or screenshot a document).
+`js/ops-photos.js` (`PortalPhotos`) shrinks a picture in the browser (longest edge 1600 px, JPEG, ≤ ~210 KB) and stores it as a data URL under `proof/{excuse|service|pd}/{term}/{uid}/{photoId}`. `PortalPhotos.square(file, 192, 90000)` makes the square thumbnail of the family tree and the profile photo (`memberPhotos`), and refuses a picture it cannot get under the limit. Requests keep only `photoIds`, so lists stay small and a photo downloads only when opened. About 30–40 MB per semester against the free plan's 1 GB; Semester Setup zips and clears closed semesters. Images only (photograph or screenshot a document).
 
 ## Portal home links
 
 `portalLinks/sections/{id} = { title, order, links: { id: { label, url, icon, order, audience, hidden } } }`, `portalLinks/calendarUrl`. Edited at `portal-links.html` (admin), rendered by `js/portal-links-core.js`, which also holds the built-in default set and the icon list. `url` must be `https://…` or a portal page name; audience is `all | active | pnm | officers | admin` (`officers` = admin, any position, or any capability, the same rule as `PortalAuth.isOfficer`).
 
-The home page shows one "Your standing" card with four rows from the site (Demerits, Standing, Balance due, Service hours;
+The home page shows one "Your standing" card with four rows from the site, five once PD hours count (Demerits, Standing, Balance due, Service hours, PD hours;
 `PortalOpsTracker.renderHomeStats`) and, for officers, the **Officer tools** card: one tile per Chapter Ops page they
 can open (`visibleNav('ops')`). The calendar comes from `portalLinks/calendarUrl` (agenda view on phones).
 
@@ -577,13 +623,13 @@ Regent View and Standards are admin-only.
 
 | Page | Who | What |
 |---|---|---|
-| index (portal home) | everyone | the "Your standing" card (demerits, standing, balance due, service hours), three quick actions, links, calendar; officers also get the Officer tools card |
-| tracker | everyone | Stats (`js/ops-tracker.js`, menu "Stats"): standing, demerit history, attendance, dues and fees, service, pledge progress (PNMs), Past terms (`tracker?term=F26`, read-only) |
+| index (portal home) | everyone | the "Your standing" card (demerits, standing, balance due, service hours, PD hours), quick actions (only the forms he may send), links, calendar; officers also get the Officer tools card |
+| tracker | everyone | Stats (`js/ops-tracker.js`, menu "Stats"): standing, demerit history, attendance, dues and fees, service, PD hours, pledge progress (PNMs), Past terms (`tracker?term=F26`, read-only) |
 | tracker-preview | everyone | redirect to `tracker` (adds `from=preview` so a cached old page cannot loop) |
-| excuse, log-service | everyone sees the page | Active and Pledge may submit (rules); other statuses are refused |
+| excuse, log-service, log-pd | Active, Pledge, admins (log-pd: no pledges) | the three forms. Other statuses get no link, and the page says why if opened directly (`PortalAuth.canSubmit` and `canLogPd`, the same people the rules accept) |
 | attendance | attendance, standards | events, roll call with excuse badges. Re-opening a recorded event shows only the roster saved that day |
 | standards-board (menu: Demerits) | standards, settings (settings holders read-only) | dashboard, excuse queue, adjustments, overrides, roll-over, term backup |
-| treasurer / service / marshal | finance / service, standards / pledges, standards | their domains (the Treasurer and Demerits show the current term only) |
+| treasurer / service / pd-hours / marshal | finance / service, standards / pd / pledges, standards | their domains (the Treasurer and Demerits show the current term only) |
 | member?uid= | any officer capability | Member Record: one person's record, sections limited by rules, a term picker |
 | brother-updates (menu: Brother updates) | members (admin always) | the newest window's updates: counts, status changes (Apply: admin), Early Alumnus approve (admin, or `finance`) and deny, everyone's status, Not sent yet with Fill in for him, the Brother List sync, Export to Excel |
 | semester | settings, attendance | the update window card (settings: open the next term's window, how many sent), new term (Start needs settings; dues and carry need finance; an admin when statuses change at Start, and nobody while they cannot be read; photos need admin), bulk event schedule (creating events needs attendance or standards) |
@@ -594,6 +640,8 @@ Regent View and Standards are admin-only.
 | voting | everyone; only `active` votes | enter the session code |
 | update | brothers and pledges (own); admin and `members` with `?uid=` | the semester update: status (brothers), away details, Early Alumnus request, profile, private details, photo; strict load, sends only the boxes changed; Go to voting at the top; the takeover sends him here (`?return=`) |
 | family-tree | every approved member (standing and notes: officers; edit: `tree`, exec by default) | big/little lineage: search, families, person cards (with his profile from the semester update), PNG export, editor, restore from a backup file (admin, empty tree) |
+| minutes | every approved member but a pledge | Chapter minutes: forms due soon, all links by week, one card per meeting, a semester picker (F26 on). `minutes?term=S27#m-{id}` opens one |
+| minutes-edit (menu: Write minutes) | attendance | drafts and published minutes of the current term, Copy for email |
 | resume-bank | every approved member, pledges included | the resumes members shared on their semester update: name, major, graduation, LinkedIn, resume link |
 
 ## Term rollover (Semester Setup page)
@@ -615,14 +663,14 @@ service date checks (`OpsCore.serviceDateProblem`) always have a lower bound in 
 (`PortalOps.termSettings(settings, term, termRecord)`: the term's saved `terms/{term}/policy`, else
 `settings/sheetPolicy` when it is for that term (Fall 2026), else the current settings). It shows:
 - what is still open, from `OpsCore.openItems` as of today: brothers who owe and the total (Treasurer), excuses
-  waiting (Demerits), service entries waiting (Service Hours), each linked to its page; zero counts are left
+  waiting (Demerits), service entries waiting (Service Hours), PD entries waiting (PD hours), each linked to its page; zero counts are left
   out, and nothing open reads "Nothing is still open in {term}."
 - the roll-overs, for every brother whose status now (the closing term's) AND whose status in the NEW term both count
   as active (`OpsCore.startCarryUids`: the new status is the one Start gives him, else his status now, and never a
   brother whose Early Alumnus request for the new term is approved). So a brother Start makes Co-op, Abroad or Alumni
   carries none, as when his status was set by hand before Start, and neither does one Start brings back to Active
   from Co-op or Abroad: he owed no service in the closing term, though `computeDemerits`, which ignores status, would
-  count him short. Each roll-over is `serviceShortfallNext` from `OpsCore.computeDemerits` as of today with
+  count him short. Each roll-over is `shortfallNext` from `OpsCore.computeDemerits` as of today with
   `pnm: OpsCore.pledgeRules(entry, closing term)`. A new brother in the term he pledged is on pledge rules, which
   carry nothing, so he is left out (before December 2026 a pledge was measured against the brother requirement);
 - the new term's status changes, `OpsCore.startStatusChanges` on `updates/{new}`, `memberProfiles`, `earlyAlum/{new}`,

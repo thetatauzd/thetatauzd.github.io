@@ -45,6 +45,7 @@ function page(opts) {
   var clock = opts.now == null ? T0 : opts.now, timers = [], nextId = 1;
   var log = { reads: [], replace: [], href: [], scripts: [], resolved: false, profile: null };
   var hung = {};
+  // opts.signedOut: nobody is signed in on this device.
   var user = { uid: 'U1', email: 'u1@example.com', displayName: 'Rowan Vale' };
   var data = {
     'users/U1': opts.user === undefined ? { name: 'Rowan Vale', rollNumber: '501', role: 'member', status: 'active' } : opts.user,
@@ -64,7 +65,7 @@ function page(opts) {
   }
   var authObj = {
     currentUser: user,
-    onAuthStateChanged: function (cb) { Promise.resolve().then(function () { cb(user); }); return function () {}; },
+    onAuthStateChanged: function (cb) { Promise.resolve().then(function () { cb(opts.signedOut ? null : user); }); return function () {}; },
     setPersistence: function () { return Promise.resolve(); }
   };
   var firebase = { auth: function () { return authObj; }, database: function () { return { ref: ref }; } };
@@ -171,6 +172,14 @@ test(function () {
   var pg = page({ path: '/portal/voting', search: '?return=/portal/tracker', data: mustSend(), core: false });
   return pg.start({ redirect: true }).then(function () {
     eq('exempt: a voting page with any query (even return=) is left alone', [pg.log.replace, pg.log.resolved], [[], true]);
+  });
+});
+
+// Signed out: the whole address comes along to the sign-in page, the #part too (the minutes link in the Scribe's email).
+test(function () {
+  var pg = page({ path: '/portal/minutes', search: '?term=S27', hash: '#m-abc', signedOut: true });
+  return pg.start({ redirect: true }).then(function () {
+    eq('signed out: the sign-in page gets the whole address back', pg.log.href, ['login?redirect=' + encodeURIComponent('/portal/minutes?term=S27#m-abc')]);
   });
 });
 

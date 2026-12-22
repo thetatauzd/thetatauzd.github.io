@@ -24,7 +24,7 @@
     return db.ref('settings').once('value').then(function (s) {
       var v = s.val() || {};
       termCache = v.currentTerm || null;
-      settingsCache = C.withDefaults({ positions: v.positions, statuses: v.statuses, eventTypes: v.eventTypes, policy: v.policy });
+      settingsCache = C.withDefaults({ positions: v.positions, statuses: v.statuses, eventTypes: v.eventTypes, policy: v.policy, pdKinds: v.pdKinds });
       settingsCache.currentTerm = termCache || guessTerm();
       settingsCache.sheetPolicy = v.sheetPolicy || null;
       settingsCache.rawPositions = v.positions || {};   // as stored, without defaults (Save positions compares against it)
@@ -48,7 +48,7 @@
   }
   function currentTerm() { return termCache || (settingsCache && settingsCache.currentTerm) || guessTerm(); }
 
-  /** Write one settings group (positions|statuses|eventTypes|policy) with a history row. */
+  /** Write one settings group (positions|statuses|eventTypes|policy|pdKinds) with a history row. */
   function saveSettings(group, value, profile, note) {
     return db.ref('settings/' + group).once('value').then(function (s) {
       var before = s.val();
@@ -229,16 +229,20 @@
       val(db.ref('ledger/' + term + '/' + uid)),
       val(db.ref('service/' + term + '/' + uid)),
       db.ref('standing/' + term + '/' + uid).once('value').then(function (s) { return s.val(); }),
-      val(db.ref('terms/' + term)).catch(function () { return {}; })   // a tightened rule must not fail the whole load
+      val(db.ref('terms/' + term)).catch(function () { return {}; }),   // a tightened rule must not fail the whole load
+      val(db.ref('pdHours/' + term + '/' + uid)).catch(function () { return null; })   // null: could not be read (Stats says so)
     ]).then(function (r) {
       // Re-shape my per-event marks into the attendance[event][uid] shape OpsCore expects.
       var attendance = {};
       Object.keys(r[2]).forEach(function (eid) { attendance[eid] = {}; attendance[eid][uid] = r[2][eid]; });
-      return { settings: termSettings(r[0], term, r[9]), termRecord: r[9], events: r[1], attendance: attendance, excuses: r[3], adjustments: r[4], rollover: r[5], ledger: r[6], service: r[7], standingOverride: r[8] };
+      return { settings: termSettings(r[0], term, r[9]), termRecord: r[9], events: r[1], attendance: attendance, excuses: r[3], adjustments: r[4], rollover: r[5], ledger: r[6], service: r[7], standingOverride: r[8], pdHours: r[10] };
     });
   }
 
-  /** Nodes a demerit total depends on. A total computed without one of them is wrong, not partial. */
+  /**
+   * Nodes a demerit total depends on. A total computed without one of them is wrong, not partial. pdHours is not one:
+   * PD hours only add to what is carried into the next term, so Semester Setup asks for it by name.
+   */
   var DEMERIT_NODES = ['events', 'attendance', 'excuseFlags', 'adjustments', 'rollover', 'service', 'ledger'];
 
   /**
@@ -247,7 +251,7 @@
    * settings to compute that term with (termSettings). out.termRecord is terms/{term} ({} when missing or unreadable).
    */
   function loadTermFacts(term, wanted) {
-    var w = wanted || ['events', 'attendance', 'excuses', 'excuseFlags', 'adjustments', 'rollover', 'ledger', 'service', 'standing'];
+    var w = wanted || ['events', 'attendance', 'excuses', 'excuseFlags', 'adjustments', 'rollover', 'ledger', 'service', 'pdHours', 'standing'];
     var denied = [];
     return Promise.all([loadSettings(), loadDirectory(), val(db.ref('terms/' + term)).catch(function () { return {}; })].concat(w.map(function (n) {
       return db.ref(n + '/' + term).once('value').then(function (s) { return s.val() || {}; })
@@ -273,7 +277,7 @@
     return {
       events: all.events, attendance: all.attendance, excusedEvents: excusedEvents,
       excuses: (all.excuses || {})[uid], adjustments: (all.adjustments || {})[uid], rollover: (all.rollover || {})[uid],
-      ledger: (all.ledger || {})[uid], service: (all.service || {})[uid], standingOverride: (all.standing || {})[uid]
+      ledger: (all.ledger || {})[uid], service: (all.service || {})[uid], pdHours: (all.pdHours || {})[uid], standingOverride: (all.standing || {})[uid]
     };
   }
 
@@ -346,7 +350,7 @@
 
   /** JSON snapshot of a whole term (officers) for backup or moving elsewhere. */
   function exportTermJson(term) {
-    var nodes = ['events', 'attendance', 'excuses', 'excuseFlags', 'adjustments', 'rollover', 'standing', 'ledger', 'service', 'changeLog'];
+    var nodes = ['events', 'attendance', 'excuses', 'excuseFlags', 'adjustments', 'rollover', 'standing', 'ledger', 'service', 'pdHours', 'changeLog'];
     return Promise.all(nodes.map(function (n) { return db.ref(n + '/' + term).once('value').then(function (s) { return s.val(); }).catch(function () { return null; }); }))
       .then(function (r) {
         var out = { schemaVersion: C.SCHEMA_VERSION, term: term, exportedAt: new Date().toISOString() };

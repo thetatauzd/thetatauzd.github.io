@@ -6,7 +6,7 @@
   <title>Brother Portal – Demerits</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=69">
+  <link rel="stylesheet" href="css/portal.css?v=70">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -60,7 +60,7 @@
         <select id="db-filter" class="field" aria-label="Which brothers to list"><option value="">Active brothers</option><option value="bad">Bad standing</option><option value="warning">Warning</option><option value="all">Everyone (incl. co-op and alumni)</option></select>
       </div>
       <div class="roster" id="db-list"></div>
-      <p class="step-hint board-hint">Totals are computed live from attendance, fees, adjustments and last term's roll-over, using the numbers in Chapter Settings. Open a row to see how it adds up. "Next term carry" is the service shortfall that will be added at roll-over.</p>
+      <p class="step-hint board-hint">Totals are computed live from attendance, fees, adjustments and last term's roll-over, using the numbers in Chapter Settings. Open a row to see how it adds up. "Next term carry" is the service shortfall, and the PD shortfall once it has a number in Chapter settings, that Start adds next term.</p>
       <button type="button" class="btn ghost board-export" id="btn-export-json">Download term backup (JSON)</button>
     </div>
 
@@ -111,7 +111,7 @@
       </div>
       <div class="portal-card" id="card-rollover">
         <h2>Roll-over from last term</h2>
-        <p class="step-hint">Service shortfalls carried in. Edit a number if the previous term's count was wrong; the change is logged.</p>
+        <p class="step-hint">Service and PD shortfalls carried in. Edit a number if the previous term's count was wrong; the change is logged.</p>
         <ul class="stack-list ro-list" id="ro-list"></ul>
       </div>
     </div>
@@ -120,11 +120,11 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=69"></script>
-  <script src="js/auth.js?v=69"></script>
-  <script src="js/ops-core.js?v=69"></script>
-  <script src="js/ops-db.js?v=69"></script>
-  <script src="js/ops-photos.js?v=69"></script>
-  <script src="js/standards-board.js?v=69"></script>
+  <script src="js/firebase-config.js?v=70"></script>
+  <script src="js/auth.js?v=70"></script>
+  <script src="js/ops-core.js?v=70"></script>
+  <script src="js/ops-db.js?v=70"></script>
+  <script src="js/ops-photos.js?v=70"></script>
+  <script src="js/standards-board.js?v=70"></script>
 </body>
 </html>

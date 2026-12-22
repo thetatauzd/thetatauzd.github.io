@@ -6,7 +6,7 @@
   <title>Brother Portal – Chapter settings</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=69">
+  <link rel="stylesheet" href="css/portal.css?v=70">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -64,6 +64,18 @@
     </div>
 
     <div class="portal-card">
+      <h2>What counts as PD hours</h2>
+      <p class="step-hint">The list brothers pick from on Log PD hours. Hours 0: the brother types them and the PD chair decides. Untick "Asks for a date" for something with no single day, like an offer or a job. Untick "Offered" to take one off the list.</p>
+      <div class="table-scroll"><table class="admin-table edit-table"><thead><tr><th>Name</th><th>Hours</th><th>Asks for a date</th><th>Offered</th><th>What to send as proof</th></tr></thead><tbody id="pk-tbody"></tbody></table></div>
+      <div class="add-row" style="margin-top:0.5rem; align-items:center;">
+        <input id="pk-new" class="field" maxlength="80" placeholder="e.g. Case competition" aria-label="New kind of PD hours" style="max-width:220px;">
+        <button type="button" class="btn ghost btn-small" id="btn-pk-add" style="margin:0;">Add</button>
+        <button type="button" class="btn btn-primary btn-small" id="btn-pk-save" style="margin:0;">Save list</button>
+        <span class="status-line" id="pk-status" style="margin:0;"></span>
+      </div>
+    </div>
+
+    <div class="portal-card">
       <h2>Positions</h2>
       <p class="step-hint">Officers, boards and committee chairs, and what each one can do on the site. Assign them to people on User Management.</p>
       <div class="table-scroll"><table class="admin-table edit-table row-fold"><thead><tr><th>Key</th><th>Label</th><th>Group</th><th>Order</th><th>Can do</th></tr></thead><tbody id="pos-tbody"></tbody></table></div>
@@ -74,7 +86,7 @@
         <button type="button" class="btn btn-primary btn-small" id="btn-pos-save" style="margin:0;">Save positions</button>
         <span class="status-line" id="pos-status" style="margin:0;"></span>
       </div>
-      <p class="step-hint">Capabilities: <strong>finance</strong> treasurer page · <strong>attendance</strong> take attendance · <strong>standards</strong> demerits, excuses, overrides · <strong>service</strong> approve hours · <strong>pledges</strong> marshal page · <strong>settings</strong> this page and terms · <strong>tree</strong> edit the family tree.</p>
+      <p class="step-hint">Capabilities: <strong>finance</strong> treasurer page · <strong>attendance</strong> take attendance · <strong>standards</strong> demerits, excuses, overrides · <strong>service</strong> approve service hours · <strong>PD hours</strong> approve PD hours · <strong>pledges</strong> marshal page · <strong>settings</strong> this page and terms · <strong>tree</strong> edit the family tree.</p>
     </div>
 
     <div class="portal-card">
@@ -94,10 +106,10 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=69"></script>
-  <script src="js/auth.js?v=69"></script>
-  <script src="js/ops-core.js?v=69"></script>
-  <script src="js/ops-db.js?v=69"></script>
-  <script src="js/settings.js?v=69"></script>
+  <script src="js/firebase-config.js?v=70"></script>
+  <script src="js/auth.js?v=70"></script>
+  <script src="js/ops-core.js?v=70"></script>
+  <script src="js/ops-db.js?v=70"></script>
+  <script src="js/settings.js?v=70"></script>
 </body>
 </html>

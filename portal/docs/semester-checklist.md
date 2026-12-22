@@ -7,8 +7,9 @@ File locations (old tracker sheets, Budget, form responses, Apps Script projects
 Do this BEFORE Start: the Treasurer and Demerits pages show the current term only, so anything left in the old term has
 no page to settle it.
 1. Treasurer: record every payment, refund or re-record any Overpaid credit, and decide on the carry. Balances not
-   carried stay owed in the closed term. Standards: rule on every pending excuse (they cannot carry). Service Chair:
-   approve or deny every pending entry.
+   carried stay owed in the closed term. Standards: rule on every pending excuse (they cannot carry). Scribe: publish the last
+   chapter's minutes (Write minutes works on the current semester only). Service Chair and
+   Professional Development Chair: approve or deny every pending entry.
 2. Demerits → **Download term backup (JSON)** → save to the exec-only Drive folder "Portal backups/<term>" (it holds
    every excuse reason and photo, and every brother's demerits and balances), never a folder brothers can open.
 3. Treasurer → **Export to Excel** → the same exec-only folder.
@@ -84,6 +85,8 @@ no page to settle it.
 - Done: the rules (published 2026-12-16); **Member records** on the seven exec positions and **Recompute permissions
   from positions** (2026-12-21); both Apps Script gateways moved to regent@thetatauzd.org (2026-12-21); the Fall 2026
   import (2026-12-21: 67 brothers, 29 resume files shared).
+- PD hours, before Start: publish the rules, ship the pages, reload User Management, then press **Recompute permissions
+  from positions** there (exec gets the PD hours capability) and give each PD chair the **Professional Development Chair** position.
 - Still to do, in order: open the Spring 2027 window (Opens on today) and do the Brother List first-send check on your
   own row (it starts with your own update sent with your phone written with `+1`, then you clear your own Phone cell in
   the Brother List by hand, because a phone that differs only in format is never listed); settle **Dues to fix**; then

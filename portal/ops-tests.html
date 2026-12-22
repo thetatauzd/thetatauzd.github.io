@@ -147,6 +147,52 @@
     var extra = C.computeDemerits('u', { events: {}, service: { s1: { hours: 15, eventId: 'a', status: 'approved' } } }, S);
     eq('3 extra hours erase 3 demerits', extra.serviceCredit, -3);
 
+    // Who owes hours: Active brothers and anyone on pledge rules. Co-op, Abroad and Alumni members owe none.
+    eq('owesHours: active, a record with no status, a pledge and a new brother owe; co-op, abroad, alumni and pending do not',
+      [{ status: 'active' }, {}, { status: 'pnm' }, { status: 'coop', pledgedIn: 'F26' }, { status: 'coop' }, { status: 'abroad' }, { status: 'alumnus' }, { status: 'pending' }, null].map(function (e) { return C.owesHours(e, 'F26', S); }),
+      [true, true, true, true, false, false, false, false, false]);
+
+    // PD hours: 5 a semester for brothers from Spring 2027, 1 demerit next term for each hour short. Pledges owe none.
+    (function () {
+      var E = { a: { kind: 'internship', hours: 3, status: 'approved' }, b: { kind: 'tong_talk', hours: 0.5, status: 'approved' }, c: { kind: 'interview', hours: 1, status: 'pending' }, d: { kind: 'other', hours: 4, status: 'denied' } };
+      function pick(r) { return [r.applies, r.approvedHours, r.pendingHours, r.hoursRequired, r.hoursShort, r.met, r.shortfallDemerits]; }
+      eq('pd: S27 counts approved hours only, 5 required', pick(C.pdSummary(E, S, { term: 'S27' })), [true, 3.5, 1, 5, 1.5, false, 1.5]);
+      eq('pd: 4 of 5 hours is 1 demerit next term, none at all is 5', [{ a: { hours: 4, status: 'approved' } }, {}].map(function (e) { return C.pdSummary(e, S, { term: 'S27' }).shortfallDemerits; }), [1, 5]);
+      eq('pd: a job offer completes it', pick(C.pdSummary({ a: { hours: 5, status: 'approved' } }, S, { term: 'S27' })), [true, 5, 0, 5, 0, true, 0]);
+      eq('pd: nothing before the first term, even with entries', pick(C.pdSummary(E, S, { term: 'F26' })), [false, 3.5, 1, 0, 0, true, 0]);
+      eq('pd: no term given is no requirement', pick(C.pdSummary({}, S, {})), [false, 0, 0, 0, 0, true, 0]);
+      eq('pdApplies: from the first term on; junk never', ['S26', 'F26', 'S27', 'F27', 'S30', '', null, 'x'].map(function (t) { return C.pdApplies(S, t); }), [false, false, true, true, true, false, false, false]);
+      eq('pdApplies: a broken first term switches it off instead of asking for hours in every term', C.pdApplies(C.withDefaults({ policy: { pd: { fromTerm: 'soon' } } }), 'S27'), false);
+      eq('pd: tenths add up without crumbs', C.pdSummary({ a: { hours: 0.1, status: 'approved' }, b: { hours: 0.2, status: 'approved' } }, S, { term: 'S27' }).approvedHours, 0.3);
+      eq('pd: junk hours count as 0', C.pdSummary({ a: { hours: 'x', status: 'approved' }, b: { hours: -2, status: 'approved' } }, S, { term: 'S27' }).approvedHours, 0);
+      var P = C.withDefaults({ policy: { pd: { perHourShort: 2 } } }), Z = C.withDefaults({ policy: { pd: { perHourShort: 0 } } });
+      eq('pd: the number for falling short comes from Chapter settings, 0 for none', [P, Z].map(function (s) { return C.pdSummary({}, s, { term: 'S27' }).shortfallDemerits; }), [10, 0]);
+      eq('pd: pledge rules owe none and carry none, whatever he sent', [pick(C.pdSummary({}, S, { term: 'S27', pnm: true })), pick(C.pdSummary(E, S, { term: 'S27', pnm: true }))], [[false, 0, 0, 0, 0, true, 0], [false, 3.5, 1, 0, 0, true, 0]]);
+      eq('owesPd: Active brothers from the first term on; not a pledge, a new brother in the term he pledged, or Co-op, Abroad, Alumni',
+        [[{ status: 'active' }, 'S27'], [{ status: 'active', pledgedIn: 'F26' }, 'S27'], [{ status: 'active' }, 'F26'], [{ status: 'active', pledgedIn: 'S27' }, 'S27'], [{ status: 'active', pledgedIn: 'S27' }, 'F27'], [{ status: 'pnm' }, 'S27'], [{ status: 'coop' }, 'S27'], [{ status: 'abroad' }, 'S27'], [{ status: 'alumnus' }, 'S27'], [null, 'S27']].map(function (x) { return C.owesPd(x[0], x[1], S); }),
+        [true, true, false, false, true, false, false, false, false, false]);
+      var F = { events: {}, service: { s: { hours: 12, status: 'approved' } }, pdHours: E };
+      var d0 = C.computeDemerits('u', F, S, { term: 'S27' }), d1 = C.computeDemerits('u', F, P, { term: 'S27' }), dF = C.computeDemerits('u', F, P, { term: 'F26' }), dN = C.computeDemerits('u', F, P);
+      eq('pd: the current total never changes; only what is carried next term does (6 for events, plus 1.5 hours short at 1 or 2 each; a pledge carries none)',
+        [[d0.total, d0.serviceShortfallNext, d0.shortfallNext], [d1.total, d1.serviceShortfallNext, d1.shortfallNext], [dF.total, dF.shortfallNext], [dN.total, dN.shortfallNext], C.computeDemerits('u', F, S, { term: 'S27', pnm: true }).shortfallNext], [[0, 6, 7.5], [0, 6, 9], [0, 6], [0, 6], 0]);
+      eq('pd: extra PD hours erase nothing', C.computeDemerits('u', { events: {}, pdHours: { a: { hours: 9, status: 'approved' } } }, S, { term: 'S27' }).total, 0);
+      eq('shortfallNote: service alone keeps the words used so far; PD is added, or stands alone',
+        [C.shortfallNote({ service: C.serviceSummary({ a: { hours: 9, status: 'approved' } }, S), pd: C.pdSummary({}, Z, { term: 'S27' }) }, 'S27'),
+          C.shortfallNote({ service: C.serviceSummary({ a: { hours: 9, status: 'approved' } }, S), pd: C.pdSummary(E, P, { term: 'S27' }) }, 'S27'),
+          C.shortfallNote({ service: C.serviceSummary({}, S, { pnm: true }), pd: C.pdSummary(E, P, { term: 'S27' }) }, 'S27')],
+        ['Service shortfall: 9h / 0 events in S27', 'Service shortfall: 9h / 0 events in S27; PD hours: 3.5 of 5 in S27', 'PD hours: 3.5 of 5 in S27']);
+      eq('openItems: PD entries waiting are counted, and none in a term before PD hours', [C.openItems({ pdHours: { u: E, v: E } }, S, {}).pendingPd, C.openItems({}, S, {}).pendingPd], [2, 0]);
+      eq('hasTermRecords: PD entries alone count', [C.hasTermRecords({ pdHours: E }), C.hasTermRecords({ pdHours: {} })], [true, false]);
+      // The kinds: Chapter Settings edits them; one switched off is not offered.
+      eq('pdKinds: the chapter list in order, with its hours', C.pdKindList(S).map(function (k) { return [k.key, k.hours, k.dated]; }),
+        [['job_offer', 5, false], ['grad_school', 5, false], ['internship', 3, false], ['research', 2, false], ['interview', 1, true], ['leadership', 1, false], ['tong_talk', 0.5, true], ['company_dinner', 2, true], ['workshop', 1, true], ['other', 0, true]]);
+      var K = C.withDefaults({ pdKinds: { workshop: { hours: 1.5 }, tong_talk: { off: true }, case_comp: { label: 'Case competition', order: 85, hours: 2, dated: true } } });
+      eq('pdKinds: a stored change wins, an off kind is left out, a new one is added in order',
+        C.pdKindList(K).map(function (k) { return k.key + ' ' + k.hours; }).slice(-4), ['company_dinner 2', 'case_comp 2', 'workshop 1.5', 'other 0']);
+      eq('pdHoursProblem: a brother must ask for more than 0 hours, 24 at most; a chair may approve 0',
+        [C.pdHoursProblem('2.5'), !!C.pdHoursProblem('0'), !!C.pdHoursProblem(''), !!C.pdHoursProblem('25'), !!C.pdHoursProblem('-1')], [null, true, true, true, true]);
+    })();
+
     // Late fees: bylaws ladder $5, $5, then $10/week; late one day after due date.
     var charge = { accruesLate: true, dueDate: '2026-10-15' };
     eq('late fee: on the due date', C.lateFeeFor(charge, S, '2026-10-15'), 0);
@@ -203,7 +249,15 @@
 
     // People.
     eq('perms: treasurer → every capability but admin (every exec position holds all of them)', C.permsFor({ treasurer: true }, S),
-      { finance: true, attendance: true, standards: true, service: true, pledges: true, settings: true, tree: true, members: true });
+      { finance: true, attendance: true, standards: true, service: true, pd: true, pledges: true, settings: true, tree: true, members: true });
+    eq('pd is a capability, held by the Professional Development Chair, and an admin is not needed to grant it',
+      [C.PERMS.indexOf('pd') !== -1, C.PERM_LABELS.pd, C.permsFor({ professional_development_chair: true }, S), C.ADMIN_ONLY_PERMS.indexOf('pd')], [true, 'PD hours', { pd: true }, -1]);
+    // The live positions were saved before pd existed: a stored position with no pd in it still gets the default.
+    eq('pd: positions stored before it existed still get it (exec and the PD chair), and other chairs do not',
+      ['regent', 'professional_development_chair', 'community_service_chair'].map(function (k) {
+        var stored = {}, pos = {}; stored[k] = { label: k, perms: { finance: false, service: k === 'community_service_chair' } }; pos[k] = true;
+        return C.permsFor(pos, C.withDefaults({ positions: stored })).pd === true;
+      }), [true, true, false]);
     eq('members is a capability', [C.PERMS.indexOf('members') !== -1, C.PERM_LABELS.members], [true, 'Member records']);
     eq('only admins grant members (the guard list)', C.ADMIN_ONLY_PERMS, ['settings', 'standards', 'tree', 'members']);
     eq('the guard list holds only capabilities', C.ADMIN_ONLY_PERMS.every(function (p) { return C.PERMS.indexOf(p) !== -1; }), true);
@@ -316,7 +370,7 @@
       C.rosterUpdates({ role: 'brother', status: 'active', name: 'Rowan Vale', rollNumber: '101' }, { name: 'Rowan Vale', rollNumber: '101', status: 'active' },
         { 'roster/101': { name: 'Avery Holt' }, 'rosterByName/rowan_vale': { roll: '101', name: 'Rowan Vale' } }),
       { 'rosterByName/rowan_vale': { roll: '101', name: 'Rowan Vale' } });
-    eq('perms: a stored false beats a default true', C.permsFor({ treasurer: true }, { positions: { treasurer: { perms: { finance: true, settings: false } } } }), { finance: true, attendance: true, standards: true, service: true, pledges: true, tree: true, members: true });
+    eq('perms: a stored false beats a default true', C.permsFor({ treasurer: true }, { positions: { treasurer: { perms: { finance: true, settings: false } } } }), { finance: true, attendance: true, standards: true, service: true, pd: true, pledges: true, tree: true, members: true });
     var up = C.upgradeUser({ role: 'regent', name: 'X' }, S);
     eq('upgradeUser: regent → active + regent position + settings perm', [up.status, up.positions.regent, up.perms.settings, up.role], ['active', true, true, 'regent']);
     // The rules refuse a stored setAdmin, admins included, so Upgrade records must never write one back.
@@ -388,6 +442,7 @@
     eq('termName: anything that is not a term id comes back as it is', [C.termName('X26'), C.termName('F2026'), C.termName(''), C.termName(undefined)], ['X26', 'F2026', '', '']);
     eq('quorum: 68 active business → 34', C.quorum(68, 'business', S), 34);
     eq('quorum: 68 active membership → 46', C.quorum(68, 'membership', S), 46);
+    eq('quorum: 0.6667 means two thirds, so 60 of 90 and 2 of 3, never one more', [C.quorum(90, 'membership', S), C.quorum(3, 'membership', S), C.quorum(88, 'membership', S), C.quorum(0, 'membership', S)], [60, 2, 59, 0]);
     eq('signupRequest: active, pnm and alumnus map to their label; only pnm may leave the roll blank',
       [C.signupRequest({ requestedStatus: 'active' }), C.signupRequest({ requestedStatus: 'pnm' }), C.signupRequest({ requestedStatus: 'alumnus' })],
       [{ status: 'active', label: 'Active brother', rollRequired: true }, { status: 'pnm', label: 'Pledge (PNM)', rollRequired: false }, { status: 'alumnus', label: 'Alumnus', rollRequired: true }]);

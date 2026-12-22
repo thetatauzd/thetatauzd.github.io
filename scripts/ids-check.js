@@ -28,9 +28,9 @@ var OPTIONAL = [
     why: 'PortalAuth.loadFailed guards it (if (!el) return); nav-tests.js checks that every page whose script uses loadFailed has the element' },
   { file: 'js/newsletters.js', test: function (id) { return id === 'nl-photo'; },
     why: 'the select is made by photoSelect(DEFAULT_PHOTO, "nl-photo") at runtime; both lookups guard it: photoEl ? photoEl.value : "" and if (!select || !img) return' },
-  { file: 'js/ops-tracker.js', page: 'index.html', test: function (id) { return !/^stat-/.test(id); },
-    why: 'the home page calls only renderHomeStats (stat-* ids); the other lookups belong to the tracker page init()' },
-  { file: 'js/ops-tracker.js', page: 'tracker.html', test: function (id) { return /^(stat-|greeting-term$)/.test(id); },
+  { file: 'js/ops-tracker.js', page: 'index.html', test: function (id) { return !/^(stat-|qa-)/.test(id); },
+    why: 'the home page calls only renderHomeStats (stat-* and qa-* ids); the other lookups belong to the tracker page init()' },
+  { file: 'js/ops-tracker.js', page: 'tracker.html', test: function (id) { return /^(stat-|qa-|greeting-term$)/.test(id); },
     why: 'the tracker page runs init(), never renderHomeStats (the home page card, which also fills greeting-term)' }
 ];
 
