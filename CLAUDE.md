@@ -77,7 +77,7 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
    Without this, phones keep the old files and the fix looks broken.
 3. Run locally: `python3 dev-server.py 8080` → http://localhost:8080/portal/ and
    http://localhost:8080/portal/ops-tests.html. Local pages use the live database. Also run
-   `node scripts/ops-tests.js` and every other `scripts/*tests.js`, and `node scripts/ids-check.js` (every id a page
+   `node scripts/ops-tests.js` and every other `scripts/*tests.js`, `node scripts/site-parts.js --check`, and `node scripts/ids-check.js` (every id a page
    script looks up must exist in the page). For a CSS or markup change also run `scripts/layout-check.js` in a signed-in
    tab at 375 and 1366 (no sideways scroll, inputs 16px, taps 44px). For a change to how totals are computed, run
    `scripts/totals-check.js` (`save`, then `compare`) so the F26 totals stay the same.
@@ -90,6 +90,12 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
 - `portal/docs/semester-checklist.md`: start and end of semester, elections, admin succession.
 - `portal/docs/exec-handover.md`: every page by role, the yearly calendar, owner-only steps, known gaps. Start here.
 - `portal/docs/specs/` and `portal/docs/plans/`: design specs and build plans.
+
+## Public pages
+The eight pages in the root share one stylesheet (`css/design.css`). Their head, header, footer and rush facts live in
+`scripts/site-parts/`: edit them there, then run `node scripts/site-parts.js` to copy them into every page, never by hand
+in one page. Bump `?v=` in `site-parts/head.html` or `footer.html` when the stylesheet or `js/nav.js` changes. Copy is plain
+facts: no slogans or hype. `newsletter.html` markup is checked by `scripts/newsletter-signup-tests.js`.
 
 ## Look
 The portal's Collegiate heritage tokens (maroon, gold only on maroon, cream and paper surfaces) are the `:root` block at

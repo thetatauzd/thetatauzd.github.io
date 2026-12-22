@@ -1,313 +1,169 @@
-<!doctype html>
-<html lang="en-US">
+<!DOCTYPE html>
+<html lang="en">
 <head>
-    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+    <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta charset="utf-8" />
     <title>Newsletters | Theta Tau Zeta Delta at the University of South Carolina</title>
+    <meta name="description" content="Newsletters from the Zeta Delta chapter of Theta Tau at the University of South Carolina: every issue to read, and a sign-up for new ones by email.">
+    <link rel="canonical" href="https://www.thetatauzd.org/newsletter">
+    <meta property="og:site_name" content="Theta Tau Zeta Delta">
+    <meta property="og:title" content="Newsletters | Theta Tau Zeta Delta at the University of South Carolina">
+    <meta property="og:url" content="https://www.thetatauzd.org/newsletter">
+    <meta property="og:type" content="website">
+    <meta property="og:description" content="Newsletters from the Zeta Delta chapter of Theta Tau at the University of South Carolina: every issue to read, and a sign-up for new ones by email.">
+    <meta property="og:image" content="https://www.thetatauzd.org/Images/og-cover.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="About seventy Theta Tau Zeta Delta brothers in black Theta Tau polos standing together on curved outdoor steps">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image:alt" content="About seventy Theta Tau Zeta Delta brothers in black Theta Tau polos standing together on curved outdoor steps">
+    <!-- part:head -->
     <link rel="icon" href="/favicon.ico" sizes="32x32">
     <link rel="icon" type="image/png" sizes="192x192" href="/Images/brand/icon-192.png">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="manifest" href="/site.webmanifest">
     <meta name="theme-color" content="#8B0000">
-    <link rel="canonical" href="https://www.thetatauzd.org/newsletter"/>
-    <meta property="og:site_name" content="Theta Tau Zeta Delta"/>
-    <meta property="og:title" content="Newsletters | Theta Tau Zeta Delta at the University of South Carolina"/>
-    <meta property="og:url" content="https://www.thetatauzd.org/newsletter"/>
-    <meta property="og:type" content="website"/>
-    <meta property="og:description" content="The Theta Tau Zeta Delta newsletter archive: chapter news on brotherhood, service and professional development at the University of South Carolina."/>
-    <meta property="og:image" content="https://www.thetatauzd.org/Images/og-cover.jpg"/>
-    <meta property="og:image:width" content="1200"/>
-    <meta property="og:image:height" content="630"/>
-    <meta property="og:image:alt" content="About seventy Theta Tau Zeta Delta brothers in black Theta Tau polos standing together on curved outdoor steps"/>
-    <meta name="twitter:image:alt" content="About seventy Theta Tau Zeta Delta brothers in black Theta Tau polos standing together on curved outdoor steps"/>
-    <meta name="twitter:card" content="summary_large_image"/>
-    <meta name="description" content="The Theta Tau Zeta Delta newsletter archive: chapter news on brotherhood, service and professional development at the University of South Carolina."/>
-
-    <link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tinos:wght@700&text=%CE%98%CE%A4%CE%96%CE%94&display=swap">
-    <link rel="stylesheet" type="text/css" href="./css/site.css?v=2">
-    <link rel="stylesheet" type="text/css" href="./css/static.css?v=2">
-    <style>
-    /* newsletter.html page CSS. Tokens only. Body, type, header, the
-       .newsletter-card component, the solid "View" button, section padding and the footer
-       all come from css/design.css, which loads after this block. */
-    .newsletter-hero {
-        padding: calc(var(--header-h) + var(--space-8)) var(--gutter) var(--space-8);
-        text-align: center;
-        background: var(--maroon);
-    }
-
-    .newsletter-list-section {
-        max-width: var(--container);
-        margin: 0 auto;
-    }
-
-    .newsletter-grid {
-        display: grid;
-        gap: var(--grid-gap);
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 360px));
-        justify-content: center;
-        margin-top: 0;
-    }
-
-    /* The issue a newsletter email linked to (#issue-<id>): marked once the list has loaded. */
-    .newsletter-card.is-linked {
-        box-shadow: 0 0 0 3px var(--maroon);
-    }
-
-    .newsletter-empty, .newsletter-loading, .newsletter-error {
-        text-align: center;
-        color: var(--text-muted);
-        padding: var(--space-7) var(--space-4);
-        font-size: var(--fs-body);
-    }
-
-    /* "Get new issues by email": a jump to the sign-up card at the end of the page. */
-    .newsletter-hero-actions {
-        margin-top: var(--space-5);
-    }
-
-    /* Unsubscribe result (js/newsletter-signup.js). Takes no space until it has a message. */
-    .newsletter-notice-wrap {
-        max-width: var(--container-mid);
-        margin: 0 auto;
-        padding: 0 var(--gutter);
-    }
-    .newsletter-notice-wrap:not(:empty) {
-        padding-top: var(--space-7);
-    }
-
-    /* Sign-up card (design.css 4.8). The archive above already gives the gap, so no top padding. */
-    .newsletter-subscribe-section {
-        padding: 0 var(--gutter) var(--section-y);
-    }
-    </style>
-    <link rel="stylesheet" href="./css/design.css?v=2">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville&family=Source+Sans+3:wght@400;600&display=swap">
+    <link rel="stylesheet" href="/css/design.css?v=3">
+    <!-- /part:head -->
 </head>
+<body>
+  <!-- part:header -->
+  <a class="skip-link" href="#page">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/"><img src="/Images/brand/coat-of-arms-240.png" width="140" height="240" alt=""><span>Theta Tau, Zeta Delta<small>University of South Carolina</small></span></a>
+      <nav class="nav" aria-label="Main">
+        <a href="/rush">Rush</a>
+        <a href="/profession">Profession</a>
+        <a href="/brotherhood">Brotherhood</a>
+        <a href="/service">Service</a>
+        <a href="/sponsors">Sponsors</a>
+        <a href="/newsletter" aria-current="page">Newsletters</a>
+        <a class="nav-portal" href="/portal">Brother Portal</a>
+      </nav>
+      <details class="menu">
+        <summary>Menu</summary>
+        <nav aria-label="Main, phone">
+          <a href="/">Home</a>
+          <a href="/rush">Rush</a>
+          <a href="/profession">Profession</a>
+          <a href="/brotherhood">Brotherhood</a>
+          <a href="/service">Service</a>
+          <a href="/sponsors">Sponsors</a>
+          <a href="/newsletter" aria-current="page">Newsletters</a>
+          <a href="/portal">Brother Portal</a>
+        </nav>
+      </details>
+    </div>
+  </header>
+  <!-- /part:header -->
+  <main id="page" tabindex="-1">
+    <div class="wrap section">
+      <h1>Chapter newsletters</h1>
+      <p class="lead">Chapter news on brotherhood, service and professional development, written by the brothers.</p>
+      <p class="actions"><a class="btn btn-secondary" href="#subscribe">Get new issues by email</a></p>
+    </div>
 
-<body id="collection-60f1b2b6e4c32d6f41f71ece" class="primary-button-style-solid primary-button-shape-square secondary-button-style-solid secondary-button-shape-square tertiary-button-style-solid tertiary-button-shape-square hide-opentable-icons">
-    <div id="siteWrapper" class="clearfix site-wrapper">
-      <header id="header" class="black header theme-col--primary" data-header-style="dynamic">
-        <div class="header-announcement-bar-wrapper">
-          <a href="#page" class="header-skip-link sqs-button-element--primary">
-            Skip to Content
-          </a>
+    <div class="wrap">
+    <div id="unsubscribe-notice" class="newsletter-notice-wrap" role="status" aria-live="polite" tabindex="-1"></div>
+    <!-- The unsubscribe button needs JavaScript. Outside the notice, so the notice stays empty (no space) when it is on. -->
+    <noscript>
+    <div class="newsletter-notice-wrap"><div class="signup-notice"><p>Came here to unsubscribe? This page needs JavaScript for that. Reply to any newsletter email, or email <a href="mailto:sotheta@mailbox.sc.edu?subject=Unsubscribe">sotheta@mailbox.sc.edu</a>, and we'll take you off the list.</p></div></div>
+    </noscript>
+    </div>
 
-          <div class="header-inner container--fluid header-mobile-layout-logo-left-nav-right header-layout-nav-right">
-            <!-- Background -->
-            <div class="header-background theme-bg--primary"></div>
+    <section class="paper">
+      <div class="wrap">
+        <h2>All issues</h2>
+        <div role="status">
+          <div id="newsletter-loading">Loading newsletters&hellip;</div>
+          <div id="newsletter-empty" style="display:none;">No newsletters have been posted yet.</div>
+          <div id="newsletter-error" style="display:none;">The newsletters could not be loaded. Reload the page to try again.</div>
+        </div>
+        <div id="newsletter-grid" class="newsletter-grid"></div>
+      </div>
+    </section>
 
-            <div class="header-display-desktop">
-
-              <!-- Title and nav wrapper -->
-              <div class="header-title-nav-wrapper">
-                <!-- Title -->
-                <div class="header-title">
-                  <div class="header-title-logo"><a href="/" class="brand-lockup">
-                    <img src="/Images/brand/palmetto-white-144.png" width="101" height="144" alt="">
-                    <span class="brand-lockup__text"><span class="brand-lockup__name">Theta Tau</span><span class="brand-lockup__chapter">Zeta Delta</span></span></a></div>
-                </div>
-
-                <!-- Nav -->
-                <div class="header-nav">
-                  <div class="header-nav-wrapper">
-                    <nav class="header-nav-list" aria-label="Main">
-                      <div class="header-nav-item header-nav-item--collection">
-                        <a href="/rush">Rush</a>
-                      </div>
-
-                      <div class="header-nav-item header-nav-item--collection">
-                        <a href="/profession">Profession</a>
-                      </div>
-
-                      <div class="header-nav-item header-nav-item--collection">
-                        <a href="/brotherhood">Brotherhood</a>
-                      </div>
-
-                      <div class="header-nav-item header-nav-item--collection">
-                        <a href="/service">Service</a>
-                      </div>
-                      <div class="header-nav-item header-nav-item--collection header-nav-item--active">
-                        <a href="/newsletter" aria-current="page">Newsletters</a>
-                      </div>
-                      <div class="header-nav-item header-nav-item--push-right">
-                        <a href="/portal">Brother Portal</a>
-                      </div>
-                    </nav>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Actions -->
-              <div class="header-actions header-actions--right"></div>
-
-              <!-- Burger Menu for Mobile -->
-              <div class="header-burger menu-overlay-has-visible-non-navigation-items">
-                <button class="header-burger-btn burger" data-test="header-burger" aria-label="Open menu" aria-haspopup="true">
-                  <span hidden class="js-header-burger-open-title visually-hidden">Open Menu</span>
-                  <span hidden class="js-header-burger-close-title visually-hidden">Close Menu</span>
-                  <div class="burger-box">
-                    <div class="burger-inner header-menu-icon-doubleLineHamburger">
-                      <div class="top-bun"></div>
-                      <div class="patty"></div>
-                      <div class="bottom-bun"></div>
-                    </div>
-                  </div>
-                </button>
-              </div>
+    <!-- Email sign-up (js/newsletter-signup.js). The mailto line shows until NEWSLETTER_GATEWAY_URL is set in
+         js/newsletter-config.js, and whenever JavaScript is off. -->
+    <div class="wrap section">
+    <section id="subscribe" aria-labelledby="subscribe-title">
+      <h2 id="subscribe-title">Get the next issue by email</h2>
+      <p>We send one email when a new issue is posted. Unsubscribe any time.</p>
+      <p id="signup-fallback" class="signup-fallback">Email <a href="mailto:sotheta@mailbox.sc.edu?subject=Newsletter%20email%20list">sotheta@mailbox.sc.edu</a> to get on the list.</p>
+      <form id="signup-form" class="signup-form" novalidate hidden>
+          <div class="signup-fields">
+            <div class="signup-field">
+              <label for="signup-email">Email address</label>
+              <input id="signup-email" name="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="name@example.com" required aria-describedby="signup-status">
             </div>
-          </div>
-        </div>
-
-        <!-- Mobile Menu Navigation -->
-        <div class="header-menu header-menu--folder-list">
-          <div class="header-menu-bg theme-bg--primary"></div>
-          <div class="header-menu-nav">
-            <nav class="header-menu-nav-list" aria-label="Main">
-              <div data-folder="root" class="header-menu-nav-folder">
-                <div class="header-menu-nav-folder-content">
-                  <!-- Menu Navigation -->
-                  <div class="header-menu-nav-wrapper">
-                    <div class="container header-menu-nav-item header-menu-nav-item--collection">
-                      <a href="/"><div class="header-menu-nav-item-content">Home</div></a>
-                    </div>
-                    <div class="container header-menu-nav-item header-menu-nav-item--collection">
-                      <a href="/rush"><div class="header-menu-nav-item-content">Rush</div></a>
-                    </div>
-                    <div class="container header-menu-nav-item header-menu-nav-item--collection">
-                      <a href="/profession"><div class="header-menu-nav-item-content">Profession</div></a>
-                    </div>
-                    <div class="container header-menu-nav-item header-menu-nav-item--collection">
-                      <a href="/brotherhood"><div class="header-menu-nav-item-content">Brotherhood</div></a>
-                    </div>
-                    <div class="container header-menu-nav-item header-menu-nav-item--collection">
-                      <a href="/service"><div class="header-menu-nav-item-content">Service</div></a>
-                    </div>
-                    <div class="container header-menu-nav-item header-menu-nav-item--collection header-menu-nav-item--active">
-                      <a href="/newsletter" aria-current="page"><div class="header-menu-nav-item-content">Newsletters</div></a>
-                    </div>
-                    <div class="container header-menu-nav-item">
-                      <a href="/portal"><div class="header-menu-nav-item-content">Brother Portal</div></a>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="header-menu-actions social-accounts">
-                </div>
-              </div>
-            </nav>
-          </div>
-        </div>
-      </header>
-
-      <main id="page" class="container" role="main">
-        <section class="newsletter-hero has-watermark">
-          <h1>Chapter Newsletter Archive</h1>
-          <p class="lead">Chapter news on brotherhood, service and professional development, written by the brothers.</p>
-          <div class="btn-row newsletter-hero-actions">
-            <a class="btn-secondary" href="#subscribe">Get new issues by email</a>
-          </div>
-        </section>
-
-        <div id="unsubscribe-notice" class="newsletter-notice-wrap" role="status" aria-live="polite" tabindex="-1"></div>
-        <!-- The unsubscribe button needs JavaScript. Outside the notice, so the notice stays empty (no space) when it is on. -->
-        <noscript>
-          <div class="newsletter-notice-wrap"><div class="signup-notice"><p>Came here to unsubscribe? This page needs JavaScript for that. Reply to any newsletter email, or email <a href="mailto:sotheta@mailbox.sc.edu?subject=Unsubscribe">sotheta@mailbox.sc.edu</a>, and we'll take you off the list.</p></div></div>
-        </noscript>
-
-        <section class="newsletter-list-section">
-          <h2 class="visually-hidden">All newsletters</h2>
-          <div role="status">
-          <div id="newsletter-loading" class="newsletter-loading">Loading newsletters&hellip;</div>
-          <div id="newsletter-empty" class="newsletter-empty" style="display:none;">No newsletters have been posted yet. Check back soon.</div>
-          <div id="newsletter-error" class="newsletter-error" style="display:none;">Couldn't load newsletters right now. Please try again later.</div>
-          </div>
-          <div id="newsletter-grid" class="newsletter-grid"></div>
-        </section>
-
-        <!-- Email sign-up (design.css 4.8, js/newsletter-signup.js). The mailto line shows until
-             NEWSLETTER_GATEWAY_URL is set in js/newsletter-config.js, and whenever JavaScript is off. -->
-        <section id="subscribe" class="newsletter-subscribe-section" aria-labelledby="subscribe-title">
-          <div class="signup-card on-dark has-watermark">
-            <div class="section-head">
-              <p class="eyebrow">Newsletter</p>
-              <h2 id="subscribe-title">Get the next issue by email</h2>
-              <p class="lead">We send one email when a new issue is posted. Unsubscribe any time.</p>
+            <div class="signup-field">
+              <label for="signup-name">First name <span class="signup-optional">(optional)</span></label>
+              <input id="signup-name" name="name" type="text" autocomplete="given-name" maxlength="80">
             </div>
-
-            <p id="signup-fallback" class="signup-fallback">Email <a href="mailto:sotheta@mailbox.sc.edu?subject=Newsletter%20email%20list">sotheta@mailbox.sc.edu</a> to get on the list.</p>
-
-            <form id="signup-form" class="signup-form" novalidate hidden>
-              <div class="signup-fields">
-                <div class="signup-field">
-                  <label for="signup-email">Email address</label>
-                  <input id="signup-email" name="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="name@example.com" required aria-describedby="signup-status">
-                </div>
-                <div class="signup-field">
-                  <label for="signup-name">First name <span class="signup-optional">(optional)</span></label>
-                  <input id="signup-name" name="name" type="text" autocomplete="given-name" maxlength="80">
-                </div>
-                <button type="submit" class="btn-primary signup-submit">Subscribe</button>
-              </div>
-              <div class="signup-hp" aria-hidden="true">
-                <label for="signup-website">Website</label>
-                <input id="signup-website" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
-              </div>
-            </form>
-
-            <div id="signup-status" class="signup-status" role="status" aria-live="polite"></div>
+            <button type="submit" class="btn-primary signup-submit">Subscribe</button>
           </div>
-        </section>
-      </main>
-
-      <!-- Footer -->
-      <footer class="footer" id="footer">
-        <div class="footer-content">
-          <div class="footer-section">
-            <img class="footer-mark" src="/Images/brand/palmetto-white-144.png" width="101" height="144" alt="" loading="lazy" decoding="async">
-            <h3>Theta Tau Zeta Delta</h3>
-            <p>The Zeta Delta Chapter of Theta Tau Professional Engineering Fraternity at the University of South Carolina. Chartered February 5, 2011.</p>
-                    <p class="footer-tagline">Engineering Leaders for Service, Profession, and Brotherhood</p>
+          <div class="signup-hp" aria-hidden="true">
+            <label for="signup-website">Website</label>
+            <input id="signup-website" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
           </div>
-
-          <div class="footer-section">
-            <h3>Contact</h3>
-            <p><strong>Regent:</strong> Jack Schmitt</p>
-            <p><strong>Vice Regent:</strong> Nicole Hoeker</p>
-            <p><strong>Rush Chairs:</strong> Bradley Alford, Giulio Siciliano</p>
-            <p><strong>Alumni Correspondent:</strong> Carlos Arenas</p>
-                    <p><strong>Email:</strong> <a href="mailto:sotheta@mailbox.sc.edu">sotheta@mailbox.sc.edu</a></p>
-                    <p><strong>Instagram DMs:</strong> <a href="https://www.instagram.com/thetatauzd/" target="_blank" rel="noopener">@thetatauzd</a></p>
-          </div>
-
-
-          <div class="footer-section">
-            <h3>Connect</h3>
-            <p><a href="/newsletter">Newsletters</a></p>
-            <p><a href="https://thetatau.org/" target="_blank" rel="noopener">National Theta Tau</a></p>
-            <p><a href="https://www.instagram.com/thetatauzd/" target="_blank" rel="noopener">Instagram</a></p>
-            <p><a href="https://www.linkedin.com/company/thetatau-zetadelta/" target="_blank" rel="noopener">LinkedIn</a></p>
-            <p><a href="https://www.facebook.com/ThetaTauZetaDelta" target="_blank" rel="noopener">Facebook</a></p>
-            <p><a class="footer-donate" href="https://donate.sc.edu/AG/sfp/cec/theta-tau" target="_blank" rel="noopener">Donate</a></p>
-                    <p><a href="/portal">Brother Portal</a></p>
-          </div>
-                <p class="footer-fineprint">Theta Tau Zeta Delta is a registered student organization at the University of South Carolina and is not an agent of the university. Theta Tau, its Greek letters and its Coat of Arms are trademarks of <a href="https://thetatau.org/" target="_blank" rel="noopener">Theta Tau Fraternity</a>.</p>
+        </form>
+      <div id="signup-status" class="signup-status" role="status" aria-live="polite"></div>
+    </section>
+    </div>
+  </main>
+  <!-- part:footer -->
+  <footer class="site-footer" id="footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <h2>Contact</h2>
+          <ul>
+            <li>Rush and general questions: <a href="mailto:sotheta@mailbox.sc.edu">sotheta@mailbox.sc.edu</a></li>
+            <li>Sponsors and recruiters: <a href="mailto:regent@thetatauzd.org">regent@thetatauzd.org</a></li>
+            <li>Instagram: <a href="https://www.instagram.com/thetatauzd/" target="_blank" rel="noopener">@thetatauzd</a></li>
+          </ul>
         </div>
-      </footer>
+        <div>
+          <h2>Officers</h2>
+          <dl class="officers">
+            <div><dt>Regent:</dt><dd>Patrick Cox</dd></div>
+            <div><dt>Vice Regent:</dt><dd>Sean Bowker</dd></div>
+            <div><dt>Treasurer:</dt><dd>Felipe Williams</dd></div>
+            <div><dt>Scribe:</dt><dd>Kylie Park</dd></div>
+            <div><dt>Corresponding Secretary:</dt><dd>Gavin Carraway</dd></div>
+            <div><dt>Marshal:</dt><dd>Giulio Siciliano</dd></div>
+            <div><dt>Standards Chair:</dt><dd>Bryce Hitchler</dd></div>
+          </dl>
+        </div>
+        <div>
+          <h2>Links</h2>
+          <ul>
+            <li><a href="https://thetatau.org/" target="_blank" rel="noopener">National Theta Tau</a></li>
+            <li><a href="https://www.linkedin.com/company/thetatau-zetadelta/" target="_blank" rel="noopener">LinkedIn</a></li>
+            <li><a href="https://www.facebook.com/ThetaTauZetaDelta" target="_blank" rel="noopener">Facebook</a></li>
+            <li><a href="https://donate.sc.edu/AG/sfp/cec/theta-tau" target="_blank" rel="noopener">Donate</a></li>
+            <li><a href="/portal">Brother Portal</a></li>
+          </ul>
+        </div>
+      </div>
+      <p class="fineprint">Theta Tau Zeta Delta is a registered student organization at the University of South Carolina and is not an agent of the university. Theta Tau, its Greek letters and its Coat of Arms are trademarks of <a href="https://thetatau.org/" target="_blank" rel="noopener">Theta Tau Fraternity</a>.</p>
+    </div>
+  </footer>
+  <script src="/js/nav.js?v=3"></script>
+  <!-- /part:footer -->
+  <!-- Newsletter email list: sign-up form and ?unsubscribe= links. No Firebase involved. -->
+  <script src="/js/newsletter-config.js?v=3"></script>
+  <script src="/js/newsletter-signup.js?v=3"></script>
 
-      <script src="./js/nav.js?v=2"></script>
-
-      <!-- Newsletter email list: sign-up form and ?unsubscribe= links. No Firebase involved. -->
-      <script src="/js/newsletter-config.js?v=3"></script>
-      <script src="/js/newsletter-signup.js?v=3"></script>
-
-      <!-- Firebase (public read-only: newsletter list) -->
-      <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
-      <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-      <script src="./portal/js/firebase-config.js"></script>
-      <script>
+  <!-- Firebase (public read-only: newsletter list) -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+  <script src="/portal/js/firebase-config.js"></script>
+  <script>
         (function () {
           var loadingEl = document.getElementById('newsletter-loading');
           var emptyEl = document.getElementById('newsletter-empty');
@@ -394,7 +250,6 @@
               setState('error');
             });
         })();
-      </script>
-    </div>
+  </script>
 </body>
 </html>

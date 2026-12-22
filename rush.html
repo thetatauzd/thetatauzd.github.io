@@ -1,36 +1,35 @@
-<!doctype html>
-<html lang="en-US">
+<!DOCTYPE html>
+<html lang="en">
 <head>
-    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+    <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta charset="utf-8" />
     <title>Rush | Theta Tau Zeta Delta at the University of South Carolina</title>
+    <meta name="description" content="Rush Theta Tau Zeta Delta at the University of South Carolina: who can join, what it costs, how much time it takes and when rush is. Open to engineering and computing majors.">
+    <link rel="canonical" href="https://www.thetatauzd.org/rush">
+    <meta property="og:site_name" content="Theta Tau Zeta Delta">
+    <meta property="og:title" content="Rush | Theta Tau Zeta Delta at the University of South Carolina">
+    <meta property="og:url" content="https://www.thetatauzd.org/rush">
+    <meta property="og:type" content="website">
+    <meta property="og:description" content="Rush Theta Tau Zeta Delta at the University of South Carolina: who can join, what it costs, how much time it takes and when rush is. Open to engineering and computing majors.">
+    <meta property="og:image" content="https://www.thetatauzd.org/Images/og-cover.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="About seventy Theta Tau Zeta Delta brothers in black Theta Tau polos standing together on curved outdoor steps">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image:alt" content="About seventy Theta Tau Zeta Delta brothers in black Theta Tau polos standing together on curved outdoor steps">
+    <!-- part:head -->
     <link rel="icon" href="/favicon.ico" sizes="32x32">
     <link rel="icon" type="image/png" sizes="192x192" href="/Images/brand/icon-192.png">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="manifest" href="/site.webmanifest">
     <meta name="theme-color" content="#8B0000">
-    <link rel="canonical" href="https://www.thetatauzd.org/rush"/>
-    <meta property="og:site_name" content="Theta Tau Zeta Delta"/>
-    <meta property="og:title" content="Rush | Theta Tau Zeta Delta at the University of South Carolina"/>
-    <meta property="og:url" content="https://www.thetatauzd.org/rush"/>
-    <meta property="og:type" content="website"/>
-    <meta property="og:description" content="Rush Theta Tau Zeta Delta at the University of South Carolina: dates, events and how to join the coed professional engineering fraternity. Open to engineering and computing students."/>
-    <meta property="og:image" content="https://www.thetatauzd.org/Images/og-cover.jpg"/>
-    <meta property="og:image:width" content="1200"/>
-    <meta property="og:image:height" content="630"/>
-    <meta property="og:image:alt" content="About seventy Theta Tau Zeta Delta brothers in black Theta Tau polos standing together on curved outdoor steps"/>
-    <meta name="twitter:image:alt" content="About seventy Theta Tau Zeta Delta brothers in black Theta Tau polos standing together on curved outdoor steps"/>
-    <meta name="twitter:card" content="summary_large_image"/>
-    <meta name="description" content="Rush Theta Tau Zeta Delta at the University of South Carolina: dates, events and how to join the coed professional engineering fraternity. Open to engineering and computing students."/>
-
-    <link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tinos:wght@700&text=%CE%98%CE%A4%CE%96%CE%94&display=swap">
-    <link rel="stylesheet" type="text/css" href="./css/site.css?v=2">
-    <link rel="stylesheet" type="text/css" href="./css/static.css?v=2">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville&family=Source+Sans+3:wght@400;600&display=swap">
+    <link rel="stylesheet" href="/css/design.css?v=3">
+    <!-- /part:head -->
     <link rel="preconnect" href="https://thetatauzd-2ab25-default-rtdb.firebaseio.com" crossorigin>
-    <script src="./js/rush-config.js"></script>
+    <script src="/js/rush-config.js?v=2"></script>
     <script>
       // Open or closed is decided here, before the page draws, so the wrong state never flashes.
       // js/rush-config.js is the fallback. What admins save on the portal's Website page (site/rush,
@@ -70,783 +69,370 @@
     </script>
     <noscript><style>#rush-closed-banner .rush-js-only { display: none !important; }</style></noscript>
     <style>
-    /* Rush state. Default (no script, or closed): the "Rush has closed" banner shows and the
-       schedule, sign-up section and join button stay hidden. html.rush-open flips that, and
-       html.rush-pending hides both while the saved setting is on its way (1.5 s at most). */
-    #rush-graphics, #rush-signup-section, #rush-link-wrapper { display: none !important; }
+    /* Rush state. Default (no script, or closed): the "Next rush" lines show and the schedule, sign-up
+       section and join button stay hidden. html.rush-open flips that, and html.rush-pending hides both
+       while the saved setting is on its way (1.5 s at most). */
+    #rush-graphics, #rush-signup-section, #rush-link-wrapper, .rush-open-only { display: none !important; }
     html.rush-open #rush-closed-banner { display: none !important; }
-    html.rush-open #rush-graphics { display: block !important; }
-    html.rush-open #rush-signup-section { display: flex !important; }
-    html.rush-open.rush-has-link #rush-link-wrapper { display: block !important; }
-    html.rush-pending #rush-closed-banner, html.rush-pending #rush-graphics, html.rush-pending #rush-signup-section { display: none !important; }
-    /* The fixed header would cover the "Why rush" heading when its link is followed. */
-    #rush-why { scroll-margin-top: 60px; }
+    html.rush-open #rush-graphics, html.rush-open #rush-signup-section { display: block !important; }
+    html.rush-open.rush-has-link #rush-link-wrapper, html.rush-open .rush-open-only { display: flex !important; }
+    html.rush-pending #rush-closed-banner, html.rush-pending .rush-open-only { visibility: hidden; }
+    html.rush-pending #rush-graphics, html.rush-pending #rush-signup-section { display: none !important; }
     </style>
-    <style>
-    /* rush.html page CSS. The shared components (header, photo bands and text panels, tiles, logo
-       strip, buttons, footer) live in css/design.css, which loads after this block. Tokens only.
-       The open-state schedule rules are in the body <style> just before #rush-graphics. */
-
-    /* The first visible section (the closed banner, or the schedule when rush is open) runs under
-       the fixed header like the top band of every other page, so main carries no offset itself. */
-    body.page-rush main#page { padding-top: 0; background: none; }
-
-    /* Closed banner */
-    .rush-status-banner {
-        margin: 0;
-        padding: calc(var(--header-h) + var(--space-8)) var(--gutter) var(--space-8);
-        background: var(--maroon);
-        text-align: center;
-    }
-    .rush-status-banner h2 { font-size: var(--fs-h2); margin: 0 0 var(--space-3); }
-    .rush-status-banner p { font-size: var(--fs-lead); max-width: var(--prose); margin: 0 auto; }
-    .rush-status-banner .rush-next { margin-top: var(--space-3); font-weight: 600; }
-    .rush-status-banner .rush-closed-actions {
-        display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
-        gap: var(--space-3) var(--space-6); margin-top: var(--space-6);
-    }
-    .rush-status-banner .rush-closed-link {
-        display: inline-flex; align-items: center; min-height: 44px;
-        color: var(--gold); font-weight: 600;
-        text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em;
-    }
-    .rush-status-banner .rush-closed-link:hover { color: var(--on-dark); text-decoration-thickness: 2px; }
-
-    /* Why Rush: photo band; the h1 panel sits low (like the top bands), clear of the faces */
-    #rush-why {
-        display: flex; align-items: flex-end; justify-content: center;
-        min-height: clamp(22.5rem, 62vh, 37.5rem); min-height: clamp(22.5rem, 62svh, 37.5rem);
-        padding-bottom: var(--space-7);
-    }
-    #rush-why .content-wrapper { width: 100%; }
-    #rush-why h2 { margin: 0; text-align: center; font-size: var(--fs-h1); }
-    #rush-why { scroll-margin-top: 0; }  /* html scroll-padding-top already clears the header */
-    /* From 1024px the band's height follows its width (about 2.2:1, 45rem at most), so the group keeps every head in
-       frame and every face above the heading box from laptop to 2560px screens. */
-    @media (min-width: 1024px) {
-        #rush-why { min-height: min(45rem, calc(100vw / 2.2)); }
-    }
-
-    /* Profession, Brotherhood and Service bands (.photo-band--stack). Below 768px design.css shows a
-       3:2 photo strip with the copy underneath on solid dark red. From 768px the copy sits in the
-       text box on the emptier side of each photo (--left, or --low for bottom centre). Profession is
-       .photo-band--photo-first: its centred group in suits has no empty side, so the photo comes first
-       and the copy sits underneath at every width. */
-    .rush-band .sqs-html-content { text-align: left; }
-    @media (min-width: 768px) {
-        .rush-band {
-            display: flex; align-items: center;
-            min-height: clamp(22.5rem, 62vh, 37.5rem); min-height: clamp(22.5rem, 62svh, 37.5rem);
-        }
-        .rush-band > .content-wrapper { width: 100%; }
-        .page-section.has-background.rush-band--left .sqs-html-content { margin-inline: 0 auto; }
-        .page-section.rush-band--low { align-items: flex-end; padding-bottom: var(--space-7); }
-    }
-
-    /* Trip tiles: seven of them. Two per row on phones, four from 768px; the last row is centred. */
-    .brotherhood-section .tile-grid { display: flex; flex-wrap: wrap; justify-content: center; }
-    .brotherhood-section .tile-grid > .tile { flex: 0 0 calc((100% - var(--grid-gap)) / 2); min-width: 0; }
-    @media (min-width: 768px) {
-        .brotherhood-section .tile-grid > .tile { flex-basis: calc((100% - 3 * var(--grid-gap)) / 4); }
-    }
-
-    /* Sign-up band (open state only): maroon band with the solid gold button */
-    .band-maroon .sqs-html-content p { font-size: var(--fs-lead); max-width: var(--prose); margin: 0 auto var(--space-6); }
-    </style>
-    <script src="./js/nav.js?v=2"></script>
-    <link rel="stylesheet" href="./css/design.css?v=2">
 </head>
-
-<body id="collection-60f39ee3ec5ad00cc0939b34" class="primary-button-style-solid primary-button-shape-square secondary-button-style-solid secondary-button-shape-square tertiary-button-style-solid tertiary-button-shape-square hide-opentable-icons page-rush">
-    <div id="siteWrapper" class="clearfix site-wrapper">
-      <header id="header" class="black header theme-col--primary" data-header-style="dynamic">
-        <div class="header-announcement-bar-wrapper">
-          <a href="#page" class="header-skip-link sqs-button-element--primary">
-            Skip to Content
-          </a>
-          
-          <div class="header-inner container--fluid header-mobile-layout-logo-left-nav-right header-layout-nav-right">
-            <!-- Background -->
-            <div class="header-background theme-bg--primary"></div>
-
-            <div class="header-display-desktop">
-              
-              <!-- Title and nav wrapper -->
-              <div class="header-title-nav-wrapper">
-                
-                <!-- Title -->
-                <div class="header-title">
-                  <div class="header-title-logo"><a href="/" class="brand-lockup">
-                    <img src="/Images/brand/palmetto-white-144.png" width="101" height="144" alt="">
-                    <span class="brand-lockup__text"><span class="brand-lockup__name">Theta Tau</span><span class="brand-lockup__chapter">Zeta Delta</span></span></a></div>
-                </div>
-
-                <!-- Nav -->
-                <div class="header-nav">
-                  <div class="header-nav-wrapper">
-                    <nav class="header-nav-list" aria-label="Main">
-                      <div class="header-nav-item header-nav-item--collection header-nav-item--active">
-                        <a href="/rush" aria-current="page">Rush</a>
-                      </div>
-                      
-                      <div class="header-nav-item header-nav-item--collection">
-                        <a href="/profession">Profession</a>
-                      </div>
-           
-                      <div class="header-nav-item header-nav-item--collection">
-                        <a href="/brotherhood">Brotherhood</a>
-                      </div>
-                      
-                      <div class="header-nav-item header-nav-item--collection">
-                        <a href="/service">Service</a>
-                      </div>
-                      <div class="header-nav-item header-nav-item--collection">
-                          <a href="/newsletter">Newsletters</a>
-                      </div>
-                      <div class="header-nav-item header-nav-item--push-right">
-                        <a href="/portal">Brother Portal</a>
-                      </div>
-                    </nav>
-                  </div>
-                </div>
-              </div>
-            
-              <!-- Actions -->
-              <div class="header-actions header-actions--right"></div>
-
-              <!-- Burger Menu for Mobile -->
-              <div class="header-burger menu-overlay-has-visible-non-navigation-items">
-                <button class="header-burger-btn burger" data-test="header-burger" aria-label="Open menu" aria-haspopup="true">
-                  <span hidden class="js-header-burger-open-title visually-hidden">Open Menu</span>
-                  <span hidden class="js-header-burger-close-title visually-hidden">Close Menu</span>
-                  <div class="burger-box">
-                    <div class="burger-inner header-menu-icon-doubleLineHamburger">
-                      <div class="top-bun"></div>
-                      <div class="patty"></div>
-                      <div class="bottom-bun"></div>
-                    </div>
-                  </div>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-        
-        <!-- Mobile Menu Navigation -->
-        <div class="header-menu header-menu--folder-list">
-          <div class="header-menu-bg theme-bg--primary"></div>
-          <div class="header-menu-nav">
-            <nav class="header-menu-nav-list" aria-label="Main">
-              <div data-folder="root" class="header-menu-nav-folder">
-                <div class="header-menu-nav-folder-content">
-                  <!-- Menu Navigation -->
-                  <div class="header-menu-nav-wrapper">
-                    <div class="container header-menu-nav-item header-menu-nav-item--collection">
-                      <a href="/"><div class="header-menu-nav-item-content">Home</div></a>
-                    </div>
-                    <div class="container header-menu-nav-item header-menu-nav-item--collection header-menu-nav-item--active">
-                      <a href="/rush" aria-current="page"><div class="header-menu-nav-item-content">Rush</div></a>
-                    </div>
-                    <div class="container header-menu-nav-item header-menu-nav-item--collection">
-                      <a href="/profession"><div class="header-menu-nav-item-content">Profession</div></a>
-                    </div>
-                    <div class="container header-menu-nav-item header-menu-nav-item--collection">
-                      <a href="/brotherhood"><div class="header-menu-nav-item-content">Brotherhood</div></a>
-                    </div>
-                    <div class="container header-menu-nav-item header-menu-nav-item--collection">
-                      <a href="/service"><div class="header-menu-nav-item-content">Service</div></a>
-                    </div>
-                    <div class="container header-menu-nav-item header-menu-nav-item--collection">
-                        <a href="/newsletter"><div class="header-menu-nav-item-content">Newsletters</div></a>
-                    </div>
-                    <div class="container header-menu-nav-item">
-                      <a href="/portal"><div class="header-menu-nav-item-content">Brother Portal</div></a>
-                    </div>
-                  </div>
-                </div>
-                
-                <div class="header-menu-actions social-accounts">
-                </div>
-              </div>
-            </nav>
-          </div>
-        </div>
-      </header>
-
-      <main id="page" class="container" role="main">
-        <article class="sections" id="sections" data-page-sections="60f39ee3ec5ad00cc0939b35">
-          <h1 class="visually-hidden">Rush Theta Tau Zeta Delta</h1>
-
-      <!-- Rush status banner: shown when RUSH_CONFIG.isOpen is false -->
-      <div id="rush-closed-banner" class="rush-status-banner rush-closed has-watermark" role="status" aria-live="polite">
-        <h2 class="rush-js-only">Rush has closed for this semester</h2>
-        <noscript>
-          <h2>Rush dates</h2>
-          <p>We run rush within the first month of every semester. Turn on JavaScript to see whether rush is open now, or follow @thetatauzd for dates.</p>
-        </noscript>
-        <p class="rush-js-only">Check back at the start of next semester. We usually run rush within the first month of classes.</p>
-        <p class="rush-next rush-js-only">Next rush: <span id="rush-next-semester">next semester</span></p>
-        <script>
-          // Fill in the semester as soon as the banner exists, before the rest of the page loads.
-          (function () { var s = document.getElementById('rush-next-semester'); if (s && window.RUSH_CONFIG && window.RUSH_CONFIG.nextSemester) s.textContent = window.RUSH_CONFIG.nextSemester; })();
-        </script>
-        <p class="rush-closed-actions">
-          <a class="rush-groupme-btn" id="rush-interest-link" href="#" target="_blank" rel="noopener" style="display:none;">Join the interest list</a>
-          <a class="rush-closed-link" href="https://www.instagram.com/thetatauzd/" target="_blank" rel="noopener">Follow @thetatauzd for dates</a>
-          <a class="rush-closed-link" href="#rush-why">Why rush Theta Tau?</a>
-        </p>
-      </div>
-
-      <!-- ============================================================
-           FALL 2026 RUSH GRAPHICS
-           Swap the files in Images/rush/f26/ each semester and update the
-           captions below. Shown only while RUSH_CONFIG.isOpen is true; when
-           rush is closed the banner above takes its place.
-           ============================================================ -->
-      <style>
-        /* Open-state schedule. This block loads after css/design.css, so it wins ties with it.
-           The display values on .rush-graphics-grid and .rush-groupme-btn belong to the open/closed
-           contract (the script below toggles inline display): keep them as they are. */
-        .rush-graphics { padding: calc(var(--header-h) + var(--space-7)) var(--gutter) var(--section-y); background: var(--maroon); }
-        .rush-graphics-inner { max-width: var(--container); margin: 0 auto; }
-        .rush-graphics h2 { text-align: center; color: var(--gold); font-size: var(--fs-h1); margin: 0 0 var(--space-3); }
-        .rush-graphics .rg-sub {
-          text-align: center; color: var(--on-dark-muted); font-size: var(--fs-lead);
-          max-width: var(--prose); margin: 0 auto var(--stack-lg); text-wrap: balance;
-        }
-        .rush-graphics-hero { max-width: 35rem; margin: 0 auto var(--space-7); border-radius: var(--radius-lg); overflow: hidden; }
-        .rush-graphics-hero img { width: 100%; height: auto; display: block; }
-        /* Cards: one column (max 22.5rem) on phones, two per row from 600px, three from 1024px.
-           Each card spans two half-tracks, so a short last row is centred whatever the card count. */
-        .rush-graphics-grid {
-          display: grid; grid-template-columns: minmax(0, 22.5rem); justify-content: center;
-          gap: var(--grid-gap);
-        }
-        @media (min-width: 600px) {
-          .rush-graphics-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: calc(2 * 22.5rem + var(--grid-gap)); margin: 0 auto; }
-          .rg-card { grid-column: span 2; }
-        }
-        @media (min-width: 600px) and (max-width: 1023.98px) {
-          .rg-card:last-child:nth-child(odd) { grid-column: 2 / span 2; }
-        }
-        @media (min-width: 1024px) {
-          .rush-graphics-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: calc(3 * 22.5rem + 2 * var(--grid-gap)); }
-          .rg-card:last-child:nth-child(3n+1) { grid-column: 3 / span 2; }
-          .rg-card:nth-last-child(2):nth-child(3n+1) { grid-column: 2 / span 2; }
-        }
-        .rg-card { margin: 0; background: var(--maroon-900); border-radius: var(--radius-lg); overflow: hidden; }
-        .rg-card img { width: 100%; height: auto; display: block; }
-        .rg-caption { padding: var(--space-4) var(--space-5) var(--space-5); }
-        .rg-caption h3 { color: var(--gold); font-size: var(--fs-h4); margin: 0 0 var(--space-1); }
-        .rg-caption p { color: var(--on-dark-muted); font-size: var(--fs-body); margin: 0; }
-
-        /* Everything else about this button comes from design.css (solid gold on dark). */
-        .rush-groupme-btn { display: inline-block; }
-      </style>
-
-      <section class="rush-graphics" id="rush-graphics">
-        <div class="rush-graphics-inner">
-          <h2>Fall 2026 Rush</h2>
-          <p class="rg-sub">Come find out what Theta Tau is about. Every event is open unless it says invite only.</p>
-
-          <div class="rush-graphics-hero">
-            <picture>
-              <source srcset="./Images/rush/f26/rush-hero.webp" type="image/webp">
-              <img src="./Images/rush/f26/rush-hero.jpg" alt="Theta Tau Fall 2026 Rush" loading="lazy" decoding="async" width="1000" height="1245">
-            </picture>
-          </div>
-
-          <div class="rush-graphics-grid">
-            <figure class="rg-card">
-              <picture>
-                <source srcset="./Images/rush/f26/rush-schedule.webp" type="image/webp">
-                <img src="./Images/rush/f26/rush-schedule.jpg" alt="Theta Tau rush schedule. Info Night #1: Tuesday, Sep 1, 7:30 PM, Amoco 1C01. Info Night #2: Wednesday, Sep 2, 7:30 PM, Amoco 1C01. PD Workshop: Tuesday, Sep 8, 7:30 PM, 300 Main, business casual. Speed Dating: Thursday, Sep 10, 7:00 PM, Swearingen. Passion Pitches: Monday, Sep 14, invite only, business casual. Professional Dinner: Tuesday, Sep 15, invite only, business professional." loading="lazy" decoding="async" width="1000" height="1245">
-              </picture>
-              <figcaption class="rg-caption">
-                <h3>Full Rush Schedule</h3>
-                <p>Every event, date and dress code in one place.</p>
-              </figcaption>
-            </figure>
-
-            <figure class="rg-card">
-              <picture>
-                <source srcset="./Images/rush/f26/info-night.webp" type="image/webp">
-                <img src="./Images/rush/f26/info-night.jpg" alt="Info Night 1 and 2, September 1st and 2nd, Amoco Hall at 7:30 PM" loading="lazy" decoding="async" width="1000" height="1245">
-              </picture>
-              <figcaption class="rg-caption">
-                <h3>Info Nights #1 &amp; #2</h3>
-                <p>Sept 1 &amp; 2 · Amoco Hall · 7:30 PM</p>
-              </figcaption>
-            </figure>
-
-            <figure class="rg-card">
-              <picture>
-                <source srcset="./Images/rush/f26/pd-workshop.webp" type="image/webp">
-                <img src="./Images/rush/f26/pd-workshop.jpg" alt="PD Workshop, September 8th, 300 Main at 7:30 PM, business casual" loading="lazy" decoding="async" width="1000" height="1245">
-              </picture>
-              <figcaption class="rg-caption">
-                <h3>PD Workshop</h3>
-                <p>Sept 8 · 300 Main · 7:30 PM · Business casual</p>
-              </figcaption>
-            </figure>
-
-            <figure class="rg-card">
-              <picture>
-                <source srcset="./Images/rush/f26/speed-dating.webp" type="image/webp">
-                <img src="./Images/rush/f26/speed-dating.jpg" alt="Speed Dating, September 10th, Swearingen Lobby at 7:00 PM" loading="lazy" decoding="async" width="1000" height="1245">
-              </picture>
-              <figcaption class="rg-caption">
-                <h3>Speed Dating</h3>
-                <p>Sept 10 · Swearingen Lobby · 7:00 PM</p>
-              </figcaption>
-            </figure>
-
-            <figure class="rg-card">
-              <picture>
-                <source srcset="./Images/rush/f26/passion-pitch-pd-dinner.webp" type="image/webp">
-                <img src="./Images/rush/f26/passion-pitch-pd-dinner.jpg" alt="Passion Pitch September 14th and PD Dinner September 15th, both invite only" loading="lazy" decoding="async" width="1000" height="1245">
-              </picture>
-              <figcaption class="rg-caption">
-                <h3>Passion Pitch &amp; PD Dinner</h3>
-                <p>Sept 14 &amp; 15 · Invite only</p>
-              </figcaption>
-            </figure>
-          </div>
-        </div>
-      </section>
-
-
-      <!-- Why Rush Section -->
-      <section id="rush-why" class="page-section has-background">
-        <div class="section-border">
-          <div class="section-background">
-            <picture>
-              <source media="(max-width: 599.98px)" type="image/webp" sizes="100vw" srcset="/Images/photos/rush-why-pickleball-portrait-480.webp 480w, /Images/photos/rush-why-pickleball-portrait-768.webp 768w, /Images/photos/rush-why-pickleball-portrait-932.webp 932w">
-              <source type="image/webp" sizes="100vw" srcset="/Images/photos/rush-why-pickleball-640.webp 640w, /Images/photos/rush-why-pickleball-960.webp 960w, /Images/photos/rush-why-pickleball-1280.webp 1280w, /Images/photos/rush-why-pickleball-1920.webp 1920w">
-              <img src="/Images/photos/rush-why-pickleball-1280.jpg" width="1920" height="1440" alt="About twenty Theta Tau brothers standing and crouching together on the intramural pickleball courts on a sunny day" decoding="async" style="--focus:50% 52%">
-            </picture>
-            <div class="section-background-overlay"></div>
-          </div>
-        </div>
-
-        <div class="content-wrapper">
-          <div class="content">
-            <div class="sqs-layout sqs-grid-12 columns-12">
-              <div class="row sqs-row">
-                <div class="col sqs-col-12 span-12">
-                  <div class="sqs-block html-block sqs-block-html">
-                    <div class="sqs-block-content">
-                      <div class="sqs-html-content">
-                        <h2>Why Rush Theta Tau Zeta Delta?</h2>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-          <!-- Profession Section -->
-          <section class="page-section has-background photo-band photo-band--stack photo-band--photo-first rush-band">
-            <div class="section-border">
-              <div class="section-background">
-                <picture>
-                  <source media="(min-width: 1024px)" type="image/webp" sizes="100vw" srcset="/Images/photos/rush-profession-suits-wide-1280.webp 1280w, /Images/photos/rush-profession-suits-wide-1920.webp 1920w, /Images/photos/rush-profession-suits-wide-2560.webp 2560w">
-                  <source type="image/webp" sizes="100vw" srcset="/Images/photos/rush-profession-suits-640.webp 640w, /Images/photos/rush-profession-suits-960.webp 960w, /Images/photos/rush-profession-suits-1280.webp 1280w, /Images/photos/rush-profession-suits-1920.webp 1920w">
-                  <img src="/Images/photos/rush-profession-suits-1280.jpg" width="1920" height="1600" alt="Four Theta Tau brothers in suits and name tags outside a glass building lined with palm trees" loading="lazy" decoding="async" style="--focus:50% 55%">
-                </picture>
-                <div class="section-background-overlay"></div>
-              </div>
-            </div>
-
-            <div class="content-wrapper">
-              <div class="content">
-                <div class="sqs-layout sqs-grid-12 columns-12">
-                  <div class="row sqs-row">
-                    <div class="col sqs-col-12 span-12">
-                      <div class="sqs-block html-block sqs-block-html">
-                        <div class="sqs-block-content">
-                          <div class="sqs-html-content">
-                            <h2>Profession</h2>
-                            <p>Coming from all types of fields and backgrounds, our brothers' work experience and connections last a lifetime. Their knowledge is always passed down to younger members that wish to follow a similar path. We have a professional development chair, who is dedicated to helping all of our members gain the professional experience they need to help them beyond their time at the University of South Carolina. Enjoy a preview below of a few of the places we work:</p>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- Companies where brothers have worked: a static logo strip (it replaces the moving carousel) -->
-          <section class="page-section white">
-            <div class="content-wrapper">
-              <ul class="logo-strip" aria-label="Companies where brothers have worked">
-                <li><img src="/Images/logos/amazon.webp" alt="Amazon" width="398" height="120" loading="lazy" decoding="async"></li>
-                <li><img src="/Images/logos/nasa.webp" alt="NASA" width="429" height="120" loading="lazy" decoding="async"></li>
-                <li><img src="/Images/logos/spacex.webp" alt="SpaceX" width="967" height="120" loading="lazy" decoding="async"></li>
-                <li><img src="/Images/logos/boeing.webp" alt="Boeing" width="524" height="120" loading="lazy" decoding="async"></li>
-                <li><img src="/Images/logos/adobe.webp" alt="Adobe" width="460" height="120" loading="lazy" decoding="async"></li>
-                <li><img src="/Images/logos/ibm.webp" alt="IBM" width="321" height="120" loading="lazy" decoding="async"></li>
-                <li><img src="/Images/logos/intel.webp" alt="Intel" width="182" height="120" loading="lazy" decoding="async"></li>
-                <li><img src="/Images/logos/amd.webp" alt="AMD" width="502" height="120" loading="lazy" decoding="async"></li>
-                <li><img src="/Images/logos/deloitte.webp" alt="Deloitte" width="632" height="120" loading="lazy" decoding="async"></li>
-                <li><img src="/Images/logos/pwc.webp" alt="PwC" width="158" height="120" loading="lazy" decoding="async"></li>
-                <li><img src="/Images/logos/bain.webp" alt="Bain" width="202" height="120" loading="lazy" decoding="async"></li>
-                <li><img src="/Images/logos/ey.webp" alt="EY" width="119" height="120" loading="lazy" decoding="async"></li>
-                <li><img src="/Images/logos/bmw.webp" alt="BMW" width="120" height="120" loading="lazy" decoding="async"></li>
-                <li><img src="/Images/logos/mercedes.webp" alt="Mercedes" width="120" height="120" loading="lazy" decoding="async"></li>
-                <li><img src="/Images/logos/bankofamerica.webp" alt="Bank of America" width="1198" height="120" loading="lazy" decoding="async"></li>
-                <li><img src="/Images/logos/capitalone.webp" alt="Capital One" width="334" height="120" loading="lazy" decoding="async"></li>
-              </ul>
-            </div>
-          </section>
-
-          <!-- Brotherhood Section -->
-          <section class="page-section has-background photo-band photo-band--stack rush-band rush-band--low">
-            <div class="section-border">
-              <div class="section-background">
-                <picture>
-                  <source type="image/webp" sizes="100vw" srcset="/Images/photos/rush-brotherhood-spikeball-640.webp 640w, /Images/photos/rush-brotherhood-spikeball-960.webp 960w, /Images/photos/rush-brotherhood-spikeball-1280.webp 1280w, /Images/photos/rush-brotherhood-spikeball-1500.webp 1500w">
-                  <img src="/Images/photos/rush-brotherhood-spikeball-1280.jpg" width="1500" height="1000" alt="Brothers playing Spikeball outside Swearingen" loading="lazy" decoding="async" style="--focus:50% 25%">
-                </picture>
-                <div class="section-background-overlay"></div>
-              </div>
-            </div>
-
-            <div class="content-wrapper">
-              <div class="content">
-                <div class="sqs-layout sqs-grid-12 columns-12">
-                  <div class="row sqs-row">
-                    <div class="col sqs-col-12 span-12">
-                      <div class="sqs-block html-block sqs-block-html">
-                        <div class="sqs-block-content">
-                          <div class="sqs-html-content">
-                            <h2>Brotherhood</h2>
-                            <p>We at Theta Tau Zeta Delta host many brotherhood events to strengthen bonds and create lasting memories. From beach and mountain retreats, we build friendships that last a lifetime.</p>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- Brotherhood Grid Gallery Section: trip tiles (Formal added after Mountain Weekend) -->
-          <section class="page-section white brotherhood-section">
-            <div class="content-wrapper">
-              <div class="content">
-                <div class="user-items-list-item-container tile-grid">
-                  <!-- Beach Weekend -->
-                  <figure class="list-item tile">
-                    <picture>
-                      <source type="image/webp" sizes="(max-width: 767px) calc(50vw - 24px), (max-width: 1263px) calc(25vw - 40px), 276px" srcset="/Images/photos/beach-weekend-volleyball-tile-480.webp 480w, /Images/photos/beach-weekend-volleyball-tile-768.webp 768w">
-                      <img src="/Images/photos/beach-weekend-volleyball-tile-480.jpg" width="768" height="960" alt="The Theta Tau flag flying over a beach volleyball game" loading="lazy" decoding="async">
-                    </picture>
-                    <figcaption class="list-item-content">
-                      <h3 class="list-item-content__title">Beach Weekend</h3>
-                    </figcaption>
-                  </figure>
-
-                  <!-- Mountain Weekend -->
-                  <figure class="list-item tile">
-                    <picture>
-                      <source type="image/webp" sizes="(max-width: 767px) calc(50vw - 24px), (max-width: 1263px) calc(25vw - 40px), 276px" srcset="/Images/photos/mountain-weekend-tile-480.webp 480w, /Images/photos/mountain-weekend-tile-768.webp 768w">
-                      <img src="/Images/photos/mountain-weekend-tile-480.jpg" width="768" height="960" alt="The chapter on the cabin balconies" loading="lazy" decoding="async">
-                    </picture>
-                    <figcaption class="list-item-content">
-                      <h3 class="list-item-content__title">Mountain Weekend</h3>
-                    </figcaption>
-                  </figure>
-
-                  <!-- Formal -->
-                  <figure class="list-item tile">
-                    <picture>
-                      <source type="image/webp" sizes="(max-width: 767px) calc(50vw - 24px), (max-width: 1263px) calc(25vw - 40px), 276px" srcset="/Images/photos/formal-tile-480.webp 480w, /Images/photos/formal-tile-768.webp 768w">
-                      <img src="/Images/photos/formal-tile-480.jpg" width="768" height="960" alt="Brothers in formal dresses and suits on a rooftop at sunset" loading="lazy" decoding="async">
-                    </picture>
-                    <figcaption class="list-item-content">
-                      <h3 class="list-item-content__title">Formal</h3>
-                    </figcaption>
-                  </figure>
-
-                  <!--Tubing-->
-                  <figure class="list-item tile">
-                    <picture>
-                      <source type="image/webp" sizes="(max-width: 767px) calc(50vw - 24px), (max-width: 1263px) calc(25vw - 40px), 276px" srcset="/Images/photos/tubing-tile-480.webp 480w">
-                      <img src="/Images/photos/tubing-tile-480.jpg" width="480" height="601" alt="Brothers floating down a river in yellow tubes and life jackets" loading="lazy" decoding="async">
-                    </picture>
-                    <figcaption class="list-item-content">
-                      <h3 class="list-item-content__title">Tubing</h3>
-                    </figcaption>
-                  </figure>
-
-                  <!--Carowinds-->
-                  <figure class="list-item tile">
-                    <picture>
-                      <source type="image/webp" sizes="(max-width: 767px) calc(50vw - 24px), (max-width: 1263px) calc(25vw - 40px), 276px" srcset="/Images/photos/carowinds-fury-tile-480.webp 480w, /Images/photos/carowinds-fury-tile-768.webp 768w">
-                      <img src="/Images/photos/carowinds-fury-tile-480.jpg" width="768" height="960" alt="Brothers under the Fury 325 sign at Carowinds" loading="lazy" decoding="async">
-                    </picture>
-                    <figcaption class="list-item-content">
-                      <h3 class="list-item-content__title">Carowinds</h3>
-                    </figcaption>
-                  </figure>
-
-                  <!-- State Fairs -->
-                  <figure class="list-item tile">
-                    <picture>
-                      <source type="image/webp" sizes="(max-width: 767px) calc(50vw - 24px), (max-width: 1263px) calc(25vw - 40px), 276px" srcset="/Images/photos/state-fair-tile-480.webp 480w, /Images/photos/state-fair-tile-680.webp 680w">
-                      <img src="/Images/photos/state-fair-tile-480.jpg" width="680" height="850" alt="Brothers at the state fair at night, with a Ferris wheel and rides behind them" loading="lazy" decoding="async">
-                    </picture>
-                    <figcaption class="list-item-content">
-                      <h3 class="list-item-content__title">State Fairs</h3>
-                    </figcaption>
-                  </figure>
-
-                  <!-- And More -->
-                  <figure class="list-item tile">
-                    <picture>
-                      <source type="image/webp" sizes="(max-width: 767px) calc(50vw - 24px), (max-width: 1263px) calc(25vw - 40px), 276px" srcset="/Images/photos/rush-more-tile-480.webp 480w, /Images/photos/rush-more-tile-768.webp 768w">
-                      <img src="/Images/photos/rush-more-tile-480.jpg" width="768" height="960" alt="Brothers on the car at the Clemson Car Smash" loading="lazy" decoding="async">
-                    </picture>
-                    <figcaption class="list-item-content">
-                      <h3 class="list-item-content__title">and More!</h3>
-                    </figcaption>
-                  </figure>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- Service Section -->
-          <section class="page-section has-background photo-band photo-band--stack rush-band rush-band--left">
-            <div class="section-border">
-              <div class="section-background">
-                <picture>
-                  <source type="image/webp" sizes="100vw" srcset="/Images/photos/rush-service-640.webp 640w, /Images/photos/rush-service-960.webp 960w, /Images/photos/rush-service-1280.webp 1280w, /Images/photos/rush-service-1920.webp 1920w, /Images/photos/rush-service-2560.webp 2560w">
-                  <img src="/Images/photos/rush-service-1280.jpg" width="2560" height="1706" alt="A brother with the Theta Tau flag at the Clemson Car Smash" loading="lazy" decoding="async" style="--focus:50% 10%">
-                </picture>
-                <div class="section-background-overlay"></div>
-              </div>
-            </div>
-
-            <div class="content-wrapper">
-              <div class="content">
-                <div class="sqs-layout sqs-grid-12 columns-12">
-                  <div class="row sqs-row">
-                    <div class="col sqs-col-12 span-12">
-                      <div class="sqs-block html-block sqs-block-html">
-                        <div class="sqs-block-content">
-                          <div class="sqs-html-content">
-                            <h2>Service</h2>
-                            <p>Here at Theta Tau Zeta Delta we work to make an impact in our community every semester. From STEM outreach events to community service projects, we are dedicated to making a difference in our community.</p>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-
-
-          <!-- Rush Information Section (signup CTA, hidden when rush closed) -->
-          <section id="rush-signup-section" class="page-section band-maroon has-watermark">
-            <div class="content-wrapper">
-              <div class="content">
-                <div class="sqs-layout sqs-grid-12 columns-12">
-                  <div class="row sqs-row">
-                    <div class="col sqs-col-12 span-12">
-                      <div class="sqs-block html-block sqs-block-html">
-                        <div class="sqs-block-content">
-                          <div class="sqs-html-content">
-                            <h2 id="rush-title">Rush Theta Tau</h2>
-                            <p id="rush-cta-line">Join the Rush GroupMe to keep up with every event.</p>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div class="sqs-block sqs-block-html">
-                        <div class="sqs-block-content">
-                          <div id="rush-link-wrapper">
-                            <a class="rush-groupme-btn" id="rush-groupme-link" href="#" target="_blank" rel="noopener noreferrer">
-                              Join the Rush GroupMe
-                            </a>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-        </article>
-      </main>
-      
-      <!-- Footer -->
-      <footer class="footer">
-        <div class="footer-content">
-          <div class="footer-section">
-            <img class="footer-mark" src="/Images/brand/palmetto-white-144.png" width="101" height="144" alt="" loading="lazy" decoding="async">
-            <h3>Theta Tau Zeta Delta</h3>
-            <p>The Zeta Delta Chapter of Theta Tau Professional Engineering Fraternity at the University of South Carolina. Chartered February 5, 2011.</p>
-                    <p class="footer-tagline">Engineering Leaders for Service, Profession, and Brotherhood</p>
-          </div>
-          
-          <div class="footer-section">
-            <h3>Contact</h3>
-            <p><strong>Regent:</strong> Jack Schmitt</p>
-            <p><strong>Vice Regent:</strong> Nicole Hoeker</p>
-            <p><strong>Rush Chairs:</strong> Bradley Alford, Giulio Siciliano</p>
-            <p><strong>Alumni Correspondent:</strong> Carlos Arenas</p>
-                    <p><strong>Email:</strong> <a href="mailto:sotheta@mailbox.sc.edu">sotheta@mailbox.sc.edu</a></p>
-                    <p><strong>Instagram DMs:</strong> <a href="https://www.instagram.com/thetatauzd/" target="_blank" rel="noopener">@thetatauzd</a></p>
-          </div>
-          
-          
-          <div class="footer-section">
-            <h3>Connect</h3>
-            <p><a href="/newsletter">Newsletters</a></p>
-            <p><a href="https://thetatau.org/" target="_blank" rel="noopener">National Theta Tau</a></p>
-            <p><a href="https://www.instagram.com/thetatauzd/" target="_blank" rel="noopener">Instagram</a></p>
-            <p><a href="https://www.linkedin.com/company/thetatau-zetadelta/" target="_blank" rel="noopener">LinkedIn</a></p>
-            <p><a href="https://www.facebook.com/ThetaTauZetaDelta" target="_blank" rel="noopener">Facebook</a></p>
-            <p><a class="footer-donate" href="https://donate.sc.edu/AG/sfp/cec/theta-tau" target="_blank" rel="noopener">Donate</a></p>
-                    <p><a href="/portal">Brother Portal</a></p>
-          </div>
-                <p class="footer-fineprint">Theta Tau Zeta Delta is a registered student organization at the University of South Carolina and is not an agent of the university. Theta Tau, its Greek letters and its Coat of Arms are trademarks of <a href="https://thetatau.org/" target="_blank" rel="noopener">Theta Tau Fraternity</a>.</p>
-        </div>
-      </footer>
+<body>
+  <!-- part:header -->
+  <a class="skip-link" href="#page">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/"><img src="/Images/brand/coat-of-arms-240.png" width="140" height="240" alt=""><span>Theta Tau, Zeta Delta<small>University of South Carolina</small></span></a>
+      <nav class="nav" aria-label="Main">
+        <a href="/rush" aria-current="page">Rush</a>
+        <a href="/profession">Profession</a>
+        <a href="/brotherhood">Brotherhood</a>
+        <a href="/service">Service</a>
+        <a href="/sponsors">Sponsors</a>
+        <a href="/newsletter">Newsletters</a>
+        <a class="nav-portal" href="/portal">Brother Portal</a>
+      </nav>
+      <details class="menu">
+        <summary>Menu</summary>
+        <nav aria-label="Main, phone">
+          <a href="/">Home</a>
+          <a href="/rush" aria-current="page">Rush</a>
+          <a href="/profession">Profession</a>
+          <a href="/brotherhood">Brotherhood</a>
+          <a href="/service">Service</a>
+          <a href="/sponsors">Sponsors</a>
+          <a href="/newsletter">Newsletters</a>
+          <a href="/portal">Brother Portal</a>
+        </nav>
+      </details>
     </div>
-    <script>
-      (function() {
-        // Fills in the rush page from js/rush-config.js, then from what admins saved on the
-        // portal's Website page (requested in the head as window.RUSH_SAVED). Pictures live in
-        // site/rushPictures and are downloaded only while rush is open. Every saved value goes in
-        // through textContent, .href (https links only) or .src (real JPEG data URLs only), never as HTML.
-        var S = window.RUSH_STATE;
-        if (!S) return;
-        var JPEG_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+\/]+=*$/;
-        var fileConfig = window.RUSH_CONFIG || {};
-        // The poster and cards checked into this page belong to one semester (js/rush-config.js).
-        var STATIC_SEMESTER = fileConfig.staticCardsSemester || '';
+  </header>
+  <!-- /part:header -->
+  <main id="page" tabindex="-1">
+    <div class="wrap hero">
+      <div>
+        <h1>Rush Theta Tau</h1>
+        <div>
+          <p class="lead">Rush is how you join the chapter. It is held in the first month of every semester.</p>
+          <!-- Shown while rush is closed -->
+          <div id="rush-closed-banner" class="stack" role="status" aria-live="polite">
+            <p class="rush-next rush-js-only">Next rush: <span id="rush-next-semester">next semester</span></p>
+            <script>
+              // Fill in the semester as soon as the banner exists, before the rest of the page loads.
+              (function () { var s = document.getElementById('rush-next-semester'); if (s && window.RUSH_CONFIG && window.RUSH_CONFIG.nextSemester) s.textContent = window.RUSH_CONFIG.nextSemester; })();
+            </script>
+            <p>Check back at the start of the semester, or follow the chapter on Instagram for dates.</p>
+            <p class="actions">
+              <a class="rush-groupme-btn" id="rush-interest-link" href="#" target="_blank" rel="noopener" style="display:none;">Join the interest list</a>
+              <a class="btn btn-secondary" href="https://www.instagram.com/thetatauzd/" target="_blank" rel="noopener">Follow @thetatauzd</a>
+            </p>
+          </div>
+          <!-- Shown while rush is open -->
+          <p class="actions rush-open-only"><a class="btn" href="#rush-graphics">See the schedule</a></p>
+        </div>
+      </div>
+      <figure class="print"><picture><source type="image/webp" sizes="(max-width: 900px) calc(100vw - 70px), 640px" srcset="/Images/photos/rush-why-pickleball-640.webp 640w, /Images/photos/rush-why-pickleball-960.webp 960w, /Images/photos/rush-why-pickleball-1280.webp 1280w, /Images/photos/rush-why-pickleball-1920.webp 1920w"><img src="/Images/photos/rush-why-pickleball-1280.jpg" width="1920" height="1440" alt="About twenty Theta Tau brothers standing and crouching together on the intramural pickleball courts on a sunny day" fetchpriority="high" decoding="async"></picture><figcaption>Intramural pickleball</figcaption></figure>
+    </div>
 
-        var nextSpan = document.getElementById('rush-next-semester');
-        var titleEl = document.getElementById('rush-title');
-        var ctaEl = document.getElementById('rush-cta-line');
-        var groupMeLink = document.getElementById('rush-groupme-link');
-        var graphics = document.getElementById('rush-graphics');
-        var interestLink = document.getElementById('rush-interest-link');
-        var hero = graphics && graphics.querySelector('.rush-graphics-hero');
-        var grid = graphics && graphics.querySelector('.rush-graphics-grid');
-        var sub = graphics && graphics.querySelector('.rg-sub');
-        var staticSub = sub ? sub.textContent : '';
-        var savedCards = false;
+    <!-- ============================================================
+         FALL 2026 RUSH GRAPHICS (fallback). Admins normally post the schedule from the portal's Website page.
+         Swap the files in Images/rush/f26/ and the captions here only if that page is not used.
+         Shown only while rush is open.
+         ============================================================ -->
+    <section class="paper" id="rush-graphics">
+      <div class="wrap">
+        <div class="head">
+          <h2>Fall 2026 Rush</h2>
+          <p class="rg-sub">Every event is open unless it says invite only.</p>
+        </div>
+        <div class="rush-graphics-hero">
+          <picture>
+            <source srcset="/Images/rush/f26/rush-hero.webp" type="image/webp">
+            <img src="/Images/rush/f26/rush-hero.jpg" alt="Theta Tau Fall 2026 Rush" loading="lazy" decoding="async" width="1000" height="1245">
+          </picture>
+        </div>
 
-        function applyState(config) {
-          if (interestLink) {
-            if (S.LINK_RE.test(config.interestFormUrl || '')) { interestLink.href = config.interestFormUrl; interestLink.style.display = ''; }
-            else { interestLink.style.display = 'none'; }
+        <div class="rush-graphics-grid">
+          <figure class="rg-card">
+            <picture>
+              <source srcset="/Images/rush/f26/rush-schedule.webp" type="image/webp">
+              <img src="/Images/rush/f26/rush-schedule.jpg" alt="Theta Tau rush schedule. Info Night #1: Tuesday, Sep 1, 7:30 PM, Amoco 1C01. Info Night #2: Wednesday, Sep 2, 7:30 PM, Amoco 1C01. PD Workshop: Tuesday, Sep 8, 7:30 PM, 300 Main, business casual. Speed Dating: Thursday, Sep 10, 7:00 PM, Swearingen. Passion Pitches: Monday, Sep 14, invite only, business casual. Professional Dinner: Tuesday, Sep 15, invite only, business professional." loading="lazy" decoding="async" width="1000" height="1245">
+            </picture>
+            <figcaption class="rg-caption">
+              <h3>Full Rush Schedule</h3>
+              <p>Every event, date and dress code in one place.</p>
+            </figcaption>
+          </figure>
+
+          <figure class="rg-card">
+            <picture>
+              <source srcset="/Images/rush/f26/info-night.webp" type="image/webp">
+              <img src="/Images/rush/f26/info-night.jpg" alt="Info Night 1 and 2, September 1st and 2nd, Amoco Hall at 7:30 PM" loading="lazy" decoding="async" width="1000" height="1245">
+            </picture>
+            <figcaption class="rg-caption">
+              <h3>Info Nights #1 &amp; #2</h3>
+              <p>September 1 &amp; 2, Amoco Hall, 7:30 PM</p>
+            </figcaption>
+          </figure>
+
+          <figure class="rg-card">
+            <picture>
+              <source srcset="/Images/rush/f26/pd-workshop.webp" type="image/webp">
+              <img src="/Images/rush/f26/pd-workshop.jpg" alt="PD Workshop, September 8th, 300 Main at 7:30 PM, business casual" loading="lazy" decoding="async" width="1000" height="1245">
+            </picture>
+            <figcaption class="rg-caption">
+              <h3>PD Workshop</h3>
+              <p>September 8, 300 Main, 7:30 PM, Business casual</p>
+            </figcaption>
+          </figure>
+
+          <figure class="rg-card">
+            <picture>
+              <source srcset="/Images/rush/f26/speed-dating.webp" type="image/webp">
+              <img src="/Images/rush/f26/speed-dating.jpg" alt="Speed Dating, September 10th, Swearingen Lobby at 7:00 PM" loading="lazy" decoding="async" width="1000" height="1245">
+            </picture>
+            <figcaption class="rg-caption">
+              <h3>Speed Dating</h3>
+              <p>September 10, Swearingen Lobby, 7:00 PM</p>
+            </figcaption>
+          </figure>
+
+          <figure class="rg-card">
+            <picture>
+              <source srcset="/Images/rush/f26/passion-pitch-pd-dinner.webp" type="image/webp">
+              <img src="/Images/rush/f26/passion-pitch-pd-dinner.jpg" alt="Passion Pitch September 14th and PD Dinner September 15th, both invite only" loading="lazy" decoding="async" width="1000" height="1245">
+            </picture>
+            <figcaption class="rg-caption">
+              <h3>Passion Pitch &amp; PD Dinner</h3>
+              <p>September 14 &amp; 15, Invite only</p>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- Shown while rush is open -->
+    <section id="rush-signup-section" class="wrap section">
+      <h2 id="rush-title">Rush Theta Tau</h2>
+      <p id="rush-cta-line">Join the Rush GroupMe to keep up with every event.</p>
+      <div id="rush-link-wrapper" class="actions">
+        <a class="rush-groupme-btn" id="rush-groupme-link" href="#" target="_blank" rel="noopener noreferrer">Join the Rush GroupMe</a>
+      </div>
+    </section>
+
+    <section class="wrap section" id="rush-why">
+      <h2>Before you rush</h2>
+      <!-- part:rush-facts -->
+        <dl class="facts">
+          <div><dt>Who can join?</dt><dd>Every major in the Molinaroli College of Engineering and Computing, including computer science, computer engineering, computer information systems and integrated information technology. The one exception is the Bachelor of Arts in biomedical engineering. The minimum GPA is 2.5.</dd></div>
+          <div><dt>What does it cost?</dt><dd>$325 for new members, then $250 a semester for brothers. Trips are separate and usually cost $130 to $150 each.</dd></div>
+          <div><dt>How much time does it take?</dt><dd>About 10 to 20 hours a week, depending on how involved you are.</dd></div>
+        </dl>
+            <!-- /part:rush-facts -->
+    </section>
+
+    <section class="paper">
+      <div class="wrap split split--right split--top">
+        <div>
+          <h2>How rush works</h2>
+          <p>You come to the open events and meet the brothers. The last two events are by invitation. These were the Fall 2026 events, in order.</p>
+        </div>
+        <ol class="rows">
+          <li><h3>Info nights</h3>Two evenings. Open to everyone.</li>
+          <li><h3>Professional Development Workshop</h3>Open to everyone. Business casual.</li>
+          <li><h3>Speed dating</h3>Open to everyone.</li>
+          <li><h3>Passion pitches</h3>Invite only. Business casual.</li>
+          <li><h3>Professional dinner</h3>Invite only. Business professional.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="wrap section split">
+      <figure class="print"><picture><source type="image/webp" sizes="(max-width: 900px) calc(100vw - 70px), 640px" srcset="/Images/photos/big-little-480.webp 480w, /Images/photos/big-little-768.webp 768w, /Images/photos/big-little-1080.webp 1080w, /Images/photos/big-little-1350.webp 1350w"><img src="/Images/photos/big-little-768.jpg" width="1350" height="900" alt="Brothers in themed costumes at a big-little reveal, holding signs for their new littles" loading="lazy" decoding="async"></picture><figcaption>Big-little reveal</figcaption></figure>
+      <div>
+        <h2>After rush</h2>
+        <p>New members join a pledge class and spend the semester getting to know every brother. Each one gets a big, which also makes them part of a family in the chapter.</p>
+      </div>
+    </section>
+
+    <section class="wrap section">
+      <h2>What the chapter does</h2>
+      <div class="columns">
+        <div><figure class="print"><picture><source type="image/webp" sizes="(max-width: 900px) calc(100vw - 70px), 330px" srcset="/Images/photos/rush-profession-suits-640.webp 640w, /Images/photos/rush-profession-suits-960.webp 960w, /Images/photos/rush-profession-suits-1280.webp 1280w, /Images/photos/rush-profession-suits-1920.webp 1920w"><img src="/Images/photos/rush-profession-suits-1280.jpg" width="1920" height="1600" alt="Four Theta Tau brothers in suits and name tags outside a glass building lined with palm trees" loading="lazy" decoding="async"></picture></figure><h3><a href="/profession">Profession</a></h3><p>Resume reviews, mock interviews, workshops and company dinners.</p></div>
+        <div><figure class="print"><picture><source type="image/webp" sizes="(max-width: 900px) calc(100vw - 70px), 330px" srcset="/Images/photos/rush-brotherhood-spikeball-640.webp 640w, /Images/photos/rush-brotherhood-spikeball-960.webp 960w, /Images/photos/rush-brotherhood-spikeball-1280.webp 1280w, /Images/photos/rush-brotherhood-spikeball-1500.webp 1500w"><img src="/Images/photos/rush-brotherhood-spikeball-1280.jpg" width="1500" height="1000" alt="Brothers playing Spikeball outside Swearingen" loading="lazy" decoding="async"></picture></figure><h3><a href="/brotherhood">Brotherhood</a></h3><p>Families, weekend trips, a formal and intramural teams.</p></div>
+        <div><figure class="print"><picture><source type="image/webp" sizes="(max-width: 900px) calc(100vw - 70px), 330px" srcset="/Images/photos/rush-service-640.webp 640w, /Images/photos/rush-service-960.webp 960w, /Images/photos/rush-service-1280.webp 1280w, /Images/photos/rush-service-1920.webp 1920w, /Images/photos/rush-service-2560.webp 2560w"><img src="/Images/photos/rush-service-1280.jpg" width="2560" height="1706" alt="A brother with the Theta Tau flag at the Clemson Car Smash" loading="lazy" decoding="async"></picture></figure><h3><a href="/service">Service</a></h3><p>House builds, STEM events for K-12 students and other volunteer work.</p></div>
+      </div>
+    </section>
+
+    <section class="wrap section">
+      <h2>Questions</h2>
+      <p>Message <a href="https://www.instagram.com/thetatauzd/" target="_blank" rel="noopener">@thetatauzd</a> on Instagram or email <a href="mailto:sotheta@mailbox.sc.edu">sotheta@mailbox.sc.edu</a>.</p>
+    </section>
+  </main>
+  <!-- part:footer -->
+  <footer class="site-footer" id="footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <h2>Contact</h2>
+          <ul>
+            <li>Rush and general questions: <a href="mailto:sotheta@mailbox.sc.edu">sotheta@mailbox.sc.edu</a></li>
+            <li>Sponsors and recruiters: <a href="mailto:regent@thetatauzd.org">regent@thetatauzd.org</a></li>
+            <li>Instagram: <a href="https://www.instagram.com/thetatauzd/" target="_blank" rel="noopener">@thetatauzd</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Officers</h2>
+          <dl class="officers">
+            <div><dt>Regent:</dt><dd>Patrick Cox</dd></div>
+            <div><dt>Vice Regent:</dt><dd>Sean Bowker</dd></div>
+            <div><dt>Treasurer:</dt><dd>Felipe Williams</dd></div>
+            <div><dt>Scribe:</dt><dd>Kylie Park</dd></div>
+            <div><dt>Corresponding Secretary:</dt><dd>Gavin Carraway</dd></div>
+            <div><dt>Marshal:</dt><dd>Giulio Siciliano</dd></div>
+            <div><dt>Standards Chair:</dt><dd>Bryce Hitchler</dd></div>
+          </dl>
+        </div>
+        <div>
+          <h2>Links</h2>
+          <ul>
+            <li><a href="https://thetatau.org/" target="_blank" rel="noopener">National Theta Tau</a></li>
+            <li><a href="https://www.linkedin.com/company/thetatau-zetadelta/" target="_blank" rel="noopener">LinkedIn</a></li>
+            <li><a href="https://www.facebook.com/ThetaTauZetaDelta" target="_blank" rel="noopener">Facebook</a></li>
+            <li><a href="https://donate.sc.edu/AG/sfp/cec/theta-tau" target="_blank" rel="noopener">Donate</a></li>
+            <li><a href="/portal">Brother Portal</a></li>
+          </ul>
+        </div>
+      </div>
+      <p class="fineprint">Theta Tau Zeta Delta is a registered student organization at the University of South Carolina and is not an agent of the university. Theta Tau, its Greek letters and its Coat of Arms are trademarks of <a href="https://thetatau.org/" target="_blank" rel="noopener">Theta Tau Fraternity</a>.</p>
+    </div>
+  </footer>
+  <script src="/js/nav.js?v=3"></script>
+  <!-- /part:footer -->
+  <script>
+    (function() {
+      // Fills in the rush page from js/rush-config.js, then from what admins saved on the
+      // portal's Website page (requested in the head as window.RUSH_SAVED). Pictures live in
+      // site/rushPictures and are downloaded only while rush is open. Every saved value goes in
+      // through textContent, .href (https links only) or .src (real JPEG data URLs only), never as HTML.
+      var S = window.RUSH_STATE;
+      if (!S) return;
+      var JPEG_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+\/]+=*$/;
+      var fileConfig = window.RUSH_CONFIG || {};
+      // The poster and cards checked into this page belong to one semester (js/rush-config.js).
+      var STATIC_SEMESTER = fileConfig.staticCardsSemester || '';
+
+      var nextSpan = document.getElementById('rush-next-semester');
+      var titleEl = document.getElementById('rush-title');
+      var ctaEl = document.getElementById('rush-cta-line');
+      var groupMeLink = document.getElementById('rush-groupme-link');
+      var graphics = document.getElementById('rush-graphics');
+      var interestLink = document.getElementById('rush-interest-link');
+      var hero = graphics && graphics.querySelector('.rush-graphics-hero');
+      var grid = graphics && graphics.querySelector('.rush-graphics-grid');
+      var sub = graphics && graphics.querySelector('.rg-sub');
+      var staticSub = sub ? sub.textContent : '';
+      var savedCards = false;
+
+      function applyState(config) {
+        if (interestLink) {
+          if (S.LINK_RE.test(config.interestFormUrl || '')) { interestLink.href = config.interestFormUrl; interestLink.style.display = ''; }
+          else { interestLink.style.display = 'none'; }
+        }
+        if (nextSpan && config.nextSemester) nextSpan.textContent = config.nextSemester;
+        if (config.isOpen === true) {
+          if (titleEl && config.rushTitle) titleEl.textContent = config.rushTitle;
+          var gh2 = graphics && graphics.querySelector('h2');
+          if (gh2 && config.rushTitle) gh2.textContent = config.rushTitle;
+          if (ctaEl && config.ctaLine) ctaEl.textContent = config.ctaLine;
+          if (groupMeLink && S.LINK_RE.test(config.rushLinkUrl || '')) groupMeLink.href = config.rushLinkUrl;
+          // Never show one semester's poster and dates under another semester's title.
+          if (!savedCards && hero && grid) {
+            var fits = !!STATIC_SEMESTER && String(config.rushTitle || '').indexOf(STATIC_SEMESTER) !== -1;
+            hero.style.display = fits ? '' : 'none';
+            grid.style.display = fits ? '' : 'none';
+            if (sub) sub.textContent = fits ? (config.subtitle || staticSub) : 'The full schedule is coming soon. Follow @thetatauzd on Instagram for dates.';
           }
-          if (nextSpan && config.nextSemester) nextSpan.textContent = config.nextSemester;
-          if (config.isOpen === true) {
-            if (titleEl && config.rushTitle) titleEl.textContent = config.rushTitle;
-            var gh2 = graphics && graphics.querySelector('h2');
-            if (gh2 && config.rushTitle) gh2.textContent = config.rushTitle;
-            if (ctaEl && config.ctaLine) ctaEl.textContent = config.ctaLine;
-            if (groupMeLink && S.LINK_RE.test(config.rushLinkUrl || '')) groupMeLink.href = config.rushLinkUrl;
-            // Never show one semester's poster and dates under another semester's title.
-            if (!savedCards && hero && grid) {
-              var fits = !!STATIC_SEMESTER && String(config.rushTitle || '').indexOf(STATIC_SEMESTER) !== -1;
-              hero.style.display = fits ? '' : 'none';
-              grid.style.display = fits ? '' : 'none';
-              if (sub) sub.textContent = fits ? (config.subtitle || staticSub) : 'The full schedule is coming soon. Follow @thetatauzd on Instagram for dates.';
-            }
-          }
-          S.show(config);
         }
+        S.show(config);
+      }
 
-        function el(tag, className, text) {
-          var n = document.createElement(tag);
-          if (className) n.className = className;
-          if (text != null) n.textContent = text;
-          return n;
+      function el(tag, className, text) {
+        var n = document.createElement(tag);
+        if (className) n.className = className;
+        if (text != null) n.textContent = text;
+        return n;
+      }
+
+      function picture(src, alt) {
+        if (typeof src !== 'string' || !JPEG_RE.test(src)) return null;
+        var img = document.createElement('img');
+        img.alt = alt || '';
+        img.loading = 'lazy';
+        img.src = src;
+        return img;
+      }
+
+      /** Saved lists arrive as arrays or as objects keyed "0".."9": [[index, value], ...] in order. */
+      function entries(list) {
+        if (!list || typeof list !== 'object') return [];
+        return Object.keys(list).sort(function (a, b) { return Number(a) - Number(b); })
+          .map(function (k) { return [k, list[k]]; });
+      }
+
+      function renderGraphics(saved, pics) {
+        if (!graphics) return;
+        var events = entries(saved.events).filter(function (e) { return e[1] && typeof e[1].title === 'string' && e[1].title; });
+        var picEvents = (pics && pics.events) || {};
+        var heroImg = picture(pics && pics.hero, saved.heroAlt || saved.rushTitle || 'Rush poster');
+        if (!heroImg && !events.length) return;   // nothing saved: the file's cards stay (if they fit the semester)
+        savedCards = true;
+        var h2 = graphics.querySelector('h2');
+        if (h2 && saved.rushTitle) h2.textContent = saved.rushTitle;
+        if (sub) sub.textContent = saved.subtitle || staticSub;
+        if (hero) {
+          hero.textContent = '';
+          if (heroImg) hero.appendChild(heroImg);
+          hero.style.display = heroImg ? '' : 'none';
         }
-
-        function picture(src, alt) {
-          if (typeof src !== 'string' || !JPEG_RE.test(src)) return null;
-          var img = document.createElement('img');
-          img.alt = alt || '';
-          img.loading = 'lazy';
-          img.src = src;
-          return img;
+        if (grid) {
+          grid.textContent = '';
+          events.forEach(function (e) {
+            var ev = e[1];
+            var fig = el('figure', 'rg-card');
+            var img = picture(picEvents[e[0]], ev.title + (ev.detail ? ', ' + ev.detail : ''));
+            if (img) fig.appendChild(img);
+            var cap = el('figcaption', 'rg-caption');
+            cap.appendChild(el('h3', null, ev.title));
+            var detail = (ev.detail || '') + (ev.inviteOnly === true ? (ev.detail ? ', ' : '') + 'Invite only' : '');
+            if (detail) cap.appendChild(el('p', null, detail));
+            fig.appendChild(cap);
+            grid.appendChild(fig);
+          });
+          grid.style.display = events.length ? '' : 'none';
         }
+      }
 
-        /** Saved lists arrive as arrays or as objects keyed "0".."9": [[index, value], ...] in order. */
-        function entries(list) {
-          if (!list || typeof list !== 'object') return [];
-          return Object.keys(list).sort(function (a, b) { return Number(a) - Number(b); })
-            .map(function (k) { return [k, list[k]]; });
-        }
+      applyState(fileConfig);
 
-        function renderGraphics(saved, pics) {
-          if (!graphics) return;
-          var events = entries(saved.events).filter(function (e) { return e[1] && typeof e[1].title === 'string' && e[1].title; });
-          var picEvents = (pics && pics.events) || {};
-          var heroImg = picture(pics && pics.hero, saved.heroAlt || saved.rushTitle || 'Rush poster');
-          if (!heroImg && !events.length) return;   // nothing saved: the file's cards stay (if they fit the semester)
-          savedCards = true;
-          var h2 = graphics.querySelector('h2');
-          if (h2 && saved.rushTitle) h2.textContent = saved.rushTitle;
-          if (sub) sub.textContent = saved.subtitle || staticSub;
-          if (hero) {
-            hero.textContent = '';
-            if (heroImg) hero.appendChild(heroImg);
-            hero.style.display = heroImg ? '' : 'none';
-          }
-          if (grid) {
-            grid.textContent = '';
-            events.forEach(function (e) {
-              var ev = e[1];
-              var fig = el('figure', 'rg-card');
-              var img = picture(picEvents[e[0]], ev.title + (ev.detail ? ', ' + ev.detail : ''));
-              if (img) fig.appendChild(img);
-              var cap = el('figcaption', 'rg-caption');
-              cap.appendChild(el('h3', null, ev.title));
-              var detail = (ev.detail || '') + (ev.inviteOnly === true ? (ev.detail ? ' · ' : '') + 'Invite only' : '');
-              if (detail) cap.appendChild(el('p', null, detail));
-              fig.appendChild(cap);
-              grid.appendChild(fig);
-            });
-            grid.style.display = events.length ? '' : 'none';
-          }
-        }
-
-        applyState(fileConfig);
-
-        // What admins saved wins over the file, whenever it arrives.
-        if (!window.RUSH_SAVED) return;
-        window.RUSH_SAVED.then(function (saved) {
-          if (!saved) return;
-          applyState(saved);
-          if (saved.isOpen !== true) return;   // closed: no pictures are downloaded
-          return fetch(S.DB + 'rushPictures.json', { cache: 'no-store' })
-            .then(function (r) { return r.ok ? r.json() : null; })
-            .catch(function () { return null; })
-            .then(function (pics) {
-              renderGraphics(saved, pics && typeof pics === 'object' ? pics : null);
-              applyState(saved);
-            });
-        });
-      })();
-    </script>
-  </body>
+      // What admins saved wins over the file, whenever it arrives.
+      if (!window.RUSH_SAVED) return;
+      window.RUSH_SAVED.then(function (saved) {
+        if (!saved) return;
+        applyState(saved);
+        if (saved.isOpen !== true) return;   // closed: no pictures are downloaded
+        return fetch(S.DB + 'rushPictures.json', { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .catch(function () { return null; })
+          .then(function (pics) {
+            renderGraphics(saved, pics && typeof pics === 'object' ? pics : null);
+            applyState(saved);
+          });
+      });
+    })();
+  </script>
+</body>
 </html>
