@@ -244,14 +244,19 @@
     return profile.role === 'admin' || status === 'active' || status === 'pnm';
   }
 
+  /** May log PD hours: Active brothers, as the rules of pdHours/{term} say, and admins. Pledges owe none. */
+  function canLogPd(profile) {
+    return canSubmit(profile) && (profile.role === 'admin' || (profile.role !== 'pnm' && profile.status !== 'pnm'));
+  }
+
   /** May read the chapter minutes: every approved member but a pledge, as the rules of minutes/{term} say, and admins. */
   function canReadMinutes(profile) {
     return isMember(profile) && (profile.role === 'admin' || (profile.role !== 'pnm' && profile.status !== 'pnm'));
   }
 
-  /** What a form says when someone who may not send opens it. what: 'send excuse requests'; label: his status's name. */
-  function cannotSubmitText(what, label) {
-    return 'Only Active brothers and pledges can ' + what + '. You are listed as ' + label + '. If that is wrong, ask an admin to change your status.';
+  /** What a form says when someone who may not send opens it. what: 'send excuse requests'; label: his status's name; brothersOnly: pledges may not either. */
+  function cannotSubmitText(what, label, brothersOnly) {
+    return 'Only Active brothers ' + (brothersOnly ? '' : 'and pledges ') + 'can ' + what + '. You are listed as ' + label + '. If that is wrong, ask an admin to change your status.';
   }
 
   /**
@@ -401,6 +406,7 @@
    *   updateOpen: shown while a semester update window is open and he is asked (profile.updateTerm, set by the takeover)
    *   approved: not shown to a pending sign-up (isMember)
    *   sends: a form only Active brothers and pledges may send (canSubmit)
+   *   pd: the PD hours form, Active brothers only (canLogPd)
    *   minutes: brothers only, no pledges (canReadMinutes)
    *   section: a heading for the links after it, shown only when the person can see one of them
    */
@@ -413,7 +419,7 @@
       { href: 'minutes', label: 'Chapter minutes', minutes: true },
       { href: 'excuse', label: 'Request an excuse', sends: true },
       { href: 'log-service', label: 'Log service hours', sends: true },
-      { href: 'log-pd', label: 'Log PD hours', sends: true },
+      { href: 'log-pd', label: 'Log PD hours', pd: true },
       { href: 'family-tree', label: 'Family tree' },
       { href: 'resume-bank', label: 'Resume bank', approved: true },
       { href: 'timer', label: 'Event timer', roles: ['rush_chair', 'admin'] },
@@ -459,6 +465,7 @@
       if (it.updateOpen && !(profile && profile.updateTerm)) return false;
       if (it.approved && !isMember(profile)) return false;
       if (it.sends && !canSubmit(profile)) return false;
+      if (it.pd && !canLogPd(profile)) return false;
       if (it.minutes && !canReadMinutes(profile)) return false;
       return true;
     }).filter(function(it, i, seen) {
@@ -809,6 +816,7 @@
     isOfficer: isOfficer,
     isMember: isMember,
     canSubmit: canSubmit,
+    canLogPd: canLogPd,
     canReadMinutes: canReadMinutes,
     cannotSubmitText: cannotSubmitText,
     visibleNav: visibleNav,

@@ -146,7 +146,7 @@ Excuse flow: `excuse.html` → `PortalOps.submitExcuses` (one request per ticked
 - `total = rollover + attendance + payment + adjustments − extraServiceHours × extraHourErases + attendanceCredit`
 - standing: `bad` at `badStandingThreshold`, `warning` at `warningThreshold`, override wins; buy-out from the ladder
 - `OpsCore.demeritTimeline` returns the same total as dated lines (roll-over, each absence incl. "free absence 1 of 2", excused-at-cost, adjustments, late fees, extra-service credit) with a running total; `OpsCore.freeAbsences` gives `{ allowed, used, left }`
-- `serviceShortfallNext` is shown but not added to the total (policy applies it next term at rollover). `shortfallNext` is that plus the PD shortfall, and is what the pages show and Start carries; the two are equal until `policy.pd.perHourShort` is above 0
+- `serviceShortfallNext` is shown but not added to the total (policy applies it next term at rollover). `shortfallNext` is that plus the PD shortfall, and is what the pages show and Start carries; the two are equal before `policy.pd.fromTerm`, for pledges, and when `policy.pd.perHourShort` is 0
 
 ## Finances (per term)
 
@@ -194,19 +194,20 @@ pdHours/{term}/{uid}/{id}       { kind (key of settings/pdKinds), kindLabel (as 
                                   reviewedBy, reviewedByName, reviewedAt, reviewNote, updatedBy/updatedAt (Member Record edits) }
 proof/pd/{term}/{uid}/{photoId} same shape as excuse photos (an offer letter is private: pd holders, admins and the brother only)
 settings/pdKinds/{key}          { label, order, hours (0: the brother types them), dated, off, hint }
-policy.pd                       { fromTerm: 'S27', hoursRequired: 5, pnmHours: 5, perHourShort: 0 }
+policy.pd                       { fromTerm: 'S27', hoursRequired: 5, perHourShort: 1 }
 ```
 Design and reasons: `specs/2026-12-22-pd-hours-design.md`. The chapter passed the requirement; the bylaws text is still to come, so every number is on Chapter Settings.
 
-- `OpsCore.pdSummary(entries, settings, { pnm, term })` is the only place PD hours are added up. `applies` is false before `fromTerm` (`pdApplies`), so Fall 2026 shows and totals exactly what it did.
-- `perHourShort` is 0: falling short is shown and costs nothing. Above 0, a brother carries `hoursShort × perHourShort` into the next term together with the service shortfall, in one `rollover` entry whose note names both (`shortfallNote`). A pledge, or a new brother in the term he pledged, carries none.
-- Extra PD hours erase nothing. PD hours are not on the initiation checklist (`pledgeReadiness`); the Marshal page shows them.
+- `OpsCore.pdSummary(entries, settings, { pnm, term })` is the only place PD hours are added up. `applies` is false before `fromTerm` (`pdApplies`), so Fall 2026 shows and totals exactly what it did, and false on pledge rules (`pnm`), so every page leaves PD hours out for a pledge.
+- `perHourShort` is 1 (owner's decision, December 2026): a brother carries `hoursShort × perHourShort` into the next term together with the service shortfall, in one `rollover` entry whose note names both (`shortfallNote`). 4 of 5 hours is 1 demerit next term.
+- Pledges owe no PD hours (the Marshal gives them a PD project of their own), nor does a new brother in the term he pledged: `OpsCore.owesPd` is the list Progress and Credit an event use.
+- Extra PD hours erase nothing. PD hours are not on the initiation checklist (`pledgeReadiness`) or on the Marshal page.
 - A closed term on Stats shows what Start really carried (`rollover/{next term}/{uid}`), not a new calculation, and says "short" only when that was above 0 or he was a pledge: his status back then is not known. Demerits and Member Record leave the "of 5" and the carry out for people who owe no hours (`owesHours`).
 - `pdHours` is not in `PortalOps.DEMERIT_NODES`: it never changes a total. Semester Setup asks for it by name (`requireReadable(all, ['pdHours'])`) when `perHourShort` is above 0.
 - Kinds with `dated: false` (an offer, a job, research, a leadership role) have no day of their own: they are filed on the day they are sent and approving them skips the date check. The others follow the service date rules.
 - Bulk credit key: `bulk_{kind}_{nameKey}_{yyyymmdd}`. The same event credited again replaces the first credit. Credited under another kind, the page asks whether to replace the first one (a wrong kind put right) or keep both.
 - Taking a pending entry back deletes its photos too (service hours as well).
-- Who may send an excuse, service hours or PD hours is one rule (Active, no status yet, or pledge). `PortalAuth.canSubmit` says the same on the page: the menu, Home, Stats and Portal Links hide the three forms from everyone else, and a form opened directly says why.
+- Who may send an excuse or service hours is one rule (Active, no status yet, or pledge); PD hours the same without pledges. `PortalAuth.canSubmit` and `canLogPd` say the same on the page: the menu, Home, Stats and Portal Links hide the three forms from everyone else, and a form opened directly says why.
 
 ## Pledges
 
@@ -462,7 +463,7 @@ imports/...                retired Refresh-from-sheet reports (F26): old mismatc
 | directory, events, settings, terms, portalLinks | every non-pending member | attendance/settings/service/finance holders as noted. `settings/mode`, `sheetPolicy`, `sheetAliases`: nobody (`.write: false`, Phase 7, live 2026-12-16). `settings/positions`: admin and settings holders, and only an admin may change a position's `settings`, `standards`, `tree` or `members` capability, including by deleting it or replacing the position's `perms`. `terms`: admin, settings, finance; a term's `policy` is written once, by the update that closes the term, and only an admin can change it after. `events/{term}`: admin, attendance, standards |
 | attendance | attendance, standards, settings holders | attendance, standards |
 | myAttendance, excuses, adjustments, rollover, standing, ledger, service | officers per domain; **self reads own subtree** | officers; self may create pending excuses/service entries |
-| pdHours | admin, `pd`, standards, pledges, settings; self reads own | admin, `pd`; self while pending (active or pnm). Hours 0 to 24 |
+| pdHours | admin, `pd`, standards, settings; self reads own | admin, `pd`; self while pending (active only, no pledges). Hours 0 to 24 |
 | minutes | every approved member but a pledge (status or old role `pnm`), and admins | admin, attendance, one meeting at a time; only an admin deletes. Addresses must be http(s) |
 | minutesDrafts | admin, attendance | the same |
 | excuses | **Standards + admin only** (every exec position holds standards); self reads own | self while pending (active or pnm), Standards |
@@ -470,7 +471,7 @@ imports/...                retired Refresh-from-sheet reports (F26): old mismatc
 | proof/excuse, proof/service, proof/pd | Standards / Service+Marshal / `pd`; self (admin always) | self creates (≤ 400k chars, JPEG data URL; base64 characters only after the prefix) or deletes own; admin clears a term |
 | statusHistory | officers; self | admin, append-only |
 | imports | admin only | nobody (`.write: false`; retired, Phase 7, live 2026-12-16) |
-| changeLog | admin, finance, attendance, standards, service, pledges, settings (it names demerits, buy-outs and excuse rulings) | the same; `pd` may only add a line |
+| changeLog | admin, finance, attendance, standards, pledges, settings (it names demerits, buy-outs and excuse rulings) | the same; `pd` and `service` may only add a line |
 | portalLinks | every member | admin |
 | familyTree/members, photos, meta | every approved member | admin or `perms/tree` (exec by default); members may not hold `status` or `note`; name ≤ 80, roll a number, LinkedIn URL only; photo ≤ 90k chars JPEG data URL |
 | familyTree/private | the exec board: admin or `perms/tree` (chairs do not have it) | admin or `perms/tree`; `status` resigned or removed, `note` ≤ 1000, nothing else |
@@ -625,7 +626,7 @@ Regent View and Standards are admin-only.
 | index (portal home) | everyone | the "Your standing" card (demerits, standing, balance due, service hours, PD hours), quick actions (only the forms he may send), links, calendar; officers also get the Officer tools card |
 | tracker | everyone | Stats (`js/ops-tracker.js`, menu "Stats"): standing, demerit history, attendance, dues and fees, service, PD hours, pledge progress (PNMs), Past terms (`tracker?term=F26`, read-only) |
 | tracker-preview | everyone | redirect to `tracker` (adds `from=preview` so a cached old page cannot loop) |
-| excuse, log-service, log-pd | Active, Pledge, admins | the three forms. Other statuses get no link, and the page says why if opened directly (`PortalAuth.canSubmit`, the same people the rules accept) |
+| excuse, log-service, log-pd | Active, Pledge, admins (log-pd: no pledges) | the three forms. Other statuses get no link, and the page says why if opened directly (`PortalAuth.canSubmit` and `canLogPd`, the same people the rules accept) |
 | attendance | attendance, standards | events, roll call with excuse badges. Re-opening a recorded event shows only the roster saved that day |
 | standards-board (menu: Demerits) | standards, settings (settings holders read-only) | dashboard, excuse queue, adjustments, overrides, roll-over, term backup |
 | treasurer / service / pd-hours / marshal | finance / service, standards / pd / pledges, standards | their domains (the Treasurer and Demerits show the current term only) |

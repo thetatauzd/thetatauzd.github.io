@@ -183,7 +183,8 @@ stays owed there.
 
 ## Professional Development Chair: PD hours
 
-From Spring 2027 every active brother and pledge needs 5 PD hours a semester. They send them from **Log PD hours**.
+From Spring 2027 every active brother needs 5 PD hours a semester. They send them from **Log PD hours**. Pledges owe none
+(they do a PD project of their own with the Marshal), and neither does a new brother in the semester he pledged.
 
 - **To review**: look at the photo or who vouched, change the hours if they should get more or fewer, then **Approve** or
   **Deny** with a note. "Already approved" under each entry shows what that person has this semester, so a second entry
@@ -195,7 +196,8 @@ From Spring 2027 every active brother and pledge needs 5 PD hours a semester. Th
   approved entry.
 - What counts and for how much is on **Chapter settings → What counts as PD hours** (an officer with settings changes
   it). An entry keeps the hours it was sent with.
-- Falling short gives no demerits until a number is set on Chapter settings → PD hours → Demerits per hour short.
+- Falling short works like service hours: 1 demerit next semester for each hour missing, so 4 of 5 hours is 1 demerit. The
+  number is on Chapter settings → PD hours → Demerits per hour short.
 - Offer letters and invitations are private: only you, admins, exec and the person who sent them can open the photos.
 
 ---
@@ -418,7 +420,8 @@ and the sections follow what your capability may read.
 - **Log service hours**: type the event name, hours (up to 24) and date (not in the future, not before the term
   started), add a photo or who can vouch for you. Take it back while it is pending.
 - **Log PD hours** (from Spring 2027): pick what you did, name the company or event, add a photo or who can vouch for
-  you. The hours are set by what you pick. Take it back while it is pending.
+  you. The hours are set by what you pick. Take it back while it is pending. Each hour short of 5 is 1
+  demerit next semester. Pledges owe none and do not see this form.
 - Co-op, Abroad and Alumni members owe no hours and are not on roll call, so they do not see these three forms.
 - **Family Tree**: find anyone, tap a name for their big, littles and family, press **Me** for your own line.
   Wrong or missing? Tell any exec officer; they can fix it on the spot.

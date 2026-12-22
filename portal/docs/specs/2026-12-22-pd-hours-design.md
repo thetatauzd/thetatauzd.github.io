@@ -6,12 +6,12 @@ Every number can be changed on Chapter Settings.
 
 ## What it does
 
-From Spring 2027 each brother and pledge logs professional development hours on the site, the PD chairs approve
+From Spring 2027 each brother logs professional development hours on the site, the PD chairs approve
 them, and Stats shows how many are left. Fall 2026 is not touched.
 
 ## The rule, from the chapter slides (09/27 and 10/04/2026)
 
-5 hours a semester for every brother and PNM.
+5 hours a semester for every brother. The slides said pledges too; the chapter dropped that (choice 3).
 
 | Kind | Hours | Asks for a date |
 |---|---|---|
@@ -28,11 +28,11 @@ them, and Stats shows how many are left. Fall 2026 is not touched.
 
 ## Choices made here
 
-1. **No demerits for falling short, for now.** No slide or note gives a penalty. `perHourShort` starts at 0. When the
-   bylaws set one, type it on Chapter Settings: it then joins the service shortfall in the roll-over at Start.
+1. **Each hour short is 1 demerit next semester, like service** (owner's decision, 2026-12-22; no slide gave a number).
+   It joins the service shortfall in the roll-over at Start. The number is on Chapter Settings.
 2. **Extra PD hours erase nothing.** Nothing written says they do.
-3. **Pledges owe 5 too** (the proposal says so), but PD hours are not on the initiation checklist: the Marshal's
-   2027 guide does not list them for pledges. The Marshal page shows the number so nobody is surprised.
+3. **Pledges owe none** (owner's decision, 2026-12-22): the Marshal gives them an individual PD project instead. A new
+   brother in the semester he pledged owes none either. No page shows PD hours for them and the rules take none from them.
 4. **An offer, internship, research or leadership role has no date to type.** An offer signed in the fall counts in the
    spring, and the date check would refuse it. The entry is filed on the day it is sent.
 5. **A photo or a name, as for service.** The form tells brothers to cover the pay on an offer. Photos are readable by
@@ -46,24 +46,24 @@ them, and Stats shows how many are left. Fall 2026 is not touched.
 ## Data
 
 ```
-settings/policy/pd        { fromTerm: 'S27', hoursRequired: 5, pnmHours: 5, perHourShort: 0 }
+settings/policy/pd        { fromTerm: 'S27', hoursRequired: 5, perHourShort: 1 }
 settings/pdKinds/{kind}   { label, order, hours (0 = typed), dated, hint, off }
 pdHours/{term}/{uid}/{id} { kind, kindLabel, title, hours, requestedHours, date, photoIds[], vouchedBy, description, name,
                             status: pending|approved|denied, submittedAt, reviewedBy, reviewedByName, reviewedAt, reviewNote }
 proof/pd/{term}/{uid}/{photoId}
 ```
 
-Math is in `OpsCore.pdSummary`. Before `fromTerm` it says `applies: false` and every page leaves PD hours out.
+Math is in `OpsCore.pdSummary`. Before `fromTerm`, and for pledges, it says `applies: false` and every page leaves PD hours out.
 
 ## Pages
 
 - `log-pd`: the form and the brother's own entries.
 - `pd-hours`: the queue, progress, and crediting everyone who came to an event at once.
-- Home, Stats, Member Record, Demerits, Marshal, Semester Setup and Chapter Settings each show their part.
+- Home, Stats, Member Record, Demerits, Semester Setup and Chapter Settings each show their part.
 
 ## Who can send
 
-Active brothers and pledges, the same as excuses and service hours. Co-op, Abroad and Alumni members owe no hours, so
+Active brothers: the people who send excuses and service hours, without the pledges. Co-op, Abroad and Alumni members owe no hours, so
 their menu, Home and Stats leave the forms out, and opening one says why.
 
 ## Order to go live

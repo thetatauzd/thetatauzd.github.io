@@ -50,7 +50,7 @@ function navHrefs(group, profile) {
 }
 var GUIDE = 'https://github.com/thetatauzd/thetatauzd.github.io/blob/main/portal/docs/officer-guide.md';
 var ME = ['/portal', 'voting', 'tracker', 'minutes', 'excuse', 'log-service', 'log-pd', 'family-tree', 'resume-bank', '/'];
-var ME_PLEDGE = ME.filter(function (h) { return h !== 'minutes'; });   // no chapter minutes: chapter talks about pledges
+var ME_PLEDGE = ME.filter(function (h) { return h !== 'minutes' && h !== 'log-pd'; });   // no chapter minutes (chapter talks about pledges) and no PD hours (pledges owe none)
 var OPS = ['attendance', 'minutes-edit', 'standards-board', 'treasurer', 'service', 'pd-hours', 'marshal', 'brother-updates', 'semester', 'settings', GUIDE];
 var ADMIN = ['admin', 'standards', 'regent', 'history', 'site-admin', 'newsletters-admin', 'portal-links'];
 
@@ -84,7 +84,7 @@ ok('Resume bank: the link reads Resume bank, right after Family tree', A.navShee
 eq('Resume bank: a pledge sees it too (status pnm, or the legacy role pnm), laptop menu and phone sheet alike',
   [navHrefs('me', { role: 'member', status: 'pnm' }).indexOf('resume-bank') !== -1, navHrefs('me', { role: 'pnm' }).indexOf('resume-bank') !== -1,
     hrefs(A.navSheetHtml({ role: 'member', name: 'Parker Pledge', status: 'pnm' })).indexOf('resume-bank') !== -1], [true, true, true]);
-eq('a pledge has the same pages of his own as a brother, but for the chapter minutes', navHrefs('me', { role: 'member', status: 'pnm' }), ME_PLEDGE);
+eq('a pledge has the same pages of his own as a brother, but for the chapter minutes and PD hours', navHrefs('me', { role: 'member', status: 'pnm' }), ME_PLEDGE);
 eq('Resume bank: active, co-op, abroad and alumni see it, and an admin',
   ['active', 'coop', 'abroad', 'alumnus'].map(function (st) { return navHrefs('me', { role: 'member', status: st }).indexOf('resume-bank') !== -1; })
     .concat([navHrefs('me', { role: 'admin', status: 'pnm' }).indexOf('resume-bank') !== -1]), [true, true, true, true, true]);
@@ -108,16 +108,20 @@ var WHO = [{ role: 'member', status: 'active' }, { role: 'member' }, { role: 'me
   { role: 'member', status: 'coop' }, { role: 'member', status: 'abroad' }, { role: 'member', status: 'alumnus' }, { role: 'pending', status: 'pending' }, null];
 eq('canSubmit: active, no status, pledges and admins; never co-op, abroad, alumni, a pending sign-up or nobody', WHO.map(function (p) { return A.canSubmit(p); }),
   [true, true, true, true, true, false, false, false, false, false]);
-eq('Home links: the same people see the three forms, and everyone still sees the other links', WHO.slice(0, 8).map(function (p) {
+eq('canLogPd: the same people but for pledges, old role pnm included', WHO.map(function (p) { return A.canLogPd(p); }),
+  [true, true, false, false, true, false, false, false, false, false]);
+eq('Home links: the same people see the three forms (no PD hours for pledges), and everyone still sees the other links', WHO.slice(0, 8).map(function (p) {
   return [L.canSee({ url: 'excuse' }, p), L.canSee({ url: 'log-service' }, p), L.canSee({ url: 'log-pd', audience: 'all' }, p), L.canSee({ url: 'tracker' }, p)].join(' ');
-}), WHO.slice(0, 8).map(function (p) { return A.canSubmit(p) ? 'true true true true' : 'false false false true'; }));
+}), WHO.slice(0, 8).map(function (p) { return A.canLogPd(p) ? 'true true true true' : A.canSubmit(p) ? 'true true false true' : 'false false false true'; }));
 eq('canReadMinutes: every approved member but a pledge, old role pnm included; admins always; never a pending sign-up or nobody',
   WHO.concat([{ role: 'admin', status: 'pnm' }]).map(function (p) { return A.canReadMinutes(p); }),
   WHO.concat([{ role: 'admin', status: 'pnm' }]).map(function (p) { return !!p && (p.role === 'admin' || (p.role !== 'pending' && p.status !== 'pending' && p.role !== 'pnm' && p.status !== 'pnm')); }));
 ok('Home links: Log PD Hours is one of the default links', Object.keys(L.DEFAULT.forms.links).some(function (k) { return L.DEFAULT.forms.links[k].url === 'log-pd'; }));
-ok('cannotSubmitText says the status and who to ask', A.cannotSubmitText('log PD hours', 'Co-op') === 'Only Active brothers and pledges can log PD hours. You are listed as Co-op. If that is wrong, ask an admin to change your status.');
+ok('cannotSubmitText says the status and who to ask', A.cannotSubmitText('log service hours', 'Co-op') === 'Only Active brothers and pledges can log service hours. You are listed as Co-op. If that is wrong, ask an admin to change your status.' &&
+  A.cannotSubmitText('log PD hours', 'Pledge', true) === 'Only Active brothers can log PD hours. You are listed as Pledge. If that is wrong, ask an admin to change your status.');
 ['excuse', 'log-service', 'log-pd'].forEach(function (p) {
-  ok('opened directly, ' + p + ' checks canSubmit before it shows the form', /if \(!PortalAuth\.canSubmit\(me\)\) \{ \$\('page-status'\)/.test(fs.readFileSync(path.join(root, 'portal/js', p + '.js'), 'utf8')));
+  var gate = 'if (!PortalAuth.' + (p === 'log-pd' ? 'canLogPd' : 'canSubmit') + "(me)) { $('page-status')";
+  ok('opened directly, ' + p + ' checks who may send before it shows the form', fs.readFileSync(path.join(root, 'portal/js', p + '.js'), 'utf8').indexOf(gate) !== -1);
 });
 
 // Empty perms and positions are still a plain brother.

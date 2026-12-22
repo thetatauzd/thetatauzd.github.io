@@ -1,8 +1,8 @@
 /**
- * Log PD hours: a brother or pledge picks what he did (an offer, an internship, an interview, a workshop…), adds a photo
+ * Log PD hours: a brother picks what he did (an offer, an internship, an interview, a workshop…), adds a photo
  * or someone who can vouch, and sends it. The PD chair approves each entry and may change the hours. What counts and how
  * many hours each is worth come from Chapter Settings (settings/pdKinds). Before the first PD term the page says when
- * they start and takes nothing.
+ * they start and takes nothing. Pledges owe none, so the page takes none from them, nor from a new brother in the term he pledged.
  */
 (function (global) {
   'use strict';
@@ -27,15 +27,15 @@
   }
 
   function render() {
-    var isPnm = C.pledgeRules(me, term), owes = C.owesHours(me, term, S);   // an admin can be here while on Co-op, Abroad or Alumni
-    var pd = C.pdSummary(facts.pdHours, S, { pnm: isPnm, term: term }), short = Number(S.policy.pd.perHourShort) || 0;
+    var owes = C.owesPd(me, term, S);   // an admin can be here while on Co-op, Abroad or Alumni
+    var pd = C.pdSummary(facts.pdHours, S, { term: term }), short = Number(S.policy.pd.perHourShort) || 0;
     $('pd-term').textContent = C.termName(term);
     $('pd-rule').textContent = !owes ? C.statusLabel(me.status, S) + ' members owe no PD hours.' : 'This term: ' + hoursWord(pd.hoursRequired) + '. The PD chair approves each entry, so add a photo or name someone who can vouch.';
     $('pd-approved').textContent = pd.approvedHours + (pd.pendingHours ? ' (+' + pd.pendingHours + ')' : '');
     $('pd-left').textContent = owes ? pd.hoursShort : 0;
     $('pd-explain').textContent = !owes ? '' : pd.met ? 'Requirement met.'
       : (pd.pendingHours ? hoursWord(pd.pendingHours) + (pd.pendingHours === 1 ? ' is' : ' are') + ' waiting for approval. ' : '') +
-        (!isPnm && short > 0 ? 'Falling short adds demerits next term: ' + short + ' per hour.' : '');
+        (short > 0 ? 'Falling short adds demerits next term: ' + short + ' per hour.' : '');
     var mine = pd.entries.sort(function (a, b) { return (b.submittedAt || 0) - (a.submittedAt || 0); });
     $('pd-mine').innerHTML = mine.length ? mine.map(function (e) {
       return '<div class="req-card"><div class="req-head"><strong>' + esc(e.title || e.kindLabel || '') + '</strong> ' + pill(e.hours + ' h', '') + ' ' + pill(e.status, statusCls(e.status)) + '</div>' +
@@ -106,8 +106,9 @@
     }).then(function (s) {
       if (!s) return;
       term = PortalOps.currentTerm(); S = PortalOps.termSettings(s, term);
-      if (!PortalAuth.canSubmit(me)) { $('page-status').textContent = PortalAuth.cannotSubmitText('log PD hours', C.statusLabel(me.status, s)); return; }
+      if (!PortalAuth.canLogPd(me)) { $('page-status').textContent = PortalAuth.cannotSubmitText('log PD hours', C.statusLabel(me.status, s), true); return; }
       if (!C.pdApplies(S, term)) { $('page-status').textContent = notYetText(); return; }
+      if (C.pledgeRules(me, term)) { $('page-status').textContent = 'You owe no PD hours in the semester you pledge. They start the semester after.'; return; }
       kinds = C.pdKindList(s);
       $('pd-kind').innerHTML = '<option value="">Pick one…</option>' + kinds.map(function (k) {
         return '<option value="' + esc(k.key) + '">' + esc((k.label || k.key) + (Number(k.hours) > 0 ? ' · ' + k.hours + ' h' : '')) + '</option>';

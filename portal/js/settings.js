@@ -24,8 +24,8 @@
       ['service.pnmHours', 'PNM hours', 'num'], ['service.pnmEvents', 'PNM events', 'int'],
       ['service.perHourShort', 'Demerits per hour short (next term)', 'num'], ['service.perEventShort', 'Demerits per event short (next term)', 'num'],
       ['service.extraHourErases', 'Demerits erased per extra hour', 'num']] },
-    { key: 'pd', title: 'PD hours', source: 'Passed by the chapter; not in the bylaws text yet', fields: [
-      ['pd.fromTerm', 'First term they count (like S27)', 'term'], ['pd.hoursRequired', 'Brother hours per term', 'num'], ['pd.pnmHours', 'PNM hours', 'num'],
+    { key: 'pd', title: 'PD hours', source: 'Passed by the chapter; not in the bylaws text yet. Pledges owe none.', fields: [
+      ['pd.fromTerm', 'First term they count (like S27)', 'term'], ['pd.hoursRequired', 'Brother hours per term', 'num'],
       ['pd.perHourShort', 'Demerits per hour short (next term, 0 for none)', 'num']] },
     { key: 'buyout', title: 'Buy-out fine', source: 'Standards Board procedures XV.ii', fields: [
       ['buyout.base', 'Base amount ($)', 'num'], ['buyout.baseDemerits', 'At demerits', 'int'], ['buyout.step', 'Step amount ($)', 'num'], ['buyout.stepDemerits', 'Per further demerits', 'int'], ['buyout.cap', 'Cap ($)', 'num']] },

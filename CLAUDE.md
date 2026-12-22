@@ -56,9 +56,10 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
 - Excuse reasons and photos are readable only by the brother, holders of the `standards` capability and admins. Since
   December 2026 every exec position holds every capability (owner's decision), so all of exec can read them; other
   officers use the reason-free `excuseFlags` mirror. Keep it that way.
-- PD hours (`pdHours`, `settings/pdKinds`, `policy.pd`) count from S27 and never change a total; the shortfall is worth 0
-  until Chapter settings says otherwise. Who may send an excuse, service or PD hours: the rules and
-  `PortalAuth.canSubmit` must agree.
+- PD hours (`pdHours`, `settings/pdKinds`, `policy.pd`) count from S27: 5 a semester, and each hour short is 1 demerit NEXT
+  term, like service (owner's decision, December 2026). They never change the current total. Pledges owe none
+  (`OpsCore.owesPd`), nor does a new brother in the term he pledged. Who may send: the rules and `PortalAuth.canSubmit`
+  (excuses, service) or `canLogPd` (PD hours, no pledges) must agree.
 - Chapter minutes (`minutes`, `minutesDrafts`): brothers read what is published, pledges and pending sign-ups never; a
   draft only `attendance` holders and admins. The rules and `PortalAuth.canReadMinutes` must agree. Counts, never names
   of who was absent. Exec meeting notes stay in Google Docs.

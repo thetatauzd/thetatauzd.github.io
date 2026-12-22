@@ -25,7 +25,7 @@ function open(page, db, uid) {
   database.ServerValue = { TIMESTAMP: { '.sv': 'timestamp' } };
   var box = { console: console, document: doc, navigator: {}, location: { search: '', hash: '' }, URLSearchParams: URLSearchParams, setTimeout: setTimeout, clearTimeout: clearTimeout,
     firebase: { database: database }, confirm: function (m) { pg.asked.push(m); return typeof pg.answer === 'function' ? pg.answer(m) : true; }, prompt: function () { return 'why'; }, alert: function (m) { pg.alert = m; }, addEventListener: function () {},
-    PortalAuth: { requirePerm: function () { return Promise.resolve(me); }, requireAuth: function () { return Promise.resolve(me); }, initNav: function () {}, canSubmit: function () { return true; }, cannotSubmitText: String, ROW_MORE: '', openRows: function () {}, isOfficer: function () { return true; }, loadFailed: function (e) { pg.error = e; } } };
+    PortalAuth: { requirePerm: function () { return Promise.resolve(me); }, requireAuth: function () { return Promise.resolve(me); }, initNav: function () {}, canSubmit: function () { return true; }, canLogPd: function (p) { return p.status !== 'pnm'; }, cannotSubmitText: String, ROW_MORE: '', openRows: function () {}, isOfficer: function () { return true; }, loadFailed: function (e) { pg.error = e; } } };
   box.window = box; vm.createContext(box);
   vm.runInContext('(function(){var R=Date;function D(a,b,c,d,e,f){var n=arguments.length;return n===0?new R("2027-02-20T15:00:00Z"):n===1?new R(a):new R(a,b,c,d||0,e||0,f||0)}D.prototype=R.prototype;D.parse=R.parse;D.UTC=R.UTC;D.now=function(){return R.parse("2027-02-20T15:00:00Z")};Date=D})()', box);
   ['ops-core', 'ops-db', 'ops-photos', page].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
@@ -91,13 +91,18 @@ function row(pg, key) { return pg.all('#pk-tbody tr').filter(function (t) { retu
   eq('service hours', await back('log-service', 'service', 'service'), [['y'], ['p3'], ['p1'], undefined]);
 
   // ── Who owes what ──
-  w = world(); w.settings.policy = { pd: { perHourShort: 1 } }; p = await open('log-pd', makeDb(w), 'AD');
+  w = world(); p = await open('log-pd', makeDb(w), 'AD');
   eq('an admin on Co-op is not told to do hours', [p.text('pd-rule'), p.text('pd-left'), p.text('pd-explain')], ['Co-op members owe no PD hours.', '0', '']);
   p = await open('log-pd', makeDb(w), 'A'); has('an active brother is', p.text('pd-rule'), /^This term: 5 hours/); has('with what falling short costs', p.text('pd-explain'), /1 per hour/);
-  w = world(); w.settings.policy = { pd: { pnmHours: 3 } }; w.pledgeClasses = { c1: { name: 'Fall 2026', term: 'F26', startDate: '2026-09-01' } }; w.pledges = { B: { classId: 'c1' }, P: { classId: 'c1' } };
-  w.pdHours = { S27: { B: { x: { kind: 'internship', hours: 3, status: 'approved' } }, P: { x: { kind: 'internship', hours: 3, status: 'approved' } } } };
-  p = await open('marshal', makeDb(w), 'AD'); cell = p.all('#rd-tbody td').filter(function (t) { return t.getAttribute('data-label') === 'PD hours'; }).map(function (t) { return t.textContent; });
-  eq('Marshal: a brother of last term\'s class by the brother number, a pledge by the pledge number', cell, ['3 / 5', '3 / 3']);
+  p = await open('log-pd', makeDb(w), 'P'); eq('a pledge gets no form', [p.$('page-body').classList.contains('hidden'), p.text('pd-kind')], [true, '']);
+  w.users.B.pledgedIn = w.directory.B.pledgedIn = 'S27'; p = await open('log-pd', makeDb(w), 'B'); has('nor does a new brother in the term he pledged', p.text('page-status'), /owe no PD hours in the semester you pledge/);
+  // PD hours: the pledge, the new brother and the admin on Co-op are on no list; last term's new brother is
+  function names(pg, sel) { return pg.all(sel).map(function (e) { return e.textContent; }); }
+  p = await open('pd-hours', makeDb(w), 'AD'); eq('Progress and Credit an event: Active brothers who owe hours only', [names(p, '#pg-tbody a'), names(p, '#bk-list .bro-name')], [['Ann Example'], ['Ann Example']]);
+  has('and it says what falling short costs', p.text('pg-penalty'), /gets 1 demerit per missing hour next term\. Pledges owe no PD hours/);
+  p = await open('pd-hours', makeDb(world()), 'AD'); eq('a brother of last term\'s class owes them', names(p, '#pg-tbody a'), ['Ann Example', 'Ben Example']);
+  w = world(); w.pledgeClasses = { c1: { name: 'Spring 2027', term: 'S27', startDate: '2027-02-01' } }; w.pledges = { P: { classId: 'c1' } };
+  p = await open('marshal', makeDb(w), 'AD'); eq('Marshal: nothing about PD hours', [p.all('#rd-tbody tr').length, /PD/.test(p.text('rd-rules') + p.text('rd-tbody'))], [1, false]);
 
   console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
   process.exit(fail ? 1 : 0);

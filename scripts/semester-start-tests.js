@@ -449,7 +449,7 @@ t(function () {
 function pdWorld(perHourShort) {
   var w = world(), done = { kind: 'job_offer', title: 'Example Works', hours: 5, status: 'approved', submittedAt: 1 };
   w.settings.policy = w.settings.policy || {};
-  w.settings.policy.pd = { fromTerm: 'F26', hoursRequired: 5, pnmHours: 5, perHourShort: perHourShort };
+  w.settings.policy.pd = { fromTerm: 'F26', hoursRequired: 5, perHourShort: perHourShort };
   if (w.settings.sheetPolicy) w.settings.sheetPolicy.pd = undefined;
   w.settings = JSON.parse(JSON.stringify(w.settings));
   w.pdHours = { F26: { U5: { a: done }, U8: { b: { kind: 'interview', title: 'Example Works', hours: 1, status: 'approved', submittedAt: 1 }, c: { kind: 'interview', title: 'Example Labs', hours: 1, status: 'pending', submittedAt: 2 } } } };

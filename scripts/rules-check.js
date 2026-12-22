@@ -996,7 +996,7 @@ refuses('Early Alumnus: a key that is not a term code is refused, admins include
   refuses('Stats: without the active members they are refused', BW, 'AD1', stats({ activeMembers: null }), '/site/stats .validate');
 })();
 
-// ── 12. PD hours: the pd holder decides, a brother or pledge sends his own while it is pending, and only pd holders,
+// ── 12. PD hours: the pd holder decides, an Active brother sends his own while it is pending (pledges owe none), and only pd holders,
 // admins and he himself see the proof. ──
 (function () {
   var w = clone(BW);
@@ -1013,14 +1013,15 @@ refuses('Early Alumnus: a key that is not a term code is refused, admins include
   w.pdHours = { S27: { BR1: { mine: entry(), done: entry({ status: 'approved', hours: 3 }) }, BR2: { his: entry() } } };
   w.proof = { pd: { S27: { BR1: { p1: { data: JPEG, createdAt: STAMP } } } } };
   // Reads
-  ['AD1', 'PC1', 'ST1', 'ML1', 'TR1'].forEach(function (who) { ok('PD: ' + who + ' reads the term', canRead(w, who, 'pdHours/S27')); });
-  ['BR1', 'SV1', 'PN1', 'PD1', 'MB1', null].forEach(function (who) { ok('PD: ' + (who || 'nobody signed out') + ' cannot read the term, or another brother', !canRead(w, who, 'pdHours/S27') && !canRead(w, who, 'pdHours/S27/BR2')); });
+  ['AD1', 'PC1', 'ST1', 'TR1'].forEach(function (who) { ok('PD: ' + who + ' reads the term', canRead(w, who, 'pdHours/S27')); });
+  ['BR1', 'SV1', 'ML1', 'PN1', 'PD1', 'MB1', null].forEach(function (who) { ok('PD: ' + (who || 'nobody signed out') + ' cannot read the term, or another brother', !canRead(w, who, 'pdHours/S27') && !canRead(w, who, 'pdHours/S27/BR2')); });
   ok('PD: a brother reads his own', canRead(w, 'BR1', 'pdHours/S27/BR1'));
   ['AD1', 'PC1', 'BR1'].forEach(function (who) { ok('PD proof: ' + who + ' sees BR1\'s photo', canRead(w, who, 'proof/pd/S27/BR1/p1')); });
   ['BR2', 'SV1', 'ST1', 'ML1', 'TR1', 'PN1', 'PD1', null].forEach(function (who) { ok('PD proof: ' + (who || 'nobody signed out') + ' does not (an offer letter is private)', !canRead(w, who, 'proof/pd/S27/BR1/p1')); });
-  // A brother or pledge sends his own
-  ['BR1', 'PN1', 'NS1'].forEach(function (who) { allows('PD: ' + who + ' sends a pending entry of his own', w, who, one('pdHours/S27/' + who + '/new', entry())); });
-  ['CO1', 'AB1', 'AL1', 'PD1'].forEach(function (who) { refuses('PD: ' + who + ' cannot (the page hides the form for the same people)', w, who, one('pdHours/S27/' + who + '/new', entry()), 'no .write grants /pdHours/S27/' + who + '/new'); });
+  // A brother sends his own
+  w.users.PN0 = { role: 'pnm' };
+  ['BR1', 'NS1'].forEach(function (who) { allows('PD: ' + who + ' sends a pending entry of his own', w, who, one('pdHours/S27/' + who + '/new', entry())); });
+  ['CO1', 'AB1', 'AL1', 'PD1', 'PN1', 'PN0'].forEach(function (who) { refuses('PD: ' + who + ' cannot (the page hides the form for the same people)', w, who, one('pdHours/S27/' + who + '/new', entry()), 'no .write grants /pdHours/S27/' + who + '/new'); });
   refuses('PD: a brother cannot send one already approved', w, 'BR1', one('pdHours/S27/BR1/new', entry({ status: 'approved' })), 'no .write grants /pdHours/S27/BR1/new');
   refuses('PD: a brother cannot approve his own pending one', w, 'BR1', one('pdHours/S27/BR1/mine/status', 'approved'), 'no .write grants /pdHours/S27/BR1/mine/status');
   refuses('PD: a brother cannot change an approved one', w, 'BR1', one('pdHours/S27/BR1/done', entry({ hours: 5 })), 'no .write grants /pdHours/S27/BR1/done');
@@ -1036,28 +1037,29 @@ refuses('Early Alumnus: a key that is not a term code is refused, admins include
   allows('PD: the PD chair approves', w, 'PC1', decide);
   allows('PD: an admin approves', w, 'AD1', decide);
   ['SV1', 'ST1', 'ML1', 'TR1', 'BR2'].forEach(function (who) { refuses('PD: ' + who + ' cannot approve', w, who, decide, 'no .write grants /pdHours/S27/BR1/mine/status'); });
-  allows('PD: the chair credits two people at once', w, 'PC1', { 'pdHours/S27/BR1/bulk_talk_20270201': entry({ status: 'approved' }), 'pdHours/S27/PN1/bulk_talk_20270201': entry({ status: 'approved' }) });
+  allows('PD: the chair credits two people at once', w, 'PC1', { 'pdHours/S27/BR1/bulk_talk_20270201': entry({ status: 'approved' }), 'pdHours/S27/BR2/bulk_talk_20270201': entry({ status: 'approved' }) });
   allows('PD: the chair puts one kind in place of another', w, 'PC1', { 'pdHours/S27/BR1/bulk_workshop_talk_20270201': entry({ status: 'approved' }), 'pdHours/S27/BR1/done': null });
-  allows('PD: the chair logs the change', w, 'PC1', one('changeLog/S27/k1', { what: 'x' }));
   w.changeLog = { S27: { k0: { what: 'someone else\'s demerits' } } };
-  ok('PD: the chair cannot read the change log (it names demerits, buy-outs and excuses)', !canRead(w, 'PC1', 'changeLog/S27') && !canRead(w, 'PC1', 'changeLog/S27/k0'));
-  refuses('PD: the chair cannot change a line of it', w, 'PC1', one('changeLog/S27/k0', { what: 'y' }), 'no .write grants /changeLog/S27/k0');
-  refuses('PD: the chair cannot delete a line of it', w, 'PC1', one('changeLog/S27/k0', null), 'no .write grants /changeLog/S27/k0');
-  refuses('PD: the chair cannot clear it', w, 'PC1', one('changeLog/S27', null), 'no .write grants /changeLog/S27');
+  [['PC1', 'the PD chair'], ['SV1', 'the service chair']].forEach(function (c) {
+    allows('Change log: ' + c[1] + ' logs a change', w, c[0], one('changeLog/S27/k1', { what: 'x' }));
+    ok('Change log: ' + c[1] + ' cannot read it (it names demerits, buy-outs and excuses)', !canRead(w, c[0], 'changeLog/S27') && !canRead(w, c[0], 'changeLog/S27/k0'));
+    refuses('Change log: ' + c[1] + ' cannot change a line of it', w, c[0], one('changeLog/S27/k0', { what: 'y' }), 'no .write grants /changeLog/S27/k0');
+    refuses('Change log: ' + c[1] + ' cannot delete a line of it', w, c[0], one('changeLog/S27/k0', null), 'no .write grants /changeLog/S27/k0');
+    refuses('Change log: ' + c[1] + ' cannot clear it', w, c[0], one('changeLog/S27', null), 'no .write grants /changeLog/S27');
+  });
+  ['AD1', 'ST1', 'TR1'].forEach(function (who) { ok('Change log: ' + who + ' still reads it', canRead(w, who, 'changeLog/S27')); });
+  refuses('Change log: a brother cannot add to it', w, 'BR1', one('changeLog/S27/k1', { what: 'x' }), 'no .write grants /changeLog/S27/k1');
   // Shape
   [['more than 24 hours', { hours: 25 }], ['hours below 0', { hours: -1 }], ['hours as text', { hours: '3' }], ['an unknown status', { status: 'ok' }], ['no title', { title: null }], ['a title over 200 characters', { title: new Array(202).join('x') }], ['no kind', { kind: null }]].forEach(function (c) {
     refuses('PD: ' + c[0] + ' is refused, admins included', w, 'AD1', one('pdHours/S27/BR1/new', entry(c[1])), '/pdHours/S27/BR1/new .validate');
   });
   // Photos
   allows('PD proof: a brother adds his own photo', w, 'BR1', one('proof/pd/S27/BR1/p2', { data: JPEG, createdAt: STAMP }));
-  refuses('PD proof: a co-op member cannot', w, 'CO1', one('proof/pd/S27/CO1/p2', { data: JPEG, createdAt: STAMP }), 'no .write grants /proof/pd/S27/CO1/p2');
+  ['CO1', 'PN1'].forEach(function (who) { refuses('PD proof: ' + who + ' cannot (he sends no PD hours)', w, who, one('proof/pd/S27/' + who + '/p2', { data: JPEG, createdAt: STAMP }), 'no .write grants /proof/pd/S27/' + who + '/p2'); });
   refuses('PD proof: nobody swaps a photo already sent', w, 'BR1', one('proof/pd/S27/BR1/p1', { data: JPEG + 'AA', createdAt: STAMP }), 'no .write grants /proof/pd/S27/BR1/p1');
   allows('PD proof: an admin clears a term with the other two kinds', w, 'AD1', { 'proof/excuse/S27': null, 'proof/service/S27': null, 'proof/pd/S27': null });
   refuses('PD proof: the PD chair cannot clear a term', w, 'PC1', one('proof/pd/S27', null), 'no .write grants /proof/pd/S27');
-  // The three forms and the page's own check agree on who may send
-  ['service', 'pdHours'].forEach(function (node) {
-    ok(node + ': who may send is the same rule as an excuse', at(R, [node, '$termId', '$uid', '$id', '.write']) === at(R, ['excuses', '$termId', '$uid', '$id', '.write']), 'the .write differs');
-  });
+  ok('service: who may send is the same rule as an excuse', at(R, ['service', '$termId', '$uid', '$id', '.write']) === at(R, ['excuses', '$termId', '$uid', '$id', '.write']), 'the .write differs');
 })();
 
 // ── 13. Chapter minutes: brothers read what is published, never a draft and never a pledge; attendance holders write. ──

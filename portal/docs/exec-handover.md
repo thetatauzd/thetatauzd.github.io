@@ -65,7 +65,7 @@ only), so set a status by hand only when none of those gives it.
 | Chapter minutes | Forms due soon, every link by week, and each meeting's minutes. Brothers only: a pledge does not see it |
 | Request an excuse | Absent, arriving late or leaving early; send 24 hours before; sickness: the bylaws ask for a doctor's note, a photo of it is optional; take it back while pending. Active and Pledge only |
 | Log service hours | Event name typed, up to 24 hours, not a future date, not before the term started, a photo or who vouches. Active and Pledge only |
-| Log PD hours | From Spring 2027. Pick what it was (it sets the hours), the company or event, a photo or who vouches. Active and Pledge only |
+| Log PD hours | From Spring 2027. Pick what it was (it sets the hours), the company or event, a photo or who vouches. Active only: pledges owe none |
 | Voting | Enter the session code; only Active brothers vote |
 | Family Tree | Search, families, PNG export, backup; each card shows the brother's profile from his update. Editing needs `tree`; standing and notes are for exec (admin or the `tree` capability) |
 | Semester update | While a window is open, every Active, Co-op, Abroad brother and pledge is taken here until he sends: status (brothers), away details, Early Alumnus request, profile, photo, GPA, phone, emails, birthday. Alumni are not asked. Menu entry only while he is asked |
@@ -264,8 +264,8 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
    capabilities are guarded in the rules as well as the page, adjustments are append-only, and no one can delete a
    whole term's ledger. See `ops-schema.md` → Locked nodes. The old Apps Script Gateway web app was archived on
    2026-12-21 (Phase 7).
-7. PD hours: falling short costs nothing until Chapter settings has a number for it. The bylaws text was still to come in
-   December 2026: when it is written, check the numbers on Chapter settings against it.
+7. PD hours: 5 a semester, 1 demerit next semester for each hour short, none for pledges. The bylaws text was still to come
+   in December 2026: when it is written, check the numbers on Chapter settings against it.
 8. Photos count against the database's 1 GB (about 30 to 40 MB a semester): clear them each semester.
 9. There is no Firebase emulator: write paths are tested on the live database with "test" entries reversed after.
 10. Phones cache old files: every JS or CSS change needs the `?v=` bump on every `portal/*.html`.

@@ -1,6 +1,7 @@
 /**
- * PD hours: the Professional Development Chair's page. Review what brothers and pledges send, see who is still short, and
+ * PD hours: the Professional Development Chair's page. Review what brothers send, see who is still short, and
  * credit everyone who came to an event at once. What counts and its hours are set on Chapter Settings (settings/pdKinds).
+ * Pledges owe none (OpsCore.owesPd), so they are on no list here.
  */
 (function (global) {
   'use strict';
@@ -13,9 +14,8 @@
   function setStatus(id, msg, kind) { var el = $(id); el.textContent = msg || ''; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
   function name(uid) { var d = all.directory[uid]; return d ? d.name : uid; }
   function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(t) + '</span>'; }
-  function isPnm(uid) { return (all.directory[uid] || {}).status === 'pnm'; }
   function hoursWord(n) { return n === 1 ? '1 hour' : n + ' hours'; }
-  function summary(uid) { return C.pdSummary((all.pdHours || {})[uid], S, { pnm: C.pledgeRules(all.directory[uid], term), term: term }); }
+  function summary(uid) { return C.pdSummary((all.pdHours || {})[uid], S, { term: term }); }
 
   // A pending entry from the previous term (filed late) stays approvable; a failed read means no stragglers.
   function readOrEmpty(path) {
@@ -58,7 +58,7 @@
     $('rv-count').textContent = pending.length ? pending.length + ' pending' : 'nothing pending';
     $('rv-list').innerHTML = pending.length ? pending.map(function (e) {
       var proof = [e.vouchedBy ? 'Vouched by ' + e.vouchedBy : (PortalPhotos.photoIdList(e.photoIds).length ? '' : 'No photo or voucher'), e.description || ''].filter(Boolean).join(' · ');
-      return '<div class="cand" data-term="' + esc(e.term) + '" data-uid="' + esc(e.uid) + '" data-id="' + esc(e.id) + '" style="padding:0.6rem 0.8rem;"><div style="display:flex; gap:0.75rem; align-items:baseline; flex-wrap:wrap;"><strong>' + esc(name(e.uid)) + '</strong>' + (isPnm(e.uid) ? ' ' + pill('PNM') : '') + (e.term !== term ? ' ' + pill(termLabel(e.term), 'warn') : '') + ' <span>' + esc(e.title || '') + '</span> ' + pill(e.hours + ' h', 'warn') + '</div>' +
+      return '<div class="cand" data-term="' + esc(e.term) + '" data-uid="' + esc(e.uid) + '" data-id="' + esc(e.id) + '" style="padding:0.6rem 0.8rem;"><div style="display:flex; gap:0.75rem; align-items:baseline; flex-wrap:wrap;"><strong>' + esc(name(e.uid)) + '</strong>' + (e.term !== term ? ' ' + pill(termLabel(e.term), 'warn') : '') + ' <span>' + esc(e.title || '') + '</span> ' + pill(e.hours + ' h', 'warn') + '</div>' +
         '<div class="step-hint" style="margin:0.25rem 0;">' + esc((e.kindLabel || e.kind || '') + ' · ' + (isDated(e) ? '' : 'sent ') + fmtDate(e.date)) + (proof ? '<br>' + esc(proof) : '') + '<br>' + esc(alreadyText(e)) + '</div>' +
         PortalPhotos.buttonsHtml('pd', e.term, e.uid, e.photoIds) +
         '<div class="add-row" style="align-items:center;"><label class="check-line" style="margin:0;">Hours <input class="field rv-hours" type="number" min="0" max="24" step="0.25" inputmode="decimal" value="' + esc(e.hours) + '" style="max-width:90px; margin:0;"></label>' +
@@ -103,13 +103,13 @@
   function renderProgress() {
     var q = ($('pg-search').value || '').trim().toLowerCase(), f = $('pg-filter').value, p = S.policy.pd, short = Number(p.perHourShort) || 0;
     $('pg-term').textContent = term;
-    var rows = people(function (d) { return f === 'pnm' ? d.status === 'pnm' : d.status !== 'pnm' && C.isActiveStatus(d.status, S); }).map(function (uid) { return { uid: uid, name: name(uid), s: summary(uid) }; });
+    var rows = people(function (d) { return C.owesPd(d, term, S); }).map(function (uid) { return { uid: uid, name: name(uid), s: summary(uid) }; });
     var met = rows.filter(function (r) { return r.s.met; }).length;
-    $('pg-req').textContent = (f === 'pnm' ? p.pnmHours : p.hoursRequired) + ' h';
+    $('pg-req').textContent = p.hoursRequired + ' h';
     $('pg-met').textContent = met; $('pg-short').textContent = rows.length - met;
     $('pg-total').textContent = Math.round(rows.reduce(function (t, r) { return t + r.s.approvedHours; }, 0) * 100) / 100;
-    $('pg-penalty').textContent = short > 0 ? 'A brother who falls short gets ' + short + (short === 1 ? ' demerit' : ' demerits') + ' per missing hour next term.'
-      : 'Falling short gives no demerits: none has been set. An officer can add it on Chapter settings when the bylaws say so.';
+    $('pg-penalty').textContent = (short > 0 ? 'A brother who falls short gets ' + short + (short === 1 ? ' demerit' : ' demerits') + ' per missing hour next term.'
+      : 'Falling short gives no demerits: the number on Chapter settings is 0.') + ' Pledges owe no PD hours, and neither does a new brother in the semester he pledged.';
     var shown = rows.filter(function (r) {
       if (q && r.name.toLowerCase().indexOf(q) === -1) return false;
       return f === 'short' ? !r.s.met : (f === 'met' ? r.s.met : true);
@@ -125,9 +125,9 @@
   function selected() { return Object.keys(bkSel).filter(function (u) { return bkSel[u]; }); }
   function renderBulkList() {
     var q = ($('bk-search').value || '').trim().toLowerCase();
-    $('bk-list').innerHTML = people(function (d) { return C.owesHours(d, term, S); }).map(function (uid) {
+    $('bk-list').innerHTML = people(function (d) { return C.owesPd(d, term, S); }).map(function (uid) {
       var hide = q && name(uid).toLowerCase().indexOf(q) === -1;
-      return '<li' + (hide ? ' class="hidden"' : '') + '><label style="display:flex; gap:0.5rem; align-items:center; width:100%; cursor:pointer;"><input type="checkbox" class="bk-cb" data-uid="' + esc(uid) + '"' + (bkSel[uid] ? ' checked' : '') + '><span class="bro-name">' + esc(name(uid)) + '</span>' + (isPnm(uid) ? pill('PNM') : '') + '</label></li>';
+      return '<li' + (hide ? ' class="hidden"' : '') + '><label style="display:flex; gap:0.5rem; align-items:center; width:100%; cursor:pointer;"><input type="checkbox" class="bk-cb" data-uid="' + esc(uid) + '"' + (bkSel[uid] ? ' checked' : '') + '><span class="bro-name">' + esc(name(uid)) + '</span></label></li>';
     }).join('');
     $('bk-list').querySelectorAll('.bk-cb').forEach(function (cb) { cb.addEventListener('change', function () { bkSel[this.getAttribute('data-uid')] = this.checked; $('bk-count').textContent = selected().length + ' selected'; }); });
     $('bk-count').textContent = selected().length + ' selected';

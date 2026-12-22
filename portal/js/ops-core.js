@@ -52,7 +52,8 @@
       tailgate_chair:          { label: 'Tailgate Chair',          group: 'chair',   order: 32, perms: {} },
       technology_chair:        { label: 'Technology Chair',        group: 'chair',   order: 33, perms: { settings: true } },
       alumni_chair:            { label: 'Alumni Chair',            group: 'chair',   order: 34, perms: {} },
-      family_chair:            { label: 'Family Weekend Chair',    group: 'chair',   order: 35, perms: {} }
+      family_chair:            { label: 'Family Weekend Chair',    group: 'chair',   order: 35, perms: {} },
+      yearbook_chair:          { label: 'Yearbook Chair',          group: 'chair',   order: 36, perms: {} }
     },
     statuses: {
       pending:   { label: 'Pending approval', order: 0, countsAsActive: false, chargedDues: false, votes: false },
@@ -94,8 +95,8 @@
       warningThreshold: 7,
       badStandingThreshold: 10,
       service: { hoursRequired: 12, eventsRequired: 3, perHourShort: 1, perEventShort: 2, pnmHours: 8, pnmEvents: 3, extraHourErases: 1 },
-      // Passed by the chapter in Fall 2026, bylaws text to come. No document gives a penalty, so perHourShort starts at 0.
-      pd:      { fromTerm: 'S27', hoursRequired: 5, pnmHours: 5, perHourShort: 0 },
+      // Passed by the chapter in Fall 2026, bylaws text to come: 1 demerit next term for each hour short. Pledges owe none.
+      pd:      { fromTerm: 'S27', hoursRequired: 5, perHourShort: 1 },
       buyout:  { base: 50, baseDemerits: 10, step: 25, stepDemerits: 5, cap: 125 },
       dues:    { amount: 250, pnmAmount: 295, earlyAlumAmount: 90, graceDays: 1, lateLadder: [5, 5], lateAfterLadder: 10, demeritsIfLate: 0 },
       attendance: { excuseHoursBefore: 24, sicknessNeedsNote: true, defaultEventTime: '19:00' },
@@ -425,11 +426,16 @@
   }
 
   /**
-   * Owes service and PD hours in a term: a status that counts as active, or pledge rules. Co-op, Abroad and Alumni
-   * members owe none, and the rules let only Active brothers and pledges send hours or excuses (PortalAuth.canSubmit).
+   * Owes service hours in a term: a status that counts as active, or pledge rules. Co-op, Abroad and Alumni members
+   * owe none, and the rules let only Active brothers and pledges send hours or excuses (PortalAuth.canSubmit). PD: owesPd.
    */
   function owesHours(entry, term, settings) {
     return !!entry && (isActiveStatus(entry.status, settings) || pledgeRules(entry, term));
+  }
+
+  /** Owes PD hours in a term: a status that counts as active, but nobody on pledge rules (pledges have a PD project of their own). */
+  function owesPd(entry, term, settings) {
+    return !!entry && pdApplies(settings, term) && isActiveStatus(entry.status, settings) && !pledgeRules(entry, term);
   }
 
   /** Pays brother dues in a term: a status charged dues, and not on pledge rules (a new brother is not charged in the term he pledged). */
@@ -787,26 +793,26 @@
   }
 
   /**
-   * One brother's PD hours for a term (opts.term). opts.pnm: he is on pledge rules (pledgeRules): policy.pd.pnmHours, and
-   * no shortfall demerits. applies is false, with nothing required, in a term before PD hours or when no term is given.
-   * Only approved entries count. Extra hours erase nothing.
+   * One brother's PD hours for a term (opts.term). applies is false, with nothing required and nothing carried, in a term
+   * before PD hours, when no term is given, and when he is on pledge rules (opts.pnm, pledgeRules): pledges owe none.
+   * Only approved entries count. Extra hours erase nothing. Each hour short is perHourShort demerits next term.
    */
   function pdSummary(entries, settings, opts) {
     var p = withDefaults(settings).policy.pd;
     opts = opts || {};
-    var applies = pdApplies(settings, opts.term), approved = 0, pending = 0, list = values(entries);
+    var applies = !opts.pnm && pdApplies(settings, opts.term), approved = 0, pending = 0, list = values(entries);
     list.forEach(function (e) {
       var h = Math.max(0, Number(e.hours) || 0);
       if (e.status === 'approved') approved += h;
       else if (e.status === 'pending') pending += h;
     });
     approved = round2(approved);
-    var required = applies ? Math.max(0, Number(opts.pnm ? p.pnmHours : p.hoursRequired) || 0) : 0;
+    var required = applies ? Math.max(0, Number(p.hoursRequired) || 0) : 0;
     var left = round2(Math.max(0, required - approved));
     return {
       applies: applies, approvedHours: approved, pendingHours: round2(pending),
       hoursRequired: required, hoursShort: left, met: left === 0,
-      shortfallDemerits: opts.pnm ? 0 : round2(left * (Number(p.perHourShort) || 0)),
+      shortfallDemerits: round2(left * (Number(p.perHourShort) || 0)),
       entries: list
     };
   }
@@ -2061,7 +2067,7 @@
     buyoutFor: buyoutFor,
     serviceSummary: serviceSummary,
     owesHours: owesHours,
-    pdApplies: pdApplies,
+    pdApplies: pdApplies, owesPd: owesPd,
     pdSummary: pdSummary,
     pdKindList: pdKindList,
     pdHoursProblem: pdHoursProblem,
