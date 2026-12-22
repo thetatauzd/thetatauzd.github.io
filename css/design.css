@@ -70,6 +70,8 @@ h1 + .lead { margin-top: 24px; }
 /* ── Framed photos and the horseshoe ── */
 .print { background: var(--paper); padding: 14px; border: 1px solid var(--line); }
 .print img, .print video { width: 100%; }
+.print--wide { margin-bottom: 40px; }
+.split p + .print { margin-top: 32px; }
 .print figcaption { padding: 12px 2px 0; font-size: 16px; line-height: 1.5; color: var(--muted); }
 .shoes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px 28px; }
 .shoe { border: var(--rule); border-top: 0; padding: 0 10px 10px; border-radius: 0 0 999px 999px; }
@@ -108,6 +110,7 @@ h1 + .lead { margin-top: 24px; }
 .columns--photos .print img { aspect-ratio: 4 / 5; }
 .logos { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); border-left: 1px solid var(--line); background: var(--paper); }
 .logos li { display: flex; align-items: center; justify-content: center; height: 104px; padding: 16px 24px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.sponsor-logo { width: 150px; padding: 15px; margin-bottom: 24px; background: var(--paper); border: 1px solid var(--line); }
 .logos img { max-height: 44px; width: auto; max-width: 100%; object-fit: contain; }
 
 /* Who can join, cost and time (scripts/site-parts/rush-facts.html) */
