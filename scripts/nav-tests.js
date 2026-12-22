@@ -342,6 +342,25 @@ d1.toggle.fire('click', { stopPropagation: noStop.stopPropagation });
 stubDoc.handlers.click.forEach(function (f) { f({ target: stubNode('main') }); });
 eq('laptop: a click outside closes it', ddState(), SHUT);
 
+// PortalAuth.loadFailed: the one message the officer pages show when their first load fails.
+var statusLine = stubNode('p');
+statusLine.cls.hidden = true;
+byId['page-status'] = statusLine;
+var logged = [], realConsole = ctx.console;
+ctx.console = { error: function (a, b) { logged.push([a, b]); } };
+A.loadFailed('no network');
+delete byId['page-status'];
+A.loadFailed('no line to show it on');
+ctx.console = realConsole;
+eq('loadFailed: shows the message at the top of the page and logs the details; a page without the line is left alone',
+  [statusLine.textContent, statusLine.classList.contains('hidden'), logged],
+  ['Could not load this page. Reload, or check that you are signed in.', false, [['Page load failed', 'no network'], ['Page load failed', 'no line to show it on']]]);
+eq('every page whose script uses loadFailed has the status line and loads auth.js',
+  ['attendance', 'marshal', 'service', 'settings', 'standards-board', 'treasurer'].map(function (p) {
+    var html = fs.readFileSync(path.join(root, 'portal', p + '.html'), 'utf8'), js = fs.readFileSync(path.join(root, 'portal/js', p + '.js'), 'utf8');
+    return /\.catch\(PortalAuth\.loadFailed\)/.test(js) && !/function loadFailed/.test(js) && html.indexOf('id="page-status"') !== -1 && /src="js\/auth\.js/.test(html);
+  }), [true, true, true, true, true, true]);
+
 // Every page that is not a voting page ships its menus empty: auth.js fills them from NAV, so no page can hold an old list.
 var VOTING_PAGES = ['voting.html', 'standards.html', 'regent.html', 'history.html', 'chapter-results.html'];
 eq('no page outside the voting pages holds a hand-written menu', fs.readdirSync(path.join(root, 'portal')).filter(function (f) {

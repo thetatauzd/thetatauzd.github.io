@@ -301,6 +301,18 @@
   }
 
   /**
+   * An officer page's first load failed (network, rules, a bug): say so in its #page-status line at the top; the details
+   * go to the console. Pass it to .catch as it is.
+   */
+  function loadFailed(err) {
+    console.error('Page load failed', err);
+    var el = document.getElementById('page-status');
+    if (!el) return;
+    el.textContent = 'Could not load this page. Reload, or check that you are signed in.';
+    el.classList.remove('hidden');
+  }
+
+  /**
    * Re-lock the page behind the auth wall (used by bfcache guard).
    */
   function lockPage() {
@@ -752,6 +764,7 @@
     registerBrother: registerBrother,
     initNav: initNav,
     revealPage: revealPage,
+    loadFailed: loadFailed,
     serverNow: serverNow,
     openUpdate: openUpdate,
     letThroughUpdate: letThroughUpdate

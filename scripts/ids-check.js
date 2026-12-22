@@ -24,6 +24,8 @@ var portal = path.join(__dirname, '..', 'portal');
 var OPTIONAL = [
   { file: 'js/auth.js', test: function (id) { return /^(dd-menu|ops-dd-menu|admin-dd-menu|user-name|admin-dropdown|ops-dropdown)$/.test(id); },
     why: 'auth.js buildMenus and initNav guard each one: if (meMenu), if (opsMenu), if (adminMenu), if (nameEl), if (adminDd), if (opsDd); login, pending and site-admin carry only some of the menus' },
+  { file: 'js/auth.js', test: function (id) { return id === 'page-status'; },
+    why: 'PortalAuth.loadFailed guards it (if (!el) return); nav-tests.js checks that every page whose script uses loadFailed has the element' },
   { file: 'js/newsletters.js', test: function (id) { return id === 'nl-photo'; },
     why: 'the select is made by photoSelect(DEFAULT_PHOTO, "nl-photo") at runtime; both lookups guard it: photoEl ? photoEl.value : "" and if (!select || !img) return' },
   { file: 'js/ops-tracker.js', page: 'index.html', test: function (id) { return !/^stat-/.test(id); },

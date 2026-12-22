@@ -23,13 +23,6 @@
   var day = C.shortDate;
   var labelOf = C.termLabel;
 
-  /** The first load failed (network, rules, a bug): say so at the top of the page; the details go to the console. */
-  function loadFailed(err) {
-    console.error('Page load failed', err);
-    var el = $('page-status');
-    el.textContent = 'Could not load this page. Reload, or check that you are signed in.';
-    el.classList.remove('hidden');
-  }
 
   function reload() {
     return Promise.all([
@@ -346,7 +339,7 @@
       $('bal-filter').addEventListener('change', renderBalances);
       $('btn-export-xlsx').addEventListener('click', exportXlsx);
       return reload();
-    }).catch(loadFailed);
+    }).catch(PortalAuth.loadFailed);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof window !== 'undefined' ? window : this);

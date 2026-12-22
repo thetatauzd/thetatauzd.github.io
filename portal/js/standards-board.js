@@ -13,13 +13,6 @@
 
   function $(id) { return document.getElementById(id); }
 
-  /** The first load failed (network, rules, a bug): say so at the top of the page; the details go to the console. */
-  function loadFailed(err) {
-    console.error('Page load failed', err);
-    var el = $('page-status');
-    el.textContent = 'Could not load this page. Reload, or check that you are signed in.';
-    el.classList.remove('hidden');
-  }
   function setStatus(id, msg, kind) { var el = $(id); el.textContent = msg || ''; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
   function name(uid) { var d = all.directory[uid]; return d ? d.name : uid; }
   function pill(t, cls) { return '<span class="chip' + (cls ? ' chip--' + cls : '') + '">' + esc(t) + '</span>'; }
@@ -353,7 +346,7 @@
       $('btn-exc-clear-sel').addEventListener('click', function () { excSel = {}; renderExcuses(); });
       $('btn-export-json').addEventListener('click', exportJson);
       return reload();
-    }).catch(loadFailed);
+    }).catch(PortalAuth.loadFailed);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof window !== 'undefined' ? window : this);
