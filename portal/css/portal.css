@@ -3023,3 +3023,9 @@ body:where(.page-regent) { min-height: 100vh; background: var(--maroon); color: 
 .minutes-page textarea.field { resize: vertical; line-height: 1.5; }
 .minutes-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
 .minutes-warn { margin: 0.75rem 0; padding: 0.625rem 0.75rem 0.625rem 1.75rem; background: var(--warn-bg); color: var(--warn); border-radius: var(--radius); font-size: 0.9375rem; }
+.minutes-bad { background: var(--bad-bg); color: var(--bad); }
+.minutes-form { margin: 0; padding: 0; border: 0; min-width: 0; }
+.minutes-form .field { scroll-margin-bottom: 4rem; }
+/* Whether it is saved, always in sight: the form is many screens long on a phone */
+.ops-section .minutes-save { position: sticky; bottom: 0; z-index: 10; margin: 0; padding: 0.625rem 0.875rem; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); }
+.ops-section .minutes-save:empty { display: none; }

@@ -535,12 +535,15 @@ minutes/{term}/{id}        { title, date, type, eventId, place, start, end, pres
                              sections: { key: text }, publishedAt, publishedBy, publishedByName, correctedAt, correctedBy, correctedNote }
 minutesDrafts/{term}/{id}  the same fields, unfinished, plus updatedAt, updatedBy, updatedByName
 ```
-Design and reasons: `specs/2026-12-22-minutes-design.md`. Pure code: `js/minutes-core.js` (`MinutesCore`), tests `scripts/minutes-tests.js`. Pages: `minutes` (`js/minutes.js`) and `minutes-edit` (`js/minutes-edit.js`).
+Design and reasons: `specs/2026-12-22-minutes-design.md`. Pure code: `js/minutes-core.js` (`MinutesCore`), tests `scripts/minutes-tests.js` and, for the two pages, `scripts/minutes-edit-tests.js`. Pages: `minutes` (`js/minutes.js`) and `minutes-edit` (`js/minutes-edit.js`).
 
 - `MinutesCore.SECTIONS` is the chapter slides' headings in their order. A key never changes: it is where the text is stored. An empty field, row or heading is not stored.
-- A draft saves itself two seconds after the last change, to `minutesDrafts`, which brothers cannot read. It never overwrites a draft whose `updatedAt` changed since the page read it. Publish writes `minutes` and removes the draft in one update.
+- A draft saves itself two seconds after the last change, to `minutesDrafts`, which brothers cannot read. Publish writes `minutes` and removes the draft in one update.
+- Nobody's save goes over someone else's: before a save, a publish or a delete, the page compares the draft's `updatedAt` and the published `correctedAt` or `publishedAt` with what it last read, and the draft is written in a transaction. If they differ, the text stays on screen and the only ways on are to copy it or open the newer version.
+- What is not saved yet is also in this device's `localStorage` (`minutes:{uid}:{term}:{id}`) until the database has it. The next visit offers it. The form is locked while minutes open, publish or are deleted.
+- An address over 2,000 characters or a report over 8,000 stops Publish with a message. Nothing is cut.
 - A later change is a new draft of the published one; publishing it needs a reason and shows as "Corrected". Only an admin can delete published minutes (no button: Firebase console).
-- `present` and `active` are counts. They are filled from roll call (active brothers only) and never name anyone. Quorum comes from `policy.quorum`.
+- `present` and `active` are counts. They are filled from roll call (active brothers only) and never name anyone. Quorum comes from the term's own `policy.quorum`; 0.6667 there means two thirds (60 of 90), on Attendance too (`OpsCore.quorum`).
 - `MinutesCore.warnings` points at phone numbers, emails, payment addresses, student IDs and ritual before publishing. It only warns.
 - Minutes are not part of any total, the term backup or Start. Publish a term's last minutes before Start: Write minutes works on the current term only.
 

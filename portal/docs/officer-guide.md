@@ -41,12 +41,16 @@ it to Lock In would credit it twice).
    from roll call, so take roll first.
 2. Paste each slide under its heading. Put every form under **Links and forms** with its due date: brothers see it under
    Due soon until that day. Put motions and votes under **New business**.
-3. The draft saves itself and only officers can see it. Press **Publish** when it is ready. Every brother can then read
+3. The draft saves itself and only officers can see it. The line at the bottom of the screen says whether it is saved. Press **Publish** when it is ready. Every brother can then read
    it; pledges cannot.
 4. **Copy for email** copies the whole text, ready to paste into the email you send the chapter.
 - Leave out ritual, anything said about a pledge, names next to demerits or money, phone numbers and payment addresses.
   The page warns about what it can spot, not everything.
 - To fix something later, open it, change it, say what changed and publish again. Brothers see "Corrected" and your note.
+- If it says someone else changed these minutes, your text is still on the screen. Copy what you need, then press **Open
+  the newer version** at the bottom.
+- Lost signal: keep the page open and it saves when you are back. If it closed, open Write minutes on the same phone or
+  computer and it offers what was not saved.
 - Publish the last chapter's minutes before the next semester is started: the page works on the current semester only.
 
 **If something goes wrong**

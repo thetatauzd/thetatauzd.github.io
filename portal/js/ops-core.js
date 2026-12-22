@@ -1972,7 +1972,8 @@
   function quorum(activeCount, kind, settings) {
     var q = withDefaults(settings).policy.quorum;
     var frac = kind === 'membership' ? q.membership : q.business;
-    return Math.ceil(activeCount * frac);
+    if (Math.abs(frac - 2 / 3) < 0.0005) frac = 2 / 3;   // stored as 0.6667, which would ask for 61 of 90
+    return Math.ceil(activeCount * frac - 1e-9);
   }
 
   // ── Sign-up request ──

@@ -44,9 +44,11 @@
         <h2>This semester</h2>
         <ul class="stack-list stack-list--aside" id="me-items"></ul>
         <button type="button" class="btn" id="btn-new">New minutes</button>
+        <p class="status-line" id="me-list-status" role="status"></p>
       </div>
 
       <div class="hidden" id="editor">
+        <fieldset class="minutes-form" id="me-form">
         <div class="portal-card">
           <h2>The meeting</h2>
           <p class="step-hint">Every brother reads what you publish. Leave out ritual, anything said about a pledge, names next to demerits or money, phone numbers and payment addresses.</p>
@@ -91,14 +93,16 @@
           <h2>Publish</h2>
           <p class="step-hint" id="me-state"></p>
           <ul class="minutes-warn hidden" id="me-warn"></ul>
+          <ul class="minutes-warn minutes-bad hidden" id="me-bad"></ul>
           <div class="hidden" id="me-why-row"><label class="field-label" for="me-why">What changed (brothers see this)</label><input id="me-why" class="field" maxlength="200" autocomplete="off"></div>
           <div class="req-actions">
             <button type="button" class="btn btn-primary" id="btn-publish">Publish</button>
             <button type="button" class="btn secondary" id="btn-copy">Copy for email</button>
             <button type="button" class="btn ghost" id="btn-discard">Delete draft</button>
           </div>
-          <p class="status-line" id="me-status" role="status"></p>
         </div>
+        </fieldset>
+        <p class="status-line minutes-save" id="me-status" role="status"></p>
       </div>
     </div>
   </main>

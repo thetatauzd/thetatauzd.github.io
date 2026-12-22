@@ -1081,6 +1081,8 @@ refuses('Early Alumnus: a key that is not a term code is refused, admins include
   refuses('Minutes: nobody clears a term in one write', w, 'AD1', one('minutes/S27', null), 'no .write grants /minutes/S27');
   [['no title', { title: null }], ['a long title', { title: new Array(123).join('x') }], ['a date that is not one', { date: 'Jan 24' }], ['no publisher', { publishedBy: null }], ['no publish time', { publishedAt: null }]].forEach(function (c) { refuses('Minutes: ' + c[0] + ' is refused, admins included', w, 'AD1', one('minutes/S27/m2', mins(c[1])), '/minutes/S27/m2 .validate'); });
   refuses('Minutes: a link must be http(s)', w, 'AD1', one('minutes/S27/m2', mins({ links: [{ label: 'x', url: 'javascript:alert(1)' }] })), '/minutes/S27/m2/links/0/url .validate');
+  allows('Minutes: Https:// with a capital, and an address of 2,000 characters', w, 'SC1', one('minutes/S27/m2', mins({ slidesUrl: 'Https://a.example.com', links: [{ label: 'x', url: 'https://' + new Array(1993).join('x') }] })));
+  refuses('Minutes: an address of 2,001 characters is refused', w, 'SC1', one('minutes/S27/m2', mins({ links: [{ label: 'x', url: 'https://' + new Array(1994).join('x') }] })), '/minutes/S27/m2/links/0/url .validate');
   refuses('Minutes: so must the slides', w, 'AD1', one('minutes/S27/m2', mins({ slidesUrl: 'javascript:alert(1)' })), '/minutes/S27/m2/slidesUrl .validate');
 })();
 

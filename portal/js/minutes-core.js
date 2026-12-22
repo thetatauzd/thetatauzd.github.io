@@ -14,20 +14,20 @@
     ['viceregent', 'Vice Regent'], ['marshal', 'Marshal'], ['treasurer', 'Treasurer'], ['corsec', 'Corresponding Secretary'],
     ['standards', 'Standards'], ['cotw', 'Chair of the Week'], ['botw', 'Brother of the Week'], ['other', 'Anything else']];
   var RESULTS = { passed: 'Passed', failed: 'Did not pass', tabled: 'Tabled', discussed: 'Discussed, no vote' };
-  var MAX_TEXT = 8000;
+  var MAX_TEXT = 8000, MAX_URL = 2000;   // the rules refuse a longer address
 
-  function str(v, max) { return String(v == null ? '' : v).replace(/\r\n?/g, '\n').trim().slice(0, max || MAX_TEXT); }
+  function str(v, max) { v = String(v == null ? '' : v).replace(/\r\n?/g, '\n').trim(); return max ? v.slice(0, max) : v; }
   function count(v) { return v === '' || v == null || !/^\d{1,4}$/.test(String(v).trim()) ? null : parseInt(v, 10); }
   function list(v) { return Array.isArray(v) ? v.filter(Boolean) : (v && typeof v === 'object' ? Object.keys(v).map(function (k) { return v[k]; }).filter(Boolean) : []); }
   function isDay(d) { return /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && C.ymd(new Date(d + 'T12:00:00')) === d; }
-  function safeUrl(u) { u = str(u, 600); return /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u : ''; }
+  function safeUrl(u) { u = str(u); return u.length <= MAX_URL && /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u : ''; }
 
-  /** What is stored: trimmed, with empty rows, headings and fields left out. */
+  /** What is stored: trimmed, with empty rows, headings and fields left out. An address or a report is never cut: problems() says it is too long. */
   function clean(m) {
     m = m || {};
     var out = { title: str(m.title, 120), date: str(m.date, 10), type: str(m.type, 40), eventId: str(m.eventId, 80), place: str(m.place, 120), start: str(m.start, 5), end: str(m.end, 5),
-      present: count(m.present), active: count(m.active), slidesUrl: str(m.slidesUrl, 600), links: [], business: [], sections: {} };
-    list(m.links).forEach(function (l) { var x = { label: str(l.label, 160), url: str(l.url, 600), due: str(l.due, 10) || null }; if (x.label || x.url) out.links.push(x); });
+      present: count(m.present), active: count(m.active), slidesUrl: str(m.slidesUrl), links: [], business: [], sections: {} };
+    list(m.links).forEach(function (l) { var x = { label: str(l.label, 160), url: str(l.url), due: str(l.due, 10) || null }; if (x.label || x.url) out.links.push(x); });
     list(m.business).forEach(function (b) {
       var x = { what: str(b.what, 600), result: RESULTS[b.result] ? b.result : 'discussed', yes: count(b.yes), no: count(b.no), abstain: count(b.abstain), note: str(b.note, 1000) };
       if (x.what || x.note) out.business.push(x);
@@ -44,13 +44,15 @@
     if (!isDay(m.date)) out.push('Set the date the meeting happened.');
     else if (today && m.date > today) out.push('The meeting date is in the future.');
     if (m.present != null && m.active != null && m.present > m.active) out.push('More people are present than there are active brothers.');
-    if (m.slidesUrl && !safeUrl(m.slidesUrl)) out.push('The slides address must start with https://.');
+    function badUrl(u) { return u.length > MAX_URL ? 'a shorter address (this one is over ' + MAX_URL.toLocaleString('en-US') + ' characters)' : safeUrl(u) ? '' : 'an address that starts with https://'; }
+    if (m.slidesUrl && badUrl(m.slidesUrl)) out.push('The slides need ' + badUrl(m.slidesUrl) + '.');
     m.links.forEach(function (l) {
       if (!l.label) out.push('A link has no name.');
-      if (!safeUrl(l.url)) out.push('"' + (l.label || 'A link') + '" needs an address that starts with https://.');
+      if (badUrl(l.url)) out.push('"' + (l.label || 'A link') + '" needs ' + badUrl(l.url) + '.');
       if (l.due && !isDay(l.due)) out.push('"' + (l.label || 'A link') + '" has a due date that is not a date.');
     });
     m.business.forEach(function (b) { if (!b.what) out.push('A new business row does not say what it was.'); });
+    SECTIONS.forEach(function (s) { var t = m.sections[s[0]]; if (t && t.length > MAX_TEXT) out.push(s[1] + ' is too long: ' + t.length.toLocaleString('en-US') + ' characters, and ' + MAX_TEXT.toLocaleString('en-US') + ' is the most.'); });
     if (!m.links.length && !m.business.length && !Object.keys(m.sections).length) out.push('There is nothing in it yet.');
     return out;
   }
@@ -97,12 +99,12 @@
   }
   function timesText(m) { var a = clock(m.start), b = clock(m.end); return a && b ? a + ' to ' + b : a ? 'Started ' + a : b ? 'Ended ' + b : ''; }
 
-  /** Links with a due date today or later in every meeting given, soonest first; the same address once. */
+  /** Links with a due date today or later in every meeting given, soonest first. The same address counts once, with the date the newest meeting gave it. */
   function dueSoon(all, today) {
     var seen = {}, out = [];
     sorted(all).forEach(function (m) { list(m.links).forEach(function (l) {
-      if (!l.due || l.due < today || !safeUrl(l.url) || seen[l.url]) return;
-      seen[l.url] = true; out.push({ label: l.label, url: safeUrl(l.url), due: l.due, from: m.date });
+      var url = safeUrl(l.url); if (!l.due || !url || seen[url]) return;
+      seen[url] = true; if (l.due >= today) out.push({ label: l.label, url: url, due: l.due, from: m.date });
     }); });
     return out.sort(function (a, b) { return a.due.localeCompare(b.due) || String(a.label).localeCompare(String(b.label)); });
   }
@@ -112,7 +114,7 @@
       .sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')) || String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')); });
   }
 
-  /** Text as HTML: escaped, lines that start with - or a bullet as a list, https addresses as links. */
+  /** Text as HTML: escaped, lines that start with - or a bullet as a list ('-5 points' and '**' are not bullets), https addresses as links. */
   function textHtml(text) {
     var html = '', inList = false;
     function links(s) {
@@ -123,7 +125,7 @@
       });
     }
     str(text).split('\n').forEach(function (line) {
-      var b = /^\s*[-*\u2022\u25CF\u25CB\u25AA]\s*(.*)$/.exec(line);
+      var b = /^\s*(?:[-\u2013](?![\d.$\-\u2013])|\*(?=\s|$)|[\u2022\u25CF\u25CB\u25AA\u25A0\uF0B7])\s*(.*)$/.exec(line);
       if (b) { if (!inList) { html += '<ul>'; inList = true; } if (b[1].trim()) html += '<li>' + links(b[1].trim()) + '</li>'; return; }
       if (inList) { html += '</ul>'; inList = false; }
       if (line.trim()) html += '<p>' + links(line.trim()) + '</p>';

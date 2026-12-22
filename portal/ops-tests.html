@@ -438,6 +438,7 @@
     eq('termName: anything that is not a term id comes back as it is', [C.termName('X26'), C.termName('F2026'), C.termName(''), C.termName(undefined)], ['X26', 'F2026', '', '']);
     eq('quorum: 68 active business → 34', C.quorum(68, 'business', S), 34);
     eq('quorum: 68 active membership → 46', C.quorum(68, 'membership', S), 46);
+    eq('quorum: 0.6667 means two thirds, so 60 of 90 and 2 of 3, never one more', [C.quorum(90, 'membership', S), C.quorum(3, 'membership', S), C.quorum(88, 'membership', S), C.quorum(0, 'membership', S)], [60, 2, 59, 0]);
     eq('signupRequest: active, pnm and alumnus map to their label; only pnm may leave the roll blank',
       [C.signupRequest({ requestedStatus: 'active' }), C.signupRequest({ requestedStatus: 'pnm' }), C.signupRequest({ requestedStatus: 'alumnus' })],
       [{ status: 'active', label: 'Active brother', rollRequired: true }, { status: 'pnm', label: 'Pledge (PNM)', rollRequired: false }, { status: 'alumnus', label: 'Alumnus', rollRequired: true }]);

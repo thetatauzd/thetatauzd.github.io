@@ -2,7 +2,7 @@
 (function (global) {
   'use strict';
   var C = global.OpsCore, M = global.MinutesCore, esc = C.esc;
-  var me = null, term = null, S = null, terms = {};
+  var me = null, term = null, siteS = null, S = null, terms = {};   // siteS: settings as stored; S: with the shown term's own numbers
   function $(id) { return document.getElementById(id); }
   function show(id, on) { $(id).classList.toggle('hidden', !on); }
 
@@ -18,7 +18,7 @@
     var facts = [m.place, M.timesText(m)].filter(Boolean).join(', ');
     if (facts) body += '<p class="card-sub">' + esc(facts) + '</p>';
     if (M.presentText(m, S)) body += '<p class="card-sub">' + esc(M.presentText(m, S)) + '</p>';
-    if (m.correctedAt) body += '<p class="minutes-fixed">Corrected ' + esc(C.shortDate(m.correctedAt)) + (m.correctedNote ? ': ' + esc(m.correctedNote) : '') + '</p>';
+    if (m.correctedAt) body += '<p class="minutes-fixed">Corrected ' + esc(C.shortDate(new Date(m.correctedAt))) + (m.correctedNote ? ': ' + esc(m.correctedNote) : '') + '</p>';
     if (slides) body += '<p><a class="btn secondary" href="' + esc(slides) + '" target="_blank" rel="noopener">Open the slides</a></p>';
     if (links.length) body += '<h3>Links and forms</h3>' + linksHtml(links);
     if (business.length) body += '<h3>New business</h3><ul class="minutes-business">' + business.map(function (b) {
@@ -32,6 +32,7 @@
     term = t;
     return PortalOps.db.ref('minutes/' + t).once('value').then(function (s) {
       if (t !== term) return;   // another semester was picked meanwhile
+      S = PortalOps.termSettings(siteS, t, terms[t]);
       var all = s.val() || {}, rows = M.sorted(all), due = t === PortalOps.currentTerm() ? M.dueSoon(all, C.ymd(new Date())) : [];
       var want = (location.hash || '').slice(3), found = rows.some(function (m) { return m.key === want; }), linked = rows.filter(function (m) { return M.list(m.links).length; });   // #m-<key>, as in the email
       $('mn-term').textContent = C.termLabel(terms[t], t);
@@ -52,7 +53,7 @@
       return Promise.all([PortalOps.loadSettings(), PortalOps.db.ref('terms').once('value').then(function (s) { return s.val() || {}; })]);
     }).then(function (r) {
       if (!r) return null;
-      S = r[0]; terms = r[1];
+      siteS = r[0]; terms = r[1];
       var now = PortalOps.currentTerm(), list = Object.keys(terms).filter(function (t) { return C.TERM_RE.test(t) && C.termOrder(t, 'S27') >= 0; });   // no minutes before S27
       if (list.indexOf(now) === -1) list.push(now);
       list.sort(C.termOrder).reverse();

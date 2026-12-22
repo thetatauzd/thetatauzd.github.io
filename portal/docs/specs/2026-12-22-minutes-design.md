@@ -39,7 +39,8 @@ in one list, by week, on the portal.
    private.
 6. **The site does not send the email yet.** GitHub Pages cannot. The regent@ script that sends newsletters could, as
    a later step.
-7. **Old minutes are not imported.** They exist only in inboxes. Start clean in Spring 2027.
+7. **A save never goes over someone else's**, and unsaved text is kept on the device until the database has it.
+8. **Old minutes are not imported.** They exist only in inboxes. Start clean in Spring 2027.
 
 ## Data
 

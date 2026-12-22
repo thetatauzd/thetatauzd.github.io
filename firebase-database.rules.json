@@ -314,12 +314,12 @@
           ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('attendance').val() === true) && (newData.exists() || root.child('users').child(auth.uid).child('role').val() === 'admin')",
           ".validate": "!newData.exists() || (newData.child('title').isString() && newData.child('title').val().length <= 120 && newData.child('date').isString() && newData.child('date').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.child('publishedAt').isString() && newData.child('publishedBy').isString())",
           "slidesUrl": {
-            ".validate": "newData.isString() && newData.val().length <= 600 && newData.val().matches(/^https?:\\/\\//)"
+            ".validate": "newData.isString() && newData.val().length <= 2000 && newData.val().matches(/^https?:\\/\\//i)"
           },
           "links": {
             "$n": {
               "url": {
-                ".validate": "newData.isString() && newData.val().length <= 600 && newData.val().matches(/^https?:\\/\\//)"
+                ".validate": "newData.isString() && newData.val().length <= 2000 && newData.val().matches(/^https?:\\/\\//i)"
               }
             }
           }
