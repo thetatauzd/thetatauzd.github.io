@@ -6,7 +6,7 @@
   <title>Brother Portal – Marshal</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=69">
+  <link rel="stylesheet" href="css/portal.css?v=70">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -66,7 +66,7 @@
       <div class="portal-card">
         <h2>Readiness <span class="count-pill" id="rd-count"></span></h2>
         <p class="step-hint" id="rd-rules"></p>
-        <div class="table-scroll"><table class="admin-table stack-table"><thead><tr><th>PNM</th><th>Hours</th><th>Events</th><th>Weeks</th><th>National</th><th>Chapter</th><th>Meetings</th><th>Ready</th><th></th></tr></thead><tbody id="rd-tbody"></tbody></table></div>
+        <div class="table-scroll"><table class="admin-table stack-table"><thead><tr><th>PNM</th><th>Hours</th><th>Events</th><th class="hidden" id="rd-pd-th">PD</th><th>Weeks</th><th>National</th><th>Chapter</th><th>Meetings</th><th>Ready</th><th></th></tr></thead><tbody id="rd-tbody"></tbody></table></div>
       </div>
       <div class="portal-card">
         <div class="connected-head"><h2 style="margin:0;">Meeting attendance</h2><select id="ma-meeting" class="field" style="max-width:260px;"></select></div>
@@ -82,10 +82,10 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=69"></script>
-  <script src="js/auth.js?v=69"></script>
-  <script src="js/ops-core.js?v=69"></script>
-  <script src="js/ops-db.js?v=69"></script>
-  <script src="js/marshal.js?v=69"></script>
+  <script src="js/firebase-config.js?v=70"></script>
+  <script src="js/auth.js?v=70"></script>
+  <script src="js/ops-core.js?v=70"></script>
+  <script src="js/ops-db.js?v=70"></script>
+  <script src="js/marshal.js?v=70"></script>
 </body>
 </html>

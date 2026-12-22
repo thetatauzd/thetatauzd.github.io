@@ -124,11 +124,11 @@ portal/
 ├── chapter-results.html  # Chapter-friendly results view (pass/fail, no percentages)
 ├── timer.html            # Synchronized event timer
 ├── newsletters-admin.html # Upload & manage chapter newsletters (admin only)
-├── tracker.html          # Stats: standing, demerits, attendance, dues, service,
+├── tracker.html          # Stats: standing, demerits, attendance, dues, service, PD hours,
 │                         #   pledge progress, Past terms (js/ops-tracker.js)
 ├── tracker-preview.html  # Redirect to tracker (old bookmarks)
-├── excuse.html, log-service.html   # Brothers' excuse and service-hours forms (active and pledge)
-├── attendance, standards-board (menu: Demerits), treasurer, service, marshal, member, semester, settings .html
+├── excuse.html, log-service.html, log-pd.html   # Brothers' excuse, service-hours and PD-hours forms (active and pledge)
+├── attendance, standards-board (menu: Demerits), treasurer, service, pd-hours, marshal, member, semester, settings .html
 │                         # Chapter Ops officer pages (member = Member Record, opened from names)
 ├── family-tree.html      # Big/little family tree
 ├── update.html           # The semester update (the takeover sends brothers here while a window is open)
@@ -153,14 +153,14 @@ portal/
     ├── admin.js            # Admin user management logic
     ├── newsletters.js      # Newsletter upload/list/delete logic
     ├── timer.js            # Synchronized timer logic
-    ├── ops-core.js         # Chapter Ops math (pure): demerits, dues, late fees, service, pledges
+    ├── ops-core.js         # Chapter Ops math (pure): demerits, dues, late fees, service, PD hours, pledges
     ├── ops-db.js           # Chapter Ops Firebase glue (PortalOps)
     ├── ops-tracker.js      # Stats and the home tiles
     ├── roster.js           # Sign-up autofill and the Brother List sync (PortalRoster; ROSTER_GATEWAY_URL)
     ├── members-db.js       # Brother updates data layer (PortalMembers: load, send, openWindow, loadTerm)
     ├── update.js, brother-updates.js, resume-bank.js   # one script per Brother updates page
-    ├── attendance.js, standards-board.js, treasurer.js, service.js, marshal.js, semester.js, settings.js,
-    │   member.js, excuse.js, log-service.js    # one script per Chapter Ops page
+    ├── attendance.js, standards-board.js, treasurer.js, service.js, pd-hours.js, marshal.js, semester.js, settings.js,
+    │   member.js, excuse.js, log-service.js, log-pd.js    # one script per Chapter Ops page
     ├── site-admin.js       # Admin → Website (rush page)
     └── family-tree-core.js, family-tree.js, portal-links-core.js, ops-photos.js, …
 ```
@@ -183,7 +183,7 @@ admin saves someone on User Management (`OpsCore.roleFor`; `legacyRole` is its f
 they were before Chapter Ops, whatever the role says.
 
 Chapter Ops pages are opened by capabilities (`users/{uid}/perms`, derived from positions) instead of roles:
-`finance`, `attendance`, `standards`, `service`, `pledges`, `settings`, `tree` and `members` (Member records: the
+`finance`, `attendance`, `standards`, `service`, `pd`, `pledges`, `settings`, `tree` and `members` (Member records: the
 Brother updates screen and the private member records). Only an admin may grant `settings`, `standards`, `tree` or
 `members` (`OpsCore.ADMIN_ONLY_PERMS`). An **officer** is an admin, anyone with a position, or anyone with a capability
 set to true (`PortalAuth.isOfficer`). Officers see the Chapter Ops menu and the **Officer tools** card on the home page.
@@ -199,7 +199,7 @@ Brother updates.
 
 ## Chapter Ops
 
-Attendance, excuses, demerits, dues, service hours and pledges. The full reference is
+Attendance, excuses, demerits, dues, service hours, PD hours and pledges. The full reference is
 [`docs/ops-schema.md`](docs/ops-schema.md); the how-to for each officer is [`docs/officer-guide.md`](docs/officer-guide.md);
 the start and end of each semester are in [`docs/semester-checklist.md`](docs/semester-checklist.md). The 2027 exec's
 guide is [`docs/exec-handover.md`](docs/exec-handover.md).

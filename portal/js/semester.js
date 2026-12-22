@@ -189,6 +189,7 @@
     if (o.creditPeople) parts.push('<a href="treasurer">' + brothers(o.creditPeople) + (o.creditPeople === 1 ? ' has a credit of ' : ' have a credit of ') + esc(C.money(o.creditAmount)) + '</a> (Treasurer): refund it, or reverse the payment and record it again on what they owe');
     if (o.pendingExcuses) parts.push('<a href="standards-board">' + o.pendingExcuses + (o.pendingExcuses === 1 ? ' excuse' : ' excuses') + ' waiting</a> (Demerits)');
     if (o.pendingService) parts.push('<a href="service">' + o.pendingService + (o.pendingService === 1 ? ' service entry' : ' service entries') + ' waiting</a> (Service Hours)');
+    if (o.pendingPd) parts.push('<a href="pd-hours">' + o.pendingPd + (o.pendingPd === 1 ? ' PD entry' : ' PD entries') + ' waiting</a> (PD hours)');
     // Semicolons between the items: the credit item has commas of its own.
     return '<div id="nt-open" style="margin-bottom:0.4rem;">' + (parts.length ? 'Still open in ' + esc(term) + ': ' + parts.join('; ') + '. Settle them before you start if you can.' : 'Nothing is still open in ' + esc(term) + '.') + '</div>';
   }
@@ -248,6 +249,8 @@
       var all = got[0], facts = got[1], windowOpen = C.openUpdateTerm(got[2], Date.now()) === id;
       PortalOps.requireReadable(all);
       var TS = all.settings, today = C.ymd(new Date());   // loadTermFacts already gives the closing term's settings
+      // PD hours reach the roll-over only when falling short costs demerits (Chapter settings): then they must be readable.
+      if (C.pdApplies(TS, term) && Number(TS.policy.pd.perHourShort) > 0) PortalOps.requireReadable(all, ['pdHours']);
       // Dues go by each brother's status in the new term, roll-overs by his status now AND in the new term (neither to
       // an approved Early Alumnus); null: cannot be worked out, and Start is held.
       var statuses = facts ? startChanges(all.directory, facts, id) : null;
@@ -257,16 +260,16 @@
       rolls.forEach(function (uid) {
         var d = all.directory[uid];
         // A new brother in the term he pledged is on pledge rules: computeDemerits carries nothing for him, so he is left out.
-        var r = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), TS, { pnm: C.pledgeRules(d, term), asOf: today });
-        if (r.serviceShortfallNext > 0) carry.push({ uid: uid, name: d.name, points: r.serviceShortfallNext, hours: r.service.approvedHours, events: r.service.distinctEvents });
+        var r = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), TS, { pnm: C.pledgeRules(d, term), asOf: today, term: term });
+        if (r.shortfallNext > 0) carry.push({ uid: uid, name: d.name, points: r.shortfallNext, hours: r.service.approvedHours, events: r.service.distinctEvents, pd: r.pd.shortfallDemerits > 0 ? r.pd.approvedHours : null, note: C.shortfallNote(r, term) });
       });
       // Held: the statuses cannot be read (everyone), or they change and only an admin may write users (heldText).
       var heldWhy = !statuses ? blindText(id) : (!isAdmin() && statuses.length > 0 ? heldText(id) : null);
-      var open = C.openItems({ ledger: all.ledger, excuseFlags: all.excuseFlags, service: all.service }, TS, { asOf: today });
+      var open = C.openItems({ ledger: all.ledger, excuseFlags: all.excuseFlags, service: all.service, pdHours: all.pdHours }, TS, { asOf: today });
       preview = { id: id, carry: carry, active: payers ? payers.length : null, payers: payers, open: open, all: all, TS: TS, statuses: statuses, held: !!heldWhy, heldWhy: heldWhy };
       $('nt-preview').innerHTML = openItemsHtml(open) +
         '<span id="nt-lead"></span><span id="nt-duesline"></span><span id="nt-carryline"></span>' +
-        (carry.length ? '<div class="vgroups" style="margin-top:0.4rem;">' + carry.sort(function (a, b) { return b.points - a.points; }).slice(0, 80).map(function (c) { return '<div class="vgroup"><span class="vg-label">+' + c.points + '</span><span class="vg-names">' + esc(c.name) + ' (' + c.hours + 'h, ' + c.events + ' ev)</span></div>'; }).join('') + '</div>' : '') +
+        (carry.length ? '<div class="vgroups" style="margin-top:0.4rem;">' + carry.sort(function (a, b) { return b.points - a.points; }).slice(0, 80).map(function (c) { return '<div class="vgroup"><span class="vg-label">+' + c.points + '</span><span class="vg-names">' + esc(c.name) + ' (' + c.hours + 'h, ' + c.events + ' ev' + (c.pd === null ? '' : ', ' + c.pd + 'h PD') + ')</span></div>'; }).join('') + '</div>' : '') +
         statusesHtml(statuses, all.directory, id, facts ? facts.profiles : null, windowOpen);
       renderPreviewLine();
       if (!heldWhy) $('btn-start-term').classList.remove('hidden');
@@ -278,9 +281,10 @@
   function renderPreviewLine() {
     if (!preview || !$('nt-lead')) return;
     var id = esc(preview.id), n = preview.carry.length;
-    var points = preview.carry.reduce(function (t, c) { return t + c.points; }, 0);
+    var points = Math.round(preview.carry.reduce(function (t, c) { return t + c.points; }, 0) * 100) / 100;
+    var what = preview.carry.some(function (c) { return c.pd !== null; }) ? 'service and PD shortfall' : 'service shortfall';
     $('nt-lead').innerHTML = n
-      ? '<strong>' + n + '</strong> ' + (n === 1 ? 'brother' : 'brothers') + ' would carry service shortfall demerits into ' + id + ' (' + points + (points === 1 ? ' point' : ' points') + ' total).'
+      ? '<strong>' + n + '</strong> ' + (n === 1 ? 'brother' : 'brothers') + ' would carry ' + what + ' demerits into ' + id + ' (' + points + (points === 1 ? ' point' : ' points') + ' total).'
       : 'No brother would carry service shortfall demerits into ' + id + '.';
     // Start charges dues only when the box is ticked AND a Dues due date is set, so the sentence says the same. Who
     // pays goes by the new term's statuses; when those cannot be read Start is held, so nobody is sent to charge them by hand.
@@ -339,7 +343,7 @@
     updates['terms/' + old + '/status'] = 'closed'; updates['terms/' + old + '/closedAt'] = now;
     updates['terms/' + id] = { label: $('nt-label').value.trim() || id, startDate: startDay, endDate: $('nt-end').value || null, duesDueDate: $('nt-due').value || null, status: 'active', createdBy: me.uid, createdAt: now };
     updates['settings/currentTerm'] = id;
-    if (rollOn) P.carry.forEach(function (c) { updates['rollover/' + id + '/' + c.uid] = { points: c.points, from: old, note: 'Service shortfall: ' + c.hours + 'h / ' + c.events + ' events in ' + old, createdBy: me.uid, createdAt: now }; });
+    if (rollOn) P.carry.forEach(function (c) { updates['rollover/' + id + '/' + c.uid] = { points: c.points, from: old, note: c.note, createdBy: me.uid, createdAt: now }; });
     // Who is a pledge and who owes are read again now, so a payment recorded since the preview is not carried; the
     // statuses are read again too.
     Promise.all([
@@ -550,10 +554,10 @@
     Promise.all([
       loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'),
       PortalOps.loadDirectory(),
-      PortalOps.db.ref('proof/excuse/' + t).once('value'), PortalOps.db.ref('proof/service/' + t).once('value')
+      PortalOps.db.ref('proof/excuse/' + t).once('value'), PortalOps.db.ref('proof/service/' + t).once('value'), PortalOps.db.ref('proof/pd/' + t).once('value')
     ]).then(function (r) {
       var dir = r[1], zip = new global.JSZip(), n = 0;
-      [['excuses', r[2].val()], ['service', r[3].val()]].forEach(function (pair) {
+      [['excuses', r[2].val()], ['service', r[3].val()], ['pd', r[4].val()]].forEach(function (pair) {
         Object.keys(pair[1] || {}).forEach(function (uid) {
           var who = C.nameKey((dir[uid] || {}).name || uid);
           Object.keys(pair[1][uid]).forEach(function (id) {
@@ -571,8 +575,8 @@
   }
 
   function clearTerm(t) {
-    if (!confirm('Delete every excuse and service photo from ' + t + '? The requests themselves stay; only the pictures go. Download the zip first if you want a copy.')) return;
-    var updates = {}; updates['proof/excuse/' + t] = null; updates['proof/service/' + t] = null;
+    if (!confirm('Delete every excuse, service and PD photo from ' + t + '? The requests themselves stay; only the pictures go. Download the zip first if you want a copy.')) return;
+    var updates = {}; updates['proof/excuse/' + t] = null; updates['proof/service/' + t] = null; updates['proof/pd/' + t] = null;
     PortalOps.db.ref().update(updates).then(function () {
       PortalOps.logChange(term, 'photos', t, 'Cleared stored photos from ' + t, me);
       setStatus('ph-status', 'Cleared ' + t + '.', 'success'); renderPhotos();

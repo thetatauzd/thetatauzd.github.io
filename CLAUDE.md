@@ -38,7 +38,7 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
   open `portal/ops-tests.html`: every line must say OK. Add a test for every new rule.
 - Numbers (thresholds, fees, event types, positions, statuses) live in `settings/` and are edited on the Chapter
   Settings page; the defaults are `OpsCore.DEFAULTS`.
-- Rules check capabilities (`users/{uid}/perms`: finance, attendance, standards, service, pledges, settings, tree,
+- Rules check capabilities (`users/{uid}/perms`: finance, attendance, standards, service, pd, pledges, settings, tree,
   members), never position names. Positions map to capabilities in Chapter Settings; only an admin may grant settings,
   standards, tree or members (`OpsCore.ADMIN_ONLY_PERMS`). Every exec position (Regent, Vice-Regent, Treasurer, Scribe, Corresponding Secretary, Marshal, Standards
   Chair) holds every capability there (owner's decision, December 2026). The page called Demerits is
@@ -56,6 +56,9 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
 - Excuse reasons and photos are readable only by the brother, holders of the `standards` capability and admins. Since
   December 2026 every exec position holds every capability (owner's decision), so all of exec can read them; other
   officers use the reason-free `excuseFlags` mirror. Keep it that way.
+- PD hours (`pdHours`, `settings/pdKinds`, `policy.pd`) count from S27 and never change a total; the shortfall is worth 0
+  until Chapter settings says otherwise. Who may send an excuse, service or PD hours: the rules and
+  `PortalAuth.canSubmit` must agree.
 - Negative demerit totals are allowed (owner's decision, December 2026): never clamp a total at zero.
 - Member records (`memberRecords`: GPA, phone, emails, birthday), the semester answers (`updates`), `updateMarks` and
   `earlyAlum` are readable only by the brother, `members` holders and admins; `memberProfiles`, `memberPhotos` and

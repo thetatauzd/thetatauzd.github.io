@@ -8,7 +8,7 @@
   var C = global.OpsCore;
   var esc = C.esc, fmtDate = C.shortDate;   // 'Sep 10'; the year only when it is not this year
   var me = null, S = null, term = null;
-  var classes = {}, pledges = {}, directory = {}, service = {}, pledgeAtt = {};
+  var classes = {}, pledges = {}, directory = {}, service = {}, pdHours = null, pledgeAtt = {};   // pdHours null: cannot be read
   var classId = null, meetingId = null, marks = {};
 
   function $(id) { return document.getElementById(id); }
@@ -21,9 +21,10 @@
     return Promise.all([
       PortalOps.loadSettings(), PortalOps.loadDirectory(),
       PortalOps.db.ref('pledgeClasses').once('value'), PortalOps.db.ref('pledges').once('value'),
-      PortalOps.db.ref('service/' + PortalOps.currentTerm()).once('value').then(function (s) { return s.val() || {}; }).catch(function () { return {}; })
+      PortalOps.db.ref('service/' + PortalOps.currentTerm()).once('value').then(function (s) { return s.val() || {}; }).catch(function () { return {}; }),
+      PortalOps.db.ref('pdHours/' + PortalOps.currentTerm()).once('value').then(function (s) { return s.val() || {}; }).catch(function () { return null; })
     ]).then(function (r) {
-      term = PortalOps.currentTerm(); S = PortalOps.termSettings(r[0], term); directory = r[1]; classes = r[2].val() || {}; pledges = r[3].val() || {}; service = r[4];
+      term = PortalOps.currentTerm(); S = PortalOps.termSettings(r[0], term); directory = r[1]; classes = r[2].val() || {}; pledges = r[3].val() || {}; service = r[4]; pdHours = r[5];
       if (!classId || !classes[classId]) { var ids = Object.keys(classes).sort(); classId = ids[ids.length - 1] || null; }
       return classId ? PortalOps.db.ref('pledgeAttendance/' + classId).once('value').then(function (s) { pledgeAtt = s.val() || {}; }) : null;
     }).then(renderAll);
@@ -54,10 +55,19 @@
     });
   }
 
+  function pdCell(uid) {
+    var pd = C.pdSummary(pdHours[uid], S, { pnm: true, term: term });
+    return '<td data-label="PD hours">' + pill(pd.approvedHours + ' / ' + pd.hoursRequired, pd.met ? 'good' : '') + '</td>';
+  }
+
   function renderReadiness() {
     var members = classMembers().sort(function (a, b) { return name(a).localeCompare(name(b)); });
     var p = S.policy;
     $('rd-rules').textContent = 'Requirements: ' + p.service.pnmHours + ' service hours, ' + p.service.pnmEvents + ' events, ' + p.pledge.minWeeks + ' weeks' + (p.pledge.nationalExam ? ', national exam' : '') + (p.pledge.chapterExam ? ', chapter exam' : '') + '. Initiation needs ' + p.pledge.initiationPct + '% favorable with at least ' + Math.round(p.pledge.initiationMinActiveFraction * 100) + '% of active brothers voting.';
+    // PD hours are shown so nobody is surprised, but they are not on the initiation checklist (pledgeReadiness).
+    var pdOn = pdHours !== null && C.pdApplies(S, term);
+    $('rd-pd-th').classList.toggle('hidden', !pdOn);
+    if (pdOn) $('rd-rules').textContent += ' PD hours (' + p.pd.pnmHours + ' this term) are shown but are not needed for initiation.';
     var ready = 0;
     var mts = meetings();
     $('rd-tbody').innerHTML = members.length ? members.map(function (uid) {
@@ -71,12 +81,12 @@
         var passed = !!(pl[e] && pl[e].passed);
         return '<label><input type="checkbox" class="exam" data-uid="' + esc(uid) + '" data-e="' + e + '"' + (passed ? ' checked' : '') + '></label>';
       }
-      return '<tr><td><strong>' + esc(name(uid)) + '</strong>' + (pl.initiatedAt ? ' ' + pill('initiated', 'good') : '') + '</td><td data-label="Hours">' + chk('hours') + '</td><td data-label="Events">' + chk('events') + '</td><td data-label="Weeks">' + chk('weeks') + '</td>' +
+      return '<tr><td><strong>' + esc(name(uid)) + '</strong>' + (pl.initiatedAt ? ' ' + pill('initiated', 'good') : '') + '</td><td data-label="Hours">' + chk('hours') + '</td><td data-label="Events">' + chk('events') + '</td>' + (pdOn ? pdCell(uid) : '') + '<td data-label="Weeks">' + chk('weeks') + '</td>' +
         '<td data-label="National">' + exam('nationalExam') + '</td>' +
         '<td data-label="Chapter">' + exam('chapterExam') + '</td>' +
         '<td data-label="Meetings">' + attended + ' / ' + recorded + '</td><td class="stack-key">' + (r.ready ? pill('Ready', 'good') : pill('Not yet', 'warn')) + '</td>' +
         '<td><button type="button" class="btn-text act" data-a="initiate" data-uid="' + esc(uid) + '">initiated</button> · <button type="button" class="btn-text act" data-a="depledge" data-uid="' + esc(uid) + '">de-pledge</button></td></tr>';
-    }).join('') : '<tr><td colspan="9" class="section-empty">No PNMs in this class yet.</td></tr>';
+    }).join('') : '<tr><td colspan="10" class="section-empty">No PNMs in this class yet.</td></tr>';
     $('rd-count').textContent = members.length ? ready + ' of ' + members.length + ' ready' : '';
     $('rd-tbody').querySelectorAll('.exam').forEach(function (cb) {
       cb.addEventListener('change', function () {

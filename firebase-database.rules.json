@@ -279,6 +279,19 @@
         }
       }
     },
+    "pdHours": {
+      "$termId": {
+        ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('pd').val() === true || root.child('users').child(auth.uid).child('perms').child('standards').val() === true || root.child('users').child(auth.uid).child('perms').child('pledges').val() === true || root.child('users').child(auth.uid).child('perms').child('settings').val() === true)",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('pd').val() === true)",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          "$id": {
+            ".write": "auth != null && auth.uid === $uid && ((root.child('users').child(auth.uid).child('status').val() === 'active' || (!root.child('users').child(auth.uid).child('status').exists() && (root.child('users').child(auth.uid).exists() && root.child('users').child(auth.uid).child('role').val() !== 'pending'))) || root.child('users').child(auth.uid).child('status').val() === 'pnm') && (!data.exists() || data.child('status').val() === 'pending') && (!newData.exists() || newData.child('status').val() === 'pending')",
+            ".validate": "!newData.exists() || (newData.child('status').isString() && newData.child('status').val().matches(/^(pending|approved|denied)$/) && newData.child('hours').isNumber() && newData.child('hours').val() >= 0 && newData.child('hours').val() <= 24 && newData.child('kind').isString() && newData.child('title').isString() && newData.child('title').val().length <= 200)"
+          }
+        }
+      }
+    },
     "pledgeClasses": {
       ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('pledges').val() === true || root.child('users').child(auth.uid).child('perms').child('standards').val() === true || root.child('users').child(auth.uid).child('perms').child('settings').val() === true)",
       ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('pledges').val() === true)"
@@ -296,8 +309,8 @@
     },
     "changeLog": {
       "$termId": {
-        ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('finance').val() === true || root.child('users').child(auth.uid).child('perms').child('attendance').val() === true || root.child('users').child(auth.uid).child('perms').child('standards').val() === true || root.child('users').child(auth.uid).child('perms').child('service').val() === true || root.child('users').child(auth.uid).child('perms').child('pledges').val() === true || root.child('users').child(auth.uid).child('perms').child('settings').val() === true)",
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('finance').val() === true || root.child('users').child(auth.uid).child('perms').child('attendance').val() === true || root.child('users').child(auth.uid).child('perms').child('standards').val() === true || root.child('users').child(auth.uid).child('perms').child('service').val() === true || root.child('users').child(auth.uid).child('perms').child('pledges').val() === true || root.child('users').child(auth.uid).child('perms').child('settings').val() === true)"
+        ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('finance').val() === true || root.child('users').child(auth.uid).child('perms').child('attendance').val() === true || root.child('users').child(auth.uid).child('perms').child('standards').val() === true || root.child('users').child(auth.uid).child('perms').child('service').val() === true || root.child('users').child(auth.uid).child('perms').child('pd').val() === true || root.child('users').child(auth.uid).child('perms').child('pledges').val() === true || root.child('users').child(auth.uid).child('perms').child('settings').val() === true)",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('finance').val() === true || root.child('users').child(auth.uid).child('perms').child('attendance').val() === true || root.child('users').child(auth.uid).child('perms').child('standards').val() === true || root.child('users').child(auth.uid).child('perms').child('service').val() === true || root.child('users').child(auth.uid).child('perms').child('pd').val() === true || root.child('users').child(auth.uid).child('perms').child('pledges').val() === true || root.child('users').child(auth.uid).child('perms').child('settings').val() === true)"
       }
     },
     "imports": {
@@ -337,6 +350,19 @@
       "service": {
         "$termId": {
           ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('service').val() === true || root.child('users').child(auth.uid).child('perms').child('pledges').val() === true)",
+          ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin'",
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            "$photoId": {
+              ".write": "auth != null && auth.uid === $uid && ((root.child('users').child(auth.uid).child('status').val() === 'active' || (!root.child('users').child(auth.uid).child('status').exists() && (root.child('users').child(auth.uid).exists() && root.child('users').child(auth.uid).child('role').val() !== 'pending'))) || root.child('users').child(auth.uid).child('status').val() === 'pnm') && (!data.exists() || !newData.exists())",
+              ".validate": "!newData.exists() || (newData.hasChildren(['data','createdAt']) && newData.child('data').isString() && newData.child('data').val().length <= 400000 && newData.child('data').val().matches(/^data:image\\/jpeg;base64,[A-Za-z0-9+\\/=]+$/))"
+            }
+          }
+        }
+      },
+      "pd": {
+        "$termId": {
+          ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('pd').val() === true)",
           ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin'",
           "$uid": {
             ".read": "auth != null && auth.uid === $uid",

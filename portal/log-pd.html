@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brother Portal – Log PD hours</title>
+  <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="css/portal.css?v=70">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <style id="auth-wall">.auth-pending>header,.auth-pending>main,.auth-pending>.portal-container{display:none!important}.auth-spinner{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f5f5f5;z-index:9999}.auth-spinner .sp{width:40px;height:40px;border:4px solid #eee;border-top-color:#8B0000;border-radius:50%;animation:authspin .7s linear infinite}@keyframes authspin{to{transform:rotate(360deg)}}</style>
+</head>
+<body class="auth-pending">
+  <div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div>
+  <header class="portal-header">
+    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>ΘΤ ΖΔ Brother Portal</h1></div>
+    <div class="user-info">
+      <div class="nav-dropdown hidden" id="ops-dropdown">
+        <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--ops" id="ops-dd-toggle">Chapter Ops</button>
+        <div class="nav-dropdown-menu" id="ops-dd-menu"></div>
+      </div>
+      <div class="nav-dropdown hidden" id="admin-dropdown">
+        <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--admin" id="admin-dd-toggle">Admin</button>
+        <div class="nav-dropdown-menu" id="admin-dd-menu"></div>
+      </div>
+      <div class="nav-dropdown" id="nav-dropdown">
+        <button type="button" class="nav-dropdown-toggle" id="dd-toggle"><span id="user-name">Menu</span></button>
+        <div class="nav-dropdown-menu" id="dd-menu"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="portal-container ops-section">
+    <div class="page-head">
+      <h1 class="page-title">Log PD hours</h1>
+      <p class="page-title-term" id="pd-term"></p>
+      <span class="title-rule" aria-hidden="true"></span>
+    </div>
+    <p id="page-status" class="step-hint">Loading…</p>
+    <div id="page-body" class="hidden">
+      <div class="live-grid">
+      <div class="live-main">
+        <div class="portal-card">
+          <h2>What you did</h2>
+          <p class="step-hint" id="pd-rule"></p>
+
+          <label class="field-label" for="pd-kind">What are you logging?</label>
+          <select id="pd-kind" class="field"></select>
+          <p class="step-hint" id="pd-worth" aria-live="polite"></p>
+
+          <label class="field-label" for="pd-title">Company, school, organization or event</label>
+          <input id="pd-title" class="field" placeholder="e.g. the company you interviewed with" autocomplete="off" maxlength="120">
+          <div class="add-row">
+            <div style="flex:0 0 110px;" class="hidden" id="pd-hours-row"><label class="field-label" for="pd-hours">Hours</label><input id="pd-hours" class="field" type="number" min="0.25" max="24" step="0.25" inputmode="decimal" placeholder="1"></div>
+            <div style="flex:0 0 170px;" class="hidden" id="pd-date-row"><label class="field-label" for="pd-date">Date it happened</label><input id="pd-date" class="field" type="date"></div>
+          </div>
+
+          <h3 class="form-step">Proof</h3>
+          <p class="step-hint" id="pd-hint"></p>
+          <label class="btn secondary btn-small photo-add" for="pd-photos">Add a photo<input type="file" id="pd-photos" accept="image/*" multiple class="visually-hidden"></label>
+          <div class="photo-preview" id="pd-preview"></div>
+
+          <label class="field-label" for="pd-vouch" style="margin-top:0.9rem;">No picture? Who can vouch for you?</label>
+          <input id="pd-vouch" class="field" list="pd-people" placeholder="Name of the chair or brother" autocomplete="off">
+          <datalist id="pd-people"></datalist>
+          <label class="field-label" for="pd-notes">Anything the PD chair should know (optional)</label>
+          <input id="pd-notes" class="field" placeholder="" maxlength="500">
+
+          <div style="margin-top:0.9rem;"><button type="button" class="btn btn-primary" id="btn-send">Submit for approval</button></div>
+          <p class="status-line" id="pd-status"></p>
+        </div>
+      </div>
+      <div class="live-side">
+        <div class="portal-card">
+          <h2>Your hours</h2>
+          <div class="stat-grid">
+            <div class="stat-tile"><div class="stat-label">Approved</div><div class="stat-value" id="pd-approved">—</div></div>
+            <div class="stat-tile"><div class="stat-label">Hours left</div><div class="stat-value" id="pd-left">—</div></div>
+          </div>
+          <p class="step-hint" id="pd-explain"></p>
+          <div id="pd-mine"></div>
+        </div>
+      </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+  <script src="js/firebase-config.js?v=70"></script>
+  <script src="js/auth.js?v=70"></script>
+  <script src="js/ops-core.js?v=70"></script>
+  <script src="js/ops-db.js?v=70"></script>
+  <script src="js/ops-photos.js?v=70"></script>
+  <script src="js/log-pd.js?v=70"></script>
+</body>
+</html>

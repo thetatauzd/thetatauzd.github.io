@@ -17,7 +17,7 @@ Details for each officer are in `officer-guide.md`; the start and end of every s
   (User Management → Edit → **Make admin**). Nobody can remove their own admin.
 - **Officers** are admins, anyone with a position, or anyone with a capability. They see the Chapter Ops menu (on a
   phone: Menu, then tap Chapter Ops to open its list) and the **Officer tools** card on the portal home.
-- **Capabilities** open pages: `finance`, `attendance`, `standards`, `service`, `pledges`, `settings`, `tree`, `members` (member records). Pages
+- **Capabilities** open pages: `finance`, `attendance`, `standards`, `service`, `pd` (PD hours), `pledges`, `settings`, `tree`, `members` (member records). Pages
   check capabilities, never position names. Positions are mapped to capabilities in **Chapter Settings → Positions**,
   and an admin presses **Recompute permissions from positions** on User Management afterwards.
 - **Every exec position holds every capability** (owner's decision, December 2026), so all of exec can open every
@@ -29,14 +29,15 @@ Default map, before the chapter's own settings:
 
 | Position | Default capabilities |
 |---|---|
-| Regent | finance, attendance, standards, service, pledges, settings, tree, members (admin by position) |
-| Vice-Regent | finance, attendance, standards, service, pledges, settings, tree, members (admin by position) |
-| Scribe | finance, attendance, standards, service, pledges, settings, tree, members |
-| Treasurer | finance, attendance, standards, service, pledges, settings, tree, members |
-| Corresponding Secretary | finance, attendance, standards, service, pledges, settings, tree, members |
-| Marshal | finance, attendance, standards, service, pledges, settings, tree, members |
-| Standards Chair | finance, attendance, standards, service, pledges, settings, tree, members (admin by position) |
+| Regent | finance, attendance, standards, service, pd, pledges, settings, tree, members (admin by position) |
+| Vice-Regent | finance, attendance, standards, service, pd, pledges, settings, tree, members (admin by position) |
+| Scribe | finance, attendance, standards, service, pd, pledges, settings, tree, members |
+| Treasurer | finance, attendance, standards, service, pd, pledges, settings, tree, members |
+| Corresponding Secretary | finance, attendance, standards, service, pd, pledges, settings, tree, members |
+| Marshal | finance, attendance, standards, service, pd, pledges, settings, tree, members |
+| Standards Chair | finance, attendance, standards, service, pd, pledges, settings, tree, members (admin by position) |
 | Community Service Chair | service |
+| Professional Development Chair | pd |
 | Technology Chair | settings (admin by hand) |
 | Other chairs, Standards Class Rep | none |
 
@@ -59,10 +60,11 @@ only), so set a status by hand only when none of those gives it.
 
 | Page | What it does |
 |---|---|
-| Portal home | One "Your standing" card with four rows (Demerits, Standing, Balance due, Service hours); three quick actions (Request an excuse, Log service hours, Voting); links (Portal Links); chapter calendar; officers also see Officer tools |
-| Stats | Standing, demerit history, attendance, dues and fees, service hours, pledge progress, **Past terms** (read-only, opens as `tracker?term=F26`; appears once a term has closed) |
+| Portal home | One "Your standing" card (Demerits, Standing, Balance due, Service hours, PD hours from Spring 2027); quick actions (Request an excuse, Log service hours, Log PD hours, Voting: only the ones he may use); links (Portal Links); chapter calendar; officers also see Officer tools |
+| Stats | Standing, demerit history, attendance, dues and fees, service hours, PD hours, pledge progress, **Past terms** (read-only, opens as `tracker?term=F26`; appears once a term has closed) |
 | Request an excuse | Absent, arriving late or leaving early; send 24 hours before; sickness: the bylaws ask for a doctor's note, a photo of it is optional; take it back while pending. Active and Pledge only |
 | Log service hours | Event name typed, up to 24 hours, not a future date, not before the term started, a photo or who vouches. Active and Pledge only |
+| Log PD hours | From Spring 2027. Pick what it was (it sets the hours), the company or event, a photo or who vouches. Active and Pledge only |
 | Voting | Enter the session code; only Active brothers vote |
 | Family Tree | Search, families, PNG export, backup; each card shows the brother's profile from his update. Editing needs `tree`; standing and notes are for exec (admin or the `tree` capability) |
 | Semester update | While a window is open, every Active, Co-op, Abroad brother and pledge is taken here until he sends: status (brothers), away details, Early Alumnus request, profile, photo, GPA, phone, emails, birthday. Alumni are not asked. Menu entry only while he is asked |
@@ -70,7 +72,7 @@ only), so set a status by hand only when none of those gives it.
 | Event Timer | Everyone views; admins and rush chairs control it |
 
 **Chapter Ops menu** (the capability that opens each page; admins pass every check). Its headings: Week to week
-(Attendance, Demerits, Treasurer, Service hours), Pledges and members (Marshal, Brother updates), Semester (Semester
+(Attendance, Demerits, Treasurer, Service hours, PD hours), Pledges and members (Marshal, Brother updates), Semester (Semester
 setup, Chapter settings), Help (Officer guide). A heading shows only with a page under it that you can open.
 
 | Page | Opens with | What it does |
@@ -79,12 +81,13 @@ setup, Chapter settings), Help (Officer guide). A heading shows only with a page
 | Demerits | standards or settings (settings alone is read-only) | Demerit dashboard, excuse queue (approve, deny, bulk, link an unlisted event), adjustments, standing overrides, roll-over edits, **Download term backup (JSON)** |
 | Treasurer | finance | Charge dues and PNM dues, fees, payments, plans, waivers, **reverse** and **reverse charge**, buy-outs, Overpaid note, balances, Export to Excel. Current term only |
 | Service Hours | service or standards | Review queue (with last term's late entries), progress, week board, credit hours in bulk |
+| PD hours | pd | Review queue (with last term's late entries), who is met or short, credit an event in bulk. Starts Spring 2027 |
 | Marshal | pledges or standards | Create a class (unique name), add PNMs, meeting attendance, exams, readiness, initiated or de-pledged |
 | Brother updates | members | Sent and not sent counts, status changes (Apply: admin), Early Alumnus approve (admin or finance) and deny, Fill in for him, Brother List sync, Export to Excel (holds GPA and contact details: exec devices only) |
 | Semester Setup | settings or attendance | Open the update window (settings); step 1 Start a new semester (settings; dues and carry need finance; an admin when statuses change; held for everyone while they cannot be read), step 2 schedule events (needs attendance or standards), step 3 zip and clear old photos (admin) |
-| Chapter Settings | settings | Bylaw numbers, event types, positions, member statuses, history |
+| Chapter Settings | settings | Bylaw numbers, event types, what counts as PD hours, positions, member statuses, history |
 | Officer guide | any officer | This folder's `officer-guide.md` on GitHub |
-| Member Record (no menu entry) | any officer capability | One person's record for any term; opened from names on User Management, Demerits or Service progress |
+| Member Record (no menu entry) | any officer capability | One person's record for any term; opened from names on User Management, Demerits, Service or PD progress |
 
 **Admin menu** (admin only). Its headings: People (User management), Voting (Standards, Regent view, Session history),
 Site (Website, Newsletters, Portal links).
@@ -142,12 +145,12 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
   clear, Chapter Settings only if the bylaws changed.
 - **National invoice** (Oct 15 for fall, Mar 1 for spring): the Treasurer sets the due date and presses Charge dues.
   Dues are late the day after the due date, then $5, $5, then $10 a week.
-- **Weekly**: the Scribe takes roll; Standards rules on excuses; the Service Chair approves hours.
+- **Weekly**: the Scribe takes roll; Standards rules on excuses; the Service Chair and the Professional Development Chair approve hours.
 - **Rush** (each semester): Admin → Website open, then closed.
 - **Bid day**: PNMs approved as Pledge; the Marshal creates the class.
 - **Initiation**: the Marshal presses initiated, an admin sets them Active (this sets **Pledged in**), add the littles on
   the Family Tree, download the tree backup.
-- **End of semester**: no pending excuses or service; balances and credits settled; Demerits term backup (JSON) and
+- **End of semester**: no pending excuses, service or PD hours; balances and credits settled; Demerits term backup (JSON) and
   Treasurer Excel to the exec-only Drive folder "Portal backups/<term>" (it holds every excuse reason and photo, and
   every brother's demerits and balances), never a folder brothers can open; family tree backup.
 - **Before the Technology Chair graduates**: admin succession in `semester-checklist.md`.
@@ -254,7 +257,8 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
    capabilities are guarded in the rules as well as the page, adjustments are append-only, and no one can delete a
    whole term's ledger. See `ops-schema.md` → Locked nodes. The old Apps Script Gateway web app was archived on
    2026-12-21 (Phase 7).
-7. Co-op, Abroad and Alumni members see Request an excuse and Log service hours, but the rules refuse their submissions.
+7. PD hours: falling short costs nothing until Chapter settings has a number for it. The bylaws text was still to come in
+   December 2026: when it is written, check the numbers on Chapter settings against it.
 8. Photos count against the database's 1 GB (about 30 to 40 MB a semester): clear them each semester.
 9. There is no Firebase emulator: write paths are tested on the live database with "test" entries reversed after.
 10. Phones cache old files: every JS or CSS change needs the `?v=` bump on every `portal/*.html`.
@@ -280,7 +284,7 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 
 - Demerits: the Standards Chair.
 - Money: the Treasurer.
-- Hours: the Community Service Chair.
+- Service hours: the Community Service Chair. PD hours: the Professional Development Chair.
 - Site problems and accounts: the Technology Chair (admin).
 - File locations (old tracker sheets, Budget, form responses, Apps Script projects): exec Drive → "Portal handoff: file
   locations".

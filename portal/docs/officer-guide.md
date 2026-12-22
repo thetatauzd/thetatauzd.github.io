@@ -164,6 +164,24 @@ stays owed there.
 
 ---
 
+## Professional Development Chair: PD hours
+
+From Spring 2027 every active brother and pledge needs 5 PD hours a semester. They send them from **Log PD hours**.
+
+- **To review**: look at the photo or who vouched, change the hours if they should get more or fewer, then **Approve** or
+  **Deny** with a note. "Already approved" under each entry shows what that person has this semester, so a second entry
+  for the same thing is easy to see. You decide whether it counts again.
+- **Credit an event**: for a tong talk, workshop or dinner you ran. Pick the kind, name it, tick who came, **Credit
+  selected**. Nobody has to send their own.
+- **Progress**: who has met it and who is short. Tap a name for that person's record, where you can fix the hours of an
+  approved entry.
+- What counts and for how much is on **Chapter settings → What counts as PD hours** (an officer with settings changes
+  it). An entry keeps the hours it was sent with.
+- Falling short gives no demerits until a number is set on Chapter settings → PD hours → Demerits per hour short.
+- Offer letters and invitations are private: only you, admins, exec and the person who sent them can open the photos.
+
+---
+
 ## Marshal: Marshal
 
 1. After bid day, make sure every PNM is approved as **Pledge** on User Management (ask the Technology Chair).
@@ -274,7 +292,7 @@ Open it with the settings capability (step 1) or the attendance capability (step
   so once a semester has started its window can no longer be opened. A new window closes the earlier one. The card
   shows how many have sent; without Member records access it says the number cannot be read.
 - **Preview** lists what is still open in the closing term (unpaid balances, credits, pending excuses, pending
-  service), each linked to its page. Settle it, then Preview again.
+  service and PD hours), each linked to its page. Settle it, then Preview again.
 - The preview also lists the new semester's **status changes**: each brother's answer, approved Early Alumni, and
   every brother whose graduation term has passed and who did not answer (he becomes Alumni). To keep a graduate's
   status, fill in his update on Brother updates before Start; if the window is not open yet, open it on this page first.
@@ -299,7 +317,7 @@ changing Positions, an admin presses **Recompute permissions from positions** on
 
 ## Member Record
 
-Tap a name on User Management, on the Demerits dashboard or in Service Hours progress. A term picker shows each term,
+Tap a name on User Management, on the Demerits dashboard or in Service Hours or PD hours progress. A term picker shows each term,
 and the sections follow what your capability may read.
 
 ---
@@ -373,13 +391,16 @@ and the sections follow what your capability may read.
 ## Every brother and PNM
 
 - **Stats**: standing, demerits with a dated history, free chapter absences left,
-  attendance, dues and fees, service hours, pledge progress for PNMs, and **Past terms** (from Spring 2027). The portal
-  home shows one "Your standing" card with four rows: Demerits, Standing, Balance due, Service hours.
+  attendance, dues and fees, service hours, PD hours, pledge progress for PNMs, and **Past terms** (from Spring 2027). The portal
+  home shows one "Your standing" card: Demerits, Standing, Balance due, Service hours and, from Spring 2027, PD hours.
 - **Request an excuse**: tick every event it covers. For partial absences choose *Arriving late* or *Leaving early*
   (you'll be marked present). Send it 24 h ahead. For sickness the bylaws ask for a doctor's note; a photo of it is optional. Take it back while it is pending. Only you,
   the exec officers and admins can read your reason.
 - **Log service hours**: type the event name, hours (up to 24) and date (not in the future, not before the term
   started), add a photo or who can vouch for you. Take it back while it is pending.
+- **Log PD hours** (from Spring 2027): pick what you did, name the company or event, add a photo or who can vouch for
+  you. The hours are set by what you pick. Take it back while it is pending.
+- Co-op, Abroad and Alumni members owe no hours and are not on roll call, so they do not see these three forms.
 - **Family Tree**: find anyone, tap a name for their big, littles and family, press **Me** for your own line.
   Wrong or missing? Tell any exec officer; they can fix it on the spot.
 - **Semester update**: while the window is open the portal asks you once a semester (it opens the update page for
@@ -389,5 +410,5 @@ and the sections follow what your capability may read.
   "OK for the resume bank" to share your resume link.
 - **Resume bank** (menu): the resumes members chose to share, with major, graduation and LinkedIn. Every member,
   pledges included, can open it.
-- A number looks wrong? Demerits: Standards Chair. Money: Treasurer. Hours: Service Chair. Site problems: Technology
-  Chair.
+- A number looks wrong? Demerits: Standards Chair. Money: Treasurer. Service hours: Service Chair. PD hours: Professional
+  Development Chair. Site problems: Technology Chair.

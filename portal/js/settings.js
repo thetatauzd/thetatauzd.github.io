@@ -24,6 +24,9 @@
       ['service.pnmHours', 'PNM hours', 'num'], ['service.pnmEvents', 'PNM events', 'int'],
       ['service.perHourShort', 'Demerits per hour short (next term)', 'num'], ['service.perEventShort', 'Demerits per event short (next term)', 'num'],
       ['service.extraHourErases', 'Demerits erased per extra hour', 'num']] },
+    { key: 'pd', title: 'PD hours', source: 'Passed by the chapter; not in the bylaws text yet', fields: [
+      ['pd.fromTerm', 'First term they count (like S27)', 'term'], ['pd.hoursRequired', 'Brother hours per term', 'num'], ['pd.pnmHours', 'PNM hours', 'num'],
+      ['pd.perHourShort', 'Demerits per hour short (next term, 0 for none)', 'num']] },
     { key: 'buyout', title: 'Buy-out fine', source: 'Standards Board procedures XV.ii', fields: [
       ['buyout.base', 'Base amount ($)', 'num'], ['buyout.baseDemerits', 'At demerits', 'int'], ['buyout.step', 'Step amount ($)', 'num'], ['buyout.stepDemerits', 'Per further demerits', 'int'], ['buyout.cap', 'Cap ($)', 'num']] },
     { key: 'dues', title: 'Dues and late fees', source: 'Bylaws Art. V Sec. 1', fields: [
@@ -50,11 +53,11 @@
       var inputs = g.fields.map(function (f) {
         var v = get(p, f[0]); var id = 'pf-' + f[0].replace(/\./g, '-');
         var input = f[2] === 'bool' ? '<label style="display:flex; gap:0.4rem; align-items:center; margin-top:1.2rem;"><input type="checkbox" id="' + id + '"' + (v ? ' checked' : '') + '> yes</label>'
-          : '<input id="' + id + '" class="field" ' + (f[2] === 'list' ? 'value="' + esc((v || []).join(', ')) + '"' : 'type="number" step="' + (f[2] === 'int' ? '1' : 'any') + '" value="' + esc(v) + '"') + '>';
+          : '<input id="' + id + '" class="field" ' + (f[2] === 'list' ? 'value="' + esc((v || []).join(', ')) + '"' : f[2] === 'term' ? 'maxlength="3" autocapitalize="characters" autocomplete="off" value="' + esc(v) + '"' : 'type="number" step="' + (f[2] === 'int' ? '1' : 'any') + '" value="' + esc(v) + '"') + '>';
         return '<div style="flex:1 1 200px;"><label class="field-label" for="' + id + '">' + esc(f[1]) + '</label>' + input + '</div>';
       }).join('');
       return '<section class="setup-step"><h3>' + esc(g.title) + ' <span class="step-hint group-source" style="margin:0; font-weight:400;">' + esc(g.source) + '</span></h3><div class="add-row">' + inputs + '</div>' +
-        '<div class="add-row" style="align-items:center; margin-top:0.5rem;"><button type="button" class="btn btn-primary btn-small pol-save" data-g="' + g.key + '" style="margin:0;">Save ' + esc(/^[A-Z]+$/.test(g.title) ? g.title : g.title.toLowerCase()) + '</button><span class="status-line" id="pol-status-' + g.key + '" style="margin:0;"></span></div></section>';
+        '<div class="add-row" style="align-items:center; margin-top:0.5rem;"><button type="button" class="btn btn-primary btn-small pol-save" data-g="' + g.key + '" style="margin:0;">Save ' + esc(g.title.replace(/^[A-Z](?=[a-z])/, function (x) { return x.toLowerCase(); })) + '</button><span class="status-line" id="pol-status-' + g.key + '" style="margin:0;"></span></div></section>';
     }).join('');
     $('policy-groups').querySelectorAll('.pol-save').forEach(function (b) { b.addEventListener('click', function () { savePolicyGroup(this.getAttribute('data-g')); }); });
   }
@@ -62,16 +65,18 @@
   function savePolicyGroup(gkey) {
     var g = GROUPS.find(function (x) { return x.key === gkey; });
     var next = JSON.parse(JSON.stringify(S.policy));
-    var changes = [];
+    var changes = [], problem = null;
     g.fields.forEach(function (f) {
       var el = $('pf-' + f[0].replace(/\./g, '-'));
       var v;
       if (f[2] === 'bool') v = el.checked;
+      else if (f[2] === 'term') { v = el.value.trim().toUpperCase(); if (!C.TERM_RE.test(v)) problem = f[1] + ': type a term code like S27 or F27.'; }
       else if (f[2] === 'list') v = el.value.split(',').map(function (x) { return parseFloat(x); }).filter(function (x) { return !isNaN(x); });
       else { v = f[2] === 'int' ? parseInt(el.value, 10) : parseFloat(el.value); if (isNaN(v)) v = get(S.policy, f[0]); }
       if (JSON.stringify(v) !== JSON.stringify(get(S.policy, f[0]))) changes.push(f[1] + ': ' + JSON.stringify(get(S.policy, f[0])) + ' → ' + JSON.stringify(v));
       set(next, f[0], v);
     });
+    if (problem) return setStatus('pol-status-' + gkey, problem, 'error');
     if (!changes.length) return setStatus('pol-status-' + gkey, 'Nothing changed.');
     var note = prompt('Why is this changing? (kept in the history)\n\n' + changes.join('\n'), '');
     if (note === null) return;
@@ -105,6 +110,35 @@
     var key = C.nameKey(label); if (S.eventTypes[key]) return setStatus('et-status', 'That key already exists.', 'error');
     S.eventTypes[key] = { label: label, order: 50, unexcused: 0, excused: 0, freePerTerm: 0, attended: 0, source: '' };
     $('et-new').value = ''; renderEventTypes(); setStatus('et-status', 'Added — set its numbers and click Save event types.');
+  }
+
+  // ── PD hours: what counts ──
+
+  function renderPdKinds() {
+    $('pk-tbody').innerHTML = C.sortByOrder(C.values(S.pdKinds)).map(function (k) {
+      return '<tr data-key="' + esc(k.key) + '"><td class="wide" data-label="Name"><input class="field pk-label" aria-label="Name" value="' + esc(k.label) + '" style="padding:0.3rem 0.4rem;"></td>' +
+        '<td data-label="Hours"><input class="field pk-hours" aria-label="Hours" type="number" min="0" max="24" step="0.25" inputmode="decimal" value="' + esc(k.hours || 0) + '" style="max-width:80px; padding:0.3rem 0.4rem;"></td>' +
+        '<td data-label="Asks for a date"><input type="checkbox" class="pk-dated" aria-label="Asks for a date"' + (k.dated === false ? '' : ' checked') + '></td>' +
+        '<td data-label="Offered"><input type="checkbox" class="pk-on" aria-label="Offered"' + (k.off ? '' : ' checked') + '></td>' +
+        '<td class="wide" data-label="What to send as proof"><input class="field pk-hint" aria-label="What to send as proof" value="' + esc(k.hint || '') + '" style="padding:0.3rem 0.4rem;"></td></tr>';
+    }).join('');
+  }
+  function savePdKinds() {
+    var next = {}, problem = null;
+    $('pk-tbody').querySelectorAll('tr').forEach(function (tr, i) {
+      var k = tr.getAttribute('data-key'), cur = S.pdKinds[k] || {}, label = tr.querySelector('.pk-label').value.trim() || k, hours = parseFloat(tr.querySelector('.pk-hours').value || '0');
+      if (!(hours >= 0) || hours > C.MAX_SERVICE_HOURS) problem = label + ': hours must be between 0 and ' + C.MAX_SERVICE_HOURS + '.';
+      next[k] = { label: label, order: cur.order || (100 + i), hours: hours, dated: tr.querySelector('.pk-dated').checked, off: !tr.querySelector('.pk-on').checked, hint: tr.querySelector('.pk-hint').value.trim() };
+    });
+    if (problem) return setStatus('pk-status', problem, 'error');
+    var note = prompt('Why is this list changing? (kept in the history)', ''); if (note === null) return;
+    PortalOps.saveSettings('pdKinds', next, me, note).then(function () { setStatus('pk-status', 'Saved. Entries already sent keep their hours.', 'success'); return reload(); }).catch(function (err) { setStatus('pk-status', err.message || 'Could not save. Try again.', 'error'); });
+  }
+  function addPdKind() {
+    var label = $('pk-new').value.trim(); if (!label) return;
+    var key = C.nameKey(label); if (S.pdKinds[key]) return setStatus('pk-status', 'That one is already in the list.', 'error');
+    S.pdKinds[key] = { label: label, order: 95, hours: 1, dated: true, hint: '' };
+    $('pk-new').value = ''; renderPdKinds(); setStatus('pk-status', 'Added. Set its hours and press Save list.');
   }
 
   // ── Positions ──
@@ -183,7 +217,7 @@
   }
   function renderAll() {
     $('term-pill').textContent = term;
-    renderPolicy(); renderEventTypes(); renderPositions(); renderStatuses(); renderHistory();
+    renderPolicy(); renderEventTypes(); renderPdKinds(); renderPositions(); renderStatuses(); renderHistory();
   }
 
   function init() {
@@ -191,6 +225,7 @@
       if (!profile) return;
       me = profile; PortalAuth.initNav(profile);
       $('btn-et-save').addEventListener('click', saveEventTypes); $('btn-et-add').addEventListener('click', addEventType);
+      $('btn-pk-save').addEventListener('click', savePdKinds); $('btn-pk-add').addEventListener('click', addPdKind);
       $('btn-pos-save').addEventListener('click', savePositions); $('btn-pos-add').addEventListener('click', addPosition);
       $('btn-st-save').addEventListener('click', saveStatuses);
       return reload();

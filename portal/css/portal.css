@@ -1437,7 +1437,15 @@ main.ops-section.ft-page { max-width: 1500px; }
   .tracker-grid #card-attendance { order: 3; }
   .tracker-grid #card-dues { order: 4; }
   .tracker-grid #card-service { order: 5; }
-  .tracker-grid #card-pledge { order: 6; }
+  .tracker-grid #card-pd { order: 6; }
+  .tracker-grid #card-pledge { order: 7; }
+}
+/* PD hours on a phone: review, then Credit an event, then the long progress list. */
+@media (max-width: 899px) {
+  .pd-grid { display: flex; flex-direction: column; }
+  .pd-grid > .live-main, .pd-grid > .live-side { display: contents; }
+  .pd-grid #card-credit { order: 1; }
+  .pd-grid #card-progress { order: 2; }
 }
 @media (min-width: 1024px) {
   .ops-section.tracker-page { max-width: calc(var(--content-max) + 4rem); padding-left: 2rem; padding-right: 2rem; }

@@ -15,9 +15,9 @@
   var SCHEMA_VERSION = 2;
 
   /** Capabilities the database rules understand. Positions map onto these. */
-  var PERMS = ['finance', 'attendance', 'standards', 'service', 'pledges', 'settings', 'tree', 'members', 'admin'];   // tree: edit the family tree; members: member records (brother updates)
+  var PERMS = ['finance', 'attendance', 'standards', 'service', 'pd', 'pledges', 'settings', 'tree', 'members', 'admin'];   // pd: approve PD hours; tree: edit the family tree; members: member records (brother updates)
   /** Names the positions editor shows where the key alone is unclear. */
-  var PERM_LABELS = { members: 'Member records' };
+  var PERM_LABELS = { pd: 'PD hours', members: 'Member records' };
   /** Capabilities only an admin may grant (the database rules guard the same four; Chapter Settings locks their boxes). */
   var ADMIN_ONLY_PERMS = ['settings', 'standards', 'tree', 'members'];
 
@@ -29,13 +29,13 @@
   var DEFAULTS = {
     positions: {
       // Every exec position holds every capability (owner's decision, December 2026); chairs get theirs from Chapter Settings.
-      regent:                  { label: 'Regent',                  group: 'officer', order: 1,  perms: { finance: true, attendance: true, standards: true, service: true, pledges: true, settings: true, tree: true, members: true } },
-      vice_regent:             { label: 'Vice-Regent',             group: 'officer', order: 2,  perms: { finance: true, attendance: true, standards: true, service: true, pledges: true, settings: true, tree: true, members: true } },
-      scribe:                  { label: 'Scribe',                  group: 'officer', order: 3,  perms: { finance: true, attendance: true, standards: true, service: true, pledges: true, settings: true, tree: true, members: true } },
-      treasurer:               { label: 'Treasurer',               group: 'officer', order: 4,  perms: { finance: true, attendance: true, standards: true, service: true, pledges: true, settings: true, tree: true, members: true } },
-      corresponding_secretary: { label: 'Corresponding Secretary', group: 'officer', order: 5,  perms: { finance: true, attendance: true, standards: true, service: true, pledges: true, settings: true, tree: true, members: true } },
-      marshal:                 { label: 'Marshal',                 group: 'officer', order: 6,  perms: { finance: true, attendance: true, standards: true, service: true, pledges: true, settings: true, tree: true, members: true } },
-      standards_chair:         { label: 'Standards Chair',         group: 'officer', order: 7,  perms: { finance: true, attendance: true, standards: true, service: true, pledges: true, settings: true, tree: true, members: true } },
+      regent:                  { label: 'Regent',                  group: 'officer', order: 1,  perms: { finance: true, attendance: true, standards: true, service: true, pd: true, pledges: true, settings: true, tree: true, members: true } },
+      vice_regent:             { label: 'Vice-Regent',             group: 'officer', order: 2,  perms: { finance: true, attendance: true, standards: true, service: true, pd: true, pledges: true, settings: true, tree: true, members: true } },
+      scribe:                  { label: 'Scribe',                  group: 'officer', order: 3,  perms: { finance: true, attendance: true, standards: true, service: true, pd: true, pledges: true, settings: true, tree: true, members: true } },
+      treasurer:               { label: 'Treasurer',               group: 'officer', order: 4,  perms: { finance: true, attendance: true, standards: true, service: true, pd: true, pledges: true, settings: true, tree: true, members: true } },
+      corresponding_secretary: { label: 'Corresponding Secretary', group: 'officer', order: 5,  perms: { finance: true, attendance: true, standards: true, service: true, pd: true, pledges: true, settings: true, tree: true, members: true } },
+      marshal:                 { label: 'Marshal',                 group: 'officer', order: 6,  perms: { finance: true, attendance: true, standards: true, service: true, pd: true, pledges: true, settings: true, tree: true, members: true } },
+      standards_chair:         { label: 'Standards Chair',         group: 'officer', order: 7,  perms: { finance: true, attendance: true, standards: true, service: true, pd: true, pledges: true, settings: true, tree: true, members: true } },
       standards_rep:           { label: 'Standards Class Rep',     group: 'board',   order: 8,  perms: {} },
       academic_chair:          { label: 'Academic Chair',          group: 'chair',   order: 20, perms: {} },
       brotherhood_chair:       { label: 'Brotherhood Chair',       group: 'chair',   order: 21, perms: {} },
@@ -45,7 +45,7 @@
       intramural_chair:        { label: 'Intramural Chair',        group: 'chair',   order: 25, perms: {} },
       outreach_chair:          { label: 'Outreach Chair',          group: 'chair',   order: 26, perms: {} },
       philanthropy_chair:      { label: 'Philanthropy Chair',      group: 'chair',   order: 27, perms: {} },
-      professional_development_chair: { label: 'Professional Development Chair', group: 'chair', order: 28, perms: {} },
+      professional_development_chair: { label: 'Professional Development Chair', group: 'chair', order: 28, perms: { pd: true } },
       public_relations_chair:  { label: 'Public Relations Chair',  group: 'chair',   order: 29, perms: {} },
       recruitment_chair:       { label: 'Recruitment Chair',       group: 'chair',   order: 30, perms: {} },
       social_chair:            { label: 'Social Chair',            group: 'chair',   order: 31, perms: {} },
@@ -73,10 +73,29 @@
       other:        { label: 'Other',             order: 8, unexcused: 0, excused: 0, freePerTerm: 0, source: 'Optional events. Credit attendance with an adjustment.' },
       lockin:       { label: 'Lock In',           order: 9, unexcused: 0, excused: 0, freePerTerm: 0, attended: -2, source: 'Chapter decision (December 2026): attending a lock-in takes 2 demerits off' }
     },
+    /**
+     * What counts as PD hours, from the chapter slides of 09/27 and 10/04/2026. hours 0: the brother types them.
+     * dated: it happened on a day, so the form asks which one (an offer or a job is filed on the day it is sent).
+     * hint: what to send as proof. off: not offered any more.
+     */
+    pdKinds: {
+      job_offer:      { label: 'Job offer (seniors)', order: 10, hours: 5, dated: false, hint: 'A picture of the offer email or letter. Cover the pay and anything else private.' },
+      grad_school:    { label: 'Grad school acceptance or other post-grad plan (seniors)', order: 20, hours: 5, dated: false, hint: 'A picture of the acceptance. Cover anything private.' },
+      internship:     { label: 'Internship or part-time internship', order: 30, hours: 3, dated: false, hint: 'A picture of the offer, or of you at work. Cover the pay and anything else private.' },
+      research:       { label: 'Active research', order: 40, hours: 2, dated: false, hint: 'A picture of you in the lab, or an email from your professor.' },
+      interview:      { label: 'Interview for a job or internship', order: 50, hours: 1, dated: true, hint: 'A picture of the interview invitation.' },
+      leadership:     { label: 'Exec or leadership role in another professional organization', order: 60, hours: 1, dated: false, hint: 'A picture of the officer page or the email naming you.' },
+      tong_talk:      { label: 'Tong talk', order: 70, hours: 0.5, dated: true, hint: 'A picture of you there.' },
+      company_dinner: { label: 'Company dinner', order: 80, hours: 2, dated: true, hint: 'A picture of you there.' },
+      workshop:       { label: 'Workshop', order: 90, hours: 1, dated: true, hint: 'A picture of you there.' },
+      other:          { label: 'Something else', order: 100, hours: 0, dated: true, hint: 'Type the hours you think it is worth. The PD chair decides.' }
+    },
     policy: {
       warningThreshold: 7,
       badStandingThreshold: 10,
       service: { hoursRequired: 12, eventsRequired: 3, perHourShort: 1, perEventShort: 2, pnmHours: 8, pnmEvents: 3, extraHourErases: 1 },
+      // Passed by the chapter in Fall 2026, bylaws text to come. No document gives a penalty, so perHourShort starts at 0.
+      pd:      { fromTerm: 'S27', hoursRequired: 5, pnmHours: 5, perHourShort: 0 },
       buyout:  { base: 50, baseDemerits: 10, step: 25, stepDemerits: 5, cap: 125 },
       dues:    { amount: 250, pnmAmount: 295, earlyAlumAmount: 90, graceDays: 1, lateLadder: [5, 5], lateAfterLadder: 10, demeritsIfLate: 0 },
       attendance: { excuseHoursBefore: 24, sicknessNeedsNote: true, defaultEventTime: '19:00' },
@@ -117,6 +136,12 @@
 
   /** A term's name: terms/{id}.label when it says more than the id (the live F26 record's label is just 'F26'), else termName(id). */
   function termLabel(rec, id) { return (rec && rec.label && rec.label !== id) ? rec.label : termName(id); }
+
+  /** A member status as people read it: 'coop' -> 'Co-op' (no status is Active). */
+  function statusLabel(status, settings) {
+    var s = status || 'active', def = (withDefaults(settings).statuses || {})[s];
+    return (def && def.label) || cap(s);
+  }
 
   /** Firebase-safe key from free text ("Sam Rivera Jr." → "sam_rivera_jr"). */
   function nameKey(name) {
@@ -399,6 +424,14 @@
     return entry.status === 'pnm' || (!!entry.pledgedIn && entry.pledgedIn === term);
   }
 
+  /**
+   * Owes service and PD hours in a term: a status that counts as active, or pledge rules. Co-op, Abroad and Alumni
+   * members owe none, and the rules let only Active brothers and pledges send hours or excuses (PortalAuth.canSubmit).
+   */
+  function owesHours(entry, term, settings) {
+    return !!entry && (isActiveStatus(entry.status, settings) || pledgeRules(entry, term));
+  }
+
   /** Pays brother dues in a term: a status charged dues, and not on pledge rules (a new brother is not charged in the term he pledged). */
   function paysDues(entry, term, settings) {
     return !!entry && isChargedStatus(entry.status, settings) && !pledgeRules(entry, term);
@@ -465,7 +498,8 @@
   /**
    * Compute one brother's demerit picture for a term.
    * facts = { events, attendance, excuses (this uid's), adjustments (this uid's),
-   *           rollover (this uid's, {points}), ledger (this uid's), service (this uid's), standingOverride }
+   *           rollover (this uid's, {points}), ledger (this uid's), service (this uid's),
+   *           pdHours (this uid's, with opts.term: PD hours count from a term on), standingOverride }
    */
   /**
    * eventId → true for every event this person has an approved excuse for.
@@ -538,6 +572,8 @@
     var svc = serviceSummary(facts.service, s, { pnm: opts.pnm });
     var serviceCredit = -(svc.extraHours * (s.policy.service.extraHourErases || 0));
 
+    var pd = pdSummary(facts.pdHours, s, { pnm: opts.pnm, term: opts.term });
+
     var total = rolloverPoints + attendanceDemerits + paymentDemerits + adjustmentsTotal + serviceCredit + attendanceCredit;
     var standing = computeStanding(total, s, facts.standingOverride);
     return {
@@ -557,7 +593,9 @@
       buyout: standing === 'bad' ? buyoutFor(total, s) : 0,
       perType: perType,
       service: svc,
-      serviceShortfallNext: svc.shortfallDemerits
+      serviceShortfallNext: svc.shortfallDemerits,
+      pd: pd,                                                               // needs opts.term; never part of the total
+      shortfallNext: round2(svc.shortfallDemerits + pd.shortfallDemerits)   // what falling short carries into the next term
     };
   }
 
@@ -736,6 +774,62 @@
       shortfallDemerits: opts.pnm ? 0 : hoursShort * p.perHourShort + eventsShort * p.perEventShort,
       entries: list
     };
+  }
+
+  // ── PD hours ──
+
+  function round2(n) { return Math.round(n * 100) / 100; }
+
+  /** Are PD hours required in this term? From policy.pd.fromTerm on (Spring 2027). A broken first term switches them off. */
+  function pdApplies(settings, term) {
+    var from = withDefaults(settings).policy.pd.fromTerm;
+    return TERM_RE.test(String(term)) && TERM_RE.test(String(from)) && termOrder(term, from) >= 0;
+  }
+
+  /**
+   * One brother's PD hours for a term (opts.term). opts.pnm: he is on pledge rules (pledgeRules): policy.pd.pnmHours, and
+   * no shortfall demerits. applies is false, with nothing required, in a term before PD hours or when no term is given.
+   * Only approved entries count. Extra hours erase nothing.
+   */
+  function pdSummary(entries, settings, opts) {
+    var p = withDefaults(settings).policy.pd;
+    opts = opts || {};
+    var applies = pdApplies(settings, opts.term), approved = 0, pending = 0, list = values(entries);
+    list.forEach(function (e) {
+      var h = Math.max(0, Number(e.hours) || 0);
+      if (e.status === 'approved') approved += h;
+      else if (e.status === 'pending') pending += h;
+    });
+    approved = round2(approved);
+    var required = applies ? Math.max(0, Number(opts.pnm ? p.pnmHours : p.hoursRequired) || 0) : 0;
+    var left = round2(Math.max(0, required - approved));
+    return {
+      applies: applies, approvedHours: approved, pendingHours: round2(pending),
+      hoursRequired: required, hoursShort: left, met: left === 0,
+      shortfallDemerits: opts.pnm ? 0 : round2(left * (Number(p.perHourShort) || 0)),
+      entries: list
+    };
+  }
+
+  /** The kinds of PD hours the form offers, in order (settings/pdKinds; one switched off is left out). */
+  function pdKindList(settings) {
+    return sortByOrder(values(withDefaults(settings).pdKinds)).filter(function (k) { return isObj(k) && !k.off; });
+  }
+
+  /** null when a brother may send these hours (more than 0, at most MAX_SERVICE_HOURS), else the message to show. */
+  function pdHoursProblem(raw) {
+    var h = parseFloat(raw);
+    if (!(h > 0)) return 'Enter the hours as a number, like 1 or 0.5.';
+    if (h > MAX_SERVICE_HOURS) return 'More than ' + MAX_SERVICE_HOURS + ' hours in one entry? Check the number.';
+    return null;
+  }
+
+  /** The note on a roll-over: what a brother fell short of in the term that closes. r: { service, pd } from computeDemerits. */
+  function shortfallNote(r, term) {
+    var parts = [], svc = r.service || {}, pd = r.pd || {};
+    if (svc.shortfallDemerits > 0) parts.push('Service shortfall: ' + svc.approvedHours + 'h / ' + svc.distinctEvents + ' events in ' + term);
+    if (pd.shortfallDemerits > 0) parts.push('PD hours: ' + pd.approvedHours + ' of ' + pd.hoursRequired + ' in ' + term);
+    return parts.join('; ');
   }
 
   // ── Finances ──
@@ -929,7 +1023,7 @@
     facts = facts || {};
     function any(o) { return Object.keys(o || {}).length > 0; }
     var marked = Object.keys(facts.attendance || {}).some(function (eid) { return any(facts.attendance[eid]); });
-    return marked || any(facts.excuses) || any(facts.adjustments) || !!facts.rollover || any(facts.ledger) || any(facts.service);
+    return marked || any(facts.excuses) || any(facts.adjustments) || !!facts.rollover || any(facts.ledger) || any(facts.service) || any(facts.pdHours);
   }
 
   /** null, or why a service date is wrong: 'missing' (not YYYY-MM-DD), 'future', 'before-term'. */
@@ -1047,10 +1141,10 @@
     return null;
   }
 
-  /** What is still open in a term: who owes money, who holds a credit (paid more than owed; never carried), excuses and service entries waiting for a decision. */
+  /** What is still open in a term: who owes money, who holds a credit (paid more than owed; never carried), excuses, service entries and PD entries waiting for a decision. */
   function openItems(all, settings, opts) {
     all = all || {};
-    var unpaidPeople = 0, unpaidAmount = 0, creditPeople = 0, creditAmount = 0, pendingExcuses = 0, pendingService = 0;
+    var unpaidPeople = 0, unpaidAmount = 0, creditPeople = 0, creditAmount = 0, pendingExcuses = 0;
     Object.keys(all.ledger || {}).forEach(function (uid) {
       var sum = ledgerSummary(all.ledger[uid], settings, opts);
       if (sum.balance > 0.005) { unpaidPeople++; unpaidAmount += sum.balance; }
@@ -1060,11 +1154,10 @@
       var byUid = all.excuseFlags[eid] || {};
       Object.keys(byUid).forEach(function (uid) { if (/pending$/.test(String(byUid[uid]))) pendingExcuses++; });
     });
-    Object.keys(all.service || {}).forEach(function (uid) {
-      var byId = all.service[uid] || {};
-      Object.keys(byId).forEach(function (id) { if (byId[id] && byId[id].status === 'pending') pendingService++; });
-    });
-    return { unpaidPeople: unpaidPeople, unpaidAmount: Math.round(unpaidAmount * 100) / 100, creditPeople: creditPeople, creditAmount: Math.round(creditAmount * 100) / 100, pendingExcuses: pendingExcuses, pendingService: pendingService };
+    function waiting(node) {
+      return Object.keys(node || {}).reduce(function (n, uid) { return n + values(node[uid]).filter(function (e) { return e && e.status === 'pending'; }).length; }, 0);
+    }
+    return { unpaidPeople: unpaidPeople, unpaidAmount: Math.round(unpaidAmount * 100) / 100, creditPeople: creditPeople, creditAmount: Math.round(creditAmount * 100) / 100, pendingExcuses: pendingExcuses, pendingService: waiting(all.service), pendingPd: waiting(all.pdHours) };
   }
 
   /**
@@ -1930,6 +2023,8 @@
     cap: cap,
     shortDate: shortDate,
     termLabel: termLabel,
+    statusLabel: statusLabel,
+    TERM_RE: TERM_RE,
     paysDues: paysDues,
     esc: esc,
     toDate: toDate,
@@ -1964,6 +2059,12 @@
     computeStanding: computeStanding,
     buyoutFor: buyoutFor,
     serviceSummary: serviceSummary,
+    owesHours: owesHours,
+    pdApplies: pdApplies,
+    pdSummary: pdSummary,
+    pdKindList: pdKindList,
+    pdHoursProblem: pdHoursProblem,
+    shortfallNote: shortfallNote,
     lateFeeFor: lateFeeFor,
     firstLateDay: firstLateDay,
     ledgerSummary: ledgerSummary,

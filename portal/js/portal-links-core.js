@@ -106,6 +106,13 @@
                 "order": 2,
                 "audience": "all"
             },
+            "pd": {
+                "label": "Log PD Hours",
+                "url": "log-pd",
+                "icon": "chart",
+                "order": 2.5,
+                "audience": "all"
+            },
             "suggest": {
                 "label": "Suggestion Box",
                 "url": "https://docs.google.com/forms/d/e/1FAIpQLSfvbJzLSBKPayUsSaG1Dr1lERnt1-7K3ablwRSXN2W-YjPCWQ/viewform",
@@ -154,9 +161,13 @@
   }
   function isExternal(url) { return /^https:/i.test(url); }
 
+  /** The forms only Active brothers and pledges may send (PortalAuth.canSubmit, the database rules): no link for the rest. */
+  var SENDS = ['excuse', 'log-service', 'log-pd'];
+
   function canSee(link, profile) {
     var a = link.audience || 'all', p = profile || {};
     if (p.role === 'admin') return true;
+    if (SENDS.indexOf(safeUrl(link.url)) !== -1 && ['active', 'pnm'].indexOf(p.status || 'active') === -1) return false;
     if (a === 'all') return true;
     if (a === 'active') return p.status !== 'pnm' && p.role !== 'pnm';
     if (a === 'pnm') return p.status === 'pnm' || p.role === 'pnm';

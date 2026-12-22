@@ -29,6 +29,7 @@
   function standingLabel(s) { return s === 'bad' ? 'Bad standing' : (s === 'warning' ? 'Warning' : 'Good'); }
   function standingCls(s) { return s === 'bad' ? 'bad' : (s === 'warning' ? 'warn' : 'good'); }
   function demeritsWord(n) { return n === 1 ? '1 demerit' : n + ' demerits'; }
+  function hoursWord(n) { return n === 1 ? '1 hour' : n + ' hours'; }
 
   var labelOf = C.termLabel;
   function termLabel(id) { return labelOf(terms[id], id); }
@@ -96,7 +97,7 @@
     banner.innerHTML = esc(termLabel(term)) + ', closed. Read only. <a href="tracker">Back to the current term</a>';
     banner.classList.remove('hidden');
     // The buttons go with their rows, so the excuse hint ("At least 24 hours before") goes too.
-    ['link-excuse', 'link-service'].forEach(function (id) { $(id).parentNode.classList.add('hidden'); });
+    ['link-excuse', 'link-service', 'link-pd'].forEach(function (id) { $(id).parentNode.classList.add('hidden'); });
     $('card-pledge').classList.add('hidden');
     $('card-past').classList.add('hidden');
   }
@@ -106,9 +107,14 @@
     opts = opts || {};
     var asOf = opts.asOf, past = !!opts.past, yet = past ? '' : ' yet';
     var S = past ? PortalOps.termSettings(siteSettings, term, terms[term]) : facts.settings, isPnm = past ? C.pnmInTerm(terms[term], me.uid, me.status) : C.pledgeRules(me, term);   // a pledge, or a new brother in the term he pledged
-    var dem = C.computeDemerits(me.uid, facts, S, { pnm: isPnm, asOf: asOf });
+    var dem = C.computeDemerits(me.uid, facts, S, { pnm: isPnm, asOf: asOf, term: term });
+    // Co-op, Abroad and Alumni members owe no hours and carry none forward, so nothing here asks them for any. A closed
+    // term keeps its numbers: his status back then is not known.
+    var owes = past || C.owesHours({ status: me.status, pledgedIn: me.pledgedIn }, term, S);
+    var none = C.statusLabel(me.status, S) + ' members owe no ';
     var led = C.ledgerSummary(facts.ledger, S, { asOf: asOf });
-    var svc = dem.service;
+    var svc = dem.service, pd = dem.pd, next = owes ? dem.shortfallNext : 0, pdCosts = pd.applies && Number(S.policy.pd.perHourShort) > 0;
+    ['link-excuse', 'link-service', 'link-pd'].forEach(function (id) { $(id).parentNode.classList.toggle('hidden', !PortalAuth.canSubmit(me)); });
 
     // Standing
     $('standing-term').textContent = termLabel(term);
@@ -116,7 +122,7 @@
     $('st-standing').innerHTML = pill(standingLabel(dem.standing), standingCls(dem.standing));
     $('st-buyout').textContent = dem.buyout ? money(dem.buyout) : '—';
     $('st-buyout').parentNode.classList.toggle('hidden', !dem.buyout);   // the Buy-out row shows only when a buy-out applies
-    $('st-next').textContent = dem.serviceShortfallNext ? '+' + dem.serviceShortfallNext : '0';
+    $('st-next').textContent = next ? '+' + next : '0';
     $('st-next-label').textContent = past ? 'Carried to the next term' : 'Carry to next term';
     $('st-history-intro').textContent = past ? 'This term\'s changes, oldest first. The last running total was your demerit count when the term closed.'
       : 'Every change this term, oldest first. The last running total is your demerit count.';
@@ -125,7 +131,7 @@
     var erases = Number((p.service || {}).extraHourErases) || 0;
     $('st-explain').textContent = 'Warning at ' + p.warningThreshold + ', bad standing at ' + p.badStandingThreshold + '.' +
       (erases > 0 ? ' Each service hour past ' + svc.hoursRequired + ' erases ' + demeritsWord(erases) + '.' : '') +
-      ' A buy-out fine resets you to 0.' + (past || isPnm ? '' : ' Service shortfalls are added next term.');   // pledge rules carry none
+      ' A buy-out fine resets you to 0.' + (past || isPnm || !owes ? '' : (pdCosts ? ' Service and PD shortfalls are added next term.' : ' Service shortfalls are added next term.'));   // pledge rules carry none
     var kv = [['Carried in from last term', dem.rolloverPoints]];
     Object.keys(dem.perType).forEach(function (t) {
       var x = dem.perType[t];
@@ -200,8 +206,9 @@
     $('svc-pending').textContent = svc.pendingHours ? '+' + svc.pendingHours + ' pending' : '';
     $('svc-pending').classList.toggle('hidden', !svc.pendingHours);
     $('svc-required').textContent = svc.hoursRequired;
-    $('svc-events').textContent = svc.distinctEvents + ' of ' + svc.eventsRequired;
-    $('svc-explain').textContent = svc.met ? 'Requirement met.' + (erases > 0 ? ' Each extra approved hour erases ' + demeritsWord(erases) + '.' : '') :
+    $('svc-of').classList.toggle('hidden', !owes);
+    $('svc-events').textContent = svc.distinctEvents + (owes ? ' of ' + svc.eventsRequired : '');
+    $('svc-explain').textContent = !owes ? none + 'service hours.' : svc.met ? 'Requirement met.' + (erases > 0 ? ' Each extra approved hour erases ' + demeritsWord(erases) + '.' : '') :
       (past ? 'Ended ' + svc.hoursShort + ' hour' + (svc.hoursShort === 1 ? '' : 's') + ' short' + (svc.eventsShort ? ' and ' + svc.eventsShort + ' event' + (svc.eventsShort === 1 ? '' : 's') + ' short' : '') + '.' :
         'Still need ' + svc.hoursShort + ' hour' + (svc.hoursShort === 1 ? '' : 's') + (svc.eventsShort ? ' and ' + svc.eventsShort + ' more event' + (svc.eventsShort === 1 ? '' : 's') : '') + '.' + (svc.shortfallDemerits ? ' Falling short adds ' + svc.shortfallDemerits + ' demerits next term.' : ''));
     var entries = svc.entries.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
@@ -212,6 +219,20 @@
         '<div class="stack-row-meta"><span>' + esc(day(e.date)) + '</span><span class="svc-hours">' + esc(e.hours) + (Number(e.hours) === 1 ? ' hour' : ' hours') + '</span></div>' +
         (e.reviewNote ? '<p class="stack-row-note">' + esc(e.reviewNote) + '</p>' : '') + '</li>';
     }).join('') : '<li class="section-empty">Nothing logged' + yet + ' this term.</li>';
+
+    // PD hours: nothing at all before the first PD term (OpsCore.pdSummary: applies)
+    var unread = facts.pdHours === null;   // the read was refused: say so, never 0
+    ['row-pd', 'card-pd'].forEach(function (id) { $(id).classList.toggle('hidden', !pd.applies); });
+    $('pd-approved').textContent = unread ? '—' : pd.approvedHours + (owes ? ' of ' + pd.hoursRequired : '');
+    $('pd-pending').textContent = pd.pendingHours ? '+' + pd.pendingHours + ' pending' : '';
+    $('pd-pending').classList.toggle('hidden', !pd.pendingHours);
+    $('pd-explain').textContent = unread ? 'Your PD hours could not be read. Reload, or tell an admin if it keeps happening.' : !owes ? none + 'PD hours.' : pd.met ? 'Requirement met.'
+      : (past ? 'Ended ' + hoursWord(pd.hoursShort) + ' short.' : 'Still need ' + hoursWord(pd.hoursShort) + '.' + (pd.shortfallDemerits ? ' Falling short adds ' + demeritsWord(pd.shortfallDemerits) + ' next term.' : ''));
+    $('pd-tbody').innerHTML = pd.entries.length ? pd.entries.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); }).map(function (e) {
+      return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + esc(e.title || e.kindLabel || '') + '</span><span class="stack-row-key">' + pill(cap(e.status), e.status === 'approved' ? 'good' : (e.status === 'denied' ? 'bad' : 'warn')) + '</span></div>' +
+        '<div class="stack-row-meta"><span>' + esc(day(e.date)) + '</span><span>' + esc(hoursWord(Number(e.hours) || 0)) + '</span>' + (e.kindLabel && e.title ? '<span>' + esc(e.kindLabel) + '</span>' : '') + '</div>' +
+        (e.reviewNote ? '<p class="stack-row-note">' + esc(e.reviewNote) + '</p>' : '') + '</li>';
+    }).join('') : (unread ? '' : '<li class="section-empty">Nothing logged' + yet + ' this term.</li>');
 
     // Pledge (current term only)
     var showPledge = me.status === 'pnm' && !past;   // the initiation checklist is for pledges, not for a new brother on pledge rules
@@ -235,7 +256,7 @@
   function pastRow(t, f) {
     if (!C.hasTermRecords(f)) return '';
     var asOf = C.closeDay(terms[t]), S = PortalOps.termSettings(siteSettings, t, terms[t]);
-    var dem = C.computeDemerits(me.uid, f, S, { pnm: C.pnmInTerm(terms[t], me.uid, me.status), asOf: asOf });
+    var dem = C.computeDemerits(me.uid, f, S, { pnm: C.pnmInTerm(terms[t], me.uid, me.status), asOf: asOf, term: t });
     var led = C.ledgerSummary(f.ledger, S, { asOf: asOf });
     var svc = dem.service;
     var carried = led.charges.filter(function (c) { return c.carried > 0.005; })[0];
@@ -274,9 +295,9 @@
   }
 
   /**
-   * The home page card: balance due, service hours, demerits and standing for the current term, computed by
-   * OpsCore from my own records. Fills #stat-balance, #stat-service, #stat-demerits and #stat-standing and
-   * shows #stat-grid. profile: the signed-in user's profile (uid, status).
+   * The home page card: balance due, service hours, PD hours (once they count), demerits and standing for the current term, computed by
+   * OpsCore from my own records. Fills #stat-balance, #stat-service, #stat-pd, #stat-demerits and
+   * #stat-standing and shows #stat-grid. profile: the signed-in user's profile (uid, status).
    */
   function renderHomeStats(profile) {
     var status = $('stat-status');
@@ -284,11 +305,15 @@
     return PortalOps.loadSettings().then(function () {
       return PortalOps.loadMyFacts(PortalOps.currentTerm(), profile.uid);
     }).then(function (f) {
-      var dem = C.computeDemerits(profile.uid, f, f.settings, { pnm: C.pledgeRules(profile, PortalOps.currentTerm()) });
+      var current = PortalOps.currentTerm(), owes = C.owesHours({ status: profile.status, pledgedIn: profile.pledgedIn }, current, f.settings);
+      var dem = C.computeDemerits(profile.uid, f, f.settings, { pnm: C.pledgeRules(profile, current), term: current });
       var led = C.ledgerSummary(f.ledger, f.settings);
       var svc = dem.service;
       setTile('stat-balance', money(led.balance), led.balance > 0.005 ? 'stat-owing' : 'stat-clear');
-      setTile('stat-service', svc.approvedHours + ' of ' + svc.hoursRequired);
+      setTile('stat-service', owes ? svc.approvedHours + ' of ' + svc.hoursRequired : 'none owed');
+      setTile('stat-pd', f.pdHours === null ? '—' : dem.pd.approvedHours + ' of ' + dem.pd.hoursRequired);
+      $('stat-pd').classList.toggle('hidden', !(dem.pd.applies && owes));
+      $('qa-pd').classList.toggle('hidden', !(dem.pd.applies && PortalAuth.canSubmit(profile)));
       setTile('stat-demerits', String(dem.total));
       setTile('stat-standing', standingLabel(dem.standing), dem.standing === 'bad' ? 'stat-owing' : (dem.standing === 'warning' ? 'stat-warn' : 'stat-clear'));
       $('stat-grid').classList.remove('hidden');

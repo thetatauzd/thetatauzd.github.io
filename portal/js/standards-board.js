@@ -39,11 +39,13 @@
       var d = all.directory[uid];
       return includeInactive ? d.status !== 'pnm' : C.isActiveStatus(d.status, S);
     }).map(function (uid) {
-      var r = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), S, { pnm: C.pledgeRules(all.directory[uid], term) });   // a new brother owes the pledge hours in the term he pledged
+      var r = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), S, { pnm: C.pledgeRules(all.directory[uid], term), term: term });   // a new brother owes the pledge hours in the term he pledged
       r.name = name(uid); r.roll = C.rollKey(all.directory[uid].rollNumber); r.status = all.directory[uid].status;
       return r;
     });
   }
+
+  function canReadPd() { return (all.denied || []).indexOf('pdHours') === -1; }
 
   function renderDashboard() {
     var f = $('db-filter').value, q = ($('db-search').value || '').trim().replace(/^#/, '').toLowerCase();   // '#204' finds roll 204
@@ -92,7 +94,8 @@
           '<ul class="ledger roster-foot">' +
             ledgerRow('Buy-out', r.buyout ? money(r.buyout) : 'none', r.buyout ? 'is-bad' : '') +
             ledgerRow('Service', svc) +
-            ledgerRow('Next term carry', r.serviceShortfallNext ? '+' + r.serviceShortfallNext : '0') +
+            (r.pd.applies && canReadPd() ? ledgerRow('PD hours', r.pd.approvedHours + ' of ' + r.pd.hoursRequired + '\u00a0h') : '') +
+            ledgerRow('Next term carry', r.shortfallNext ? '+' + r.shortfallNext : '0') +
           '</ul>' +
           (override ? '<p class="roster-note">Standing set to ' + esc(standingLabel(ov.override)) + ' by override' + (ov.reason ? ': ' + esc(ov.reason) : '') + '</p>' : '') +
           '<div class="roster-actions"><a class="btn secondary" href="member?uid=' + encodeURIComponent(r.uid) + '">Member page</a>' +

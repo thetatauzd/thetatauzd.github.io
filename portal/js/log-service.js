@@ -88,6 +88,7 @@
       return PortalOps.loadSettings();
     }).then(function (s) {
       if (!s) return;
+      if (!PortalAuth.canSubmit(me)) { $('page-status').textContent = PortalAuth.cannotSubmitText('log service hours', C.statusLabel(me.status, s)); return; }
       term = PortalOps.currentTerm();
       $('sv-date').value = C.ymd(new Date());
       $('sv-date').max = C.ymd(new Date());
