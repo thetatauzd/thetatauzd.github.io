@@ -1,10 +1,10 @@
 /**
- * Chapter numbers used on the public pages. Edit the values here and every
- * page updates. Sources: the Brother Portal (members, service hours, GPA), the family tree
- * roll numbers and the STEM Extravaganza count. Update once a semester.
+ * Chapter numbers used on the public pages. The members, brothers, service hours and GPA come from the Brother
+ * Portal: exec opening the portal recounts them once a day and saves the totals to site/stats (portal/js/ops-db.js,
+ * updateSiteNumbers), which this file reads. The values typed here, and the same ones in the HTML, are what shows
+ * until that answer arrives or when it can't be read. The other values (charter date, K-12 students) are typed only.
  *
- * Any element with data-stat="key" gets the value as its text. The numbers
- * are also typed into the HTML as a fallback; this file wins.
+ * Any element with data-stat="key" gets the value as its text.
  */
 (function (global) {
   'use strict';
@@ -49,6 +49,33 @@
   global.SITE_STATS = STATS;
   global.SITE_STATS.yearsSince = yearsAtUSC;
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fill);
-  else fill();
+  function commas(n) { return String(n).replace(/\B(?=(\d{3})+$)/g, ','); }
+  /** A whole number rounded down to the step, with a plus: 523 -> 520+, 1758 -> 1,750+. */
+  function atLeast(n, step) { return commas(Math.floor(n / step) * step) + '+'; }
+  function isNum(n, min) { return typeof n === 'number' && isFinite(n) && n >= min; }
+
+  /** Puts the portal's totals over the typed ones. Anything missing or odd keeps the typed value. */
+  function use(saved) {
+    if (!saved || typeof saved !== 'object') return;
+    if (isNum(saved.activeMembers, 20)) STATS.activeMembers = commas(Math.floor(saved.activeMembers));
+    if (isNum(saved.brothersAllTime, 500)) STATS.brothersAllTime = atLeast(saved.brothersAllTime, 10);
+    if (isNum(saved.serviceHoursSince2026, 900)) STATS.serviceHoursSince2026 = atLeast(saved.serviceHoursSince2026, 50);
+    if (isNum(saved.serviceHoursLatest, 1) && /^(Fall|Spring) 20\d\d$/.test(saved.serviceHoursLatestTerm)) {
+      STATS.serviceHoursLatest = commas(Math.floor(saved.serviceHoursLatest));
+      STATS.serviceHoursLatestTerm = saved.serviceHoursLatestTerm;
+    }
+    if (isNum(saved.averageGpa, 2) && saved.averageGpa <= 4) STATS.averageGpa = saved.averageGpa.toFixed(1);
+  }
+
+  function start() {
+    fill();
+    if (!global.fetch || !document.querySelector('[data-stat]')) return;
+    global.fetch('https://thetatauzd-2ab25-default-rtdb.firebaseio.com/site/stats.json', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (saved) { use(saved); fill(); })
+      .catch(function () {});
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
 })(window);

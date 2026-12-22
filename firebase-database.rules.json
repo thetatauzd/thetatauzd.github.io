@@ -561,6 +561,19 @@
         },
         "$other": { ".validate": false }
       },
+      "stats": {
+        ".read": true,
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('members').val() === true)",
+        ".validate": "newData.hasChildren(['activeMembers', 'brothersAllTime', 'serviceHoursSince2026', 'updatedAt'])",
+        "activeMembers": { ".validate": "newData.isNumber() && newData.val() >= 20 && newData.val() <= 1000" },
+        "brothersAllTime": { ".validate": "newData.isNumber() && newData.val() >= 500 && newData.val() <= 5000" },
+        "serviceHoursSince2026": { ".validate": "newData.isNumber() && newData.val() >= 900 && newData.val() <= 500000" },
+        "serviceHoursLatest": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 50000" },
+        "serviceHoursLatestTerm": { ".validate": "newData.isString() && newData.val().matches(/^(Fall|Spring) 20[0-9][0-9]$/)" },
+        "averageGpa": { ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 4" },
+        "updatedAt": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "$other": { ".validate": false }
+      },
       "rushPictures": {
         ".read": true,
         "hero": { ".validate": "newData.isString() && newData.val().length <= 100000 && newData.val().matches(/^data:image\\/jpeg;base64,[A-Za-z0-9+\\/]+=*$/)" },

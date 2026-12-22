@@ -6,7 +6,7 @@
   <title>Brother Portal – Website</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=67">
+  <link rel="stylesheet" href="css/portal.css?v=68">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -52,6 +52,9 @@
     .site-status { margin-top: 0.6rem; font-size: 0.9375rem; min-height: 1.2em; }
     .site-status.error { color: var(--bad); }
     .site-status.ok { color: var(--good); }
+    .site-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem 1.25rem; margin: 1rem 0 0.75rem; }
+    .site-numbers dt { color: var(--muted); font-size: 0.9375rem; }
+    .site-numbers dd { margin: 0; font-size: 1.375rem; font-weight: 700; color: var(--maroon); }
     .site-savebar { position: sticky; bottom: 0; background: var(--paper); padding: 0.75rem var(--card-pad); margin: 0 calc(-1 * var(--card-pad)) calc(-1 * var(--card-pad)); border-top: 1px solid var(--line); border-radius: 0 0 var(--radius-card) var(--radius-card); }
     @media (min-width: 1024px) { .site-savebar { --card-pad: 28px; } }
   </style>
@@ -138,14 +141,27 @@
       </div>
       <div class="site-status" id="site-status"></div>
     </div>
+
+    <div class="portal-card">
+      <h2>Chapter numbers</h2>
+      <p class="site-help">The active members, brothers since 2011, service hours and average GPA on the public pages come from the portal. They are recounted once a day, when someone on exec opens the portal. Only totals are public.</p>
+      <dl class="site-numbers" id="numbers-list"></dl>
+      <p id="numbers-when" class="site-help"></p>
+      <div class="site-actions">
+        <button type="button" id="btn-numbers">Update now</button>
+      </div>
+      <div class="site-status" id="numbers-status" role="status"></div>
+    </div>
   </main>
 
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=67"></script>
-  <script src="js/auth.js?v=67"></script>
-  <script src="../js/rush-config.js?v=67"></script>
-  <script src="js/site-admin.js?v=67"></script>
+  <script src="js/firebase-config.js?v=68"></script>
+  <script src="js/auth.js?v=68"></script>
+  <script src="js/ops-core.js?v=68"></script>
+  <script src="js/ops-db.js?v=68"></script>
+  <script src="../js/rush-config.js?v=68"></script>
+  <script src="js/site-admin.js?v=68"></script>
 </body>
 </html>

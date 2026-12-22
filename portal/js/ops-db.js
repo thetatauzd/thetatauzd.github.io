@@ -355,6 +355,33 @@
       });
   }
 
+  // ── Numbers on the public pages ──
+
+  /**
+   * Recounts the public numbers and saves them to site/stats, which anyone can read: totals only (OpsCore.siteNumbers).
+   * Home calls it for exec (the members capability) and it does nothing when they were saved in the last 20 hours; the
+   * Website page's Update now passes force. Resolves with what it saved, or null when there was nothing to do.
+   * Rejects, saving nothing, when a read or the save is refused or the counts look wrong.
+   */
+  function updateSiteNumbers(profile, force) {
+    if (!hasPerm(profile, 'members')) return Promise.resolve(null);
+    var ref = db.ref('site/stats');
+    return (force ? Promise.resolve(false) : ref.child('updatedAt').once('value').then(function (s) { return C.siteNumbersFresh(s.val()); })).then(function (fresh) {
+      if (fresh) return null;
+      return Promise.all([loadSettings(), loadDirectory(), val(db.ref('memberRecords')), val(db.ref('familyTree/members')), val(db.ref('terms'))]).then(function (r) {
+        var terms = C.siteTerms(Object.keys(r[4]).concat(currentTerm()));
+        return Promise.all(terms.map(function (t) { return val(db.ref('service/' + t)); })).then(function (hours) {
+          var service = {};
+          terms.forEach(function (t, i) { service[t] = hours[i]; });
+          var numbers = C.siteNumbers({ directory: r[1], records: r[2], tree: r[3], service: service });
+          if (!numbers) throw new Error('The counts look wrong, so nothing was changed.');
+          numbers.updatedAt = new Date().toISOString();
+          return ref.set(numbers).then(function () { return numbers; });
+        });
+      });
+    });
+  }
+
   global.PortalOps = {
     db: db,
     loadSettings: loadSettings, saveSettings: saveSettings, currentTerm: currentTerm, termSettings: termSettings,
@@ -362,6 +389,6 @@
     loadUsers: loadUsers, loadDirectory: loadDirectory, userWrites: userWrites, saveUser: saveUser, migrateUsers: migrateUsers, needsUpgrade: needsUpgrade, hasPerm: hasPerm,
     loadMyFacts: loadMyFacts, loadTermFacts: loadTermFacts, DEMERIT_NODES: DEMERIT_NODES, requireReadable: requireReadable, factsFor: factsFor,
     saveAttendance: saveAttendance, submitExcuses: submitExcuses, withdrawExcuse: withdrawExcuse, decideExcuse: decideExcuse, flagValue: flagValue,
-    addLedgerEntry: addLedgerEntry, exportTermJson: exportTermJson
+    addLedgerEntry: addLedgerEntry, exportTermJson: exportTermJson, updateSiteNumbers: updateSiteNumbers
   };
 })(typeof window !== 'undefined' ? window : this);

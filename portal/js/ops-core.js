@@ -952,6 +952,72 @@
     return null;
   }
 
+  // ── Numbers on the public pages (site/stats): totals only, never a name or one brother's number ──
+
+  /** The first term whose service hours are in the database, and the approved hours of Spring 2026, the one before it. */
+  var SITE_FIRST_TERM = 'F26', SITE_HOURS_BEFORE = 911.5;
+  /** Under this many actives the reads went wrong; under this many GPAs an average could point at one brother. */
+  var SITE_MIN_ACTIVE = 20, SITE_MIN_GPAS = 20;
+  /** A term is shown by itself ("847 hours in Fall 2026") once it has this many hours, so January does not show 3. */
+  var SITE_TERM_HOURS = 250;
+  /** The next roll number is at most this far above the one before it; a bigger jump is a typing mistake. */
+  var SITE_ROLL_GAP = 50;
+
+  /** The terms the public service total adds up: every real term id in the list from F26 on, once each, oldest first. */
+  function siteTerms(ids) {
+    var seen = {};
+    return (ids || []).filter(function (t) {
+      if (!TERM_RE.test(String(t)) || seen[t] || termOrder(t, SITE_FIRST_TERM) < 0) return false;
+      return (seen[t] = true);
+    }).sort(termOrder);
+  }
+
+  /**
+   * What site/stats holds, without updatedAt. facts: directory (directory/), records (memberRecords/), tree
+   * (familyTree/members/), service ({ term: service/{term} }, the terms of siteTerms).
+   *   activeMembers           status active (pledges, co-op, abroad and alumni are not in it)
+   *   brothersAllTime         the highest roll number
+   *   serviceHoursSince2026   approved hours since January 2026, all terms together, so a new term never resets it
+   *   serviceHoursLatest(Term)  the newest term with SITE_TERM_HOURS approved hours, and its name; left out when none has
+   *   averageGpa              actives with a GPA on file, one decimal; left out under SITE_MIN_GPAS of them
+   * null when there are fewer than SITE_MIN_ACTIVE actives or no roll numbers: nothing should be published then.
+   */
+  function siteNumbers(facts) {
+    var dir = facts.directory || {}, records = facts.records || {}, tree = facts.tree || {}, service = facts.service || {};
+    var active = Object.keys(dir).filter(function (uid) { return dir[uid] && dir[uid].status === 'active'; });
+    var rolls = Object.keys(tree).map(function (id) { return (tree[id] || {}).roll; })
+      .concat(Object.keys(dir).map(function (uid) { return (dir[uid] || {}).rollNumber; }))
+      .map(Number).filter(function (n) { return n > 0 && n % 1 === 0; }).sort(function (a, b) { return a - b; });
+    var top = 0;
+    rolls.every(function (n) { if (top && n - top > SITE_ROLL_GAP) return false; top = n; return true; });
+    if (active.length < SITE_MIN_ACTIVE || !top) return null;
+
+    var out = { activeMembers: active.length, brothersAllTime: top }, total = SITE_HOURS_BEFORE;
+    siteTerms(Object.keys(service)).forEach(function (term) {
+      var hours = 0, byUid = service[term] || {};
+      Object.keys(byUid).forEach(function (uid) {
+        Object.keys(byUid[uid] || {}).forEach(function (id) {
+          var e = byUid[uid][id];
+          if (e && e.status === 'approved') hours += Number(e.hours) || 0;
+        });
+      });
+      total += hours;
+      if (hours >= SITE_TERM_HOURS) { out.serviceHoursLatest = Math.floor(hours); out.serviceHoursLatestTerm = termName(term); }
+    });
+    out.serviceHoursSince2026 = Math.floor(total);
+
+    var gpas = active.map(function (uid) { return (records[uid] || {}).gpa; })
+      .filter(function (g) { return typeof g === 'number' && g > 0 && g <= 4; });
+    if (gpas.length >= SITE_MIN_GPAS) out.averageGpa = Math.round(gpas.reduce(function (a, b) { return a + b; }, 0) / gpas.length * 10) / 10;
+    return out;
+  }
+
+  /** True when the numbers saved at updatedAt (ISO text) are under 20 hours old, so today's recount is done. */
+  function siteNumbersFresh(updatedAt, now) {
+    var age = (now || new Date()).getTime() - Date.parse(updatedAt || '');
+    return age >= 0 && age < 20 * 3600000;
+  }
+
   /** True when a charge's item reads as dues of this kind: 'brother' (dues, not PNM or late) or 'pnm'. */
   function isDuesItem(item, kind) {
     item = item || '';
@@ -1911,6 +1977,9 @@
     serviceDateProblem: serviceDateProblem,
     MAX_SERVICE_HOURS: MAX_SERVICE_HOURS,
     serviceHoursProblem: serviceHoursProblem,
+    siteTerms: siteTerms,
+    siteNumbers: siteNumbers,
+    siteNumbersFresh: siteNumbersFresh,
     canReverseCharge: canReverseCharge,
     keyReversed: keyReversed,
     openItems: openItems,

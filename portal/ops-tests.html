@@ -1437,6 +1437,32 @@
     eq('tree zoom: a pinch follows the fingers (Chrome sends deltaY = -100 ln scale)', [r3(T.wheelZoom(-100 * Math.log(1.05), 0, true)), r3(T.wheelZoom(-100 * Math.log(0.97), 0, true))], [1.05, 0.97]);
     eq('tree zoom: one pinch event or Ctrl + notch is at most 10%', [r3(T.wheelZoom(-100, 0, true)), r3(T.wheelZoom(300, 0, true))], [1.105, 0.905]);
 
+    // ── Numbers on the public pages (site/stats) ──
+    (function () {
+      function many(n, make) { var o = {}; for (var i = 1; i <= n; i++) o['u' + i] = make(i); return o; }
+      var dir = many(30, function (i) { return { name: 'Test ' + i, status: i <= 24 ? 'active' : ['pnm', 'coop', 'abroad', 'alumnus', 'pnm', 'coop'][i - 25], rollNumber: i > 28 ? '' : String(480 + i) }; });
+      dir.u1.pledgedIn = 'F26';
+      var records = many(30, function (i) { return { gpa: i <= 24 ? (i % 2 ? 3.5 : 4) : 1, phone: '803-555-0100' }; });
+      var tree = many(12, function (i) { return { roll: 500 + i, name: 'x' }; });
+      var service = { F26: { u1: { a: { status: 'approved', hours: 200 }, b: { status: 'pending', hours: 90 } }, u2: { a: { status: 'approved', hours: '100.5' }, b: { status: 'denied', hours: 5 } } },
+        S27: { u1: { a: { status: 'approved', hours: 10 } } }, S26: { u1: { a: { status: 'approved', hours: 5000 } } } };
+      function facts(x) { var f = { directory: dir, records: records, tree: tree, service: service }; Object.keys(x || {}).forEach(function (k) { f[k] = x[k]; }); return f; }
+      var n = C.siteNumbers(facts());
+      eq('site numbers: actives only, top roll, hours added on 911.5, the newest term past 250 hours, one-decimal GPA', n,
+        { activeMembers: 24, brothersAllTime: 512, serviceHoursLatest: 300, serviceHoursLatestTerm: 'Fall 2026', serviceHoursSince2026: 1222, averageGpa: 3.8 });
+      eq('site numbers: only totals come out, each a number or a term name', Object.keys(n).filter(function (k) { return typeof n[k] !== 'number' && k !== 'serviceHoursLatestTerm'; }), []);
+      var next = C.siteNumbers(facts({ service: { F26: service.F26, S27: { u1: { a: { status: 'approved', hours: 260 } } } } }));
+      eq('site numbers: the next term takes over at 250 hours and the total keeps adding up', [next.serviceHoursLatest, next.serviceHoursLatestTerm, next.serviceHoursSince2026], [260, 'Spring 2027', 1472]);
+      eq('site numbers: a mistyped roll number (5130) is not the top one', C.siteNumbers(facts({ tree: { a: { roll: 512 }, b: { roll: 5130 }, c: { roll: 513 } } })).brothersAllTime, 513);
+      eq('site numbers: under 20 GPAs on file, no average', 'averageGpa' in C.siteNumbers(facts({ records: many(19, function () { return { gpa: 3 }; }) })), false);
+      eq('site numbers: a GPA that is 0, over 4 or text is left out', C.siteNumbers(facts({ records: many(24, function (i) { return { gpa: i === 1 ? 0 : i === 2 ? 40 : i === 3 ? '2.0' : 3 }; }) })).averageGpa, 3);
+      eq('site numbers: under 20 actives, or no roll numbers, nothing is published', [C.siteNumbers(facts({ directory: many(19, function (i) { return { status: 'active', rollNumber: String(i) }; }) })),
+        C.siteNumbers(facts({ tree: {}, directory: many(30, function () { return { status: 'active', rollNumber: '' }; }) })), C.siteNumbers({})], [null, null, null]);
+      eq('site terms: F26 and later, once each, in order', C.siteTerms(['S27', 'S26', 'F26', 'F27', 'S27', 'x', null]), ['F26', 'S27', 'F27']);
+      var now = new Date('2026-12-22T12:00:00Z');
+      eq('site numbers fresh: under 20 hours old only; never saved, junk or a future time counts again', ['2026-12-21T17:00:00Z', '2026-12-21T15:00:00Z', null, 'x', '2026-12-23T00:00:00Z'].map(function (t) { return C.siteNumbersFresh(t, now); }), [true, false, false, false, false]);
+    })();
+
     document.getElementById('results').innerHTML = results.join('');
     var s = document.getElementById('summary');
     s.textContent = fail === 0 ? 'All ' + pass + ' checks passed.' : fail + ' failed, ' + pass + ' passed.';

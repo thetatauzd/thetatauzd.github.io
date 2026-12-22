@@ -129,6 +129,8 @@ h1 + .lead { margin-top: 24px; }
 .facts > div:first-child { grid-column: 1 / -1; display: grid; grid-template-columns: 4fr 8fr; gap: 0 32px; border-bottom: 1px solid var(--line); }
 .facts dt { font: 400 22px/1.4 var(--serif); color: var(--ink); margin-bottom: 8px; }
 .facts dd { max-width: 66ch; }
+.majors { columns: 2; column-gap: 32px; margin: 16px 0; padding: 0; list-style: none; }
+.majors li { padding: 6px 0; break-inside: avoid; color: var(--ink); font-weight: 600; }
 
 /* Awards: the one maroon band (rows come from js/awards.js) */
 .band { background: var(--maroon); color: #fff; }
@@ -228,6 +230,7 @@ h1 + .lead { margin-top: 24px; }
   .site-footer li a { min-height: 44px; }
 }
 @media (max-width: 600px) {
+  .majors { columns: 1; }
   .brand small { display: none; }
   .brand { font-size: 19px; }
   .levels, .levels tbody, .levels tr, .levels th, .levels td { display: block; }

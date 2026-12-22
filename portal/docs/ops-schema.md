@@ -458,10 +458,30 @@ imports/...                retired Refresh-from-sheet reports (F26): old mismatc
 | earlyAlum/{term}/{uid} | the brother, `members`, admin | a denial: `members`, admin; an approval: `members` and `finance`, or admin; once a decision is recorded, admin only |
 | site/rush | **anyone, signed in or not** (the public rush page reads `/site/rush.json` over plain HTTPS, about 1 KB) | admin only (Admin → Website, `portal/site-admin.html`). Text only. Validated children: isOpen (required), nextSemester ≤ 60, rushTitle ≤ 80, subtitle/ctaLine ≤ 200, rushLinkUrl/interestFormUrl `https://` ≤ 500, heroAlt ≤ 200, updatedAt, events/0-9 {title (required) ≤ 80, detail ≤ 160, inviteOnly}. Never personal data: no names or emails. |
 | site/rushPictures | **anyone, signed in or not** (the rush page fetches `/site/rushPictures.json` only while rush is open) | admin only, written in the same update as site/rush. hero and events/0-9 (same index as site/rush/events), each a full JPEG data URL ≤ 100k chars. Closing rush needs no cleanup: a closed page never downloads them. |
+| site/stats | **anyone, signed in or not** (the public pages read `/site/stats.json`, under 1 KB) | admin, `members`. Totals only, each a number in a sane range (activeMembers 20 to 1000, brothersAllTime 500 to 5000, serviceHoursSince2026, serviceHoursLatest, averageGpa 2 to 4), `serviceHoursLatestTerm` a term name, `updatedAt`; any other child is refused. |
 | ledger entries | | never overwritten (`!data.exists()`), must carry createdBy = auth.uid. The whole-term `.write` (`ledger/$termId`) was removed in Phase 7 (live 2026-12-16), so an admin cannot delete a whole term |
 | adjustments entries | | admin, standards, finance. Append-only like the ledger (Phase 7, live 2026-12-16), a new key only (`adjustments/$termId/$uid/$id` with `!data.exists()`); no overwrite or delete, admins included. Like a ledger entry, each must carry `points` (a number), `createdAt` and `createdBy` equal to the writer |
 | pledge nodes | pledges, standards, settings holders; self reads own pledge | pledges |
 | votes / hasVoted / progress | | only `status === 'active'` (or legacy records without a status); a `.validate` refuses any value once the session's `meta/status` is `ended`, admins included (secret ballot: End session deletes them all) |
+
+## Numbers on the public pages (site/stats)
+
+The active members, brothers since 2011, service hours and average GPA on Home, Brotherhood, Service and Sponsors come
+from the portal. `PortalOps.updateSiteNumbers` counts them with `OpsCore.siteNumbers` and saves the totals to `site/stats`.
+
+- **When:** Home runs it for anyone with the `members` capability (every exec position) or admin, at most once in 20
+  hours (`updatedAt`). Admin → Website → **Update now** runs it at once. If any read is refused or the counts look wrong
+  (under 20 actives), nothing is saved.
+- **Active members:** directory status `active`. New initiates count; pledges, co-op, abroad and alumni do not.
+- **Brothers since 2011:** the highest roll number in the family tree and the directory. A jump of more than 50 is a typo and is ignored.
+- **Service hours since January 2026:** approved hours of every term from F26 on, plus 911.5 for Spring 2026, which was
+  before the portal (`SITE_HOURS_BEFORE`). It adds up, so a new term does not reset it. Service also shows the newest term
+  with at least 250 approved hours by itself.
+- **Average GPA:** actives with a GPA on file, one decimal, and only when there are at least 20 of them.
+- **Public side:** `js/site-stats.js` shows its typed values first, then the saved ones (brothers rounded down to 10 and
+  hours to 50, with a plus sign). The typed values stay as the fallback. The K-12 student count is typed only.
+
+Tests: `portal/ops-tests.html`, `scripts/site-numbers-tests.js`, `scripts/rules-check.js` (section 11).
 
 ## Locked nodes (Phase 7)
 
