@@ -56,7 +56,7 @@
   }
 
   function pdCell(uid) {
-    var pd = C.pdSummary(pdHours[uid], S, { pnm: true, term: term });
+    var pd = C.pdSummary(pdHours[uid], S, { pnm: C.pledgeRules(directory[uid], term), term: term });
     return '<td data-label="PD hours">' + pill(pd.approvedHours + ' / ' + pd.hoursRequired, pd.met ? 'good' : '') + '</td>';
   }
 

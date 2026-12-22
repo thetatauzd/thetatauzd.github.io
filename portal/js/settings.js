@@ -116,7 +116,7 @@
 
   function renderPdKinds() {
     $('pk-tbody').innerHTML = C.sortByOrder(C.values(S.pdKinds)).map(function (k) {
-      return '<tr data-key="' + esc(k.key) + '"><td class="wide" data-label="Name"><input class="field pk-label" aria-label="Name" value="' + esc(k.label) + '" style="padding:0.3rem 0.4rem;"></td>' +
+      return '<tr data-key="' + esc(k.key) + '"><td class="wide" data-label="Name"><input class="field pk-label" maxlength="80" aria-label="Name" value="' + esc(k.label) + '" style="padding:0.3rem 0.4rem;"></td>' +
         '<td data-label="Hours"><input class="field pk-hours" aria-label="Hours" type="number" min="0" max="24" step="0.25" inputmode="decimal" value="' + esc(k.hours || 0) + '" style="max-width:80px; padding:0.3rem 0.4rem;"></td>' +
         '<td data-label="Asks for a date"><input type="checkbox" class="pk-dated" aria-label="Asks for a date"' + (k.dated === false ? '' : ' checked') + '></td>' +
         '<td data-label="Offered"><input type="checkbox" class="pk-on" aria-label="Offered"' + (k.off ? '' : ' checked') + '></td>' +

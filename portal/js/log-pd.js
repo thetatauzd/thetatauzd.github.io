@@ -27,13 +27,13 @@
   }
 
   function render() {
-    var isPnm = C.pledgeRules(me, term);
+    var isPnm = C.pledgeRules(me, term), owes = C.owesHours(me, term, S);   // an admin can be here while on Co-op, Abroad or Alumni
     var pd = C.pdSummary(facts.pdHours, S, { pnm: isPnm, term: term }), short = Number(S.policy.pd.perHourShort) || 0;
     $('pd-term').textContent = C.termName(term);
-    $('pd-rule').textContent = 'This term: ' + hoursWord(pd.hoursRequired) + '. The PD chair approves each entry, so add a photo or name someone who can vouch.';
+    $('pd-rule').textContent = !owes ? C.statusLabel(me.status, S) + ' members owe no PD hours.' : 'This term: ' + hoursWord(pd.hoursRequired) + '. The PD chair approves each entry, so add a photo or name someone who can vouch.';
     $('pd-approved').textContent = pd.approvedHours + (pd.pendingHours ? ' (+' + pd.pendingHours + ')' : '');
-    $('pd-left').textContent = pd.hoursShort;
-    $('pd-explain').textContent = pd.met ? 'Requirement met.'
+    $('pd-left').textContent = owes ? pd.hoursShort : 0;
+    $('pd-explain').textContent = !owes ? '' : pd.met ? 'Requirement met.'
       : (pd.pendingHours ? hoursWord(pd.pendingHours) + (pd.pendingHours === 1 ? ' is' : ' are') + ' waiting for approval. ' : '') +
         (!isPnm && short > 0 ? 'Falling short adds demerits next term: ' + short + ' per hour.' : '');
     var mine = pd.entries.sort(function (a, b) { return (b.submittedAt || 0) - (a.submittedAt || 0); });
@@ -48,7 +48,11 @@
     $('pd-mine').querySelectorAll('.pd-withdraw').forEach(function (b) {
       b.addEventListener('click', function () {
         if (!confirm('Remove this entry?')) return;
-        PortalOps.db.ref('pdHours/' + term + '/' + me.uid + '/' + this.getAttribute('data-id')).remove().then(reload).catch(function (err) { alert(err.message || 'Could not remove it.'); });
+        // Its photos go with it: they are the reason some people take an entry back.
+        var id = this.getAttribute('data-id'), entry = mine.filter(function (e) { return e.key === id; })[0] || {}, gone = {};
+        gone['pdHours/' + term + '/' + me.uid + '/' + id] = null;
+        PortalPhotos.photoIdList(entry.photoIds).forEach(function (p) { gone['proof/pd/' + term + '/' + me.uid + '/' + p] = null; });
+        PortalOps.db.ref().update(gone).then(reload).catch(function (err) { alert(err.message || 'Could not remove it.'); });
       });
     });
   }

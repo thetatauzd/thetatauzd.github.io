@@ -64,6 +64,8 @@ function descendants(node, out) {
   return out;
 }
 function matchSimple(el, sel) {
+  var not = /^(.+):not\(([^()]+)\)$/.exec(sel.trim());
+  if (not) return matchSimple(el, not[1]) && !matchSimple(el, not[2]);
   var m = /^([a-z0-9]*)((?:#[\w-]+|\.[\w-]+|\[[\w-]+="[^"]*"\])*)$/i.exec(sel.trim());
   if (!m) throw new Error('selector not supported by the test DOM: ' + sel);
   if (m[1] && el.tagName !== m[1].toUpperCase()) return false;

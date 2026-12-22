@@ -1,0 +1,50 @@
+/**
+ * An in-memory stand-in for the Firebase database, for the page tests: once, push, set, update, remove and transactions as
+ * Firebase does them (a transaction asks with null first, then again with what is really there).
+ *   db.stalled     true, or a function (kind, path): those calls wait until db.resume()
+ *   db.fails       every call is refused
+ *   db.loseAnswer  true, or a function (kind, path): the next such write arrives, but the page is told it did not, once.
+ *                  That is what Firebase does to a transaction when the connection drops before the answer.
+ */
+'use strict';
+function copy(v) { return v === undefined || v === null ? null : JSON.parse(JSON.stringify(v)); }
+
+function makeDb(world) {
+  var store = copy(world) || {}, n = 0, waiting = [], db = { stalled: false, fails: false, loseAnswer: false };
+  function parts(p) { return String(p || '').split('/').filter(Boolean); }
+  function is(rule, kind, path) { return typeof rule === 'function' ? rule(kind, path) : !!rule; }
+  function strip(v) {   // no null, no empty object or list
+    if (v === undefined) throw new Error('undefined in a write (Firebase refuses it)');
+    if (v === null || typeof v !== 'object') return v;
+    if (v['.sv'] === 'timestamp') return 1800000000000;
+    var out = Array.isArray(v) ? [] : {}, any = false;
+    Object.keys(v).forEach(function (k) { var c = strip(v[k]); if (c !== null) { out[k] = c; any = true; } });
+    return any ? out : null;
+  }
+  db.get = function (p) { var o = store; parts(p).forEach(function (k) { o = o && typeof o === 'object' ? o[k] : undefined; }); return copy(o); };
+  db.put = function (p, v) { var ps = parts(p), last = ps.pop(), o = store; ps.forEach(function (k) { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; o = o[k]; }); v = strip(copy(v)); if (v === null) delete o[last]; else o[last] = v; };
+  function when(kind, path, run) {
+    return new Promise(function (ok) { if (is(db.stalled, kind, path)) waiting.push(ok); else ok(); }).then(function () {
+      if (db.fails) throw new Error('PERMISSION_DENIED: Permission denied');
+      var out = run();
+      if (kind !== 'once' && is(db.loseAnswer, kind, path)) { db.loseAnswer = false; throw new Error('disconnect'); }
+      return out;
+    });
+  }
+  db.resume = function () { db.stalled = false; waiting.splice(0).forEach(function (f) { f(); }); };
+  db.ref = function (p) {
+    p = parts(p).join('/');
+    function set(v) { return when('set', p, function () { db.put(p, v); }); }
+    return {
+      limitToLast: function () { return db.ref(p); }, orderByChild: function () { return db.ref(p); },   // a test holds few enough rows
+      once: function () { return when('once', p, function () { var v = db.get(p); return { val: function () { return v; }, exists: function () { return v !== null; }, forEach: function (f) { Object.keys(v || {}).forEach(function (k) { f({ key: k, val: function () { return v[k]; } }); }); } }; }); },
+      push: function (v) { var key = 'new' + (++n), r = db.ref(p + '/' + key), done = v === undefined ? null : r.set(v); return { key: key, then: function (a, b) { return done.then(a, b); }, catch: function (f) { return done.catch(f); } }; },
+      set: set, remove: function () { return set(null); },
+      update: function (u) { return when('update', p, function () { Object.keys(u).forEach(function (k) { db.put(p + '/' + k, u[k]); }); }); },
+      transaction: function (f) { return when('transaction', p, function () { var real = db.get(p), v = f(null); if (v !== undefined && real !== null) v = f(real); if (v !== undefined) db.put(p, v); return { committed: v !== undefined }; }); }
+    };
+  };
+  return db;
+}
+makeDb.copy = copy;
+module.exports = makeDb;

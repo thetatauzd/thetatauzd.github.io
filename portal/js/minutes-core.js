@@ -27,10 +27,10 @@
     m = m || {};
     var out = { title: str(m.title, 120), date: str(m.date, 10), type: str(m.type, 40), eventId: str(m.eventId, 80), place: str(m.place, 120), start: str(m.start, 5), end: str(m.end, 5),
       present: count(m.present), active: count(m.active), slidesUrl: str(m.slidesUrl), links: [], business: [], sections: {} };
-    list(m.links).forEach(function (l) { var x = { label: str(l.label, 160), url: str(l.url), due: str(l.due, 10) || null }; if (x.label || x.url) out.links.push(x); });
+    list(m.links).forEach(function (l) { var x = { label: str(l.label, 160), url: str(l.url), due: str(l.due, 10) || null }; if (x.label || x.url || x.due) out.links.push(x); });
     list(m.business).forEach(function (b) {
       var x = { what: str(b.what, 600), result: RESULTS[b.result] ? b.result : 'discussed', yes: count(b.yes), no: count(b.no), abstain: count(b.abstain), note: str(b.note, 1000) };
-      if (x.what || x.note) out.business.push(x);
+      if (x.what || x.note || x.yes !== null || x.no !== null || x.abstain !== null) out.business.push(x);
     });
     SECTIONS.forEach(function (s) { var t = str((m.sections || {})[s[0]]); if (t) out.sections[s[0]] = t; });
     Object.keys(out).forEach(function (k) { if (out[k] === '' || out[k] === null) delete out[k]; });

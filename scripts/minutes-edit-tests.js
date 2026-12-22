@@ -7,40 +7,14 @@
  */
 'use strict';
 process.env.TZ = 'America/New_York';
-var fs = require('fs'), path = require('path'), vm = require('vm'), DOM = require('./lib/tiny-dom.js');
+var fs = require('fs'), path = require('path'), vm = require('vm'), DOM = require('./lib/tiny-dom.js'), makeDb = require('./lib/memory-db.js');
 function src(rel) { return fs.readFileSync(path.join(__dirname, '..', 'portal', rel), 'utf8'); }
 var CORE = src('js/ops-core.js'), MCORE = src('js/minutes-core.js'), pass = 0, fail = 0;
 function eq(name, got, want) { var a = JSON.stringify(got), b = JSON.stringify(want); if (a === b) pass++; else { fail++; console.log('FAIL: ' + name + '\n  got  ' + a + '\n  want ' + b); } }
 function has(name, text, re) { if (re.test(text)) pass++; else { fail++; console.log('FAIL: ' + name + '\n  got  ' + text + '\n  want ' + re); } }
 process.on('unhandledRejection', function (e) { fail++; console.log('FAIL: an unhandled rejection: ' + (e && e.stack || e)); });
-function copy(v) { return v === undefined || v === null ? null : JSON.parse(JSON.stringify(v)); }
+var copy = makeDb.copy;
 function settle() { var n = 0; return new Promise(function (ok) { (function go() { if (++n > 12) ok(); else setImmediate(go); })(); }); }
-
-/** once, set-like writes and transactions as Firebase does them: a transaction asks with null first, then again with what is really there. */
-function makeDb(world) {
-  var store = copy(world), n = 0, waiting = [], db = { stalled: false, fails: false };
-  function parts(p) { return String(p).split('/').filter(Boolean); }
-  function strip(v) {   // no null, no empty object or list
-    if (v === undefined) throw new Error('undefined in a write (Firebase refuses it)');
-    if (v === null || typeof v !== 'object') return v;
-    var out = Array.isArray(v) ? [] : {}, any = false;
-    Object.keys(v).forEach(function (k) { var c = strip(v[k]); if (c !== null) { out[k] = c; any = true; } });
-    return any ? out : null;
-  }
-  db.get = function (p) { var o = store; parts(p).forEach(function (k) { o = o && typeof o === 'object' ? o[k] : undefined; }); return copy(o); };
-  db.put = function (p, v) { var ps = parts(p), last = ps.pop(), o = store; ps.forEach(function (k) { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; o = o[k]; }); v = strip(copy(v)); if (v === null) delete o[last]; else o[last] = v; };
-  function when(run) { return new Promise(function (ok) { if (db.stalled) waiting.push(ok); else ok(); }).then(function () { if (db.fails) throw new Error('PERMISSION_DENIED: Permission denied'); return run(); }); }
-  db.resume = function () { db.stalled = false; waiting.splice(0).forEach(function (f) { f(); }); };
-  db.ref = function (p) {
-    return {
-      once: function () { return when(function () { var v = db.get(p); return { val: function () { return v; } }; }); },
-      push: function () { return { key: 'new' + (++n) }; },
-      update: function (u) { return when(function () { Object.keys(u).forEach(function (k) { db.put((p || '') + '/' + k, u[k]); }); }); },
-      transaction: function (f) { return when(function () { var real = db.get(p), v = f(null); if (v !== undefined && real !== null) v = f(real); if (v !== undefined) db.put(p, v); return { committed: v !== undefined }; }); }
-    };
-  };
-  return db;
-}
 
 var NOW = '2027-01-25T15:00:00Z';
 /** Loads a page. opts: page, world, storage (what the device kept), search, hash. */
@@ -154,17 +128,55 @@ var DA = 'minutesDrafts/S27/a', DB = 'minutesDrafts/S27/b', L1 = 'minutes/S27/li
   // ── 5. No signal, or the page is closed ──
   p = await editor(); await p.open('a'); p.db.stalled = true; p.type('s-regent', 'typed offline'); await p.wait(2000);
   eq('it never says saved while it is not', [p.text('me-status'), p.unsaved()], ['Not saved yet.', true]); await p.wait(8000); has('after a while it says to stay', p.text('me-status'), /keep this page open/);
-  q = await editor({ storage: p.storage }); has('the next visit offers what the device kept', q.asked[0], /not saved: "Draft A"/); eq('opens it and saves it', [q.$('s-regent').value, q.db.get(DA).sections.regent, Object.keys(q.storage)], ['typed offline', 'typed offline', []]);
+  q = await editor({ storage: p.storage }); has('the next visit says what the device kept', q.text('me-list-status'), /not saved/); has('and marks it in the list', q.$('me-items').textContent, /Draft ADraft ?Not saved yet/);
+  eq('without a question: a browser may answer that by itself', [q.asked, Object.keys(q.storage).length], [[], 1]);
+  await q.open('a'); eq('Open shows it and saves it', [q.$('s-regent').value, q.db.get(DA).sections.regent, Object.keys(q.storage)], ['typed offline', 'typed offline', []]); eq('and the mark is gone', /Not saved yet/.test(q.$('me-items').textContent), false);
+  p = await editor(); await p.click('btn-new'); p.db.stalled = true; p.type('me-title', 'Never sent'); q = await editor({ storage: p.storage }); has('new minutes that never got out are in the list too', q.$('me-items').textContent, /Never sentNot saved yet/);
+  await q.open('new1'); eq('and are saved once opened', [q.db.get('minutesDrafts/S27/new1').title, q.text('btn-discard')], ['Never sent', 'Delete draft']);
   p = await editor(); await p.open('a'); p.type('s-regent', 'old copy'); var w = world(); w.minutesDrafts.S27.a = { title: 'Theirs', updatedAt: '2027-01-25T10:00:00Z' };
-  q = await editor({ storage: p.storage, world: w }); eq('a kept copy never goes over a newer draft', [q.db.get(DA).title, q.$('s-regent').value, q.text('btn-discard')], ['Theirs', 'old copy', 'Open the newer version']);
+  q = await editor({ storage: p.storage, world: w }); await q.open('a'); eq('a kept copy never goes over a newer draft', [q.db.get(DA).title, q.$('s-regent').value, q.text('btn-discard')], ['Theirs', 'old copy', 'Open the newer version']);
   p = await editor(); await p.open('a'); p.type('s-regent', 'arrived'); w = world(); w.minutesDrafts.S27.a = Object.assign(JSON.parse(Object.values(p.storage)[0]).m, { updatedAt: '2027-01-25T10:00:00Z' });
-  q = await editor({ storage: p.storage, world: w }); eq('one that did arrive is forgotten without asking', [q.asked, Object.keys(q.storage)], [[], []]);
-  q = await editor({ storage: { 'minutes:SC:S27:x': 'null', 'minutes:OTHER:S27:y': '{"m":{"title":"Not mine"}}' } }); eq('junk and another person\'s copy are left out', [q.asked.length, q.hidden('page-body')], [0, false]);
+  q = await editor({ storage: p.storage, world: w }); eq('one that did arrive is forgotten', [q.text('me-list-status'), Object.keys(q.storage)], ['', []]);
+  q = await editor({ storage: { 'minutes:SC:S27:x:t': 'null', 'minutes:SC:S27:z:t': '{', 'minutes:OTHER:S27:y:t': '{"m":{"title":"Not mine"}}' } }); eq('junk and another person\'s copy are left out', [q.text('me-list-status'), /Not mine/.test(q.$('me-items').textContent), q.hidden('page-body'), Object.keys(q.storage)], ['', false, false, ['minutes:OTHER:S27:y:t']]);
   p = await editor(); await p.open('a'); p.type('s-regent', 'phone goes in the pocket'); await p.leaveApp(); eq('leaving the app saves at once', p.db.get(DA).sections.regent, 'phone goes in the pocket');
   p = await editor(); await p.open('a'); p.type('s-regent', 'one'); p.db.stalled = true; await p.wait(2000); p.type('s-regent', 'one two'); p.db.resume(); await settle();
   eq('typed during a save: not called saved, still kept', [p.text('me-status'), p.db.get(DA).sections.regent, Object.keys(p.storage).length], ['Not saved yet.', 'one', 1]); await p.wait(2000); eq('and saved next', [p.db.get(DA).sections.regent, Object.keys(p.storage).length], ['one two', 0]);
 
+  // The save arrived, its answer did not (a phone goes to sleep, the connection drops)
+  p = await editor(); await p.open('a'); p.db.loseAnswer = true; p.type('s-regent', 'first'); await p.wait(2000); eq('an answer that never came: not called saved', [p.db.get(DA).sections.regent, p.unsaved()], ['first', true]);
+  p.type('s-regent', 'first and more'); await p.wait(2000); eq('my own save is not called someone else\'s', [p.db.get(DA).sections.regent, p.$('btn-publish').disabled, p.unsaved()], ['first and more', false, false]);
+  p = await editor(); await p.open('a'); p.db.loseAnswer = true; p.type('s-regent', 'first'); await p.wait(2000); await p.click('btn-publish'); eq('nor when Publish comes next', p.db.get('minutes/S27/a').sections.regent, 'first');
+  p = await editor(); await p.open('a'); p.db.loseAnswer = true; p.type('s-regent', 'first'); await p.wait(2000); p.db.put(DA, { title: 'Theirs', updatedAt: '2027-01-25T10:00:00Z' }); p.type('me-place', 'x'); await p.wait(2000); eq('but theirs after that still is', [p.db.get(DA).title, p.text('btn-discard')], ['Theirs', 'Open the newer version']);
+  p = await editor(); await p.open('a'); p.db.loseAnswer = true; await p.click('btn-discard'); has('Delete draft without an answer says so', p.text('me-status'), /Could not delete/); await p.click('btn-discard'); eq('and works when pressed again', [p.db.get(DA), p.text('me-list-status')], [null, 'Draft deleted.']);
+  p = await editor(); await p.open('a'); p.type('s-regent', 'one'); p.db.stalled = true; await p.wait(2000); p.type('s-regent', 'one two'); p.db.resume(); await settle();
+  q = await editor({ storage: p.storage, world: p.db.get('') }); await q.open('a'); eq('closed right after a save: the copy knows about that save', [q.db.get(DA).sections.regent, q.text('btn-discard')], ['one two', 'Delete draft']);
+  p = await editor(); await p.open('a'); p.type('s-regent', 'one'); p.db.loseAnswer = true; p.db.stalled = function (kind) { return kind === 'transaction'; }; await p.wait(2000); p.type('s-regent', 'one two'); var kept = copy(p.storage); p.db.resume(); await settle();
+  q = await editor({ storage: kept, world: p.db.get('') }); await q.open('a'); eq('closed before the answer: the copy knows that too', [q.db.get(DA).sections.regent, q.text('btn-discard')], ['one two', 'Delete draft']);
+  p = await editor(); await p.open('a'); p.db.fails = true; await p.click('btn-discard'); p.db.fails = false; p.type('s-regent', 'kept after all'); await p.wait(2000); eq('a delete that failed does not stop the saving', p.db.get(DA).sections.regent, 'kept after all');
+  p = await editor(); await p.open('a'); p.type('s-regent', 'one'); p.db.stalled = true; await p.wait(2000); p.type('s-regent', 'two'); await p.wait(2000); await p.click('btn-discard'); p.db.resume(); await settle(); await p.wait(3000); eq('Delete draft while two saves are on the way deletes it', [p.db.get(DA), p.text('me-list-status'), Object.keys(p.storage)], [null, 'Draft deleted.', []]);
+  // One person, two tabs: one tab's save does not take the other's kept text
+  p = await editor(); await p.open('a'); q = await editor({ storage: p.storage }); await q.open('a'); q.db.put(DA + '/updatedAt', '2027-01-25T10:00:00Z'); q.type('s-regent', 'text of tab 2'); await q.wait(2000); p.type('s-regent', 'tab 1 goes on'); await p.wait(2000);
+  eq('each tab keeps its own copy', Object.values(p.storage).map(function (x) { return JSON.parse(x).m.sections.regent; }), ['text of tab 2']);
+
+  // ── Publish on a bad connection ──
+  function held(kind, path) { return kind !== 'once' && /^minutes\//.test(path) || kind === 'update'; }
+  p = await editor(); await p.open('a'); p.type('s-regent', 'text of mine'); p.db.stalled = held; await p.click('btn-publish'); p.db.put(DA, { title: 'Draft A', date: '2027-01-12', updatedAt: '2027-01-25T16:00:00Z', sections: { regent: 'text of B' } }); p.db.resume(); await settle();
+  eq('a late Publish leaves the draft someone saved since', p.db.get(DA) && p.db.get(DA).sections.regent, 'text of B'); eq('and is a Publish all the same', [p.db.get('minutes/S27/a').sections.regent, p.text('me-status'), p.text('btn-publish'), p.$('btn-publish').disabled], ['text of mine', 'Published. Every brother can read it now.', 'Publish the changes', false]);
+  p.type('me-place', 'x'); await p.wait(2000); eq('and my next change does not go over it', p.db.get(DA).sections.regent, 'text of B');
+  p = await editor(); await p.open('a'); p.type('s-regent', 'text of mine'); p.db.stalled = held; await p.click('btn-publish'); p.db.put(DA, null); p.db.put('minutes/S27/a', { title: 'Draft A', date: '2027-01-12', publishedAt: '2027-01-25T16:00:00Z', publishedBy: 'B2', sections: { regent: 'fixed by B' } }); p.db.resume(); await settle();
+  eq('nor does it go over what someone published since', [p.db.get('minutes/S27/a').sections.regent, p.db.get('minutes/S27/a').publishedBy], ['fixed by B', 'B2']); has('and says so', p.text('me-status'), /Someone else changed/);
+  p = await editor(); await p.open('a'); p.db.loseAnswer = function (kind, path) { return /^minutes\//.test(path); }; await p.click('btn-publish'); has('a Publish without an answer says so', p.text('me-status'), /Could not publish/); await p.click('btn-publish');
+  eq('and pressed again it is out, with no draft left', [p.db.get('minutes/S27/a').title, p.db.get(DA), p.text('me-status'), p.log.length], ['Draft A', null, 'Published. Every brother can read it now.', 1]);
+  p = await editor(); await p.open('a'); p.db.loseAnswer = function (kind, path) { return /^minutes\//.test(path); }; await p.click('btn-publish'); p.type('me-place', 'Room 4'); await p.wait(2000);
+  eq('typing on after that: it knows the minutes are out', [p.db.get(DA).place, p.text('btn-publish'), p.db.get('minutes/S27/a').place === undefined], ['Room 4', 'Publish the changes', true]);
+  p = await editor(); await p.open('a'); p.db.loseAnswer = function (kind, path) { return kind === 'transaction' && /^minutesDrafts/.test(path) && !!p.db.get('minutes/S27/a'); }; await p.click('btn-publish'); has('the minutes are out even if removing the draft got no answer', p.text('me-status'), /^Published/); p.type('me-place', 'Room 5'); await p.wait(2000); eq('and the next change is a draft', p.db.get(DA).place, 'Room 5');
+
+  // ── Rows that are only half filled in ──
+  p = await editor(); await p.open('a'); await p.click('btn-business'); p.type(p.all('.b-yes')[0], '45'); p.type(p.all('.b-no')[0], '3'); await p.click('btn-link'); p.type(p.all('.l-due')[0], '2027-02-01'); await p.wait(2000);
+  eq('counts and a due date typed first are saved', [p.db.get(DA).business[0].yes, p.db.get(DA).business[0].no, p.db.get(DA).links[0].due], [45, 3, '2027-02-01']); await p.click('btn-publish'); eq('and Publish asks for the rest', [p.db.get('minutes/S27/a'), p.all('#me-bad li').length], [null, 3]);
+
   // ── 6. Picking another chapter ──
+  p = await editor(); await p.click('btn-new'); p.db.stalled = true; await p.pick('e1'); has('it says roll call is being read', p.text('me-quorum'), /Reading roll call/); p.type('me-present', '41'); p.type('me-active', '70'); p.db.resume(); await settle(); eq('a count typed meanwhile stays', [p.$('me-present').value, p.$('me-active').value], ['41', '70']);
   p = await editor(); await p.click('btn-new'); await p.pick('e1'); await p.pick('e2');
   eq('nothing of the first one stays', ['title', 'date', 'start', 'present', 'active'].map(function (x) { return p.$('me-' + x).value; }), ['Chapter 2', '2027-01-24', '', '', '']); has('and it says there was no roll call', p.text('me-quorum'), /No roll call/);
   p = await editor(); await p.click('btn-new'); p.type('me-present', '40'); p.type('me-start', '18:30'); await p.pick('e2'); eq('what was typed before any was picked stays', [p.$('me-present').value, p.$('me-start').value], ['40', '18:30']);
@@ -173,6 +185,8 @@ var DA = 'minutesDrafts/S27/a', DB = 'minutesDrafts/S27/b', L1 = 'minutes/S27/li
   w = world(); w.minutes.S27.live1.eventId = 'e1'; p = await editor({ world: w }); await p.click('btn-new'); await p.pick('e1'); has('a chapter that already has minutes is pointed out', p.text('me-warn'), /already has minutes for this chapter/);
 
   // ── The page brothers read ──
+  w = world(); w.settings.currentTerm = 'S27'; w.terms = { S26: {}, F26: { label: 'Fall 2026' }, S27: { label: 'Spring 2027' } }; w.minutes.F26 = { d: { title: 'December chapter', date: '2026-12-06', publishedAt: '2026-12-07T15:00:00Z' } };
+  p = await load({ page: 'minutes', world: w, search: '?term=F26', hash: '#m-d' }); has('the first minutes, from before the S27 start, stay on the site', p.text('mn-list'), /December chapter/); eq('and in the picker', p.all('#mn-pick option').map(function (o) { return o.getAttribute('value'); }), ['S27', 'F26']);
   w = world(); w.minutes.S27.live1.correctedAt = '2027-01-25T01:30:00Z'; w.minutes.S27.live1.present = 60; w.minutes.S27.live1.active = 90; w.terms = { S27: { label: 'Spring 2027' } };
   p = await load({ page: 'minutes', world: w }); has('8:30 PM on Jan 24 is Jan 24, not the 25th', p.text('mn-list'), /Corrected Jan 24/); has('60 of 90 is two thirds', p.text('mn-list'), /Quorum for business and for membership votes/);
   w.terms.S27.policy = { policy: { quorum: { business: 0.7, membership: 0.9 } } }; p = await load({ page: 'minutes', world: w }); has('a term keeps its own quorum numbers', p.text('mn-list'), /No quorum/);

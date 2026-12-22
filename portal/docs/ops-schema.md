@@ -204,7 +204,8 @@ Design and reasons: `specs/2026-12-22-pd-hours-design.md`. The chapter passed th
 - A closed term on Stats shows what Start really carried (`rollover/{next term}/{uid}`), not a new calculation, and says "short" only when that was above 0 or he was a pledge: his status back then is not known. Demerits and Member Record leave the "of 5" and the carry out for people who owe no hours (`owesHours`).
 - `pdHours` is not in `PortalOps.DEMERIT_NODES`: it never changes a total. Semester Setup asks for it by name (`requireReadable(all, ['pdHours'])`) when `perHourShort` is above 0.
 - Kinds with `dated: false` (an offer, a job, research, a leadership role) have no day of their own: they are filed on the day they are sent and approving them skips the date check. The others follow the service date rules.
-- Bulk credit uses the same key as service: `bulk_{nameKey}_{yyyymmdd}`.
+- Bulk credit key: `bulk_{kind}_{nameKey}_{yyyymmdd}`. The same event credited again replaces the first credit; another kind on that day counts too.
+- Taking a pending entry back deletes its photos too (service hours as well).
 - Who may send an excuse, service hours or PD hours is one rule (Active, no status yet, or pledge). `PortalAuth.canSubmit` says the same on the page: the menu, Home, Stats and Portal Links hide the three forms from everyone else, and a form opened directly says why.
 
 ## Pledges
@@ -538,9 +539,9 @@ minutesDrafts/{term}/{id}  the same fields, unfinished, plus updatedAt, updatedB
 Design and reasons: `specs/2026-12-22-minutes-design.md`. Pure code: `js/minutes-core.js` (`MinutesCore`), tests `scripts/minutes-tests.js` and, for the two pages, `scripts/minutes-edit-tests.js`. Pages: `minutes` (`js/minutes.js`) and `minutes-edit` (`js/minutes-edit.js`).
 
 - `MinutesCore.SECTIONS` is the chapter slides' headings in their order. A key never changes: it is where the text is stored. An empty field, row or heading is not stored.
-- A draft saves itself two seconds after the last change, to `minutesDrafts`, which brothers cannot read. Publish writes `minutes` and removes the draft in one update.
-- Nobody's save goes over someone else's: before a save, a publish or a delete, the page compares the draft's `updatedAt` and the published `correctedAt` or `publishedAt` with what it last read, and the draft is written in a transaction. If they differ, the text stays on screen and the only ways on are to copy it or open the newer version.
-- What is not saved yet is also in this device's `localStorage` (`minutes:{uid}:{term}:{id}`) until the database has it. The next visit offers it. The form is locked while minutes open, publish or are deleted.
+- A draft saves itself two seconds after the last change, to `minutesDrafts`, which brothers cannot read. Publish writes `minutes`, then removes the draft.
+- Nobody's save goes over someone else's: before a save, a publish or a delete, the page compares the draft's `updatedAt` and the published `correctedAt` or `publishedAt` with what it last read, and every write is a transaction. Never a plain `set` or `update` here: Firebase sends those again by itself after a dropped connection, over whatever is there by then. If they differ, the text stays on screen and the only ways on are to copy it or open the newer version. A write of this page that arrived without an answer is recognised by its time (`sent`, `sentLive`) and is not a conflict.
+- What is not saved yet is also in this device's `localStorage` (`minutes:{uid}:{term}:{id}:{tab}`) until the database has it. The next visit marks it "Not saved yet" in the list; opening it saves it. No question is asked, because a browser may answer one by itself. The form is locked while minutes open, publish or are deleted.
 - An address over 2,000 characters or a report over 8,000 stops Publish with a message. Nothing is cut.
 - A later change is a new draft of the published one; publishing it needs a reason and shows as "Corrected". Only an admin can delete published minutes (no button: Firebase console).
 - `present` and `active` are counts. They are filled from roll call (active brothers only) and never name anyone. Quorum comes from the term's own `policy.quorum`; 0.6667 there means two thirds (60 of 90), on Attendance too (`OpsCore.quorum`).
@@ -638,7 +639,7 @@ Regent View and Standards are admin-only.
 | voting | everyone; only `active` votes | enter the session code |
 | update | brothers and pledges (own); admin and `members` with `?uid=` | the semester update: status (brothers), away details, Early Alumnus request, profile, private details, photo; strict load, sends only the boxes changed; Go to voting at the top; the takeover sends him here (`?return=`) |
 | family-tree | every approved member (standing and notes: officers; edit: `tree`, exec by default) | big/little lineage: search, families, person cards (with his profile from the semester update), PNG export, editor, restore from a backup file (admin, empty tree) |
-| minutes | every approved member but a pledge | Chapter minutes: forms due soon, all links by week, one card per meeting, a semester picker (S27 on). `minutes?term=S27#m-{id}` opens one |
+| minutes | every approved member but a pledge | Chapter minutes: forms due soon, all links by week, one card per meeting, a semester picker (F26 on). `minutes?term=S27#m-{id}` opens one |
 | minutes-edit (menu: Write minutes) | attendance | drafts and published minutes of the current term, Copy for email |
 | resume-bank | every approved member, pledges included | the resumes members shared on their semester update: name, major, graduation, LinkedIn, resume link |
 

@@ -24,7 +24,7 @@
     return db.ref('settings').once('value').then(function (s) {
       var v = s.val() || {};
       termCache = v.currentTerm || null;
-      settingsCache = C.withDefaults({ positions: v.positions, statuses: v.statuses, eventTypes: v.eventTypes, policy: v.policy });
+      settingsCache = C.withDefaults({ positions: v.positions, statuses: v.statuses, eventTypes: v.eventTypes, policy: v.policy, pdKinds: v.pdKinds });
       settingsCache.currentTerm = termCache || guessTerm();
       settingsCache.sheetPolicy = v.sheetPolicy || null;
       settingsCache.rawPositions = v.positions || {};   // as stored, without defaults (Save positions compares against it)
@@ -48,7 +48,7 @@
   }
   function currentTerm() { return termCache || (settingsCache && settingsCache.currentTerm) || guessTerm(); }
 
-  /** Write one settings group (positions|statuses|eventTypes|policy) with a history row. */
+  /** Write one settings group (positions|statuses|eventTypes|policy|pdKinds) with a history row. */
   function saveSettings(group, value, profile, note) {
     return db.ref('settings/' + group).once('value').then(function (s) {
       var before = s.val();

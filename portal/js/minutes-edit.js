@@ -9,8 +9,10 @@
   var C = global.OpsCore, M = global.MinutesCore, esc = C.esc;
   var SAVE_AFTER = 2000, SLOW_AFTER = 8000;
   var me = null, term = null, S = null, directory = {}, events = {}, drafts = {}, live = {};
-  var id = null, dirty = false, timer = null, saving = null, conflict = false, busy = false, tried = false;
+  var id = null, dirty = false, timer = null, saving = null, conflict = false, busy = false, dropping = false, tried = false;
   var stamp = null, seen = null;   // what this page last read or wrote: the draft's updatedAt, and version() of the published one
+  var sent, sentLive = null;       // the same two for the last write that was sent: it may arrive although the answer never does
+  var kept = {}, slot = '', TAB = Math.random().toString(36).slice(2, 8);   // copies on this device (keep); each tab has its own
   var picked = '', roll = Promise.resolve(), rollNote = '';   // the chapter picked last, and its roll call being read
   var CONFLICT = 'Someone else changed these minutes since you opened them, so your changes are not saved. Copy what you need, then press Open the newer version at the bottom.';
   var SLOW = 'No answer yet. Check your connection and keep this page open.';
@@ -35,9 +37,11 @@
     var all = {};
     Object.keys(live).forEach(function (k) { all[k] = live[k]; });
     Object.keys(drafts).forEach(function (k) { all[k] = drafts[k]; });
+    Object.keys(kept).forEach(function (k) { all[k] = kept[k].m; });
     var rows = M.sorted(all);
     $('me-items').innerHTML = rows.length ? rows.map(function (m) {
-      var state = live[m.key] ? pill('Published', 'good') + (drafts[m.key] ? ' ' + pill('Unpublished changes', 'warn') : '') : pill('Draft', 'warn');
+      var state = live[m.key] ? pill('Published', 'good') + (drafts[m.key] ? ' ' + pill('Unpublished changes', 'warn') : '') : drafts[m.key] ? pill('Draft', 'warn') : '';
+      if (kept[m.key]) state += ' ' + pill('Not saved yet', 'bad');
       return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + esc(m.title || 'No title yet') + '</span><span class="stack-row-key">' + state + '</span></div>' +
         '<div class="stack-row-meta"><span>' + esc(m.date ? C.shortDate(m.date) : 'No date yet') + '</span></div><p class="stack-row-note"><button type="button" class="btn-text me-open" data-id="' + esc(m.key) + '"' + (busy ? ' disabled' : '') + '>Open</button></p></li>';
     }).join('') : '<li class="section-empty">No minutes yet this semester.</li>';
@@ -45,7 +49,7 @@
   }
 
   function reload() {
-    return Promise.all([val('minutes/' + term), val('minutesDrafts/' + term)]).then(function (r) { live = r[0] || {}; drafts = r[1] || {}; renderItems(); });
+    return Promise.all([val('minutes/' + term), val('minutesDrafts/' + term)]).then(function (r) { live = r[0] || {}; drafts = r[1] || {}; readKept(); renderItems(); });
   }
 
   // ── The editor ──
@@ -133,8 +137,10 @@
       .then(function () { clearTimeout(slow); lock(false); if (id) renderState(); });
   }
 
-  function begin(k, m, draftStamp, liveVersion) {
-    id = k; stamp = draftStamp; seen = liveVersion; dirty = false; conflict = false;
+  /** Shows minutes k. was: { stamp, seen } and, from a copy on this device, { sent, sentLive, slot }. */
+  function begin(k, m, was) {
+    id = k; stamp = was.stamp || null; seen = was.seen || null; sent = was.sent; sentLive = was.sentLive || null; slot = was.slot || keepKey(k) + ':' + TAB;
+    dirty = false; conflict = false;
     show('editor', true); fill(m); $('editor').scrollIntoView();
   }
   function close() { clearTimeout(timer); id = null; dirty = false; conflict = false; show('editor', false); }
@@ -142,15 +148,17 @@
     return Promise.all([val(draftPath(k)), val(livePath(k))]).then(function (r) {
       if (r[0]) drafts[k] = r[0]; else delete drafts[k];
       if (r[1]) live[k] = r[1]; else delete live[k];
+      readKept();
       renderItems();
+      if (kept[k]) { begin(k, kept[k].m, kept[k]); delete kept[k]; dirty = true; return save(); }   // what this device kept goes first; save() sees whether it still may
       if (!r[0] && !r[1]) { close(); throw plain('That draft is not there any more. Someone deleted it.'); }
-      begin(k, r[0] || r[1], r[0] ? r[0].updatedAt || null : null, version(r[1])); say('');
+      begin(k, r[0] || r[1], { stamp: r[0] && r[0].updatedAt, seen: version(r[1]) }); say('');
     });
   }
   function open(k) { return step('Opening…', 'Could not open it.', function () { return leave().then(function () { return load(k); }); }); }
   function startNew() {
     return step('', 'Could not start new minutes.', function () {
-      return leave().then(function () { begin(PortalOps.db.ref('minutesDrafts/' + term).push().key, {}, null, null); say(''); });
+      return leave().then(function () { begin(PortalOps.db.ref('minutesDrafts/' + term).push().key, {}, {}); say(''); });
     });
   }
 
@@ -160,38 +168,42 @@
     // What came with the chapter picked before does not fit this one. What was typed before any was picked stays.
     function put(x, v) { if (v || had) $('me-' + x).value = v || ''; }
     put('title', ev.title); put('date', ev.date); put('start', ev.time); put('present', ''); put('active', '');
-    picked = key; rollNote = ''; changed();
+    picked = key; rollNote = key ? 'Reading roll call…' : ''; changed();
     if (!key) return;
+    var was = [$('me-present').value, $('me-active').value];
     roll = val('attendance/' + term + '/' + key).then(function (marks) {
       if (id !== k || picked !== key) return;
       function active(u) { return directory[u] && C.isActiveStatus(directory[u].status, S); }
       if (marks) {
-        $('me-present').value = Object.keys(marks).filter(function (u) { return active(u) && marks[u] && marks[u].present; }).length;
-        $('me-active').value = Object.keys(directory).filter(active).length;
-        changed();
+        // A count typed while roll call was being read stays.
+        if ($('me-present').value === was[0]) $('me-present').value = Object.keys(marks).filter(function (u) { return active(u) && marks[u] && marks[u].present; }).length;
+        if ($('me-active').value === was[1]) $('me-active').value = Object.keys(directory).filter(active).length;
+        rollNote = ''; changed();
       } else { rollNote = 'No roll call was saved for this one. Type the count yourself.'; renderState(); }
     }).catch(function () { if (id === k && picked === key) { rollNote = 'Roll call could not be read. Type the count yourself.'; renderState(); } });
   }
 
   // ── Saving ──
 
-  // What is not in the database yet is kept on this device too: a phone can close the page without asking.
+  // What is not in the database yet is kept on this device too: a phone can close the page without asking. Only a save, or a
+  // person who chose to drop it, removes a copy; never a question at the start, because a browser may answer that by itself.
   function keepKey(k) { return 'minutes:' + me.uid + ':' + term + ':' + k; }
-  function keep() { try { localStorage.setItem(keepKey(id), JSON.stringify({ m: read(), stamp: stamp, seen: seen })); } catch (e) {} }
-  function forget(k) { try { localStorage.removeItem(keepKey(k)); } catch (e) {} }
-  /** At the start: minutes this device kept because they never reached the database. */
-  function offerKept() {
-    var pre = keepKey(''), kept = [], i, key;
-    try {
-      for (i = 0; i < localStorage.length; i++) { key = localStorage.key(i); if (key.indexOf(pre) === 0) kept.push({ k: key.slice(pre.length), x: JSON.parse(localStorage.getItem(key)) }); }
-    } catch (e) { return; }
-    kept.some(function (o) {
-      if (!o.x || !o.x.m) { forget(o.k); return false; }
-      var same = JSON.stringify(M.clean(o.x.m));
-      if ([drafts[o.k], live[o.k]].some(function (m) { return m && JSON.stringify(M.clean(m)) === same; })) { forget(o.k); return false; }   // it did arrive
-      if (!confirm('This device has minutes that were not saved: "' + (o.x.m.title || 'No title yet') + '". Open them? Cancel deletes them from this device.')) { forget(o.k); return false; }
-      begin(o.k, o.x.m, o.x.stamp, o.x.seen); dirty = true; save().catch(saveFailed);
-      return true;
+  function keep() { try { localStorage.setItem(slot, JSON.stringify({ m: read(), at: new Date().getTime(), stamp: stamp, seen: seen, sent: sent, sentLive: sentLive })); } catch (e) {} }
+  function unkeep(key) { try { localStorage.removeItem(key); } catch (e) {} }
+  function forget(k) { unkeep(slot); delete kept[k]; }
+  /** Fills kept with what this device kept earlier: the newest copy of each. A copy that did arrive goes. */
+  function readKept() {
+    var pre = keepKey(''), keys = [], i;
+    kept = {};
+    try { for (i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i)); } catch (e) { return; }
+    keys.forEach(function (key) {
+      if (key.indexOf(pre) !== 0 || key.slice(-TAB.length - 1) === ':' + TAB) return;   // this tab's own copy is on the screen
+      var k = key.slice(pre.length).split(':')[0], x = null;
+      try { x = JSON.parse(localStorage.getItem(key)); } catch (e) { x = null; }
+      if (!x || !x.m) return unkeep(key);
+      var same = JSON.stringify(M.clean(x.m));
+      if ([drafts[k], live[k]].some(function (m) { return m && JSON.stringify(M.clean(m)) === same; })) return unkeep(key);
+      if (!kept[k] || (x.at || 0) > (kept[k].at || 0)) { x.slot = key; kept[k] = x; }
     });
   }
 
@@ -203,27 +215,34 @@
   function saveFailed(err) { say(err.message, 'error'); renderState(); }
   function clash() { conflict = true; return plain(CONFLICT); }
 
-  /** Refuses when someone else saved or deleted the draft, or published, since this page last read or wrote them. */
+  /** Refuses when someone else saved or deleted the draft, or published, since this page last read or wrote them. A write of this page that arrived without an answer is not someone else's. */
   function unchanged(k) {
     return Promise.all([val(draftPath(k) + '/updatedAt'), val(livePath(k) + '/correctedAt'), val(livePath(k) + '/publishedAt')]).then(function (r) {
-      if ((r[0] || null) !== stamp || (r[1] || r[2] || null) !== seen) throw clash();
+      var d = r[0] || null, v = r[1] || r[2] || null;
+      if (d === sent) stamp = d;
+      if (d !== stamp || (v !== seen && (!v || v !== sentLive))) throw clash();
+      if (v !== seen) return val(livePath(k)).then(function (m) { live[k] = m; seen = v; renderItems(); });
     });
   }
-  /** Writes the draft (null deletes it) unless someone else's got there first; the database settles a tie. It may ask with null before it has read the draft. */
+  /** One write that only goes through while fits(what is there now) is true: the database settles a tie, and Firebase never sends it again later on its own, as it does with a plain update. It may ask with null before it has read. */
+  function put(path, m, fits) {
+    return PortalOps.db.ref(path).transaction(function (now) { return now && !fits(now) ? undefined : m; }, undefined, false).then(function (r) { if (!r.committed) throw clash(); });
+  }
+  /** Writes the draft; null deletes it. */
   function putDraft(k, m) {
-    return PortalOps.db.ref(draftPath(k)).transaction(function (now) { return now && (now.updatedAt || null) !== stamp ? undefined : m; }, undefined, false)
-      .then(function (r) { if (!r.committed) throw clash(); });
+    sent = m ? m.updatedAt : null;
+    return put(draftPath(k), m, function (now) { return (now.updatedAt || null) === stamp; });
   }
   /** Saves the draft now. */
   function save() {
     clearTimeout(timer);
     if (saving) return saving.then(save, save);
-    if (!dirty || !id) return Promise.resolve();
+    if (!dirty || !id || dropping) return Promise.resolve();
     if (conflict) return Promise.reject(plain(CONFLICT));
     var k = id, m = read(), at = new Date().toISOString(), slow = setTimeout(function () { say(SLOW); }, SLOW_AFTER);
     m.updatedAt = at; m.updatedBy = me.uid; m.updatedByName = me.name || '';
     dirty = false;
-    saving = unchanged(k).then(function () { return putDraft(k, m); }).then(function () {
+    saving = unchanged(k).then(function () { var p = putDraft(k, m); keep(); return p; }).then(function () {
       clearTimeout(slow); saving = null; stamp = at; drafts[k] = m; renderItems(); renderState();
       if (dirty) return;   // typed since: its own save is on the way
       forget(k); say('Draft saved at ' + new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + '.');
@@ -251,10 +270,14 @@
         now = new Date().toISOString();
         m.publishedAt = pub ? pub.publishedAt : now; m.publishedBy = pub ? pub.publishedBy : me.uid; m.publishedByName = pub ? pub.publishedByName || '' : me.name || '';
         if (pub) { m.correctedAt = now; m.correctedBy = me.uid; m.correctedNote = why; }
-        var u = {}; u[livePath(k)] = m; u[draftPath(k)] = null;
-        return PortalOps.db.ref().update(u);
+        sentLive = version(m);
+        return put(livePath(k), m, function (cur) { return version(cur) === seen; });
       }).then(function () {
-        live[k] = m; delete drafts[k]; stamp = null; seen = version(m); dirty = false; forget(k);
+        live[k] = m; seen = version(m); dirty = false;
+        // They are out. A draft someone else saved in the meantime stays, and the next save here notices it.
+        return putDraft(k, null).then(function () { delete drafts[k]; stamp = null; }, function () { conflict = false; });
+      }).then(function () {
+        forget(k);
         PortalOps.logChange(term, 'minutes', k, (pub ? 'Corrected the minutes of ' : 'Published the minutes of ') + m.date + (why ? ': ' + why : ''), me);
         renderItems(); fill(m); say(pub ? 'Changes published.' : 'Published. Every brother can read it now.', 'success');
       });
@@ -266,12 +289,12 @@
     var k = id, pub = live[k];
     if (!confirm(pub ? 'Drop the changes you have not published? The published minutes stay.' : 'Delete this draft? This cannot be undone.')) return;
     return step(pub ? 'Dropping your changes…' : 'Deleting…', pub ? 'Could not drop them.' : 'Could not delete it.', function () {
-      clearTimeout(timer);
-      return (saving || Promise.resolve()).then(function () { return unchanged(k); }).then(function () { return putDraft(k, null); }).then(function () {
+      clearTimeout(timer); dropping = true;   // a save that was waiting its turn does not start any more
+      return (saving || Promise.resolve()).catch(function () {}).then(function () { return unchanged(k); }).then(function () { return putDraft(k, null); }).then(function () {
         forget(k); delete drafts[k]; dirty = false;
         if (pub) return load(k).then(function () { say('Changes dropped.', 'success'); });
         close(); renderItems(); say('Draft deleted.', 'success');
-      });
+      }).then(function () { dropping = false; }, function (err) { dropping = false; throw err; });
     });
   }
 
@@ -309,7 +332,9 @@
         global.addEventListener('beforeunload', function (e) { if (dirty || saving || busy) { e.preventDefault(); e.returnValue = ''; } });
         document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && dirty && !busy) save().catch(saveFailed); });
         return reload();
-      }).then(function () { show('page-status', false); show('page-body', true); offerKept(); });
+      }).then(function () { show('page-status', false); show('page-body', true);
+        if (Object.keys(kept).length) say('This device has minutes that were not saved. Open them in the list above to save them.', 'error');
+      });
     }).catch(PortalAuth.loadFailed);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

@@ -54,7 +54,7 @@
     }).then(function (r) {
       if (!r) return null;
       siteS = r[0]; terms = r[1];
-      var now = PortalOps.currentTerm(), list = Object.keys(terms).filter(function (t) { return C.TERM_RE.test(t) && C.termOrder(t, 'S27') >= 0; });   // no minutes before S27
+      var now = PortalOps.currentTerm(), list = Object.keys(terms).filter(function (t) { return C.TERM_RE.test(t) && C.termOrder(t, 'F26') >= 0; });   // no minutes before F26
       if (list.indexOf(now) === -1) list.push(now);
       list.sort(C.termOrder).reverse();
       var asked = new URLSearchParams(location.search).get('term'), first = list.indexOf(asked) === -1 ? now : asked;

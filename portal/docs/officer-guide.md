@@ -50,7 +50,7 @@ it to Lock In would credit it twice).
 - If it says someone else changed these minutes, your text is still on the screen. Copy what you need, then press **Open
   the newer version** at the bottom.
 - Lost signal: keep the page open and it saves when you are back. If it closed, open Write minutes on the same phone or
-  computer and it offers what was not saved.
+  computer: what was not saved is marked **Not saved yet** in the list. Open it and it saves.
 - Publish the last chapter's minutes before the next semester is started: the page works on the current semester only.
 
 **If something goes wrong**

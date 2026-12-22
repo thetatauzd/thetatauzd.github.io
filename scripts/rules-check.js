@@ -1026,6 +1026,10 @@ refuses('Early Alumnus: a key that is not a term code is refused, admins include
   refuses('PD: a brother cannot change an approved one', w, 'BR1', one('pdHours/S27/BR1/done', entry({ hours: 5 })), 'no .write grants /pdHours/S27/BR1/done');
   refuses('PD: a brother cannot write another brother\'s', w, 'BR1', one('pdHours/S27/BR2/new', entry()), 'no .write grants /pdHours/S27/BR2/new');
   allows('PD: a brother takes a pending one back', w, 'BR1', one('pdHours/S27/BR1/mine', null));
+  allows('PD: and its photo with it', w, 'BR1', { 'pdHours/S27/BR1/mine': null, 'proof/pd/S27/BR1/p1': null });
+  allows('PD: everything the form sends', w, 'BR1', one('pdHours/S27/BR1/new', entry({ photoIds: ['p1'], description: new Array(501).join('x'), vouchedBy: new Array(121).join('x'), name: 'Ben Example' })));
+  ['description', 'vouchedBy', 'kindLabel', 'name', 'date', 'reviewNote'].forEach(function (f) { var o = {}; o[f] = { toString: 'x' }; refuses('PD: ' + f + ' has to be text', w, 'BR1', one('pdHours/S27/BR1/new', entry(o)), '/pdHours/S27/BR1/new .validate'); });
+  refuses('PD: a description of 1,001 characters is refused', w, 'BR1', one('pdHours/S27/BR1/new', entry({ description: new Array(1002).join('x') })), '/pdHours/S27/BR1/new .validate');
   refuses('PD: a brother cannot delete an approved one', w, 'BR1', one('pdHours/S27/BR1/done', null), 'no .write grants /pdHours/S27/BR1/done');
   // The chair decides
   var ref = 'pdHours/S27/BR1/mine/', decide = {}; decide[ref + 'status'] = 'approved'; decide[ref + 'hours'] = 0.5; decide[ref + 'reviewedBy'] = 'PC1'; decide[ref + 'reviewNote'] = '';
@@ -1074,6 +1078,8 @@ refuses('Early Alumnus: a key that is not a term code is refused, admins include
   ['BR1', 'SV1', 'CO1', 'AL1', 'PN1', 'PD1', null].forEach(function (who) { ok('Minutes drafts: ' + (who || 'nobody signed out') + ' cannot', !canRead(w, who, 'minutesDrafts/S27') && !canRead(w, who, 'minutesDrafts/S27/m2')); });
   ['minutes', 'minutesDrafts'].forEach(function (n) { ok(n + ': no one reads every term at once', !canRead(w, 'AD1', n)); });
   var publish = { 'minutes/S27/m2': mins(), 'minutesDrafts/S27/m2': null };
+  allows('Minutes: publishing writes the minutes alone; the draft goes in a second write', w, 'SC1', one('minutes/S27/m2', mins()));
+  allows('Minutes: a draft may hold a row that is not finished', w, 'SC1', one('minutesDrafts/S27/m3', { links: [{ due: '2027-02-01' }], business: [{ yes: 45, no: 3 }] }));
   ['AD1', 'SC1'].forEach(function (who) { allows('Minutes: ' + who + ' saves a draft', w, who, one('minutesDrafts/S27/m3', { title: 'x' })); allows('Minutes: ' + who + ' publishes and clears the draft in one update', w, who, publish); allows('Minutes: ' + who + ' corrects published ones', w, who, one('minutes/S27/m1', mins({ correctedAt: STAMP, correctedNote: 'x' }))); });
   ['BR1', 'SV1', 'PN1', 'PD1'].forEach(function (who) { refuses('Minutes: ' + who + ' cannot publish', w, who, one('minutes/S27/m2', mins()), 'no .write grants /minutes/S27/m2'); refuses('Minutes: ' + who + ' cannot write a draft', w, who, one('minutesDrafts/S27/m3', { title: 'x' }), 'no .write grants /minutesDrafts/S27/m3'); });
   allows('Minutes: an admin deletes one', w, 'AD1', one('minutes/S27/m1', null));

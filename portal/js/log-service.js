@@ -48,7 +48,10 @@
     $('sv-mine').querySelectorAll('.sv-withdraw').forEach(function (b) {
       b.addEventListener('click', function () {
         if (!confirm('Remove this entry?')) return;
-        PortalOps.db.ref('service/' + term + '/' + me.uid + '/' + this.getAttribute('data-id')).remove().then(reload).catch(function (err) { alert(err.message || 'Could not remove it.'); });
+        var id = this.getAttribute('data-id'), entry = mine.filter(function (e) { return e.key === id; })[0] || {}, gone = {};
+        gone['service/' + term + '/' + me.uid + '/' + id] = null;
+        PortalPhotos.photoIdList(entry.photoIds).forEach(function (p) { gone['proof/service/' + term + '/' + me.uid + '/' + p] = null; });   // its photos go with it
+        PortalOps.db.ref().update(gone).then(reload).catch(function (err) { alert(err.message || 'Could not remove it.'); });
       });
     });
   }

@@ -62,7 +62,7 @@
         '<div class="step-hint" style="margin:0.25rem 0;">' + esc((e.kindLabel || e.kind || '') + ' · ' + (isDated(e) ? '' : 'sent ') + fmtDate(e.date)) + (proof ? '<br>' + esc(proof) : '') + '<br>' + esc(alreadyText(e)) + '</div>' +
         PortalPhotos.buttonsHtml('pd', e.term, e.uid, e.photoIds) +
         '<div class="add-row" style="align-items:center;"><label class="check-line" style="margin:0;">Hours <input class="field rv-hours" type="number" min="0" max="24" step="0.25" inputmode="decimal" value="' + esc(e.hours) + '" style="max-width:90px; margin:0;"></label>' +
-        '<input class="field rv-note" placeholder="Note (optional)" aria-label="Note" style="flex:1 1 200px;max-width:280px;">' +
+        '<input class="field rv-note" maxlength="500" placeholder="Note (optional)" aria-label="Note" style="flex:1 1 200px;max-width:280px;">' +
         '<button type="button" class="btn btn-primary btn-small rv-act" data-v="approved" style="margin:0;">Approve</button>' +
         '<button type="button" class="btn danger btn-small rv-act" data-v="denied" style="margin:0;">Deny</button></div><div class="status-line rv-msg"></div></div>';
     }).join('') : '<p class="section-empty">All caught up.</p>';
@@ -70,6 +70,9 @@
     if (pending.length <= 12) PortalPhotos.loadAll($('rv-list'));
     $('rv-list').querySelectorAll('.rv-act').forEach(function (b) { b.addEventListener('click', review); });
   }
+
+  /** True for a closed term whose missing PD hours were carried as demerits when the next one started. */
+  function carried(t) { return t !== term && Number(PortalOps.termSettings(S, t, termRecFor(t)).policy.pd.perHourShort) > 0; }
 
   function review() {
     var card = this.closest('.cand'), msg = card.querySelector('.rv-msg');
@@ -90,7 +93,7 @@
     buttons.forEach(function (x) { x.disabled = true; });
     PortalOps.db.ref('pdHours/' + t + '/' + uid + '/' + id).update(upd).then(function () {
       PortalOps.logChange(t, 'pd', uid, v + (v === 'approved' ? ' ' + upd.hours + 'h PD' : ' PD entry') + ' for ' + name(uid), me);
-      setStatus('rv-status', (v === 'approved' ? 'Approved ' + upd.hours + ' h for ' : 'Denied for ') + name(uid) + (t !== term ? ' (' + termLabel(t) + ')' : '') + '.', 'success');
+      setStatus('rv-status', (v === 'approved' ? 'Approved ' + upd.hours + ' h for ' : 'Denied for ') + name(uid) + (t !== term ? ' (' + termLabel(t) + ')' : '') + '.' + (v === 'approved' && carried(t) ? ' ' + termLabel(term) + ' roll-overs were set at the start: ask Standards to correct this brother\'s roll-over with an adjustment if needed.' : ''), 'success');
       return reload();
     }).catch(function (err) { buttons.forEach(function (x) { x.disabled = false; }); say(err.message || 'Could not save. Try again.'); });
   }
@@ -146,7 +149,7 @@
     var problem = C.serviceDateProblem(date, today, all.termRecord);
     if (problem === 'missing') return setStatus('bk-status', 'Pick a real date.', 'error');
     if (problem) return setStatus('bk-status', 'That date is ' + problemText(termLabel(term), problem) + '.', 'error');
-    var hours = parseFloat(raw), key = 'bulk_' + C.nameKey(evName) + '_' + date.replace(/-/g, ''), updates = {}, now = new Date().toISOString();
+    var hours = parseFloat(raw), key = 'bulk_' + kind + '_' + C.nameKey(evName) + '_' + date.replace(/-/g, ''), updates = {}, now = new Date().toISOString();
     uids.forEach(function (uid) {
       updates['pdHours/' + term + '/' + uid + '/' + key] = { kind: kind, kindLabel: k.label || kind, title: evName, hours: hours, requestedHours: hours, date: date, name: name(uid), status: 'approved', submittedAt: firebase.database.ServerValue.TIMESTAMP, reviewedBy: me.uid, reviewedByName: me.name || '', reviewedAt: now, reviewNote: 'Credited by the PD chair', vouchedBy: '', description: '' };
     });
