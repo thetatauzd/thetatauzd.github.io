@@ -86,9 +86,9 @@
   function renderEventTypes() {
     var list = C.sortByOrder(C.values(S.eventTypes));
     $('et-tbody').innerHTML = list.map(function (t) {
-      return '<tr data-key="' + esc(t.key) + '"><td><code>' + esc(t.key) + '</code></td><td><input class="field et-label" value="' + esc(t.label) + '" style="max-width:180px; padding:0.3rem 0.4rem;"></td>' +
-        '<td><input class="field et-un" type="number" step="1" value="' + esc(t.unexcused) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td><td><input class="field et-ex" type="number" step="1" value="' + esc(t.excused) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td>' +
-        '<td><input class="field et-free" type="number" step="1" value="' + esc(t.freePerTerm || 0) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td><td>' + (noAttendedBox(t) ? '<span class="muted-note">Not used</span>' : '<input class="field et-att" type="number" step="1" value="' + esc(t.attended || 0) + '" style="max-width:70px; padding:0.3rem 0.4rem;">') + '</td><td><input class="field et-src" value="' + esc(t.source || '') + '" style="max-width:320px; padding:0.3rem 0.4rem;"></td></tr>';
+      return '<tr data-key="' + esc(t.key) + '"><td class="phone-hide"><code>' + esc(t.key) + '</code></td><td class="wide" data-label="Label"><input class="field et-label" value="' + esc(t.label) + '" style="max-width:180px; padding:0.3rem 0.4rem;"></td>' +
+        '<td data-label="Unexcused"><input class="field et-un" type="number" step="1" value="' + esc(t.unexcused) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td><td data-label="Excused"><input class="field et-ex" type="number" step="1" value="' + esc(t.excused) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td>' +
+        '<td data-label="Free / term"><input class="field et-free" type="number" step="1" value="' + esc(t.freePerTerm || 0) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td><td data-label="Attended">' + (noAttendedBox(t) ? '<span class="muted-note">Not used</span>' : '<input class="field et-att" type="number" step="1" value="' + esc(t.attended || 0) + '" style="max-width:70px; padding:0.3rem 0.4rem;">') + '</td><td class="wide" data-label="Source"><input class="field et-src" value="' + esc(t.source || '') + '" style="max-width:320px; padding:0.3rem 0.4rem;"></td></tr>';
     }).join('');
   }
   function saveEventTypes() {
@@ -118,10 +118,10 @@
     var list = C.sortByOrder(C.values(S.positions));
     var perms = C.PERMS.filter(function (p) { return p !== 'admin'; });
     $('pos-tbody').innerHTML = list.map(function (p) {
-      return '<tr data-key="' + esc(p.key) + '"><td><code>' + esc(p.key) + '</code></td><td><input class="field pos-label" value="' + esc(p.label) + '" style="max-width:220px; padding:0.3rem 0.4rem;"></td>' +
-        '<td><select class="field pos-group" style="max-width:120px; padding:0.3rem 0.4rem;">' + ['officer', 'board', 'chair'].map(function (g) { return '<option' + (p.group === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></td>' +
-        '<td><input class="field pos-order" type="number" value="' + esc(p.order || 0) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td>' +
-        '<td>' + perms.map(function (k) { return '<label style="display:inline-flex; gap:0.25rem; align-items:center; margin-right:0.6rem; font-size:0.85rem;"><input type="checkbox" class="pos-perm" data-p="' + k + '"' + ((p.perms || {})[k] ? ' checked' : '') + (lockedFor(k) ? ' disabled title="Only an admin can change this"' : '') + '> ' + esc(C.PERM_LABELS[k] || k) + '</label>'; }).join('') + '</td></tr>';
+      return '<tr data-key="' + esc(p.key) + '"><td class="phone-hide"><code>' + esc(p.key) + '</code></td><td class="fold-keep"><input class="field pos-label" aria-label="Label" value="' + esc(p.label) + '" style="max-width:220px; padding:0.3rem 0.4rem;">' + PortalAuth.ROW_MORE + '</td>' +
+        '<td data-label="Group"><select class="field pos-group" style="max-width:120px; padding:0.3rem 0.4rem;">' + ['officer', 'board', 'chair'].map(function (g) { return '<option' + (p.group === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></td>' +
+        '<td data-label="Order"><input class="field pos-order" type="number" value="' + esc(p.order || 0) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td>' +
+        '<td class="wide perm-cell" data-label="Can do">' + perms.map(function (k) { return '<label style="display:inline-flex; gap:0.25rem; align-items:center; margin-right:0.6rem; font-size:0.85rem;"><input type="checkbox" class="pos-perm" data-p="' + k + '"' + ((p.perms || {})[k] ? ' checked' : '') + (lockedFor(k) ? ' disabled title="Only an admin can change this"' : '') + '> ' + esc(C.PERM_LABELS[k] || k) + '</label>'; }).join('') + '</td></tr>';
     }).join('');
     $('pos-admin-hint').classList.toggle('hidden', !(lockedFor('settings')));
   }
@@ -153,8 +153,8 @@
     var list = C.sortByOrder(C.values(S.statuses));
     $('st-tbody').innerHTML = list.map(function (s) {
       var locked = s.key === 'pending' || s.key === 'active' || s.key === 'pnm';
-      return '<tr data-key="' + esc(s.key) + '"><td><code>' + esc(s.key) + '</code></td><td><input class="field st-label" value="' + esc(s.label) + '" style="max-width:200px; padding:0.3rem 0.4rem;"></td>' +
-        ['countsAsActive', 'chargedDues', 'votes'].map(function (f) { return '<td><input type="checkbox" class="st-' + f + '"' + (s[f] ? ' checked' : '') + (locked && f !== 'chargedDues' ? ' disabled' : '') + '></td>'; }).join('') + '</tr>';
+      return '<tr data-key="' + esc(s.key) + '"><td class="phone-hide"><code>' + esc(s.key) + '</code></td><td class="wide" data-label="Label"><input class="field st-label" value="' + esc(s.label) + '" style="max-width:200px; padding:0.3rem 0.4rem;"></td>' +
+        ['countsAsActive', 'chargedDues', 'votes'].map(function (f) { return '<td data-label="' + { countsAsActive: 'Counts as active', chargedDues: 'Charged dues', votes: 'Votes' }[f] + '"><input type="checkbox" class="st-' + f + '"' + (s[f] ? ' checked' : '') + (locked && f !== 'chargedDues' ? ' disabled' : '') + '></td>'; }).join('') + '</tr>';
     }).join('');
   }
   function saveStatuses() {

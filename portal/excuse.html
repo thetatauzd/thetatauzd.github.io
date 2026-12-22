@@ -6,7 +6,7 @@
   <title>Brother Portal – Request an excuse</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=68">
+  <link rel="stylesheet" href="css/portal.css?v=69">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -15,7 +15,7 @@
 <body class="auth-pending">
   <div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div>
   <header class="portal-header">
-    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>Request an excuse</h1></div>
+    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>ΘΤ ΖΔ Brother Portal</h1></div>
     <div class="user-info">
       <div class="nav-dropdown hidden" id="ops-dropdown">
         <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--ops" id="ops-dd-toggle">Chapter Ops</button>
@@ -42,7 +42,7 @@
       <div class="live-grid">
       <div class="live-main">
         <div class="portal-card">
-          <h2>Request an excused absence <span class="count-pill" id="x-term"></span></h2>
+          <h2>New request <span class="count-pill" id="x-term"></span></h2>
           <p class="step-hint" id="x-rule"></p>
 
           <h3 class="form-step"><span class="step-num">1</span> Which event?</h3>
@@ -81,7 +81,8 @@
           <label class="field-label" for="x-reason">Details</label>
           <textarea id="x-reason" class="field" rows="4" placeholder="What is keeping you from this event? Only you, the exec board and admins can read this."></textarea>
 
-          <h3 class="form-step"><span class="step-num">4</span> Proof <span style="font-weight:400; color:var(--muted);">(optional, up to 3 photos or screenshots)</span></h3>
+          <h3 class="form-step"><span class="step-num">4</span> Proof (optional)</h3>
+          <p class="step-hint" style="margin-top:0;">Up to 3 photos or screenshots.</p>
           <label class="btn secondary btn-small photo-add" for="x-photos">Add a photo<input type="file" id="x-photos" accept="image/*" multiple class="visually-hidden"></label>
           <div class="photo-preview" id="x-preview"></div>
 
@@ -104,11 +105,11 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=68"></script>
-  <script src="js/auth.js?v=68"></script>
-  <script src="js/ops-core.js?v=68"></script>
-  <script src="js/ops-db.js?v=68"></script>
-  <script src="js/ops-photos.js?v=68"></script>
-  <script src="js/excuse.js?v=68"></script>
+  <script src="js/firebase-config.js?v=69"></script>
+  <script src="js/auth.js?v=69"></script>
+  <script src="js/ops-core.js?v=69"></script>
+  <script src="js/ops-db.js?v=69"></script>
+  <script src="js/ops-photos.js?v=69"></script>
+  <script src="js/excuse.js?v=69"></script>
 </body>
 </html>

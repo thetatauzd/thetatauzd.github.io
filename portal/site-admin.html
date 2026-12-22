@@ -6,7 +6,7 @@
   <title>Brother Portal – Website</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=68">
+  <link rel="stylesheet" href="css/portal.css?v=69">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -18,7 +18,7 @@
     }
     .site-help { font-weight: 400; font-size: 1rem; color: var(--muted); }
     .site-form .site-help { margin: -0.5rem 0 0.9rem; }
-    .site-toggle { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .site-toggle { display: flex; gap: 0.75rem 1rem; flex-wrap: wrap; margin: 1rem 0; }
     .site-toggle label { display: flex; align-items: center; gap: 0.5rem; padding: 0.7rem 1rem; border: 2px solid var(--line); border-radius: var(--radius-card); min-height: 44px; cursor: pointer; margin: 0; }
     .site-toggle input { accent-color: var(--maroon); }
     .site-toggle label:has(input:checked) { border-color: var(--maroon); background: var(--maroon-50); }
@@ -49,6 +49,7 @@
     .site-actions .primary { background: var(--maroon); color: #fff; border-color: var(--maroon); font-weight: 600; padding: 0.7rem 1.4rem; font-size: 1rem; }
     .site-actions .primary:disabled { opacity: 0.6; cursor: not-allowed; }
     .site-actions .danger { color: var(--bad); border-color: var(--bad); margin-left: auto; }
+    @media (max-width: 768px) { .site-actions .danger { margin-left: 0; } }
     .site-status { margin-top: 0.6rem; font-size: 0.9375rem; min-height: 1.2em; }
     .site-status.error { color: var(--bad); }
     .site-status.ok { color: var(--good); }
@@ -62,7 +63,7 @@
 <body class="auth-pending">
   <div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div>
   <header class="portal-header">
-    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>Website</h1></div>
+    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>ΘΤ ΖΔ Brother Portal</h1></div>
     <div class="user-info">
       <div class="nav-dropdown hidden" id="admin-dropdown">
         <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--admin" id="admin-dd-toggle">Admin</button>
@@ -157,11 +158,11 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=68"></script>
-  <script src="js/auth.js?v=68"></script>
-  <script src="js/ops-core.js?v=68"></script>
-  <script src="js/ops-db.js?v=68"></script>
-  <script src="../js/rush-config.js?v=68"></script>
-  <script src="js/site-admin.js?v=68"></script>
+  <script src="js/firebase-config.js?v=69"></script>
+  <script src="js/auth.js?v=69"></script>
+  <script src="js/ops-core.js?v=69"></script>
+  <script src="js/ops-db.js?v=69"></script>
+  <script src="../js/rush-config.js?v=69"></script>
+  <script src="js/site-admin.js?v=69"></script>
 </body>
 </html>

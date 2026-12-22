@@ -416,6 +416,9 @@ button, input, select, textarea { font-family: inherit; }
   margin: 2rem auto;
 }
 
+.login-crest { display: block; box-sizing: content-box; width: 52px; height: 52px; margin: 0 auto; padding: 12px; object-fit: contain; border-radius: 50%; background: var(--maroon); box-shadow: inset 0 0 0 3px var(--maroon), inset 0 0 0 4px var(--gold); }
+.login-who, .login-how { text-align: center; text-wrap: balance; }
+.login-who { margin-bottom: 0.5rem; font-weight: 600; color: var(--maroon); }
 .login-card .btn-google {
   width: 100%;
   padding: 1rem 1.5rem;
@@ -986,6 +989,8 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
     -webkit-line-clamp: 2;
   }
 
+  body > .portal-header:has(> a) h1 { font-size: 1rem; }   /* login: room for "Back to site" beside it */
+
   .portal-header .user-info {
     flex: 0 1 auto;
     margin-left: auto;
@@ -1467,7 +1472,9 @@ main.ops-section.ft-page { max-width: 1500px; }
 .ops-section .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .ops-section .form-step { font-size: 1rem; margin: 1.25rem 0 0.45rem; display: flex; align-items: center; gap: 0.5rem; color: var(--maroon); }
 .ops-section .form-step .step-num { flex: 0 0 auto; }
-.ops-section .check-line { display: flex; gap: 0.55rem; align-items: center; min-height: 44px; font-size: 1rem; margin: 0; cursor: pointer; }   /* the whole line is the 44px tap area */
+.ops-section .check-line { display: flex; gap: 0.55rem; align-items: center; min-height: 44px; font-size: 1rem; line-height: 1.35; margin: 0; padding: 0.25rem 0; cursor: pointer; }   /* the whole line is the 44px tap area */
+.ops-section :not(.check-line) + .check-line, .ops-section .add-row + .btn { margin-top: 0.5rem; }
+.ops-section .req-actions + .status-line + .step-hint { margin-top: 1rem; }
 .ops-section .pick-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-card); max-height: 330px; overflow-y: auto; background: var(--paper); }
 .ops-section .pick-list li { border-bottom: 1px solid var(--line); }
 .ops-section .pick-list li:last-child { border-bottom: none; }
@@ -1715,13 +1722,73 @@ main.ops-section.ft-page { max-width: 1500px; }
   .stack-table td:first-child { order: 0; flex: 1 1 0%; min-width: 50%; display: block; padding: 0; font-weight: 700; color: var(--ink); text-align: left; white-space: normal; overflow-wrap: anywhere; }
   .stack-table td.stack-key { order: 1; flex: 0 0 auto; display: block; margin-left: auto; padding: 0; }
   .stack-table td.stack-meta { order: 3; flex: 0 1 auto; display: block; padding-top: 0.25rem; font-size: 0.9375rem; color: var(--muted); text-align: left; }
-  .stack-table td.stack-meta ~ td.stack-meta { border-left: 1px solid var(--line); padding-left: 0.5rem; }
+  .stack-table td.stack-meta:not(.stack-skip):not(:empty) ~ td.stack-meta { border-left: 1px solid var(--line); padding-left: 0.5rem; }
   .stack-table td.stack-meta::before { content: attr(data-label) ' '; font: inherit; text-transform: none; letter-spacing: normal; color: inherit; }
   .stack-table td.stack-note { order: 5; display: block; padding-top: 0.25rem; font-size: 0.9375rem; color: var(--muted); text-align: left; white-space: normal; overflow-wrap: break-word; }
-  .stack-table td.stack-meta:empty, .stack-table td.stack-note:empty { display: none; }
+  .stack-table td.stack-meta:empty, .stack-table td.stack-note:empty, .stack-table td.stack-skip { display: none; }   /* stack-skip: a cell with nothing to say (no date yet) */
   .stack-table td:first-child::before, .stack-table td.stack-key::before, .stack-table td.stack-note::before { display: none; }
   .stack-table td.section-empty { flex-basis: 100%; font-weight: 400; color: var(--muted); }
 }
+
+/* Edit table: a normal table on laptops; under 768px each row is a small form, two boxes per line, each under its
+   data-label (td.wide takes the whole line, td.phone-hide is left out). With row-fold on the table, a row shows only
+   its td.fold-keep until its Edit button is tapped (PortalAuth.ROW_MORE and openRows in js/auth.js). */
+.row-more { display: none !important; }
+@media (max-width: 768px) {
+  .edit-table, .edit-table tbody { display: block; overflow: visible; white-space: normal; }
+  .edit-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .edit-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; align-items: start; padding: 0.875rem 0; border-bottom: 1px solid var(--line); }
+  .edit-table tr:last-child { border-bottom: 0; }
+  .edit-table tr.group-row { display: block; padding: 0; border-bottom: 0; }
+  .edit-table tr.group-row th { display: block; }
+  .edit-table td { display: block; min-width: 0; padding: 0; border: 0; text-align: left; overflow-wrap: anywhere; }
+  .edit-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 0.25rem; font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .edit-table td.wide, .edit-table td.fold-keep, .edit-table td.section-empty { grid-column: 1 / -1; }
+  .edit-table td.phone-hide { display: none; }
+  .edit-table .field, .edit-table select, .edit-table input.roll-input { width: 100%; max-width: none !important; min-width: 0 !important; min-height: 44px; margin: 0; }
+  .edit-table input.roll-input { border-color: var(--line) !important; }
+  .edit-table input[type="checkbox"] { width: 22px; height: 22px; }
+  .row-fold td.fold-keep { position: relative; padding-right: 4.5rem; }
+  .row-fold .row-more { display: inline-flex !important; position: absolute; top: 0; right: 0; justify-content: flex-end; min-width: 3.5rem; }
+  .row-fold tr:not(.is-open):not(.group-row) > td:not(.fold-keep):not(.section-empty) { display: none; }
+  .row-fold tr:not(.is-open) .rename-btn { display: none; }
+  .edit-table .perm-cell label { width: 50%; min-height: 44px; margin: 0 !important; font-size: 1rem !important; }
+  /* Portal links: the arrows and Remove sit on the last line */
+  .links-table .link-move { order: 5; }
+  .links-table .link-del { order: 6; text-align: right; }
+  .links-table td[data-label="Hide"] { grid-column: 1 / -1; display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 0.5rem; min-height: 44px; }
+  .links-table td[data-label="Hide"]::before { margin: 0; }
+  .l-up, .l-down, .s-up, .s-down { min-width: 44px; justify-content: center; font-size: 1.25rem !important; }
+
+  .edit-table .pledged-in { white-space: normal; margin-top: 0.75rem; }
+  .edit-table .pledged-in select { margin-top: 0.25rem; }
+
+  /* A name is never cut short: it takes a second line, with the roll number after it */
+  .ops-section .brother-list li .bro-name { white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.3; }
+  /* The whole height of a name link in a list is easy to tap, without making the row taller */
+  .ops-section .stack-table td > a:first-child { display: inline-block; margin: -0.6875rem 0; padding: 0.6875rem 0; }
+  /* Search and choice boxes beside a heading take the full line */
+  .ops-section .connected-head .field { flex: 1 1 100%; max-width: none !important; }
+  .ops-section .setup-step { padding-bottom: 1rem; }
+
+  /* Room around text, tiles, boxes and lists */
+  .ops-section .step-hint { margin-bottom: 0.875rem; }
+  .ops-section .field-label { margin-top: 0.875rem; }
+  .ops-section .stat-grid + .step-hint, .ops-section .table-scroll + .step-hint { margin-top: 0.875rem; }
+  .ops-section .pick-list li.section-empty { padding: 0.75rem 0.8rem; }
+  :where(.ops-section) input[type="checkbox"] { width: 20px; height: 20px; flex: 0 0 auto; }
+  /* Chapter settings: two numbers per line */
+  #policy-groups .setup-step > .add-row:first-of-type > div { flex: 1 1 calc(50% - 0.375rem) !important; min-width: 0; max-width: calc(50% - 0.375rem); }
+}
+/* An odd tile out takes the whole line instead of leaving a gap beside it */
+@media (max-width: 1023px) {
+  .stat-grid > .stat-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .stat-grid > .stat-tile:last-child:nth-child(odd) .stat-value { font-size: 1.35rem; }   /* the size the narrower tiles above it get */
+}
+/* Links to the cards further down a long page (Demerits), below the laptop layout */
+.page-jump { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 1rem; }
+.page-jump a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.875rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); font-weight: 600; text-decoration: none !important; }
+@media (min-width: 1024px) { .page-jump { display: none; } }
 
 /* Stacked list: the same rows for lists that are never a table (Stats dues, service, excuses, past terms).
    <li class="stack-row"> holds a .stack-row-head (a .stack-row-title, then one .stack-row-key at the right: it drops
@@ -2089,7 +2156,7 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 .update-page .up-field-error { margin: 0 0 0.375rem; font-weight: 600; }
 .update-page .up-continue { margin-top: 0.75rem; }
 /* "Go on" under the page message (cannot load, no window) lines up with that message; the one under Send stays centred */
-.update-page > .up-continue { text-align: left; }
+.update-page > .up-continue { margin-bottom: 0.75rem; text-align: left; }
 
 /* ── Brother updates (brother-updates.html) ──
    One column (760px): the window line, four tiles, the tabs (Status, Not sent yet, Brother List) with Export to Excel
@@ -2915,6 +2982,7 @@ body:where(.page-regent) { min-height: 100vh; background: var(--maroon); color: 
 
 /* The narrowest phones (320px): 16px card padding instead of 20px, so the five scorecard choices stay 44px wide with the
    8px gap that keeps the pick's focus ring clear of the next choice */
+@media (max-width: 480px) { body > .portal-header > a { padding: 0.5rem 0.75rem; white-space: nowrap; } }
 @media (max-width: 340px) {
   :where(body.page-voting) main.portal-container > .portal-card { --card-pad: 16px; }
 }

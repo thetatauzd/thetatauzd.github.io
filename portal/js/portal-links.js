@@ -32,31 +32,33 @@
 
   // Home no longer draws icons, so there is no Icon column; a link keeps whatever icon it already has (toSections).
   function render() {
+    var open = PortalAuth.openRows($('pl-sections'));
     $('pl-sections').innerHTML = model.map(function (sec, si) {
       return '<div class="req-card" data-si="' + si + '"><div class="req-actions" style="margin:0 0 0.5rem;">' +
         '<input class="field s-title" value="' + esc(sec.title) + '" placeholder="Section title" style="font-weight:600; max-width:280px;">' +
         '<button type="button" class="btn-text s-up" title="Move section up">↑</button><button type="button" class="btn-text s-down" title="Move section down">↓</button>' +
         '<button type="button" class="btn-text s-del" style="color:var(--bad);">remove section</button></div>' +
-        '<div class="table-scroll"><table class="admin-table"><thead><tr><th></th><th>Label</th><th>Link</th><th>Who sees it</th><th>Hide</th><th></th></tr></thead><tbody>' +
+        '<div class="table-scroll"><table class="admin-table edit-table row-fold links-table"><thead><tr><th></th><th>Label</th><th>Link</th><th>Who sees it</th><th>Hide</th><th></th></tr></thead><tbody>' +
         sec.links.map(function (l, li) {
           var bad = l.url && !L.safeUrl(l.url);
-          return '<tr data-li="' + li + '"><td style="white-space:nowrap;"><button type="button" class="btn-text l-up">↑</button><button type="button" class="btn-text l-down">↓</button></td>' +
-            '<td><input class="field l-label" value="' + esc(l.label) + '" style="margin:0; min-width:150px;"></td>' +
-            '<td><input class="field l-url" value="' + esc(l.url) + '" placeholder="https://… or a portal page like tracker" style="margin:0; min-width:220px;' + (bad ? ' border-color:var(--bad);' : '') + '"></td>' +
-            '<td><select class="field l-aud" style="margin:0; min-width:11rem;">' + Object.keys(L.AUDIENCES).map(function (k) { return '<option value="' + k + '"' + (k === l.audience ? ' selected' : '') + '>' + esc(L.AUDIENCES[k]) + '</option>'; }).join('') + '</select></td>' +
-            '<td><input type="checkbox" class="l-hidden"' + (l.hidden ? ' checked' : '') + '></td>' +
-            '<td><button type="button" class="btn-text l-del" style="color:var(--bad);">remove</button></td></tr>';
+          return '<tr data-li="' + li + '" data-key="' + esc(sec.key + '/' + l.key) + '"><td class="link-move" style="white-space:nowrap;"><button type="button" class="btn-text l-up">↑</button><button type="button" class="btn-text l-down">↓</button></td>' +
+            '<td class="fold-keep"><input class="field l-label" aria-label="Label" value="' + esc(l.label) + '" style="margin:0; min-width:150px;">' + PortalAuth.ROW_MORE + '</td>' +
+            '<td class="wide" data-label="Link"><input class="field l-url" value="' + esc(l.url) + '" placeholder="https://… or a portal page like tracker" style="margin:0; min-width:220px;' + (bad ? ' border-color:var(--bad);' : '') + '"></td>' +
+            '<td class="wide" data-label="Who sees it"><select class="field l-aud" style="margin:0; min-width:11rem;">' + Object.keys(L.AUDIENCES).map(function (k) { return '<option value="' + k + '"' + (k === l.audience ? ' selected' : '') + '>' + esc(L.AUDIENCES[k]) + '</option>'; }).join('') + '</select></td>' +
+            '<td data-label="Hide"><input type="checkbox" class="l-hidden"' + (l.hidden ? ' checked' : '') + '></td>' +
+            '<td class="link-del"><button type="button" class="btn-text l-del" style="color:var(--bad);">remove</button></td></tr>';
         }).join('') + '</tbody></table></div>' +
         '<button type="button" class="btn ghost btn-small l-add" style="margin-top:0.5rem;">+ Add a link</button></div>';
     }).join('') || '<p class="section-empty">No sections. Add one below.</p>';
 
+    PortalAuth.openRows($('pl-sections'), open);
     $('pl-sections').querySelectorAll('[data-si]').forEach(function (card) {
       var si = +card.getAttribute('data-si'), sec = model[si];
       card.querySelector('.s-title').addEventListener('input', function () { sec.title = this.value; preview(); });
       card.querySelector('.s-up').addEventListener('click', function () { move(model, si, -1); render(); });
       card.querySelector('.s-down').addEventListener('click', function () { move(model, si, 1); render(); });
       card.querySelector('.s-del').addEventListener('click', function () { if (confirm('Remove the "' + sec.title + '" section and its links?')) { model.splice(si, 1); render(); } });
-      card.querySelector('.l-add').addEventListener('click', function () { sec.links.push({ key: newKey('l'), label: '', url: '', icon: 'link', audience: 'all', hidden: false }); render(); });
+      card.querySelector('.l-add').addEventListener('click', function () { var k = newKey('l'); sec.links.push({ key: k, label: '', url: '', icon: 'link', audience: 'all', hidden: false }); render(); PortalAuth.openRows($('pl-sections'), [sec.key + '/' + k]); });
       card.querySelectorAll('tr[data-li]').forEach(function (tr) {
         var li = +tr.getAttribute('data-li'), l = sec.links[li];
         tr.querySelector('.l-label').addEventListener('input', function () { l.label = this.value; preview(); });

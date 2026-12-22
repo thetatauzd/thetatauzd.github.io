@@ -70,7 +70,7 @@
         var m = attendance[ev.key] && attendance[ev.key][uid];
         var typeDef = S.eventTypes[ev.type] || S.eventTypes.other, credit = Number(typeDef.attended) || 0;   // the same type the math uses
         var cell = !m ? '<span class="muted-note">not on roll call</span>' : (m.present ? pill('Present', 'good') + (credit ? ' <span class="muted-note">' + credit + '</span>' : '') : (excMap[ev.key] ? pill('Excused', 'good') : pill('Absent', credit && !(typeDef.unexcused || typeDef.excused) ? '' : 'bad')));
-        return '<tr><td>' + esc(ev.title) + '</td><td class="stack-meta">' + esc(fmtDate(ev.date)) + '</td><td class="stack-meta">' + esc(typeDef.label) + '</td><td class="stack-key">' + cell + '</td></tr>';
+        return '<tr><td>' + esc(ev.title) + '</td><td class="stack-meta' + (ev.date ? '' : ' stack-skip') + '">' + esc(fmtDate(ev.date)) + '</td><td class="stack-meta">' + esc(typeDef.label) + '</td><td class="stack-key">' + cell + '</td></tr>';
       }).join('') : '<tr><td colspan="4" class="section-empty">No attendance taken yet.</td></tr>';
     }
     show('sec-timeline', canStanding); show('sec-attendance', canStanding);

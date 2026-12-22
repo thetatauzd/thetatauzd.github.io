@@ -6,12 +6,13 @@
   <title>Brother Portal – Newsletters</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=68">
+  <link rel="stylesheet" href="css/portal.css?v=69">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <style id="auth-wall">.auth-pending>header,.auth-pending>main,.auth-pending>.portal-container{display:none!important}.auth-spinner{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f5f5f5;z-index:9999}.auth-spinner .sp{width:40px;height:40px;border:4px solid #eee;border-top-color:#8B0000;border-radius:50%;animation:authspin .7s linear infinite}@keyframes authspin{to{transform:rotate(360deg)}}</style>
   <style>
+    .newsletter-form { margin-top: 1.25rem; }
     .newsletter-form label {
       display: block;
       margin-bottom: 0.25rem;
@@ -136,12 +137,16 @@
     }
     /* On a phone the select goes under its label, so it stays inside the card */
     @media (max-width: 768px) {
-      .nl-row-photo .nl-photo-select { display: block; width: 100%; margin-top: 0.25rem; }
+      .nl-row-photo .nl-photo-select { display: block; width: 100%; max-width: none; margin-top: 0.25rem; }
+      #newsletters-admin-table td.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; white-space: normal; }
+      #newsletters-admin-table td.actions > * { margin: 0 !important; }
+      #newsletters-admin-table td.wide:first-child { font-weight: 600; }
     }
     .nl-subscribers-summary {
       margin: 0;
       font-weight: 600;
     }
+    p + .nl-subscribers-summary { margin-top: 0.75rem; }
     .nl-subscribers-summary.muted { color: var(--muted); font-weight: 400; }
     .nl-subscribers-summary.error { color: var(--bad); }
     .nl-mail-note {
@@ -173,7 +178,7 @@
 <body class="auth-pending">
   <div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div>
   <header class="portal-header">
-    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>Newsletters</h1></div>
+    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>ΘΤ ΖΔ Brother Portal</h1></div>
     <div class="user-info">
       <div class="nav-dropdown hidden" id="ops-dropdown">
         <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--ops" id="ops-dd-toggle">Chapter Ops</button>
@@ -234,7 +239,7 @@
 
     <div class="portal-card">
       <h2>Published newsletters</h2>
-      <table class="admin-table" id="newsletters-admin-table">
+      <table class="admin-table edit-table" id="newsletters-admin-table">
         <thead>
           <tr>
             <th>Title</th>
@@ -251,9 +256,9 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=68"></script>
-  <script src="js/auth.js?v=68"></script>
-  <script src="../js/newsletter-config.js?v=68"></script>
-  <script src="js/newsletters.js?v=68"></script>
+  <script src="js/firebase-config.js?v=69"></script>
+  <script src="js/auth.js?v=69"></script>
+  <script src="../js/newsletter-config.js?v=69"></script>
+  <script src="js/newsletters.js?v=69"></script>
 </body>
 </html>

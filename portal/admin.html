@@ -6,7 +6,7 @@
   <title>Brother Portal – User management</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=68">
+  <link rel="stylesheet" href="css/portal.css?v=69">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -45,7 +45,7 @@
 <body class="auth-pending">
   <div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div>
   <header class="portal-header">
-    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>User management</h1></div>
+    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>ΘΤ ΖΔ Brother Portal</h1></div>
     <div class="user-info">
       <div class="nav-dropdown hidden" id="ops-dropdown">
         <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--ops" id="ops-dd-toggle">Chapter Ops</button>
@@ -86,7 +86,7 @@
     <div class="portal-card" id="card-pending">
       <h2>Pending approval <span class="count-pill" id="count-pending"></span></h2>
       <p class="step-hint">New registrations. <strong>Approve as</strong> starts on the category they asked for; change it first if that is wrong. The name and roll are typed by the person: check them against the Brother List.</p>
-      <div class="table-scroll"><table class="admin-table">
+      <div class="table-scroll"><table class="admin-table edit-table">
         <thead><tr><th>Name</th><th>Email</th><th>Roll #</th><th>Approve as</th><th></th></tr></thead>
         <tbody id="tbody-pending"></tbody>
       </table></div>
@@ -105,8 +105,8 @@
           <option value="positions">Show: Officers &amp; chairs</option>
         </select>
       </div>
-      <p class="step-hint">Status controls dues, quorum and voting. <strong>Pledged in</strong> gives a new brother the pledge rules for the term they pledged: the pledge service hours, no brother dues and no roll-over. It is set when a pledge is made active. It can only be the current term, so set it before Semester Setup starts the next one. Positions grant what each person can do on the site (permissions are shown under the name). Roll numbers are digits only. The pledge class under each name comes from the Family Tree, matched by roll number and last name: change it on the Family Tree.</p>
-      <div class="table-scroll"><table class="admin-table" id="members-table">
+      <details class="panel-collapse"><summary>What these columns do</summary><p class="step-hint">Status controls dues, quorum and voting. <strong>Pledged in</strong> gives a new brother the pledge rules for the term they pledged: the pledge service hours, no brother dues and no roll-over. It is set when a pledge is made active. It can only be the current term, so set it before Semester Setup starts the next one. Positions grant what each person can do on the site (permissions are shown under the name). Roll numbers are digits only. The pledge class under each name comes from the Family Tree, matched by roll number and last name: change it on the Family Tree.</p></details>
+      <div class="table-scroll"><table class="admin-table edit-table row-fold" id="members-table">
         <thead><tr><th>Name</th><th>Roll #</th><th>Status</th><th>Positions</th><th>Access</th><th></th></tr></thead>
         <tbody id="tbody-members"></tbody>
       </table></div>
@@ -116,11 +116,11 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=68"></script>
-  <script src="js/auth.js?v=68"></script>
-  <script src="js/ops-core.js?v=68"></script>
-  <script src="js/family-tree-core.js?v=68"></script>
-  <script src="js/ops-db.js?v=68"></script>
-  <script src="js/admin.js?v=68"></script>
+  <script src="js/firebase-config.js?v=69"></script>
+  <script src="js/auth.js?v=69"></script>
+  <script src="js/ops-core.js?v=69"></script>
+  <script src="js/family-tree-core.js?v=69"></script>
+  <script src="js/ops-db.js?v=69"></script>
+  <script src="js/admin.js?v=69"></script>
 </body>
 </html>

@@ -143,6 +143,7 @@
     $('ft-import-row').classList.toggle('hidden', !(empty && isAdmin));
     draw();
     if (!keepView || !view.fitted) fit();
+    if (!opened && !empty) { opened = true; openOnMe(); }
   }
 
   function summary() {
@@ -300,19 +301,32 @@
     var s = Math.min(st.w / size.w, st.h / size.h, 1.2);
     view.s = Math.max(s, 0.08);
     view.tx = Math.max(0, (st.w - size.w * view.s) / 2); view.ty = Math.max(0, (st.h - size.h * view.s) / 2);
-    view.fitted = true;
+    view.fitted = true; view.whole = true;
     applyView();
   }
   function zoomAt(factor, cx, cy) {
     var ns = Math.min(3, Math.max(0.08, view.s * factor));
     view.tx = cx - (cx - view.tx) * (ns / view.s); view.ty = cy - (cy - view.ty) * (ns / view.s);
-    view.s = ns; applyView();
+    view.s = ns; view.whole = false; applyView();
   }
   function centerOn(id, scale) {
     var p = pt(id), st = stageSize();
     view.s = scale || Math.max(view.s, 1);
     view.tx = st.w / 2 - (p.x + G.nodeW / 2) * view.s; view.ty = st.h / 2 - (p.y + G.nodeH / 2) * view.s;
+    view.whole = false;
     applyView();
+  }
+  /** The signed-in brother's own card: by roll number when the names agree (the profile match's rule), else by name. */
+  function findMe() {
+    var byRoll = T.memberByRoll(members, me.rollNumber, me.name), hit = byRoll ? fullIdx.byId[byRoll] : null;
+    if (!hit && me.name) hit = T.search(fullIdx, me.name, 1)[0];
+    return hit || null;
+  }
+  /** On a phone the whole chapter is too small to read, so the page opens on his own family; Fit shows everyone. */
+  var opened = false;
+  function openOnMe() {
+    var hit = window.innerWidth < 768 ? findMe() : null;
+    if (hit && idx.byId[hit.id]) centerOn(hit.id, 0.75);
   }
 
   function wireStage() {
@@ -334,12 +348,12 @@
         var f = dist(a, b) / (pinch.d || 1), mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
         var ns = Math.min(3, Math.max(0.08, pinch.s * f));
         var px = pinch.mx - r.left, py = pinch.my - r.top;
-        view.tx = mx - (px - pinch.tx) * (ns / pinch.s); view.ty = my - (py - pinch.ty) * (ns / pinch.s); view.s = ns;
+        view.tx = mx - (px - pinch.tx) * (ns / pinch.s); view.ty = my - (py - pinch.ty) * (ns / pinch.s); view.s = ns; view.whole = false;
         moved = true; applyView();
       } else if (start) {
         var dx = e.clientX - start.x, dy = e.clientY - start.y;
         if (Math.abs(dx) + Math.abs(dy) > 6) moved = true;
-        view.tx = start.tx + dx; view.ty = start.ty + dy; applyView();
+        view.tx = start.tx + dx; view.ty = start.ty + dy; if (moved) view.whole = false; applyView();
       }
     });
     function up(e) {
@@ -364,7 +378,7 @@
     $('ft-zoom-in').addEventListener('click', function () { var s = stageSize(); zoomAt(1.3, s.w / 2, s.h / 2); });
     $('ft-zoom-out').addEventListener('click', function () { var s = stageSize(); zoomAt(1 / 1.3, s.w / 2, s.h / 2); });
     $('ft-fit').addEventListener('click', fit);
-    window.addEventListener('resize', function () { sizeStage(); if (view.fitted) fit(); });
+    window.addEventListener('resize', function () { sizeStage(); if (view.fitted && view.whole) fit(); });   // a phone's keyboard or address bar resizes the page: keep his zoom
     sizeStage();
     setTimeout(function () { var h = $('ft-hint'); if (h) h.classList.add('fade'); }, 6000);
   }
@@ -614,9 +628,7 @@
     document.addEventListener('click', function (e) { if (!e.target.closest('.ft-search-wrap')) res.classList.add('hidden'); });
     $('ft-family').addEventListener('change', function () { setFamily(this.value); });
     $('ft-me').addEventListener('click', function () {
-      var byRoll = T.memberByRoll(members, me.rollNumber, me.name);   // the profile match's rule: one member, and the names agree
-      var hit = byRoll ? fullIdx.byId[byRoll] : null;
-      if (!hit && me.name) hit = T.search(fullIdx, me.name, 1)[0];
+      var hit = findMe();
       if (hit) select(hit.id); else $('ft-summary').textContent = 'You are not in the tree yet. ' + (canEdit ? 'Press + Add brother.' : 'Ask an officer to add you.');
     });
     $('ft-export').addEventListener('click', showExport);

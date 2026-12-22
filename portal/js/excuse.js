@@ -70,7 +70,7 @@
     $('x-mine').innerHTML = mine.length ? mine.map(function (x) {
       var ev = x.eventId ? (facts.events[x.eventId] || { title: x.eventId }) : { title: x.eventText || 'Unlisted event', date: x.eventDate };
       return '<div class="req-card"><div class="req-head"><strong>' + esc(ev.title) + '</strong> ' + pill(x.status, statusCls(x.status)) + '</div>' +
-        '<div class="pick-sub">' + esc(ev.date ? fmtDate(ev.date) : '') + ' · ' + esc(KIND_LABEL[x.kind || 'absent']) + (x.time ? ' around ' + esc(x.time) : '') + (x.lateSubmission ? ' · sent inside the ' + p.excuseHoursBefore + '-hour window' : '') + '</div>' +
+        '<div class="pick-sub">' + esc(ev.date ? fmtDate(ev.date) + ' · ' : '') + esc(KIND_LABEL[x.kind || 'absent']) + (x.time ? ' around ' + esc(x.time) : '') + (x.lateSubmission ? ' · sent inside the ' + p.excuseHoursBefore + '-hour window' : '') + '</div>' +
         '<div class="req-body">' + esc(x.reason || '') + '</div>' +
         (x.reviewNote ? '<div class="req-note">Standards: ' + esc(x.reviewNote) + '</div>' : '') +
         PortalPhotos.buttonsHtml('excuse', term, me.uid, x.photoIds) +

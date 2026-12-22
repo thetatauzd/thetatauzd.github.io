@@ -6,7 +6,7 @@
   <title>Brother Portal – Chapter settings</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=68">
+  <link rel="stylesheet" href="css/portal.css?v=69">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -15,7 +15,7 @@
 <body class="auth-pending">
   <div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div>
   <header class="portal-header">
-    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>Chapter settings</h1></div>
+    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>ΘΤ ΖΔ Brother Portal</h1></div>
     <div class="user-info">
       <div class="nav-dropdown hidden" id="ops-dropdown">
         <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--ops" id="ops-dd-toggle">Chapter Ops</button>
@@ -54,7 +54,7 @@
     <div class="portal-card">
       <h2>Event types</h2>
       <p class="step-hint">What each kind of absence costs. "Free per term" only applies to unexcused absences of that type. "Attended": points for attending. Use a negative number for a credit, e.g. -2.</p>
-      <div class="table-scroll"><table class="admin-table"><thead><tr><th>Key</th><th>Label</th><th>Unexcused</th><th>Excused</th><th>Free / term</th><th>Attended</th><th>Source</th></tr></thead><tbody id="et-tbody"></tbody></table></div>
+      <div class="table-scroll"><table class="admin-table edit-table"><thead><tr><th>Key</th><th>Label</th><th>Unexcused</th><th>Excused</th><th>Free / term</th><th>Attended</th><th>Source</th></tr></thead><tbody id="et-tbody"></tbody></table></div>
       <div class="add-row" style="margin-top:0.5rem; align-items:center;">
         <input id="et-new" class="field" placeholder="New type label" style="max-width:220px;">
         <button type="button" class="btn ghost btn-small" id="btn-et-add" style="margin:0;">Add type</button>
@@ -66,7 +66,7 @@
     <div class="portal-card">
       <h2>Positions</h2>
       <p class="step-hint">Officers, boards and committee chairs, and what each one can do on the site. Assign them to people on User Management.</p>
-      <div class="table-scroll"><table class="admin-table"><thead><tr><th>Key</th><th>Label</th><th>Group</th><th>Order</th><th>Can do</th></tr></thead><tbody id="pos-tbody"></tbody></table></div>
+      <div class="table-scroll"><table class="admin-table edit-table row-fold"><thead><tr><th>Key</th><th>Label</th><th>Group</th><th>Order</th><th>Can do</th></tr></thead><tbody id="pos-tbody"></tbody></table></div>
       <p class="step-hint hidden" id="pos-admin-hint">Only an admin can grant Settings, Standards, Family tree or Member records access.</p>
       <div class="add-row" style="margin-top:0.5rem; align-items:center;">
         <input id="pos-new" class="field" placeholder="New position label" style="max-width:220px;">
@@ -79,7 +79,7 @@
 
     <div class="portal-card">
       <h2>Member statuses</h2>
-      <div class="table-scroll"><table class="admin-table"><thead><tr><th>Key</th><th>Label</th><th>Counts as active</th><th>Charged dues</th><th>Votes</th></tr></thead><tbody id="st-tbody"></tbody></table></div>
+      <div class="table-scroll"><table class="admin-table edit-table"><thead><tr><th>Key</th><th>Label</th><th>Counts as active</th><th>Charged dues</th><th>Votes</th></tr></thead><tbody id="st-tbody"></tbody></table></div>
       <div class="add-row" style="margin-top:0.5rem; align-items:center;">
         <button type="button" class="btn btn-primary btn-small" id="btn-st-save" style="margin:0;">Save statuses</button>
         <span class="status-line" id="st-status" style="margin:0;"></span>
@@ -94,10 +94,10 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=68"></script>
-  <script src="js/auth.js?v=68"></script>
-  <script src="js/ops-core.js?v=68"></script>
-  <script src="js/ops-db.js?v=68"></script>
-  <script src="js/settings.js?v=68"></script>
+  <script src="js/firebase-config.js?v=69"></script>
+  <script src="js/auth.js?v=69"></script>
+  <script src="js/ops-core.js?v=69"></script>
+  <script src="js/ops-db.js?v=69"></script>
+  <script src="js/settings.js?v=69"></script>
 </body>
 </html>
