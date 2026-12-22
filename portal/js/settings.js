@@ -144,7 +144,7 @@
     var label = $('pos-new').value.trim(); if (!label) return;
     var key = C.nameKey(label); if (S.positions[key]) return setStatus('pos-status', 'That key already exists.', 'error');
     S.positions[key] = { label: label, group: 'chair', order: 60, perms: {} };
-    $('pos-new').value = ''; renderPositions(); setStatus('pos-status', 'Added — tick what it can do and click Save positions.');
+    $('pos-new').value = ''; renderPositions(); PortalAuth.openRows($('pos-tbody'), [key]); setStatus('pos-status', 'Added — tick what it can do and click Save positions.');
   }
 
   // ── Statuses ──

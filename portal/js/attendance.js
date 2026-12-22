@@ -45,7 +45,11 @@
       return '<tr class="ev-row" data-id="' + esc(ev.key) + '"' + cls + '><td><strong>' + esc(ev.title) + '</strong></td><td class="stack-meta' + (ev.date ? '' : ' stack-skip') + '">' + esc(C.shortDate(ev.date)) + '</td><td class="stack-meta">' + esc(typeDef.label) + '</td><td class="stack-key">' +
         (ev.recorded ? present + ' / ' + Object.keys(att).length : '<span style="color:var(--muted);">not taken</span>') + '</td></tr>';
     }).join('') : '<tr><td colspan="4" class="section-empty">No events yet. Add the first one below.</td></tr>';
-    $('ev-tbody').querySelectorAll('.ev-row').forEach(function (tr) { tr.addEventListener('click', function () { select(this.getAttribute('data-id')); }); });
+    $('ev-tbody').querySelectorAll('.ev-row').forEach(function (tr) { tr.addEventListener('click', function () {
+      select(this.getAttribute('data-id'));
+      // Below 1024px the roll sits under the whole list of events, so a tap goes to it.
+      if (window.innerWidth < 1024) $('card-take').scrollIntoView({ block: 'start' });
+    }); });
   }
 
   function renderTypeSelect() {
@@ -105,8 +109,6 @@
     } else if (draft) clearDraft();
     $('ed-title').value = ev.title || ''; $('ed-date').value = ev.date || ''; $('ed-time').value = ev.time || ''; $('ed-type').value = ev.type || 'other';
     renderList(); renderEvents();
-    // Below 1024px the roll sits under the whole list of events, so a tap goes to it.
-    if (window.innerWidth < 1024) $('card-take').scrollIntoView({ block: 'start' });
   }
 
   function renderList() {

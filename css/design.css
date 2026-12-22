@@ -220,9 +220,6 @@ p + .rows { margin-top: 22px; }
   .figures div { padding-left: 14px; }
   .figures b { font-size: 36px; }
   .shoes, .columns--four { grid-template-columns: 1fr 1fr; gap: 28px 14px; }
-  .logos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .logos li { height: 76px; padding: 10px 11px; }
-  .logos img { max-height: 38px; }
   .columns, .rush-graphics-grid, .facts, .facts > div:first-child, .signup-fields { grid-template-columns: 1fr; }
   .columns--four, .columns--photos { grid-template-columns: 1fr 1fr; }
   .columns--photos { gap: 14px; }
@@ -244,6 +241,9 @@ p + .rows { margin-top: 22px; }
   .actions { margin-top: 22px; }
   .print { padding: 10px; }
   .print--wide { margin-bottom: 28px; }
+  .logos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .logos li { height: 76px; padding: 10px 11px; }
+  .logos img { max-height: 38px; }
   .head { margin-bottom: 26px; }
   .majors { columns: 1; }
   .majors li { padding: 3px 0; line-height: 1.45; }
