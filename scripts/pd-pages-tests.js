@@ -100,6 +100,8 @@ function row(pg, key) { return pg.all('#pk-tbody tr').filter(function (t) { retu
   function names(pg, sel) { return pg.all(sel).map(function (e) { return e.textContent; }); }
   p = await open('pd-hours', makeDb(w), 'AD'); eq('Progress and Credit an event: Active brothers who owe hours only', [names(p, '#pg-tbody a'), names(p, '#bk-list .bro-name')], [['Ann Example'], ['Ann Example']]);
   has('and it says what falling short costs', p.text('pg-penalty'), /gets 1 demerit per missing hour next term\. Pledges owe no PD hours/);
+  w = world(); w.settings.currentTerm = 'F26'; delete w.terms.F26.closedAt; p = await open('pd-hours', makeDb(w), 'AD');
+  eq('before Spring 2027 the page says when they start, with no list and nothing to credit', [/start in Spring 2027/.test(p.text('pd-off')), p.$('card-progress').classList.contains('hidden'), p.$('card-credit').classList.contains('hidden')], [true, true, true]);
   p = await open('pd-hours', makeDb(world()), 'AD'); eq('a brother of last term\'s class owes them', names(p, '#pg-tbody a'), ['Ann Example', 'Ben Example']);
   w = world(); w.pledgeClasses = { c1: { name: 'Spring 2027', term: 'S27', startDate: '2027-02-01' } }; w.pledges = { P: { classId: 'c1' } };
   p = await open('marshal', makeDb(w), 'AD'); eq('Marshal: nothing about PD hours', [p.all('#rd-tbody tr').length, /PD/.test(p.text('rd-rules') + p.text('rd-tbody'))], [1, false]);
