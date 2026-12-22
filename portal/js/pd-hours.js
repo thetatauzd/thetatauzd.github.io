@@ -153,11 +153,23 @@
     uids.forEach(function (uid) {
       updates['pdHours/' + term + '/' + uid + '/' + key] = { kind: kind, kindLabel: k.label || kind, title: evName, hours: hours, requestedHours: hours, date: date, name: name(uid), status: 'approved', submittedAt: firebase.database.ServerValue.TIMESTAMP, reviewedBy: me.uid, reviewedByName: me.name || '', reviewedAt: now, reviewNote: 'Credited by the PD chair', vouchedBy: '', description: '' };
     });
-    if (!confirm('Credit ' + hoursWord(hours) + ' for "' + evName + '" to ' + uids.length + (uids.length === 1 ? ' person?' : ' people?'))) return;
+    if (!confirm('Credit ' + hoursWord(hours) + ' (' + (k.label || kind) + ') for "' + evName + '" to ' + uids.length + (uids.length === 1 ? ' person?' : ' people?'))) return;
+    // The same event under another kind: a wrong kind being put right, or two things on one day.
+    var other = {}, others = [];
+    uids.forEach(function (uid) {
+      var mine = (all.pdHours || {})[uid] || {};
+      Object.keys(mine).forEach(function (id) {
+        var e = mine[id];
+        if (id === key || id !== key.replace('bulk_' + kind + '_', 'bulk_' + e.kind + '_') || e.status !== 'approved' || !(e.hours > 0)) return;
+        other['pdHours/' + term + '/' + uid + '/' + id] = null; if (others.indexOf(e.kindLabel || e.kind) === -1) others.push(e.kindLabel || e.kind);
+      });
+    });
+    var replace = others.length > 0 && confirm('"' + evName + '" on that day is already credited as ' + others.join(' and ') + '.\n\nOK: replace that credit with this one.\nCancel: keep both.');
+    if (replace) Object.keys(other).forEach(function (p) { updates[p] = null; });
     var btn = $('btn-bulk'); btn.disabled = true;
     PortalOps.db.ref().update(updates).then(function () {
       setStatus('bk-status', 'Credited ' + uids.length + '.', 'success'); bkSel = {}; $('bk-event').value = '';
-      PortalOps.logChange(term, 'pd', key, 'Credited ' + hours + 'h PD for ' + evName + ' to ' + uids.length + ' people', me);
+      PortalOps.logChange(term, 'pd', key, 'Credited ' + hours + 'h PD (' + (k.label || kind) + ') for ' + evName + ' to ' + uids.length + ' people' + (replace ? ', in place of ' + others.join(' and ') : ''), me);
       return reload();
     }).catch(function (err) { setStatus('bk-status', err.message || 'Could not save. Try again.', 'error'); })
       .then(function () { btn.disabled = false; });

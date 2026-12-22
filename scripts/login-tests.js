@@ -69,6 +69,7 @@ var cases = [
   ['the update page with its own ?return= is followed', { search: q('/portal/update?return=%2Fportal%2Ftracker') }, '/portal/update?return=%2Fportal%2Ftracker'],
   ['a portal page with a query is followed', { search: q('/portal/tracker?term=F26') }, '/portal/tracker?term=F26'],
   ['no ?redirect= goes to the portal', { search: '' }, '/portal'],
+  ['a #part of the address is kept', { search: q('/portal/minutes?term=S27#m-abc') }, '/portal/minutes?term=S27#m-abc'],
   ['a javascript: address that names the portal is never followed', { search: '?redirect=javascript%3Aalert(document.domain)%2F%2Fportal' }, '/portal/'],
   ['a javascript: address in mixed case is never followed', { search: q('JaVaScRiPt:alert(1)//portal/') }, '/portal/'],
   ['another site with /portal in its path is never followed', { search: q('https://evil.example/portal') }, '/portal/'],

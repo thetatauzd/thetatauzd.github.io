@@ -1,6 +1,6 @@
 /**
  * Write minutes (attendance capability: the Scribe and exec). The draft saves itself to minutesDrafts/{term}/{id}, which
- * brothers cannot read; Publish writes minutes/{term}/{id} and removes the draft in one update.
+ * brothers cannot read; Publish writes minutes/{term}/{id}, then removes the draft.
  * Nothing typed may get lost: a save never goes over someone else's, the form is locked while one step runs (step), and
  * what is not saved yet is also kept on this device (keep). Tests: scripts/minutes-edit-tests.js.
  */
@@ -11,8 +11,8 @@
   var me = null, term = null, S = null, directory = {}, events = {}, drafts = {}, live = {};
   var id = null, dirty = false, timer = null, saving = null, conflict = false, busy = false, dropping = false, tried = false;
   var stamp = null, seen = null;   // what this page last read or wrote: the draft's updatedAt, and version() of the published one
-  var sent, sentLive = null;       // the same two for the last write that was sent: it may arrive although the answer never does
-  var kept = {}, slot = '', TAB = Math.random().toString(36).slice(2, 8);   // copies on this device (keep); each tab has its own
+  var sent;                        // the updatedAt of the last draft that was sent: it may arrive although the answer never does
+  var kept = {}, TAB = Math.random().toString(36).slice(2, 8);   // copies on this device (keep); each tab has its own
   var picked = '', roll = Promise.resolve(), rollNote = '';   // the chapter picked last, and its roll call being read
   var CONFLICT = 'Someone else changed these minutes since you opened them, so your changes are not saved. Copy what you need, then press Open the newer version at the bottom.';
   var SLOW = 'No answer yet. Check your connection and keep this page open.';
@@ -137,25 +137,27 @@
       .then(function () { clearTimeout(slow); lock(false); if (id) renderState(); });
   }
 
-  /** Shows minutes k. was: { stamp, seen } and, from a copy on this device, { sent, sentLive, slot }. */
+  /** Shows minutes k. was: { stamp, seen } and, from a copy on this device, { sent }. */
   function begin(k, m, was) {
-    id = k; stamp = was.stamp || null; seen = was.seen || null; sent = was.sent; sentLive = was.sentLive || null; slot = was.slot || keepKey(k) + ':' + TAB;
+    id = k; stamp = was.stamp || null; seen = was.seen || null; sent = was.sent;
     dirty = false; conflict = false;
     show('editor', true); fill(m); $('editor').scrollIntoView();
   }
   function close() { clearTimeout(timer); id = null; dirty = false; conflict = false; show('editor', false); }
-  function load(k) {
+  /** Opens minutes k: what this device kept goes first, unless stored asks for what the database has. */
+  function load(k, stored) {
     return Promise.all([val(draftPath(k)), val(livePath(k))]).then(function (r) {
       if (r[0]) drafts[k] = r[0]; else delete drafts[k];
       if (r[1]) live[k] = r[1]; else delete live[k];
       readKept();
       renderItems();
-      if (kept[k]) { begin(k, kept[k].m, kept[k]); delete kept[k]; dirty = true; return save(); }   // what this device kept goes first; save() sees whether it still may
+      var x = !stored && kept[k];
+      if (x) { begin(k, x.m, x); if (keep()) unkeep(x.key); delete kept[k]; dirty = true; return save(); }   // now this tab's copy; save() sees whether it still may
       if (!r[0] && !r[1]) { close(); throw plain('That draft is not there any more. Someone deleted it.'); }
       begin(k, r[0] || r[1], { stamp: r[0] && r[0].updatedAt, seen: version(r[1]) }); say('');
     });
   }
-  function open(k) { return step('Opening…', 'Could not open it.', function () { return leave().then(function () { return load(k); }); }); }
+  function open(k, stored) { return step('Opening…', 'Could not open it.', function () { return leave().then(function () { return load(k, stored); }); }); }
   function startNew() {
     return step('', 'Could not start new minutes.', function () {
       return leave().then(function () { begin(PortalOps.db.ref('minutesDrafts/' + term).push().key, {}, {}); say(''); });
@@ -188,9 +190,10 @@
   // What is not in the database yet is kept on this device too: a phone can close the page without asking. Only a save, or a
   // person who chose to drop it, removes a copy; never a question at the start, because a browser may answer that by itself.
   function keepKey(k) { return 'minutes:' + me.uid + ':' + term + ':' + k; }
-  function keep() { try { localStorage.setItem(slot, JSON.stringify({ m: read(), at: new Date().getTime(), stamp: stamp, seen: seen, sent: sent, sentLive: sentLive })); } catch (e) {} }
+  /** True when the copy is on the device. */
+  function keep() { try { localStorage.setItem(keepKey(id) + ':' + TAB, JSON.stringify({ m: read(), at: new Date().getTime(), stamp: stamp, seen: seen, sent: sent })); return true; } catch (e) { return false; } }
   function unkeep(key) { try { localStorage.removeItem(key); } catch (e) {} }
-  function forget(k) { unkeep(slot); delete kept[k]; }
+  function forget(k) { unkeep(keepKey(k) + ':' + TAB); }
   /** Fills kept with what this device kept earlier: the newest copy of each. A copy that did arrive goes. */
   function readKept() {
     var pre = keepKey(''), keys = [], i;
@@ -203,7 +206,7 @@
       if (!x || !x.m) return unkeep(key);
       var same = JSON.stringify(M.clean(x.m));
       if ([drafts[k], live[k]].some(function (m) { return m && JSON.stringify(M.clean(m)) === same; })) return unkeep(key);
-      if (!kept[k] || (x.at || 0) > (kept[k].at || 0)) { x.slot = key; kept[k] = x; }
+      if (!kept[k] || (x.at || 0) > (kept[k].at || 0)) { x.key = key; kept[k] = x; }
     });
   }
 
@@ -220,18 +223,22 @@
     return Promise.all([val(draftPath(k) + '/updatedAt'), val(livePath(k) + '/correctedAt'), val(livePath(k) + '/publishedAt')]).then(function (r) {
       var d = r[0] || null, v = r[1] || r[2] || null;
       if (d === sent) stamp = d;
-      if (d !== stamp || (v !== seen && (!v || v !== sentLive))) throw clash();
-      if (v !== seen) return val(livePath(k)).then(function (m) { live[k] = m; seen = v; renderItems(); });
+      if (d !== stamp || v !== seen) throw clash();
     });
   }
-  /** One write that only goes through while fits(what is there now) is true: the database settles a tie, and Firebase never sends it again later on its own, as it does with a plain update. It may ask with null before it has read. */
-  function put(path, m, fits) {
-    return PortalOps.db.ref(path).transaction(function (now) { return now && !fits(now) ? undefined : m; }, undefined, false).then(function (r) { if (!r.committed) throw clash(); });
+  /**
+   * One write that only goes through while fits(what is there now) is true: the database settles a tie, and Firebase never
+   * sends it again later on its own, as it does with a plain update. It asks with null before it has read: had says that
+   * something was there, and then null is the answer, so what someone deleted meanwhile does not come back.
+   */
+  function put(path, m, fits, had) {
+    return PortalOps.db.ref(path).transaction(function (now) { return now ? (fits(now) ? m : undefined) : had ? null : m; }, undefined, false)
+      .then(function (r) { if (!r.committed || (m && !r.snapshot.exists())) throw clash(); });
   }
   /** Writes the draft; null deletes it. */
   function putDraft(k, m) {
     sent = m ? m.updatedAt : null;
-    return put(draftPath(k), m, function (now) { return (now.updatedAt || null) === stamp; });
+    return put(draftPath(k), m, function (now) { return (now.updatedAt || null) === stamp; }, !!stamp);
   }
   /** Saves the draft now. */
   function save() {
@@ -270,8 +277,11 @@
         now = new Date().toISOString();
         m.publishedAt = pub ? pub.publishedAt : now; m.publishedBy = pub ? pub.publishedBy : me.uid; m.publishedByName = pub ? pub.publishedByName || '' : me.name || '';
         if (pub) { m.correctedAt = now; m.correctedBy = me.uid; m.correctedNote = why; }
-        sentLive = version(m);
-        return put(livePath(k), m, function (cur) { return version(cur) === seen; });
+        return put(livePath(k), m, function (cur) { return version(cur) === seen; }).catch(function (err) {
+          if (conflict) throw err;
+          // No answer is not a no: look whether they went out before saying that they did not.
+          return val(livePath(k)).then(function (cur) { if (version(cur) !== version(m)) throw version(cur) === seen ? err : clash(); });
+        }).catch(function (err) { if (conflict) { dirty = true; keep(); } throw err; });   // someone else published first: this text is on the screen only
       }).then(function () {
         live[k] = m; seen = version(m); dirty = false;
         // They are out. A draft someone else saved in the meantime stays, and the next save here notices it.
@@ -285,14 +295,14 @@
   }
 
   function discard() {
-    if (conflict) return open(id);   // leave() asks first
+    if (conflict) return open(id, true);   // leave() asks first
     var k = id, pub = live[k];
     if (!confirm(pub ? 'Drop the changes you have not published? The published minutes stay.' : 'Delete this draft? This cannot be undone.')) return;
     return step(pub ? 'Dropping your changes…' : 'Deleting…', pub ? 'Could not drop them.' : 'Could not delete it.', function () {
       clearTimeout(timer); dropping = true;   // a save that was waiting its turn does not start any more
       return (saving || Promise.resolve()).catch(function () {}).then(function () { return unchanged(k); }).then(function () { return putDraft(k, null); }).then(function () {
         forget(k); delete drafts[k]; dirty = false;
-        if (pub) return load(k).then(function () { say('Changes dropped.', 'success'); });
+        if (pub) return load(k, true).then(function () { say('Changes dropped.', 'success'); });
         close(); renderItems(); say('Draft deleted.', 'success');
       }).then(function () { dropping = false; }, function (err) { dropping = false; throw err; });
     });

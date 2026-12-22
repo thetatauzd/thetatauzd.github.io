@@ -84,18 +84,19 @@
       .catch(function (err) { setStatus('pol-status-' + gkey, err.message || 'Failed.', 'error'); });
   }
 
+  /** Add puts its row under the others. Drawing the whole table again would drop what is typed there and not saved. */
+  function addRow(tbody, row, all, key) { var o = {}; o[key] = all[key]; $(tbody).insertAdjacentHTML('beforeend', row(C.values(o)[0])); }
+
   // ── Event types ──
 
   /** Attending 'Other' or 'Pledge' gives no credit: the box is hidden there (it would double-credit an event like the September lock-in) unless it already holds a number. */
   function noAttendedBox(t) { return (t.key === 'other' || t.key === 'pledge') && !Number(t.attended); }
-  function renderEventTypes() {
-    var list = C.sortByOrder(C.values(S.eventTypes));
-    $('et-tbody').innerHTML = list.map(function (t) {
-      return '<tr data-key="' + esc(t.key) + '"><td class="phone-hide"><code>' + esc(t.key) + '</code></td><td class="wide" data-label="Label"><input class="field et-label" value="' + esc(t.label) + '" style="max-width:180px; padding:0.3rem 0.4rem;"></td>' +
-        '<td data-label="Unexcused"><input class="field et-un" type="number" step="1" value="' + esc(t.unexcused) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td><td data-label="Excused"><input class="field et-ex" type="number" step="1" value="' + esc(t.excused) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td>' +
-        '<td data-label="Free / term"><input class="field et-free" type="number" step="1" value="' + esc(t.freePerTerm || 0) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td><td data-label="Attended">' + (noAttendedBox(t) ? '<span class="muted-note">Not used</span>' : '<input class="field et-att" type="number" step="1" value="' + esc(t.attended || 0) + '" style="max-width:70px; padding:0.3rem 0.4rem;">') + '</td><td class="wide" data-label="Source"><input class="field et-src" value="' + esc(t.source || '') + '" style="max-width:320px; padding:0.3rem 0.4rem;"></td></tr>';
-    }).join('');
+  function eventTypeRow(t) {
+    return '<tr data-key="' + esc(t.key) + '"><td class="phone-hide"><code>' + esc(t.key) + '</code></td><td class="wide" data-label="Label"><input class="field et-label" value="' + esc(t.label) + '" style="max-width:180px; padding:0.3rem 0.4rem;"></td>' +
+      '<td data-label="Unexcused"><input class="field et-un" type="number" step="1" value="' + esc(t.unexcused) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td><td data-label="Excused"><input class="field et-ex" type="number" step="1" value="' + esc(t.excused) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td>' +
+      '<td data-label="Free / term"><input class="field et-free" type="number" step="1" value="' + esc(t.freePerTerm || 0) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td><td data-label="Attended">' + (noAttendedBox(t) ? '<span class="muted-note">Not used</span>' : '<input class="field et-att" type="number" step="1" value="' + esc(t.attended || 0) + '" style="max-width:70px; padding:0.3rem 0.4rem;">') + '</td><td class="wide" data-label="Source"><input class="field et-src" value="' + esc(t.source || '') + '" style="max-width:320px; padding:0.3rem 0.4rem;"></td></tr>';
   }
+  function renderEventTypes() { $('et-tbody').innerHTML = C.sortByOrder(C.values(S.eventTypes)).map(eventTypeRow).join(''); }
   function saveEventTypes() {
     var next = {};
     $('et-tbody').querySelectorAll('tr').forEach(function (tr, i) {
@@ -109,20 +110,19 @@
     var label = $('et-new').value.trim(); if (!label) return;
     var key = C.nameKey(label); if (S.eventTypes[key]) return setStatus('et-status', 'That key already exists.', 'error');
     S.eventTypes[key] = { label: label, order: 50, unexcused: 0, excused: 0, freePerTerm: 0, attended: 0, source: '' };
-    $('et-new').value = ''; renderEventTypes(); setStatus('et-status', 'Added — set its numbers and click Save event types.');
+    $('et-new').value = ''; addRow('et-tbody', eventTypeRow, S.eventTypes, key); setStatus('et-status', 'Added. Set its numbers and click Save event types.');
   }
 
   // ── PD hours: what counts ──
 
-  function renderPdKinds() {
-    $('pk-tbody').innerHTML = C.sortByOrder(C.values(S.pdKinds)).map(function (k) {
-      return '<tr data-key="' + esc(k.key) + '"><td class="wide" data-label="Name"><input class="field pk-label" maxlength="80" aria-label="Name" value="' + esc(k.label) + '" style="padding:0.3rem 0.4rem;"></td>' +
-        '<td data-label="Hours"><input class="field pk-hours" aria-label="Hours" type="number" min="0" max="24" step="0.25" inputmode="decimal" value="' + esc(k.hours || 0) + '" style="max-width:80px; padding:0.3rem 0.4rem;"></td>' +
-        '<td data-label="Asks for a date"><input type="checkbox" class="pk-dated" aria-label="Asks for a date"' + (k.dated === false ? '' : ' checked') + '></td>' +
-        '<td data-label="Offered"><input type="checkbox" class="pk-on" aria-label="Offered"' + (k.off ? '' : ' checked') + '></td>' +
-        '<td class="wide" data-label="What to send as proof"><input class="field pk-hint" aria-label="What to send as proof" value="' + esc(k.hint || '') + '" style="padding:0.3rem 0.4rem;"></td></tr>';
-    }).join('');
+  function pdKindRow(k) {
+    return '<tr data-key="' + esc(k.key) + '"><td class="wide" data-label="Name"><input class="field pk-label" maxlength="80" aria-label="Name" value="' + esc(k.label) + '" style="padding:0.3rem 0.4rem;"></td>' +
+      '<td data-label="Hours"><input class="field pk-hours" aria-label="Hours" type="number" min="0" max="24" step="0.25" inputmode="decimal" value="' + esc(k.hours || 0) + '" style="max-width:80px; padding:0.3rem 0.4rem;"></td>' +
+      '<td data-label="Asks for a date"><input type="checkbox" class="pk-dated" aria-label="Asks for a date"' + (k.dated === false ? '' : ' checked') + '></td>' +
+      '<td data-label="Offered"><input type="checkbox" class="pk-on" aria-label="Offered"' + (k.off ? '' : ' checked') + '></td>' +
+      '<td class="wide" data-label="What to send as proof"><input class="field pk-hint" aria-label="What to send as proof" value="' + esc(k.hint || '') + '" style="padding:0.3rem 0.4rem;"></td></tr>';
   }
+  function renderPdKinds() { $('pk-tbody').innerHTML = C.sortByOrder(C.values(S.pdKinds)).map(pdKindRow).join(''); }
   function savePdKinds() {
     var next = {}, problem = null;
     $('pk-tbody').querySelectorAll('tr').forEach(function (tr, i) {
@@ -138,7 +138,7 @@
     var label = $('pk-new').value.trim(); if (!label) return;
     var key = C.nameKey(label); if (S.pdKinds[key]) return setStatus('pk-status', 'That one is already in the list.', 'error');
     S.pdKinds[key] = { label: label, order: 95, hours: 1, dated: true, hint: '' };
-    $('pk-new').value = ''; renderPdKinds(); setStatus('pk-status', 'Added. Set its hours and press Save list.');
+    $('pk-new').value = ''; addRow('pk-tbody', pdKindRow, S.pdKinds, key); setStatus('pk-status', 'Added. Set its hours and press Save list.');
   }
 
   // ── Positions ──
@@ -148,15 +148,15 @@
   // keeps their stored value. The list is OpsCore.ADMIN_ONLY_PERMS, the same four the database rules guard.
   function lockedFor(perm) { return C.ADMIN_ONLY_PERMS.indexOf(perm) !== -1 && !(me && me.role === 'admin'); }
 
+  function positionRow(p) {
+    var perms = C.PERMS.filter(function (x) { return x !== 'admin'; });
+    return '<tr data-key="' + esc(p.key) + '"><td class="phone-hide"><code>' + esc(p.key) + '</code></td><td class="fold-keep"><input class="field pos-label" aria-label="Label" value="' + esc(p.label) + '" style="max-width:220px; padding:0.3rem 0.4rem;">' + PortalAuth.ROW_MORE + '</td>' +
+      '<td data-label="Group"><select class="field pos-group" style="max-width:120px; padding:0.3rem 0.4rem;">' + ['officer', 'board', 'chair'].map(function (g) { return '<option' + (p.group === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></td>' +
+      '<td data-label="Order"><input class="field pos-order" type="number" value="' + esc(p.order || 0) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td>' +
+      '<td class="wide perm-cell" data-label="Can do">' + perms.map(function (k) { return '<label style="display:inline-flex; gap:0.25rem; align-items:center; margin-right:0.6rem; font-size:0.85rem;"><input type="checkbox" class="pos-perm" data-p="' + k + '"' + ((p.perms || {})[k] ? ' checked' : '') + (lockedFor(k) ? ' disabled title="Only an admin can change this"' : '') + '> ' + esc(C.PERM_LABELS[k] || k) + '</label>'; }).join('') + '</td></tr>';
+  }
   function renderPositions() {
-    var list = C.sortByOrder(C.values(S.positions));
-    var perms = C.PERMS.filter(function (p) { return p !== 'admin'; });
-    $('pos-tbody').innerHTML = list.map(function (p) {
-      return '<tr data-key="' + esc(p.key) + '"><td class="phone-hide"><code>' + esc(p.key) + '</code></td><td class="fold-keep"><input class="field pos-label" aria-label="Label" value="' + esc(p.label) + '" style="max-width:220px; padding:0.3rem 0.4rem;">' + PortalAuth.ROW_MORE + '</td>' +
-        '<td data-label="Group"><select class="field pos-group" style="max-width:120px; padding:0.3rem 0.4rem;">' + ['officer', 'board', 'chair'].map(function (g) { return '<option' + (p.group === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></td>' +
-        '<td data-label="Order"><input class="field pos-order" type="number" value="' + esc(p.order || 0) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td>' +
-        '<td class="wide perm-cell" data-label="Can do">' + perms.map(function (k) { return '<label style="display:inline-flex; gap:0.25rem; align-items:center; margin-right:0.6rem; font-size:0.85rem;"><input type="checkbox" class="pos-perm" data-p="' + k + '"' + ((p.perms || {})[k] ? ' checked' : '') + (lockedFor(k) ? ' disabled title="Only an admin can change this"' : '') + '> ' + esc(C.PERM_LABELS[k] || k) + '</label>'; }).join('') + '</td></tr>';
-    }).join('');
+    $('pos-tbody').innerHTML = C.sortByOrder(C.values(S.positions)).map(positionRow).join('');
     $('pos-admin-hint').classList.toggle('hidden', !(lockedFor('settings')));
   }
   function savePositions() {
@@ -178,7 +178,7 @@
     var label = $('pos-new').value.trim(); if (!label) return;
     var key = C.nameKey(label); if (S.positions[key]) return setStatus('pos-status', 'That key already exists.', 'error');
     S.positions[key] = { label: label, group: 'chair', order: 60, perms: {} };
-    $('pos-new').value = ''; renderPositions(); PortalAuth.openRows($('pos-tbody'), [key]); setStatus('pos-status', 'Added — tick what it can do and click Save positions.');
+    $('pos-new').value = ''; addRow('pos-tbody', positionRow, S.positions, key); PortalAuth.openRows($('pos-tbody'), [key]); setStatus('pos-status', 'Added. Tick what it can do and click Save positions.');
   }
 
   // ── Statuses ──

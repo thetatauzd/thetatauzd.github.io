@@ -120,7 +120,7 @@
         clearTimeout(authTimeout);
         if (!user) {
           if (opts.redirect !== false) {
-            window.location.href = 'login?redirect=' + encodeURIComponent(window.location.pathname + window.location.search);
+            window.location.href = 'login?redirect=' + encodeURIComponent(window.location.pathname + window.location.search + window.location.hash);
           } else {
             resolve(null);
           }

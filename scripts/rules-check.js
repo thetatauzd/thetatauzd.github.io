@@ -1037,6 +1037,7 @@ refuses('Early Alumnus: a key that is not a term code is refused, admins include
   allows('PD: an admin approves', w, 'AD1', decide);
   ['SV1', 'ST1', 'ML1', 'TR1', 'BR2'].forEach(function (who) { refuses('PD: ' + who + ' cannot approve', w, who, decide, 'no .write grants /pdHours/S27/BR1/mine/status'); });
   allows('PD: the chair credits two people at once', w, 'PC1', { 'pdHours/S27/BR1/bulk_talk_20270201': entry({ status: 'approved' }), 'pdHours/S27/PN1/bulk_talk_20270201': entry({ status: 'approved' }) });
+  allows('PD: the chair puts one kind in place of another', w, 'PC1', { 'pdHours/S27/BR1/bulk_workshop_talk_20270201': entry({ status: 'approved' }), 'pdHours/S27/BR1/done': null });
   allows('PD: the chair logs the change', w, 'PC1', one('changeLog/S27/k1', { what: 'x' }));
   w.changeLog = { S27: { k0: { what: 'someone else\'s demerits' } } };
   ok('PD: the chair cannot read the change log (it names demerits, buy-outs and excuses)', !canRead(w, 'PC1', 'changeLog/S27') && !canRead(w, 'PC1', 'changeLog/S27/k0'));

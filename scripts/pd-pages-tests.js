@@ -24,8 +24,8 @@ function open(page, db, uid) {
   var me = Object.assign({ uid: uid }, db.get('users/' + uid)), database = function () { return db; };
   database.ServerValue = { TIMESTAMP: { '.sv': 'timestamp' } };
   var box = { console: console, document: doc, navigator: {}, location: { search: '', hash: '' }, URLSearchParams: URLSearchParams, setTimeout: setTimeout, clearTimeout: clearTimeout,
-    firebase: { database: database }, confirm: function (m) { pg.asked.push(m); return true; }, prompt: function () { return 'why'; }, alert: function (m) { pg.alert = m; }, addEventListener: function () {},
-    PortalAuth: { requirePerm: function () { return Promise.resolve(me); }, requireAuth: function () { return Promise.resolve(me); }, initNav: function () {}, canSubmit: function () { return true; }, cannotSubmitText: String, ROW_MORE: '', isOfficer: function () { return true; }, loadFailed: function (e) { pg.error = e; } } };
+    firebase: { database: database }, confirm: function (m) { pg.asked.push(m); return typeof pg.answer === 'function' ? pg.answer(m) : true; }, prompt: function () { return 'why'; }, alert: function (m) { pg.alert = m; }, addEventListener: function () {},
+    PortalAuth: { requirePerm: function () { return Promise.resolve(me); }, requireAuth: function () { return Promise.resolve(me); }, initNav: function () {}, canSubmit: function () { return true; }, cannotSubmitText: String, ROW_MORE: '', openRows: function () {}, isOfficer: function () { return true; }, loadFailed: function (e) { pg.error = e; } } };
   box.window = box; vm.createContext(box);
   vm.runInContext('(function(){var R=Date;function D(a,b,c,d,e,f){var n=arguments.length;return n===0?new R("2027-02-20T15:00:00Z"):n===1?new R(a):new R(a,b,c,d||0,e||0,f||0)}D.prototype=R.prototype;D.parse=R.parse;D.UTC=R.UTC;D.now=function(){return R.parse("2027-02-20T15:00:00Z")};Date=D})()', box);
   ['ops-core', 'ops-db', 'ops-photos', page].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
@@ -46,22 +46,30 @@ function row(pg, key) { return pg.all('#pk-tbody tr').filter(function (t) { retu
   // ── Chapter settings: what counts, saved and read again ──
   db = makeDb(world()); p = await open('settings', db, 'AD');
   row(p, 'workshop').querySelector('.pk-hours').value = '3'; row(p, 'tong_talk').querySelector('.pk-on').checked = false;
-  p.$('pk-new').value = 'Case competition'; await p.click('btn-pk-add');
-  has('adding one keeps the list', p.text('pk-status'), /Added/);
-  row(p, 'workshop').querySelector('.pk-hours').value = '3'; row(p, 'tong_talk').querySelector('.pk-on').checked = false; row(p, 'case_competition').querySelector('.pk-hours').value = '2';
+  p.$('pk-new').value = 'Case competition'; await p.click('btn-pk-add'); has('adding one says what to do next', p.text('pk-status'), /Added/);
+  row(p, 'case_competition').querySelector('.pk-hours').value = '2'; p.$('pk-new').value = 'Plant tour'; await p.click('btn-pk-add'); row(p, 'plant_tour').querySelector('.pk-hours').value = '4';
   await p.click('btn-pk-save'); has('it says saved', p.text('pk-status'), /^Saved/);
   eq('and the table shows what was saved', [row(p, 'workshop').querySelector('.pk-hours').value, !!row(p, 'tong_talk').querySelector('.pk-on').checked, !!row(p, 'case_competition')], ['3', false, true]);
-  await p.click('btn-pk-save'); eq('saving again changes nothing', [db.get('settings/pdKinds/workshop/hours'), db.get('settings/pdKinds/tong_talk/off'), db.get('settings/pdKinds/case_competition/hours')], [3, true, 2]);
+  await p.click('btn-pk-save'); eq('saving again changes nothing', [db.get('settings/pdKinds/workshop/hours'), db.get('settings/pdKinds/tong_talk/off'), db.get('settings/pdKinds/case_competition/hours'), db.get('settings/pdKinds/plant_tour/hours')], [3, true, 2, 4]);
   p = await open('log-pd', db, 'A'); has('Log PD hours offers the new values', p.text('pd-kind'), /Workshop[^·]*· 3 h/); has('and the new kind', p.text('pd-kind'), /Case competition · 2 h/); eq('and not the one switched off', /Tong talk/i.test(p.text('pd-kind')), false);
   p = await open('pd-hours', db, 'AD'); has('so does Credit an event', p.text('bk-kind'), /Case competition/); eq('and not the one switched off', /Tong talk/i.test(p.text('bk-kind')), false);
   p.$('bk-kind').value = 'workshop'; p.$('bk-kind').fire('change'); eq('with its hours', String(p.$('bk-hours').value), '3');
 
+  // Event types and positions: Add leaves what is typed in the other rows alone there too
+  function rowIn(body, key) { return p.all('#' + body + ' tr').filter(function (t) { return t.getAttribute('data-key') === key; })[0]; }
+  db = makeDb(world()); p = await open('settings', db, 'AD'); rowIn('et-tbody', 'chapter').querySelector('.et-un').value = '9'; p.$('et-new').value = 'Retreat'; await p.click('btn-et-add'); await p.click('btn-et-save');
+  eq('event types', [db.get('settings/eventTypes/chapter/unexcused'), db.get('settings/eventTypes/retreat/label')], [9, 'Retreat']);
+  rowIn('pos-tbody', 'scribe').querySelector('.pos-label').value = 'The Scribe'; p.$('pos-new').value = 'Historian'; await p.click('btn-pos-add'); await p.click('btn-pos-save');
+  eq('positions', [db.get('settings/positions/scribe/label'), db.get('settings/positions/historian/label')], ['The Scribe', 'Historian']);
+
   // ── Credit an event ──
   db = makeDb(world()); p = await open('pd-hours', db, 'AD');
   async function credit(kind, hours) { p.$('bk-event').value = 'Acme Engineering'; p.$('bk-kind').value = kind; p.$('bk-hours').value = hours; p.$('bk-date').value = '2027-02-20'; p.all('.bk-cb').forEach(function (c) { if (c.getAttribute('data-uid') === 'A') { c.checked = true; c.fire('change'); } }); await p.click('btn-bulk'); }
-  await credit('workshop', '1'); await credit('company_dinner', '2');
+  p.answer = function (m) { return !/keep both/.test(m); };
+  await credit('workshop', '1'); await credit('company_dinner', '2'); eq('the question names the kind, and asks when the event has credit under another', p.asked.map(function (m) { return /Workshop/.test(m) + '/' + /Company dinner/i.test(m) + '/' + /keep both/.test(m); }), ['true/false/false', 'false/true/false', 'true/false/true']);
   eq('two kinds with one name on one day both count', Object.values(db.get('pdHours/S27/A')).map(function (e) { return e.hours; }).sort(), [1, 2]);
   await credit('workshop', '1'); eq('the same one twice counts once', Object.keys(db.get('pdHours/S27/A')).length, 2);
+  db = makeDb(world()); p = await open('pd-hours', db, 'AD'); await credit('interview', '1'); await credit('workshop', '2'); eq('the wrong kind put right: OK replaces it', Object.values(db.get('pdHours/S27/A')).map(function (e) { return e.kind + e.hours; }), ['workshop2']);
 
   // ── An entry of a closed term ──
   async function late(short) {

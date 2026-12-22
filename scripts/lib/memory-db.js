@@ -2,7 +2,7 @@
  * An in-memory stand-in for the Firebase database, for the page tests: once, push, set, update, remove and transactions as
  * Firebase does them (a transaction asks with null first, then again with what is really there).
  *   db.stalled     true, or a function (kind, path): those calls wait until db.resume()
- *   db.fails       every call is refused
+ *   db.fails       true, or a function (kind, path): those calls are refused
  *   db.loseAnswer  true, or a function (kind, path): the next such write arrives, but the page is told it did not, once.
  *                  That is what Firebase does to a transaction when the connection drops before the answer.
  */
@@ -25,7 +25,7 @@ function makeDb(world) {
   db.put = function (p, v) { var ps = parts(p), last = ps.pop(), o = store; ps.forEach(function (k) { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; o = o[k]; }); v = strip(copy(v)); if (v === null) delete o[last]; else o[last] = v; };
   function when(kind, path, run) {
     return new Promise(function (ok) { if (is(db.stalled, kind, path)) waiting.push(ok); else ok(); }).then(function () {
-      if (db.fails) throw new Error('PERMISSION_DENIED: Permission denied');
+      if (is(db.fails, kind, path)) throw new Error('PERMISSION_DENIED: Permission denied');
       var out = run();
       if (kind !== 'once' && is(db.loseAnswer, kind, path)) { db.loseAnswer = false; throw new Error('disconnect'); }
       return out;
@@ -41,7 +41,7 @@ function makeDb(world) {
       push: function (v) { var key = 'new' + (++n), r = db.ref(p + '/' + key), done = v === undefined ? null : r.set(v); return { key: key, then: function (a, b) { return done.then(a, b); }, catch: function (f) { return done.catch(f); } }; },
       set: set, remove: function () { return set(null); },
       update: function (u) { return when('update', p, function () { Object.keys(u).forEach(function (k) { db.put(p + '/' + k, u[k]); }); }); },
-      transaction: function (f) { return when('transaction', p, function () { var real = db.get(p), v = f(null); if (v !== undefined && real !== null) v = f(real); if (v !== undefined) db.put(p, v); return { committed: v !== undefined }; }); }
+      transaction: function (f) { return when('transaction', p, function () { var real = db.get(p), v = f(null); if (v !== undefined && real !== null) v = f(real); if (v !== undefined) db.put(p, v); return { committed: v !== undefined, snapshot: { exists: function () { return db.get(p) !== null; } } }; }); }
     };
   };
   return db;

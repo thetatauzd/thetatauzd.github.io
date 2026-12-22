@@ -37,6 +37,7 @@ El.prototype = {
   getAttribute: function (a) { return Object.prototype.hasOwnProperty.call(this.attrs, a) ? this.attrs[a] : null; },
   setAttribute: function (a, v) { this.attrs[a] = String(v); },
   removeAttribute: function (a) { delete this.attrs[a]; },
+  insertAdjacentHTML: function (where, html) { if (where !== 'beforeend') throw new Error('tiny-dom knows only beforeend'); parseInto(this.ownerDocument, this, String(html)); },
   appendChild: function (c) { c.parentNode = this; this.childNodes.push(c); return c; },
   removeChild: function (c) { this.childNodes.splice(this.childNodes.indexOf(c), 1); c.parentNode = null; return c; },
   get children() { return this.childNodes.filter(function (n) { return n.nodeType === 1; }); },

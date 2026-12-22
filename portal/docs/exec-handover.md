@@ -273,7 +273,6 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
     built: `portal/docs/specs/2026-12-14-brother-updates-design.md`, `ops-schema.md` → Brother updates.
     Known gaps:
     - No page changes a graduation term while no update window is open: open the window, then fill in his update.
-    - Stats and Demerits still show a "next term carry" for a Co-op or Abroad brother; Start never writes it.
     - Approved, then denied: the confirm reads oddly when his dues were reversed and charged again as a fee "Dues".
     - A Treasurer page that cannot read the Early Alumnus decisions (no Member records access, or a failed read) knows
       an approved Early Alumnus only by his fee, so with a $0 fee Charge dues could charge him dues.

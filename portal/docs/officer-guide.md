@@ -189,7 +189,8 @@ From Spring 2027 every active brother and pledge needs 5 PD hours a semester. Th
   **Deny** with a note. "Already approved" under each entry shows what that person has this semester, so a second entry
   for the same thing is easy to see. You decide whether it counts again.
 - **Credit an event**: for a tong talk, workshop or dinner you ran. Pick the kind, name it, tick who came, **Credit
-  selected**. Nobody has to send their own.
+  selected**. Nobody has to send their own. Picked the wrong kind? Credit it again under the right one, for the same date
+  and people, and press OK when it asks to replace the first credit.
 - **Progress**: who has met it and who is short. Tap a name for that person's record, where you can fix the hours of an
   approved entry.
 - What counts and for how much is on **Chapter settings → What counts as PD hours** (an officer with settings changes

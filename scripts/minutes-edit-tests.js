@@ -17,7 +17,7 @@ var copy = makeDb.copy;
 function settle() { var n = 0; return new Promise(function (ok) { (function go() { if (++n > 12) ok(); else setImmediate(go); })(); }); }
 
 var NOW = '2027-01-25T15:00:00Z';
-/** Loads a page. opts: page, world, storage (what the device kept), search, hash. */
+/** Loads a page. opts: page, world, storage (what the device kept), full (no room for more there), search, hash. */
 function load(opts) {
   var html = src(opts.page + '.html'), doc = { listeners: {}, readyState: 'complete', visibilityState: 'visible' }, root = new DOM.El(doc, 'html', {}), timers = [], clock = 0, storage = opts.storage || {}, db = makeDb(opts.world);
   DOM.parseInto(doc, root, html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')));
@@ -25,7 +25,7 @@ function load(opts) {
   doc.createElement = function (t) { return new DOM.El(doc, t, {}); };
   doc.addEventListener = function (t, f) { (doc.listeners[t] = doc.listeners[t] || []).push(f); };
   var pg = { db: db, storage: storage, asked: [], answer: true, failed: 0, log: [], me: { uid: 'SC', name: 'Sam Scribe' } };
-  var ls = { getItem: function (k) { return k in storage ? storage[k] : null; }, setItem: function (k, v) { storage[k] = String(v); }, removeItem: function (k) { delete storage[k]; }, key: function (i) { return Object.keys(storage)[i]; } };
+  var ls = { getItem: function (k) { return k in storage ? storage[k] : null; }, setItem: function (k, v) { if (opts.full) throw new Error('QuotaExceededError'); storage[k] = String(v); }, removeItem: function (k) { delete storage[k]; }, key: function (i) { return Object.keys(storage)[i]; } };
   Object.defineProperty(ls, 'length', { get: function () { return Object.keys(storage).length; } });
   var box = { console: console, document: doc, localStorage: ls, URLSearchParams: URLSearchParams, navigator: {}, location: { origin: 'https://thetatauzd.org', search: opts.search || '', hash: opts.hash || '' },
     confirm: function (m) { pg.asked.push(m); return typeof pg.answer === 'function' ? pg.answer(m) : pg.answer; }, addEventListener: function (t, f) { doc.addEventListener('window:' + t, f); },
@@ -108,6 +108,11 @@ var DA = 'minutesDrafts/S27/a', DB = 'minutesDrafts/S27/b', L1 = 'minutes/S27/li
   p = await editor(); await p.open('a'); p.type('me-place', 'Mine'); q = p.db.ref; p.db.ref = function (x) { var r = q(x), t = r.transaction; r.transaction = function (f) { p.db.put(DA, { title: 'Theirs', updatedAt: 'later' }); return t(f); }; return r; };
   await p.wait(2000); eq('a tie goes to whoever was first', p.db.get(DA), { title: 'Theirs', updatedAt: 'later' });
 
+  // the draft went (published or deleted by someone else) between the check and the write: it stays gone
+  p = await editor(); await p.open('a'); p.type('me-place', 'Mine'); q = p.db.ref; p.db.ref = function (x) { var r = q(x), t = r.transaction; r.transaction = function (f) { p.db.put(DA, null); p.db.put('minutes/S27/a', { title: 'Draft A', date: '2027-01-12', publishedAt: '2027-01-25T16:00:00Z', publishedBy: 'B2', sections: { regent: 'fixed by B' } }); return t(f); }; return r; };
+  await p.wait(2000); p.db.ref = q; eq('a save that crosses their Publish does not bring the draft back', [p.db.get(DA), p.text('btn-discard')], [null, 'Open the newer version']); has('and says so', p.text('me-status'), /Someone else changed/);
+  await p.click('btn-discard'); eq('their text opens', p.$('s-regent').value, 'fixed by B');
+
   // ── 3. Someone else published a correction ──
   p = await editor(); await p.open('live1'); p.db.put(L1 + '/correctedAt', '2027-01-25T10:00:00Z'); p.db.put(L1 + '/place', 'Their room'); p.type('s-regent', 'My fix'); p.$('me-why').value = 'mine'; await p.click('btn-publish');
   eq('a second correction does not erase the first', [p.db.get(L1).place, p.db.get(L1).sections.regent, p.db.get(DL)], ['Their room', 'As published', null]); has('and says so', p.text('me-status'), /Someone else changed/);
@@ -158,6 +163,15 @@ var DA = 'minutesDrafts/S27/a', DB = 'minutesDrafts/S27/b', L1 = 'minutes/S27/li
   p = await editor(); await p.open('a'); q = await editor({ storage: p.storage }); await q.open('a'); q.db.put(DA + '/updatedAt', '2027-01-25T10:00:00Z'); q.type('s-regent', 'text of tab 2'); await q.wait(2000); p.type('s-regent', 'tab 1 goes on'); await p.wait(2000);
   eq('each tab keeps its own copy', Object.values(p.storage).map(function (x) { return JSON.parse(x).m.sections.regent; }), ['text of tab 2']);
 
+  p = await editor(); await p.open('live1'); p.type('me-place', 'tab 2'); await p.wait(2000); k = p.storage; k['minutes:SC:S27:live1:other'] = JSON.stringify({ m: { title: 'Live one', sections: { regent: 'text of tab 1' } }, at: 1, seen: '2027-01-11T15:00:00Z' }); await p.click('btn-discard');
+  eq('Drop my changes shows the published ones, not what another tab kept', [p.$('s-regent').value, p.$('me-place').value, p.db.get(DL), Object.keys(k)], ['As published', 'Room 1', null, ['minutes:SC:S27:live1:other']]); has('which stays marked', p.$('me-items').textContent, /Live onePublished ?Not saved yet/);
+  p = await editor(); await p.open('a'); k = p.storage; k['minutes:SC:S27:a:other'] = JSON.stringify({ m: { title: 'Draft A', sections: { regent: 'text of tab 1' } }, at: 1 }); p.db.put(DA, { title: 'Theirs', updatedAt: '2027-01-25T10:00:00Z' }); p.type('me-place', 'x'); await p.wait(2000); await p.click('btn-discard');
+  eq('nor does Open the newer version', [p.$('me-title').value, Object.keys(k)], ['Theirs', ['minutes:SC:S27:a:other']]);
+  p = await editor(); await p.open('a'); p.db.stalled = true; p.type('s-regent', 'one'); q = await editor({ storage: p.storage }); await q.open('a'); eq('a copy that is opened becomes this tab\'s own', Object.keys(p.storage), []);
+  p.type('s-regent', 'one two three'); q.type('me-place', 'tab 2 goes on'); await q.wait(2000); eq('so its save leaves what the first tab types after that', Object.values(p.storage).map(function (x) { return JSON.parse(x).m.sections.regent; }), ['one two three']);
+
+  p = await editor(); await p.open('a'); p.db.stalled = true; p.type('s-regent', 'only copy'); q = await editor({ storage: p.storage, full: true }); q.db.fails = function (kind) { return kind === 'transaction'; }; await q.open('a'); eq('a full device: the copy stays until the text is saved', [q.$('s-regent').value, Object.keys(p.storage).length], ['only copy', 1]);
+
   // ── Publish on a bad connection ──
   function held(kind, path) { return kind !== 'once' && /^minutes\//.test(path) || kind === 'update'; }
   p = await editor(); await p.open('a'); p.type('s-regent', 'text of mine'); p.db.stalled = held; await p.click('btn-publish'); p.db.put(DA, { title: 'Draft A', date: '2027-01-12', updatedAt: '2027-01-25T16:00:00Z', sections: { regent: 'text of B' } }); p.db.resume(); await settle();
@@ -165,8 +179,13 @@ var DA = 'minutesDrafts/S27/a', DB = 'minutesDrafts/S27/b', L1 = 'minutes/S27/li
   p.type('me-place', 'x'); await p.wait(2000); eq('and my next change does not go over it', p.db.get(DA).sections.regent, 'text of B');
   p = await editor(); await p.open('a'); p.type('s-regent', 'text of mine'); p.db.stalled = held; await p.click('btn-publish'); p.db.put(DA, null); p.db.put('minutes/S27/a', { title: 'Draft A', date: '2027-01-12', publishedAt: '2027-01-25T16:00:00Z', publishedBy: 'B2', sections: { regent: 'fixed by B' } }); p.db.resume(); await settle();
   eq('nor does it go over what someone published since', [p.db.get('minutes/S27/a').sections.regent, p.db.get('minutes/S27/a').publishedBy], ['fixed by B', 'B2']); has('and says so', p.text('me-status'), /Someone else changed/);
-  p = await editor(); await p.open('a'); p.db.loseAnswer = function (kind, path) { return /^minutes\//.test(path); }; await p.click('btn-publish'); has('a Publish without an answer says so', p.text('me-status'), /Could not publish/); await p.click('btn-publish');
-  eq('and pressed again it is out, with no draft left', [p.db.get('minutes/S27/a').title, p.db.get(DA), p.text('me-status'), p.log.length], ['Draft A', null, 'Published. Every brother can read it now.', 1]);
+  p = await editor(); await p.open('a'); p.db.loseAnswer = function (kind, path) { return /^minutes\//.test(path); }; await p.click('btn-publish');
+  eq('a Publish whose answer was lost looks for itself: they are out, with no draft left', [p.db.get('minutes/S27/a').title, p.db.get(DA), p.text('me-status'), p.log.length], ['Draft A', null, 'Published. Every brother can read it now.', 1]);
+  p.db.loseAnswer = function (kind, path) { return /^minutes\//.test(path); }; p.type('me-place', 'Room 2'); p.type('me-why', 'Moved'); await p.click('btn-publish'); eq('a correction too', [p.db.get('minutes/S27/a').place, p.db.get(DA), p.text('me-status'), p.log.length], ['Room 2', null, 'Changes published.', 2]);
+  p = await editor(); await p.open('a'); p.db.fails = function (kind, path) { return kind === 'transaction' && /^minutes\//.test(path); }; await p.click('btn-publish'); has('one that did not arrive says so', p.text('me-status'), /Could not publish/); eq('and is not out', [p.db.get('minutes/S27/a'), p.text('btn-publish'), p.log], [null, 'Publish', []]);
+  p.db.fails = false; await p.click('btn-publish'); eq('and works when pressed again', [p.db.get('minutes/S27/a').title, p.db.get(DA)], ['Draft A', null]);
+  p = await editor(); await p.open('a'); p.type('s-regent', 'text of mine'); p.db.loseAnswer = function (kind, path) { if (!/^minutes\//.test(path)) return false; p.db.put(DA, null); p.db.put('minutes/S27/a/correctedAt', '2027-01-25T17:00:00Z'); p.db.put('minutes/S27/a/sections/regent', 'fixed by B'); return true; }; await p.click('btn-publish');
+  has('out, then corrected by someone before the answer came: that is what it says', p.text('me-status'), /Someone else changed/); eq('their text stays, and mine is still kept here', [p.db.get('minutes/S27/a').sections.regent, p.$('s-regent').value, p.unsaved(), Object.keys(p.storage).length], ['fixed by B', 'text of mine', true, 1]);
   p = await editor(); await p.open('a'); p.db.loseAnswer = function (kind, path) { return /^minutes\//.test(path); }; await p.click('btn-publish'); p.type('me-place', 'Room 4'); await p.wait(2000);
   eq('typing on after that: it knows the minutes are out', [p.db.get(DA).place, p.text('btn-publish'), p.db.get('minutes/S27/a').place === undefined], ['Room 4', 'Publish the changes', true]);
   p = await editor(); await p.open('a'); p.db.loseAnswer = function (kind, path) { return kind === 'transaction' && /^minutesDrafts/.test(path) && !!p.db.get('minutes/S27/a'); }; await p.click('btn-publish'); has('the minutes are out even if removing the draft got no answer', p.text('me-status'), /^Published/); p.type('me-place', 'Room 5'); await p.wait(2000); eq('and the next change is a draft', p.db.get(DA).place, 'Room 5');
