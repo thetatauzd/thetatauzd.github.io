@@ -403,8 +403,6 @@ button, input, select, textarea { font-family: inherit; }
 .stat-tile .stat-hint { font-size: 0.8125rem; color: var(--muted); line-height: 1.3; }
 
 .stat-tile.stat-owing .stat-value { color: var(--bad); }
-.stat-tile.stat-clear .stat-value { color: var(--good); }
-.stat-tile.stat-warn .stat-value { color: var(--warn); }
 
 /* ── Tracker ── */
 .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -942,8 +940,6 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
 
 /* Utilities */
 .text-center { text-align: center; }
-.mt-1 { margin-top: 0.5rem; }
-.mt-2 { margin-top: 1rem; }
 .mb-2 { margin-bottom: 1rem; }
 .hidden { display: none !important; }
 
@@ -1190,10 +1186,6 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   opacity: 0.5;
 }
 
-.timer-stopped .timer-countdown {
-  color: rgba(255,255,255,0.3);
-}
-
 .timer-controls-panel {
   max-width: 500px;
   margin: 2rem auto 0;
@@ -1367,23 +1359,12 @@ main.ops-section.ft-page { max-width: 1500px; }
 .ops-section .cand > summary::before { content: '▸'; color: var(--muted); font-size: 0.8rem; transition: transform 150ms; flex-shrink: 0; }
 .ops-section .cand[open] > summary::before { transform: rotate(90deg); }
 .ops-section .cand-name { font-weight: 600; color: var(--ink); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ops-section .cand-chips { display: flex; gap: 0.35rem; flex-wrap: wrap; justify-content: flex-end; }
-.ops-section .rchip { font-size: 0.8125rem; font-weight: 600; padding: 0.1rem 0.6rem; border-radius: var(--radius-pill); background: var(--parchment); color: var(--muted); white-space: nowrap; }
-.ops-section .rchip.pass, .ops-section .rchip.good { background: var(--good-bg); color: var(--good); }
-.ops-section .rchip.warn { background: var(--warn-bg); color: var(--warn); }
-.ops-section .rchip.fail, .ops-section .rchip.bad { background: var(--bad-bg); color: var(--bad); }
 .ops-section .cand.hidden { display: none; }
 .ops-section .rd { padding: 0.6rem 0.9rem 0.9rem 2rem; border-top: 1px solid var(--line); }
-.ops-section .rd-line { margin: 0 0 0.5rem; font-weight: 600; color: var(--text); font-size: 1rem; }
-.ops-section .rd-muted { color: var(--muted); font-size: 0.9375rem; margin: 0; }
-.ops-section .hbar { display: block; height: 10px; background: var(--parchment); border-radius: 5px; overflow: hidden; }
-.ops-section .hbar-fill { display: block; height: 100%; border-radius: 5px; background: var(--good); }
 .ops-section .vgroups { display: grid; gap: 0.3rem; font-size: 0.9375rem; }
 .ops-section .vgroup { display: flex; gap: 0.6rem; align-items: baseline; }
 .ops-section .vg-label { font-weight: 700; flex: 0 0 7.5rem; }
 .ops-section .vg-names { color: var(--text); line-height: 1.45; }
-.ops-section .threshold-adjust { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.75rem; font-size: 0.9375rem; flex-wrap: wrap; }
-.ops-section .threshold-adjust input { width: 90px; }
 .ops-section .status-line { font-size: 0.9375rem; margin: 0.5rem 0 0; }
 .ops-section .status-line.error { color: var(--bad); }
 .ops-section .status-line.success { color: var(--good); }
@@ -1392,7 +1373,6 @@ main.ops-section.ft-page { max-width: 1500px; }
 .ops-section .rv-msg:not(:empty) { margin-top: 0.5rem; }
 .ops-section .standing-good { color: var(--good); }
 .ops-section .standing-warning { color: var(--warn); }
-.ops-section .standing-bad { color: var(--bad); }
 @media (min-width: 1024px) {
   .ops-section .live-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(340px, 1fr); gap: 0 1.5rem; align-items: start; }
   .ops-section .live-grid .portal-card { margin-bottom: 1.5rem; }
@@ -1515,7 +1495,6 @@ main.ops-section.ft-page { max-width: 1500px; }
 .ops-section .req-head { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
 .ops-section .req-body { font-size: 1rem; margin-top: 0.3rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ops-section .req-note { font-size: 0.9375rem; margin-top: 0.35rem; }
-.ops-section .req-context { display: flex; gap: 0.35rem; flex-wrap: wrap; margin: 0.4rem 0; }
 .ops-section .req-actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-top: 0.5rem; }
 .ops-section .req-actions .field { max-width: 320px; margin: 0; }
 .ops-section .req-actions .btn { margin: 0; }
