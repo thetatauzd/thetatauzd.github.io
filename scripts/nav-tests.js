@@ -223,6 +223,10 @@ var NO_ADMIN = [];
   ['exec', holder('scribe'), []], ['admin', holder('regent', 'admin'), []], ['an admin who is a chair', holder('community_service_chair', 'admin'), []], ['nobody', null, []]].forEach(function (c) {
   eq('chairPages, ' + c[0], A.chairPages(c[1]).map(function (it) { return it.href; }), c[2]);
 });
+['pd', 'members', 'settings', 'attendance', 'finance'].forEach(function (p) {
+  var almost = holder('treasurer'); almost.perms = Object.assign({}, almost.perms); delete almost.perms[p];
+  eq('chairPages: an exec member without ' + p + ' keeps the list, not a wall of buttons', A.chairPages(almost).length, 0);
+});
 eq('chairPages: every one is a page he may open from the menu too', A.chairPages(holder('technology_chair')).every(function (it) { return navHrefs('ops', holder('technology_chair')).indexOf(it.href) !== -1; }), true);
 
 // The current page: marked in the menu, and its group starts open in the phone sheet.

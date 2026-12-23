@@ -476,14 +476,15 @@
 
   /**
    * The pages of someone who runs one part of the site, for the card at the top of Home: the Chapter Ops pages his
-   * capabilities open, and the Event timer for a Recruitment Chair. Empty for an admin and for anyone who can open every
-   * Chapter Ops page (exec): they get the whole list on the Officer tools card.
+   * capabilities open, and the Event timer for a Recruitment Chair. Empty for an admin and for anyone with more than
+   * MAX_CHAIR_PAGES of them (exec, also one who misses a capability): they get the list on the Officer tools card.
    */
+  var MAX_CHAIR_PAGES = 4;
   function chairPages(profile) {
     if (!profile || profile.role === 'admin') return [];
-    var mine = visibleNav('ops', profile).filter(function(it) { return it.perm; });
-    if (mine.length === NAV.ops.filter(function(it) { return it.perm; }).length) return [];
-    return mine.concat(visibleNav('me', profile).filter(function(it) { return it.roles; }));
+    var mine = visibleNav('ops', profile).filter(function(it) { return it.perm; })
+      .concat(visibleNav('me', profile).filter(function(it) { return it.roles; }));
+    return mine.length > MAX_CHAIR_PAGES ? [] : mine;
   }
 
   /** Whether a menu entry is the page now open (index.html is Portal home; "Back to site" and the guide never are). */

@@ -83,6 +83,15 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
   h = await home({ status: 'pnm' });
   eq('a pledge: neither', [h.chair, h.list], [false, false]);
 
+  h = await home({ positions: ['treasurer'], settings: { positions: { treasurer: { label: 'Treasurer', group: 'officer', order: 3, perms: { pd: false, finance: true, attendance: true, standards: true, service: true, pledges: true, settings: true, members: true } } } } });
+  eq('exec without one capability: still the list', [h.chair, h.list, h.rows.length], [false, true, 10]);
+  h = await home({ positions: ['community_service_chair', 'alumni_chair'], settings: { positions: { alumni_chair: { label: 'Alumni Chair', group: 'chair', order: 1, perms: { tree: true } } } } });
+  eq('a position that opens none of the buttons is not in the title', h.title, 'Community Service Chair');
+
+  // It comes last in the page's script, so if it fails or its file does not load, the name, links and standing are there already.
+  var script = src('index.html'), at = script.indexOf('PortalHomeOfficer.render(profile)');
+  eq('the rest of Home does not wait for it', ["getElementById('greeting')", 'PortalLinks.load()', 'renderHomeStats(profile)', 'updateSiteNumbers(profile)'].map(function (s) { var i = script.indexOf(s); return i !== -1 && i < at; }), [true, true, true, true]);
+
   // Where it is: the first thing on the page, above Your standing.
   var html = src('index.html');
   eq('the card comes before Your standing and the list after the quick actions', [html.indexOf('id="chair-card"') !== -1 && html.indexOf('id="chair-card"') < html.indexOf('id="greeting-card"'), html.indexOf('id="officer-card"') > html.indexOf('id="qa-pd"')], [true, true]);

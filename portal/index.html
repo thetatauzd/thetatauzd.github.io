@@ -112,7 +112,6 @@
       PortalAuth.requireAuth({ page: '', forcePortalHome: true }).then(function(profile) {
         if (!profile) return;
         PortalAuth.initNav(profile);
-        PortalHomeOfficer.render(profile);
 
         var fullName = (profile.name || '').replace(/\s+/g, ' ').trim();
         document.getElementById('greeting').textContent = 'Hi, ' + (fullName.split(' ')[0] || 'Brother');
@@ -131,6 +130,9 @@
 
         // Exec only, once a day: recount the numbers on the public pages (site/stats, totals only).
         PortalOps.updateSiteNumbers(profile).catch(function() {});
+
+        // Officers: a chair's own page at the top, or the Officer tools list. Last, so nothing above depends on it.
+        PortalHomeOfficer.render(profile);
       });
 
       // Month grid is unreadable on a phone. Load the calendar in agenda mode there instead.

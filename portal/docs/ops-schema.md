@@ -562,8 +562,8 @@ The home page shows one "Your standing" card with four rows from the site, five 
 site but not all of it gets the maroon card at the top, named after the positions that open a page
 (`OpsCore.positionsWithPages`), with a big button for each page (`PortalAuth.chairPages`: his Chapter Ops pages, and the
 Event timer for a Recruitment Chair) and, for service and PD hours, how many entries wait (`OpsCore.pendingCount` over
-this semester and the one before; a failed read shows no number). An admin, and anyone who can open every Chapter Ops
-page (exec), gets the **Officer tools** card: one row per page (`visibleNav('ops')`). A chair or director whose
+this semester and the one before; no number when this semester cannot be read). An admin, and anyone with more than four
+such pages (exec), gets the **Officer tools** card: one row per page (`visibleNav('ops')`). A chair or director whose
 position opens no page has only the Officer guide there. The calendar comes from `portalLinks/calendarUrl` (agenda view on phones).
 
 ## Family tree
@@ -610,6 +610,8 @@ replaces). Add a page to the site's menus by adding one line there. Item keys:
 - `roles: [...]`: those legacy roles.
 - `officer: true`: officers only (`PortalAuth.isOfficer`: admin, `users/{uid}/positions` exists, or any
   `users/{uid}/perms/*` is true).
+- `home: 'Label'`: the page's name on the chair card on Home, when the menu's name is too close to a form's (Review service
+  hours, next to Log service hours). Without it the card uses `label`.
 - `section: 'Label'`: a heading for the links after it. It shows only when the person can see one of them. Chapter Ops:
   Week to week, Pledges and members, Semester, Help. Admin: People, Voting, Site. The personal menu has none.
 - `updateOpen: true`: only while a semester update window is open and he is asked (`profile.updateTerm`, set by the

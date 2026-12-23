@@ -1,7 +1,7 @@
 /**
  * The officer part of Portal home. A chair who runs one part of the site (service hours, PD hours, the Event timer) gets
- * a maroon card at the top of the page with a big button to it and how many entries are waiting. Exec and admins can
- * open every Chapter Ops page, so they keep the whole list (Officer tools). A brother gets neither.
+ * a maroon card at the top of the page with a big button to it and how many entries are waiting. Exec and admins open
+ * most or all Chapter Ops pages, so they keep the whole list (Officer tools). A brother gets neither.
  */
 (function (global) {
   'use strict';
@@ -28,8 +28,9 @@
     $('officer-card').classList.remove('hidden');
   }
 
-  function titleFor(profile, settings) {
-    return global.OpsCore.positionsWithPages(profile.positions, settings).join(' and ') || 'Your officer pages';
+  function titleFor(profile, settings, pages) {
+    var perms = pages.reduce(function (all, it) { return all.concat(it.perm || []); }, []);
+    return global.OpsCore.positionsWithPages(profile.positions, settings, perms).join(' and ') || 'Your officer pages';
   }
 
   function setNote(note, text, waiting) {
@@ -37,7 +38,10 @@
     note.className = 'chair-page-note' + (waiting ? ' waiting' : '');
   }
 
-  /** Fills in what is waiting. After a failed read the button says nothing about it, never "Nothing waiting" on a guess. */
+  /**
+   * Fills in what is waiting. When this semester cannot be read the button says nothing about it, never "Nothing
+   * waiting" on a guess. The semester before counts as none when it cannot be read, as on the review pages.
+   */
   function countWaiting(href, note, settings) {
     var C = global.OpsCore, term = global.PortalOps.currentTerm(), node = QUEUES[href], prev = C.prevTerm(term);
     if (!node) return;
@@ -55,7 +59,7 @@
 
   function renderCard(profile, pages, guide) {
     var notes = {};
-    $('chair-title').textContent = titleFor(profile, {});   // the built-in names at once; Chapter Settings may have renamed one
+    $('chair-title').textContent = titleFor(profile, {}, pages);   // the built-in names at once; Chapter Settings may have renamed one
     $('chair-pages').innerHTML = '';
     pages.forEach(function (it) {
       var a = link(it, 'chair-page'), note = document.createElement('span'), arrow = document.createElement('span');
@@ -71,7 +75,7 @@
     $('chair-guide').classList.toggle('hidden', !guide);
     $('chair-card').classList.remove('hidden');
     global.PortalOps.loadSettings().then(function (settings) {
-      $('chair-title').textContent = titleFor(profile, settings);
+      $('chair-title').textContent = titleFor(profile, settings, pages);
       pages.forEach(function (it) { countWaiting(it.href, notes[it.href], settings); });
     }).catch(function () { pages.forEach(function (it) { setNote(notes[it.href], ''); }); });
   }

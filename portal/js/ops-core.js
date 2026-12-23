@@ -307,14 +307,17 @@
     return 'brother';
   }
 
-  /** The names of his positions that open a page, in order: those with a capability, and the Recruitment Chair (the Event timer). */
-  function positionsWithPages(positions, settings) {
+  /**
+   * The names of his positions that open a page, in order: those with one of the capabilities in pagePerms (what the
+   * pages on his card ask for), and the Recruitment Chair (the Event timer).
+   */
+  function positionsWithPages(positions, settings, pagePerms) {
     var s = withDefaults(settings);
     return sortByOrder(values(s.positions)).filter(function (d) {
       var one = {};
       if (!positions || !positions[d.key]) return false;
       one[d.key] = true;
-      return Object.keys(permsFor(one, s)).length > 0 || legacyRole({ status: 'active', positions: one }) === 'rush_chair';
+      return Object.keys(permsFor(one, s)).some(function (p) { return pagePerms.indexOf(p) !== -1; }) || legacyRole({ status: 'active', positions: one }) === 'rush_chair';
     }).map(function (d) { return d.label; });
   }
 
