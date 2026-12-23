@@ -327,7 +327,8 @@
       setTile('stat-service', owes ? svc.approvedHours + ' of ' + svc.hoursRequired : 'none owed');
       setTile('stat-pd', f.pdHours === null ? '—' : dem.pd.approvedHours + ' of ' + dem.pd.hoursRequired);
       $('stat-pd').classList.toggle('hidden', !(dem.pd.applies && owes));
-      $('qa-pd').classList.toggle('hidden', !(dem.pd.applies && PortalAuth.canSubmit(profile)));
+      // Home shows Log PD hours to whoever may log them; not to a new brother in the term he pledged, nor while PD hours are switched off.
+      if (C.pledgeRules(profile, current) || !C.TERM_RE.test(String(f.settings.policy.pd.fromTerm))) $('qa-pd').classList.add('hidden');
       setTile('stat-demerits', String(dem.total));
       setTile('stat-standing', standingLabel(dem.standing), dem.standing === 'bad' ? 'stat-owing' : (dem.standing === 'warning' ? 'stat-warn' : 'stat-clear'));
       $('stat-grid').classList.remove('hidden');

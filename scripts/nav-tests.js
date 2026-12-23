@@ -94,6 +94,7 @@ eq('Resume bank: PortalAuth.isMember is the same test the page uses (an approved
   [A.isMember({ role: 'member', status: 'active' }), A.isMember({ role: 'member', status: 'pnm' }), A.isMember({ role: 'pnm' }), A.isMember({ role: 'admin', status: 'pending' }), A.isMember(null),
     A.isMember({ role: 'pending', status: 'pending' }), A.isMember({ role: 'pending' }), A.isMember({ role: 'member', status: 'pending' })],
   [true, true, true, true, false, false, false, false]);
+function coreCtxDues() { return require('../portal/js/ops-core.js').OpsCore.DEFAULTS.policy.dues; }
 var linksCtx = { console: console };
 linksCtx.window = linksCtx;
 vm.createContext(linksCtx);
@@ -116,6 +117,10 @@ eq('Home links: the same people see the three forms (no PD hours for pledges), a
 eq('canReadMinutes: every approved member but a pledge, old role pnm included; admins always; never a pending sign-up or nobody',
   WHO.concat([{ role: 'admin', status: 'pnm' }]).map(function (p) { return A.canReadMinutes(p); }),
   WHO.concat([{ role: 'admin', status: 'pnm' }]).map(function (p) { return !!p && (p.role === 'admin' || (p.role !== 'pending' && p.status !== 'pending' && p.role !== 'pnm' && p.status !== 'pnm')); }));
+var DUES = coreCtxDues(), site = fs.readFileSync(path.join(root, 'scripts/site-parts/rush-facts.html'), 'utf8');
+ok('dues: the portal charges what the public Rush page says ($' + DUES.pnmAmount + ' new members, $' + DUES.amount + ' brothers)', site.indexOf('$' + DUES.pnmAmount + ' for new members, then $' + DUES.amount + ' a semester') !== -1);
+eq('Home links: CMT is under Resources, not Chapter Tools', ['tools', 'forms', 'resources'].map(function (s) { return L.sorted(L.DEFAULT[s].links).map(function (k) { return k.key; }).join(' '); }),
+  ['tracker voting timer family-tree resume-bank', 'excuse service pd suggest report concern', 'bylaws cmt']);
 ok('Home links: Log PD Hours is one of the default links', Object.keys(L.DEFAULT.forms.links).some(function (k) { return L.DEFAULT.forms.links[k].url === 'log-pd'; }));
 ok('cannotSubmitText says the status and who to ask', A.cannotSubmitText('log service hours', 'Co-op') === 'Only Active brothers and pledges can log service hours. You are listed as Co-op. If that is wrong, ask an admin to change your status.' &&
   A.cannotSubmitText('log PD hours', 'Pledge', true) === 'Only Active brothers can log PD hours. You are listed as Pledge. If that is wrong, ask an admin to change your status.');

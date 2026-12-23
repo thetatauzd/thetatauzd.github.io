@@ -46,7 +46,7 @@ Default map, before the chapter's own settings:
 | Other chairs, directors, Standards Class Rep | none |
 
 **Statuses** (User Management, admin): Active (on roll call, pays dues, votes), Co-op, Abroad and Alumni (all keep
-sign-in), plus Pledge and Pending approval in the background. A pledge pays pledge dues ($295 by default) through
+sign-in), plus Pledge and Pending approval in the background. A pledge pays pledge dues ($325 by default) through
 **Charge PNM dues**. A new initiate is a full brother (votes, on the roll and the Demerits page) but keeps **pledge
 rules** for the term he pledged: the pledge service requirement (8 hours, 3 events), no brother dues for that term (any pledge dues charged while he was a pledge stand; **Charge PNM dues** reaches only
 current pledges), no service roll-over. **Pledged in** on User Management holds this: it is set automatically when a pledge is made

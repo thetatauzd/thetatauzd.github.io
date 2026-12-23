@@ -107,7 +107,7 @@
       // Passed by the chapter in Fall 2026, bylaws text to come: 1 demerit next term for each hour short. Pledges owe none.
       pd:      { fromTerm: 'S27', hoursRequired: 5, perHourShort: 1 },
       buyout:  { base: 50, baseDemerits: 10, step: 25, stepDemerits: 5, cap: 125 },
-      dues:    { amount: 250, pnmAmount: 295, earlyAlumAmount: 90, graceDays: 1, lateLadder: [5, 5], lateAfterLadder: 10, demeritsIfLate: 0 },
+      dues:    { amount: 250, pnmAmount: 325, earlyAlumAmount: 90, graceDays: 1, lateLadder: [5, 5], lateAfterLadder: 10, demeritsIfLate: 0 },
       attendance: { excuseHoursBefore: 24, sicknessNeedsNote: true, defaultEventTime: '19:00' },
       quorum:  { business: 0.5, membership: 0.6667 },
       pledge:  { minWeeks: 8, initiationPct: 90, initiationMinActiveFraction: 0.6667, bidPct: 75, depledgePct: 50, flagStdDevs: 2, nationalExam: true, chapterExam: true, pinningFee: 30, initiationFee: 90 },

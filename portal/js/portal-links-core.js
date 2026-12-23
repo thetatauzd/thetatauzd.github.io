@@ -65,25 +65,18 @@
                 "order": 3,
                 "audience": "all"
             },
-            "cmt": {
-                "label": "CMT (Chapter Management Tool)",
-                "url": "https://cmt.thetatau.org/",
-                "icon": "grid",
-                "order": 4,
-                "audience": "all"
-            },
             "family-tree": {
                 "label": "Family Tree",
                 "url": "family-tree",
                 "icon": "people",
-                "order": 5,
+                "order": 4,
                 "audience": "all"
             },
             "resume-bank": {
                 "label": "Resume Bank",
                 "url": "resume-bank",
                 "icon": "doc",
-                "order": 6,
+                "order": 5,
                 "audience": "all"
             }
         }
@@ -145,6 +138,13 @@
                 "url": "https://drive.google.com/drive/folders/1OJ0HuAlmpGd72VOEMt4jf1Di9PP612bP?usp=sharing",
                 "icon": "gavel",
                 "order": 1,
+                "audience": "all"
+            },
+            "cmt": {
+                "label": "CMT (Chapter Management Tool)",
+                "url": "https://cmt.thetatau.org/",
+                "icon": "grid",
+                "order": 2,
                 "audience": "all"
             }
         }
