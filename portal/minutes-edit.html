@@ -6,7 +6,7 @@
   <title>Brother Portal – Write minutes</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=76">
+  <link rel="stylesheet" href="css/portal.css?v=77">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -43,50 +43,74 @@
       <div class="portal-card" id="card-pick">
         <h2>This semester</h2>
         <ul class="stack-list stack-list--aside" id="me-items"></ul>
-        <button type="button" class="btn" id="btn-new">New minutes</button>
+        <div class="req-actions">
+          <button type="button" class="btn btn-primary hidden" id="btn-next">Write minutes</button>
+          <button type="button" class="btn secondary" id="btn-new">New minutes</button>
+        </div>
         <p class="status-line" id="me-list-status" role="status"></p>
       </div>
 
       <div class="hidden" id="editor">
         <fieldset class="minutes-form" id="me-form">
         <div class="portal-card">
-          <h2>The meeting</h2>
-          <p class="step-hint">Every brother reads what you publish. Leave out ritual, anything said about a pledge, names next to demerits or money, phone numbers and payment addresses.</p>
-          <label class="field-label" for="me-event">Chapter from the events list</label>
-          <select id="me-event" class="field"></select>
-          <label class="field-label" for="me-title">Title</label><input id="me-title" class="field" maxlength="120" autocomplete="off">
-          <label class="field-label" for="me-date">Date</label><input id="me-date" class="field" type="date">
-          <label class="field-label" for="me-place">Place</label><input id="me-place" class="field" maxlength="120" autocomplete="off" placeholder="e.g. Swearingen 1C01">
-          <div class="add-row">
-            <div><label class="field-label" for="me-start">Started</label><input id="me-start" class="field" type="time"></div>
-            <div><label class="field-label" for="me-end">Ended</label><input id="me-end" class="field" type="time"></div>
-          </div>
-          <div class="add-row">
-            <div><label class="field-label" for="me-present">Active brothers present</label><input id="me-present" class="field" type="number" min="0" max="9999" inputmode="numeric"></div>
-            <div><label class="field-label" for="me-active">Active brothers in all</label><input id="me-active" class="field" type="number" min="0" max="9999" inputmode="numeric"></div>
-          </div>
-          <p class="step-hint" id="me-quorum"></p>
-          <label class="field-label" for="me-slides">Slides address (optional)</label><input id="me-slides" class="field" type="url" inputmode="url" autocomplete="off" placeholder="https://">
+          <h2>The slides</h2>
+          <p class="step-hint">The minutes fill themselves in from the slides. Then change what you like below. Closed chapter is left out.</p>
+          <label class="field-label" for="me-slides">Address of the slides</label><input id="me-slides" class="field" type="url" inputmode="url" autocomplete="off" placeholder="https://docs.google.com/presentation/">
+          <button type="button" class="btn btn-primary hidden" id="btn-fill">Fill in from the slides</button>
+          <details class="minutes-paste" id="fill-paste"><summary>Paste the text of the slides instead</summary>
+            <p class="step-hint">In Google Slides press File, Download, Plain text. Open that file, copy all of it and paste it here. Links and QR codes do not come along: add those below. A slide with a heading that is not a chair's ends up under the chair before it.</p>
+            <label class="field-label" for="me-paste">Text of the slides</label><textarea id="me-paste" class="field" rows="5"></textarea>
+            <button type="button" class="btn secondary" id="btn-paste">Fill in from this text</button>
+          </details>
+          <p class="status-line" id="fill-note" role="status"></p>
+          <div class="hidden" id="fill-more"></div>
+          <label class="check-line"><input type="checkbox" id="me-share"> <span>Put a link to these slides on the minutes page. It opens every slide, closed chapter too.</span></label>
         </div>
 
         <div class="portal-card">
-          <h2>Links and forms</h2>
+          <h2>The meeting</h2>
+          <label class="field-label" for="me-event">Chapter from the events list</label>
+          <select id="me-event" class="field"></select>
+          <label class="field-label" for="me-title">Title</label><input id="me-title" class="field" maxlength="120" autocomplete="off">
+          <div class="add-row">
+            <div><label class="field-label" for="me-date">Date</label><input id="me-date" class="field" type="date"></div>
+            <div><label class="field-label" for="me-place">Place</label><input id="me-place" class="field" maxlength="120" autocomplete="off" placeholder="e.g. Swearingen 1C01"></div>
+          </div>
+          <div class="minutes-pair">
+            <div><label class="field-label" for="me-start">Started</label><input id="me-start" class="field" type="time"></div>
+            <div><label class="field-label" for="me-end">Ended</label><input id="me-end" class="field" type="time"></div>
+            <div><label class="field-label" for="me-present">Actives present</label><input id="me-present" class="field" type="number" min="0" max="9999" inputmode="numeric"></div>
+            <div><label class="field-label" for="me-active">Actives in all</label><input id="me-active" class="field" type="number" min="0" max="9999" inputmode="numeric"></div>
+          </div>
+          <p class="step-hint" id="me-quorum"></p>
+        </div>
+
+        <div class="portal-card">
+          <h2>Coming up</h2>
+          <p class="step-hint">First thing brothers read. It sorts itself by date.</p>
+          <div id="me-dates"></div>
+          <button type="button" class="btn secondary" id="btn-date">Add a date</button>
+        </div>
+
+        <div class="portal-card">
+          <h2>Forms and links</h2>
           <p class="step-hint">Every form mentioned at chapter. One with a due date shows under Due soon until that day.</p>
           <div id="me-links"></div>
           <button type="button" class="btn secondary" id="btn-link">Add a link</button>
         </div>
 
         <div class="portal-card">
-          <h2>New business</h2>
-          <p class="step-hint">Motions and votes. Counts are optional; never who voted which way.</p>
+          <h2>Votes</h2>
+          <p class="step-hint">Motions and what came of them. Counts are optional; never who voted which way.</p>
           <div id="me-business"></div>
-          <button type="button" class="btn secondary" id="btn-business">Add new business</button>
+          <button type="button" class="btn secondary" id="btn-business">Add a vote</button>
         </div>
 
         <div class="portal-card">
           <h2>Reports</h2>
-          <p class="step-hint">Paste each slide under its heading. An empty heading is left out. Start a line with - for a bullet.</p>
+          <p class="step-hint">Keep what someone who missed chapter needs to know. Start a line with - for a bullet. Leave out anything said about a pledge, names next to demerits or money, phone numbers and payment addresses.</p>
           <div id="me-sections"></div>
+          <label class="field-label" for="me-add">Add a report</label><select id="me-add" class="field"></select>
         </div>
 
         <div class="portal-card" id="card-send">
@@ -96,12 +120,26 @@
           <ul class="minutes-warn minutes-bad hidden" id="me-bad"></ul>
           <div class="hidden" id="me-why-row"><label class="field-label" for="me-why">What changed (brothers see this)</label><input id="me-why" class="field" maxlength="200" autocomplete="off"></div>
           <div class="req-actions">
-            <button type="button" class="btn btn-primary" id="btn-publish">Publish</button>
+            <button type="button" class="btn btn-primary" id="btn-publish">Look it over and publish</button>
+            <button type="button" class="btn secondary hidden" id="btn-mail">Email brothers</button>
             <button type="button" class="btn secondary" id="btn-copy">Copy for email</button>
             <button type="button" class="btn ghost" id="btn-discard">Delete draft</button>
           </div>
         </div>
         </fieldset>
+
+        <div class="portal-card hidden" id="review">
+          <h2 id="rv-head" tabindex="-1">One last look</h2>
+          <p class="step-hint" id="rv-to"></p>
+          <ul class="minutes-warn hidden" id="rv-warn"></ul>
+          <div class="minutes-mail" id="rv-mail"></div>
+          <label class="check-line hidden" id="rv-send-row"><input type="checkbox" id="rv-send"> <span id="rv-send-text"></span></label>
+          <div class="req-actions">
+            <button type="button" class="btn btn-primary" id="btn-send">Publish</button>
+            <button type="button" class="btn secondary hidden" id="btn-test">Send me a test</button>
+            <button type="button" class="btn ghost" id="btn-back">Back to editing</button>
+          </div>
+        </div>
         <p class="status-line minutes-save" id="me-status" role="status"></p>
       </div>
     </div>
@@ -110,11 +148,14 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=76"></script>
-  <script src="js/auth.js?v=76"></script>
-  <script src="js/ops-core.js?v=76"></script>
-  <script src="js/ops-db.js?v=76"></script>
-  <script src="js/minutes-core.js?v=76"></script>
-  <script src="js/minutes-edit.js?v=76"></script>
+  <script src="js/firebase-config.js?v=77"></script>
+  <script src="js/auth.js?v=77"></script>
+  <script src="js/ops-core.js?v=77"></script>
+  <script src="js/ops-db.js?v=77"></script>
+  <script src="js/minutes-core.js?v=77"></script>
+  <script src="js/minutes-import.js?v=77"></script>
+  <script src="js/minutes-qr.js?v=77"></script>
+  <script src="js/regent-mail.js?v=77"></script>
+  <script src="js/minutes-edit.js?v=77"></script>
 </body>
 </html>

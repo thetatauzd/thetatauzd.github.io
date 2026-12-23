@@ -66,7 +66,7 @@ only), so set a status by hand only when none of those gives it.
 |---|---|
 | Portal home | One "Your standing" card (Demerits, Standing, Balance due, Service hours, PD hours from Spring 2027); quick actions (Request an excuse, Log service hours, Log PD hours, Voting: only the ones he may use); links (Portal Links); chapter calendar; a chair who runs one part of the site has a big button to it at the top; the Regent, Vice-Regent and Standards Chair have Review excuses and Demerits there, the Scribe Take attendance, the Treasurer Payment dashboard; exec and other officers see Officer tools |
 | Stats | Standing, demerit history, attendance, dues and fees, service hours, PD hours, pledge progress, **Past terms** (read-only, opens as `tracker?term=F26`; appears once a term has closed) |
-| Chapter minutes | Forms due soon, every link by week, and each meeting's minutes. Brothers only: a pledge does not see it |
+| Chapter minutes | What is coming up, forms due soon, every form and link by week, and each meeting's minutes. Brothers only: a pledge does not see it |
 | Request an excuse | Absent, arriving late or leaving early; send 24 hours before; sickness: the bylaws ask for a doctor's note, a photo of it is optional; take it back while pending. Active and Pledge only |
 | Log service hours | Event name typed, up to 24 hours, not a future date, not before the term started, a photo or who vouches. Active and Pledge only |
 | Log PD hours | From Spring 2027. Pick what it was (it sets the hours), the company or event, a photo or who vouches. Active only: pledges owe none |
@@ -83,7 +83,7 @@ setup, Chapter settings), Help (Officer guide). A heading shows only with a page
 | Page | Opens with | What it does |
 |---|---|---|
 | Attendance | attendance or standards | Add, edit or remove events; roll call (Everyone present, mark Absent, Save); E, L and ? letters from excuse flags; Lock In events |
-| Write minutes | attendance | The Scribe's page: a draft that saves itself, filled from roll call, then Publish; Copy for email |
+| Write minutes | attendance | The Scribe's page: a draft that saves itself, filled in from roll call and the chapter slides (closed parts left out), then a last look and Publish, with an email to every brother from regent@ (once its script is set up); Copy for email |
 | Demerits | standards or settings (settings alone is read-only) | Demerit dashboard, excuse queue (approve, deny, bulk, link an unlisted event), adjustments, standing overrides, roll-over edits, **Download term backup (JSON)** |
 | Treasurer | finance | Charge dues and PNM dues, fees, payments, plans, waivers, **reverse** and **reverse charge**, buy-outs, Overpaid note, balances, Export to Excel. Current term only |
 | Service Hours | service or standards | Review queue (with last term's late entries), progress, week board, credit hours in bulk |
@@ -207,6 +207,8 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
      exec positions and saved, then **Recompute permissions from positions** on User Management (all seven exec
      holders have it, nobody else). The boxes showed ticked before they were ever saved, because the page fills in
      the built-in defaults: a box counts only once **Save positions** has stored it.
+  - **To do: the regent@ script** (`portal/apps-script/README.md`, "Regent gateway"), signed in as regent@thetatauzd.org. Until
+    then the minutes are filled in by pasting the slides' text and emailed by hand with Copy for email.
   - **Done 2026-12-22. PD hours and chapter minutes.** Rules published, pages live, **Recompute permissions from
     positions** pressed (the seven exec positions have PD hours), and the Spring 2027 chairs entered on User Management
     from the Vice-Regent's list. After any change to what a position may do: **reload** User Management before pressing

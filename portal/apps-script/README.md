@@ -1,12 +1,12 @@
 # Apps Script gateways
 
-There are **two**, each bound to a different spreadsheet and each with its own
-deployment and `/exec` URL:
+There are **three**, each with its own deployment and `/exec` URL. The first two are each bound to a spreadsheet:
 
 | File | Lives in | Serves |
 |---|---|---|
 | [`RosterGateway.gs`](RosterGateway.gs) | **Brother list** (the chapter roll) | Roll number ↔ name, for sign-up autofill; the Brother List sync on the portal's Brother updates screen (exec only) |
 | [`NewsletterGateway.gs`](NewsletterGateway.gs) | **Newsletter Subscribers** (owned by regent@thetatauzd.org) | The newsletter email list: public `subscribe` and `unsubscribe`, and the admin-only `notify` and `status` behind **Email subscribers** |
+| [`RegentGateway.gs`](RegentGateway.gs) | A script project of its own in regent@'s Drive | **Write minutes**: reads the chapter slides (closed parts left out) and emails published minutes to brothers. See [Regent gateway](#regent-gateway) |
 
 They verify callers differently, and the reason matters:
 
@@ -24,7 +24,7 @@ address), and `unsubscribe` needs the secret token from that person's email. Its
 `notify` and `status` check that the caller is an admin in the Realtime Database. See
 [Newsletter sign-up gateway](#newsletter-sign-up-gateway) below.
 
-Both belong to **regent@thetatauzd.org**, the Regent account in the chapter's Google Workspace. It passes from
+All belong to **regent@thetatauzd.org**, the Regent account in the chapter's Google Workspace. It passes from
 Regent to Regent, so the scripts never stop because a brother graduates. Apps Script runs, and sends mail, as the
 account that owns the project. Before December 2026 both belonged to the old chapter Gmail (thetatauusc@gmail.com).
 
@@ -473,3 +473,70 @@ Admins are checked by reading the caller's own record: the script reads
   test before every issue.
 - Apps Script cannot add the `List-Unsubscribe` header, so Gmail's own unsubscribe
   button will not show. The link at the bottom of each email is the way out.
+
+---
+
+# Regent gateway
+
+`RegentGateway.gs`, for **Write minutes**. Two actions, both only for admins and officers with the attendance capability
+(the Scribe and exec), checked against the database with the caller's own sign-in:
+
+- `readSlides`: the text of a chapter deck, without closed chapter. The oath, ritual review, decoding, nominations and voting
+  codes are dropped inside the script, so that text never leaves Google. It also gives the addresses of the slide pictures,
+  so the page can read the QR codes.
+- `sendMinutes`: emails published minutes to every Active, Co-op and Abroad brother, one message each. It reads the minutes
+  and the addresses from the database itself, so nobody can make it send other text or write to anyone else. It keeps
+  who got which version in the script's properties (account ids, no names or addresses).
+
+It has no key to the database and never writes there.
+
+## Setup (once, signed in as regent@thetatauzd.org)
+
+About ten minutes. The script is put together from four files in this repository, so it sorts slides and writes the email
+exactly as the portal does.
+
+1. Copy the script on the computer that has the repository:
+
+   ```bash
+   node scripts/regent-script.js | pbcopy
+   ```
+2. In a browser signed in **only** as regent@: [script.new](https://script.new). Name the project "Regent gateway". Select all in
+   `Code.gs`, paste, save.
+3. Project Settings (the gear) → tick **Show "appsscript.json" manifest file in editor**. Copy the manifest and paste it over
+   everything in `appsscript.json`, then save:
+
+   ```bash
+   node scripts/regent-script.js --manifest | pbcopy
+   ```
+4. The manifest turns the Slides service on: under **Services** on the left there should be a line "Slides". If not, press
+   **+** and add Google Slides API.
+5. Choose the function `setup` and press **Run**. Allow the permissions (read presentations, send mail, connect to other
+   services, see its own email address). The log should say "The script is complete." and "Runs as regent@thetatauzd.org". To
+   check slides too, put the address of a deck in `CHECK_DECK` first.
+6. **Deploy** → New deployment → Web app. Execute as **Me**, who has access **Anyone**. (The script checks every sign-in itself.)
+7. Open the `/exec` address. It should say `{"ok":true,"version":1}`.
+8. Put that address in `REGENT_GATEWAY_URL` in `portal/js/regent-mail.js`, bump `?v=` on every portal page, and ship it.
+9. On Write minutes: Fill in from a real deck, then **Send me a test**.
+
+## Slides it can read
+
+regent@ must be able to open the deck: share it (or the folder of chapter slides) with regent@thetatauzd.org as a viewer. Do not
+open a deck to anyone with the link for this: then anyone with the link can read the closed parts.
+
+## After a change
+
+Paste the script again after any change to `RegentGateway.gs`, `ops-core.js`, `minutes-core.js` or `minutes-import.js`: steps 1 and 2,
+then **Deploy → Manage deployments → pencil → New version**. The address stays the same. Until then the script keeps
+sorting and writing the old way; nothing breaks.
+
+## When something goes wrong
+
+| Message | What it means |
+|---|---|
+| regent@ cannot open these slides | Share the deck with regent@thetatauzd.org as a viewer |
+| The script may not read slides yet | Step 4 or the permissions of step 5 are missing |
+| regent@ has no emails left today | Google's daily limit for the account. Press **Email brothers** the next day: whoever got it is skipped |
+| These emails are already going out | Someone else pressed it. Wait a few minutes |
+
+The log (Executions, in the script editor) holds counts and account ids, never addresses, sign-ins or slide text.
+Tests: `node scripts/regent-gateway-tests.js` runs exactly the text that step 1 copies.

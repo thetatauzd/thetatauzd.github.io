@@ -138,7 +138,7 @@ portal/
 ├── portal-links.html, site-admin.html   # Admin: home page links, public rush page
 ├── ops-tests.html       # Test page (pure code, invented names)
 ├── docs/                 # exec-handover.md, officer-guide.md, semester-checklist.md, ops-schema.md, specs/, plans/ (not served)
-├── apps-script/          # RosterGateway.gs (sign-up autofill, Brother List sync), NewsletterGateway.gs, setup README
+├── apps-script/          # RosterGateway.gs (sign-up autofill, Brother List sync), NewsletterGateway.gs, RegentGateway.gs (slides in, minutes out), setup README
 │
 ├── css/
 │   └── portal.css        # All portal styles: Collegiate heritage tokens at the top; shared header, cards,
@@ -163,6 +163,8 @@ portal/
     ├── attendance.js, standards-board.js, treasurer.js, service.js, pd-hours.js, marshal.js, semester.js, settings.js,
     │   member.js, excuse.js, log-service.js, log-pd.js    # one script per Chapter Ops page
     ├── minutes-core.js, minutes.js, minutes-edit.js   # Chapter minutes: pure code, the page, the Scribe's page
+    ├── minutes-import.js, minutes-qr.js   # The chapter slides sorted into minutes (closed parts left out), and their QR codes
+    ├── regent-mail.js      # Asks the regent@ script for slides and for the minutes email (REGENT_GATEWAY_URL)
     ├── site-admin.js       # Admin → Website (rush page)
     └── family-tree-core.js, family-tree.js, portal-links-core.js, ops-photos.js, …
 ```
@@ -454,5 +456,5 @@ If you'd rather have one-click file uploads instead of a Drive-link paste step, 
 | Positions and what they may do | **Chapter Settings → Positions** (only an admin grants settings, standards, tree), then **User Management → Recompute permissions from positions** |
 | Member statuses, "Pledged in" | **User Management** |
 | Cache number after any JS or CSS change | `?v=` on every `portal/*.html` (see CLAUDE.md → Every change) |
-| Apps Script web app URLs | `ROSTER_GATEWAY_URL` in `portal/js/roster.js`, `NEWSLETTER_GATEWAY_URL` in `js/newsletter-config.js` |
+| Apps Script web app URLs | `ROSTER_GATEWAY_URL` in `portal/js/roster.js`, `NEWSLETTER_GATEWAY_URL` in `js/newsletter-config.js`, `REGENT_GATEWAY_URL` in `portal/js/regent-mail.js` |
 | Authorized sign-in domains | Firebase console → Authentication → Authorized domains |

@@ -1073,7 +1073,7 @@ eq(G.NEWSLETTER_GATEWAY_VERSION, 4, 'gateway version 4 (raise it with every chan
 ok(readmeSection.indexOf('{"ok":true,"version":' + G.NEWSLETTER_GATEWAY_VERSION + '}') !== -1, 'the README shows the ping reply for the current version');
 ok(readmeSection.indexOf('`version: ' + G.NEWSLETTER_GATEWAY_VERSION + '`') !== -1, 'the README actions table shows the current version');
 var intro = at === -1 ? readme : readme.slice(0, at);
-ok(/There are \*\*two\*\*/.test(intro), 'the README intro says there are two gateways');
+ok(/There are \*\*three\*\*/.test(intro), 'the README intro says there are three gateways');
 ok(/\| \[`NewsletterGateway\.gs`\]\(NewsletterGateway\.gs\) \|/.test(intro), 'the README intro table lists NewsletterGateway.gs');
 ok(readmeSection.indexOf('nl:lastPlanAt') !== -1, 'the README explains nl:lastPlanAt');
 var testsSrc = fs.readFileSync(__filename, 'utf8');
