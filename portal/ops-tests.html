@@ -268,6 +268,12 @@
     eq('directors: positions saved before they existed still get them', C.positionsByGroup(C.withDefaults({ positions: { regent: { label: 'Regent', group: 'officer', order: 1 } } }).positions)[3].list.length, 6);
     eq('positionsByGroup: every position once, a group nobody knows (or none) counts as a chair, an empty group is left out',
       C.positionsByGroup({ b: { label: 'B', group: 'team', order: 2 }, a: { label: 'A', order: 1 }, c: { label: 'C', group: 'officer', order: 3 } }).map(function (g) { return g.key + ':' + g.list.map(function (d) { return d.key; }).join('+'); }), ['officer:c', 'chair:a+b']);
+    var PG = ['service', 'pd'], treeToo = C.withDefaults({ positions: { alumni_chair: { label: 'Alumni Chair', group: 'chair', order: 1, perms: { tree: true } } } });
+    eq('positionsWithPages: only those that open one of the pages, in order (the Event timer counts), nothing for a title', [
+      C.positionsWithPages({ yearbook_director: true, professional_development_chair: true, social_chair: true, recruitment_chair: true, community_service_chair: true, alumni_chair: false }, S, PG),
+      C.positionsWithPages({ service_x: true, dei_chair: true }, S, PG), C.positionsWithPages(null, S, PG)], [['Community Service Chair', 'Professional Development Chair', 'Recruitment Chair'], [], []]);
+    eq('positionsWithPages: a capability with no page here (the family tree) does not put a position in the title', C.positionsWithPages({ alumni_chair: true, community_service_chair: true }, treeToo, PG), ['Community Service Chair']);
+    eq('pendingCount: entries still waiting, over everyone', [C.pendingCount({ a: { x: { status: 'pending' }, y: { status: 'approved' } }, b: { z: { status: 'pending' }, w: null } }), C.pendingCount(null), C.pendingCount({})], [2, 0, 0]);
     eq('members is a capability', [C.PERMS.indexOf('members') !== -1, C.PERM_LABELS.members], [true, 'Member records']);
     eq('only admins grant members (the guard list)', C.ADMIN_ONLY_PERMS, ['settings', 'standards', 'tree', 'members']);
     eq('the guard list holds only capabilities', C.ADMIN_ONLY_PERMS.every(function (p) { return C.PERMS.indexOf(p) !== -1; }), true);

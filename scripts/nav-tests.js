@@ -217,6 +217,18 @@ var NO_ADMIN = [];
   eq('groups that fold, ' + c[0], folds(sheetHtml).map(function (f) { return f[0]; }), (c[3].length ? ['Chapter Ops'] : []).concat(isAdmin ? ['Admin'] : []));
 });
 
+// The big buttons at the top of Home: the pages of someone who runs a part of the site, none for exec, admins or a plain brother.
+[['brother', { role: 'member', status: 'active' }, []], ['title only', holder('social_chair'), []], ['director', holder('recruitment_director'), []], ['service', holder('community_service_chair'), ['service']],
+  ['pd', holder('professional_development_chair'), ['pd-hours']], ['recruitment', holder('recruitment_chair', 'rush_chair'), ['timer']], ['settings', holder('technology_chair'), ['standards-board', 'semester', 'settings']],
+  ['exec', holder('scribe'), []], ['admin', holder('regent', 'admin'), []], ['an admin who is a chair', holder('community_service_chair', 'admin'), []], ['nobody', null, []]].forEach(function (c) {
+  eq('chairPages, ' + c[0], A.chairPages(c[1]).map(function (it) { return it.href; }), c[2]);
+});
+['pd', 'members', 'settings', 'attendance', 'finance'].forEach(function (p) {
+  var almost = holder('treasurer'); almost.perms = Object.assign({}, almost.perms); delete almost.perms[p];
+  eq('chairPages: an exec member without ' + p + ' keeps the list, not a wall of buttons', A.chairPages(almost).length, 0);
+});
+eq('chairPages: every one is a page he may open from the menu too', A.chairPages(holder('technology_chair')).every(function (it) { return navHrefs('ops', holder('technology_chair')).indexOf(it.href) !== -1; }), true);
+
 // The current page: marked in the menu, and its group starts open in the phone sheet.
 function sheetAt(pathname, profile) { ctx.location = { pathname: pathname }; var out = A.navSheetHtml(profile); delete ctx.location; return out; }
 function openFolds(html) { return folds(html).filter(function (f) { return f[1] === 'true'; }).map(function (f) { return f[0]; }); }
