@@ -193,6 +193,8 @@
     bd.directory.b12.pledgedIn = 'F26'; bd.directory.b11.pledgedIn = 'F26'; bd.term = 'F26'; var bf = C.serviceBoard(bd); bd.term = 'S27';
     eq('leaderboard: Fall 2026 leaves its pledges out of the averages and of who is done (their hours were kept elsewhere); Beta then has one brother who is not named', [bf.owing, bf.classes.map(function (g) { return g.name + ' ' + g.people; }), bf.tied], [12, ['Alpha 4'], 1]);
     eq('leaderboard: nobody has hours', (function () { var e = C.serviceBoard({ service: {}, directory: { a: { name: 'A' } }, settings: S, term: 'S27' }); return [e.top, e.tied, e.hours, e.owing]; })(), [[], 0, 0, 1]);
+    var bq = Object.assign({}, bd, { service: Object.assign({}, bd.service, { b02: {} }) }); ['a', 'b', 'c'].forEach(function (n) { bq.service.b02[n] = { hours: 5, kind: 'external', status: 'approved', eventName: n, date: '2027-02-01', countsAsEvent: true }; });
+    eq('leaderboard: 15 external hours alone are not done in Spring 2027, and are in Fall 2026', [C.serviceBoard(bq).met, C.serviceBoard(Object.assign({}, bq, { term: 'F26' })).met], [1, 2]);
     eq('leaderboard: a saved one says the same after the database dropped the empty lists; another count does not', [C.serviceBoardText({ hours: 1, owing: 2, updatedAt: 'x' }) === C.serviceBoardText({ hours: 1, owing: 2, met: 0, tied: 0, split: false, top: [], classes: [] }), C.serviceBoardText(bo) === C.serviceBoardText(bk)], [true, false]);
     eq('places: equal hours share one', C.places([{ hours: 9 }, { hours: 8 }, { hours: 8 }, { hours: 2 }]), [1, 2, 2, 4]);
     var extra = C.computeDemerits('u', { events: {}, service: { s1: { hours: 15, eventId: 'a', status: 'approved' } } }, S);

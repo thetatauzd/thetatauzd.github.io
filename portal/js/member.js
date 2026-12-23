@@ -102,7 +102,7 @@
     show('sec-service', d.service.ok);
     if (d.service.ok) {
       var svc = C.serviceSummary(facts.service, S, { pnm: isPnm, term: ctx.term });
-      tiles.push(['Service', owes ? C.serviceProgress(svc, ' h') : svc.approvedHours + ' h']);
+      tiles.push(['Service', !owes ? svc.approvedHours + ' h' : C.isClosedTerm(ctx.pnmRec) ? svc.approvedHours + ' of ' + svc.hoursRequired + ' h' : C.serviceProgress(svc, ' h')]);
       $('m-svc').textContent = owes ? svc.approvedHours + ' of ' + svc.hoursRequired + ' h' + (svc.kinds ? ' (' + C.serviceKindsText(svc) + ')' : '') + ' · ' + svc.distinctEvents + ' of ' + svc.eventsRequired + ' events' : svc.approvedHours + ' h, none owed';
       var canEdit = PortalOps.hasPerm(me, 'service');
       var es = svc.entries.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });

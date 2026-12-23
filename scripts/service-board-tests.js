@@ -160,19 +160,25 @@ function top(db, t) { return Object.values(db.get('serviceBoard/' + (t || 'S27')
   w = world(); w.service.S27.A = all12(); db = makeDb(w);
   p = await open('log-service', db, 'A'); eq('14 external hours: his page says 4 internal are left', [p.text('sv-left'), p.text('sv-kinds')], ['4', 'Approved so far: 0 of 4 internal, 14 of 8 external. You still need 4 internal hours.']);
   p = await open('tracker', db, 'A'); eq('Stats says it too', [p.text('svc-approved'), p.text('svc-explain')], ['14 of 12, 4 internal left', '0 of 4 internal, 14 of 8 external. Still need 4 internal hours. Falling short adds 4 demerits next term.']);
-  eq('and no extra hours erase anything', [p.text('st-total'), /Extra service/.test(p.text('st-timeline'))], ['0', false]);
+  eq('and no extra hours erase anything', [p.text('st-total'), /Extra service/.test(p.text('st-timeline')), /Each service hour past 12 erases 1 demerit once your 4 internal and 8 external hours are done\./.test(p.text('st-explain'))], ['0', false, true]);
   p = await open('service', db, 'SV'); var row = p.all('#pg-tbody tr').filter(function (r) { return /Ann Example/.test(r.textContent); })[0];
-  eq('the chair sees both kinds and what is left', [p.$('pg-table').classList.contains('has-kinds'), p.text('pg-kinds'), row.textContent, p.text('pg-met')], [true, 'Of the 12 hours, 4 have to be internal and 8 external.', 'Ann Example14014—3 / 34 internal h+4', '0']);
+  eq('the chair sees both kinds and what is left', [p.text('pg-kinds'), row.textContent, p.text('pg-met')], ['Of the 12 hours, 4 have to be internal and 8 external.', 'Ann Example140 / 4 internal14 / 8 external—3 / 34 h+4', '0']);
   p = await open('member', db, 'AD', { search: '?uid=A' }); has('Member Record', p.text('m-svc'), /^14 of 12 h \(0 of 4 internal, 14 of 8 external\)/);
+  eq('the leaderboard does not count him as done', db.get('serviceBoard/S27/met'), 0);
+  db.put('settings/currentTerm', 'F27'); db.put('terms/F27', { label: 'Fall 2027', startDate: '2027-08-01' }); db.put('terms/S27', { label: 'Spring 2027', status: 'closed', closedAt: '2027-05-10T12:00:00.000Z' });
+  p = await open('tracker', db, 'A', { search: '?term=S27' }); eq('a closed semester says what he had, not what is left', [p.text('svc-approved'), /left|Still need/.test(p.text('svc-explain'))], ['14 of 12', false]);
+  p = await open('tracker', db, 'A'); p.$('card-past').open = true; p.$('card-past').fire('toggle'); await settle(); has('nor does its row under Past terms', p.text('past-list'), /14 of 12 h$/);
+  p = await open('member', db, 'AD', { search: '?uid=A' }); p.$('m-term').value = 'S27'; p.$('m-term').fire('change'); await settle(); has('nor the Member Record', p.text('m-tiles'), /Service14 of 12 h(?!,)/);
+  db.put('terms/F27', null); db.put('terms/S27', { label: 'Spring 2027', startDate: '2027-01-01' });
   db.put('settings/currentTerm', 'F26'); db.put('terms/F26', { label: 'Fall 2026' }); db.put('service/F26', { A: all12() });
   p = await open('log-service', db, 'A'); eq('Fall 2026 asks for a total only', [p.text('sv-left'), /This term: 12 hours and 3 service events/.test(p.text('sv-rule')), p.text('sv-explain').slice(0, 16)], ['0', true, 'Requirement met.']);
-  p = await open('service', db, 'SV'); eq('and shows no columns for the kinds', [p.$('pg-table').classList.contains('has-kinds'), p.text('pg-kinds'), p.text('pg-met')], [false, '', '1']);
+  p = await open('service', db, 'SV'); eq('and shows nothing about the kinds', [p.all('.pg-kind').length, p.text('pg-kinds'), p.text('pg-met')], [0, '', '1']);
 
   // A total without its term would give extra-hour credit that Stats does not: every page has to say which term it counts.
-  var bare = []; fs.readdirSync(path.join(__dirname, '..', 'portal', 'js')).filter(function (f) { return /\.js$/.test(f) && f !== 'ops-core.js'; }).forEach(function (f) {
-    src('js/' + f).split('\n').forEach(function (line, i) { if (/C\.(computeDemerits|demeritTimeline|serviceSummary)\(/.test(line) && !/\bterm: /.test(line)) bare.push(f + ':' + (i + 1)); });
+  var bare = []; fs.readdirSync(path.join(__dirname, '..', 'portal', 'js')).filter(function (f) { return /\.js$/.test(f) && f !== 'ops-core.js'; }).map(function (f) { return 'js/' + f; }).concat('../scripts/totals-check.js').forEach(function (f) {
+    src(f).split('\n').forEach(function (line, i) { if (/(?:C|OpsCore)\.(computeDemerits|demeritTimeline|serviceSummary)\(/.test(line) && !/\bterm: /.test(line)) bare.push(f + ':' + (i + 1)); });
   });
-  eq('every page that counts demerits or service hours gives the term', bare, []);
+  eq('every page that counts demerits or service hours gives the term, and so does the totals check', bare, []);
 
   console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
   process.exit(fail ? 1 : 0);
