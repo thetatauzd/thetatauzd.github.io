@@ -3076,3 +3076,44 @@ body:where(.page-regent) { min-height: 100vh; background: var(--maroon); color: 
 /* Whether it is saved, always in sight: the form is many screens long on a phone */
 .ops-section .minutes-save { position: sticky; bottom: 0; z-index: 10; margin: 0; padding: 0.625rem 0.875rem; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); }
 .ops-section .minutes-save:empty { display: none; }
+
+/* ── Brothers: the whole chapter with photos, a search and name practice ── */
+#next-list h3 { margin-top: 1rem; }
+.br-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem 1rem; align-items: end; }
+.br-tools .field { display: block; width: 100%; margin-bottom: 0; font-weight: 400; }
+.br-tools .btn { margin: 0.75rem 0 0; }
+.br-group { margin: 1.75rem 0 0.75rem; font: 700 1.125rem/1.3 var(--font-serif); color: var(--maroon); }
+.br-grid { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr)); gap: 1rem 0.75rem; }
+.br-group + .br-grid { margin-top: 0; }
+.br-person { display: flex; flex-direction: column; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; border-radius: var(--radius); }
+.br-photo { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: var(--radius-card); background: var(--parchment); color: var(--muted); }
+.br-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.br-initials { font: 700 1.5rem var(--font-serif); }
+.br-name { margin-top: 0.4rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.br-line, .br-note { color: var(--muted); font-size: 0.875rem; line-height: 1.3; overflow-wrap: anywhere; }
+.br-note { font-style: italic; }
+.br-photo--big { width: 10rem; margin: 0 auto 1rem; }
+.br-card { width: min(26rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); margin: auto; padding: 1.5rem; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--paper); color: var(--text); overflow: auto; }
+.br-card::backdrop { background: rgba(42, 13, 13, 0.55); }
+.br-card h2 { margin: 0 0 1rem; text-align: center; overflow-wrap: anywhere; }
+.br-card h2:focus { outline: none; }   /* only so that a long card opens at its top */
+.br-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.35rem 1rem; margin: 0 0 1rem; }
+.br-facts dt { color: var(--muted); }
+.br-facts dd { margin: 0; overflow-wrap: anywhere; }
+.br-links { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; }
+.br-bio { white-space: pre-line; overflow-wrap: anywhere; }
+.br-card > .btn { width: 100%; margin-top: 0.5rem; }
+.br-practice { max-width: 30rem; margin-inline: auto; }
+.br-practice h2 { min-height: 3.25rem; scroll-margin-top: 1rem; }
+.br-practice #br-next.hidden { display: inline-flex !important; visibility: hidden; }   /* keeps its place, so a second tap does not land on Back to the list */
+.br-practice .br-photo--big { width: 12rem; }
+.br-names { display: grid; gap: 0.5rem; }
+.br-names .btn { width: 100%; margin: 0; }
+.ops-section .br-names .btn:disabled { opacity: 1; }
+.ops-section .br-names .btn.br-right { background: var(--good-bg); color: var(--good); border-color: var(--good); }
+.ops-section .br-names .btn.br-wrong { background: var(--bad-bg); color: var(--bad); border-color: var(--bad); }
+@media (min-width: 700px) {
+  .br-tools { grid-template-columns: minmax(0, 1fr) 12rem auto; }
+  .br-tools .btn { margin: 0 0 0.25rem; }
+  .br-grid { grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 1.25rem 1rem; }
+}

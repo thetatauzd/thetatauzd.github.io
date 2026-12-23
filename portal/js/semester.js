@@ -190,6 +190,8 @@
     if (o.pendingExcuses) parts.push('<a href="standards-board">' + o.pendingExcuses + (o.pendingExcuses === 1 ? ' excuse' : ' excuses') + ' waiting</a> (Demerits)');
     if (o.pendingService) parts.push('<a href="service">' + o.pendingService + (o.pendingService === 1 ? ' service entry' : ' service entries') + ' waiting</a> (Service Hours)');
     if (o.pendingPd) parts.push('<a href="pd-hours">' + o.pendingPd + (o.pendingPd === 1 ? ' PD entry' : ' PD entries') + ' waiting</a> (PD hours)');
+    if (o.minutesDrafts) parts.push('<a href="minutes-edit">' + o.minutesDrafts + (o.minutesDrafts === 1 ? ' draft' : ' drafts') + ' of chapter minutes</a> (Write minutes): after Start it is too late to publish');
+    if (o.minutesDrafts === null) parts.push('ask the Scribe whether every chapter\'s minutes are published (you cannot see the drafts)');
     // Semicolons between the items: the credit item has commas of its own.
     return '<div id="nt-open" style="margin-bottom:0.4rem;">' + (parts.length ? 'Still open in ' + esc(term) + ': ' + parts.join('; ') + '. Settle them before you start if you can.' : 'Nothing is still open in ' + esc(term) + '.') + '</div>';
   }
@@ -243,7 +245,9 @@
         // The new term's statuses: null when a part cannot be read (Start is then held for everyone). The update
         // windows only choose the graduation hint: one that cannot be read counts as not open.
         return Promise.all([PortalOps.loadTermFacts(term), loadStatusFacts(id).catch(function () { return null; }),
-          PortalOps.db.ref('updateWindows').once('value').then(function (s) { return s.val(); }, function () { return null; })]);
+          PortalOps.db.ref('updateWindows').once('value').then(function (s) { return s.val(); }, function () { return null; }),
+          // Minutes still in draft, for those who may read them (attendance): a line in the list, nothing depends on it.
+          PortalOps.db.ref('minutesDrafts/' + term).once('value').then(function (s) { return Object.keys(s.val() || {}).length; }, function () { return null; })]);
       });
     }).then(function (got) {
       var all = got[0], facts = got[1], windowOpen = C.openUpdateTerm(got[2], Date.now()) === id;
@@ -266,6 +270,7 @@
       // Held: the statuses cannot be read (everyone), or they change and only an admin may write users (heldText).
       var heldWhy = !statuses ? blindText(id) : (!isAdmin() && statuses.length > 0 ? heldText(id) : null);
       var open = C.openItems({ ledger: all.ledger, excuseFlags: all.excuseFlags, service: all.service, pdHours: all.pdHours }, TS, { asOf: today });
+      open.minutesDrafts = got[3];
       preview = { id: id, carry: carry, active: payers ? payers.length : null, payers: payers, open: open, all: all, TS: TS, statuses: statuses, held: !!heldWhy, heldWhy: heldWhy };
       $('nt-preview').innerHTML = openItemsHtml(open) +
         '<span id="nt-lead"></span><span id="nt-duesline"></span><span id="nt-carryline"></span>' +

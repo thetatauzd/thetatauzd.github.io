@@ -55,7 +55,7 @@ function quick(me, o) {
   box.PortalOps = { loadSettings: function () { return Promise.resolve(S); }, currentTerm: function () { return o.term; }, termSettings: function (s) { return s; }, updateSiteNumbers: function () { return Promise.resolve(); },
     loadMyFacts: function () { return Promise.resolve({ settings: S, events: {}, attendance: {}, excuses: {}, service: {}, pdHours: {}, adjustments: {}, ledger: {} }); } };
   box.PortalLinks = { load: function () { return Promise.resolve({ sections: {}, calendarUrl: '' }); }, render: none };
-  box.PortalHomeOfficer = { render: none };
+  box.PortalHomeOfficer = { render: none }; box.PortalHomeNext = { render: none };
   vm.runInContext(src('js/ops-tracker.js'), box, { filename: 'ops-tracker.js' });
   box.PortalAuth.requireAuth = function () { return Promise.resolve(me); }; box.PortalAuth.initNav = none;
   vm.runInContext(html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>')), box, { filename: 'index.html' });
@@ -191,6 +191,29 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
   // Where it is: the first thing on the page, above Your standing.
   var html = src('index.html');
   eq('the card comes before Your standing and the list after the quick actions', [html.indexOf('id="chair-card"') !== -1 && html.indexOf('id="chair-card"') < html.indexOf('id="greeting-card"'), html.indexOf('id="officer-card"') > html.indexOf('id="qa-pd"')], [true, true]);
+
+  // Coming up, from the chapter minutes: dates and forms still to come, for brothers only, and nothing when there is nothing.
+  function next(me, all, refuse) {
+    var html = src('index.html'), doc = { readyState: 'complete', addEventListener: function () {} }, root = new DOM.El(doc, 'html', {}), asked = [];
+    DOM.parseInto(doc, root, html.slice(html.indexOf('<body'), html.lastIndexOf('</body>'))); doc.getElementById = function (id) { return DOM.queryAll(root, '#' + id)[0] || null; };
+    var box = { console: { error: function () {} }, document: doc, firebase: { auth: function () { return {}; }, database: function () { return {}; } } }; box.window = box; vm.createContext(box);
+    vm.runInContext('Date = (function (R) { function D(a) { return arguments.length ? new R(a) : new R("2027-01-20T12:00:00"); } D.prototype = R.prototype; D.parse = R.parse; return D; })(Date);', box);
+    ['ops-core', 'auth', 'minutes-core', 'home-next'].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
+    box.PortalOps = { loadSettings: function () { return Promise.resolve({}); }, currentTerm: function () { return 'S27'; }, db: { ref: function (p) { var q = { orderByKey: function () { return q; }, limitToLast: function (n) { q.n = n; return q; }, once: function () { asked.push([p, q.n]); return refuse ? Promise.reject(new Error('PERMISSION_DENIED')) : Promise.resolve({ val: function () { return all; } }); } }; return q; } } };
+    box.PortalHomeNext.render(me);
+    return settle().then(function () { return { shown: !doc.getElementById('next-card').classList.contains('hidden'), text: doc.getElementById('next-list').textContent, all: doc.getElementById('next-all').textContent, links: DOM.queryAll(doc.getElementById('next-list'), 'a').map(function (a) { return a.getAttribute('href'); }), bold: DOM.queryAll(doc.getElementById('next-list'), 'b').length, asked: asked }; });
+  }
+  var MIN = { k1: { title: 'Chapter 1', date: '2027-01-17', dates: [{ day: '2027-01-19', text: 'Gone already' }, { day: '2027-01-20', text: 'Rush <b>night</b>' }, { day: '2027-01-24', text: 'Chapter' }], links: [{ label: 'Shirt form', url: 'https://example.org/shirt', due: '2027-01-22' }, { label: 'Old form', url: 'https://example.org/old', due: '2027-01-18' }] } };
+  h = await next(ACTIVE, MIN);
+  eq('Coming up: today and later, the forms still due, and text stays text', [h.shown, /Gone already|Old form/.test(h.text), /Wed Jan 20Rush <b>night<\/b>Sun Jan 24Chapter/.test(h.text), h.links, h.bold], [true, false, true, ['https://example.org/shirt'], 0]);
+  eq('Coming up: only the newest few minutes of this semester are read', h.asked, [['minutes/S27', 4]]);
+  var many = JSON.parse(JSON.stringify(MIN)); for (var d = 1; d <= 8; d++) many.k1.dates.push({ day: '2027-02-0' + d, text: 'Event ' + d });
+  h = await next(ACTIVE, many);
+  eq('Coming up: a long list is cut, and says how much more there is', [/Event 4/.test(h.text), /Event 5/.test(h.text), h.all], [true, false, 'See 4 more in the chapter minutes']);
+  eq('Coming up: hidden with no minutes, with nothing to come, and when it cannot be read', [(await next(ACTIVE, null)).shown, (await next(ACTIVE, { k: { title: 'C', date: '2027-01-10' } })).shown, (await next(ACTIVE, MIN, true)).shown], [false, false, false]);
+  h = await next(Object.assign({}, ACTIVE, { status: 'pnm' }), MIN);
+  eq('Coming up: not for a pledge, and nothing is asked for', [h.shown, h.asked], [false, []]);
+  eq('Coming up is the last thing Home does', script.indexOf('PortalHomeNext.render(profile)') > at, true);
 
   console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
   process.exit(fail ? 1 : 0);

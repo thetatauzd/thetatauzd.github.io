@@ -554,7 +554,7 @@ Design and reasons: `specs/2026-12-22-minutes-design.md` (who reads, saving) and
 - A later change is a new draft of the published one; publishing it needs a reason (kept as `correctedNote` in the draft, so a test email has it) and shows as "Corrected", in the email too. Only an admin can delete published minutes (no button: Firebase console).
 - `present` and `active` are counts. They are filled from roll call (active brothers only) and never name anyone. Quorum comes from the term's own `policy.quorum`; 0.6667 there means two thirds (60 of 90), on Attendance too (`OpsCore.quorum`).
 - `MinutesCore.warnings` points at phone numbers, emails, payment addresses, student IDs and ritual before publishing. It only warns.
-- Minutes are not part of any total, the term backup or Start. Publish a term's last minutes before Start: Write minutes works on the current term only.
+- Minutes are not part of any total, the term backup or Start. Publish a term's last minutes before Start: Write minutes works on the current term only. Semester Setup lists drafts under what is open; someone who may not read them is told to ask the Scribe.
 
 ## Photos (no Firebase Storage)
 
@@ -576,7 +576,9 @@ anyone with more than four such pages (exec) gets the **Officer tools** card low
 of this semester) and Demerits; the Scribe has Take attendance (no number); the Treasurer has Payment dashboard (the Treasurer
 page). That goes by position because every exec position holds every capability; it only picks the buttons, and each still needs
 its page's capability. Other exec and other admins have the list alone. A chair or director whose
-position opens no page has only the Officer guide there. The calendar comes from `portalLinks/calendarUrl` (agenda view on phones).
+position opens no page has only the Officer guide there. Brothers have a **Coming up** card (`js/home-next.js`): the next six dates and four forms
+still due, from the newest four minutes of the semester (`MinutesCore.comingUp`, `dueSoon`). It goes by `PortalAuth.canReadMinutes`, so pledges never have it,
+and it stays hidden when there is nothing to come or the minutes cannot be read. The calendar comes from `portalLinks/calendarUrl` (agenda view on phones).
 
 ## Family tree
 
@@ -658,6 +660,7 @@ Regent View and Standards are admin-only.
 | timer | everyone views; `rush_chair` and admin control | synced countdown |
 | voting | everyone; only `active` votes | enter the session code |
 | update | brothers and pledges (own); admin and `members` with `?uid=` | the semester update: status (brothers), away details, Early Alumnus request, profile, private details, photo; strict load, sends only the boxes changed; Go to voting at the top; the takeover sends him here (`?return=`) |
+| brothers | every approved member, pledges included | everyone in the chapter now (Active, Co-op, Abroad, pledges): photo, class, major, graduation, positions, big, LinkedIn and shared resume; search, four ways to sort, and **Practice names** (stores nothing). Reads only what every member already may: `directory`, `memberProfiles`, `memberPhotos`, `familyTree/members`, its classes and photos; a photo is read when it comes into sight. A tree entry is matched to an account by roll number, and only when the last names agree (`FamilyTreeCore.profileUids`) and the first names start with the same letter or nobody else in the tree has that last name |
 | family-tree | every approved member (standing and notes: officers; edit: `tree`, exec by default) | big/little lineage: search, families, person cards (with his profile from the semester update), PNG export, editor, restore from a backup file (admin, empty tree) |
 | minutes | every approved member but a pledge | Chapter minutes: what is coming up, forms due soon, all forms and links by week, one card per meeting, a semester picker (F26 on). `minutes?term=S27#m-{id}` opens one |
 | minutes-edit (menu: Write minutes) | attendance | drafts and published minutes of the current term: filled in from the chapter slides, then a last look at the email before Publish; Copy for email |

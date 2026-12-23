@@ -77,6 +77,9 @@ it to Lock In would credit it twice).
 - Lost signal: keep the page open and it saves when you are back. If it closed, open Write minutes on the same phone or
   computer: what was not saved is marked **Not saved yet** in the list. Open it and it saves.
 - Publish the last chapter's minutes before the next semester is started: the page works on the current semester only.
+  Semester Setup says so when some are still a draft.
+- Every brother's Home shows the dates still to come from the newest minutes that have dates, so list everything ahead each
+  time, and the forms still due from the last four minutes.
 
 **If something goes wrong**
 - Your phone reloaded or locked: open the event again and say **OK** to "Restore it?". Your taps are kept on the phone
@@ -368,6 +371,20 @@ the list: Add position, then set its Group to director.
 
 Tap a name on User Management, on the Demerits dashboard or in Service Hours or PD hours progress. A term picker shows each term,
 and the sections follow what your capability may read.
+
+---
+
+## Everyone: Brothers
+
+- Menu → **Brothers**: everyone in the chapter now, with photo, class, major, graduation and position. Search by name, major or
+  class; sort by class, last name, graduation or position. Tap a brother for his big, LinkedIn and shared resume.
+- **Practice names** shows ten photos, each with four names. Nothing is saved. It helps before a retreat or with a new
+  pledge class, once the pledges have a photo from their semester update.
+- The photo and profile come from the semester update; without a photo there, it is the one from the Family Tree. No phone numbers, emails or
+  grades are on this page. A wrong class is fixed on the Family Tree, a position on User Management, and a photo by the
+  brother himself in his update (the Family Tree's photo shows only when he has none there).
+- **Class not on file**, but the Family Tree has it: his account and the tree do not agree. Check his roll number on User Management. If that
+  is right, press Edit on the Family Tree and put the name he goes by in Name and his legal name in Full name.
 
 ---
 

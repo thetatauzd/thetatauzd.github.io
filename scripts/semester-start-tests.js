@@ -444,6 +444,14 @@ t(function () {
     });
   });
 });
+// Minutes still in draft: said in the list of what is open, and someone who may not read them is told to ask.
+t(function () { var w = world(); w.minutesDrafts = { F26: { a: { title: 'Chapter 14' }, b: { title: 'Chapter 15' } } };
+  return Promise.all([page({ me: ADMIN, world: w }), page({ me: ADMIN, world: w, denied: ['minutesDrafts'] }), page({ me: ADMIN, world: world() })]).then(function (ps) {
+    return Promise.all(ps.map(function (p) { return p.preview(); })).then(function () {
+      eq('minutes in draft: how many, or whom to ask, and the preview is there either way', ps.map(function (p) { return [/till open in F26/.test(p.text('nt-open')), (/\d* drafts? of chapter minutes|ask the Scribe/.exec(p.text('nt-open')) || [''])[0]]; }), [[true, '2 drafts of chapter minutes'], [true, 'ask the Scribe'], [true, '']]);
+    });
+  });
+});
 // PD hours: nothing about them while the closing term has none (F26 above). In a term that counts them and gives a
 // shortfall a number, Start carries service and PD together, names both in the note, and needs the PD hours readable.
 function pdWorld(perHourShort) {

@@ -421,6 +421,7 @@
       { href: 'excuse', label: 'Request an excuse', sends: true },
       { href: 'log-service', label: 'Log service hours', sends: true },
       { href: 'log-pd', label: 'Log PD hours', pd: true },
+      { href: 'brothers', label: 'Brothers', approved: true },
       { href: 'family-tree', label: 'Family tree' },
       { href: 'resume-bank', label: 'Resume bank', approved: true },
       { href: 'timer', label: 'Event timer', roles: ['rush_chair', 'admin'] },
