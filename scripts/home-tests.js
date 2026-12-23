@@ -132,8 +132,8 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
   eq('exec without one capability, renamed in Chapter Settings: still his button and the list', [h.title, h.buttons.length, h.list, h.rows.length], ['Money', 1, true, 10]);
   h = await home(only('treasurer', but('finance')));
   eq('no button to a page he may not open', [h.chair, h.list, h.rows.indexOf('treasurer')], [false, true, -1]);
-  h = await home({ positions: ['scribe'], off: ['treasurer', 'regent'] });
-  eq('a position switched off is not in the title and gives no button', [h.title, h.buttons.map(function (b) { return b[1]; })], ['Scribe', ['Take attendance']]);
+  h = await home({ positions: ['regent'], off: ['vice_regent', 'scribe'] });
+  eq('a position switched off is not in the title and gives no button', [h.title, h.buttons.map(function (b) { return b[1]; })], ['Regent', ['Review excuses', 'Demerits']]);
   var noMoney = only('treasurer', but('finance')); noMoney.positions = ['scribe', 'treasurer'];
   noMoney.settings.positions.scribe = { label: 'Notes', group: 'officer', order: 4, perms: noMoney.settings.positions.treasurer.perms };
   h = await home(noMoney);
