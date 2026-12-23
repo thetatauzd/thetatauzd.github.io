@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brother Portal – Brothers</title>
+  <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="css/portal.css?v=78">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <style id="auth-wall">.auth-pending>header,.auth-pending>main,.auth-pending>.portal-container{display:none!important}.auth-spinner{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f5f5f5;z-index:9999}.auth-spinner .sp{width:40px;height:40px;border:4px solid #eee;border-top-color:#8B0000;border-radius:50%;animation:authspin .7s linear infinite}@keyframes authspin{to{transform:rotate(360deg)}}</style>
+</head>
+<body class="auth-pending">
+  <div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div>
+  <header class="portal-header">
+    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>ΘΤ ΖΔ Brother Portal</h1></div>
+    <div class="user-info">
+      <div class="nav-dropdown hidden" id="ops-dropdown">
+        <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--ops" id="ops-dd-toggle">Chapter Ops</button>
+        <div class="nav-dropdown-menu" id="ops-dd-menu"></div>
+      </div>
+      <div class="nav-dropdown hidden" id="admin-dropdown">
+        <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--admin" id="admin-dd-toggle">Admin</button>
+        <div class="nav-dropdown-menu" id="admin-dd-menu"></div>
+      </div>
+      <div class="nav-dropdown" id="nav-dropdown">
+        <button type="button" class="nav-dropdown-toggle" id="dd-toggle"><span id="user-name">Menu</span></button>
+        <div class="nav-dropdown-menu" id="dd-menu"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- js/brothers.js fills all of this, as text and never as markup, from what every approved member may read: the
+       directory, the profiles of the semester update and the Family Tree. Pledges open it too. -->
+  <main class="portal-container ops-section">
+    <div class="page-head">
+      <h1 class="page-title">Brothers</h1>
+      <p class="page-title-term">Who is in the chapter now</p>
+      <span class="title-rule" aria-hidden="true"></span>
+    </div>
+    <p id="page-status" class="step-hint" role="status">Loading…</p>
+
+    <div class="hidden" id="br-browse">
+      <div class="br-tools">
+        <label class="field-label">Find<input class="field" id="br-find" type="search" autocomplete="off" placeholder="Name, major, class or position"></label>
+        <label class="field-label">Sort by<select class="field" id="br-by"><option value="class">Class</option><option value="name">Last name</option><option value="grad">Graduation</option><option value="position">Position</option></select></label>
+        <button type="button" class="btn secondary hidden" id="br-start">Practice names</button>
+      </div>
+      <p class="step-hint" id="br-count" role="status"></p>
+      <div id="br-list"></div>
+      <p class="card-note">Major, graduation and photo come from each brother's semester update, the class from the Family tree. Something wrong about you? Change it on your next update, or tell an officer.</p>
+    </div>
+
+    <section class="portal-card br-practice hidden" id="br-practice" aria-labelledby="br-said">
+      <h2 id="br-said" aria-live="polite">Who is this?</h2>
+      <div id="br-question"></div>
+      <div class="btn-stack"><button type="button" class="btn btn-primary hidden" id="br-next">Next</button><button type="button" class="btn-text" id="br-stop">Back to the list</button></div>
+    </section>
+
+    <dialog class="br-card" id="br-card" aria-labelledby="br-card-name">
+      <h2 id="br-card-name" tabindex="-1" autofocus></h2>
+      <div id="br-card-body"></div>
+      <button type="button" class="btn secondary" id="br-close">Close</button>
+    </dialog>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+  <script src="js/firebase-config.js?v=78"></script>
+  <script src="js/auth.js?v=78"></script>
+  <script src="js/ops-core.js?v=78"></script>
+  <script src="js/ops-db.js?v=78"></script>
+  <script src="js/ops-photos.js?v=78"></script>
+  <script src="js/family-tree-core.js?v=78"></script>
+  <script src="js/brothers.js?v=78"></script>
+</body>
+</html>
