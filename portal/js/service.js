@@ -73,12 +73,13 @@
 
   /** Above the buttons: his approved hours now, and what they become if this entry is approved the way the card is filled in. A late entry goes by its own semester. */
   function showTotals(card) {
-    var uid = card.getAttribute('data-uid'), t = card.getAttribute('data-term'), late = t !== term, rec = termRecFor(t), who = all.directory[uid] || {};
-    var closed = C.isClosedTerm(rec), settings = late ? PortalOps.termSettings(S, t, rec) : S, pnm = closed ? C.pnmInTerm(rec, uid, who.status) : C.pledgeRules(who, t);
+    var uid = card.getAttribute('data-uid'), t = card.getAttribute('data-term'), late = t !== term, rec = termRecFor(t), who = all.directory[uid];   // nobody there: the account was deleted, so no goal
+    var closed = C.isClosedTerm(rec), settings = late ? PortalOps.termSettings(S, t, rec) : S, pnm = closed ? C.pnmInTerm(rec, uid, (who || {}).status) : C.pledgeRules(who, t);
     var elsewhere = C.pledgeHoursElsewhere(who, t), raw = card.querySelector('.rv-hours').value;
     var change = C.serviceHoursProblem(raw) ? null : { hours: parseFloat(raw), kind: card.querySelector('.rv-kind').value, countsAsEvent: card.querySelector('.rv-counts').checked };
-    var p = C.approvalPreview(((late ? prevSvc : all.service) || {})[uid], card.getAttribute('data-id'), change, function (list) { return C.serviceSummary(list, settings, { pnm: pnm, term: t }); }, !elsewhere && (closed || C.owesHours(who, t, settings)));
-    card.querySelector('.rv-total').innerHTML = C.approvalHtml(p, elsewhere ? 'On the site only: the pledge hours of ' + C.termName(t) + ' were kept on a separate list.' : '');
+    var p = C.approvalPreview(((late ? prevSvc : all.service) || {})[uid], card.getAttribute('data-id'), change, function (list) { return C.serviceSummary(list, settings, { pnm: pnm, term: t }); }, !!who && !elsewhere && (closed || C.owesHours(who, t, settings)));
+    var html = C.approvalHtml(p, elsewhere ? 'On the site only: the pledge hours of ' + C.termName(t) + ' were kept on a separate list.' : '');
+    if (card.shownTotals !== html) card.querySelector('.rv-total').innerHTML = card.shownTotals = html;   // the same text again would be read out again
   }
 
   function renderReview() {

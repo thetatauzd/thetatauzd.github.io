@@ -92,6 +92,13 @@ function top(db, t) { return Object.values(db.get('serviceBoard/' + (t || 'S27')
   // a late entry goes by its own semester: its hours, its numbers, its pledges
   w = world(); w.terms.F26.policy = { policy: { service: { hoursRequired: 10, eventsRequired: 0 } } }; w.terms.F26.pnmSaved = true; w.terms.F26.pnm = { SV: true }; w.service.F26 = { A: { l0: done(4), l1: done(6, { status: 'pending', kind: 'external', date: '2026-12-01', submittedAt: 1 }) }, B: { l2: done(1, { status: 'pending', kind: 'external', date: '2026-12-01', submittedAt: 2 }) } }; w.directory.B.pledgedIn = 'F26';
   q = await open('service', makeDb(w), 'SV'); eq('a late entry counts in the semester it is for', lines(q.all('#rv-list .cand')[0]), ['4 of 10 h', '10 of 10 h, all done']);
+  // who was a pledge then is on the closed semester's own list, whatever he is now
+  w = world(); w.settings.currentTerm = 'F27'; w.terms.S27 = { label: 'Spring 2027', startDate: '2027-01-01', status: 'closed', closedAt: '2027-05-10T12:00:00.000Z', pnmSaved: true, pnm: { A: true } }; w.terms.F27 = { label: 'Fall 2027', startDate: '2027-02-15' };
+  w.service.S27.A.l = done(1, { status: 'pending', kind: 'external', date: '2027-02-02', submittedAt: 1 }); w.service.S27.B.l = done(1, { status: 'pending', kind: 'external', date: '2027-02-02', submittedAt: 2 }); w.service.S27.GONE = { l: done(1, { status: 'pending', kind: 'external', date: '2027-02-02', submittedAt: 3 }) }; var pl = C.withDefaults({}).policy.service;
+  var r = await open('service', makeDb(w), 'SV'); eq('a pledge of a closed semester has the pledge goal, a brother his own, a deleted account none', r.all('#rv-list .cand').map(function (c) { return lines(c)[1].split(' | ')[0]; }), ['6 of ' + pl.pnmHours + ' h', '3 of ' + pl.hoursRequired + ' h', '1 h']);
+  // an account that was deleted leaves its entries behind
+  w = world(); delete w.directory.A; delete w.users.A; w.service.S27.A.a2 = done(3, { status: 'pending', kind: 'internal', submittedAt: 1 }); r = await open('service', makeDb(w), 'SV'); var dc = r.all('#rv-list .cand')[0]; eq('someone whose account was deleted has hours and no goal', lines(dc), ['5 h', '8 h']);
+  var was = dc.querySelector('.rv-l'); dc.querySelector('.rv-hours').fire('change'); eq('the same lines are not written twice (they are read out)', dc.querySelector('.rv-l') === was, true); dc.querySelector('.rv-hours').value = '1'; dc.querySelector('.rv-hours').fire('input'); eq('new ones are', lines(dc)[1], '6 h');
   has('the Fall 2026 pledges had a list of their own', q.all('#rv-list .cand')[1].querySelector('.rv-total').textContent, /1 h.*pledge hours of Fall 2026 were kept on a separate list/);
 
   // ── Bulk credit ──

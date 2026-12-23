@@ -47,10 +47,10 @@
 
   /** Above the buttons: his approved PD hours now, and what they become with the hours in the box. A late entry goes by its own semester. */
   function showTotals(card) {
-    var uid = card.getAttribute('data-uid'), t = card.getAttribute('data-term'), late = t !== term, rec = termRecFor(t), who = all.directory[uid] || {};
-    var closed = C.isClosedTerm(rec), settings = late ? PortalOps.termSettings(S, t, rec) : S, pnm = closed ? C.pnmInTerm(rec, uid, who.status) : C.pledgeRules(who, t), raw = card.querySelector('.rv-hours').value;
-    var p = C.approvalPreview(((late ? prevPd : all.pdHours) || {})[uid], card.getAttribute('data-id'), C.serviceHoursProblem(raw) ? null : { hours: parseFloat(raw) }, function (list) { return C.pdSummary(list, settings, { pnm: pnm, term: t }); }, closed || C.owesPd(who, t, settings));
-    card.querySelector('.rv-total').innerHTML = C.approvalHtml(p);
+    var uid = card.getAttribute('data-uid'), t = card.getAttribute('data-term'), late = t !== term, rec = termRecFor(t), who = all.directory[uid];   // nobody there: the account was deleted, so no goal
+    var closed = C.isClosedTerm(rec), settings = late ? PortalOps.termSettings(S, t, rec) : S, pnm = closed ? C.pnmInTerm(rec, uid, (who || {}).status) : C.pledgeRules(who, t), raw = card.querySelector('.rv-hours').value;
+    var p = C.approvalPreview(((late ? prevPd : all.pdHours) || {})[uid], card.getAttribute('data-id'), C.serviceHoursProblem(raw) ? null : { hours: parseFloat(raw) }, function (list) { return C.pdSummary(list, settings, { pnm: pnm, term: t }); }, !!who && (closed || C.owesPd(who, t, settings))), html = C.approvalHtml(p);
+    if (card.shownTotals !== html) card.querySelector('.rv-total').innerHTML = card.shownTotals = html;   // the same text again would be read out again
   }
 
   function renderReview() {

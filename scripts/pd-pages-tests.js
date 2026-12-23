@@ -95,6 +95,11 @@ function row(pg, key) { return pg.all('#pk-tbody tr').filter(function (t) { retu
   cs[0].querySelector('.rv-hours').value = ''; cs[0].querySelector('.rv-hours').fire('input'); eq('an empty box promises nothing', lines(cs[0]), ['2 of 5 h']);
   eq('on Co-op, or before PD hours started: the hours only', [lines(cs[1]), lines(cs[2])], [['0 h', '1 h'], ['0 h', '2 h']]);
 
+  // a late entry: the closed semester's own numbers and its own pledges; a deleted account has no goal
+  w = world(); w.settings.currentTerm = 'F27'; w.terms.F27 = { label: 'Fall 2027', startDate: '2027-02-15' }; Object.assign(w.terms.S27, { status: 'closed', closedAt: '2027-05-10T12:00:00.000Z', pnmSaved: true, pnm: { B: true }, policy: { policy: { pd: { hoursRequired: 3 } } } });
+  w.pdHours = { S27: { A: { x: pdE(1, 'pending', { submittedAt: 1 }) }, B: { x: pdE(1, 'pending', { submittedAt: 2 }) }, GONE: { x: pdE(1, 'pending', { submittedAt: 3 }) } }, F27: { GONE: { y: pdE(2, 'pending', { submittedAt: 4 }) } } };
+  p = await open('pd-hours', makeDb(w), 'AD'); eq('a late PD entry: that semester\'s number, nothing owed by its pledges, no goal for a deleted account', p.all('#rv-list .cand').map(function (c) { return lines(c)[1]; }), ['1 of 3 h', '1 h', '1 h', '2 h']);
+
   // ── Taking an entry back takes its photos ──
   async function back(page, node, kind) {
     w = world(); w[node] = { S27: { A: { x: { kind: 'internship', title: 'Acme', eventName: 'Acme', hours: 3, date: '2027-02-01', status: 'pending', photoIds: ['p1', 'p2'] }, y: { kind: 'internship', title: 'Other', eventName: 'Other', hours: 1, date: '2027-02-02', status: 'pending', photoIds: ['p3'] } } } };
