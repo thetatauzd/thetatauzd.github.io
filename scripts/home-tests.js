@@ -13,7 +13,7 @@ function eq(name, got, want) { var a = JSON.stringify(got), b = JSON.stringify(w
 process.on('unhandledRejection', function (e) { fail++; console.log('FAIL: an unhandled rejection: ' + (e && e.stack || e)); });
 function settle() { var n = 0; return new Promise(function (ok) { (function go() { if (++n > 25) ok(); else setImmediate(go); })(); }); }
 
-/** Portal home for one person. o: positions, status, term, data (path -> value), refuse (paths that may not be read), settings, settingsFail, role. */
+/** Portal home for one person. o: positions, off (positions stored as false), status, term, data (path -> value), refuse (paths that may not be read), settings, settingsFail, role. */
 function home(o) {
   var html = src('index.html'), doc = { readyState: 'complete', addEventListener: function () {} }, root = new DOM.El(doc, 'html', {}), reads = [];
   DOM.parseInto(doc, root, html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')));
@@ -24,6 +24,7 @@ function home(o) {
   ['ops-core', 'auth'].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
   var C = box.OpsCore, settings = C.withDefaults(o.settings || {}), positions = {};
   (o.positions || []).forEach(function (k) { positions[k] = true; });
+  (o.off || []).forEach(function (k) { positions[k] = false; });
   box.PortalOps = {
     loadSettings: function () { return o.settingsFail ? Promise.reject(new Error('offline')) : Promise.resolve(settings); }, currentTerm: function () { return o.term || 'S27'; },
     db: { ref: function (p) { return { once: function () { reads.push(p); return (o.refuse || []).indexOf(p) !== -1 ? Promise.reject(new Error('PERMISSION_DENIED')) : Promise.resolve({ val: function () { return (o.data || {})[p] || null; } }); } }; } }
@@ -131,6 +132,12 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
   eq('exec without one capability, renamed in Chapter Settings: still his button and the list', [h.title, h.buttons.length, h.list, h.rows.length], ['Money', 1, true, 10]);
   h = await home(only('treasurer', but('finance')));
   eq('no button to a page he may not open', [h.chair, h.list, h.rows.indexOf('treasurer')], [false, true, -1]);
+  h = await home({ positions: ['scribe'], off: ['treasurer', 'regent'] });
+  eq('a position switched off is not in the title and gives no button', [h.title, h.buttons.map(function (b) { return b[1]; })], ['Scribe', ['Take attendance']]);
+  var noMoney = only('treasurer', but('finance')); noMoney.positions = ['scribe', 'treasurer'];
+  noMoney.settings.positions.scribe = { label: 'Notes', group: 'officer', order: 4, perms: noMoney.settings.positions.treasurer.perms };
+  h = await home(noMoney);
+  eq('a position whose button is not shown is not in the title', [h.title, h.buttons.map(function (b) { return b[1]; })], ['Notes', ['Take attendance']]);
   h = await home(only('treasurer', ['finance']));
   eq('a Treasurer with finance alone: his own card, once', [h.title, h.buttons, h.list], ['Money', [['treasurer', 'Payment dashboard', '', false]], false]);
   h = await home(only('dei_chair', ['standards']));

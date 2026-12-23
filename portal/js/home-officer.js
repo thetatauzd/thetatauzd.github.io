@@ -95,7 +95,9 @@
     if (!pages.length) return;
     // Every exec position opens every page, so the card is named after the ones these buttons belong to. The guide is on the list.
     var named = {};
-    Object.keys(PortalAuth.EXEC_PAGES).forEach(function (key) { if ((profile.positions || {})[key]) named[key] = true; });
+    Object.keys(PortalAuth.EXEC_PAGES).forEach(function (key) {
+      if ((profile.positions || {})[key] && pages.some(function (it) { return PortalAuth.EXEC_PAGES[key].indexOf(it.href) !== -1; })) named[key] = true;
+    });
     renderCard(named, pages);
   }
 
