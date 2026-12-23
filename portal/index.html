@@ -131,7 +131,7 @@
         // Exec only, once a day: recount the numbers on the public pages (site/stats, totals only).
         PortalOps.updateSiteNumbers(profile).catch(function() {});
 
-        // Officers: a chair's own page at the top, or the Officer tools list. Last, so nothing above depends on it.
+        // Officers: the big buttons at the top, the Officer tools list, or both. Last, so nothing above depends on it.
         PortalHomeOfficer.render(profile);
       });
 

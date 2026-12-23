@@ -330,9 +330,14 @@
     return n;
   }
 
-  /** How many events up to today (YYYY-MM-DD, that day included) have no attendance taken yet: events/{term}, id -> event. */
+  /**
+   * How many events up to today (YYYY-MM-DD, that day included) have no attendance taken yet: events/{term}, id -> event.
+   * Null when there is none but one without a date is not taken: it may have happened, so "nothing waiting" would be a guess.
+   */
   function rollToTake(events, today) {
-    return values(events).filter(function (ev) { return ev && !ev.recorded && ev.date && String(ev.date) <= today; }).length;
+    var open = values(events).filter(function (ev) { return ev && !ev.recorded; });
+    var due = open.filter(function (ev) { return ev.date && String(ev.date) <= today; }).length;
+    return due || (open.some(function (ev) { return !ev.date; }) ? null : 0);
   }
 
   /**

@@ -35,10 +35,30 @@ function home(o) {
     function shown(id) { return !doc.getElementById(id).classList.contains('hidden'); }
     return { chair: shown('chair-card'), list: shown('officer-card'), title: doc.getElementById('chair-title').textContent, reads: reads,
       buttons: DOM.queryAll(doc.getElementById('chair-pages'), 'a').map(function (a) { var s = a.children; return [a.getAttribute('href'), s[0].textContent, s[1].textContent, s[1].classList.contains('waiting')]; }),
-      guide: doc.getElementById('chair-guide').getAttribute('href') || '', rows: DOM.queryAll(doc.getElementById('officer-links'), 'a').map(function (a) { return a.getAttribute('href'); }) };
+      guide: shown('chair-guide') ? doc.getElementById('chair-guide').getAttribute('href') || 'NO ADDRESS' : '', rows: DOM.queryAll(doc.getElementById('officer-links'), 'a').map(function (a) { return a.getAttribute('href'); }) };
   }
   var first = look();
   return settle().then(function () { var l = look(); l.first = first; return l; });
+}
+
+/** The Demerits page opened with this hash, one excuse waiting: where it scrolled to (and what the queue said by then), and the address it left. */
+function board(hash) {
+  var html = src('standards-board.html'), doc = { readyState: 'complete', addEventListener: function () {} }, root = new DOM.El(doc, 'html', {}), out = { jumps: [], address: [] };
+  DOM.parseInto(doc, root, html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')));
+  doc.getElementById = function (id) { return DOM.queryAll(root, '#' + id)[0] || null; };
+  doc.createElement = function (t) { return new DOM.El(doc, t, {}); };
+  doc.getElementById('adj-uid').options = [{}];   // the small DOM has no select.options; one there means the list is filled
+  doc.getElementById('excuses').scrollIntoView = function () { out.jumps.push('excuses: ' + doc.getElementById('exc-count').textContent); };
+  var box = { console: console, document: doc, location: { pathname: '/portal/standards-board', search: '', hash: hash }, history: { replaceState: function (a, b, url) { out.address.push(url); } }, setTimeout: setTimeout };
+  box.window = box; vm.createContext(box);
+  vm.runInContext(src('js/ops-core.js'), box, { filename: 'ops-core.js' });
+  var S = box.OpsCore.withDefaults({}), none = function () {};
+  box.PortalAuth = { requirePerm: function () { return Promise.resolve({ uid: 'ME', name: 'Riley Sample' }); }, initNav: none, loadFailed: function (e) { fail++; console.log('FAIL: the Demerits page did not load: ' + (e && e.stack || e)); } };
+  box.PortalPhotos = { wire: none, loadAll: none, buttonsHtml: function () { return ''; }, photoIdList: function () { return []; } };
+  box.PortalOps = { loadSettings: function () { return Promise.resolve(S); }, hasPerm: function () { return true; }, currentTerm: function () { return 'S27'; }, factsFor: function () { return {}; },
+    loadTermFacts: function () { return new Promise(function (ok) { setImmediate(function () { ok({ settings: S, termRecord: { label: 'Spring 2027' }, directory: { A: { name: 'Avery Example', status: 'active', rollNumber: '900' } }, events: {}, excuses: { A: { e1: { status: 'pending', kind: 'absent', eventText: 'Road clean up', reason: 'Invented' } } } }); }); }); } };
+  vm.runInContext(src('js/standards-board.js'), box, { filename: 'standards-board.js' });
+  return settle().then(function () { return out; });
 }
 var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'denied' };
 
@@ -86,6 +106,8 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
   eq('exec with nothing open', h.buttons.map(function (b) { return b.slice(2); }), [['Nothing waiting', false], ['Nothing waiting', false], ['', false]]);
   h = await home({ positions: ['scribe'], refuse: ['excuses/S27'], data: { 'events/S27': { b: { date: past } } } });
   eq('exec: one count that cannot be read claims nothing, the other still shows', h.buttons.map(function (b) { return b[2]; }), ['', '1 to take', '']);
+  h = await home({ positions: ['scribe'], data: { 'events/S27': { a: { date: past, recorded: true }, e: { title: 'No date' } } } });
+  eq('exec: an event without a date may have happened, so attendance does not say nothing is waiting', h.buttons.map(function (b) { return b[2]; }), ['Nothing waiting', '', '']);
   h = await home({ positions: ['regent'], settingsFail: true });
   eq('exec: settings could not be read: the buttons still work', [h.title, h.buttons.map(function (b) { return b[0] + b[2]; })], [STD, ['standards-board#excuses', 'attendance', 'standards-board']]);
   h = await home({ positions: ['community_service_chair'], role: 'admin' });
@@ -103,6 +125,11 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
   eq('someone who only takes attendance: his own card, with what is left to take', [h.title, h.buttons[0], h.list], ['DEI Chair', ['attendance', 'Take attendance', '1 to take', true], false]);
   h = await home({ positions: ['community_service_chair', 'alumni_chair'], settings: { positions: { alumni_chair: { label: 'Alumni Chair', group: 'chair', order: 1, perms: { tree: true } } } } });
   eq('a position that opens none of the buttons is not in the title', h.title, 'Community Service Chair');
+
+  // Review excuses opens Demerits at the excuse queue, once, after the roster above it is drawn.
+  var jump = await board('#excuses');
+  eq('the excuses button lands at the queue, after it is filled', [jump.jumps, jump.address], [['excuses: 1 to decide'], ['/portal/standards-board']]);
+  eq('Demerits opened from anywhere else stays at the top', await board(''), { jumps: [], address: [] });
 
   // It comes last in the page's script, so if it fails or its file does not load, the name, links and standing are there already.
   var script = src('index.html'), at = script.indexOf('PortalHomeOfficer.render(profile)');

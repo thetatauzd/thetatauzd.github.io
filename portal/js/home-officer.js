@@ -48,7 +48,7 @@
   }
 
   /**
-   * Fills in what is waiting. When this semester cannot be read the button says nothing about it, never "Nothing
+   * Fills in what is waiting. When this semester cannot be read or counted the button says nothing about it, never "Nothing
    * waiting" on a guess. The semester before counts as none when it cannot be read, as on the review pages.
    */
   function countWaiting(href, note, settings) {
@@ -62,6 +62,7 @@
     function count(t) { return global.PortalOps.db.ref(queue.node + '/' + t).once('value').then(function (s) { return (queue.count || C.pendingCount)(s.val()); }); }
     Promise.all([count(term), prev ? count(prev).catch(function () { return 0; }) : 0]).then(function (n) {
       var total = n[0] + n[1];
+      if (n[0] === null) { setNote(note, ''); return; }
       setNote(note, total ? total + queue.text : 'Nothing waiting', total > 0);
     }).catch(function () { setNote(note, ''); });
   }

@@ -408,7 +408,7 @@
    *   sends: a form only Active brothers and pledges may send (canSubmit)
    *   pd: the PD hours form, Active brothers only (canLogPd)
    *   minutes: brothers only, no pledges (canReadMinutes)
-   *   home: its name on the chair card on Home, where 'Log service hours' is close by (default: label)
+   *   home: its name on Home (big buttons, Officer tools), where 'Log service hours' is close by (default: label)
    *   section: a heading for the links after it, shown only when the person can see one of them
    */
   var NAV = {
