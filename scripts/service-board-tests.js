@@ -6,7 +6,7 @@
  */
 'use strict';
 process.env.TZ = 'America/New_York';
-var fs = require('fs'), path = require('path'), vm = require('vm'), DOM = require('./lib/tiny-dom.js'), makeDb = require('./lib/memory-db.js');
+var fs = require('fs'), path = require('path'), vm = require('vm'), DOM = require('./lib/tiny-dom.js'), makeDb = require('./lib/memory-db.js'), C = require('../portal/js/ops-core.js').OpsCore;
 function src(rel) { return fs.readFileSync(path.join(__dirname, '..', 'portal', rel), 'utf8'); }
 var pass = 0, fail = 0;
 function eq(name, got, want) { var a = JSON.stringify(got), b = JSON.stringify(want); if (a === b) pass++; else { fail++; console.log('FAIL: ' + name + '\n  got  ' + a + '\n  want ' + b); } }
@@ -74,6 +74,25 @@ function top(db, t) { return Object.values(db.get('serviceBoard/' + (t || 'S27')
   db.put('service/S27/B/b2', { eventName: 'rush  Tabling', hours: 1, date: '2027-02-10', status: 'pending', vouchedBy: 'x', submittedAt: 5 }); db.put('service/S27/B/b3', { eventName: 'Something new', hours: 1, date: '2027-02-10', status: 'pending', vouchedBy: 'x', submittedAt: 6 });
   p = await open('service', db, 'SV'); eq('a known event brings its kind along, a new one asks', p.all('#rv-list .cand').map(function (c) { return c.querySelector('.rv-kind').value; }), ['external', '']);
   card = p.all('#rv-list .cand')[1]; await p.click(card.querySelectorAll('.rv-act')[1]); eq('denying needs no kind', db.get('service/S27/B/b3/status'), 'denied');
+
+  // ── What he has now, and what he has if this is approved ──
+  var q; function lines(c) { return c.querySelectorAll('.rv-total .rv-h').map(function (e) { return e.textContent.replace(/,(?=\S)/g, ', ').replace(/ h(, all done)? (?=\S)/, ' h$1 | '); }); }
+  w = world(); w.service.S27.A.a2 = done(3, { status: 'pending', kind: 'internal', eventName: 'Rush', date: '2027-02-03', submittedAt: 1 }); w.service.S27.A.a1.kind = 'external';
+  w.directory.B.status = 'coop'; w.service.S27.B.b2 = done(1, { status: 'pending', kind: 'internal', date: '2027-02-03', submittedAt: 2 }); w.service.S27.P = { p1: done(2, { status: 'pending', kind: 'external', submittedAt: 3 }) };
+  q = await open('service', makeDb(w), 'SV'); var cs = q.all('#rv-list .cand');
+  eq('the card says what he has and what he gets to', lines(cs[0]), ['5 of 12 h | 0 of 4 internal, 5 of 8 external, 1 of 3 events', '8 of 12 h | 3 of 4 internal, 5 of 8 external, 2 of 3 events']);
+  eq('a brother on Co-op owes none: the hours only', lines(cs[1]), ['2 h', '3 h']); has('a pledge has his own total, without the kinds', lines(cs[2])[1], /^2 of \d+ h \| 1 of \d+ events$/);
+  cs[0].querySelector('.rv-hours').value = '1.5'; cs[0].querySelector('.rv-hours').fire('input'); eq('it follows the hours box', lines(cs[0])[1], '6.5 of 12 h | 1.5 of 4 internal, 5 of 8 external, 2 of 3 events');
+  cs[0].querySelector('.rv-kind').value = 'external'; cs[0].querySelector('.rv-kind').fire('change'); cs[0].querySelector('.rv-counts').checked = false; cs[0].querySelector('.rv-counts').fire('change'); eq('the kind and the event tick', lines(cs[0])[1], '6.5 of 12 h | 0 of 4 internal, 6.5 of 8 external, 1 of 3 events');
+  cs[0].querySelector('.rv-kind').value = ''; cs[0].querySelector('.rv-kind').fire('change'); eq('it asks for the kind while nobody picked', lines(cs[0])[1], '6.5 of 12 h | pick internal or external, 1 of 3 events'); cs[0].querySelector('.rv-kind').value = 'external';
+  ['', '-1', '25'].forEach(function (v) { cs[0].querySelector('.rv-hours').value = v; cs[0].querySelector('.rv-hours').fire('input'); eq('hours that cannot be approved (' + v + ') promise nothing', lines(cs[0]).length, 1); });
+  cs[0].querySelector('.rv-hours').value = '2'; cs[0].querySelector('.rv-hours').fire('input'); await q.click(cs[1].querySelectorAll('.rv-act')[0]);
+  eq('after another approval the card still goes by what the chair typed', lines(q.all('#rv-list .cand')[0])[1], '7 of 12 h | 0 of 4 internal, 7 of 8 external, 1 of 3 events');
+  await q.click(q.all('#rv-list .rv-act')[0]); eq('and what it promised is what he has', [q.db.get('service/S27/A/a2/hours'), C.serviceSummary(q.db.get('service/S27/A'), C.withDefaults({}), { term: 'S27' }).approvedHours], [2, 7]);
+  // a late entry goes by its own semester: its hours, its numbers, its pledges
+  w = world(); w.terms.F26.policy = { policy: { service: { hoursRequired: 10, eventsRequired: 0 } } }; w.terms.F26.pnmSaved = true; w.terms.F26.pnm = { SV: true }; w.service.F26 = { A: { l0: done(4), l1: done(6, { status: 'pending', kind: 'external', date: '2026-12-01', submittedAt: 1 }) }, B: { l2: done(1, { status: 'pending', kind: 'external', date: '2026-12-01', submittedAt: 2 }) } }; w.directory.B.pledgedIn = 'F26';
+  q = await open('service', makeDb(w), 'SV'); eq('a late entry counts in the semester it is for', lines(q.all('#rv-list .cand')[0]), ['4 of 10 h', '10 of 10 h, all done']);
+  has('the Fall 2026 pledges had a list of their own', q.all('#rv-list .cand')[1].querySelector('.rv-total').textContent, /1 h.*pledge hours of Fall 2026 were kept on a separate list/);
 
   // ── Bulk credit ──
   p.$('bk-event').value = 'Build day'; p.$('bk-hours').value = '3'; p.$('bk-date').value = '2027-02-14';

@@ -45,6 +45,14 @@
     return 'Already approved: ' + had.map(function (x) { return (x.title || x.kindLabel || 'entry') + ' (' + (x.title && x.kindLabel ? x.kindLabel + ', ' : '') + x.hours + ' h)'; }).join('; ') + '.';
   }
 
+  /** Above the buttons: his approved PD hours now, and what they become with the hours in the box. A late entry goes by its own semester. */
+  function showTotals(card) {
+    var uid = card.getAttribute('data-uid'), t = card.getAttribute('data-term'), late = t !== term, rec = termRecFor(t), who = all.directory[uid] || {};
+    var closed = C.isClosedTerm(rec), settings = late ? PortalOps.termSettings(S, t, rec) : S, pnm = closed ? C.pnmInTerm(rec, uid, who.status) : C.pledgeRules(who, t), raw = card.querySelector('.rv-hours').value;
+    var p = C.approvalPreview(((late ? prevPd : all.pdHours) || {})[uid], card.getAttribute('data-id'), C.serviceHoursProblem(raw) ? null : { hours: parseFloat(raw) }, function (list) { return C.pdSummary(list, settings, { pnm: pnm, term: t }); }, closed || C.owesPd(who, t, settings));
+    card.querySelector('.rv-total').innerHTML = C.approvalHtml(p);
+  }
+
   function renderReview() {
     var pending = [];
     function collect(node, t) {
@@ -60,12 +68,13 @@
       var proof = [e.vouchedBy ? 'Vouched by ' + e.vouchedBy : (PortalPhotos.photoIdList(e.photoIds).length ? '' : 'No photo or voucher'), e.description || ''].filter(Boolean).join(' · ');
       return '<div class="cand" data-term="' + esc(e.term) + '" data-uid="' + esc(e.uid) + '" data-id="' + esc(e.id) + '" style="padding:0.6rem 0.8rem;"><div style="display:flex; gap:0.75rem; align-items:baseline; flex-wrap:wrap;"><strong>' + esc(name(e.uid)) + '</strong>' + (e.term !== term ? ' ' + pill(termLabel(e.term), 'warn') : '') + ' <span>' + esc(e.title || '') + '</span> ' + pill(e.hours + ' h', 'warn') + '</div>' +
         '<div class="step-hint" style="margin:0.25rem 0;">' + esc((e.kindLabel || e.kind || '') + ' · ' + (isDated(e) ? '' : 'sent ') + fmtDate(e.date)) + (proof ? '<br>' + esc(proof) : '') + '<br>' + esc(alreadyText(e)) + '</div>' +
-        PortalPhotos.buttonsHtml('pd', e.term, e.uid, e.photoIds) +
+        PortalPhotos.buttonsHtml('pd', e.term, e.uid, e.photoIds) + '<div class="rv-total" aria-live="polite"></div>' +
         '<div class="add-row" style="align-items:center;"><label class="check-line" style="margin:0;">Hours <input class="field rv-hours" type="number" min="0" max="24" step="0.25" inputmode="decimal" value="' + esc(e.hours) + '" style="max-width:90px; margin:0;"></label>' +
         '<input class="field rv-note" maxlength="500" placeholder="Note (optional)" aria-label="Note" style="flex:1 1 200px;max-width:280px;">' +
         '<button type="button" class="btn btn-primary btn-small rv-act" data-v="approved" style="margin:0;">Approve</button>' +
         '<button type="button" class="btn danger btn-small rv-act" data-v="denied" style="margin:0;">Deny</button></div><div class="status-line rv-msg"></div></div>';
     }).join('') : '<p class="section-empty">All caught up.</p>';
+    $('rv-list').querySelectorAll('.cand').forEach(showTotals);
     PortalPhotos.wire($('rv-list'));
     if (pending.length <= 12) PortalPhotos.loadAll($('rv-list'));
     $('rv-list').querySelectorAll('.rv-act').forEach(function (b) { b.addEventListener('click', review); });
@@ -196,6 +205,7 @@
       term = PortalOps.currentTerm();
       $('bk-date').value = C.ymd(new Date());
       $('bk-date').max = C.ymd(new Date());
+      $('rv-list').addEventListener('input', function (ev) { if (ev.target.classList.contains('rv-hours')) showTotals(ev.target.closest('.cand')); });
       $('btn-bulk').addEventListener('click', bulkCredit);
       $('bk-kind').addEventListener('change', kindHours);
       $('bk-search').addEventListener('input', renderBulkList);

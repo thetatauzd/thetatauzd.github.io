@@ -195,6 +195,9 @@ stays owed there.
 ## Community Service Chair: Service Hours
 
 - **Review service hours** at the top of the portal home opens this page and shows how many entries wait for you.
+- Each entry shows the hours that person has **Now** and what they get to **If approved**. The second line follows the
+  hours box, the internal or external pick and the event tick as you change them. Other entries still waiting are in
+  neither line. A late entry from last semester shows last semester's hours.
 - Approve entries as they come in. **Approve** takes 0 to 24 hours: type 0 to approve 0, and a blank box is refused.
   To give fewer hours than claimed, lower the hours box first.
 - Pick **Internal** (helps the fraternity: rush, a philanthropy build day) or **External** (helps the community). The
@@ -226,7 +229,8 @@ From Spring 2027 every active brother needs 5 PD hours a semester. They send the
 
 - **Review PD hours** at the top of the portal home opens this page and shows how many entries wait for you.
 - **To review**: look at the photo or who vouched, change the hours if they should get more or fewer, then **Approve** or
-  **Deny** with a note. "Already approved" under each entry shows what that person has this semester, so a second entry
+  **Deny** with a note. **Now** and **If approved** show the hours that person has and what they get to; the second one
+  follows the hours box. "Already approved" under each entry shows what that person has this semester, so a second entry
   for the same thing is easy to see. You decide whether it counts again.
 - **Credit an event**: for a tong talk, workshop or dinner you ran. Pick the kind, name it, tick who came, **Credit
   selected**. Nobody has to send their own. Picked the wrong kind? Credit it again under the right one, for the same date
