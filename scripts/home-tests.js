@@ -42,6 +42,29 @@ function home(o) {
   return settle().then(function () { var l = look(); l.first = first; return l; });
 }
 
+/** The quick buttons a person sees on Home: the page's own script, with the real auth.js, ops-core.js and ops-tracker.js. o: term, settings. */
+function quick(me, o) {
+  var html = src('index.html'), doc = { readyState: 'complete', addEventListener: function () {} }, root = new DOM.El(doc, 'html', {});
+  DOM.parseInto(doc, root, html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')));
+  doc.getElementById = function (id) { return DOM.queryAll(root, '#' + id)[0] || null; };
+  doc.createElement = function (t) { return new DOM.El(doc, t, {}); };
+  var none = function () {}, box = { console: { error: none, log: console.log }, document: doc, setTimeout: setTimeout, clearTimeout: clearTimeout, matchMedia: function () { return { matches: false }; }, firebase: { auth: function () { return {}; }, database: function () { return {}; } } };
+  box.window = box; vm.createContext(box);
+  ['ops-core', 'auth'].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
+  var S = box.OpsCore.withDefaults(o.settings || {});
+  box.PortalOps = { loadSettings: function () { return Promise.resolve(S); }, currentTerm: function () { return o.term; }, termSettings: function (s) { return s; }, updateSiteNumbers: function () { return Promise.resolve(); },
+    loadMyFacts: function () { return Promise.resolve({ settings: S, events: {}, attendance: {}, excuses: {}, service: {}, pdHours: {}, adjustments: {}, ledger: {} }); } };
+  box.PortalLinks = { load: function () { return Promise.resolve({ sections: {}, calendarUrl: '' }); }, render: none };
+  box.PortalHomeOfficer = { render: none };
+  vm.runInContext(src('js/ops-tracker.js'), box, { filename: 'ops-tracker.js' });
+  box.PortalAuth.requireAuth = function () { return Promise.resolve(me); }; box.PortalAuth.initNav = none;
+  vm.runInContext(html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>')), box, { filename: 'index.html' });
+  return settle().then(function () {
+    if (doc.getElementById('stat-grid').classList.contains('hidden')) { fail++; console.log('FAIL: Home did not load for ' + JSON.stringify(me) + ': ' + doc.getElementById('stat-status').textContent); }
+    return DOM.queryAll(root, '.quick-actions a').filter(function (a) { return !a.classList.contains('hidden'); }).map(function (a) { return a.getAttribute('href'); });
+  });
+}
+
 /** The Demerits page opened with this hash, one excuse waiting: where it scrolled to (and what the queue said by then), and the address it left. */
 function board(hash) {
   var html = src('standards-board.html'), doc = { readyState: 'complete', addEventListener: function () {} }, root = new DOM.El(doc, 'html', {}), out = { jumps: [], address: [] };
@@ -155,6 +178,15 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
   // It comes last in the page's script, so if it fails or its file does not load, the name, links and standing are there already.
   var script = src('index.html'), at = script.indexOf('PortalHomeOfficer.render(profile)');
   eq('the rest of Home does not wait for it', ["getElementById('greeting')", 'PortalLinks.load()', 'renderHomeStats(profile)', 'updateSiteNumbers(profile)'].map(function (s) { var i = script.indexOf(s); return i !== -1 && i < at; }), [true, true, true, true]);
+
+  // Quick buttons: Log PD hours is there for every Active brother, also before the first PD term.
+  var ACTIVE = { uid: 'ME', name: 'Riley Sample', status: 'active', role: 'member' }, pd = function (p, s) { return quick(Object.assign({}, ACTIVE, p), s); };
+  eq('quick buttons: an Active brother has all of them', await pd({}, { term: 'S27' }), ['excuse', 'log-service', 'log-pd', 'voting']);
+  eq('quick buttons: Log PD hours is there before the first PD term too', await pd({}, { term: 'F26' }), ['excuse', 'log-service', 'log-pd', 'voting']);
+  eq('quick buttons: no PD hours for a pledge, nor for a new brother in the term he pledged', [await pd({ status: 'pnm' }, { term: 'S27' }), await pd({ pledgedIn: 'S27' }, { term: 'S27' })], [['excuse', 'log-service', 'voting'], ['excuse', 'log-service', 'voting']]);
+  eq('quick buttons: he has it the term after', await pd({ pledgedIn: 'S27' }, { term: 'F27' }), ['excuse', 'log-service', 'log-pd', 'voting']);
+  eq('quick buttons: no PD hours when they are switched off', await pd({}, { term: 'S27', settings: { policy: { pd: { fromTerm: '' } } } }), ['excuse', 'log-service', 'voting']);
+  eq('quick buttons: Co-op has only Voting', await pd({ status: 'coop' }, { term: 'S27' }), ['voting']);
 
   // Where it is: the first thing on the page, above Your standing.
   var html = src('index.html');
