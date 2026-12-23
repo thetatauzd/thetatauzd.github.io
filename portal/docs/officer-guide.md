@@ -198,7 +198,9 @@ stays owed there.
 - Approve entries as they come in. **Approve** takes 0 to 24 hours: type 0 to approve 0, and a blank box is refused.
   To give fewer hours than claimed, lower the hours box first.
 - Pick **Internal** (helps the fraternity: rush, a philanthropy build day) or **External** (helps the community). The
-  brother's pick is filled in; change it if it is wrong. Approve asks for it when nobody picked. No demerits depend on it.
+  brother's pick is filled in; change it if it is wrong. Approve asks for it when nobody picked. From
+  Spring 2027 it counts: a brother needs 4 internal and 8 external hours, and each hour short of either is 1 demerit next
+  semester. Progress shows both kinds and what is left. Pledges only need their total.
 - The **counts as a service event** box is ticked by default. Untick it for hours that aren't one of the required events.
 - A future date, or one before the term started, cannot be approved: deny it and ask the brother to file again.
 - Deny with a note so they know why.

@@ -72,7 +72,7 @@
       var meta = [active ? '' : '<span>' + esc(statusLabel(r.status)) + '</span>',
         '<span' + (r.buyout ? ' class="is-bad"' : '') + '>Buy-out ' + (r.buyout ? esc(money(r.buyout)) : 'none') + '</span>',
         override ? '<span>Override</span>' : ''].filter(Boolean).join(' ');
-      var svc = r.service.approvedHours + (r.owes ? ' of ' + r.service.hoursRequired : '') + '\u00a0h \u00b7 ' + r.service.distinctEvents + (r.service.distinctEvents === 1 ? '\u00a0event' : '\u00a0events');
+      var svc = (r.owes ? C.serviceProgress(r.service, '\u00a0h') : r.service.approvedHours + '\u00a0h') + ' \u00b7 ' + r.service.distinctEvents + (r.service.distinctEvents === 1 ? '\u00a0event' : '\u00a0events');
       return '<details class="roster-item' + (active ? '' : ' is-muted') + '" data-uid="' + esc(r.uid) + '"' + (openRows[r.uid] ? ' open' : '') + '>' +
         '<summary><span class="roster-line">' +
           '<span class="roster-name">' + esc(r.name) + (r.roll ? ' <span class="roster-roll">#' + esc(r.roll) + '</span>' : '') + '</span>' +
@@ -137,7 +137,7 @@
     return list;
   }
   function excEvent(x) { return x.eventId ? ((all.events || {})[x.eventId] || { title: x.eventId, missing: true }) : { title: x.eventText || 'Unlisted event', date: x.eventDate, unlisted: true }; }
-  function demFor(uid) { return demCache[uid] || (demCache[uid] = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), S, { pnm: C.pledgeRules(all.directory[uid], term) })); }
+  function demFor(uid) { return demCache[uid] || (demCache[uid] = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), S, { pnm: C.pledgeRules(all.directory[uid], term), term: term })); }
 
   /**
    * One request: a 44px tick box (pending, editors only), then the name with the kind and status chips, the event,

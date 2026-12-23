@@ -59,7 +59,7 @@
     if (canStanding) {
       var dem = C.computeDemerits(uid, facts, S, withAsOf(ctx, { pnm: isPnm, term: ctx.term }));
       tiles.push(['Demerits', dem.total], ['Standing', dem.standing === 'bad' ? 'Bad' : (dem.standing === 'warning' ? 'Warning' : 'Good')], ['Buy-out', dem.buyout ? money(dem.buyout) : '—']);
-      var tl = C.demeritTimeline(uid, facts, S, withAsOf(ctx, { pnm: isPnm }));
+      var tl = C.demeritTimeline(uid, facts, S, withAsOf(ctx, { pnm: isPnm, term: ctx.term }));
       $('m-timeline').innerHTML = tl.lines.length ? '<li class="tl-head"><span>Date</span><span>What happened</span><span class="tl-pts">Change</span><span class="tl-run">Total</span></li>' + tl.lines.map(function (l) {
         var cls = l.points > 0 ? 'plus' : (l.points < 0 ? 'minus' : 'zero');
         return '<li><span class="tl-date">' + esc(l.date ? C.shortDate(l.date) : 'Start') + '</span><span class="tl-what">' + esc(l.label) + (l.detail ? '<span class="tl-detail">' + esc(l.detail) + '</span>' : '') + '</span><span class="tl-pts ' + cls + '">' + (l.points > 0 ? '+' : '') + l.points + '</span><span class="tl-run">' + l.running + '</span></li>';
@@ -101,9 +101,9 @@
 
     show('sec-service', d.service.ok);
     if (d.service.ok) {
-      var svc = C.serviceSummary(facts.service, S, { pnm: isPnm });
-      tiles.push(['Service', svc.approvedHours + (owes ? ' of ' + svc.hoursRequired : '') + ' h']);
-      $('m-svc').textContent = owes ? svc.approvedHours + ' of ' + svc.hoursRequired + ' h · ' + svc.distinctEvents + ' of ' + svc.eventsRequired + ' events' : svc.approvedHours + ' h, none owed';
+      var svc = C.serviceSummary(facts.service, S, { pnm: isPnm, term: ctx.term });
+      tiles.push(['Service', !owes ? svc.approvedHours + ' h' : C.isClosedTerm(ctx.pnmRec) ? svc.approvedHours + ' of ' + svc.hoursRequired + ' h' : C.serviceProgress(svc, ' h')]);
+      $('m-svc').textContent = owes ? svc.approvedHours + ' of ' + svc.hoursRequired + ' h' + (svc.kinds ? ' (' + C.serviceKindsText(svc) + ')' : '') + ' · ' + svc.distinctEvents + ' of ' + svc.eventsRequired + ' events' : svc.approvedHours + ' h, none owed';
       var canEdit = PortalOps.hasPerm(me, 'service');
       var es = svc.entries.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
       $('m-service').innerHTML = es.length ? es.map(function (e) {

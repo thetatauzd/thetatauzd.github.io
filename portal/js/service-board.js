@@ -72,7 +72,7 @@
   function show(t) {
     term = t; $('sb-term').textContent = C.termName(t); $('page-status').textContent = 'Loading…';
     draw({}, null); $('sb-note').textContent = '';   // nothing of the semester shown before
-    var mine = read('service/' + t + '/' + me.uid).then(function (v) { return C.round2(C.serviceSummary(v, settings).approvedHours); }, function () { return null; });
+    var mine = read('service/' + t + '/' + me.uid).then(function (v) { return C.round2(C.serviceSummary(v, settings, { term: t }).approvedHours); }, function () { return null; });
     return Promise.all([read('serviceBoard/' + t), mine]).then(function (r) {
       if (term !== t) return;   // another semester was picked meanwhile
       draw(r[0], r[1]); $('page-status').textContent = ''; $('sb-body').classList.remove('hidden');

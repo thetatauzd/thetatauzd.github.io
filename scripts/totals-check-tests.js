@@ -56,8 +56,14 @@ var closedAll = {
   service: { lateinit: svc(12, 3), brother: svc(12, 3) },
   denied: []
 };
+// S27: 4 internal and 8 external hours. 14 external ones alone erase nothing there; with 4 internal ones too, 6 are extra.
+function kinds(o) { var out = svc(0, 3); Object.keys(o).forEach(function (k) { out[k] = { status: 'approved', hours: o[k], kind: k, eventName: k, date: '2027-02-01' }; }); return out; }
+var KINDS = 'S27', KINDS_AS_OF = '2027-03-01';
+var kindsAll = { settings: C.withDefaults({}), termRecord: { label: 'S27' }, denied: [],
+  directory: { onekind: { name: 'Parker Lane', status: 'active' }, both: { name: 'Avery Stone', status: 'active' } },
+  service: { onekind: kinds({ external: 14 }), both: kinds({ external: 14, internal: 4 }) } };
 sandbox.PortalOps = {
-  loadTermFacts: function (term) { return Promise.resolve(term === CLOSED ? closedAll : all); },
+  loadTermFacts: function (term) { return Promise.resolve(term === CLOSED ? closedAll : term === KINDS ? kindsAll : all); },
   factsFor: function (term, uid, a) { return { events: {}, attendance: {}, excusedEvents: {}, service: (a.service || {})[uid], ledger: {} }; }
 };
 load('scripts/totals-check.js');
@@ -73,7 +79,7 @@ sandbox.PortalTotalsCheck.save(TERM, AS_OF).then(function (r) {
   var saved = JSON.parse(store['totals-' + TERM]).data;
   var want = {};
   Object.keys(all.directory).forEach(function (uid) {
-    var d = C.computeDemerits(uid, sandbox.PortalOps.factsFor(TERM, uid, all), all.settings, { pnm: C.pledgeRules(all.directory[uid], TERM), asOf: AS_OF });
+    var d = C.computeDemerits(uid, sandbox.PortalOps.factsFor(TERM, uid, all), all.settings, { pnm: C.pledgeRules(all.directory[uid], TERM), asOf: AS_OF, term: TERM });
     want[uid] = [d.total, d.standing, C.ledgerSummary({}, all.settings, { asOf: AS_OF }).balance, d.service.approvedHours];
   });
   eq('save: one row per brother', r, { saved: 4 });
@@ -86,12 +92,16 @@ sandbox.PortalTotalsCheck.save(TERM, AS_OF).then(function (r) {
   var want = {};
   Object.keys(closedAll.directory).forEach(function (uid) {
     var pnm = C.pnmInTerm(closedAll.termRecord, uid, closedAll.directory[uid].status);   // member.js and Stats for a closed term
-    var d = C.computeDemerits(uid, sandbox.PortalOps.factsFor(CLOSED, uid, closedAll), closedAll.settings, { pnm: pnm, asOf: CLOSED_AS_OF });
+    var d = C.computeDemerits(uid, sandbox.PortalOps.factsFor(CLOSED, uid, closedAll), closedAll.settings, { pnm: pnm, asOf: CLOSED_AS_OF, term: CLOSED });
     want[uid] = [d.total, d.standing, C.ledgerSummary({}, closedAll.settings, { asOf: CLOSED_AS_OF }).balance, d.service.approvedHours];
   });
   eq('a closed term: the late initiate was a pledge there (4 extra hours over 8, total -4), the brother was not',
     [saved.lateinit[0], saved.brother[0]], [-4, 0]);
   eq('a closed term: every saved row is what the pages compute (pnm: OpsCore.pnmInTerm(termRecord, uid, status))', saved, want);
+  return sandbox.PortalTotalsCheck.save(KINDS, KINDS_AS_OF);
+}).then(function () {
+  var saved = JSON.parse(store['totals-' + KINDS]).data;
+  eq('Spring 2027: extra hours count only once both kinds are done, as on the pages', [saved.onekind[0], saved.both[0]], [0, -6]);
   console.log('');
   console.log(fail ? fail + ' failed, ' + pass + ' passed.' : 'All ' + pass + ' checks passed.');
   process.exit(fail ? 1 : 0);

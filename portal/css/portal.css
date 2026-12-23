@@ -1908,8 +1908,8 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 .roster-body .ledger-row.is-total .ledger-label { color: var(--text); font-weight: 700; }
 .roster-body .ledger-row.is-total .ledger-value { font-weight: 700; }
 .roster-foot { margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px dashed var(--line); }
-.roster-foot .ledger-value { flex-shrink: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; }   /* a long Service value wraps inside its row instead of running out of it */
-.roster-foot .ledger-label { flex-shrink: 0; }   /* 'Service' keeps its width; the leader and the value give way */
+.roster-foot .ledger-value, .ledger-row--wrap .ledger-value { flex-shrink: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; }   /* a long Service value wraps inside its row instead of running out of it */
+.roster-foot .ledger-label, .ledger-row--wrap .ledger-label { flex-shrink: 0; }   /* 'Service' keeps its width; the leader and the value give way */
 .roster-note { margin: 0.5rem 0 0; font-size: 0.9375rem; color: var(--muted); overflow-wrap: break-word; }
 .roster-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
 .roster > .section-empty { padding-top: 0; }
@@ -3134,6 +3134,13 @@ body:where(.page-regent) { min-height: 100vh; background: var(--maroon); color: 
 .sb-first .sb-place span { border-radius: 50%; background: var(--maroon); color: var(--gold); }
 .sb-name { display: block; font-weight: 700; line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; }
 .sb-group { display: block; color: var(--muted); font-size: 0.875rem; line-height: 1.3; }
+.pg-kind { display: block; color: var(--muted); font-size: 0.85rem; white-space: nowrap; }   /* Service hours, Progress: the two kinds under the total, from Spring 2027 on */
+@media (max-width: 768px) {
+  .stack-table td.stack-meta.pg-hours { white-space: normal; }   /* breaks between the parts, never inside one */
+  .pg-kind { display: inline-block; font-size: inherit; }
+  .pg-hours span:not(:last-child)::after { content: ','; }
+}
+.ledger-row--wrap .ledger-hint { display: inline-block; white-space: nowrap; }   /* '+2 pending' stays together */
 .sb-split { display: none; color: var(--muted); font-size: 0.875rem; line-height: 1.3; }
 .sb-bar { display: block; height: 5px; margin-top: 0.3rem; border-radius: 3px; background: var(--parchment); overflow: hidden; }
 .sb-bar span { display: block; height: 100%; border-radius: 3px; background: var(--maroon); }

@@ -139,13 +139,22 @@
 
   // ── Progress ──
 
+  /** Under the approved hours, in a term that asks for both kinds: how much of each, and what nobody marked (it counts where he is short). */
+  function kindLines(s) {
+    if (!s.kinds) return '';
+    return [s.internalHours + ' / ' + s.internalRequired + ' internal', s.externalHours + ' / ' + s.externalRequired + ' external'].concat(s.unmarkedHours > 0 ? s.unmarkedHours + ' not marked' : [])
+      .map(function (t) { return ' <span class="pg-kind">' + t + '</span>'; }).join('');
+  }
+
   function renderProgress() {
     var q = ($('pg-search').value || '').trim().toLowerCase(), f = $('pg-filter').value;
     $('pg-term').textContent = term;
     var uids = people(function (d) { return f === 'pnm' ? d.status === 'pnm' : C.isActiveStatus(d.status, S); });
-    var rows = uids.map(function (uid) { var s = C.serviceSummary((all.service || {})[uid], S, { pnm: C.pledgeRules(all.directory[uid], term) }); return { uid: uid, name: name(uid), s: s }; });
+    var rows = uids.map(function (uid) { var s = C.serviceSummary((all.service || {})[uid], S, { pnm: C.pledgeRules(all.directory[uid], term), term: term }); return { uid: uid, name: name(uid), s: s }; });
     var met = rows.filter(function (r) { return r.s.met; }).length;
     $('pg-req').textContent = (f === 'pnm' ? S.policy.service.pnmHours + ' h / ' + S.policy.service.pnmEvents : S.policy.service.hoursRequired + ' h / ' + S.policy.service.eventsRequired) + ' events';
+    var kinds = rows.some(function (r) { return r.s.kinds; });   // from the first term that asks for 4 internal and 8 external on
+    $('pg-kinds').textContent = kinds ? 'Of the ' + S.policy.service.hoursRequired + ' hours, ' + S.policy.service.internalRequired + ' have to be internal and ' + S.policy.service.externalRequired + ' external.' : '';
     $('pg-met').textContent = met; $('pg-short').textContent = rows.length - met;
     $('pg-total').textContent = rows.reduce(function (t, r) { return t + r.s.approvedHours; }, 0);
     var shown = rows.filter(function (r) {
@@ -155,7 +164,7 @@
       return true;
     }).sort(function (a, b) { return (a.s.approvedHours - b.s.approvedHours) || a.name.localeCompare(b.name); });
     $('pg-tbody').innerHTML = shown.length ? shown.map(function (r) {
-      return '<tr><td><a href="member?uid=' + encodeURIComponent(r.uid) + '">' + esc(r.name) + '</a>' + (isNewBrother(r.uid) ? ' ' + pill('New brother · ' + r.s.hoursRequired + ' h') : '') + '</td><td class="stack-meta" data-label="Approved">' + r.s.approvedHours + '</td><td class="stack-meta' + (r.s.pendingHours ? '' : ' stack-skip') + '" data-label="Pending">' + (r.s.pendingHours || '—') + '</td><td class="stack-meta" data-label="Events">' + r.s.distinctEvents + ' / ' + r.s.eventsRequired + '</td><td class="stack-key">' + (r.s.met ? pill('met', 'good') : pill(r.s.hoursShort + ' h' + (r.s.eventsShort ? ' · ' + r.s.eventsShort + ' ev' : ''), 'warn')) + '</td><td class="stack-meta" data-label="Next term">' + (r.s.shortfallDemerits ? '+' + r.s.shortfallDemerits : '0') + '</td></tr>';
+      return '<tr><td><a href="member?uid=' + encodeURIComponent(r.uid) + '">' + esc(r.name) + '</a>' + (isNewBrother(r.uid) ? ' ' + pill('New brother · ' + r.s.hoursRequired + ' h') : '') + '</td><td class="stack-meta pg-hours" data-label="Approved"><span>' + r.s.approvedHours + '</span>' + kindLines(r.s) + '</td><td class="stack-meta' + (r.s.pendingHours ? '' : ' stack-skip') + '" data-label="Pending">' + (r.s.pendingHours || '—') + '</td><td class="stack-meta" data-label="Events">' + r.s.distinctEvents + ' / ' + r.s.eventsRequired + '</td><td class="stack-key">' + (r.s.met ? pill('met', 'good') : pill(r.s.hoursShort + ' h' + (r.s.eventsShort ? ' · ' + r.s.eventsShort + ' ev' : ''), 'warn')) + '</td><td class="stack-meta" data-label="Next term">' + (r.s.shortfallDemerits ? '+' + r.s.shortfallDemerits : '0') + '</td></tr>';
     }).join('') : '<tr><td colspan="6" class="section-empty">Nobody matches.</td></tr>';
   }
 
