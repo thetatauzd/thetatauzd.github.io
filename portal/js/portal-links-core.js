@@ -151,7 +151,7 @@
     }
 };
 
-  var AUDIENCES = { all: 'Everyone', active: 'Brothers (not PNMs)', pnm: 'PNMs only', officers: 'Officers and chairs', admin: 'Admins only' };
+  var AUDIENCES = { all: 'Everyone', active: 'Brothers (not PNMs)', pnm: 'PNMs only', officers: 'Officers, chairs and directors', admin: 'Admins only' };
 
   function safeUrl(url) {
     var u = String(url == null ? '' : url).trim();
