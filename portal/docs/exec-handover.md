@@ -18,7 +18,8 @@ Details for each officer are in `officer-guide.md`; the start and end of every s
 - **Officers** are admins, anyone with a position, or anyone with a capability. They see the Chapter Ops menu (on a
   phone: Menu, then tap Chapter Ops to open its list) and the **Officer tools** card on the portal home. A chair who runs
   one part of the site (service hours, PD hours, the Event timer) gets a maroon card at the top of the home page instead,
-  with a big button to it and how many entries wait for a review.
+  with a big button to it and how many entries wait for a review. Exec and admins have that card too, as well as the list:
+  Review excuses, Take attendance and Demerits, with how many excuses wait and how many events have no attendance yet.
 - **Capabilities** open pages: `finance`, `attendance`, `standards`, `service`, `pd` (PD hours), `pledges`, `settings`, `tree`, `members` (member records). Pages
   check capabilities, never position names. Positions are mapped to capabilities in **Chapter Settings → Positions**,
   and an admin presses **Recompute permissions from positions** on User Management afterwards.
@@ -62,7 +63,7 @@ only), so set a status by hand only when none of those gives it.
 
 | Page | What it does |
 |---|---|
-| Portal home | One "Your standing" card (Demerits, Standing, Balance due, Service hours, PD hours from Spring 2027); quick actions (Request an excuse, Log service hours, Log PD hours, Voting: only the ones he may use); links (Portal Links); chapter calendar; a chair who runs one part of the site has a big button to it at the top; exec and other officers see Officer tools |
+| Portal home | One "Your standing" card (Demerits, Standing, Balance due, Service hours, PD hours from Spring 2027); quick actions (Request an excuse, Log service hours, Log PD hours, Voting: only the ones he may use); links (Portal Links); chapter calendar; a chair who runs one part of the site has a big button to it at the top; exec have Review excuses, Take attendance and Demerits there; exec and other officers see Officer tools |
 | Stats | Standing, demerit history, attendance, dues and fees, service hours, PD hours, pledge progress, **Past terms** (read-only, opens as `tracker?term=F26`; appears once a term has closed) |
 | Chapter minutes | Forms due soon, every link by week, and each meeting's minutes. Brothers only: a pledge does not see it |
 | Request an excuse | Absent, arriving late or leaving early; send 24 hours before; sickness: the bylaws ask for a doctor's note, a photo of it is optional; take it back while pending. Active and Pledge only |

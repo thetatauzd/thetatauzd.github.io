@@ -3,7 +3,8 @@
 Everything runs at **thetatauzd.org/portal**. Sign in with your Google account. Your position decides which pages
 appear under **Chapter Ops** in the header (on a phone: **Menu**, then tap **Chapter Ops** to open its list). A chair who runs one part of the
 site (service hours, PD hours, the Event timer) also has a maroon card with a big button to it at the top of the portal
-home. If a page you need is missing, ask the
+home. Exec have one there with **Review excuses**, **Take attendance** and **Demerits**; it says how many excuses wait and
+how many events have no attendance yet. If a page you need is missing, ask the
 Technology Chair to check your position on User Management. New to the exec? Read `exec-handover.md` first.
 
 The site is the record. Every number it uses (demerits per event, thresholds, dues, late fees, service requirement)

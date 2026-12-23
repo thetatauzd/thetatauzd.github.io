@@ -349,7 +349,11 @@
       $('btn-exc-deny-sel').addEventListener('click', function () { if (confirm('Deny ' + selectedKeys().length + ' requests?')) decide(selectedKeys(), 'denied'); });
       $('btn-exc-clear-sel').addEventListener('click', function () { excSel = {}; renderExcuses(); });
       $('btn-export-json').addEventListener('click', exportJson);
-      return reload();
+      return reload().then(function () {
+        if (global.location.hash !== '#excuses') return;
+        $('excuses').scrollIntoView();   // the button on Home; the browser's own jump ran before the roster above it was there
+        global.history.replaceState(null, '', global.location.pathname + global.location.search);   // once: coming Back to this page does not jump again
+      });
     }).catch(PortalAuth.loadFailed);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

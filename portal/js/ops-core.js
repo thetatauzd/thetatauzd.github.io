@@ -321,13 +321,23 @@
     }).map(function (d) { return d.label; });
   }
 
-  /** How many entries of a term still wait for a review: service/{term} or pdHours/{term}, uid -> id -> entry. */
+  /** How many entries of a term still wait for a review: service/{term}, pdHours/{term} or excuses/{term}, uid -> id -> entry. */
   function pendingCount(node) {
     var n = 0;
     Object.keys(node || {}).forEach(function (uid) {
       Object.keys(node[uid] || {}).forEach(function (id) { if ((node[uid][id] || {}).status === 'pending') n++; });
     });
     return n;
+  }
+
+  /**
+   * How many events up to today (YYYY-MM-DD, that day included) have no attendance taken yet: events/{term}, id -> event.
+   * Null when there is none but one without a date is not taken: it may have happened, so "nothing waiting" would be a guess.
+   */
+  function rollToTake(events, today) {
+    var open = values(events).filter(function (ev) { return ev && !ev.recorded; });
+    var due = open.filter(function (ev) { return ev.date && String(ev.date) <= today; }).length;
+    return due || (open.some(function (ev) { return !ev.date; }) ? null : 0);
   }
 
   /**
@@ -2068,6 +2078,7 @@
     positionsByGroup: positionsByGroup,
     positionsWithPages: positionsWithPages,
     pendingCount: pendingCount,
+    rollToTake: rollToTake,
     positionPermsToSave: positionPermsToSave,
     DEFAULTS: DEFAULTS,
     withDefaults: withDefaults,

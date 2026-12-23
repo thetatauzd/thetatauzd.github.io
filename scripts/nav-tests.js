@@ -217,7 +217,7 @@ var NO_ADMIN = [];
   eq('groups that fold, ' + c[0], folds(sheetHtml).map(function (f) { return f[0]; }), (c[3].length ? ['Chapter Ops'] : []).concat(isAdmin ? ['Admin'] : []));
 });
 
-// The big buttons at the top of Home: the pages of someone who runs a part of the site, none for exec, admins or a plain brother.
+// The big buttons at the top of Home. chairPages: the pages of someone who runs a part of the site. standardsPages: exec and admins.
 [['brother', { role: 'member', status: 'active' }, []], ['title only', holder('social_chair'), []], ['director', holder('recruitment_director'), []], ['service', holder('community_service_chair'), ['service']],
   ['pd', holder('professional_development_chair'), ['pd-hours']], ['recruitment', holder('recruitment_chair', 'rush_chair'), ['timer']], ['settings', holder('technology_chair'), ['standards-board', 'semester', 'settings']],
   ['exec', holder('scribe'), []], ['admin', holder('regent', 'admin'), []], ['an admin who is a chair', holder('community_service_chair', 'admin'), []], ['nobody', null, []]].forEach(function (c) {
@@ -227,6 +227,15 @@ var NO_ADMIN = [];
   var almost = holder('treasurer'); almost.perms = Object.assign({}, almost.perms); delete almost.perms[p];
   eq('chairPages: an exec member without ' + p + ' keeps the list, not a wall of buttons', A.chairPages(almost).length, 0);
 });
+[['brother', { role: 'member', status: 'active' }, []], ['title only', holder('social_chair'), []], ['service', holder('community_service_chair'), []], ['settings: his own buttons already have Demerits', holder('technology_chair'), []], ['nobody', null, []],
+  ['exec', holder('scribe'), ['standards-board#excuses', 'attendance', 'standards-board']], ['admin', holder('regent', 'admin'), ['standards-board#excuses', 'attendance', 'standards-board']]].forEach(function (c) {
+  eq('standardsPages, ' + c[0], A.standardsPages(c[1]).map(function (it) { return it.href; }), c[2]);
+});
+(function () {
+  var almost = holder('treasurer'); almost.perms = Object.assign({}, almost.perms); delete almost.perms.standards;
+  eq('standardsPages: no excuses button without standards (the rules refuse the reasons)', A.standardsPages(almost).map(function (it) { return it.href; }), ['attendance', 'standards-board']);
+})();
+ok('standardsPages: the excuses button is not in any menu, and the place it opens exists', navHrefs('ops', holder('scribe')).indexOf('standards-board#excuses') === -1 && /id="excuses"/.test(require('fs').readFileSync(require('path').join(__dirname, '../portal/standards-board.html'), 'utf8')));
 eq('chairPages: every one is a page he may open from the menu too', A.chairPages(holder('technology_chair')).every(function (it) { return navHrefs('ops', holder('technology_chair')).indexOf(it.href) !== -1; }), true);
 
 // The current page: marked in the menu, and its group starts open in the phone sheet.

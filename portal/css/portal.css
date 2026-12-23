@@ -2014,16 +2014,17 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 .home-page .status-line.error { color: var(--bad); }
 .home-page .quick-actions { display: grid; gap: 0.75rem; margin-bottom: 1.5rem; }
 .home-page .home-col .portal-card:last-child { margin-bottom: 1.5rem; }
-/* A chair's own page, first on Home: the one maroon card, so it is the first thing he sees */
+/* The big buttons, first on Home (a chair's own pages; excuses, attendance and demerits for exec): the one maroon card */
 .chair-card { background: var(--header-band); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: var(--card-pad); margin-bottom: 1.5rem; }
 .chair-card h2 { margin: 0 0 0.875rem; font: 700 1.25rem/1.35 var(--font-serif); color: var(--cream); overflow-wrap: anywhere; }
-.chair-card .chair-page { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; align-content: center; gap: 0.125rem 0.75rem; min-height: 60px; padding: 0.75rem 1rem; margin-bottom: 0.75rem; border-radius: var(--radius); background: var(--paper); color: var(--maroon); font-size: 1.125rem; font-weight: 700; line-height: 1.3; text-decoration: none; }
+#chair-pages { display: grid; gap: 0.75rem; }
+.chair-card .chair-page { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; align-content: center; gap: 0.125rem 0.75rem; min-height: 60px; padding: 0.75rem 1rem; border-radius: var(--radius); background: var(--paper); color: var(--maroon); font-size: 1.125rem; font-weight: 700; line-height: 1.3; text-decoration: none; }
 .chair-card .chair-page:hover { background: var(--maroon-50); color: var(--maroon-700); }
 .chair-page-note { grid-row: 2; justify-self: start; color: var(--muted); font-size: 1rem; font-weight: 600; }
 .chair-page-note:empty { display: none; }
 .chair-page-note.waiting { margin-top: 0.25rem; padding: 0 0.625rem; border-radius: var(--radius-pill); background: var(--maroon); color: var(--cream); }
 .chair-page-arrow { grid-column: 2; grid-row: 1 / span 2; width: 10px; height: 10px; margin-right: 3px; border-top: 2px solid var(--maroon); border-right: 2px solid var(--maroon); transform: rotate(45deg); }
-.chair-card .chair-guide { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -0.5rem; color: var(--cream); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.chair-card .chair-guide { display: inline-flex; align-items: center; min-height: 44px; margin: 0.75rem 0 -0.5rem; color: var(--cream); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .chair-card .chair-guide:hover { color: var(--gold); }
 .chair-card a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 /* A list of link rows: label left, chevron right, 48px tall, a 1px line between rows */
