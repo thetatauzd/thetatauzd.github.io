@@ -163,6 +163,7 @@ function top(db, t) { return Object.values(db.get('serviceBoard/' + (t || 'S27')
   eq('and no extra hours erase anything', [p.text('st-total'), /Extra service/.test(p.text('st-timeline')), /Each service hour past 12 erases 1 demerit once your 4 internal and 8 external hours are done\./.test(p.text('st-explain'))], ['0', false, true]);
   p = await open('service', db, 'SV'); var row = p.all('#pg-tbody tr').filter(function (r) { return /Ann Example/.test(r.textContent); })[0];
   eq('the chair sees both kinds and what is left', [p.text('pg-kinds'), row.textContent, p.text('pg-met')], ['Of the 12 hours, 4 have to be internal and 8 external.', 'Ann Example140 / 4 internal14 / 8 external—3 / 34 h+4', '0']);
+  has('hours nobody marked are named, because they count where he is short', p.$('pg-tbody').textContent, /Ben <b>Example<\/b>20 \/ 4 internal0 \/ 8 external2 not marked/);
   p = await open('member', db, 'AD', { search: '?uid=A' }); has('Member Record', p.text('m-svc'), /^14 of 12 h \(0 of 4 internal, 14 of 8 external\)/);
   eq('the leaderboard does not count him as done', db.get('serviceBoard/S27/met'), 0);
   db.put('settings/currentTerm', 'F27'); db.put('terms/F27', { label: 'Fall 2027', startDate: '2027-08-01' }); db.put('terms/S27', { label: 'Spring 2027', status: 'closed', closedAt: '2027-05-10T12:00:00.000Z' });

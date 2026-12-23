@@ -3135,7 +3135,12 @@ body:where(.page-regent) { min-height: 100vh; background: var(--maroon); color: 
 .sb-name { display: block; font-weight: 700; line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; }
 .sb-group { display: block; color: var(--muted); font-size: 0.875rem; line-height: 1.3; }
 .pg-kind { display: block; color: var(--muted); font-size: 0.85rem; white-space: nowrap; }   /* Service hours, Progress: the two kinds under the total, from Spring 2027 on */
-@media (max-width: 768px) { .pg-kind { display: inline; font-size: inherit; } .pg-kind::before { content: ', '; } }
+@media (max-width: 768px) {
+  .stack-table td.stack-meta.pg-hours { white-space: normal; }   /* breaks between the parts, never inside one */
+  .pg-kind { display: inline-block; font-size: inherit; }
+  .pg-hours span:not(:last-child)::after { content: ','; }
+}
+.ledger-row--wrap .ledger-hint { display: inline-block; white-space: nowrap; }   /* '+2 pending' stays together */
 .sb-split { display: none; color: var(--muted); font-size: 0.875rem; line-height: 1.3; }
 .sb-bar { display: block; height: 5px; margin-top: 0.3rem; border-radius: 3px; background: var(--parchment); overflow: hidden; }
 .sb-bar span { display: block; height: 100%; border-radius: 3px; background: var(--maroon); }
