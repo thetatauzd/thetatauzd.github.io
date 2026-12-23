@@ -49,6 +49,7 @@
   function mineText(b, sum) {
     if (sum === null) return '';
     var rows = b.top, at = rows.map(function (r) { return r.uid; }).indexOf(me.uid), last = rows[rows.length - 1];
+    if (!sum && C.pledgeHoursElsewhere(me, term) && (me.status !== 'pnm' || term === now)) return 'The hours of the ' + C.termName(term) + ' pledges were kept on a separate list, not here.';
     if (at !== -1) return 'You have ' + hours(sum) + ', number ' + C.places(rows)[at] + '.';
     var have = sum ? 'You have ' + hours(sum) + ' approved.' : 'You have no approved hours ' + (term === now ? 'yet.' : 'that semester.');
     return have + (rows.length >= C.BOARD_TOP && last.hours > sum ? ' Number ' + C.places(rows)[rows.length - 1] + ' has ' + last.hours + '.' : '');

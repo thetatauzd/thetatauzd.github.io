@@ -399,7 +399,7 @@
     if (!hasPerm(profile, 'service')) return Promise.resolve(false);
     boardQueue = boardQueue.then(function () {
       var ref = db.ref('serviceBoard/' + term);
-      return Promise.all([facts || loadTermFacts(term, ['service']), db.ref('familyTree/members').once('value'), ref.once('value')]).then(function (r) {
+      return Promise.all([facts || loadSettings(true).then(function () { return loadTermFacts(term, ['service']); }), db.ref('familyTree/members').once('value'), ref.once('value')]).then(function (r) {
         if ((r[0].denied || []).length || !Object.keys(r[0].directory || {}).length) throw new Error('the hours could not be read');
         var board = C.serviceBoard({ term: term, service: r[0].service, directory: r[0].directory, settings: r[0].settings, termRecord: r[0].termRecord, saved: r[2].val(),
           classes: global.FamilyTreeCore.classByUid(r[1].val() || {}, r[0].directory) });

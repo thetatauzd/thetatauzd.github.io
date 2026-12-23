@@ -66,6 +66,8 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
   `js/minutes-import.js`, which must keep leaving out closed chapter (oath, ritual, decoding, nominations, voting codes). The
   regent@ script holds a copy of `ops-core.js`, `minutes-core.js` and `minutes-import.js`: after changing one, it has to be
   pasted again (`scripts/regent-script.js`, see `portal/apps-script/README.md`).
+- Service leaderboard: `serviceBoard/{term}` holds only the finished result (ten people, class averages) and every member
+  reads it. Never put anyone else's hours in it, or an average that gives one person's hours away (`OpsCore.serviceBoard`).
 - Negative demerit totals are allowed (owner's decision, December 2026): never clamp a total at zero.
 - Member records (`memberRecords`: GPA, phone, emails, birthday), the semester answers (`updates`), `updateMarks` and
   `earlyAlum` are readable only by the brother, `members` holders and admins; `memberProfiles`, `memberPhotos` and

@@ -843,6 +843,7 @@
   var BOARD_TOP = 10, BOARD_CLASS_MIN = 3;
   /** The hours of the pledges of this term were kept on a list of their own and are not on the site: their class average and "who is done" would be wrong. */
   var PLEDGE_HOURS_ELSEWHERE = 'F26';
+  function pledgeHoursElsewhere(entry, term) { return term === PLEDGE_HOURS_ELSEWHERE && pledgeRules(entry, term); }
 
   /**
    * The finished leaderboard of a term, for every approved member to read. Nobody outside the first ten is named, and what
@@ -867,7 +868,7 @@
       var s = serviceSummary(service[uid], x.settings, { pnm: pledgeRules(d, x.term) }), r = { uid: uid, name: String(d.name || ''), hours: round2(s.approvedHours), internal: s.internalHours, external: s.externalHours };
       r.group = d.status === 'pnm' ? 'Pledges' : String(classes[uid] || '').slice(0, 40);
       total += r.hours; marked += r.internal + r.external;
-      r.owes = owesHours(d, x.term, x.settings) && !(x.term === PLEDGE_HOURS_ELSEWHERE && pledgeRules(d, x.term));
+      r.owes = owesHours(d, x.term, x.settings) && !pledgeHoursElsewhere(d, x.term);
       if (r.owes) { out.owing++; if (s.met) out.met++; }
       rows.push(r);
     });
@@ -2200,7 +2201,7 @@
     computeStanding: computeStanding,
     buyoutFor: buyoutFor,
     serviceSummary: serviceSummary, serviceKind: serviceKind,
-    serviceBoard: serviceBoard, serviceBoardText: serviceBoardText, places: places, boardList: boardList, BOARD_TOP: BOARD_TOP, round2: round2,
+    serviceBoard: serviceBoard, serviceBoardText: serviceBoardText, places: places, pledgeHoursElsewhere: pledgeHoursElsewhere, boardList: boardList, BOARD_TOP: BOARD_TOP, round2: round2,
     owesHours: owesHours,
     pdApplies: pdApplies, owesPd: owesPd,
     pdSummary: pdSummary,
