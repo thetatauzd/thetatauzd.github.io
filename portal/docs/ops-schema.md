@@ -562,11 +562,13 @@ The home page shows one "Your standing" card with four rows from the site, five 
 site but not all of it gets the maroon card at the top, named after the positions that open a page
 (`OpsCore.positionsWithPages`), with a big button for each page (`PortalAuth.chairPages`: his Chapter Ops pages, and the
 Event timer for a Recruitment Chair) and what waits there: service and PD entries (`OpsCore.pendingCount` over
-this semester and the one before) and events with no attendance yet; no number when this semester cannot be read. An admin, anyone who holds `standards` and
-anyone with more than four such pages (exec) gets the same card as **Standards and attendance** (`PortalAuth.standardsPages`):
-Review excuses (`standards-board#excuses`, pending ones of this semester, `standards` holders only), Take attendance (events
-up to today with none taken, `OpsCore.rollToTake`; it says nothing when only an event without a date is left) and Demerits. Lower on the page they also get the **Officer tools**
-card: one row per page (`visibleNav('ops')`). A chair or director whose
+this semester and the one before); no number when this semester cannot be read. An admin, anyone who holds `standards` and
+anyone with more than four such pages (exec) gets the **Officer tools** card lower on the page instead: one row per page
+(`visibleNav('ops')`). Five exec positions also have the card at the top, with their own job on it (`PortalAuth.EXEC_PAGES`,
+`execPages`): Regent, Vice-Regent and Standards Chair have Review excuses (`standards-board#excuses`, with the pending ones
+of this semester) and Demerits; the Scribe has Take attendance (no number); the Treasurer has Payment dashboard (the Treasurer
+page). That goes by position because every exec position holds every capability; it only picks the buttons, and each still needs
+its page's capability. Other exec and other admins have the list alone. A chair or director whose
 position opens no page has only the Officer guide there. The calendar comes from `portalLinks/calendarUrl` (agenda view on phones).
 
 ## Family tree
@@ -613,8 +615,8 @@ replaces). Add a page to the site's menus by adding one line there. Item keys:
 - `roles: [...]`: those legacy roles.
 - `officer: true`: officers only (`PortalAuth.isOfficer`: admin, `users/{uid}/positions` exists, or any
   `users/{uid}/perms/*` is true).
-- `home: 'Label'`: the page's name on Home (the big buttons and Officer tools), when the menu's name is too close to a form's (Review service
-  hours, next to Log service hours; Take attendance). Without it Home uses `label`.
+- `home: 'Label'`: the page's name on Home (the big buttons and Officer tools), when that says more than the menu's name (Review service
+  hours, next to Log service hours; Take attendance; Payment dashboard). Without it Home uses `label`.
 - `section: 'Label'`: a heading for the links after it. It shows only when the person can see one of them. Chapter Ops:
   Week to week, Pledges and members, Semester, Help. Admin: People, Voting, Site. The personal menu has none.
 - `updateOpen: true`: only while a semester update window is open and he is asked (`profile.updateTerm`, set by the
@@ -633,7 +635,7 @@ Regent View and Standards are admin-only.
 
 | Page | Who | What |
 |---|---|---|
-| index (portal home) | everyone | the "Your standing" card (demerits, standing, balance due, service hours, PD hours), quick actions (only the forms he may send), links, calendar; a chair who runs one part of the site gets his card with the big button at the top; exec and admins get excuses, attendance and demerits there, and the Officer tools card lower down; other officers get only that one |
+| index (portal home) | everyone | the "Your standing" card (demerits, standing, balance due, service hours, PD hours), quick actions (only the forms he may send), links, calendar; a chair who runs one part of the site gets his card with the big button at the top; exec and admins get the Officer tools card lower down, and the Regent, Vice-Regent, Standards Chair, Scribe and Treasurer also a button to their own job at the top; other officers get only the Officer tools card |
 | tracker | everyone | Stats (`js/ops-tracker.js`, menu "Stats"): standing, demerit history, attendance, dues and fees, service, PD hours, pledge progress (PNMs), Past terms (`tracker?term=F26`, read-only) |
 | tracker-preview | everyone | redirect to `tracker` (adds `from=preview` so a cached old page cannot loop) |
 | excuse, log-service, log-pd | Active, Pledge, admins (log-pd: no pledges) | the three forms. Other statuses get no link, and the page says why if opened directly (`PortalAuth.canSubmit` and `canLogPd`, the same people the rules accept) |

@@ -1,23 +1,19 @@
 /**
  * The officer part of Portal home. A chair who runs one part of the site (service hours, PD hours, the Event timer) gets
  * a maroon card at the top of the page with a big button to it and how many entries are waiting. Exec and admins open
- * most or all Chapter Ops pages: the same card has their excuses, attendance and demerits, and the whole list stays
- * lower on the page (Officer tools). A brother gets neither.
+ * most or all Chapter Ops pages: the whole list is lower on the page (Officer tools), and the Regent, Vice-Regent,
+ * Standards Chair, Scribe and Treasurer also get the card, with their own job on it. A brother gets neither.
  */
 (function (global) {
   'use strict';
 
   function $(id) { return document.getElementById(id); }
 
-  /**
-   * What each page has waiting: its database node, and how to count it. before: the page also lists the semester before
-   * (excuses never carry over, and attendance is taken in its own semester).
-   */
+  /** The pages with entries to review: the database node. before: the page also lists the semester before (excuses never carry over). */
   var QUEUES = {
-    'service': { node: 'service', before: true, text: ' to review' },
-    'pd-hours': { node: 'pdHours', before: true, text: ' to review' },
-    'standards-board#excuses': { node: 'excuses', text: ' to review' },
-    'attendance': { node: 'events', text: ' to take', count: function (events) { return global.OpsCore.rollToTake(events, global.OpsCore.ymd(new Date())); } }
+    'service': { node: 'service', before: true },
+    'pd-hours': { node: 'pdHours', before: true },
+    'standards-board#excuses': { node: 'excuses' }
   };
 
   function link(it, cls) {
@@ -37,9 +33,10 @@
     $('officer-card').classList.remove('hidden');
   }
 
-  function titleFor(profile, settings, pages) {
+  /** The names of the positions behind these buttons. */
+  function titleFor(positions, settings, pages) {
     var perms = pages.reduce(function (all, it) { return all.concat(it.perm || []); }, []);
-    return global.OpsCore.positionsWithPages(profile.positions, settings, perms).join(' and ') || 'Your officer pages';
+    return global.OpsCore.positionsWithPages(positions, settings, perms).join(' and ') || 'Your officer pages';
   }
 
   function setNote(note, text, waiting) {
@@ -48,7 +45,7 @@
   }
 
   /**
-   * Fills in what is waiting. When this semester cannot be read or counted the button says nothing about it, never "Nothing
+   * Fills in what is waiting. When this semester cannot be read the button says nothing about it, never "Nothing
    * waiting" on a guess. The semester before counts as none when it cannot be read, as on the review pages.
    */
   function countWaiting(href, note, settings) {
@@ -59,18 +56,16 @@
       setNote(note, C.TERM_RE.test(from) && C.termOrder(from, term) > 0 ? 'Starts in ' + C.termName(from) : '');
       return;
     }
-    function count(t) { return global.PortalOps.db.ref(queue.node + '/' + t).once('value').then(function (s) { return (queue.count || C.pendingCount)(s.val()); }); }
+    function count(t) { return global.PortalOps.db.ref(queue.node + '/' + t).once('value').then(function (s) { return C.pendingCount(s.val()); }); }
     Promise.all([count(term), prev ? count(prev).catch(function () { return 0; }) : 0]).then(function (n) {
       var total = n[0] + n[1];
-      if (n[0] === null) { setNote(note, ''); return; }
-      setNote(note, total ? total + queue.text : 'Nothing waiting', total > 0);
+      setNote(note, total ? total + ' to review' : 'Nothing waiting', total > 0);
     }).catch(function () { setNote(note, ''); });
   }
 
-  /** title: a fixed one; without it the card is named after his positions. */
-  function renderCard(profile, pages, guide, title) {
+  function renderCard(positions, pages, guide) {
     var notes = {};
-    $('chair-title').textContent = title || titleFor(profile, {}, pages);   // the built-in names at once; Chapter Settings may have renamed one
+    $('chair-title').textContent = titleFor(positions, {}, pages);   // the built-in names at once; Chapter Settings may have renamed one
     $('chair-pages').innerHTML = '';
     pages.forEach(function (it) {
       var a = link(it, 'chair-page'), note = document.createElement('span'), arrow = document.createElement('span');
@@ -86,7 +81,7 @@
     $('chair-guide').classList.toggle('hidden', !guide);
     $('chair-card').classList.remove('hidden');
     global.PortalOps.loadSettings().then(function (settings) {
-      if (!title) $('chair-title').textContent = titleFor(profile, settings, pages);
+      $('chair-title').textContent = titleFor(positions, settings, pages);
       pages.forEach(function (it) { countWaiting(it.href, notes[it.href], settings); });
     }).catch(function () { pages.forEach(function (it) { setNote(notes[it.href], ''); }); });
   }
@@ -94,10 +89,16 @@
   function render(profile) {
     if (!PortalAuth.isOfficer(profile)) return;
     var items = PortalAuth.visibleNav('ops', profile).filter(function (it) { return it.href; }), pages = PortalAuth.chairPages(profile);
-    if (pages.length) { renderCard(profile, pages, items.filter(function (it) { return it.officer; })[0]); return; }
+    if (pages.length) { renderCard(profile.positions, pages, items.filter(function (it) { return it.officer; })[0]); return; }
     if (items.length) renderList(items);
-    pages = PortalAuth.standardsPages(profile);
-    if (pages.length) renderCard(profile, pages, null, 'Standards and attendance');   // the guide is on the list
+    pages = PortalAuth.execPages(profile);
+    if (!pages.length) return;
+    // Every exec position opens every page, so the card is named after the ones these buttons belong to. The guide is on the list.
+    var named = {};
+    Object.keys(PortalAuth.EXEC_PAGES).forEach(function (key) {
+      if ((profile.positions || {})[key] && pages.some(function (it) { return PortalAuth.EXEC_PAGES[key].indexOf(it.href) !== -1; })) named[key] = true;
+    });
+    renderCard(named, pages);
   }
 
   global.PortalHomeOfficer = { render: render };
