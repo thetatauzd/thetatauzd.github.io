@@ -2014,7 +2014,7 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 .home-page .status-line.error { color: var(--bad); }
 .home-page .quick-actions { display: grid; gap: 0.75rem; margin-bottom: 1.5rem; }
 .home-page .home-col .portal-card:last-child { margin-bottom: 1.5rem; }
-/* The big buttons, first on Home (a chair's own pages; excuses, attendance and demerits for exec): the one maroon card */
+/* The big buttons, first on Home (a chair's own pages; an exec position's own job): the one maroon card */
 .chair-card { background: var(--header-band); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: var(--card-pad); margin-bottom: 1.5rem; }
 .chair-card h2 { margin: 0 0 0.875rem; font: 700 1.25rem/1.35 var(--font-serif); color: var(--cream); overflow-wrap: anywhere; }
 #chair-pages { display: grid; gap: 0.75rem; }

@@ -408,7 +408,7 @@
    *   sends: a form only Active brothers and pledges may send (canSubmit)
    *   pd: the PD hours form, Active brothers only (canLogPd)
    *   minutes: brothers only, no pledges (canReadMinutes)
-   *   home: its name on Home (big buttons, Officer tools), where 'Log service hours' is close by (default: label)
+   *   home: its name on Home (big buttons, Officer tools), when that says more than the menu's (default: label)
    *   section: a heading for the links after it, shown only when the person can see one of them
    */
   var NAV = {
@@ -431,7 +431,7 @@
       { href: 'attendance', label: 'Attendance', home: 'Take attendance', perm: ['attendance', 'standards'] },
       { href: 'minutes-edit', label: 'Write minutes', perm: ['attendance'] },
       { href: 'standards-board', label: 'Demerits', perm: ['standards', 'settings'] },
-      { href: 'treasurer', label: 'Treasurer', perm: ['finance'] },
+      { href: 'treasurer', label: 'Treasurer', home: 'Payment dashboard', perm: ['finance'] },
       { href: 'service', label: 'Service hours', home: 'Review service hours', perm: ['service', 'standards'] },
       { href: 'pd-hours', label: 'PD hours', home: 'Review PD hours', perm: ['pd'] },
       { section: 'Pledges and members' },
@@ -478,7 +478,7 @@
    * The pages of someone who runs one part of the site, for the card at the top of Home: the Chapter Ops pages his
    * capabilities open, and the Event timer for a Recruitment Chair. Empty for an admin, for anyone who rules on excuses
    * and for anyone with more than MAX_CHAIR_PAGES of them (exec, also one who misses a capability): they get
-   * standardsPages and the list on the Officer tools card.
+   * execPages and the list on the Officer tools card.
    */
   var MAX_CHAIR_PAGES = 4;
   function chairPages(profile) {
@@ -489,14 +489,25 @@
   }
 
   /**
-   * The big buttons on Home for exec and admins, who open most or all pages: excuses, attendance and demerits, each only
-   * with the capability its page asks for. Excuse requests are a part of the Demerits page, so they have no menu entry.
+   * The big buttons on Home for exec, who open most or all pages: only the ones that are that position's own job (owner's
+   * decision, December 2026), and only with the capability the page asks for. This picks what Home shows, never who may
+   * open a page. Anyone else with that many pages has the list alone. Excuse requests are a part of the Demerits page, so
+   * they have no menu entry.
    */
+  var EXEC_PAGES = {
+    regent: ['standards-board#excuses', 'standards-board'],
+    vice_regent: ['standards-board#excuses', 'standards-board'],
+    standards_chair: ['standards-board#excuses', 'standards-board'],
+    scribe: ['attendance'],
+    treasurer: ['treasurer']
+  };
   var EXCUSE_REQUESTS = { href: 'standards-board#excuses', label: 'Excuse requests', home: 'Review excuses', perm: ['standards'] };
-  function standardsPages(profile) {
+  function execPages(profile) {
     if (!profile || chairPages(profile).length) return [];
-    var ops = visibleNav('ops', profile).filter(function(it) { return it.href === 'attendance' || it.href === 'standards-board'; });
-    return (hasPerm(profile, 'standards') ? [EXCUSE_REQUESTS] : []).concat(ops);
+    var held = profile.positions || {}, mine = [];
+    Object.keys(EXEC_PAGES).forEach(function(key) { if (held[key]) mine = mine.concat(EXEC_PAGES[key]); });
+    return (hasPerm(profile, 'standards') ? [EXCUSE_REQUESTS] : []).concat(visibleNav('ops', profile))
+      .filter(function(it) { return mine.indexOf(it.href) !== -1; });
   }
 
   /** Whether a menu entry is the page now open (index.html is Portal home; "Back to site" and the guide never are). */
@@ -847,7 +858,8 @@
     cannotSubmitText: cannotSubmitText,
     visibleNav: visibleNav,
     chairPages: chairPages,
-    standardsPages: standardsPages,
+    EXEC_PAGES: EXEC_PAGES,
+    execPages: execPages,
     navSheetHtml: navSheetHtml,
     makeNavSheet: makeNavSheet,
     signInWithGoogle: signInWithGoogle,
