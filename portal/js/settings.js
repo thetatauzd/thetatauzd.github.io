@@ -151,7 +151,7 @@
   function positionRow(p) {
     var perms = C.PERMS.filter(function (x) { return x !== 'admin'; });
     return '<tr data-key="' + esc(p.key) + '"><td class="phone-hide"><code>' + esc(p.key) + '</code></td><td class="fold-keep"><input class="field pos-label" aria-label="Label" value="' + esc(p.label) + '" style="max-width:220px; padding:0.3rem 0.4rem;">' + PortalAuth.ROW_MORE + '</td>' +
-      '<td data-label="Group"><select class="field pos-group" style="max-width:120px; padding:0.3rem 0.4rem;">' + ['officer', 'board', 'chair'].map(function (g) { return '<option' + (p.group === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></td>' +
+      '<td data-label="Group"><select class="field pos-group" style="max-width:120px; padding:0.3rem 0.4rem;">' + Object.keys(C.POSITION_GROUPS).map(function (g) { return '<option value="' + g + '"' + (C.positionGroup(p) === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></td>' +
       '<td data-label="Order"><input class="field pos-order" type="number" value="' + esc(p.order || 0) + '" style="max-width:70px; padding:0.3rem 0.4rem;"></td>' +
       '<td class="wide perm-cell" data-label="Can do">' + perms.map(function (k) { return '<label style="display:inline-flex; gap:0.25rem; align-items:center; margin-right:0.6rem; font-size:0.85rem;"><input type="checkbox" class="pos-perm" data-p="' + k + '"' + ((p.perms || {})[k] ? ' checked' : '') + (lockedFor(k) ? ' disabled title="Only an admin can change this"' : '') + '> ' + esc(C.PERM_LABELS[k] || k) + '</label>'; }).join('') + '</td></tr>';
   }

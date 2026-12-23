@@ -334,6 +334,8 @@ Open it with the settings capability (step 1) or the attendance capability (step
 
 Bylaw numbers, Event types, Positions, Member statuses and History. Every save asks why and keeps a history row. After
 changing Positions, an admin presses **Recompute permissions from positions** on User Management.
+A **director** works under a chair and is a title only, until you tick something for it. For an area with no director on
+the list: Add position, then set its Group to director.
 
 ## Member Record
 

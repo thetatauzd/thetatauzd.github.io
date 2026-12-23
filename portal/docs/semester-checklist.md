@@ -39,7 +39,7 @@ no page to settle it.
    initiated in the closing term show **Pledged in** = that term (set when a pledge is made Active). Check it before
    Start in step 3, including for anyone initiated this term who signed up and was approved after initiation
    (approving does not set it): once the term is closed it cannot be set for it.
-2. **User Management**: positions for the new exec board and chairs. Remove positions from people who left them.
+2. **User Management**: positions for the new exec board, chairs and directors. Remove positions from people who left them.
 3. **Semester Setup → 1**, signed in as an admin (the Regent, Vice-Regent or Standards Chair by position, or the
    Technology Chair once made admin by hand: see Admin succession): Start needs an admin whenever statuses change at
    Start, and they nearly always do. Start needs the settings capability;

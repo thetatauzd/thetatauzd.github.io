@@ -77,7 +77,7 @@ Approving a sign-up: the person signing up writes his own record while it is pen
 
 ```
 settings/currentTerm            'F26'
-settings/positions/{key}        { label, group: officer|board|chair, order, perms: {...} }
+settings/positions/{key}        { label, group: officer|board|chair|director, order, perms: {...} }
 settings/statuses/{key}         { label, order, countsAsActive, chargedDues, votes }
 settings/eventTypes/{key}       { label, order, unexcused, excused, freePerTerm, attended, source }   -- attended (default 0): points added for each PRESENT mark; negative is a credit (Lock In: -2)
 settings/policy                 see OpsCore.DEFAULTS.policy (thresholds, service, buyout, dues, attendance, quorum, pledge, gpa)

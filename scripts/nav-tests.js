@@ -200,6 +200,7 @@ var NO_ADMIN = [];
   ['brother abroad', { role: 'member', name: 'Ari Abroad', status: 'abroad' }, ME_AWAY, [], NO_ADMIN, []],
   ['alumnus', { role: 'member', name: 'Al Umnus', status: 'alumnus' }, ME_AWAY, [], NO_ADMIN, []],
   ['chair with no capabilities', holder('social_chair'), ME, [GUIDE], NO_ADMIN, ['Help']],
+  ['Recruitment Director', holder('recruitment_director'), ME, [GUIDE], NO_ADMIN, ['Help']],   // a title only: no Event timer, no page
   ['Recruitment Chair', holder('recruitment_chair', 'rush_chair'), ME_TIMER, [GUIDE], NO_ADMIN, ['Help']],
   ['Community Service Chair', holder('community_service_chair'), ME, ['service', GUIDE], NO_ADMIN, ['Week to week', 'Help']],
   ['Professional Development Chair', holder('professional_development_chair'), ME, ['pd-hours', GUIDE], NO_ADMIN, ['Week to week', 'Help']],

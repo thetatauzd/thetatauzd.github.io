@@ -61,6 +61,11 @@ function row(pg, key) { return pg.all('#pk-tbody tr').filter(function (t) { retu
   eq('event types', [db.get('settings/eventTypes/chapter/unexcused'), db.get('settings/eventTypes/retreat/label')], [9, 'Retreat']);
   rowIn('pos-tbody', 'scribe').querySelector('.pos-label').value = 'The Scribe'; p.$('pos-new').value = 'Historian'; await p.click('btn-pos-add'); await p.click('btn-pos-save');
   eq('positions', [db.get('settings/positions/scribe/label'), db.get('settings/positions/historian/label')], ['The Scribe', 'Historian']);
+  function group(key) { return rowIn('pos-tbody', key).querySelector('.pos-group'); }
+  eq('every group is offered, and each position shows its own', [group('yearbook_director').querySelectorAll('option').map(function (o) { return o.textContent; }), ['regent', 'standards_rep', 'yearbook_chair', 'yearbook_director'].map(function (k) { return group(k).value; })],
+    [['officer', 'board', 'chair', 'director'], ['officer', 'board', 'chair', 'director']]);
+  eq('saving keeps a director a director', [db.get('settings/positions/yearbook_director/group'), db.get('settings/positions/yearbook_director/label'), db.get('settings/positions/historian/group')], ['director', 'Yearbook Director', 'chair']);
+  db.put('settings/positions/historian/group', 'team'); p = await open('settings', db, 'AD'); eq('a group the page does not know shows as chair, not officer', group('historian').value, 'chair');
 
   // ── Credit an event ──
   db = makeDb(world()); p = await open('pd-hours', db, 'AD');

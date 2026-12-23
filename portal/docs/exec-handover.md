@@ -39,7 +39,7 @@ Default map, before the chapter's own settings:
 | Community Service Chair | service |
 | Professional Development Chair | pd |
 | Technology Chair | settings (admin by hand) |
-| Other chairs, Standards Class Rep | none |
+| Other chairs, directors, Standards Class Rep | none |
 
 **Statuses** (User Management, admin): Active (on roll call, pays dues, votes), Co-op, Abroad and Alumni (all keep
 sign-in), plus Pledge and Pending approval in the background. A pledge pays pledge dues ($295 by default) through
