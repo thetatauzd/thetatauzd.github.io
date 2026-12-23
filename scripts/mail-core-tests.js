@@ -85,7 +85,7 @@ eq('it says how much and when', m.text.split('\n').slice(2, 5), ['DUES', '- Brot
 var LATE = '2027-01-' + (15 + C.firstLateDay(d.settings)); eq('not every day, and again on the first late day', ['2027-01-09', '2027-01-15', LATE].map(function (x) { return to(run(d, x, toldD), 'a') ? 1 : 0; }), [0, 0, 1]);
 eq('a day the script did not run is made up for', [/in 3 days/.test(to(run(d, '2027-01-12', early), 'a').text), /was due Jan 15/.test(to(run(d, '2027-01-19', toldD), 'a').text)], [true, true]);
 var paid = copy(d); paid.ledger.a.pp = { type: 'payment', chargeId: 'dues_S27', amount: 250, date: '2027-01-10' };
-eq('whoever paid is left alone', to(run(paid, LATE, toldD), 'a'), undefined);
+eq('whoever paid is left alone, before the day and after', [to(run(paid, '2027-01-11', early), 'a'), to(run(paid, LATE, toldD), 'a')], [undefined, undefined]);
 var onPlan = copy(d); onPlan.ledger.a.pl = { type: 'plan', chargeId: 'dues_S27', planDueDate: '2027-02-28', date: '2027-01-10' };
 eq('on a payment plan: by the day of the plan', ['2027-01-16', '2027-02-20', '2027-02-21'].map(function (x) { return to(run(onPlan, x, toldD), 'a') ? 1 : 0; }), [0, 0, 1]);
 eq('dues that were late before the first run are not mailed', to(run(d, '2027-01-26', keep(null, run(d, '2027-01-25', null))), 'a'), undefined);
