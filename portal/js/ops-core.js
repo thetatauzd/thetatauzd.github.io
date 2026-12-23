@@ -307,6 +307,26 @@
     return 'brother';
   }
 
+  /** The names of his positions that open a page, in order: those with a capability, and the Recruitment Chair (the Event timer). */
+  function positionsWithPages(positions, settings) {
+    var s = withDefaults(settings);
+    return sortByOrder(values(s.positions)).filter(function (d) {
+      var one = {};
+      if (!positions || !positions[d.key]) return false;
+      one[d.key] = true;
+      return Object.keys(permsFor(one, s)).length > 0 || legacyRole({ status: 'active', positions: one }) === 'rush_chair';
+    }).map(function (d) { return d.label; });
+  }
+
+  /** How many entries of a term still wait for a review: service/{term} or pdHours/{term}, uid -> id -> entry. */
+  function pendingCount(node) {
+    var n = 0;
+    Object.keys(node || {}).forEach(function (uid) {
+      Object.keys(node[uid] || {}).forEach(function (id) { if ((node[uid][id] || {}).status === 'pending') n++; });
+    });
+    return n;
+  }
+
   /**
    * Positions that make the holder a portal admin (owner's call, 2026-11-30): the Regent, the
    * Vice-Regent and the Standards Chair see and run everything, excuse reasons included. Fixed
@@ -2043,6 +2063,8 @@
     POSITION_GROUPS: POSITION_GROUPS,
     positionGroup: positionGroup,
     positionsByGroup: positionsByGroup,
+    positionsWithPages: positionsWithPages,
+    pendingCount: pendingCount,
     positionPermsToSave: positionPermsToSave,
     DEFAULTS: DEFAULTS,
     withDefaults: withDefaults,

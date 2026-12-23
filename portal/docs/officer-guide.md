@@ -1,7 +1,9 @@
 # Brother Portal: officer guide
 
 Everything runs at **thetatauzd.org/portal**. Sign in with your Google account. Your position decides which pages
-appear under **Chapter Ops** in the header (on a phone: **Menu**, then tap **Chapter Ops** to open its list). If a page you need is missing, ask the
+appear under **Chapter Ops** in the header (on a phone: **Menu**, then tap **Chapter Ops** to open its list). A chair who runs one part of the
+site (service hours, PD hours, the Event timer) also has a maroon card with a big button to it at the top of the portal
+home. If a page you need is missing, ask the
 Technology Chair to check your position on User Management. New to the exec? Read `exec-handover.md` first.
 
 The site is the record. Every number it uses (demerits per event, thresholds, dues, late fees, service requirement)
@@ -166,6 +168,7 @@ stays owed there.
 
 ## Community Service Chair: Service Hours
 
+- **Review service hours** at the top of the portal home opens this page and shows how many entries wait for you.
 - Approve entries as they come in. **Approve** takes 0 to 24 hours: type 0 to approve 0, and a blank box is refused.
   To give fewer hours than claimed, lower the hours box first.
 - The **counts as a service event** box is ticked by default. Untick it for hours that aren't one of the required events.
@@ -186,6 +189,7 @@ stays owed there.
 From Spring 2027 every active brother needs 5 PD hours a semester. They send them from **Log PD hours**. Pledges owe none
 (they do a PD project of their own with the Marshal), and neither does a new brother in the semester he pledged.
 
+- **Review PD hours** at the top of the portal home opens this page and shows how many entries wait for you.
 - **To review**: look at the photo or who vouched, change the hours if they should get more or fewer, then **Approve** or
   **Deny** with a note. "Already approved" under each entry shows what that person has this semester, so a second entry
   for the same thing is easy to see. You decide whether it counts again.

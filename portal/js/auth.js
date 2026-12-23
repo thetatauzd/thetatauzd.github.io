@@ -213,7 +213,7 @@
   /**
    * An officer is an admin, anyone holding a position (users/{uid}/positions
    * exists), or anyone with a capability set to true in users/{uid}/perms.
-   * Officers see the Chapter Ops menu, the Officer tools card on Home and the Officer guide link; brothers do not.
+   * Officers see the Chapter Ops menu, their card on Home (home-officer.js) and the Officer guide link; brothers do not.
    */
   function isOfficer(profile) {
     if (!profile) return false;
@@ -408,6 +408,7 @@
    *   sends: a form only Active brothers and pledges may send (canSubmit)
    *   pd: the PD hours form, Active brothers only (canLogPd)
    *   minutes: brothers only, no pledges (canReadMinutes)
+   *   home: its name on the chair card on Home, where 'Log service hours' is close by (default: label)
    *   section: a heading for the links after it, shown only when the person can see one of them
    */
   var NAV = {
@@ -431,8 +432,8 @@
       { href: 'minutes-edit', label: 'Write minutes', perm: ['attendance'] },
       { href: 'standards-board', label: 'Demerits', perm: ['standards', 'settings'] },
       { href: 'treasurer', label: 'Treasurer', perm: ['finance'] },
-      { href: 'service', label: 'Service hours', perm: ['service', 'standards'] },
-      { href: 'pd-hours', label: 'PD hours', perm: ['pd'] },
+      { href: 'service', label: 'Service hours', home: 'Review service hours', perm: ['service', 'standards'] },
+      { href: 'pd-hours', label: 'PD hours', home: 'Review PD hours', perm: ['pd'] },
       { section: 'Pledges and members' },
       { href: 'marshal', label: 'Marshal', perm: ['pledges', 'standards'] },
       { href: 'brother-updates', label: 'Brother updates', perm: ['members'] },
@@ -471,6 +472,18 @@
     }).filter(function(it, i, seen) {
       return !it.section || !!(seen[i + 1] && seen[i + 1].href);
     });
+  }
+
+  /**
+   * The pages of someone who runs one part of the site, for the card at the top of Home: the Chapter Ops pages his
+   * capabilities open, and the Event timer for a Recruitment Chair. Empty for an admin and for anyone who can open every
+   * Chapter Ops page (exec): they get the whole list on the Officer tools card.
+   */
+  function chairPages(profile) {
+    if (!profile || profile.role === 'admin') return [];
+    var mine = visibleNav('ops', profile).filter(function(it) { return it.perm; });
+    if (mine.length === NAV.ops.filter(function(it) { return it.perm; }).length) return [];
+    return mine.concat(visibleNav('me', profile).filter(function(it) { return it.roles; }));
   }
 
   /** Whether a menu entry is the page now open (index.html is Portal home; "Back to site" and the guide never are). */
@@ -820,6 +833,7 @@
     canReadMinutes: canReadMinutes,
     cannotSubmitText: cannotSubmitText,
     visibleNav: visibleNav,
+    chairPages: chairPages,
     navSheetHtml: navSheetHtml,
     makeNavSheet: makeNavSheet,
     signInWithGoogle: signInWithGoogle,

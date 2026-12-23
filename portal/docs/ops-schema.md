@@ -558,8 +558,13 @@ Design and reasons: `specs/2026-12-22-minutes-design.md`. Pure code: `js/minutes
 `portalLinks/sections/{id} = { title, order, links: { id: { label, url, icon, order, audience, hidden } } }`, `portalLinks/calendarUrl`. Edited at `portal-links.html` (admin), rendered by `js/portal-links-core.js`, which also holds the built-in default set and the icon list. `url` must be `https://…` or a portal page name; audience is `all | active | pnm | officers | admin` (`officers` = admin, any position, or any capability, the same rule as `PortalAuth.isOfficer`).
 
 The home page shows one "Your standing" card with four rows from the site, five once PD hours count (Demerits, Standing, Balance due, Service hours, PD hours;
-`PortalOpsTracker.renderHomeStats`) and, for officers, the **Officer tools** card: one tile per Chapter Ops page they
-can open (`visibleNav('ops')`). The calendar comes from `portalLinks/calendarUrl` (agenda view on phones).
+`PortalOpsTracker.renderHomeStats`). Officers get one of two cards (`js/home-officer.js`). Someone who runs a part of the
+site but not all of it gets the maroon card at the top, named after the positions that open a page
+(`OpsCore.positionsWithPages`), with a big button for each page (`PortalAuth.chairPages`: his Chapter Ops pages, and the
+Event timer for a Recruitment Chair) and, for service and PD hours, how many entries wait (`OpsCore.pendingCount` over
+this semester and the one before; a failed read shows no number). An admin, and anyone who can open every Chapter Ops
+page (exec), gets the **Officer tools** card: one row per page (`visibleNav('ops')`). A chair or director whose
+position opens no page has only the Officer guide there. The calendar comes from `portalLinks/calendarUrl` (agenda view on phones).
 
 ## Family tree
 
@@ -614,7 +619,7 @@ replaces). Add a page to the site's menus by adding one line there. Item keys:
 
 On phones (768px and under) the same three lists are one Menu sheet, where Chapter Ops and Admin are buttons that fold
 their links open in place; the one holding the current page starts open. The page you are on is marked
-(`aria-current="page"`). Escape closes any menu. `scripts/nav-tests.js` pins which links each kind of person sees.
+(`aria-current="page"`). Escape closes any menu. `scripts/nav-tests.js` pins which links each kind of person sees, `scripts/home-tests.js` which card on Home.
 
 `PortalAuth.visibleNav(group, profile)` gives the entries one person sees (the home page's officer card uses it).
 Regent View and Standards are admin-only.
@@ -623,7 +628,7 @@ Regent View and Standards are admin-only.
 
 | Page | Who | What |
 |---|---|---|
-| index (portal home) | everyone | the "Your standing" card (demerits, standing, balance due, service hours, PD hours), quick actions (only the forms he may send), links, calendar; officers also get the Officer tools card |
+| index (portal home) | everyone | the "Your standing" card (demerits, standing, balance due, service hours, PD hours), quick actions (only the forms he may send), links, calendar; a chair who runs one part of the site gets his card with the big button at the top; exec, admins and other officers get the Officer tools card |
 | tracker | everyone | Stats (`js/ops-tracker.js`, menu "Stats"): standing, demerit history, attendance, dues and fees, service, PD hours, pledge progress (PNMs), Past terms (`tracker?term=F26`, read-only) |
 | tracker-preview | everyone | redirect to `tracker` (adds `from=preview` so a cached old page cannot loop) |
 | excuse, log-service, log-pd | Active, Pledge, admins (log-pd: no pledges) | the three forms. Other statuses get no link, and the page says why if opened directly (`PortalAuth.canSubmit` and `canLogPd`, the same people the rules accept) |

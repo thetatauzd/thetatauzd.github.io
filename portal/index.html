@@ -6,7 +6,7 @@
   <title>Brother Portal | Home</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=72">
+  <link rel="stylesheet" href="css/portal.css?v=73">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -41,6 +41,13 @@
 
     <div class="home-grid">
       <div class="home-col">
+        <!-- A chair who runs one part of the site: the way to it, first on the page (js/home-officer.js). -->
+        <section class="chair-card hidden" id="chair-card" aria-labelledby="chair-title">
+          <h2 id="chair-title"></h2>
+          <div id="chair-pages"></div>
+          <a class="chair-guide" id="chair-guide" target="_blank" rel="noopener">Officer guide</a>
+        </section>
+
         <section class="portal-card" id="greeting-card">
           <h2>Your standing</h2>
           <ul class="ledger hidden" id="stat-grid">
@@ -61,7 +68,7 @@
           <a class="btn secondary btn-block" href="voting">Voting</a>
         </div>
 
-        <!-- Officers only: the Chapter Ops pages. -->
+        <!-- Exec and admins: every Chapter Ops page. -->
         <section class="portal-card hidden" id="officer-card">
           <h2 id="officer-title">Officer tools</h2>
           <div class="link-list" id="officer-links"></div>
@@ -91,39 +98,21 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=72"></script>
-  <script src="js/auth.js?v=72"></script>
-  <script src="js/ops-core.js?v=72"></script>
-  <script src="js/ops-db.js?v=72"></script>
-  <script src="js/portal-links-core.js?v=72"></script>
-  <script src="js/ops-tracker.js?v=72"></script>
+  <script src="js/firebase-config.js?v=73"></script>
+  <script src="js/auth.js?v=73"></script>
+  <script src="js/ops-core.js?v=73"></script>
+  <script src="js/ops-db.js?v=73"></script>
+  <script src="js/portal-links-core.js?v=73"></script>
+  <script src="js/ops-tracker.js?v=73"></script>
+  <script src="js/home-officer.js?v=73"></script>
   <script>
     (function() {
       'use strict';
 
-      /** Officers: one row per Chapter Ops page they can open. */
-      function renderOfficerCard(profile) {
-        if (!PortalAuth.isOfficer(profile)) return;
-        var items = PortalAuth.visibleNav('ops', profile).filter(function(it) { return it.href && !it.section; });
-        if (!items.length) return;
-        var grid = document.getElementById('officer-links');
-        grid.innerHTML = '';
-        items.forEach(function(it) {
-          var a = document.createElement('a');
-          var external = /^https:/.test(it.href);
-          a.href = it.href;
-          if (external) { a.target = '_blank'; a.rel = 'noopener'; }
-          var span = document.createElement('span');
-          span.textContent = it.label;
-          a.appendChild(span);
-          grid.appendChild(a);
-        });
-        document.getElementById('officer-card').classList.remove('hidden');
-      }
-
       PortalAuth.requireAuth({ page: '', forcePortalHome: true }).then(function(profile) {
         if (!profile) return;
         PortalAuth.initNav(profile);
+        PortalHomeOfficer.render(profile);
 
         var fullName = (profile.name || '').replace(/\s+/g, ' ').trim();
         document.getElementById('greeting').textContent = 'Hi, ' + (fullName.split(' ')[0] || 'Brother');
@@ -135,7 +124,6 @@
         PortalLinks.load().then(function(cfg) {
           PortalLinks.render(document.getElementById('link-sections'), cfg.sections, profile);
           setCalendar(cfg.calendarUrl && /^https:\/\/calendar\.google\.com\//.test(cfg.calendarUrl) ? cfg.calendarUrl : cal.getAttribute('data-calendar-src'));
-          renderOfficerCard(profile);
         });
 
         // Balance, service hours, demerits and standing come from the site (js/ops-tracker.js).

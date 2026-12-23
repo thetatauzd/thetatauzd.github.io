@@ -188,7 +188,8 @@ Chapter Ops pages are opened by capabilities (`users/{uid}/perms`, derived from 
 `finance`, `attendance`, `standards`, `service`, `pd`, `pledges`, `settings`, `tree` and `members` (Member records: the
 Brother updates screen and the private member records). Only an admin may grant `settings`, `standards`, `tree` or
 `members` (`OpsCore.ADMIN_ONLY_PERMS`). An **officer** is an admin, anyone with a position, or anyone with a capability
-set to true (`PortalAuth.isOfficer`). Officers see the Chapter Ops menu and the **Officer tools** card on the home page.
+set to true (`PortalAuth.isOfficer`). Officers see the Chapter Ops menu and, on the home page, the **Officer tools** card or, for a chair who runs one part of
+the site, a card with a big button to it (`js/home-officer.js`).
 Menus are built from `NAV` in `js/auth.js`, under headings; on a phone Chapter Ops and Admin fold open in the Menu list.
 
 **The update takeover** (`requireAuth` in `js/auth.js`): while a semester update window is open, an Active, Co-op or
