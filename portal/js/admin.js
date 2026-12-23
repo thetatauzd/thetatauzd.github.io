@@ -87,7 +87,7 @@
     return tr;
   }
 
-  // Filter values: '' (everyone), 'positions' (officers and chairs, across groups) or a group key from OpsCore.groupMembers.
+  // Filter values: '' (everyone), 'positions' (officers, chairs and directors, across groups) or a group key from OpsCore.groupMembers.
   // cls: his pledge class (or ''), so a search for "beta lambda" lists that class.
   function matchesFilter(u, q, f, cls) {
     var hay = ((u.name || '') + ' ' + (u.rollNumber || '') + ' ' + Object.keys(u.positions || {}).join(' ') + ' ' + (u.email || '') + ' ' + (cls || '')).toLowerCase();
@@ -253,16 +253,13 @@
     var current = Object.assign({}, u.positions || {});
     var panel = document.createElement('div');
     panel.className = 'pos-panel';
-    var groups = { officer: 'Officers', board: 'Boards', chair: 'Committee chairs' };
-    var defs = C.sortByOrder(C.values(settings.positions));
     var html = '<strong>' + esc(u.name || '') + '</strong>';
-    Object.keys(groups).forEach(function(g) {
-      var list = defs.filter(function(d) { return (d.group || 'chair') === g; });
-      if (!list.length) return;
-      html += '<h5>' + groups[g] + '</h5>';
-      list.forEach(function(d) {
+    C.positionsByGroup(settings.positions).forEach(function(g) {
+      html += '<h5>' + g.label + '</h5>';
+      g.list.forEach(function(d) {
+        var can = Object.keys(d.perms || {}).filter(function(k) { return d.perms[k]; });   // a saved position stores false too
         html += '<label><input type="checkbox" value="' + esc(d.key) + '"' + (current[d.key] ? ' checked' : '') + '> ' + esc(d.label) +
-          (Object.keys(d.perms || {}).length ? ' <span class="access-cell">(' + Object.keys(d.perms).filter(function(k) { return d.perms[k]; }).join(', ') + ')</span>' : '') + '</label>';
+          (can.length ? ' <span class="access-cell">(' + can.join(', ') + ')</span>' : '') + '</label>';
       });
     });
     html += '<div style="margin-top:0.5rem; display:flex; gap:0.5rem;"><button type="button" class="btn btn-primary btn-small" id="pos-save" style="margin:0;">Save</button><button type="button" class="btn secondary btn-small" id="pos-cancel" style="margin:0;">Cancel</button></div>';

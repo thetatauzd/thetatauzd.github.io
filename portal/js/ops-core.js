@@ -20,6 +20,8 @@
   var PERM_LABELS = { pd: 'PD hours', members: 'Member records' };
   /** Capabilities only an admin may grant (the database rules guard the same four; Chapter Settings locks their boxes). */
   var ADMIN_ONLY_PERMS = ['settings', 'standards', 'tree', 'members'];
+  /** The groups a position can be in, in the order the pages list them. A director works under a chair. */
+  var POSITION_GROUPS = { officer: 'Officers', board: 'Boards', chair: 'Committee chairs', director: 'Directors' };
 
   /**
    * Default settings, seeded from the Fall 2026 bylaws, the Standards Board
@@ -53,7 +55,14 @@
       technology_chair:        { label: 'Technology Chair',        group: 'chair',   order: 33, perms: { settings: true } },
       alumni_chair:            { label: 'Alumni Chair',            group: 'chair',   order: 34, perms: {} },
       family_chair:            { label: 'Family Weekend Chair',    group: 'chair',   order: 35, perms: {} },
-      yearbook_chair:          { label: 'Yearbook Chair',          group: 'chair',   order: 36, perms: {} }
+      yearbook_chair:          { label: 'Yearbook Chair',          group: 'chair',   order: 36, perms: {} },
+      // Titles only, one for each area the Vice-Regent's list gives directors. Another one is added in Chapter Settings.
+      brotherhood_director:      { label: 'Brotherhood Director',      group: 'director', order: 40, perms: {} },
+      dei_director:              { label: 'DEI Director',              group: 'director', order: 41, perms: {} },
+      fundraising_director:      { label: 'Fundraising Director',      group: 'director', order: 42, perms: {} },
+      public_relations_director: { label: 'Public Relations Director', group: 'director', order: 43, perms: {} },
+      recruitment_director:      { label: 'Recruitment Director',      group: 'director', order: 44, perms: {} },
+      yearbook_director:         { label: 'Yearbook Director',         group: 'director', order: 45, perms: {} }
     },
     statuses: {
       pending:   { label: 'Pending approval', order: 0, countsAsActive: false, chargedDues: false, votes: false },
@@ -255,6 +264,20 @@
   }
 
   // ── People: statuses, positions, permissions, legacy role ──
+
+  /** A position's group. One with no group, or one the pages do not know, counts as a chair, so it is always listed. */
+  function positionGroup(def) {
+    var g = def && def.group;
+    return Object.prototype.hasOwnProperty.call(POSITION_GROUPS, g) ? g : 'chair';
+  }
+
+  /** settings.positions as [{ key, label, list }], one entry for each group that has any, each list in its order. */
+  function positionsByGroup(positions) {
+    var all = sortByOrder(values(positions));
+    return Object.keys(POSITION_GROUPS).map(function (g) {
+      return { key: g, label: POSITION_GROUPS[g], list: all.filter(function (d) { return positionGroup(d) === g; }) };
+    }).filter(function (g) { return g.list.length; });
+  }
 
   function permsFor(positions, settings) {
     var s = withDefaults(settings);
@@ -2017,6 +2040,9 @@
     PERMS: PERMS,
     PERM_LABELS: PERM_LABELS,
     ADMIN_ONLY_PERMS: ADMIN_ONLY_PERMS,
+    POSITION_GROUPS: POSITION_GROUPS,
+    positionGroup: positionGroup,
+    positionsByGroup: positionsByGroup,
     positionPermsToSave: positionPermsToSave,
     DEFAULTS: DEFAULTS,
     withDefaults: withDefaults,
