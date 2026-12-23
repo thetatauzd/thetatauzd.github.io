@@ -131,6 +131,7 @@ portal/
 ├── attendance, standards-board (menu: Demerits), treasurer, service, pd-hours, marshal, member, semester, settings .html
 │                         # Chapter Ops officer pages (member = Member Record, opened from names)
 ├── brothers.html         # Everyone in the chapter now, with photos, search and name practice
+├── service-board.html    # Service leaderboard, with a big-screen view for chapter
 ├── family-tree.html      # Big/little family tree
 ├── update.html           # The semester update (the takeover sends brothers here while a window is open)
 ├── brother-updates.html  # Officers (members capability): updates, statuses, Early Alumnus, Brother List sync
@@ -166,6 +167,7 @@ portal/
     ├── minutes-core.js, minutes.js, minutes-edit.js   # Chapter minutes: pure code, the page, the Scribe's page
     ├── minutes-import.js, minutes-qr.js   # The chapter slides sorted into minutes (closed parts left out), and their QR codes
     ├── brothers.js         # The Brothers page (PortalBrothers)
+    ├── service-board.js    # The Service leaderboard page
     ├── home-next.js        # Coming up on Home, from the chapter minutes (PortalHomeNext)
     ├── regent-mail.js      # Asks the regent@ script for slides and for the minutes email (REGENT_GATEWAY_URL)
     ├── site-admin.js       # Admin → Website (rush page)

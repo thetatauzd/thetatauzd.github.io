@@ -11,6 +11,7 @@
   var esc = C.esc, fmtDate = C.shortDate;   // 'Sep 10'; the year only when it is not this year
   var me = null, S = null, term = null, all = null, prev = null, prevSvc = {}, prevRec = {};
   var bkSel = {}, weekStart = null;
+  var drafts = {};   // what the chair already changed on the review cards (term/uid/id): the list is drawn again after every approval
 
   function $(id) { return document.getElementById(id); }
   function setStatus(id, msg, kind) { var el = $(id); el.textContent = msg || ''; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
@@ -27,9 +28,16 @@
   }
   function reload() {
     prev = C.prevTerm(term);
-    return Promise.all([PortalOps.loadTermFacts(term, ['service']), prev ? readOrEmpty('service/' + prev) : {}, prev ? readOrEmpty('terms/' + prev) : {}]).then(function (r) {
+    // The settings again too: a page that stays open must not count with old numbers.
+    return PortalOps.loadSettings(true).then(function () { return Promise.all([PortalOps.loadTermFacts(term, ['service']), prev ? readOrEmpty('service/' + prev) : {}, prev ? readOrEmpty('terms/' + prev) : {}]); }).then(function (r) {
       all = r[0]; S = r[0].settings; prevSvc = r[1]; prevRec = r[2]; renderAll();
+      PortalOps.updateServiceBoard(me, term, all);   // after every change here, and once when the page opens
     });
+  }
+  /** The term before, once when the page opens: a board that is missing or missed the last approval is put right. */
+  function countPrevious() {
+    if (!prev || !Object.keys(prevSvc).some(function (uid) { return C.values(prevSvc[uid]).some(function (e) { return e.status === 'approved'; }); })) return;
+    PortalOps.updateServiceBoard(me, prev);
   }
   function termRecFor(t) { return t === term ? (all.termRecord || {}) : prevRec; }
   function termLabel(t) { var rec = termRecFor(t); return rec.label || t; }
@@ -39,12 +47,27 @@
     if (!url) return '';
     return (/^https?:\/\//i.test(String(url)) ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">Photo link</a>' : 'Photo link: ' + esc(url)) + ' · ';
   }
+  /** What to put in "Internal or external?": what the brother picked, else what an approved entry for the same event says, else nothing. */
+  function kindFor(entry) {
+    if (C.serviceKind(entry.kind)) return entry.kind;
+    var key = C.nameKey(entry.eventName), found = '';
+    Object.keys(all.service || {}).forEach(function (uid) {
+      C.values(all.service[uid]).forEach(function (e) { if (e.status === 'approved' && C.serviceKind(e.kind) && C.nameKey(e.eventName) === key) found = e.kind; });
+    });
+    return found;
+  }
   function people(filterFn) {
     return Object.keys(all.directory).filter(function (uid) { var d = all.directory[uid]; return d.status !== 'pending' && (!filterFn || filterFn(d)); })
       .sort(function (a, b) { return name(a).localeCompare(name(b)); });
   }
 
   // ── Review queue ──
+
+  function cardKey(card) { return card.getAttribute('data-term') + '/' + card.getAttribute('data-uid') + '/' + card.getAttribute('data-id'); }
+  function keepDraft(ev) {
+    var card = ev.target.closest('.cand');
+    if (card) drafts[cardKey(card)] = { hours: card.querySelector('.rv-hours').value, kind: card.querySelector('.rv-kind').value, counts: card.querySelector('.rv-counts').checked, note: card.querySelector('.rv-note').value };
+  }
 
   function renderReview() {
     var list = [];
@@ -60,11 +83,16 @@
         '<div class="step-hint" style="margin:0.25rem 0;">' + photoLink(e.photoUrl) + (e.vouchedBy ? 'Vouched by ' + esc(e.vouchedBy) : (PortalPhotos.photoIdList(e.photoIds).length || e.photoUrl ? '' : 'No photo or voucher')) + (e.description ? ' · ' + esc(e.description) : '') + '</div>' +
         PortalPhotos.buttonsHtml('service', e.term, e.uid, e.photoIds) +
         '<div class="add-row" style="align-items:center;"><label class="check-line" style="margin:0;">Hours <input class="field rv-hours" type="number" step="0.25" value="' + esc(e.hours) + '" style="max-width:90px; margin:0;" title="Adjust hours before approving"></label>' +
+        '<select class="field rv-kind" aria-label="Internal or external?" style="max-width:190px; margin:0;">' + [['', 'Internal or external?'], ['external', 'External'], ['internal', 'Internal']].map(function (o) { return '<option value="' + o[0] + '"' + (kindFor(e) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
         '<label class="check-line" style="margin:0;"><input type="checkbox" class="rv-counts" checked> counts as a service event (untick for hours only)</label>' +
         '<input class="field rv-note" placeholder="Note (optional)" style="max-width:280px;">' +
         '<button type="button" class="btn btn-primary btn-small rv-act" data-v="approved" style="margin:0;">Approve</button>' +
         '<button type="button" class="btn danger btn-small rv-act" data-v="denied" style="margin:0;">Deny</button></div><div class="status-line rv-msg"></div></div>';
     }).join('') : '<p class="section-empty">All caught up.</p>';
+    $('rv-list').querySelectorAll('.cand').forEach(function (card) {
+      var d = drafts[cardKey(card)];
+      if (d) { card.querySelector('.rv-hours').value = d.hours; card.querySelector('.rv-kind').value = d.kind; card.querySelector('.rv-counts').checked = d.counts; card.querySelector('.rv-note').value = d.note; }
+    });
     PortalPhotos.wire($('rv-list'));
     if (pending.length <= 12) PortalPhotos.loadAll($('rv-list'));
     $('rv-list').querySelectorAll('.rv-act').forEach(function (b) {
@@ -84,14 +112,26 @@
           var hours = parseFloat(raw);
           var problem = C.serviceDateProblem(entry.date, C.ymd(new Date()), termRecFor(t));
           if (problem === 'future' || problem === 'before-term') return say('This entry\'s date is ' + problemText(termLabel(t), problem) + '. Deny it, or ask the brother to file it again with the right date.');
-          upd.hours = hours;
+          var kind = C.serviceKind(card.querySelector('.rv-kind').value);
+          if (!kind) return say('Pick internal or external first.');
+          upd.hours = hours; upd.kind = kind;
           upd.countsAsEvent = card.querySelector('.rv-counts').checked;
         }
-        PortalOps.db.ref('service/' + t + '/' + uid + '/' + id).update(upd).then(function () {
-          PortalOps.logChange(t, 'service', uid, v + (v === 'approved' ? ' ' + upd.hours + 'h' : '') + ' for ' + name(uid), me);
-          // A straggler changes the closed term's hours, but the current term's roll-overs were fixed at the start.
-          if (v === 'approved' && t !== term) setStatus('rv-status', 'Approved for ' + termLabel(t) + ' (' + name(uid) + '). ' + termLabel(term) + ' roll-overs were set at the start: ask Standards to correct this brother\'s roll-over with an adjustment if needed.', 'success');
-          return reload();
+        var ref = PortalOps.db.ref('service/' + t + '/' + uid + '/' + id);
+        // This list may be old: an entry he took back, or that somebody else decided, is left as it is.
+        ref.once('value').then(function (s) {
+          if ((s.val() || {}).status !== 'pending') {
+            delete drafts[cardKey(card)];
+            return reload().then(function () { setStatus('rv-status', name(uid) + '\'s entry was taken back or already reviewed, so nothing was changed.', 'error'); });
+          }
+          return ref.update(upd).then(function () {
+            delete drafts[cardKey(card)];
+            PortalOps.logChange(t, 'service', uid, v + (v === 'approved' ? ' ' + upd.hours + 'h ' + upd.kind : '') + ' for ' + name(uid), me);
+            if (v === 'approved' && t !== term) PortalOps.updateServiceBoard(me, t);
+            // A straggler changes the closed term's hours, but the current term's roll-overs were fixed at the start.
+            if (v === 'approved' && t !== term) setStatus('rv-status', 'Approved for ' + termLabel(t) + ' (' + name(uid) + '). ' + termLabel(term) + ' roll-overs were set at the start: ask Standards to correct this brother\'s roll-over with an adjustment if needed.', 'success');
+            return reload();
+          });
         }).catch(function (err) { alert(err.message || 'Failed.'); });
       });
     });
@@ -157,21 +197,26 @@
   function bulkCredit() {
     var evName = $('bk-event').value.trim();
     var hours = parseFloat($('bk-hours').value), today = C.ymd(new Date()), date = $('bk-date').value || today;
+    var kind = C.serviceKind($('bk-kind').value);
     var key = 'bulk_' + C.nameKey(evName) + '_' + date.replace(/-/g, '');
     var uids = Object.keys(bkSel).filter(function (u) { return bkSel[u]; });
     if (!evName) return setStatus('bk-status', 'Name the event.', 'error');
     if (!(hours > 0)) return setStatus('bk-status', 'Enter the hours.', 'error');
     if (hours > C.MAX_SERVICE_HOURS) return setStatus('bk-status', C.serviceHoursProblem(hours), 'error');
+    if (!kind) return setStatus('bk-status', 'Pick internal or external.', 'error');
     if (!uids.length) return setStatus('bk-status', 'Pick who attended.', 'error');
     var problem = C.serviceDateProblem(date, today, all.termRecord);
     if (problem === 'missing') return setStatus('bk-status', 'Pick a real date.', 'error');
     if (problem) return setStatus('bk-status', 'That date is ' + problemText(termLabel(term), problem) + '.', 'error');
     var updates = {}, now = new Date().toISOString();
     uids.forEach(function (uid) {
-      updates['service/' + term + '/' + uid + '/' + key] = { hours: hours, eventName: evName, date: date, week: C.weekOf(date), countsAsEvent: $('bk-counts').checked, name: name(uid), status: 'approved', submittedAt: firebase.database.ServerValue.TIMESTAMP, reviewedBy: me.uid, reviewedByName: me.name || '', reviewedAt: now, reviewNote: 'Credited by the Service Chair', description: '' };
+      updates['service/' + term + '/' + uid + '/' + key] = { hours: hours, eventName: evName, kind: kind, date: date, week: C.weekOf(date), countsAsEvent: $('bk-counts').checked, name: name(uid), status: 'approved', submittedAt: firebase.database.ServerValue.TIMESTAMP, reviewedBy: me.uid, reviewedByName: me.name || '', reviewedAt: now, reviewNote: 'Credited by the Service Chair', description: '' };
     });
     if (!confirm('Credit ' + hours + ' h for "' + evName + '" to ' + uids.length + ' people?')) return;
-    PortalOps.db.ref().update(updates).then(function () {
+    PortalOps.loadSettings(true).then(function () {
+      if (PortalOps.currentTerm() !== term) throw new Error('A new semester has started. Reload the page, then credit the hours.');
+      return PortalOps.db.ref().update(updates);
+    }).then(function () {
       setStatus('bk-status', 'Credited ' + uids.length + '.', 'success'); bkSel = {};
       PortalOps.logChange(term, 'service', key, 'Credited ' + hours + 'h for ' + evName + ' to ' + uids.length + ' people', me); return reload();
     }).catch(function (err) { setStatus('bk-status', err.message || 'Failed.', 'error'); });
@@ -196,7 +241,8 @@
       $('bk-none').addEventListener('click', function () { bkSel = {}; renderBulkList(); });
       $('pg-search').addEventListener('input', renderProgress);
       $('pg-filter').addEventListener('change', renderProgress);
-      return reload();
+      ['input', 'change'].forEach(function (t) { $('rv-list').addEventListener(t, keepDraft); });
+      return reload().then(countPrevious);
     }).catch(PortalAuth.loadFailed);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

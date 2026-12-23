@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brother Portal – Service leaderboard</title>
+  <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="css/portal.css?v=80">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <style id="auth-wall">.auth-pending>header,.auth-pending>main,.auth-pending>.portal-container{display:none!important}.auth-spinner{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f5f5f5;z-index:9999}.auth-spinner .sp{width:40px;height:40px;border:4px solid #eee;border-top-color:#8B0000;border-radius:50%;animation:authspin .7s linear infinite}@keyframes authspin{to{transform:rotate(360deg)}}</style>
+</head>
+<body class="auth-pending">
+  <div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div>
+  <header class="portal-header">
+    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>ΘΤ ΖΔ Brother Portal</h1></div>
+    <div class="user-info">
+      <div class="nav-dropdown hidden" id="ops-dropdown">
+        <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--ops" id="ops-dd-toggle">Chapter Ops</button>
+        <div class="nav-dropdown-menu" id="ops-dd-menu"></div>
+      </div>
+      <div class="nav-dropdown hidden" id="admin-dropdown">
+        <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--admin" id="admin-dd-toggle">Admin</button>
+        <div class="nav-dropdown-menu" id="admin-dd-menu"></div>
+      </div>
+      <div class="nav-dropdown" id="nav-dropdown">
+        <button type="button" class="nav-dropdown-toggle" id="dd-toggle"><span id="user-name">Menu</span></button>
+        <div class="nav-dropdown-menu" id="dd-menu"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- js/service-board.js fills all of this, as text and never as markup, from serviceBoard/{term} (the first ten and the
+       class averages, counted when hours are approved) and the brother's own entries. Pledges open it too. -->
+  <main class="portal-container ops-section sb-page">
+    <div class="page-head">
+      <h1 class="page-title">Service leaderboard</h1>
+      <p class="page-title-term" id="sb-term"></p>
+      <span class="title-rule" aria-hidden="true"></span>
+    </div>
+    <p id="page-status" class="step-hint" role="status">Loading…</p>
+
+    <div class="hidden" id="sb-body">
+      <div class="sb-tools">
+        <label class="field-label hidden" id="sb-pick">Semester<select class="field" id="sb-which"></select></label>
+        <p class="step-hint" id="sb-mine"></p>
+        <button type="button" class="btn secondary" id="sb-show">Show on the big screen</button>
+      </div>
+      <div class="sb-grid">
+        <section class="portal-card sb-people" aria-labelledby="sb-people-h">
+          <h2 id="sb-people-h">Most hours</h2>
+          <table class="sb-table" id="sb-top"></table>
+          <p class="card-note" id="sb-note"></p>
+        </section>
+        <div class="sb-side">
+          <section class="portal-card" id="sb-classes-card" aria-labelledby="sb-classes-h">
+            <h2 id="sb-classes-h">By pledge class</h2>
+            <p class="card-sub">Average of everyone who owes hours</p>
+            <ol class="sb-classes" id="sb-classes"></ol>
+          </section>
+          <section class="sb-log">
+            <img src="../Images/portal/log-service-qr.svg" alt="" width="160" height="160">
+            <p><strong>Log your hours</strong><br>Brother Portal, Log service hours</p>
+          </section>
+        </div>
+      </div>
+      <button type="button" class="btn secondary" id="sb-close">Close</button>
+    </div>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+  <script src="js/firebase-config.js?v=80"></script>
+  <script src="js/auth.js?v=80"></script>
+  <script src="js/ops-core.js?v=80"></script>
+  <script src="js/ops-db.js?v=80"></script>
+  <script src="js/service-board.js?v=80"></script>
+</body>
+</html>

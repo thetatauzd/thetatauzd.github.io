@@ -197,15 +197,22 @@ stays owed there.
 - **Review service hours** at the top of the portal home opens this page and shows how many entries wait for you.
 - Approve entries as they come in. **Approve** takes 0 to 24 hours: type 0 to approve 0, and a blank box is refused.
   To give fewer hours than claimed, lower the hours box first.
+- Pick **Internal** (helps the fraternity: rush, a philanthropy build day) or **External** (helps the community). The
+  brother's pick is filled in; change it if it is wrong. Approve asks for it when nobody picked. No demerits depend on it.
 - The **counts as a service event** box is ticked by default. Untick it for hours that aren't one of the required events.
 - A future date, or one before the term started, cannot be approved: deny it and ask the brother to file again.
 - Deny with a note so they know why.
 - Last term's late entries show in the queue with their term and can still be approved. Then ask Standards to fix that
   brother's roll-over.
-- Event your committee ran: **Credit hours in bulk**, type the event name, hours and date, tick who came,
+- Event your committee ran: **Credit hours in bulk**, type the event name, hours and date, pick internal or external, tick who came,
   **Credit selected**. Future or pre-term dates are refused, and a credit with the same event and date replaces the
   earlier one.
-- Member Record (tap a name on the progress list): edit an approved entry's hours or "counts as a service event".
+- Member Record (tap a name on the progress list): edit an approved entry's hours, internal or external, or "counts as a service event".
+- **Service leaderboard** (your name at the top right, or the link on the Progress card): the ten people with the most
+  hours and the average of each pledge class. It counts itself when you open this page or approve hours. A class is left
+  out while its average would give one or two people's hours away, and Fall 2026 has no average for that term's pledges
+  (their hours were kept on a separate list). After a semester closes, a late approval still changes the ten people, not the averages.
+  In chapter, open it on the laptop at the projector and press **Show on the big screen**; Escape closes it.
 - The week board is the weekly leaderboard.
 
 ---
@@ -463,7 +470,7 @@ and the sections follow what your capability may read.
 - **Request an excuse**: tick every event it covers. For partial absences choose *Arriving late* or *Leaving early*
   (you'll be marked present). Send it 24 h ahead. For sickness the bylaws ask for a doctor's note; a photo of it is optional. Take it back while it is pending. Only you,
   the exec officers and admins can read your reason.
-- **Log service hours**: type the event name, hours (up to 24) and date (not in the future, not before the term
+- **Log service hours**: type the event name, hours (up to 24), internal or external, and date (not in the future, not before the term
   started), add a photo or who can vouch for you. Take it back while it is pending.
 - **Log PD hours** (from Spring 2027): pick what you did, name the company or event, add a photo or who can vouch for
   you. The hours are set by what you pick. Take it back while it is pending. Each hour short of 5 is 1
