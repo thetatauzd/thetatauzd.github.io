@@ -321,13 +321,18 @@
     }).map(function (d) { return d.label; });
   }
 
-  /** How many entries of a term still wait for a review: service/{term} or pdHours/{term}, uid -> id -> entry. */
+  /** How many entries of a term still wait for a review: service/{term}, pdHours/{term} or excuses/{term}, uid -> id -> entry. */
   function pendingCount(node) {
     var n = 0;
     Object.keys(node || {}).forEach(function (uid) {
       Object.keys(node[uid] || {}).forEach(function (id) { if ((node[uid][id] || {}).status === 'pending') n++; });
     });
     return n;
+  }
+
+  /** How many events up to today (YYYY-MM-DD, that day included) have no attendance taken yet: events/{term}, id -> event. */
+  function rollToTake(events, today) {
+    return values(events).filter(function (ev) { return ev && !ev.recorded && ev.date && String(ev.date) <= today; }).length;
   }
 
   /**
@@ -2068,6 +2073,7 @@
     positionsByGroup: positionsByGroup,
     positionsWithPages: positionsWithPages,
     pendingCount: pendingCount,
+    rollToTake: rollToTake,
     positionPermsToSave: positionPermsToSave,
     DEFAULTS: DEFAULTS,
     withDefaults: withDefaults,

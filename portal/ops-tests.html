@@ -274,6 +274,7 @@
       C.positionsWithPages({ service_x: true, dei_chair: true }, S, PG), C.positionsWithPages(null, S, PG)], [['Community Service Chair', 'Professional Development Chair', 'Recruitment Chair'], [], []]);
     eq('positionsWithPages: a capability with no page here (the family tree) does not put a position in the title', C.positionsWithPages({ alumni_chair: true, community_service_chair: true }, treeToo, PG), ['Community Service Chair']);
     eq('pendingCount: entries still waiting, over everyone', [C.pendingCount({ a: { x: { status: 'pending' }, y: { status: 'approved' } }, b: { z: { status: 'pending' }, w: null } }), C.pendingCount(null), C.pendingCount({})], [2, 0, 0]);
+    eq('rollToTake: events up to today with no attendance yet; recorded, later and undated ones are not counted', [C.rollToTake({ a: { date: '2027-02-01' }, b: { date: '2027-02-08', recorded: false }, c: { date: '2027-02-09' }, d: { date: '2027-01-25', recorded: true }, e: { title: 'No date' }, f: null }, '2027-02-08'), C.rollToTake(null, '2027-02-08')], [2, 0]);
     eq('members is a capability', [C.PERMS.indexOf('members') !== -1, C.PERM_LABELS.members], [true, 'Member records']);
     eq('only admins grant members (the guard list)', C.ADMIN_ONLY_PERMS, ['settings', 'standards', 'tree', 'members']);
     eq('the guard list holds only capabilities', C.ADMIN_ONLY_PERMS.every(function (p) { return C.PERMS.indexOf(p) !== -1; }), true);
