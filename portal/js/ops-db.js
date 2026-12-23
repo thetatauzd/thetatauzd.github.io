@@ -386,6 +386,31 @@
     });
   }
 
+  // ── Service leaderboard ──
+
+  var boardQueue = Promise.resolve();   // one at a time, so an older count never lands on a newer one
+  /**
+   * Counts a term's service leaderboard again and saves it to serviceBoard/{term} when it is different: after every change
+   * of approved hours, and when the Service hours page opens, which puts right whatever was missed. facts: what
+   * loadTermFacts(term, ['service']) gave, when the page has just read it. Needs family-tree-core.js for the pledge classes.
+   * Only for the service capability. Resolves with true when it saved, else false: it never stops the page that called it.
+   */
+  function updateServiceBoard(profile, term, facts) {
+    if (!hasPerm(profile, 'service')) return Promise.resolve(false);
+    boardQueue = boardQueue.then(function () {
+      var ref = db.ref('serviceBoard/' + term);
+      return Promise.all([facts || loadTermFacts(term, ['service']), db.ref('familyTree/members').once('value'), ref.once('value')]).then(function (r) {
+        if ((r[0].denied || []).length || !Object.keys(r[0].directory || {}).length) throw new Error('the hours could not be read');
+        var board = C.serviceBoard({ term: term, service: r[0].service, directory: r[0].directory, settings: r[0].settings,
+          classes: global.FamilyTreeCore.classByUid(r[1].val() || {}, r[0].directory) });
+        if (r[2].val() && C.serviceBoardText(r[2].val()) === C.serviceBoardText(board)) return false;
+        board.updatedAt = new Date().toISOString();
+        return ref.set(board).then(function () { return true; });
+      });
+    }).catch(function (err) { console.warn('Service leaderboard: not saved.', err && (err.message || err)); return false; });
+    return boardQueue;
+  }
+
   global.PortalOps = {
     db: db,
     loadSettings: loadSettings, saveSettings: saveSettings, currentTerm: currentTerm, termSettings: termSettings,
@@ -393,6 +418,6 @@
     loadUsers: loadUsers, loadDirectory: loadDirectory, userWrites: userWrites, saveUser: saveUser, migrateUsers: migrateUsers, needsUpgrade: needsUpgrade, hasPerm: hasPerm,
     loadMyFacts: loadMyFacts, loadTermFacts: loadTermFacts, DEMERIT_NODES: DEMERIT_NODES, requireReadable: requireReadable, factsFor: factsFor,
     saveAttendance: saveAttendance, submitExcuses: submitExcuses, withdrawExcuse: withdrawExcuse, decideExcuse: decideExcuse, flagValue: flagValue,
-    addLedgerEntry: addLedgerEntry, exportTermJson: exportTermJson, updateSiteNumbers: updateSiteNumbers
+    addLedgerEntry: addLedgerEntry, exportTermJson: exportTermJson, updateSiteNumbers: updateSiteNumbers, updateServiceBoard: updateServiceBoard
   };
 })(typeof window !== 'undefined' ? window : this);

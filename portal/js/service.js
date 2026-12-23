@@ -29,6 +29,7 @@
     prev = C.prevTerm(term);
     return Promise.all([PortalOps.loadTermFacts(term, ['service']), prev ? readOrEmpty('service/' + prev) : {}, prev ? readOrEmpty('terms/' + prev) : {}]).then(function (r) {
       all = r[0]; S = r[0].settings; prevSvc = r[1]; prevRec = r[2]; renderAll();
+      PortalOps.updateServiceBoard(me, term, all);   // after every change here, and once when the page opens
     });
   }
   function termRecFor(t) { return t === term ? (all.termRecord || {}) : prevRec; }
@@ -38,6 +39,15 @@
   function photoLink(url) {
     if (!url) return '';
     return (/^https?:\/\//i.test(String(url)) ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">Photo link</a>' : 'Photo link: ' + esc(url)) + ' · ';
+  }
+  /** What to put in "Internal or external?": what the brother picked, else what an approved entry for the same event says, else nothing. */
+  function kindFor(entry) {
+    if (C.serviceKind(entry.kind)) return entry.kind;
+    var key = C.nameKey(entry.eventName), found = '';
+    Object.keys(all.service || {}).forEach(function (uid) {
+      C.values(all.service[uid]).forEach(function (e) { if (e.status === 'approved' && C.serviceKind(e.kind) && C.nameKey(e.eventName) === key) found = e.kind; });
+    });
+    return found;
   }
   function people(filterFn) {
     return Object.keys(all.directory).filter(function (uid) { var d = all.directory[uid]; return d.status !== 'pending' && (!filterFn || filterFn(d)); })
@@ -60,6 +70,7 @@
         '<div class="step-hint" style="margin:0.25rem 0;">' + photoLink(e.photoUrl) + (e.vouchedBy ? 'Vouched by ' + esc(e.vouchedBy) : (PortalPhotos.photoIdList(e.photoIds).length || e.photoUrl ? '' : 'No photo or voucher')) + (e.description ? ' · ' + esc(e.description) : '') + '</div>' +
         PortalPhotos.buttonsHtml('service', e.term, e.uid, e.photoIds) +
         '<div class="add-row" style="align-items:center;"><label class="check-line" style="margin:0;">Hours <input class="field rv-hours" type="number" step="0.25" value="' + esc(e.hours) + '" style="max-width:90px; margin:0;" title="Adjust hours before approving"></label>' +
+        '<select class="field rv-kind" aria-label="Internal or external?" style="max-width:190px; margin:0;">' + [['', 'Internal or external?'], ['external', 'External'], ['internal', 'Internal']].map(function (o) { return '<option value="' + o[0] + '"' + (kindFor(e) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
         '<label class="check-line" style="margin:0;"><input type="checkbox" class="rv-counts" checked> counts as a service event (untick for hours only)</label>' +
         '<input class="field rv-note" placeholder="Note (optional)" style="max-width:280px;">' +
         '<button type="button" class="btn btn-primary btn-small rv-act" data-v="approved" style="margin:0;">Approve</button>' +
@@ -84,11 +95,14 @@
           var hours = parseFloat(raw);
           var problem = C.serviceDateProblem(entry.date, C.ymd(new Date()), termRecFor(t));
           if (problem === 'future' || problem === 'before-term') return say('This entry\'s date is ' + problemText(termLabel(t), problem) + '. Deny it, or ask the brother to file it again with the right date.');
-          upd.hours = hours;
+          var kind = C.serviceKind(card.querySelector('.rv-kind').value);
+          if (!kind) return say('Pick internal or external first.');
+          upd.hours = hours; upd.kind = kind;
           upd.countsAsEvent = card.querySelector('.rv-counts').checked;
         }
         PortalOps.db.ref('service/' + t + '/' + uid + '/' + id).update(upd).then(function () {
-          PortalOps.logChange(t, 'service', uid, v + (v === 'approved' ? ' ' + upd.hours + 'h' : '') + ' for ' + name(uid), me);
+          PortalOps.logChange(t, 'service', uid, v + (v === 'approved' ? ' ' + upd.hours + 'h ' + upd.kind : '') + ' for ' + name(uid), me);
+          if (v === 'approved' && t !== term) PortalOps.updateServiceBoard(me, t);
           // A straggler changes the closed term's hours, but the current term's roll-overs were fixed at the start.
           if (v === 'approved' && t !== term) setStatus('rv-status', 'Approved for ' + termLabel(t) + ' (' + name(uid) + '). ' + termLabel(term) + ' roll-overs were set at the start: ask Standards to correct this brother\'s roll-over with an adjustment if needed.', 'success');
           return reload();
@@ -157,18 +171,20 @@
   function bulkCredit() {
     var evName = $('bk-event').value.trim();
     var hours = parseFloat($('bk-hours').value), today = C.ymd(new Date()), date = $('bk-date').value || today;
+    var kind = C.serviceKind($('bk-kind').value);
     var key = 'bulk_' + C.nameKey(evName) + '_' + date.replace(/-/g, '');
     var uids = Object.keys(bkSel).filter(function (u) { return bkSel[u]; });
     if (!evName) return setStatus('bk-status', 'Name the event.', 'error');
     if (!(hours > 0)) return setStatus('bk-status', 'Enter the hours.', 'error');
     if (hours > C.MAX_SERVICE_HOURS) return setStatus('bk-status', C.serviceHoursProblem(hours), 'error');
+    if (!kind) return setStatus('bk-status', 'Pick internal or external.', 'error');
     if (!uids.length) return setStatus('bk-status', 'Pick who attended.', 'error');
     var problem = C.serviceDateProblem(date, today, all.termRecord);
     if (problem === 'missing') return setStatus('bk-status', 'Pick a real date.', 'error');
     if (problem) return setStatus('bk-status', 'That date is ' + problemText(termLabel(term), problem) + '.', 'error');
     var updates = {}, now = new Date().toISOString();
     uids.forEach(function (uid) {
-      updates['service/' + term + '/' + uid + '/' + key] = { hours: hours, eventName: evName, date: date, week: C.weekOf(date), countsAsEvent: $('bk-counts').checked, name: name(uid), status: 'approved', submittedAt: firebase.database.ServerValue.TIMESTAMP, reviewedBy: me.uid, reviewedByName: me.name || '', reviewedAt: now, reviewNote: 'Credited by the Service Chair', description: '' };
+      updates['service/' + term + '/' + uid + '/' + key] = { hours: hours, eventName: evName, kind: kind, date: date, week: C.weekOf(date), countsAsEvent: $('bk-counts').checked, name: name(uid), status: 'approved', submittedAt: firebase.database.ServerValue.TIMESTAMP, reviewedBy: me.uid, reviewedByName: me.name || '', reviewedAt: now, reviewNote: 'Credited by the Service Chair', description: '' };
     });
     if (!confirm('Credit ' + hours + ' h for "' + evName + '" to ' + uids.length + ' people?')) return;
     PortalOps.db.ref().update(updates).then(function () {

@@ -174,15 +174,20 @@ A `carried` entry (`chargeId`, `amount`, `date`, `carriedTo`) moves what a charg
 
 ```
 service/{term}/{uid}/{id}       { eventName (typed), hours, requestedHours, date, week (Sunday of that week), photoIds[], vouchedBy,
-                                  description, countsAsEvent, status: pending|approved|denied, submittedAt,
+                                  description, countsAsEvent, kind: internal|external (absent: not marked, as in all of F26),
+                                  status: pending|approved|denied, submittedAt,
                                   name (written by log-service and bulk credit), updatedBy/updatedAt (Member Record edits),
                                   reviewedBy, reviewedByName, reviewedAt, reviewNote }
 proof/service/{term}/{uid}/{photoId}   same shape as excuse photos
+serviceBoard/{term}             { hours, owing, met, tied, split, updatedAt, top/0-9 {uid, hours, internal, external, group},
+                                  classes/0-99 {name, people, each} }   -- the finished leaderboard, OpsCore.serviceBoard
 ```
 There is no list of service events on the site: the event name is typed (`log-service.html`, and the chair's bulk credit). The Service Chair may change the hours when approving and ticks `countsAsEvent` when the entry is one of the required service events; distinct events = approved entries with `countsAsEvent`, de-duplicated by name + date. Brothers and PNMs may create, edit and take back their own entries only while `pending`. `OpsCore.serviceSummary` gives approved/pending hours, distinct events, shortfall and the extra hours that erase demerits.
 
 - One entry is at most 24 hours (`OpsCore.MAX_SERVICE_HOURS`; the rules allow 200). Blank hours are refused and approving 0 approves 0 hours (`serviceHoursProblem`).
 - Dates: a future date is refused, and a date before the term's `startDate` is refused when the term has one (F26 has none; `serviceDateProblem`). The check runs in log-service, bulk credit and approve, never in `serviceSummary`, so F26 totals do not change.
+- **Internal or external** (`kind`, the Standards Board procedures: internal helps the fraternity, external helps the community). The brother picks one, the Service Chair has the last word when approving (filled in from the brother's pick, else from another approved entry with the same event name), bulk credit asks for it, Member Record can change it. It changes no demerit: the 4 internal hours in those procedures are not enforced on the site.
+- **Leaderboard** (`service-board.html`, every approved member, pledges too): the ten people with the most approved hours, how many more are tied with the last one, the average of each pledge class with three people or more who owe hours, and of the pledges. Only that finished result is in `serviceBoard/{term}`, so a brother's low hours never leave `service`. Names are looked up in `directory`, never stored in it. `PortalOps.updateServiceBoard` counts it again in the browser of whoever holds `service`: when Service Hours opens, after every approval, bulk credit or Member Record edit, and for the closed term after a late entry. It saves only a different result, and never when the hours or the family tree (pledge classes) could not be read.
 - The previous term's pending entries (stragglers) stay in the Service Hours queue, marked with their term. Approving one changes the closed term; Standards corrects the roll-over on the Demerits page.
 - Bulk credit key `bulk_{nameKey}_{yyyymmdd}` replaces an earlier credit with the same event and date.
 
@@ -463,6 +468,7 @@ imports/...                retired Refresh-from-sheet reports (F26): old mismatc
 | directory, events, settings, terms, portalLinks | every non-pending member | attendance/settings/service/finance holders as noted. `settings/mode`, `sheetPolicy`, `sheetAliases`: nobody (`.write: false`, Phase 7, live 2026-12-16). `settings/positions`: admin and settings holders, and only an admin may change a position's `settings`, `standards`, `tree` or `members` capability, including by deleting it or replacing the position's `perms`. `terms`: admin, settings, finance; a term's `policy` is written once, by the update that closes the term, and only an admin can change it after. `events/{term}`: admin, attendance, standards |
 | attendance | attendance, standards, settings holders | attendance, standards |
 | myAttendance, excuses, adjustments, rollover, standing, ledger, service | officers per domain; **self reads own subtree** | officers; self may create pending excuses/service entries |
+| serviceBoard/{term} | every approved member, pledges too | admin, `service`. The finished leaderboard only: ten places, classes of three people or more, no other child |
 | pdHours | admin, `pd`, standards, settings; self reads own | admin, `pd`; self while pending (active only, no pledges). Hours 0 to 24 |
 | minutes | every approved member but a pledge (status or old role `pnm`), and admins | admin, attendance, one meeting at a time; only an admin deletes. Addresses must be http(s) |
 | minutesDrafts | admin, attendance | the same |
@@ -631,7 +637,7 @@ replaces). Add a page to the site's menus by adding one line there. Item keys:
 - `updateOpen: true`: only while a semester update window is open and he is asked (`profile.updateTerm`, set by the
   takeover; the Semester update link). Not shown on the exempt pages, which read nothing.
 - `approved: true`: not for a pending sign-up (`PortalAuth.isMember`: role or status `pending`; pledges are members;
-  admins always). The Resume bank.
+  admins always). The Resume bank and the Service leaderboard.
 
 On phones (768px and under) the same three lists are one Menu sheet, where Chapter Ops and Admin are buttons that fold
 their links open in place; the one holding the current page starts open. The page you are on is marked
@@ -648,6 +654,7 @@ Regent View and Standards are admin-only.
 | tracker | everyone | Stats (`js/ops-tracker.js`, menu "Stats"): standing, demerit history, attendance, dues and fees, service, PD hours, pledge progress (PNMs), Past terms (`tracker?term=F26`, read-only) |
 | tracker-preview | everyone | redirect to `tracker` (adds `from=preview` so a cached old page cannot loop) |
 | excuse, log-service, log-pd | Active, Pledge, admins (log-pd: no pledges) | the three forms. Other statuses get no link, and the page says why if opened directly (`PortalAuth.canSubmit` and `canLogPd`, the same people the rules accept) |
+| service-board (menu: Service leaderboard) | every approved member | the ten people with the most hours, pledge class averages, his own hours; "Show on the big screen" fills the screen for chapter (from 900px wide), with a QR code to Log service hours (`Images/portal/log-service-qr.svg`) |
 | attendance | attendance, standards | events, roll call with excuse badges. Re-opening a recorded event shows only the roster saved that day |
 | standards-board (menu: Demerits) | standards, settings (settings holders read-only) | dashboard, excuse queue, adjustments, overrides, roll-over, term backup |
 | treasurer / service / pd-hours / marshal | finance / service, standards / pd / pledges, standards | their domains (the Treasurer and Demerits show the current term only) |

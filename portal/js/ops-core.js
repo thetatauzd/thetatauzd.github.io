@@ -802,12 +802,13 @@
     opts = opts || {};
     var hoursRequired = opts.pnm ? p.pnmHours : p.hoursRequired;
     var eventsRequired = opts.pnm ? p.pnmEvents : p.eventsRequired;
-    var approved = 0, pending = 0, events = {};
+    var approved = 0, pending = 0, events = {}, byKind = { internal: 0, external: 0 };
     var list = values(entries);
     list.forEach(function (e) {
       var h = Number(e.hours) || 0;
       if (e.status === 'approved') {
         approved += h;
+        if (serviceKind(e.kind)) byKind[e.kind] += h;
         // The Service Chair ticks "counts as a service event" when approving. Two
         // entries for the same event on the same day count once.
         if (e.countsAsEvent) events[nameKey(e.eventName) + '|' + (e.date || '')] = true;
@@ -819,6 +820,7 @@
     var eventsShort = Math.max(0, eventsRequired - distinctEvents);
     return {
       approvedHours: approved, pendingHours: pending, distinctEvents: distinctEvents,
+      internalHours: byKind.internal, externalHours: byKind.external,
       hoursRequired: hoursRequired, eventsRequired: eventsRequired,
       hoursShort: hoursShort, eventsShort: eventsShort,
       extraHours: Math.max(0, approved - hoursRequired),
@@ -826,6 +828,66 @@
       shortfallDemerits: opts.pnm ? 0 : hoursShort * p.perHourShort + eventsShort * p.perEventShort,
       entries: list
     };
+  }
+
+  /**
+   * The two kinds of service hours in the Standards Board procedures: internal helps the fraternity (rush, a philanthropy
+   * build day), external helps the community. The brother picks one, the Service Chair has the last word. '' when nobody
+   * said, as in all of Fall 2026. The kind changes no demerit: only the total and the events do.
+   */
+  function serviceKind(v) { return v === 'internal' || v === 'external' ? v : ''; }
+
+  // ── Service leaderboard (serviceBoard/{term}) ──
+
+  /** How many people the leaderboard names. A class with fewer people than BOARD_CLASS_MIN is left out: its average would be somebody's own hours. */
+  var BOARD_TOP = 10, BOARD_CLASS_MIN = 3;
+
+  /**
+   * The finished leaderboard of a term, for every approved member to read, so that nobody's low hours leave the service
+   * node. x: { term, service: service/{term}, directory, settings (the term's), classes: uid -> pledge class }.
+   *   top       the first BOARD_TOP people by approved hours: { uid, hours, internal, external, group }, highest first
+   *   tied      how many more have the same hours as the last one named
+   *   classes   the average of everyone in a pledge class who owes hours, and of the pledges: { name, people, each }
+   *   hours     all approved hours; owing: how many people owe hours; met: how many of those have the hours and the events
+   *   split     true once an approved entry says internal or external
+   */
+  function serviceBoard(x) {
+    var dir = x.directory || {}, service = x.service || {}, classes = x.classes || {}, rows = [], groups = {};
+    var out = { hours: 0, owing: 0, met: 0, split: false, tied: 0, top: [], classes: [] };
+    Object.keys(dir).forEach(function (uid) {
+      var d = dir[uid];
+      if (!d || d.status === 'pending') return;
+      var s = serviceSummary(service[uid], x.settings, { pnm: pledgeRules(d, x.term) }), hours = round2(s.approvedHours);
+      var group = d.status === 'pnm' ? 'Pledges' : String(classes[uid] || '').slice(0, 40);
+      out.hours += hours;
+      if (s.internalHours || s.externalHours) out.split = true;
+      if (hours > 0) rows.push({ uid: uid, name: String(d.name || ''), hours: hours, internal: round2(s.internalHours), external: round2(s.externalHours), group: group });
+      if (!owesHours(d, x.term, x.settings)) return;
+      out.owing++; if (s.met) out.met++;
+      if (group) { var g = groups[group] || (groups[group] = { name: group, people: 0, sum: 0 }); g.people++; g.sum += hours; }
+    });
+    rows.sort(function (a, b) { return b.hours - a.hours || a.name.localeCompare(b.name) || (a.uid < b.uid ? -1 : 1); });
+    out.top = rows.slice(0, BOARD_TOP).map(function (r) { return { uid: r.uid, hours: r.hours, internal: r.internal, external: r.external, group: r.group }; });
+    if (rows.length > BOARD_TOP) out.tied = rows.slice(BOARD_TOP).filter(function (r) { return r.hours === rows[BOARD_TOP - 1].hours; }).length;
+    out.classes = Object.keys(groups).map(function (k) { return groups[k]; }).filter(function (g) { return g.people >= BOARD_CLASS_MIN; })
+      .map(function (g) { return { name: g.name, people: g.people, each: Math.round(g.sum / g.people * 10) / 10 }; })
+      .sort(function (a, b) { return b.each - a.each || a.name.localeCompare(b.name); });
+    out.hours = round2(out.hours);
+    return out;
+  }
+
+  /** The leaderboard as one line of text, to see whether a saved one (the database drops empty lists) still says the same. updatedAt is left out. */
+  function serviceBoardText(b) {
+    b = b || {};
+    function list(v) { return Array.isArray(v) ? v : values(v); }
+    return JSON.stringify([b.hours || 0, b.owing || 0, b.met || 0, !!b.split, b.tied || 0,
+      list(b.top).map(function (r) { return [r.uid, r.hours, r.internal || 0, r.external || 0, r.group || '']; }),
+      list(b.classes).map(function (g) { return [g.name, g.people, g.each]; })]);
+  }
+
+  /** Places for rows that are sorted by hours: the same hours share a place, and the next one counts on (1, 2, 2, 4). */
+  function places(rows) {
+    return (rows || []).map(function (r, i) { while (i > 0 && rows[i - 1].hours === r.hours) i--; return i + 1; });
   }
 
   // ── PD hours ──
@@ -2116,7 +2178,8 @@
     weekOf: weekOf,
     computeStanding: computeStanding,
     buyoutFor: buyoutFor,
-    serviceSummary: serviceSummary,
+    serviceSummary: serviceSummary, serviceKind: serviceKind,
+    serviceBoard: serviceBoard, serviceBoardText: serviceBoardText, places: places, BOARD_TOP: BOARD_TOP,
     owesHours: owesHours,
     pdApplies: pdApplies, owesPd: owesPd,
     pdSummary: pdSummary,

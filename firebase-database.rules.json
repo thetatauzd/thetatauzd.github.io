@@ -274,9 +274,43 @@
           ".read": "auth != null && auth.uid === $uid",
           "$id": {
             ".write": "auth != null && auth.uid === $uid && ((root.child('users').child(auth.uid).child('status').val() === 'active' || (!root.child('users').child(auth.uid).child('status').exists() && (root.child('users').child(auth.uid).exists() && root.child('users').child(auth.uid).child('role').val() !== 'pending'))) || root.child('users').child(auth.uid).child('status').val() === 'pnm') && (!data.exists() || data.child('status').val() === 'pending') && (!newData.exists() || newData.child('status').val() === 'pending')",
-            ".validate": "!newData.exists() || (newData.hasChild('status') && newData.child('hours').isNumber() && newData.child('hours').val() >= 0 && newData.child('hours').val() <= 200)"
+            ".validate": "!newData.exists() || (newData.hasChild('status') && newData.child('hours').isNumber() && newData.child('hours').val() >= 0 && newData.child('hours').val() <= 200 && (!newData.child('kind').exists() || newData.child('kind').val() === 'internal' || newData.child('kind').val() === 'external'))"
           }
         }
+      }
+    },
+    "serviceBoard": {
+      "$termId": {
+        ".read": "auth != null && (root.child('users').child(auth.uid).exists() && root.child('users').child(auth.uid).child('role').val() !== 'pending')",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('service').val() === true)",
+        ".validate": "$termId.matches(/^[FS][0-9][0-9]$/) && newData.hasChildren(['hours', 'owing', 'met', 'updatedAt'])",
+        "hours": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "owing": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "met": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "tied": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "split": { ".validate": "newData.isBoolean()" },
+        "updatedAt": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "top": {
+          "$place": {
+            ".validate": "$place.matches(/^[0-9]$/) && newData.hasChildren(['uid', 'hours'])",
+            "uid": { ".validate": "newData.isString() && newData.val().length <= 128" },
+            "hours": { ".validate": "newData.isNumber() && newData.val() > 0" },
+            "internal": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "external": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "group": { ".validate": "newData.isString() && newData.val().length <= 40" },
+            "$other": { ".validate": false }
+          }
+        },
+        "classes": {
+          "$place": {
+            ".validate": "$place.matches(/^[0-9][0-9]?$/) && newData.hasChildren(['name', 'people', 'each'])",
+            "name": { ".validate": "newData.isString() && newData.val().length <= 40" },
+            "people": { ".validate": "newData.isNumber() && newData.val() >= 3" },
+            "each": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
       }
     },
     "pdHours": {
