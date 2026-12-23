@@ -265,7 +265,7 @@
         var d = all.directory[uid];
         // A new brother in the term he pledged is on pledge rules: computeDemerits carries nothing for him, so he is left out.
         var r = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), TS, { pnm: C.pledgeRules(d, term), asOf: today, term: term });
-        if (r.shortfallNext > 0) carry.push({ uid: uid, name: d.name, points: r.shortfallNext, hours: r.service.approvedHours, events: r.service.distinctEvents, pd: r.pd.shortfallDemerits > 0 ? r.pd.approvedHours : null, note: C.shortfallNote(r, term) });
+        if (r.shortfallNext > 0) carry.push({ uid: uid, name: d.name, points: r.shortfallNext, hours: r.service.approvedHours, kinds: r.service.kinds ? ', ' + r.service.internalHours + ' internal and ' + r.service.externalHours + ' external' : '', events: r.service.distinctEvents, pd: r.pd.shortfallDemerits > 0 ? r.pd.approvedHours : null, note: C.shortfallNote(r, term) });
       });
       // Held: the statuses cannot be read (everyone), or they change and only an admin may write users (heldText).
       var heldWhy = !statuses ? blindText(id) : (!isAdmin() && statuses.length > 0 ? heldText(id) : null);
@@ -274,7 +274,7 @@
       preview = { id: id, carry: carry, active: payers ? payers.length : null, payers: payers, open: open, all: all, TS: TS, statuses: statuses, held: !!heldWhy, heldWhy: heldWhy };
       $('nt-preview').innerHTML = openItemsHtml(open) +
         '<span id="nt-lead"></span><span id="nt-duesline"></span><span id="nt-carryline"></span>' +
-        (carry.length ? '<div class="vgroups" style="margin-top:0.4rem;">' + carry.sort(function (a, b) { return b.points - a.points; }).slice(0, 80).map(function (c) { return '<div class="vgroup"><span class="vg-label">+' + c.points + '</span><span class="vg-names">' + esc(c.name) + ' (' + c.hours + 'h, ' + c.events + ' ev' + (c.pd === null ? '' : ', ' + c.pd + 'h PD') + ')</span></div>'; }).join('') + '</div>' : '') +
+        (carry.length ? '<div class="vgroups" style="margin-top:0.4rem;">' + carry.sort(function (a, b) { return b.points - a.points; }).slice(0, 80).map(function (c) { return '<div class="vgroup"><span class="vg-label">+' + c.points + '</span><span class="vg-names">' + esc(c.name) + ' (' + c.hours + 'h' + c.kinds + ', ' + c.events + ' ev' + (c.pd === null ? '' : ', ' + c.pd + 'h PD') + ')</span></div>'; }).join('') + '</div>' : '') +
         statusesHtml(statuses, all.directory, id, facts ? facts.profiles : null, windowOpen);
       renderPreviewLine();
       if (!heldWhy) $('btn-start-term').classList.remove('hidden');

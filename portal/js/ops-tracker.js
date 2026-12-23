@@ -161,7 +161,7 @@
       var n = Number(r[1]) || 0, signed = i > 0 && i < kv.length - 1;   // the carried-in line and the total stay plain
       return '<dt>' + esc(r[0]) + '</dt><dd' + (signed && n > 0 ? ' class="is-plus">+' : (signed && n < 0 ? ' class="is-minus">' : '>')) + esc(r[1]) + '</dd>';
     }).join('');
-    var tl = C.demeritTimeline(me.uid, facts, S, { pnm: isPnm, asOf: asOf, termLabels: termLabels() });
+    var tl = C.demeritTimeline(me.uid, facts, S, { pnm: isPnm, asOf: asOf, term: term, termLabels: termLabels() });
     $('st-timeline').innerHTML = tl.lines.length ? '<li class="tl-head"><span>Date</span><span>What happened</span><span class="tl-pts">Change</span><span class="tl-run">Total</span></li>' + tl.lines.map(function (l) {
       var cls = l.points > 0 ? 'plus' : (l.points < 0 ? 'minus' : 'zero');
       return '<li><span class="tl-date">' + esc(l.date ? day(l.date) : 'Start') + '</span><span class="tl-what">' + esc(l.label) + (l.detail ? '<span class="tl-detail">' + esc(l.detail) + '</span>' : '') + '</span>' +
@@ -216,15 +216,13 @@
     $('pay-explain').textContent = 'Fees are late ' + (firstLate === 1 ? 'the day after the due date' : firstLate + ' days after the due date') + ': $' + (d.lateLadder || []).join(', then $') + ' per week, then $' + d.lateAfterLadder + ' per week.' + (past ? '' : ' Talk to the Treasurer for a payment plan.');
 
     // Service
-    $('svc-approved').textContent = svc.approvedHours;
+    $('svc-approved').textContent = owes ? C.serviceProgress(svc) : svc.approvedHours;
     $('svc-pending').textContent = svc.pendingHours ? '+' + svc.pendingHours + ' pending' : '';
     $('svc-pending').classList.toggle('hidden', !svc.pendingHours);
-    $('svc-required').textContent = svc.hoursRequired;
-    $('svc-of').classList.toggle('hidden', !owes);
     $('svc-events').textContent = svc.distinctEvents + (owes ? ' of ' + svc.eventsRequired : '');
-    $('svc-explain').textContent = !owes ? none + 'service hours.' : svc.met ? 'Requirement met.' + (erases > 0 ? ' Each extra approved hour erases ' + demeritsWord(erases) + '.' : '') :
-      (past && !endedShort ? noneCarried : past ? 'Ended ' + svc.hoursShort + ' hour' + (svc.hoursShort === 1 ? '' : 's') + ' short' + (svc.eventsShort ? ' and ' + svc.eventsShort + ' event' + (svc.eventsShort === 1 ? '' : 's') + ' short' : '') + '.' :
-        'Still need ' + svc.hoursShort + ' hour' + (svc.hoursShort === 1 ? '' : 's') + (svc.eventsShort ? ' and ' + svc.eventsShort + ' more event' + (svc.eventsShort === 1 ? '' : 's') : '') + '.' + (svc.shortfallDemerits ? ' Falling short adds ' + svc.shortfallDemerits + ' demerits next term.' : ''));
+    $('svc-explain').textContent = (owes && svc.kinds ? C.serviceKindsText(svc) + '. ' : '') + (!owes ? none + 'service hours.' : svc.met ? 'Requirement met.' + (erases > 0 ? ' Each extra approved hour erases ' + demeritsWord(erases) + '.' : '') :
+      (past && !endedShort ? noneCarried : past ? 'Ended ' + C.serviceLeftText(svc) + ' short' + (svc.eventsShort ? ' and ' + svc.eventsShort + ' event' + (svc.eventsShort === 1 ? '' : 's') + ' short' : '') + '.' :
+        'Still need ' + C.serviceLeftText(svc) + (svc.eventsShort ? ' and ' + svc.eventsShort + ' more event' + (svc.eventsShort === 1 ? '' : 's') : '') + '.' + (svc.shortfallDemerits ? ' Falling short adds ' + svc.shortfallDemerits + ' demerits next term.' : '')));
     var entries = svc.entries.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
     // One row per entry: the event with its chips stacked at the right, then "Oct 15 | 4 hours", then any review note
     $('svc-tbody').innerHTML = entries.length ? entries.map(function (e) {
@@ -278,7 +276,7 @@
     return '<a class="stack-row past-row" href="tracker?term=' + esc(t) + '">' +
       '<span class="stack-row-head"><span class="stack-row-title past-term">' + esc(termLabel(t)) + '</span><span class="stack-row-key">' + pill(standingLabel(dem.standing), standingCls(dem.standing)) + '</span></span>' +
       '<span class="stack-row-meta"><span>' + esc(demeritsWord(dem.total)) + '</span><span>' + esc(left) + '</span>' +
-      '<span>' + esc(svc.approvedHours + ' of ' + svc.hoursRequired + ' h') + '</span></span></a>';
+      '<span>' + esc(C.serviceProgress(svc, ' h')) + '</span></span></a>';
   }
 
   /** Read each closed term (newest first) and draw its row. A term that fails says so; the others still draw. */
@@ -324,7 +322,7 @@
       var led = C.ledgerSummary(f.ledger, f.settings);
       var svc = dem.service;
       setTile('stat-balance', money(led.balance), led.balance > 0.005 ? 'stat-owing' : 'stat-clear');
-      setTile('stat-service', owes ? svc.approvedHours + ' of ' + svc.hoursRequired : 'none owed');
+      setTile('stat-service', owes ? C.serviceProgress(svc) : 'none owed');
       setTile('stat-pd', f.pdHours === null ? '—' : dem.pd.approvedHours + ' of ' + dem.pd.hoursRequired);
       $('stat-pd').classList.toggle('hidden', !(dem.pd.applies && owes));
       // Home shows Log PD hours to whoever may log them; not to a new brother in the term he pledged, nor while PD hours are switched off.

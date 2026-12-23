@@ -24,9 +24,9 @@
 
   function render() {
     var isPnm = C.pledgeRules(me, term);   // a pledge, or a new brother in the term he pledged, owes the pledge hours
-    var svc = C.serviceSummary(facts.service, S, { pnm: isPnm });
+    var svc = C.serviceSummary(facts.service, S, { pnm: isPnm, term: term });
     $('sv-term').textContent = C.termName(term);   // 'Fall 2026', under the page title
-    $('sv-rule').textContent = 'This term: ' + svc.hoursRequired + ' hours and ' + svc.eventsRequired + ' service events. The Community Service Chair approves each entry, so add a photo or name someone who can vouch.';
+    $('sv-rule').textContent = 'This term: ' + svc.hoursRequired + ' hours' + (svc.kinds ? ' (' + svc.internalRequired + ' internal, ' + svc.externalRequired + ' external)' : '') + ' and ' + svc.eventsRequired + ' service events. The Community Service Chair approves each entry, so add a photo or name someone who can vouch.';
     $('sv-approved').textContent = svc.approvedHours + (svc.pendingHours ? ' (+' + svc.pendingHours + ')' : '');
     $('sv-left').textContent = svc.hoursShort;
     $('sv-events').textContent = svc.distinctEvents + ' / ' + svc.eventsRequired;
@@ -36,8 +36,8 @@
     $('sv-explain').textContent = svc.met ? 'Requirement met.' + (erases > 0 ? ' Each extra approved hour erases ' + (erases === 1 ? '1 demerit' : erases + ' demerits') + '.' : '')
       : (svc.pendingHours ? svc.pendingHours + ' hours are waiting for approval. ' : '') + (isPnm ? 'This term you have the pledge requirement.'
         : 'Falling short adds demerits next term: ' + S.policy.service.perHourShort + ' per hour and ' + S.policy.service.perEventShort + ' per event.');
-    $('sv-kinds').textContent = 'Approved so far: ' + svc.internalHours + ' internal, ' + svc.externalHours + ' external.';
-    $('sv-kinds').classList.toggle('hidden', !(svc.internalHours || svc.externalHours));
+    $('sv-kinds').textContent = 'Approved so far: ' + (C.serviceKindsText(svc) || svc.internalHours + ' internal, ' + svc.externalHours + ' external') + '.' + (svc.kinds && svc.hoursShort ? ' You still need ' + C.serviceLeftText(svc) + '.' : '');
+    $('sv-kinds').classList.toggle('hidden', !(svc.kinds || svc.internalHours || svc.externalHours));
     var mine = svc.entries.sort(function (a, b) { return (b.submittedAt || 0) - (a.submittedAt || 0); });
     $('sv-mine').innerHTML = mine.length ? mine.map(function (e) {
       return '<div class="req-card"><div class="req-head"><strong>' + esc(e.eventName || '') + '</strong> ' + pill(e.hours + ' h', '') + ' ' + pill(e.status, statusCls(e.status)) + (e.countsAsEvent && e.status === 'approved' ? ' ' + pill('service event', 'good') : '') + '</div>' +

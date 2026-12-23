@@ -6,7 +6,7 @@
   <title>Brother Portal – Service hours</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=80">
+  <link rel="stylesheet" href="css/portal.css?v=81">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -58,7 +58,8 @@
           <div class="stat-tile stat-owing"><div class="stat-label">Short</div><div class="stat-value" id="pg-short">—</div></div>
           <div class="stat-tile"><div class="stat-label">Approved hours</div><div class="stat-value" id="pg-total">—</div></div>
         </div>
-        <div class="table-scroll"><table class="admin-table stack-table"><thead><tr><th>Name</th><th>Approved</th><th>Pending</th><th>Events</th><th>Left</th><th>Next term</th></tr></thead><tbody id="pg-tbody"></tbody></table></div>
+        <p class="step-hint" id="pg-kinds"></p>
+        <div class="table-scroll"><table class="admin-table stack-table" id="pg-table"><thead><tr><th>Name</th><th>Approved</th><th class="pg-kind">Internal</th><th class="pg-kind">External</th><th>Pending</th><th>Events</th><th>Left</th><th>Next term</th></tr></thead><tbody id="pg-tbody"></tbody></table></div>
         <p><a class="tap" href="service-board">Service leaderboard</a></p>
         <p class="step-hint">"Next term" is the demerits a shortfall would add at rollover (1 per hour, 2 per event short, per the Standards Board procedures).</p>
       </div>
@@ -96,12 +97,12 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=80"></script>
-  <script src="js/auth.js?v=80"></script>
-  <script src="js/ops-core.js?v=80"></script>
-  <script src="js/family-tree-core.js?v=80"></script>
-  <script src="js/ops-db.js?v=80"></script>
-  <script src="js/ops-photos.js?v=80"></script>
-  <script src="js/service.js?v=80"></script>
+  <script src="js/firebase-config.js?v=81"></script>
+  <script src="js/auth.js?v=81"></script>
+  <script src="js/ops-core.js?v=81"></script>
+  <script src="js/family-tree-core.js?v=81"></script>
+  <script src="js/ops-db.js?v=81"></script>
+  <script src="js/ops-photos.js?v=81"></script>
+  <script src="js/service.js?v=81"></script>
 </body>
 </html>

@@ -20,7 +20,8 @@
     { key: 'standing', title: 'Standing', source: 'Standards Board procedures XV', fields: [
       ['warningThreshold', 'Warning at (demerits)', 'int'], ['badStandingThreshold', 'Bad standing at (demerits)', 'int']] },
     { key: 'service', title: 'Service', source: 'Standards Board procedures XI–XIII; hours set by the chapter', fields: [
-      ['service.hoursRequired', 'Brother hours per term', 'num'], ['service.eventsRequired', 'Brother events per term', 'int'],
+      ['service.hoursRequired', 'Brother hours per term', 'num'], ['service.internalRequired', 'Of those, internal', 'num'], ['service.externalRequired', 'Of those, external', 'num'],
+      ['service.kindsFrom', 'First term internal and external count (like S27)', 'term'], ['service.eventsRequired', 'Brother events per term', 'int'],
       ['service.pnmHours', 'PNM hours', 'num'], ['service.pnmEvents', 'PNM events', 'int'],
       ['service.perHourShort', 'Demerits per hour short (next term)', 'num'], ['service.perEventShort', 'Demerits per event short (next term)', 'num'],
       ['service.extraHourErases', 'Demerits erased per extra hour', 'num']] },
@@ -76,6 +77,8 @@
       if (JSON.stringify(v) !== JSON.stringify(get(S.policy, f[0]))) changes.push(f[1] + ': ' + JSON.stringify(get(S.policy, f[0])) + ' → ' + JSON.stringify(v));
       set(next, f[0], v);
     });
+    var sv = next.service || {};
+    if (!problem && gkey === 'service' && sv.internalRequired + sv.externalRequired > sv.hoursRequired) problem = 'Internal and external hours together are more than the hours per term.';
     if (problem) return setStatus('pol-status-' + gkey, problem, 'error');
     if (!changes.length) return setStatus('pol-status-' + gkey, 'Nothing changed.');
     var note = prompt('Why is this changing? (kept in the history)\n\n' + changes.join('\n'), '');
