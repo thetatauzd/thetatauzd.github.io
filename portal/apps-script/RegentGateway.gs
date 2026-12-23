@@ -251,6 +251,7 @@ function redact(text) {
  */
 var CHECK_DECK = '';
 function setup() {
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);   // a box left unticked on Google's screen: ask again
   var parts = [typeof OpsCore, typeof MinutesCore, typeof MinutesImport].every(function (t) { return t === 'object'; });
   console.log(parts ? 'The script is complete.' : 'NOT COMPLETE: copy it again with node scripts/regent-script.js | pbcopy');
   console.log('Runs as ' + Session.getEffectiveUser().getEmail() + ' (it should say ' + REGENT_ADDRESS + '). Emails left today: ' + MailApp.getRemainingDailyQuota() + '.');

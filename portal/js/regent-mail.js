@@ -6,12 +6,12 @@
  *                                  version yet: { sent, left, failed, total }
  * Every failure is an Error with a code: 'network', 'bad-reply', 'not-set-up', or the script's own ('not-allowed',
  * 'no-access', 'busy', 'quota', ...). The script checks the sign-in and the attendance capability itself.
- * Until the owner has deployed it the address below is empty, and the pages work without it.
+ * With an empty address below the pages still work: the slides are pasted and the email is copied by hand.
  */
 (function (global) {
   'use strict';
 
-  var REGENT_GATEWAY_URL = '';
+  var REGENT_GATEWAY_URL = 'https://script.google.com/macros/s/AKfycbx9kDIJ1w87vmNo5qI1rKltQcfH-wlaKTim_zWeCmS2NsSRzJ56VZHsOGcWE2QtSN7e-w/exec';
 
   function isConfigured() { return !!REGENT_GATEWAY_URL; }
   function coded(code, message) { var e = new Error(message); e.code = code; return e; }

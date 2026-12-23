@@ -208,8 +208,9 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
      exec positions and saved, then **Recompute permissions from positions** on User Management (all seven exec
      holders have it, nobody else). The boxes showed ticked before they were ever saved, because the page fills in
      the built-in defaults: a box counts only once **Save positions** has stored it.
-  - **To do: the regent@ script** (`portal/apps-script/README.md`, "Regent gateway"), signed in as regent@thetatauzd.org. Until
-    then the minutes are filled in by pasting the slides' text and emailed by hand with Copy for email.
+  - **Done 2026-12-23. The regent@ script** (`portal/apps-script/README.md`, "Regent gateway"): Write minutes reads the slides
+    from their link and emails the published minutes. regent@ may send 100 emails a day, about one set of minutes. Keep the
+    chapter slides in a folder regent@thetatauzd.org can open.
   - **Done 2026-12-22. PD hours and chapter minutes.** Rules published, pages live, **Recompute permissions from
     positions** pressed (the seven exec positions have PD hours), and the Spring 2027 chairs entered on User Management
     from the Vice-Regent's list. After any change to what a position may do: **reload** User Management before pressing
