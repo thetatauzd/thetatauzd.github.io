@@ -85,6 +85,21 @@ function row(pg, key) { return pg.all('#pk-tbody tr').filter(function (t) { retu
   has('approving it after Start says the roll-over stays', await late(1), /Approved 5 h for Ann Example \(Spring 2027\)\. Fall 2027 roll-overs were set at the start: ask Standards/);
   eq('but not while falling short costs nothing', await late(0), 'Approved 5 h for Ann Example (Spring 2027).');
 
+  // ── What he has now, and what he has if this is approved ──
+  function lines(c) { return c.querySelectorAll('.rv-total .rv-h').map(function (e) { return e.textContent; }); }
+  function pdE(hours, status, o) { return Object.assign({ kind: 'internship', kindLabel: 'Internship', title: 'Acme', hours: hours, date: '2027-02-01', status: status, vouchedBy: 'Ben' }, o); }
+  w = world(); w.directory.A.status = 'active'; w.pdHours = { S27: { A: { x: pdE(2, 'approved'), y: pdE(1, 'pending', { submittedAt: 1 }) }, AD: { z: pdE(1, 'pending', { submittedAt: 2 }) } }, F26: { A: { o: pdE(2, 'pending', { date: '2026-12-01', submittedAt: 3 }) } } };
+  p = await open('pd-hours', makeDb(w), 'AD'); var cs = p.all('#rv-list .cand');
+  eq('the PD card says what he has and what he gets to', lines(cs[0]), ['2 of 5 h', '3 of 5 h']);
+  cs[0].querySelector('.rv-hours').value = '3'; cs[0].querySelector('.rv-hours').fire('input'); eq('it follows the hours box', lines(cs[0])[1], '5 of 5 h, all done');
+  cs[0].querySelector('.rv-hours').value = ''; cs[0].querySelector('.rv-hours').fire('input'); eq('an empty box promises nothing', lines(cs[0]), ['2 of 5 h']);
+  eq('on Co-op, or before PD hours started: the hours only', [lines(cs[1]), lines(cs[2])], [['0 h', '1 h'], ['0 h', '2 h']]);
+
+  // a late entry: the closed semester's own numbers and its own pledges; a deleted account has no goal
+  w = world(); w.settings.currentTerm = 'F27'; w.terms.F27 = { label: 'Fall 2027', startDate: '2027-02-15' }; Object.assign(w.terms.S27, { status: 'closed', closedAt: '2027-05-10T12:00:00.000Z', pnmSaved: true, pnm: { B: true }, policy: { policy: { pd: { hoursRequired: 3 } } } });
+  w.pdHours = { S27: { A: { x: pdE(1, 'pending', { submittedAt: 1 }) }, B: { x: pdE(1, 'pending', { submittedAt: 2 }) }, GONE: { x: pdE(1, 'pending', { submittedAt: 3 }) } }, F27: { GONE: { y: pdE(2, 'pending', { submittedAt: 4 }) } } };
+  p = await open('pd-hours', makeDb(w), 'AD'); eq('a late PD entry: that semester\'s number, nothing owed by its pledges, no goal for a deleted account', p.all('#rv-list .cand').map(function (c) { return lines(c)[1]; }), ['1 of 3 h', '1 h', '1 h', '2 h']);
+
   // ── Taking an entry back takes its photos ──
   async function back(page, node, kind) {
     w = world(); w[node] = { S27: { A: { x: { kind: 'internship', title: 'Acme', eventName: 'Acme', hours: 3, date: '2027-02-01', status: 'pending', photoIds: ['p1', 'p2'] }, y: { kind: 'internship', title: 'Other', eventName: 'Other', hours: 1, date: '2027-02-02', status: 'pending', photoIds: ['p3'] } } } };

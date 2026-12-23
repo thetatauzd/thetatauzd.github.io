@@ -867,6 +867,37 @@
     return svc.approvedHours + ' of ' + svc.hoursRequired + (unit || '') + (hidden ? ', ' + serviceLeftText(svc).replace(/ hours?$/, '') + ' left' : '');
   }
 
+  /**
+   * One line on a review card: { hours: '6 of 12 h', more: ['0 of 4 internal', '6 of 8 external', '1 of 3 events'] }, and only
+   * '6 h' for someone with nothing to reach. sum: a serviceSummary or a pdSummary. pick: nobody said internal or external yet, so
+   * the card asks for that instead of guessing where the hours go.
+   */
+  function approvalLine(sum, owes, pick) {
+    var h = round2(sum.approvedHours), more = [];
+    if (!owes || !(sum.hoursRequired > 0)) return { hours: h + ' h', more: more };
+    if (sum.kinds) more = pick ? ['pick internal or external'] : serviceKindsText(sum).split(', ');
+    if (sum.eventsRequired > 0) more.push(sum.distinctEvents + ' of ' + sum.eventsRequired + ' events');
+    return { hours: h + ' of ' + sum.hoursRequired + ' h' + (sum.met && !(sum.kinds && pick) ? ', all done' : ''), more: more };
+  }
+  /**
+   * The two lines on a review card (Service hours, PD hours): now, and then, once this entry is approved.
+   * entries: all he sent for that semester, the waiting one under id; other waiting entries stay out of both lines.
+   * change: what Approve would save as the card is filled in ({ hours, kind, countsAsEvent }), or null while the hours would be refused
+   * (then is null). summary: entries -> serviceSummary or pdSummary, with that semester's numbers; owes: false for someone who owes no hours.
+   */
+  function approvalPreview(entries, id, change, summary, owes) {
+    var after = Object.assign({}, entries);
+    after[id] = Object.assign({}, after[id], change, { status: 'approved' });
+    return { now: approvalLine(summary(entries), owes), then: change ? approvalLine(summary(after), owes, !serviceKind(after[id].kind)) : null };
+  }
+  /** Those two lines for the page (.rv-total). note: a line under them, or nothing. */
+  function approvalHtml(p, note) {
+    function line(label, x, cls) {
+      return x ? '<span class="rv-l">' + label + '</span><span class="rv-h' + cls + '">' + esc(x.hours) + (x.more.length ? ' <span class="rv-more">' + x.more.map(function (m, i) { return '<span>' + esc(m) + (i < x.more.length - 1 ? ',' : '') + '</span>'; }).join(' ') + '</span>' : '') + '</span>' : '';
+    }
+    return line('Now', p.now, '') + line('If approved', p.then, ' rv-then') + (note ? '<span class="rv-total-note">' + esc(note) + '</span>' : '');
+  }
+
   // ── Service leaderboard (serviceBoard/{term}) ──
 
   /** How many people the leaderboard names, and how many of a class have to be outside those before its average may show. */
@@ -2230,7 +2261,7 @@
     weekOf: weekOf,
     computeStanding: computeStanding,
     buyoutFor: buyoutFor,
-    serviceSummary: serviceSummary, serviceKind: serviceKind, serviceLeftText: serviceLeftText, serviceKindsText: serviceKindsText, serviceProgress: serviceProgress,
+    serviceSummary: serviceSummary, serviceKind: serviceKind, serviceLeftText: serviceLeftText, serviceKindsText: serviceKindsText, serviceProgress: serviceProgress, approvalPreview: approvalPreview, approvalHtml: approvalHtml,
     serviceBoard: serviceBoard, serviceBoardText: serviceBoardText, places: places, pledgeHoursElsewhere: pledgeHoursElsewhere, boardList: boardList, BOARD_TOP: BOARD_TOP, round2: round2,
     owesHours: owesHours,
     pdApplies: pdApplies, owesPd: owesPd,

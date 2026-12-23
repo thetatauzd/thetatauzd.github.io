@@ -66,7 +66,20 @@
   function cardKey(card) { return card.getAttribute('data-term') + '/' + card.getAttribute('data-uid') + '/' + card.getAttribute('data-id'); }
   function keepDraft(ev) {
     var card = ev.target.closest('.cand');
-    if (card) drafts[cardKey(card)] = { hours: card.querySelector('.rv-hours').value, kind: card.querySelector('.rv-kind').value, counts: card.querySelector('.rv-counts').checked, note: card.querySelector('.rv-note').value };
+    if (!card) return;
+    drafts[cardKey(card)] = { hours: card.querySelector('.rv-hours').value, kind: card.querySelector('.rv-kind').value, counts: card.querySelector('.rv-counts').checked, note: card.querySelector('.rv-note').value };
+    if (!ev.target.classList.contains('rv-note')) showTotals(card);
+  }
+
+  /** Above the buttons: his approved hours now, and what they become if this entry is approved the way the card is filled in. A late entry goes by its own semester. */
+  function showTotals(card) {
+    var uid = card.getAttribute('data-uid'), t = card.getAttribute('data-term'), late = t !== term, rec = termRecFor(t), who = all.directory[uid];   // nobody there: the account was deleted, so no goal
+    var closed = C.isClosedTerm(rec), settings = late ? PortalOps.termSettings(S, t, rec) : S, pnm = closed ? C.pnmInTerm(rec, uid, (who || {}).status) : C.pledgeRules(who, t);
+    var elsewhere = C.pledgeHoursElsewhere(who, t), raw = card.querySelector('.rv-hours').value;
+    var change = C.serviceHoursProblem(raw) ? null : { hours: parseFloat(raw), kind: card.querySelector('.rv-kind').value, countsAsEvent: card.querySelector('.rv-counts').checked };
+    var p = C.approvalPreview(((late ? prevSvc : all.service) || {})[uid], card.getAttribute('data-id'), change, function (list) { return C.serviceSummary(list, settings, { pnm: pnm, term: t }); }, !!who && !elsewhere && (closed || C.owesHours(who, t, settings)));
+    var html = C.approvalHtml(p, elsewhere ? 'On the site only: the pledge hours of ' + C.termName(t) + ' were kept on a separate list.' : '');
+    if (card.shownTotals !== html) card.querySelector('.rv-total').innerHTML = card.shownTotals = html;   // the same text again would be read out again
   }
 
   function renderReview() {
@@ -81,7 +94,7 @@
     $('rv-list').innerHTML = pending.length ? pending.map(function (e) {
       return '<div class="cand" data-term="' + esc(e.term) + '" data-uid="' + esc(e.uid) + '" data-id="' + esc(e.id) + '" style="padding:0.6rem 0.8rem;"><div style="display:flex; gap:0.75rem; align-items:baseline; flex-wrap:wrap;"><strong>' + esc(name(e.uid)) + '</strong>' + (isPnm(e.uid) ? ' ' + pill('PNM') : '') + (e.term !== term ? ' ' + pill(termLabel(e.term), 'warn') : '') + ' <span>' + esc(e.eventName || '') + '</span> <span style="color:var(--muted); font-size:0.9375rem;">' + esc(fmtDate(e.date)) + '</span> ' + pill(e.hours + ' h', 'warn') + '</div>' +
         '<div class="step-hint" style="margin:0.25rem 0;">' + photoLink(e.photoUrl) + (e.vouchedBy ? 'Vouched by ' + esc(e.vouchedBy) : (PortalPhotos.photoIdList(e.photoIds).length || e.photoUrl ? '' : 'No photo or voucher')) + (e.description ? ' · ' + esc(e.description) : '') + '</div>' +
-        PortalPhotos.buttonsHtml('service', e.term, e.uid, e.photoIds) +
+        PortalPhotos.buttonsHtml('service', e.term, e.uid, e.photoIds) + '<div class="rv-total" aria-live="polite"></div>' +
         '<div class="add-row" style="align-items:center;"><label class="check-line" style="margin:0;">Hours <input class="field rv-hours" type="number" step="0.25" value="' + esc(e.hours) + '" style="max-width:90px; margin:0;" title="Adjust hours before approving"></label>' +
         '<select class="field rv-kind" aria-label="Internal or external?" style="max-width:190px; margin:0;">' + [['', 'Internal or external?'], ['external', 'External'], ['internal', 'Internal']].map(function (o) { return '<option value="' + o[0] + '"' + (kindFor(e) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
         '<label class="check-line" style="margin:0;"><input type="checkbox" class="rv-counts" checked> counts as a service event (untick for hours only)</label>' +
@@ -92,6 +105,7 @@
     $('rv-list').querySelectorAll('.cand').forEach(function (card) {
       var d = drafts[cardKey(card)];
       if (d) { card.querySelector('.rv-hours').value = d.hours; card.querySelector('.rv-kind').value = d.kind; card.querySelector('.rv-counts').checked = d.counts; card.querySelector('.rv-note').value = d.note; }
+      showTotals(card);
     });
     PortalPhotos.wire($('rv-list'));
     if (pending.length <= 12) PortalPhotos.loadAll($('rv-list'));
