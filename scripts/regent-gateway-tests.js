@@ -1,0 +1,115 @@
+/**
+ * The regent@ script (portal/apps-script/RegentGateway.gs) exactly as scripts/regent-script.js prints it to be pasted, in a
+ * sandbox with pretended Google services and a pretended database: nothing touches Google, Firebase or a real inbox.
+ * Above all: only the Scribe and exec get in, closed slides never come out, and nobody gets the same minutes twice.
+ * Every name, address and slide is invented. Usage: node scripts/regent-gateway-tests.js
+ */
+'use strict';
+process.env.TZ = 'America/New_York';
+var fs = require('fs'), path = require('path'), vm = require('vm'), R = require('./regent-script.js');
+var root = path.join(__dirname, '..'), pass = 0, fail = 0;
+function eq(name, got, want) { var a = JSON.stringify(got), b = JSON.stringify(want); if (a === b) pass++; else { fail++; console.log('FAIL: ' + name + '\n  got  ' + a + '\n  want ' + b); } }
+var DECK = 'https://docs.google.com/presentation/d/deckdeckdeckdeckdeckdeck01/edit', SRC = R.script();
+
+function minutes(more) { return Object.assign({ title: 'Chapter 2', date: '2027-01-24', present: 3, active: 4, publishedAt: '2027-01-25T10:00:00Z', publishedBy: 'SC', sections: { regent: 'Hello <b>all</b>' } }, more); }
+function world() {
+  return {
+    users: { SC: { name: 'Sam Scribe', email: 'sam@example.com', status: 'active', role: 'brother', perms: { attendance: true } }, AD: { name: 'Ada Admin', email: 'ada@example.com', status: 'active', role: 'admin' },
+      B1: { name: 'Ben Example', email: 'ben@example.com', status: 'active', role: 'brother' }, B2: { name: 'Same Inbox', email: 'BEN@example.com', status: 'active', role: 'brother' }, CO: { name: 'Cora Coop', email: 'cora@example.com', status: 'coop', role: 'brother' }, AB: { name: 'Abe Abroad', email: 'abe@example.com', status: 'abroad', role: 'brother' },
+      PN: { name: 'Pat Pledge', email: 'pat@example.com', status: 'pnm', role: 'pnm' }, AL: { name: 'Al Alum', email: 'al@example.com', status: 'alumnus', role: 'brother' }, PD: { name: 'Pia Pending', email: 'pia@example.com', status: 'pending', role: 'pending' }, OD: { name: 'Odd Record', email: 'odd@example.com', status: 'active', role: 'pending' }, NO: { name: 'No Email', status: 'active', role: 'brother' }, BA: { name: 'Bad', email: 'a@example.com, b@example.com', status: 'active', role: 'brother' } },
+    settings: { currentTerm: 'S27' }, terms: { S27: { status: 'active' } }, minutes: { S27: { m1: minutes() } }, minutesDrafts: { S27: { d1: { title: 'Draft', sections: { regent: 'Not ready' } } } }
+  };
+}
+/** o: { db, sheets: deck json or status code, quota, refuse(to), slow (ms per email) } */
+function gateway(o) {
+  var w = Object.assign({ db: world(), quota: 1500, props: {}, mail: [], fetched: [], logs: [], locked: false, clock: 0 }, o);
+  function answer(code, body) { return { getResponseCode: function () { return code; }, getContentText: function () { return typeof body === 'string' ? body : JSON.stringify(body); } }; }
+  function get(p) { return p.split('/').reduce(function (n, k) { return n && n[k] !== undefined ? n[k] : null; }, w.db); }
+  /** The rules that matter here: a user reads himself; attendance and admin read users, drafts and minutes; members settings and terms. */
+  function may(uid, p) { var u = w.db.users[uid] || {}, big = u.role === 'admin' || (u.perms || {}).attendance; return p === 'users/' + uid || (/^(settings|terms)\b/.test(p) ? u.role !== 'pending' : !!big); }
+  function fetchOne(url, q) {
+    w.fetched.push(url);
+    if (/identitytoolkit/.test(url)) { var t = JSON.parse(q.payload).idToken, uid = /^tok-(\w+)$/.exec(t); return uid ? answer(200, { users: [{ localId: uid[1], email: (w.db.users[uid[1]] || {}).email || 'new@example.com' }] }) : answer(400, {}); }
+    var m = /^https:\/\/thetatauzd-2ab25-default-rtdb\.firebaseio\.com\/(.+)\.json\?auth=tok-(\w+)$/.exec(url);
+    if (m) return w.dbDown ? answer(503, '') : may(m[2], m[1]) ? answer(200, JSON.stringify(get(m[1]))) : answer(401, {});
+    throw new Error('unexpected address ' + url);
+  }
+  function slidesOne(q) {
+    w.fetched.push(q.url); if (q.headers.Authorization !== 'Bearer ya29.secret') throw new Error('no authorization');
+    if (/\/thumbnail\?/.test(q.url)) return w.noPictures ? answer(429, {}) : answer(200, { contentUrl: 'https://pictures.example.com/' + /pages\/([^/]+)\//.exec(q.url)[1] });
+    return typeof w.deck === 'number' ? answer(w.deck, w.deckBody || {}) : answer(200, w.deck);
+  }
+  var box = { console: { log: function (t) { w.logs.push(String(t)); }, warn: function (t) { w.logs.push(String(t)); }, error: function (t) { w.logs.push(String(t)); } },
+    ContentService: { MimeType: { JSON: 'json' }, createTextOutput: function (t) { return { setMimeType: function () { return { text: t }; } }; } },
+    UrlFetchApp: { fetch: fetchOne, fetchAll: function (list) { return list.map(slidesOne); } }, ScriptApp: { getOAuthToken: function () { return 'ya29.secret'; } }, Session: { getEffectiveUser: function () { return { getEmail: function () { return 'regent@thetatauzd.org'; } }; } },
+    LockService: { getScriptLock: function () { return { tryLock: function () { if (w.locked) return false; w.locked = true; return true; }, releaseLock: function () { w.locked = false; } }; } },
+    PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return k in w.props ? w.props[k] : null; }, setProperty: function (k, v) { if (v.length > 9000) throw new Error('too big'); w.props[k] = v; } }; } },
+    MailApp: { getRemainingDailyQuota: function () { return w.quota; }, sendEmail: function (x) { w.clock += w.slow || 0; if (w.refuse && w.refuse(x.to)) throw new Error(w.refuse(x.to)); if (w.quota < 1) throw new Error('Service invoked too many times for one day: email.'); w.quota--; w.mail.push(x); } } };
+  vm.createContext(box); vm.runInContext('(function(){var n=Date.now;Date.now=function(){return n()+__clock()}})()', Object.assign(box, { __clock: function () { return w.clock; } }));
+  vm.runInContext(SRC, box, { filename: 'regent-script' });
+  w.box = box; w.post = function (body) { return JSON.parse(box.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).text); };
+  w.send = function (who, more) { return w.post(Object.assign({ action: 'sendMinutes', idToken: 'tok-' + who, term: 'S27', id: 'm1' }, more)); };
+  w.read = function (who, address) { return w.post({ action: 'readSlides', idToken: 'tok-' + who, slides: address || DECK }); };
+  w.to = function () { return w.mail.map(function (x) { return x.to; }); };
+  return w;
+}
+var g, r;
+
+// ── Who gets in ──
+g = gateway(); eq('ping: the version, without a sign-in', [JSON.parse(g.box.doGet({}).text), g.post({ action: 'ping' })], [{ ok: true, version: 1 }, { ok: true, version: 1 }]);
+eq('only the Scribe and exec send', ['B1', 'CO', 'PN', 'AL', 'PD', 'OD', 'XX'].map(function (who) { return gateway().send(who).code; }), ['not-allowed', 'not-allowed', 'not-allowed', 'not-allowed', 'not-allowed', 'not-allowed', 'not-allowed']);
+eq('and read slides', ['B1', 'PN', 'PD'].map(function (who) { g = gateway({ deck: {} }); r = g.read(who).code; return [r, g.fetched.some(function (u) { return /slides\.googleapis/.test(u); })]; }), [['not-allowed', false], ['not-allowed', false], ['not-allowed', false]]);
+eq('no sign-in, an old one, a made-up one', [{}, { idToken: '' }, { idToken: 'bad' }, { idToken: 5 }, { idToken: new Array(4500).join('x') }].map(function (x) { return gateway().post(Object.assign({ action: 'sendMinutes', term: 'S27', id: 'm1' }, x)).code; }), ['not-signed-in', 'not-signed-in', 'not-signed-in', 'not-signed-in', 'not-signed-in']);
+eq('requests that make no sense', ['', '[]', 'x', '{"action":"rowsFor","idToken":"tok-SC"}', JSON.stringify({ action: 'ping', x: new Array(6000).join('x') })].map(function (b) { return gateway().post(b).code; }), ['bad-request', 'bad-request', 'bad-request', 'bad-request', 'bad-request']);
+eq('a term or id that is really a path', [{ term: '../users' }, { term: 'S27/x' }, { id: 'm1/title' }, { id: '..' }, { id: '' }, { id: null }, { term: null }].map(function (x) { g = gateway(); r = g.send('SC', x).code; return [r, g.mail.length]; }), [1, 1, 1, 1, 1, 1, 1].map(function () { return ['bad-request', 0]; }));
+
+// ── Sending ──
+g = gateway(); r = g.send('SC');
+eq('to every Active, Co-op and Abroad brother, one inbox once', [r, g.to()], [{ ok: true, sent: 5, left: 0, failed: 0, total: 5 }, ['sam@example.com', 'ada@example.com', 'ben@example.com', 'cora@example.com', 'abe@example.com']]);
+eq('one message each, from the chapter, answers to regent@', g.mail.map(function (x) { return [x.name, x.replyTo, /,|;/.test(x.to), 'cc' in x || 'bcc' in x]; }).filter(function (x) { return x[0] !== 'Theta Tau Zeta Delta' || x[1] !== 'regent@thetatauzd.org' || x[2] || x[3]; }), []);
+eq('it says what the page says, markup as text', [g.mail[0].subject, /3 of 4 active brothers present\. Quorum/.test(g.mail[0].body), g.mail[0].htmlBody.indexOf('Hello &lt;b&gt;all') > 0, g.mail[0].body.indexOf('https://www.thetatauzd.org/portal/minutes?term=S27#m-m1') > 0], ['Chapter minutes, Jan 24', true, true, true]);
+eq('a second press sends nothing', [g.send('AD'), g.mail.length], [{ ok: true, sent: 0, left: 0, failed: 0, total: 5 }, 5]);
+g.db.users.N1 = { email: 'new@example.com', status: 'active', role: 'brother' }; r = g.send('SC'); eq('but someone new gets it', [r.sent, g.to()[5]], [1, 'new@example.com']);
+g.db.minutes.S27.m1.correctedAt = '2027-01-26T10:00:00Z'; eq('a correction is a new version for everyone, once', [g.send('SC').sent, g.send('SC').sent], [6, 0]);
+eq('the log of who got it holds no address and no name', /@|Example|Scribe/.test(JSON.stringify(g.props)), false);
+g = gateway(); g.db.users = Object.assign({}, g.db.users); for (var i = 0; i < 200; i++) g.db.users['uid' + String(i).padStart(25, '0')] = { email: 'p' + i + '@example.com', status: 'active' };
+eq('205 people: ids that share their beginning are not taken for one another', [g.send('SC').sent, g.send('SC').sent], [205, 0]);
+for (i = 200; i < 300; i++) g.db.users['uid' + String(i).padStart(25, '0')] = { email: 'p' + i + '@example.com', status: 'active' }; r = g.send('SC'); eq('300 people is a mistake: nothing goes out', [r.code, g.mail.length], ['too-many', 205]);
+g = gateway({ slow: 60000 }); r = g.send('SC'); eq('it stops before Google stops it', [r.sent, r.left], [2, 3]); eq('and goes on where it was', [g.send('SC').sent, g.send('SC').left, g.to().length], [2, 0, 5]);
+g = gateway({ quota: 2 }); r = g.send('SC'); eq('no emails left halfway', [r.sent, r.left, r.failed], [2, 3, 0]); eq('or before the first', [g.send('SC').code, g.locked], ['quota', false]); g.quota = 100; eq('the next day the rest get it', [g.send('SC').sent, new Set(g.to()).size], [3, 5]);
+g = gateway({ refuse: function (to) { return to === 'ben@example.com' ? 'Invalid email: ben@example.com' : ''; } }); r = g.send('SC'); eq('one address that does not work does not stop the others', r, { ok: true, sent: 4, left: 0, failed: 1, total: 5 }); eq('and is not in the log', /ben@/.test(g.logs.join()), false);
+g = gateway({ refuse: function () { return 'Backend is down'; } }); r = g.send('SC'); eq('Google refuses everything: it says so', [r.code, g.props], ['server-error', {}]);
+g = gateway({ locked: true }); eq('two presses at once: the second waits its turn', [g.send('SC').code, g.mail.length], ['busy', 0]);
+eq('drafts, and minutes that are gone, never go to everyone', [{ id: 'd1' }, { id: 'zz' }].map(function (x) { g = gateway(); r = g.send('SC', x).code; return [r, g.mail.length]; }), [['not-found', 0], ['not-found', 0]]);
+g = gateway({ dbDown: true }); eq('the database is down', [g.send('SC').code, g.mail.length], ['server-error', 0]);
+g = gateway(); r = g.send('SC', { id: 'd1', test: true }); eq('a test: the draft, to the officer alone, and it does not count', [r.sent, g.to(), g.mail[0].subject, g.props], [1, ['sam@example.com'], 'Test: Chapter minutes', {}]);
+g = gateway(); g.db.minutesDrafts.S27.m1 = { title: 'Chapter 2', correctedNote: 'Wrong room', sections: { regent: 'My correction' } }; g.send('SC', { test: true }); eq('a test of a correction: the changed text, and what changed', [/My correction/.test(g.mail[0].body), /Hello/.test(g.mail[0].body), /Corrected: Wrong room/.test(g.mail[0].body)], [true, false, true]);
+g = gateway(); g.send('SC', { test: 'yes' }); eq('test has to be true, nothing like it', g.mail.length, 5);
+
+// ── Slides ──
+function shape(type, t) { return { shape: { placeholder: { type: type }, text: { textElements: [{ paragraphMarker: {} }, { textRun: { content: t + '\n', style: {} } }] } } }; }
+function slide(id, title, body, pic) { return { objectId: id, pageElements: [shape('TITLE', title), shape('BODY', body)].concat(pic ? [{ image: {} }] : []) }; }
+var deck = { title: 'Chapter Slides - 01/24/2027', slides: [slide('a', 'Service', 'Cleanup 1/30', true), slide('b', 'The Oath', 'zanzibar', true), slide('c', 'Marshal', 'our motto zanzibar', true), { objectId: 'd', pageElements: [shape('CENTERED_TITLE', 'DECODING')] }, slide('e', 'Key', 'zanzibar', true)] };
+g = gateway({ deck: deck }); r = g.read('SC');
+eq('open slides come back sorted by heading, with the day', [r.ok, r.day, r.slides.map(function (s) { return s.heading; }), r.leftOut.map(function (s) { return s.n; })], [true, '2027-01-24', ['Service'], [2, 3, 4, 5]]);
+eq('nothing closed comes out, nor is it in the log', /zanzibar/.test(JSON.stringify(r) + g.logs.join()), false);
+eq('pictures only of open slides', [r.pictures, g.fetched.filter(function (u) { return /thumbnail/.test(u); }).length], [[{ page: 'a', url: 'https://pictures.example.com/a' }], 1]);
+r = gateway({ deck: deck, noPictures: true }).read('SC'); eq('no pictures: the text still comes', [r.ok, r.pictures, r.noPicture], [true, [], 1]);
+r = gateway({ deck: { title: 'Chapter', slides: Array.apply(null, new Array(45)).map(function (x, i) { return { objectId: 'p' + i, pageElements: [{ shape: { placeholder: { type: 'TITLE' }, text: { textElements: [{ textRun: { content: 'Service\n' } }] } } }, { image: {} }] }; }) } }).read('SC'); eq('more pictures than Google gives at once: the rest is counted', [r.pictures.length, r.noPicture], [40, 5]);
+g = gateway({ deck: 403 }); r = g.read('SC'); eq('a private deck: how to share it', [r.code, /Share.*regent@thetatauzd\.org/.test(r.error)], ['no-access', true]);
+eq('other answers of Google', [gateway({ deck: 404 }).read('SC').code, gateway({ deck: 429 }).read('SC').code, gateway({ deck: 500 }).read('SC').code, gateway({ deck: 403, deckBody: 'Google Slides API has not been used in project 1 before or it is disabled' }).read('SC').code], ['no-access', 'busy', 'server-error', 'not-set-up']);
+g = gateway({ deck: deck }); eq('only the address of a presentation', ['https://docs.google.com/document/d/deckdeckdeckdeckdeckdeck01/edit', 'https://evil.example.com/', '', null, 5].map(function (a) { return g.post({ action: 'readSlides', idToken: 'tok-SC', slides: a }).code; }), ['bad-request', 'bad-request', 'bad-request', 'bad-request', 'bad-request']);
+eq('the sign-in and the key of regent@ never reach the log', /tok-|ya29/.test([gateway({ deck: 500 }), gateway({ dbDown: true })].map(function (x) { x.read('SC'); x.send('SC'); return x.logs.join(); }).join()), false);
+
+// ── The page and the script agree; house rules ──
+var client = fs.readFileSync(path.join(root, 'portal/js/regent-mail.js'), 'utf8'), gs = fs.readFileSync(path.join(root, 'portal/apps-script/RegentGateway.gs'), 'utf8'), conf = fs.readFileSync(path.join(root, 'portal/js/firebase-config.js'), 'utf8');
+eq('the page calls what the script answers', ['readSlides', 'sendMinutes'].filter(function (a) { return client.indexOf("call('" + a + "'") === -1 || gs.indexOf("'" + a + "'") === -1; }), []);
+eq('the same database and key as the site', [/FIREBASE_API_KEY = '([^']+)'/.exec(gs)[1], /FIREBASE_DB_URL = '([^']+)'/.exec(gs)[1]].filter(function (v) { return conf.indexOf(v) === -1; }), []);
+eq('the address in the page is empty or a web app of Google', /REGENT_GATEWAY_URL = '(?:|https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec)';/.test(client), true);
+eq('ES5 like the rest: no arrow, let, const or template string', /=>|\b(?:let|const)\s|`/.test(gs.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), false);
+eq('it may read slides and send mail, nothing more', R.MANIFEST.oauthScopes.map(function (s) { return s.split('/').pop(); }), ['script.external_request', 'presentations.readonly', 'script.send_mail', 'userinfo.email']);
+eq('the README names this version', new RegExp('"ok":true,"version":' + /REGENT_GATEWAY_VERSION = (\d+)/.exec(gs)[1] + '\\}').test(fs.readFileSync(path.join(root, 'portal/apps-script/README.md'), 'utf8').split('# Regent gateway')[1] || ''), true);
+g = gateway({ deck: deck }); g.box.CHECK_DECK = DECK; g.box.setup(); eq('setup says that everything is there, and sends nothing', [/complete/.test(g.logs[0]), /regent@/.test(g.logs[1]), /read 1 slides, left out 4/.test(g.logs[2]), g.mail.length], [true, true, true, 0]);
+
+console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
+process.exit(fail ? 1 : 0);

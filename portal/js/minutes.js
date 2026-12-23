@@ -6,26 +6,9 @@
   function $(id) { return document.getElementById(id); }
   function show(id, on) { $(id).classList.toggle('hidden', !on); }
 
-  function linksHtml(links) {
-    return '<ul class="minutes-links">' + links.map(function (l) {
-      var url = M.safeUrl(l.url), label = esc(l.label || url);
-      return '<li>' + (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + label + '</a>' : label) + (l.due ? ' <span class="muted-note">due ' + esc(C.shortDate(l.due)) + '</span>' : '') + '</li>';
-    }).join('') + '</ul>';
-  }
-
   function meetingHtml(m, open) {
-    var body = '', links = M.list(m.links), business = M.list(m.business), slides = M.safeUrl(m.slidesUrl);
-    var facts = [m.place, M.timesText(m)].filter(Boolean).join(', ');
-    if (facts) body += '<p class="card-sub">' + esc(facts) + '</p>';
-    if (M.presentText(m, S)) body += '<p class="card-sub">' + esc(M.presentText(m, S)) + '</p>';
-    if (m.correctedAt) body += '<p class="minutes-fixed">Corrected ' + esc(C.shortDate(new Date(m.correctedAt))) + (m.correctedNote ? ': ' + esc(m.correctedNote) : '') + '</p>';
-    if (slides) body += '<p><a class="btn secondary" href="' + esc(slides) + '" target="_blank" rel="noopener">Open the slides</a></p>';
-    if (links.length) body += '<h3>Links and forms</h3>' + linksHtml(links);
-    if (business.length) body += '<h3>New business</h3><ul class="minutes-business">' + business.map(function (b) {
-      return '<li><strong>' + esc(b.what) + '</strong><span>' + esc(M.voteText(b)) + '</span>' + (b.note ? M.textHtml(b.note) : '') + '</li>';
-    }).join('') + '</ul>';
-    M.SECTIONS.forEach(function (s) { var t = (m.sections || {})[s[0]]; if (t) body += '<h3>' + esc(s[1]) + '</h3><div class="minutes-text">' + M.textHtml(t) + '</div>'; });
-    return '<details class="portal-card card-collapse"' + (open ? ' open' : '') + ' id="m-' + esc(m.key) + '"><summary><h2>' + esc(m.title || 'Chapter') + '</h2><span class="minutes-day">' + esc(C.shortDate(m.date)) + '</span></summary>' + body + '</details>';
+    var fixed = m.correctedAt ? '<p class="minutes-fixed">Corrected ' + esc(C.shortDate(new Date(m.correctedAt))) + (m.correctedNote ? ': ' + esc(m.correctedNote) : '') + '</p>' : '';
+    return '<details class="portal-card card-collapse"' + (open ? ' open' : '') + ' id="m-' + esc(m.key) + '"><summary><h2>' + esc(m.title || 'Chapter') + '</h2><span class="minutes-day">' + esc(C.shortDate(m.date)) + '</span></summary>' + fixed + M.pageHtml(m, S) + '</details>';
   }
 
   function load(t) {
@@ -33,15 +16,16 @@
     return PortalOps.db.ref('minutes/' + t).once('value').then(function (s) {
       if (t !== term) return;   // another semester was picked meanwhile
       S = PortalOps.termSettings(siteS, t, terms[t]);
-      var all = s.val() || {}, rows = M.sorted(all), due = t === PortalOps.currentTerm() ? M.dueSoon(all, C.ymd(new Date())) : [];
+      var all = s.val() || {}, rows = M.sorted(all), now = t === PortalOps.currentTerm(), today = C.ymd(new Date()), due = now ? M.dueSoon(all, today) : [], next = now ? M.comingUp(all, today) : [];
       var want = (location.hash || '').slice(3), found = rows.some(function (m) { return m.key === want; }), linked = rows.filter(function (m) { return M.list(m.links).length; });   // #m-<key>, as in the email
       $('mn-term').textContent = C.termLabel(terms[t], t);
+      show('card-next', next.length > 0); $('mn-next').innerHTML = M.datesHtml(next);
       show('card-due', due.length > 0);
       $('mn-due').innerHTML = due.map(function (l) { return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener"><span>' + esc(l.label) + '<br><span class="muted-note">Due ' + esc(C.shortDate(l.due)) + '</span></span></a>'; }).join('');
       $('mn-list').innerHTML = rows.length ? rows.map(function (m, i) { return meetingHtml(m, found ? m.key === want : i === 0); }).join('')
         : '<div class="portal-card"><p class="section-empty">No minutes yet for ' + esc(C.termName(t)) + '. They show here once the Scribe publishes them.</p></div>';
       show('card-links', linked.length > 0);
-      $('mn-links').innerHTML = linked.map(function (m) { return '<h3>' + esc(C.shortDate(m.date)) + ', ' + esc(m.title || 'Chapter') + '</h3>' + linksHtml(M.list(m.links)); }).join('');
+      $('mn-links').innerHTML = linked.map(function (m) { return '<h3>' + esc(C.shortDate(m.date)) + ', ' + esc(m.title || 'Chapter') + '</h3>' + M.linksHtml(M.view(m, S).links); }).join('');
     });
   }
 

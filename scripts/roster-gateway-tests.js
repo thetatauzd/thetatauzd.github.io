@@ -563,7 +563,7 @@ ok(rosterReadme.length > 0, 'the README has the Chapter roll gateway section');
 ok(rosterReadme.indexOf('ROSTER_GATEWAY_VERSION') !== -1 && rosterReadme.indexOf('"version":2') !== -1, 'the README names ROSTER_GATEWAY_VERSION and shows the version 2 ping');
 ok(/Version: \*\*New version\*\*/.test(rosterReadme) && /Manage deployments/.test(rosterReadme), 'the README has the redeploy steps (Manage deployments, New version)');
 ok(/rowsFor/.test(rosterReadme) && /exec only/i.test(rosterReadme), 'the README says rowsFor returns contact details to exec only');
-ok(/There are \*\*two\*\*/.test(readme.slice(0, rStart === -1 ? readme.length : rStart)), 'the README intro still says there are two gateways');
+ok(/There are \*\*three\*\*/.test(readme.slice(0, rStart === -1 ? readme.length : rStart)), 'the README intro says there are three gateways');
 var testsSrc = fs.readFileSync(__filename, 'utf8'), worldSrc = fs.readFileSync(path.join(__dirname, 'lib/roster-gateway-world.js'), 'utf8');
 var rosterJs = fs.readFileSync(path.join(root, 'portal/js/roster.js'), 'utf8');
 ok(!/[\u2014]/.test(gsSrc) && !/[\u2014]/.test(rosterReadme) && !/[\u2014]/.test(testsSrc) && !/[\u2014]/.test(worldSrc) && !/[\u2014]/.test(rosterJs),

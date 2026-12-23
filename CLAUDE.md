@@ -62,7 +62,10 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
   (excuses, service) or `canLogPd` (PD hours, no pledges) must agree.
 - Chapter minutes (`minutes`, `minutesDrafts`): brothers read what is published, pledges and pending sign-ups never; a
   draft only `attendance` holders and admins. The rules and `PortalAuth.canReadMinutes` must agree. Counts, never names
-  of who was absent. Exec meeting notes stay in Google Docs.
+  of who was absent. Exec meeting notes stay in Google Docs. They are filled in from the chapter slides by
+  `js/minutes-import.js`, which must keep leaving out closed chapter (oath, ritual, decoding, nominations, voting codes). The
+  regent@ script holds a copy of `ops-core.js`, `minutes-core.js` and `minutes-import.js`: after changing one, it has to be
+  pasted again (`scripts/regent-script.js`, see `portal/apps-script/README.md`).
 - Negative demerit totals are allowed (owner's decision, December 2026): never clamp a total at zero.
 - Member records (`memberRecords`: GPA, phone, emails, birthday), the semester answers (`updates`), `updateMarks` and
   `earlyAlum` are readable only by the brother, `members` holders and admins; `memberProfiles`, `memberPhotos` and

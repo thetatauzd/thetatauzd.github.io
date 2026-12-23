@@ -40,16 +40,38 @@ old term. The September 2026 lock-in was credited by hand from the old sheet; le
 it to Lock In would credit it twice).
 
 **Write minutes** (Chapter Ops menu)
-1. Press **New minutes** and pick the chapter from the events list. The title, date, start time and count present fill in
-   from roll call, so take roll first.
-2. Paste each slide under its heading. Put every form under **Links and forms** with its due date: brothers see it under
-   Due soon until that day. Put motions and votes under **New business**.
-3. The draft saves itself and only officers can see it. The line at the bottom of the screen says whether it is saved. Press **Publish** when it is ready. Every brother can then read
-   it; pledges cannot.
-4. **Copy for email** copies the whole text, ready to paste into the email you send the chapter.
+1. Take roll first. Then press **Write up Chapter ...**: it picks the latest chapter without minutes and fills in the title,
+   date, start time and count present. **New minutes** is for any other meeting.
+2. Get the slides in. Paste the address of the chapter slides and press **Fill in from the slides** (it works once the regent@
+   script is set up; share the deck, or its folder, with regent@thetatauzd.org as a viewer). Or open **Paste the text of the
+   slides instead**: in Google Slides choose File, Download, Plain text, copy all of it, paste it and press **Fill in from this
+   text**. Pasted text has no links or QR codes: add those yourself. A slide whose heading is not a chair's ends up under the
+   chair before it.
+3. The page sorts it: dates to **Coming up**, addresses and QR codes to **Forms and links**, the New business slides to
+   **Votes**, the rest under each chair. Trim it. **Move to...** sends a line or a report to another part. Under the button it
+   lists slides whose heading it does not know (press **Add to ...** to use one) and slides that are only a picture.
+4. The oath, ritual review, decoding, nominations, votes on people and voting codes are left out by themselves. **Left out**
+   says which slides (for pasted text: how many parts, and after which chair). After a ritual slide everything is left out up
+   to the next big divider, such as EXEC REPORTS, NEW BUSINESS or CHAIR OF THE WEEK, so end closed chapter with one. The same
+   goes for a Nominations slide without names, a date or a form on it: the names are on the slides that follow. In between,
+   only the lines of a calendar that have a date stay. When in doubt a slide is left out, so look at the list and type what
+   is missing. The heading of a closed slide has to be typed text: a picture of a word is not seen. Still read the result
+   before you publish.
+5. Give every form a due date: brothers see it under **Due soon** until that day. Set the result of each vote.
+6. The draft saves itself and only officers can see it. The line at the bottom of the screen says whether it is saved.
+7. **Look it over and publish** shows the email exactly as brothers will get it. **Send me a test** sends it only to you.
+   **Publish and email it** posts the minutes and emails every Active, Co-op and Abroad brother from regent@. Every brother
+   can then read them; pledges cannot, and get no email.
+8. Until the regent@ script is set up, press **Copy for email** and paste into the email you send the chapter. The layout
+   and links come along.
+- The minutes do not link to the slides unless you tick **Put a link to these slides on the minutes page**. The link opens every
+  slide, closed chapter too. The email never has it.
 - Leave out ritual, anything said about a pledge, names next to demerits or money, phone numbers and payment addresses.
   The page warns about what it can spot, not everything.
-- To fix something later, open it, change it, say what changed and publish again. Brothers see "Corrected" and your note.
+- To fix something later, open it, change it, say what changed and publish again. Brothers see "Corrected" and your note,
+  in the email too.
+  A correction is emailed only if you tick the box.
+- If the email did not go out, or not to everyone, press **Email brothers**. Nobody gets the same version twice.
 - If it says someone else changed these minutes, your text is still on the screen. Copy what you need, then press **Open
   the newer version** at the bottom.
 - Lost signal: keep the page open and it saves when you are back. If it closed, open Write minutes on the same phone or
@@ -420,7 +442,7 @@ and the sections follow what your capability may read.
 - **Stats**: standing, demerits with a dated history, free chapter absences left,
   attendance, dues and fees, service hours, PD hours, pledge progress for PNMs, and **Past terms** (from Spring 2027). The portal
   home shows one "Your standing" card: Demerits, Standing, Balance due, Service hours and, from Spring 2027, PD hours.
-- **Chapter minutes** (brothers): what happened at each chapter, the forms due soon, and every link by week.
+- **Chapter minutes** (brothers): what is coming up, the forms due soon, what happened at each chapter, and every form and link by week.
 - **Request an excuse**: tick every event it covers. For partial absences choose *Arriving late* or *Leaving early*
   (you'll be marked present). Send it 24 h ahead. For sickness the bylaws ask for a doctor's note; a photo of it is optional. Take it back while it is pending. Only you,
   the exec officers and admins can read your reason.
