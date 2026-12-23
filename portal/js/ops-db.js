@@ -401,7 +401,7 @@
       var ref = db.ref('serviceBoard/' + term);
       return Promise.all([facts || loadTermFacts(term, ['service']), db.ref('familyTree/members').once('value'), ref.once('value')]).then(function (r) {
         if ((r[0].denied || []).length || !Object.keys(r[0].directory || {}).length) throw new Error('the hours could not be read');
-        var board = C.serviceBoard({ term: term, service: r[0].service, directory: r[0].directory, settings: r[0].settings,
+        var board = C.serviceBoard({ term: term, service: r[0].service, directory: r[0].directory, settings: r[0].settings, termRecord: r[0].termRecord, saved: r[2].val(),
           classes: global.FamilyTreeCore.classByUid(r[1].val() || {}, r[0].directory) });
         if (r[2].val() && C.serviceBoardText(r[2].val()) === C.serviceBoardText(board)) return false;
         board.updatedAt = new Date().toISOString();

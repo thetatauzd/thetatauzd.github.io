@@ -11,6 +11,7 @@
   var esc = C.esc, fmtDate = C.shortDate;   // 'Sep 10'; the year only when it is not this year
   var me = null, S = null, term = null, all = null, prev = null, prevSvc = {}, prevRec = {};
   var bkSel = {}, weekStart = null;
+  var drafts = {};   // what the chair already changed on the review cards (term/uid/id): the list is drawn again after every approval
 
   function $(id) { return document.getElementById(id); }
   function setStatus(id, msg, kind) { var el = $(id); el.textContent = msg || ''; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
@@ -31,6 +32,11 @@
       all = r[0]; S = r[0].settings; prevSvc = r[1]; prevRec = r[2]; renderAll();
       PortalOps.updateServiceBoard(me, term, all);   // after every change here, and once when the page opens
     });
+  }
+  /** Hours of the term before that nobody ever counted (its board is missing): count them once, when the page opens. */
+  function countPrevious() {
+    if (!prev || !Object.keys(prevSvc).some(function (uid) { return C.values(prevSvc[uid]).some(function (e) { return e.status === 'approved'; }); })) return;
+    PortalOps.db.ref('serviceBoard/' + prev).once('value').then(function (s) { if (!s.exists()) return PortalOps.updateServiceBoard(me, prev); }).catch(function () {});
   }
   function termRecFor(t) { return t === term ? (all.termRecord || {}) : prevRec; }
   function termLabel(t) { var rec = termRecFor(t); return rec.label || t; }
@@ -56,6 +62,12 @@
 
   // ── Review queue ──
 
+  function cardKey(card) { return card.getAttribute('data-term') + '/' + card.getAttribute('data-uid') + '/' + card.getAttribute('data-id'); }
+  function keepDraft(ev) {
+    var card = ev.target.closest('.cand');
+    if (card) drafts[cardKey(card)] = { hours: card.querySelector('.rv-hours').value, kind: card.querySelector('.rv-kind').value, counts: card.querySelector('.rv-counts').checked, note: card.querySelector('.rv-note').value };
+  }
+
   function renderReview() {
     var list = [];
     function collect(svc, t) {
@@ -76,6 +88,10 @@
         '<button type="button" class="btn btn-primary btn-small rv-act" data-v="approved" style="margin:0;">Approve</button>' +
         '<button type="button" class="btn danger btn-small rv-act" data-v="denied" style="margin:0;">Deny</button></div><div class="status-line rv-msg"></div></div>';
     }).join('') : '<p class="section-empty">All caught up.</p>';
+    $('rv-list').querySelectorAll('.cand').forEach(function (card) {
+      var d = drafts[cardKey(card)];
+      if (d) { card.querySelector('.rv-hours').value = d.hours; card.querySelector('.rv-kind').value = d.kind; card.querySelector('.rv-counts').checked = d.counts; card.querySelector('.rv-note').value = d.note; }
+    });
     PortalPhotos.wire($('rv-list'));
     if (pending.length <= 12) PortalPhotos.loadAll($('rv-list'));
     $('rv-list').querySelectorAll('.rv-act').forEach(function (b) {
@@ -101,6 +117,7 @@
           upd.countsAsEvent = card.querySelector('.rv-counts').checked;
         }
         PortalOps.db.ref('service/' + t + '/' + uid + '/' + id).update(upd).then(function () {
+          delete drafts[cardKey(card)];
           PortalOps.logChange(t, 'service', uid, v + (v === 'approved' ? ' ' + upd.hours + 'h ' + upd.kind : '') + ' for ' + name(uid), me);
           if (v === 'approved' && t !== term) PortalOps.updateServiceBoard(me, t);
           // A straggler changes the closed term's hours, but the current term's roll-overs were fixed at the start.
@@ -212,7 +229,8 @@
       $('bk-none').addEventListener('click', function () { bkSel = {}; renderBulkList(); });
       $('pg-search').addEventListener('input', renderProgress);
       $('pg-filter').addEventListener('change', renderProgress);
-      return reload();
+      ['input', 'change'].forEach(function (t) { $('rv-list').addEventListener(t, keepDraft); });
+      return reload().then(countPrevious);
     }).catch(PortalAuth.loadFailed);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

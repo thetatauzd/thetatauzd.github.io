@@ -820,7 +820,7 @@
     var eventsShort = Math.max(0, eventsRequired - distinctEvents);
     return {
       approvedHours: approved, pendingHours: pending, distinctEvents: distinctEvents,
-      internalHours: byKind.internal, externalHours: byKind.external,
+      internalHours: round2(byKind.internal), externalHours: round2(byKind.external),
       hoursRequired: hoursRequired, eventsRequired: eventsRequired,
       hoursShort: hoursShort, eventsShort: eventsShort,
       extraHours: Math.max(0, approved - hoursRequired),
@@ -833,56 +833,77 @@
   /**
    * The two kinds of service hours in the Standards Board procedures: internal helps the fraternity (rush, a philanthropy
    * build day), external helps the community. The brother picks one, the Service Chair has the last word. '' when nobody
-   * said, as in all of Fall 2026. The kind changes no demerit: only the total and the events do.
+   * said (entries approved before December 23, 2026). The kind changes no demerit: only the total and the events do.
    */
   function serviceKind(v) { return v === 'internal' || v === 'external' ? v : ''; }
 
   // ── Service leaderboard (serviceBoard/{term}) ──
 
-  /** How many people the leaderboard names. A class with fewer people than BOARD_CLASS_MIN is left out: its average would be somebody's own hours. */
+  /** How many people the leaderboard names, and how many of a class have to be outside those before its average may show. */
   var BOARD_TOP = 10, BOARD_CLASS_MIN = 3;
+  /** The hours of the pledges of this term were kept on a list of their own and are not on the site: their class average and "who is done" would be wrong. */
+  var PLEDGE_HOURS_ELSEWHERE = 'F26';
 
   /**
-   * The finished leaderboard of a term, for every approved member to read, so that nobody's low hours leave the service
-   * node. x: { term, service: service/{term}, directory, settings (the term's), classes: uid -> pledge class }.
+   * The finished leaderboard of a term, for every approved member to read. Nobody outside the first ten is named, and what
+   * is in it does not give anyone's hours away: a class shows only when everyone in it is named, or when three or more are
+   * not and they have hours between them; and the total is rounded to ten.
+   * x: { term, service: service/{term}, directory, settings (the term's), classes: uid -> pledge class, termRecord:
+   * terms/{term}, saved: the board that is there now }.
    *   top       the first BOARD_TOP people by approved hours: { uid, hours, internal, external, group }, highest first
    *   tied      how many more have the same hours as the last one named
    *   classes   the average of everyone in a pledge class who owes hours, and of the pledges: { name, people, each }
-   *   hours     all approved hours; owing: how many people owe hours; met: how many of those have the hours and the events
-   *   split     true once an approved entry says internal or external
+   *   hours     all approved hours, to the nearest ten; owing: how many people owe hours; met: how many of those are done
+   *   split     true when at least half of the hours are marked internal or external: before that the two columns mislead
+   * A closed term keeps the classes, owing and met it was saved with: who was active or a pledge then is not in the
+   * directory any more. Without a saved board they are left out.
    */
   function serviceBoard(x) {
-    var dir = x.directory || {}, service = x.service || {}, classes = x.classes || {}, rows = [], groups = {};
-    var out = { hours: 0, owing: 0, met: 0, split: false, tied: 0, top: [], classes: [] };
+    var dir = x.directory || {}, service = x.service || {}, classes = x.classes || {}, rows = [], groups = {}, named = {}, total = 0, marked = 0;
+    var out = { hours: 0, owing: 0, met: 0, split: false, tied: 0, top: [], classes: [] }, saved = x.saved || {};
     Object.keys(dir).forEach(function (uid) {
       var d = dir[uid];
       if (!d || d.status === 'pending') return;
-      var s = serviceSummary(service[uid], x.settings, { pnm: pledgeRules(d, x.term) }), hours = round2(s.approvedHours);
-      var group = d.status === 'pnm' ? 'Pledges' : String(classes[uid] || '').slice(0, 40);
-      out.hours += hours;
-      if (s.internalHours || s.externalHours) out.split = true;
-      if (hours > 0) rows.push({ uid: uid, name: String(d.name || ''), hours: hours, internal: round2(s.internalHours), external: round2(s.externalHours), group: group });
-      if (!owesHours(d, x.term, x.settings)) return;
-      out.owing++; if (s.met) out.met++;
-      if (group) { var g = groups[group] || (groups[group] = { name: group, people: 0, sum: 0 }); g.people++; g.sum += hours; }
+      var s = serviceSummary(service[uid], x.settings, { pnm: pledgeRules(d, x.term) }), r = { uid: uid, name: String(d.name || ''), hours: round2(s.approvedHours), internal: s.internalHours, external: s.externalHours };
+      r.group = d.status === 'pnm' ? 'Pledges' : String(classes[uid] || '').slice(0, 40);
+      total += r.hours; marked += r.internal + r.external;
+      r.owes = owesHours(d, x.term, x.settings) && !(x.term === PLEDGE_HOURS_ELSEWHERE && pledgeRules(d, x.term));
+      if (r.owes) { out.owing++; if (s.met) out.met++; }
+      rows.push(r);
     });
     rows.sort(function (a, b) { return b.hours - a.hours || a.name.localeCompare(b.name) || (a.uid < b.uid ? -1 : 1); });
-    out.top = rows.slice(0, BOARD_TOP).map(function (r) { return { uid: r.uid, hours: r.hours, internal: r.internal, external: r.external, group: r.group }; });
-    if (rows.length > BOARD_TOP) out.tied = rows.slice(BOARD_TOP).filter(function (r) { return r.hours === rows[BOARD_TOP - 1].hours; }).length;
-    out.classes = Object.keys(groups).map(function (k) { return groups[k]; }).filter(function (g) { return g.people >= BOARD_CLASS_MIN; })
+    var having = rows.filter(function (r) { return r.hours > 0; });
+    out.top = having.slice(0, BOARD_TOP).map(function (r) { named[r.uid] = true; return { uid: r.uid, hours: r.hours, internal: r.internal, external: r.external, group: r.group }; });
+    if (having.length > BOARD_TOP) out.tied = having.slice(BOARD_TOP).filter(function (r) { return r.hours === having[BOARD_TOP - 1].hours; }).length;
+    out.hours = Math.round(total / 10) * 10;
+    out.split = marked > 0 && marked * 2 >= total;
+    if (isClosedTerm(x.termRecord)) {
+      out.owing = saved.owing || 0; out.met = saved.met || 0;
+      out.classes = boardList(saved.classes).map(function (g) { return { name: g.name, people: g.people, each: g.each }; });
+      return out;
+    }
+    rows.forEach(function (r) {
+      if (!r.owes || !r.group) return;
+      var g = groups[r.group] || (groups[r.group] = { name: r.group, people: 0, sum: 0, others: 0, othersSum: 0 });
+      g.people++; g.sum += r.hours;
+      if (!named[r.uid]) { g.others++; g.othersSum += r.hours; }
+    });
+    out.classes = Object.keys(groups).map(function (k) { return groups[k]; })
+      .filter(function (g) { return g.people >= BOARD_CLASS_MIN && (g.others === 0 || (g.others >= BOARD_CLASS_MIN && g.othersSum > 0)); })
       .map(function (g) { return { name: g.name, people: g.people, each: Math.round(g.sum / g.people * 10) / 10 }; })
       .sort(function (a, b) { return b.each - a.each || a.name.localeCompare(b.name); });
-    out.hours = round2(out.hours);
     return out;
   }
+
+  /** A list as the database gives it back: an array, or an object with number keys. */
+  function boardList(v) { return Array.isArray(v) ? v.filter(Boolean) : values(v); }
 
   /** The leaderboard as one line of text, to see whether a saved one (the database drops empty lists) still says the same. updatedAt is left out. */
   function serviceBoardText(b) {
     b = b || {};
-    function list(v) { return Array.isArray(v) ? v : values(v); }
     return JSON.stringify([b.hours || 0, b.owing || 0, b.met || 0, !!b.split, b.tied || 0,
-      list(b.top).map(function (r) { return [r.uid, r.hours, r.internal || 0, r.external || 0, r.group || '']; }),
-      list(b.classes).map(function (g) { return [g.name, g.people, g.each]; })]);
+      boardList(b.top).map(function (r) { return [r.uid, r.hours, r.internal || 0, r.external || 0, r.group || '']; }),
+      boardList(b.classes).map(function (g) { return [g.name, g.people, g.each]; })]);
   }
 
   /** Places for rows that are sorted by hours: the same hours share a place, and the next one counts on (1, 2, 2, 4). */
@@ -2179,7 +2200,7 @@
     computeStanding: computeStanding,
     buyoutFor: buyoutFor,
     serviceSummary: serviceSummary, serviceKind: serviceKind,
-    serviceBoard: serviceBoard, serviceBoardText: serviceBoardText, places: places, BOARD_TOP: BOARD_TOP,
+    serviceBoard: serviceBoard, serviceBoardText: serviceBoardText, places: places, boardList: boardList, BOARD_TOP: BOARD_TOP, round2: round2,
     owesHours: owesHours,
     pdApplies: pdApplies, owesPd: owesPd,
     pdSummary: pdSummary,

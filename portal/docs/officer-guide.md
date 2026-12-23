@@ -204,13 +204,15 @@ stays owed there.
 - Deny with a note so they know why.
 - Last term's late entries show in the queue with their term and can still be approved. Then ask Standards to fix that
   brother's roll-over.
-- Event your committee ran: **Credit hours in bulk**, type the event name, hours and date, tick who came,
+- Event your committee ran: **Credit hours in bulk**, type the event name, hours and date, pick internal or external, tick who came,
   **Credit selected**. Future or pre-term dates are refused, and a credit with the same event and date replaces the
   earlier one.
 - Member Record (tap a name on the progress list): edit an approved entry's hours, internal or external, or "counts as a service event".
 - **Service leaderboard** (your name at the top right, or the link on the Progress card): the ten people with the most
-  hours and the average of each pledge class. It counts itself when you approve hours. In chapter, open it on the laptop
-  at the projector and press **Show on the big screen**; Escape closes it.
+  hours and the average of each pledge class. It counts itself when you open this page or approve hours. A class is left
+  out while its average would give one or two people's hours away, and Fall 2026 has no average for that term's pledges
+  (their hours were kept on a separate list). After a semester closes, a late approval still changes the ten people, not the averages.
+  In chapter, open it on the laptop at the projector and press **Show on the big screen**; Escape closes it.
 - The week board is the weekly leaderboard.
 
 ---

@@ -13,60 +13,69 @@
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function list(v) { return Array.isArray(v) ? v : C.values(v); }
   function hours(n) { return n + (n === 1 ? ' hour' : ' hours'); }
   function read(p) { return db.ref(p).once('value').then(function (s) { return s.val(); }); }
 
-  /** The table of people. Someone who left the chapter's list since is not named. */
+  /** The table of people. b.top: only people who are still in the directory (show). */
   function drawPeople(b) {
-    var rows = list(b.top).filter(function (r) { return names[r.uid]; }), place = C.places(rows), most = rows.length ? rows[0].hours : 0, table = $('sb-top');
+    var rows = b.top, place = C.places(rows), most = rows.length ? rows[0].hours : 0, table = $('sb-top');
     table.textContent = ''; table.classList.toggle('hidden', !rows.length);
-    if (!rows.length) return 0;
+    if (!rows.length) return;
     var head = el('tr');
-    [['Place', 'sb-place'], ['Name', '']].concat(b.split ? [['Internal', 'sb-num'], ['External', 'sb-num']] : [], [['Hours', 'sb-num']]).forEach(function (h) { var th = el('th', h[1], h[0]); th.setAttribute('scope', 'col'); head.appendChild(th); });
+    [['Place', 'sb-place'], ['Name', '']].concat(b.split ? [['Internal', 'sb-num sb-kind'], ['External', 'sb-num sb-kind']] : [], [['Hours', 'sb-num']]).forEach(function (h) { var th = el('th', h[1], h[0]); th.setAttribute('scope', 'col'); head.appendChild(th); });
     var top = el('thead'), body = el('tbody'); top.appendChild(head); table.appendChild(top); table.appendChild(body);
     rows.forEach(function (r, i) {
       var tr = el('tr', (place[i] <= 3 ? 'sb-first' : '') + (r.uid === me.uid ? ' sb-me' : '')), who = el('td', 'sb-who'), bar = el('span', 'sb-bar'), fill = el('span');
-      var at = el('td', 'sb-place'); at.appendChild(el('span', '', place[i])); tr.appendChild(at);
+      var at = el('td', 'sb-place'), marked = r.internal || r.external; at.appendChild(el('span', '', place[i])); tr.appendChild(at);
       who.appendChild(el('span', 'sb-name', names[r.uid])); if (r.group) who.appendChild(el('span', 'sb-group', r.group === 'Pledges' ? 'Pledge' : r.group));
+      if (b.split && marked) who.appendChild(el('span', 'sb-split', (r.internal || 0) + ' internal, ' + (r.external || 0) + ' external'));   // a phone has no room for the two columns
       bar.setAttribute('aria-hidden', 'true'); fill.style.width = Math.max(2, Math.round(r.hours / most * 100)) + '%'; bar.appendChild(fill); who.appendChild(bar);
       tr.appendChild(who);
-      if (b.split) { tr.appendChild(el('td', 'sb-num', r.internal || 0)); tr.appendChild(el('td', 'sb-num', r.external || 0)); }
+      if (b.split) { tr.appendChild(el('td', 'sb-num sb-kind', marked ? r.internal || 0 : '—')); tr.appendChild(el('td', 'sb-num sb-kind', marked ? r.external || 0 : '—')); }
       tr.appendChild(el('td', 'sb-num sb-total', r.hours));
       body.appendChild(tr);
     });
-    return rows.length;
   }
 
   function drawClasses(b) {
-    var ol = $('sb-classes'), all = list(b.classes); ol.textContent = '';
-    all.forEach(function (g) {
+    var ol = $('sb-classes'); ol.textContent = '';
+    b.classes.forEach(function (g) {
       var li = el('li'); li.appendChild(el('span', 'sb-class', g.name)); li.appendChild(el('span', 'sb-people-n', g.people + ' people')); li.appendChild(el('strong', '', g.each)); ol.appendChild(li);
     });
-    $('sb-classes-card').classList.toggle('hidden', !all.length);
+    $('sb-classes-card').classList.toggle('hidden', !b.classes.length);
   }
 
   /** The line about the reader himself. sum: his own approved hours, null when they could not be read. */
   function mineText(b, sum) {
     if (sum === null) return '';
-    var rows = list(b.top), at = rows.map(function (r) { return r.uid; }).indexOf(me.uid), last = rows[rows.length - 1];
+    var rows = b.top, at = rows.map(function (r) { return r.uid; }).indexOf(me.uid), last = rows[rows.length - 1];
     if (at !== -1) return 'You have ' + hours(sum) + ', number ' + C.places(rows)[at] + '.';
     var have = sum ? 'You have ' + hours(sum) + ' approved.' : 'You have no approved hours ' + (term === now ? 'yet.' : 'that semester.');
-    return have + (rows.length >= C.BOARD_TOP && last && last.hours > sum ? ' Number ' + rows.length + ' has ' + last.hours + '.' : '');
+    return have + (rows.length >= C.BOARD_TOP && last.hours > sum ? ' Number ' + C.places(rows)[rows.length - 1] + ' has ' + last.hours + '.' : '');
+  }
+
+  /** The lines under the table. saved: serviceBoard/{term}, null when nobody has counted the term yet. */
+  function noteText(saved, b) {
+    if (!saved) return 'The hours of ' + C.termName(term) + ' have not been counted yet. They show here once the Service Chair has opened the Service hours page.';
+    if (!b.last) return 'No approved hours yet in ' + C.termName(term) + '.';
+    return [b.tied ? b.tied + ' more ' + (b.tied === 1 ? 'has ' : 'have ') + hours(b.last.hours) + ' too.' : '',
+      b.hours ? 'About ' + hours(b.hours) + ' approved in all.' : '',
+      b.owing ? (b.met || 0) + ' of ' + b.owing + ' have all their hours and events.' : ''].filter(Boolean).join(' ');
+  }
+
+  function draw(saved, sum) {
+    var all = C.boardList((saved || {}).top), b = Object.assign({}, saved, { last: all[all.length - 1], top: all.filter(function (r) { return names[r.uid]; }), classes: C.boardList((saved || {}).classes) });
+    drawPeople(b); drawClasses(b); $('sb-mine').textContent = mineText(b, sum); $('sb-note').textContent = noteText(saved, b);
   }
 
   function show(t) {
-    term = t; $('sb-term').textContent = C.termName(t);
-    var mine = read('service/' + t + '/' + me.uid).then(function (v) { return C.serviceSummary(v, settings).approvedHours; }, function () { return null; });
+    term = t; $('sb-term').textContent = C.termName(t); $('page-status').textContent = 'Loading…';
+    draw({}, null); $('sb-note').textContent = '';   // nothing of the semester shown before
+    var mine = read('service/' + t + '/' + me.uid).then(function (v) { return C.round2(C.serviceSummary(v, settings).approvedHours); }, function () { return null; });
     return Promise.all([read('serviceBoard/' + t), mine]).then(function (r) {
       if (term !== t) return;   // another semester was picked meanwhile
-      var b = r[0] || {}, n = drawPeople(b);
-      drawClasses(b);
-      $('sb-mine').textContent = n ? mineText(b, r[1]) : '';
-      $('sb-note').textContent = !n ? 'No approved hours yet in ' + C.termName(t) + '.'
-        : (b.tied ? b.tied + ' more ' + (b.tied === 1 ? 'has ' : 'have ') + hours(list(b.top)[n - 1].hours) + ' too. ' : '') + hours(b.hours || 0) + ' approved in all. ' + (b.met || 0) + ' of ' + (b.owing || 0) + ' have all their hours and events.';
-      $('page-status').textContent = ''; $('sb-body').classList.remove('hidden');
-    });
+      draw(r[0], r[1]); $('page-status').textContent = ''; $('sb-body').classList.remove('hidden');
+    }, function (err) { if (term === t) throw err; });
   }
 
   // ── The big screen ──

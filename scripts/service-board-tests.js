@@ -37,7 +37,7 @@ function open(page, db, uid, o) {
 }
 function done(hours, o) { return Object.assign({ eventName: 'Food bank', hours: hours, date: '2027-02-01', status: 'approved', countsAsEvent: true }, o); }
 function world() {
-  return { settings: { currentTerm: 'S27' }, terms: { F26: { label: 'Fall 2026', closedAt: '2026-12-20' }, S27: { label: 'Spring 2027', startDate: '2027-01-01' } },
+  return { settings: { currentTerm: 'S27' }, terms: { F26: { label: 'Fall 2026', status: 'closed', closedAt: '2026-12-31T12:00:00.000Z' }, S27: { label: 'Spring 2027', startDate: '2027-01-01' } },
     users: { AD: { name: 'Ada Admin', role: 'admin', status: 'active' }, SV: { name: 'Sam Chair', role: 'user', status: 'active', perms: { service: true } }, ST: { name: 'Stan Board', role: 'user', status: 'active', perms: { standards: true } }, A: { name: 'Ann Example', role: 'user', status: 'active' }, B: { name: 'Ben <b>Example</b>', role: 'user', status: 'active' }, P: { name: 'Pat Pledge', role: 'pnm', status: 'pnm' } },
     directory: { AD: { name: 'Ada Admin', status: 'active', rollNumber: '1' }, SV: { name: 'Sam Chair', status: 'active', rollNumber: '2' }, ST: { name: 'Stan Board', status: 'active', rollNumber: '3' }, A: { name: 'Ann Example', status: 'active', rollNumber: '4' }, B: { name: 'Ben <b>Example</b>', status: 'active', rollNumber: '5' }, P: { name: 'Pat Pledge', status: 'pnm' } },
     familyTree: { members: { t1: { name: 'Ada Admin', roll: 1, pledgeClass: 'Alpha' }, t2: { name: 'Sam Chair', roll: 2, pledgeClass: 'Alpha' }, t3: { name: 'Stan Board', roll: 3, pledgeClass: 'Alpha' }, t4: { name: 'Ann Example', roll: 4, pledgeClass: 'Beta' } } },
@@ -61,12 +61,12 @@ function top(db, t) { return Object.values(db.get('serviceBoard/' + (t || 'S27')
   // ── The chair approves ──
   p = await open('service', db, 'SV');
   eq('opening the page counts the board', top(db), ['A 5 0/0', 'B 2 0/0']);
-  eq('with the classes of three people or more', db.get('serviceBoard/S27/classes'), [{ name: 'Alpha', people: 3, each: 0 }]);
+  eq('no average for a class with no hours at all', db.get('serviceBoard/S27/classes'), null);
   card = p.all('#rv-list .cand')[0]; eq('what the brother picked is picked', card.querySelector('.rv-kind').value, 'internal');
   card.querySelector('.rv-kind').value = ''; await p.click(card.querySelectorAll('.rv-act')[0]);
   has('not without a kind', card.querySelector('.rv-msg').textContent, /internal or external/); eq('still pending', p.text('rv-count'), '1 pending');
   card.querySelector('.rv-kind').value = 'external'; await p.click(card.querySelectorAll('.rv-act')[0]);
-  eq('the chair has the last word, and the board follows', [Object.values(db.get('service/S27/A')).filter(function (e) { return e.eventName === 'Rush tabling'; })[0].kind, top(db)[0], db.get('serviceBoard/S27/split')], ['external', 'A 7 0/2', true]);
+  eq('the chair has the last word, and the board follows', [Object.values(db.get('service/S27/A')).filter(function (e) { return e.eventName === 'Rush tabling'; })[0].kind, top(db)[0], db.get('serviceBoard/S27/split')], ['external', 'A 7 0/2', false]);
   // the same event again, from an old page that sent no kind
   db.put('service/S27/B/b2', { eventName: 'rush  Tabling', hours: 1, date: '2027-02-10', status: 'pending', vouchedBy: 'x', submittedAt: 5 }); db.put('service/S27/B/b3', { eventName: 'Something new', hours: 1, date: '2027-02-10', status: 'pending', vouchedBy: 'x', submittedAt: 6 });
   p = await open('service', db, 'SV'); eq('a known event brings its kind along, a new one asks', p.all('#rv-list .cand').map(function (c) { return c.querySelector('.rv-kind').value; }), ['external', '']);
@@ -81,13 +81,27 @@ function top(db, t) { return Object.values(db.get('serviceBoard/' + (t || 'S27')
   // ── Nothing changed: nothing written. Someone without the capability: never. ──
   db.put('serviceBoard/S27/updatedAt', 'before'); p = await open('service', db, 'SV'); eq('the same count is not saved again', db.get('serviceBoard/S27/updatedAt'), 'before');
   db.put('serviceBoard/S27/hours', 1); p = await open('service', db, 'ST'); eq('Standards may look at the page and saves no board', db.get('serviceBoard/S27/hours'), 1);
-  p = await open('service', db, 'SV'); eq('the chair opening it puts a wrong one right', db.get('serviceBoard/S27/hours'), 12);
+  p = await open('service', db, 'SV'); eq('the chair opening it puts a wrong one right (12 hours, to the nearest ten)', db.get('serviceBoard/S27/hours'), 10);
   db.fails = function (k, path) { return /^serviceBoard/.test(path); }; p = await open('service', db, 'SV'); eq('a refused board does not stop the page', [p.text('rv-count'), p.warned.length], ['1 pending', 1]);
   db.fails = function (k, path) { return path === 'familyTree/members'; }; db.put('serviceBoard/S27/hours', 1); p = await open('service', db, 'SV'); eq('without the pledge classes nothing is saved', db.get('serviceBoard/S27/hours'), 1); db.fails = false;
 
   // ── A late entry of the term before ──
   w = world(); w.service.F26 = { A: { l1: done(4, { status: 'pending', kind: 'external', date: '2026-12-01' }) } }; db = makeDb(w); p = await open('service', db, 'SV');
   eq('the closed term has no board yet', db.get('serviceBoard/F26'), null); await p.click(p.all('#rv-list .rv-act')[0]); eq('approving a late entry counts that term', top(db, 'F26'), ['A 4 0/4']);
+  // F26 was counted while it was open; since then a brother graduated and pledges came
+  w = world(); w.directory.AD.status = 'alumnus'; ['q1', 'q2', 'q3'].forEach(function (u) { w.directory[u] = { name: u, status: 'pnm' }; });
+  w.service.F26 = { A: { l1: done(4, { status: 'pending', kind: 'external', date: '2026-12-01' }) }, SV: { s1: done(9) } }; w.serviceBoard = { F26: { hours: 10, owing: 65, met: 39, tied: 0, split: false, updatedAt: 'x', top: [{ uid: 'SV', hours: 9, group: 'Alpha' }], classes: [{ name: 'Alpha', people: 3, each: 9.3 }] } };
+  db = makeDb(w); p = await open('service', db, 'SV'); await p.click(p.all('#rv-list .rv-act')[0]);
+  eq('a late entry in a closed term changes the people, not the averages', [top(db, 'F26'), db.get('serviceBoard/F26/classes'), db.get('serviceBoard/F26/owing'), db.get('serviceBoard/F26/met')], [['SV 9 0/0', 'A 4 0/4'], [{ name: 'Alpha', people: 3, each: 9.3 }], 65, 39]);
+  // nobody opened the page before F26 closed
+  db.put('serviceBoard/F26', null); p = await open('service', db, 'SV'); eq('a closed term nobody counted is counted when the page opens, the people only', [top(db, 'F26'), db.get('serviceBoard/F26/classes'), db.get('serviceBoard/F26/owing')], [['SV 9 0/0', 'A 4 0/4'], null, 0]);
+
+  // ── Several cards at once ──
+  w = world(); w.service.S27.A = { c1: done(1, { status: 'pending', kind: 'internal', submittedAt: 1 }), c2: done(1, { status: 'pending', kind: 'internal', submittedAt: 2 }) }; db = makeDb(w); p = await open('service', db, 'SV');
+  card = p.all('#rv-list .cand')[1]; card.querySelector('.rv-kind').value = 'external'; card.querySelector('.rv-kind').fire('change'); card.querySelector('.rv-hours').value = '4'; card.querySelector('.rv-note').value = 'long day'; card.querySelector('.rv-counts').checked = false; card.querySelector('.rv-note').fire('input');
+  await p.click(p.all('#rv-list .rv-act')[0]); card = p.all('#rv-list .cand')[0];
+  eq('approving one card keeps what the chair changed on another', [p.all('#rv-list .cand').length, card.querySelector('.rv-kind').value, card.querySelector('.rv-hours').value, card.querySelector('.rv-note').value, card.querySelector('.rv-counts').checked], [1, 'external', '4', 'long day', false]);
+  await p.click(card.querySelectorAll('.rv-act')[0]); eq('and it is what gets saved', ['kind', 'hours', 'reviewNote', 'countsAsEvent'].map(function (k) { return db.get('service/S27/A/c2/' + k); }), ['external', 4, 'long day', false]);
 
   // ── Member Record ──
   db = makeDb(world()); p = await open('member', db, 'SV', { search: '?uid=A' });
@@ -99,15 +113,18 @@ function top(db, t) { return Object.values(db.get('serviceBoard/' + (t || 'S27')
   w = world(); w.service.S27.A.a2 = done(1, { kind: 'internal' }); w.service.S27.SV = { s1: done(6, { kind: 'external' }) }; db = makeDb(w); await open('service', db, 'SV');
   p = await open('service-board', db, 'A');
   function rows() { return p.all('#sb-top tr').map(function (tr) { return tr.children.map(function (c) { return c.textContent; }).join('|'); }); }
-  eq('places, names, class, kinds and hours', rows(), ['Place|Name|Internal|External|Hours', '1|Ann ExampleBeta|1|0|6', '1|Sam ChairAlpha|0|6|6', '3|Ben <b>Example</b>|0|0|2']);
+  eq('places, names, class, kinds and hours; a dash when nobody said which kind', rows(), ['Place|Name|Internal|External|Hours', '1|Ann ExampleBeta1 internal, 0 external|1|0|6', '1|Sam ChairAlpha0 internal, 6 external|0|6|6', '3|Ben <b>Example</b>|—|—|2']);
   eq('a name is text', p.all('#sb-top b').length, 0);
   eq('his own row and his own line', [p.all('.sb-me').length, p.text('sb-mine')], [1, 'You have 6 hours, number 1.']);
-  has('the totals', p.text('sb-note'), /^14 hours approved in all\. 0 of 6 have all their hours and events\.$/);
-  eq('the class', p.all('#sb-classes li').map(function (l) { return l.textContent; }), ['Alpha3 people2']);
+  has('the totals', p.text('sb-note'), /^About 10 hours approved in all\. 0 of 6 have all their hours and events\.$/);
+  eq('no class while an average would give two brothers away', p.hidden('sb-classes-card'), true);
   eq('it reads the board and his own hours, nobody else\'s', p.reads.filter(function (r) { return /service/i.test(r); }).sort(), ['service/S27/A', 'serviceBoard/S27']);
   eq('the term before can be picked', [p.hidden('sb-pick'), p.$('sb-which').children.map(function (o) { return o.textContent; })], [false, ['Spring 2027', 'Fall 2026']]);
-  p.$('sb-which').value = 'F26'; p.$('sb-which').fire('change'); await settle();
-  eq('and says when it has none', [p.text('sb-term'), p.text('sb-note'), p.hidden('sb-top'), p.hidden('sb-classes-card'), p.text('sb-mine')], ['Fall 2026', 'No approved hours yet in Fall 2026.', true, true, '']);
+  p.$('sb-which').value = 'F26'; p.$('sb-which').fire('change'); eq('while another semester loads, nothing of the old one stays', [p.text('page-status'), p.hidden('sb-top'), p.text('sb-mine'), p.text('sb-note')], ['Loading…', true, '', '']); await settle();
+  eq('a term nobody counted says so, with his own hours', [p.text('sb-term'), /^The hours of Fall 2026 have not been counted yet\./.test(p.text('sb-note')), p.hidden('sb-top'), p.hidden('sb-classes-card'), p.text('sb-mine'), p.text('page-status')], ['Fall 2026', true, true, true, 'You have no approved hours that semester.', '']);
+  db.put('serviceBoard/F26', { hours: 0, owing: 0, met: 0, tied: 0, split: false, updatedAt: 'x' }); p.$('sb-which').fire('change'); await settle(); eq('one that was counted and is empty says that', p.text('sb-note'), 'No approved hours yet in Fall 2026.');
+  db.fails = function (k, path) { return path === 'serviceBoard/F26'; }; p.$('sb-which').value = 'S27'; p.$('sb-which').fire('change'); await settle(); eq('back again', rows().length, 4); p.$('sb-which').value = 'F26'; p.$('sb-which').fire('change'); await settle();
+  eq('a semester that cannot be read shows nothing of the other one, and he can still pick', [/Could not load/.test(p.text('page-status')), p.hidden('sb-top'), p.text('sb-mine'), p.hidden('sb-body')], [true, true, '', false]); db.fails = false;
   p = await open('service-board', db, 'P'); eq('a pledge sees it too', [rows().length, p.text('sb-mine')], [4, 'You have no approved hours yet.']);
   await p.click('sb-show'); eq('the big screen', p.$('sb-body').ownerDocument.body.classList.contains('sb-big'), true); p.keys.keydown({ key: 'Escape' }); eq('Escape leaves it', p.$('sb-body').ownerDocument.body.classList.contains('sb-big'), false);
   await p.click('sb-show'); await p.click('sb-close'); eq('and so does Close', p.$('sb-body').ownerDocument.body.classList.contains('sb-big'), false);
@@ -115,8 +132,9 @@ function top(db, t) { return Object.values(db.get('serviceBoard/' + (t || 'S27')
   // Ten places, more with the same hours, and somebody who is gone from the directory
   w = world(); w.service.S27 = {}; w.familyTree = null; for (var i = 1; i <= 13; i++) { w.directory['n' + i] = { name: 'Person ' + (i < 10 ? '0' : '') + i, status: 'active' }; w.service.S27['n' + i] = { x: done(i < 9 ? 30 - i : 1) }; } w.service.S27.B = { x: done(0.5) };
   db = makeDb(w); await open('service', db, 'SV'); p = await open('service-board', db, 'B');
-  eq('ten rows, and how many more have as much as the last', [rows().length, p.text('sb-note').split('.')[0], p.text('sb-mine')], [11, '3 more have 1 hour too', 'You have 0.5 hours approved. Number 10 has 1.']);
-  db.put('directory/n1', null); p = await open('service-board', db, 'B'); eq('someone who is gone is not named', [rows().length, /undefined|n1\b/.test(p.text('sb-top'))], [10, false]);
+  eq('ten rows, and how many more have as much as the last', [rows().length, p.text('sb-note').split('.')[0], p.text('sb-mine')], [11, '3 more have 1 hour too', 'You have 0.5 hours approved. Number 9 has 1.']);
+  db.put('directory/n1', null); p = await open('service-board', db, 'n3'); eq('someone who is gone is not named, and the lines agree with the table', [rows().length, /undefined|n1\b/.test(p.text('sb-top')), p.text('sb-mine'), rows()[2].slice(0, 11), p.text('sb-note').split('.')[0]], [10, false, 'You have 27 hours, number 2.', '2|Person 03', '3 more have 1 hour too']);
+  db.put('users/D', { name: 'Dee Example', role: 'user', status: 'active' }); db.put('directory/D', { name: 'Dee Example', status: 'active' }); db.put('service/S27/D', { x: done(1.1), y: done(2.2) }); await open('service', db, 'SV'); p = await open('service-board', db, 'D'); has('no long decimals', p.text('sb-mine'), /^You have 3\.3 hours, number /);
   db.fails = function (k, path) { return /^serviceBoard/.test(path); }; p = await open('service-board', db, 'B'); has('a refused read says so', p.text('page-status'), /Could not load/); eq('and shows nothing', p.hidden('sb-body'), true);
 
   console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');

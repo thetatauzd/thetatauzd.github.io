@@ -158,10 +158,23 @@
     eq('leaderboard: one more has as many hours as the tenth', bo.tied, 1);
     eq('leaderboard: averages of three people or more who owe hours, with those who have none, highest first', bo.classes, [{ name: 'Alpha', people: 4, each: 18.3 }, { name: 'Beta', people: 9, each: 10.3 }, { name: 'Pledges', people: 3, each: 3 }]);
     eq('leaderboard: nobody outside the first ten is in it', /b11|b12|zero|lone|away|p1/.test(JSON.stringify(bo)), false);
-    eq('leaderboard: totals', [bo.hours, bo.owing, bo.met, bo.split], [184, 17, 0, false]);
+    eq('leaderboard: totals (184 hours, to the nearest ten)', [bo.hours, bo.owing, bo.met, bo.split], [180, 17, 0, false]);
     bd.service.b01 = { x: { hours: 12, kind: 'internal', status: 'approved', eventName: 'a', date: '2027-02-01', countsAsEvent: true }, y: { hours: 0.1, kind: 'external', status: 'approved', eventName: 'b', date: '2027-02-02', countsAsEvent: true }, z: { hours: 0.2, status: 'approved', eventName: 'c', date: '2027-02-03', countsAsEvent: true } };
     var bk = C.serviceBoard(bd), b1 = bk.top.filter(function (r) { return r.uid === 'b01'; })[0];
-    eq('leaderboard: by kind once one entry says so, no long decimals, and who is done needs hours and events', [bk.split, b1.internal, b1.external, b1.hours, bk.met], [true, 12, 0.1, 12.3, 1]);
+    eq('leaderboard: by kind, no long decimals, and who is done needs hours and events', [b1.internal, b1.external, b1.hours, bk.met], [12, 0.1, 12.3, 1]);
+    function small(list, o) { var x = { term: 'S27', settings: S, directory: {}, service: {}, classes: {} }; list.forEach(function (r, i) { var u = 'u' + i; x.directory[u] = Object.assign({ name: u, status: 'active' }, r[2]); x.classes[u] = r[0]; if (r[1]) x.service[u] = { e: { hours: r[1], status: 'approved', kind: r[3] } }; }); return C.serviceBoard(Object.assign(x, o)); }
+    eq('leaderboard: the kinds show once half of the hours have one', [small([['A', 4, {}, 'internal'], ['A', 5]]).split, small([['A', 5, {}, 'internal'], ['A', 5]]).split, small([['A', 5]]).split], [false, true, false]);
+    function names(b) { return b.classes.map(function (g) { return g.name + ' ' + g.people + ' ' + g.each; }); }
+    eq('leaderboard: no average that gives one brother away (14, 12.5 and nothing), none for a class with no hours, but one for a class that is named as a whole', [names(small([['A', 14], ['A', 12.5], ['A', 0]])), names(small([['A', 14], ['B', 0], ['B', 0], ['B', 0]])), names(small([['A', 14], ['A', 12], ['A', 1]]))], [[], [], ['A 3 9']]);
+    var done8 = {}; [1, 2, 3].forEach(function (n) { done8['e' + n] = { hours: n === 3 ? 2 : 3, eventName: 'e' + n, date: '2027-02-0' + n, status: 'approved', countsAsEvent: true }; });
+    var req = C.serviceBoard({ term: 'S27', settings: S, directory: { p: { name: 'p', status: 'pnm' }, n: { name: 'n', status: 'active', pledgedIn: 'S27' }, b: { name: 'b', status: 'active' } }, service: { p: done8, n: done8, b: done8 } });
+    eq('leaderboard: 8 hours and 3 events are enough for a pledge and a new brother, not for another brother', [req.met, req.owing], [2, 3]);
+    var closedRec = { status: 'closed', closedAt: '2027-05-10T12:00:00.000Z' }, was = { hours: 30, owing: 40, met: 12, classes: { 0: { name: 'A', people: 20, each: 9.5 } } }, later = [['A', 14, { status: 'alumnus' }], ['A', 12], ['A', 6], ['P', 0, { status: 'pnm' }]];
+    var bc = small(later, { termRecord: closedRec, saved: was }), bn = small(later, { termRecord: closedRec });
+    eq('leaderboard: a closed term keeps its averages and who was done, the people and the total follow', [names(bc), bc.owing, bc.met, bc.top.length, bc.hours], [['A 20 9.5'], 40, 12, 3, 30]);
+    eq('leaderboard: a closed term nobody counted in time has the people only', [bn.classes, bn.owing, bn.met, bn.top.length], [[], 0, 0, 3]);
+    bd.directory.b12.pledgedIn = 'F26'; bd.directory.b11.pledgedIn = 'F26'; bd.term = 'F26'; var bf = C.serviceBoard(bd); bd.term = 'S27';
+    eq('leaderboard: Fall 2026 leaves its pledges out of the averages and of who is done (their hours were kept elsewhere); Beta then has one brother who is not named', [bf.owing, bf.classes.map(function (g) { return g.name + ' ' + g.people; }), bf.tied], [12, ['Alpha 4'], 1]);
     eq('leaderboard: nobody has hours', (function () { var e = C.serviceBoard({ service: {}, directory: { a: { name: 'A' } }, settings: S, term: 'S27' }); return [e.top, e.tied, e.hours, e.owing]; })(), [[], 0, 0, 1]);
     eq('leaderboard: a saved one says the same after the database dropped the empty lists; another count does not', [C.serviceBoardText({ hours: 1, owing: 2, updatedAt: 'x' }) === C.serviceBoardText({ hours: 1, owing: 2, met: 0, tied: 0, split: false, top: [], classes: [] }), C.serviceBoardText(bo) === C.serviceBoardText(bk)], [true, false]);
     eq('places: equal hours share one', C.places([{ hours: 9 }, { hours: 8 }, { hours: 8 }, { hours: 2 }]), [1, 2, 2, 4]);
