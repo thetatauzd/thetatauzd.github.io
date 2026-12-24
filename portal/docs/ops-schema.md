@@ -589,7 +589,12 @@ page). That goes by position because every exec position holds every capability;
 its page's capability. Other exec and other admins have the list alone. A chair or director whose
 position opens no page has only the Officer guide there. Brothers have a **Coming up** card (`js/home-next.js`): the next six dates and four forms
 still due, from the newest four minutes of the semester (`MinutesCore.comingUp`, `dueSoon`). It goes by `PortalAuth.canReadMinutes`, so pledges never have it,
-and it stays hidden when there is nothing to come or the minutes cannot be read. The calendar comes from `portalLinks/calendarUrl` (agenda view on phones).
+and it stays hidden when there is nothing to come or the minutes cannot be read. The same file and the same read make the
+**Weekly winners** card: `sections.botw` and `sections.cotw` of the newest minutes that name one, for at most 13 days
+(`PortalHomeNext.newest` and `winners`). Two brothers can win (3 of 11 weeks in Fall 2026). The lines are shown as
+they were written, in that order; the page never decides who won or why. A line that is nothing but full names from `directory`
+gets `memberPhotos/{uid}` of each; no match, or two people with that name, no photo. "TBD" and "None" count as nobody. Nothing
+new is stored. The calendar comes from `portalLinks/calendarUrl` (agenda view on phones).
 
 ## Family tree
 
