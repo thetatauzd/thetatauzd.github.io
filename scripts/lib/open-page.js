@@ -4,6 +4,7 @@
  *   open(page, db, uid, { search, now, auth }) -> the page: $(id), all(selector), text(id), hidden(id), click(id or element),
  *     and what it did: reads (the paths), warned, alert, asked (every confirm; answer(text) decides, yes without it), copied
  *     (the clipboard), went (location changes)
+ *     later(ms) moves its clock on, which otherwise stands still
  *   now: the moment the page thinks it is (default February 20, 2027); auth: changes to the pretended PortalAuth
  *   settle(): waits until everything the page started has finished
  */
@@ -30,12 +31,12 @@ function open(page, db, uid, o) {
     PortalAuth: Object.assign({ requirePerm: function () { return Promise.resolve(me); }, requireAuth: function () { return Promise.resolve(me); }, initNav: function () {}, canSubmit: function () { return true; }, canLogPd: function (p) { return p.status !== 'pnm'; }, isMember: function (p) { return p.status !== 'pending'; }, cannotSubmitText: String, ROW_MORE: '', openRows: function () {},
       isOfficer: function (p) { return p.role === 'admin' || Object.keys(p.positions || {}).length > 0 || Object.keys(p.perms || {}).length > 0; }, loadFailed: function (e) { pg.error = e; } }, o.auth) };
   box.window = box; vm.createContext(box);
-  vm.runInContext('(function(N){var R=Date;function D(a,b,c,d,e,f){var n=arguments.length;return n===0?new R(N):n===1?new R(a):new R(a,b,c,d||0,e||0,f||0)}D.prototype=R.prototype;D.parse=R.parse;D.UTC=R.UTC;D.now=function(){return R.parse(N)};Date=D})(' + JSON.stringify(o.now || '2027-02-20T15:00:00Z') + ')', box);
+  vm.runInContext('(function(N){var R=Date,T=R.parse(N);function D(a,b,c,d,e,f){var n=arguments.length;return n===0?new R(T):n===1?new R(a):new R(a,b,c,d||0,e||0,f||0)}D.prototype=R.prototype;D.parse=R.parse;D.UTC=R.UTC;D.now=function(){return T};Date=D;__later=function(ms){T+=ms}})(' + JSON.stringify(o.now || '2027-02-20T15:00:00Z') + ')', box);
   // The scripts the page itself loads, in its own order: one that is missing from the page is missing here too.
   (html.match(/src="js\/[\w-]+\.js/g) || []).map(function (s) { return s.slice(8, -3); }).filter(function (f) { return f !== 'firebase-config' && f !== 'auth'; }).forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
   // The page's own start (tracker.html has it in the page).
   (html.match(/<script>([\s\S]*?)<\/script>/g) || []).forEach(function (t) { vm.runInContext(t.slice(8, -9), box, { filename: page + '.html' }); });
-  pg.ops = box.PortalOps; pg.$ = doc.getElementById; pg.all = doc.querySelectorAll; pg.text = function (id) { return pg.$(id).textContent; }; pg.hidden = function (id) { return pg.$(id).classList.contains('hidden'); };
+  pg.later = function (ms) { box.__later(ms); }; pg.ops = box.PortalOps; pg.$ = doc.getElementById; pg.all = doc.querySelectorAll; pg.text = function (id) { return pg.$(id).textContent; }; pg.hidden = function (id) { return pg.$(id).classList.contains('hidden'); };
   pg.click = function (el) { (typeof el === 'string' ? pg.$(el) : el).fire('click'); return settle(); };
   return settle().then(function () { if (pg.error) throw pg.error; return pg; });
 }

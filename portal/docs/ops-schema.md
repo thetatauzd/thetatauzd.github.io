@@ -159,9 +159,12 @@ The dues charge for a term uses the fixed key `dues_{term}` so "Charge dues to a
 
 - What the Treasurer charges by hand is a pick list (`feeKind` in `treasurer.js`): a trip with its own name, or dues (item `Dues`
   or `PNM dues`). For dues only those who pay that kind and have none yet this term can be picked (`feePeople`), and the charge
-  gets the term's fixed key, which the rules let nobody write twice; after a reversal that key is used up, so the key is
-  `fee_{name}_{time}`, as for a trip. A trip name may not hold "dues", "early alum", "initiation", "pinning", "national fee" or
+  gets the term's fixed key, which the rules let nobody write twice; after a reversal that key is used up, so it is
+  `dues_{term}_2`, then `_3`. A trip's key is `fee_{name}_{time}`. A trip name may not hold "dues", "early alum", "initiation", "pinning", "national fee" or
   "shirt". `policy.pledge.pinningFee` and `initiationFee` are part of `policy.dues.pnmAmount`: for information, never charged.
+- All three charge buttons save through `saveCharges` (`treasurer.js`): locked until the balances are read again, and a refusal is
+  checked against the ledger (Firebase sends a write again when the connection drops before the answer, and the rules refuse
+  the copy), so the page never says "nobody was charged" when they were.
 - A charge is reversed with a `reversal` whose `reverses` is the charge key, only when `OpsCore.canReverseCharge`: nothing paid or carried on it, not already reversed, and the key is not `buyout_` or `balance_`. Every reversal needs a reason (`note`).
 - `OpsCore.duesCharge` is the one "has a dues charge" rule (home tile, "Already charged" note, Charge dues). The charge under the fixed key (`dues_{term}`, `pnmdues_{term}`) comes first, so a fee whose free-text name holds "dues" ("National dues") is never taken for the chapter dues; with no such key, the first charge whose item reads as dues (the Fall 2026 sheet copy, a fee charged after a reversal). `OpsCore.termDuesCharge(summary, term)` is that term's `dues_{term}` charge only (the Early Alumnus reversal uses it). A reversed `dues_{term}` key can never be written again (`keyReversed`): charge them again with *Charge people you pick*.
 - An approved Early Alumnus pays his fee, never brother dues (`OpsCore.earlyAlumApproved`, the rule Start uses): the

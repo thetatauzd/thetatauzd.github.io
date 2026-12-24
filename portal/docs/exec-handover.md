@@ -49,7 +49,7 @@ Default map, before the chapter's own settings:
 sign-in), plus Pledge and Pending approval in the background. A pledge pays pledge dues ($325 by default) through
 **Charge PNM dues**. A new initiate is a full brother (votes, on the roll and the Demerits page) but keeps **pledge
 rules** for the term he pledged: the pledge service requirement (8 hours, 3 events), no brother dues for that term (any pledge dues charged while he was a pledge stand; **Charge PNM dues** reaches only
-current pledges), no service roll-over. **Pledged in** on User Management holds this: it is set automatically when a pledge is made
+current pledges, so a new brother without them is charged with **Charge people you pick**), no service roll-over. **Pledged in** on User Management holds this: it is set automatically when a pledge is made
 Active, can only be the current term, and must be set BEFORE Semester Setup starts the next term.
 
 **Statuses at Start** come from the brothers' semester updates: each brother's answer, approved Early Alumni, and
@@ -261,7 +261,8 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 
 1. **Treasurer and Demerits work on the current term only.** Settle the old term before starting a new one. Only
    **Start** carries unpaid balances (and needs the finance capability); balances not carried stay in the closed term,
-   with no page to settle them (the brother still sees them under Past terms).
+   with no page to settle them (the brother still sees them under Past terms). The Treasurer can charge that money again in the
+   new term (officer guide, Treasurer, Mistakes).
 2. Pending excuses cannot carry: Standards must rule on them before Start. An Overpaid credit is never carried: refund it
    or reverse the payment and record it again on what they owe.
 3. A late service entry approved after Start changes the closed term only; Standards corrects the roll-over on Demerits.
