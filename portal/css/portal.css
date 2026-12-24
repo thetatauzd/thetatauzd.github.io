@@ -1375,6 +1375,12 @@ main.ops-section.ft-page { max-width: 1500px; }
 .ops-section .status-line.success { color: var(--good); }
 /* The empty message line under a Service review card takes no space until it shows a message */
 .ops-section .rv-msg { margin: 0; }
+.rv-total { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.125rem 0.75rem; margin: 0.5rem 0; line-height: 1.4; }   /* review cards: his hours now, and once this is approved */
+.rv-l, .rv-more, .rv-total-note { color: var(--muted); }
+.rv-then { font-weight: 700; color: var(--ink); }
+.rv-more { display: block; font-weight: 400; font-size: 0.9375rem; }
+.rv-more > span { display: inline-block; }   /* breaks between the parts, inside one only when it is wider than the card */
+.rv-total-note { grid-column: 1 / -1; font-size: 0.9375rem; }
 .ops-section .rv-msg:not(:empty) { margin-top: 0.5rem; }
 .ops-section .standing-good { color: var(--good); }
 .ops-section .standing-warning { color: var(--warn); }
@@ -1908,8 +1914,8 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 .roster-body .ledger-row.is-total .ledger-label { color: var(--text); font-weight: 700; }
 .roster-body .ledger-row.is-total .ledger-value { font-weight: 700; }
 .roster-foot { margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px dashed var(--line); }
-.roster-foot .ledger-value { flex-shrink: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; }   /* a long Service value wraps inside its row instead of running out of it */
-.roster-foot .ledger-label { flex-shrink: 0; }   /* 'Service' keeps its width; the leader and the value give way */
+.roster-foot .ledger-value, .ledger-row--wrap .ledger-value { flex-shrink: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; }   /* a long Service value wraps inside its row instead of running out of it */
+.roster-foot .ledger-label, .ledger-row--wrap .ledger-label { flex-shrink: 0; }   /* 'Service' keeps its width; the leader and the value give way */
 .roster-note { margin: 0.5rem 0 0; font-size: 0.9375rem; color: var(--muted); overflow-wrap: break-word; }
 .roster-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
 .roster > .section-empty { padding-top: 0; }
@@ -3079,6 +3085,14 @@ body:where(.page-regent) { min-height: 100vh; background: var(--maroon); color: 
 
 /* ── Brothers: the whole chapter with photos, a search and name practice ── */
 #next-list h3 { margin-top: 1rem; }
+/* Home: Brother and Chair of the Week, from the minutes */
+.week-winner + .week-winner { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+#week-list .week-label { margin: 0 0 0.25rem; font: 400 0.9375rem/1.4 var(--font-sans); color: var(--muted); }
+.week-person { display: flex; align-items: center; gap: 1rem; }
+.week-person + .week-person, .week-why + .week-person { margin-top: 0.5rem; }
+.week-photo { order: -1; flex: none; width: 4.5rem; height: 4.5rem; object-fit: cover; border-radius: var(--radius-card); }
+.week-name { min-width: 0; font: 700 1.25rem/1.3 var(--font-serif); color: var(--maroon); overflow-wrap: anywhere; }
+.week-why { margin: 0.25rem 0 0; overflow-wrap: anywhere; }
 .br-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem 1rem; align-items: end; }
 .br-tools .field { display: block; width: 100%; margin-bottom: 0; font-weight: 400; }
 .br-tools .btn { margin: 0.75rem 0 0; }
@@ -3117,3 +3131,80 @@ body:where(.page-regent) { min-height: 100vh; background: var(--maroon); color: 
   .br-tools .btn { margin: 0 0 0.25rem; }
   .br-grid { grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 1.25rem 1rem; }
 }
+
+/* ── The leaderboards (service hours, PD hours): ten rows with a bar, the class averages, and the big screen for chapter ── */
+.sb-tabs { display: flex; gap: 0.25rem; max-width: 22rem; margin: 0 0 1rem; padding: 0.25rem; background: var(--parchment); border-radius: var(--radius-card); }
+.sb-tabs a { flex: 1 1 0; display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0.25rem 0.5rem; border-radius: var(--radius); color: var(--muted); font-weight: 600; text-decoration: none; }
+.sb-tabs a:hover { color: var(--ink); }
+.sb-tabs a[aria-current] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px rgba(42, 13, 13, 0.12); }
+.sb-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.sb-tools .field { display: block; width: 12rem; margin-bottom: 0; font-weight: 400; }
+.sb-tools .btn, .sb-tools .step-hint { margin: 0; }
+.sb-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; margin-top: 1rem; align-items: start; }
+.sb-grid .portal-card { margin: 0; }
+.sb-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sb-table th { padding: 0 0.25rem 0.375rem; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 0.8125rem; font-weight: 600; text-align: left; vertical-align: bottom; }
+.sb-table td { padding: 0.5rem 0.25rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.sb-table .sb-place { width: 2.75rem; padding-left: 0; }
+.sb-table .sb-num { width: 3.5rem; text-align: right; }
+.sb-table .sb-num:last-child { padding-right: 0; }
+.sb-place span { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; font: 700 1rem/1 var(--font-serif); color: var(--muted); }
+.sb-first .sb-place span { border-radius: 50%; background: var(--maroon); color: var(--gold); }
+.sb-name { display: block; font-weight: 700; line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; }
+.sb-group { display: block; color: var(--muted); font-size: 0.875rem; line-height: 1.3; }
+.pg-kind { display: block; color: var(--muted); font-size: 0.85rem; white-space: nowrap; }   /* Service hours, Progress: the two kinds under the total, from Spring 2027 on */
+@media (max-width: 768px) {
+  .stack-table td.stack-meta.pg-hours { white-space: normal; }   /* breaks between the parts, never inside one */
+  .pg-kind { display: inline-block; font-size: inherit; }
+  .pg-hours span:not(:last-child)::after { content: ','; }
+}
+.ledger-row--wrap .ledger-hint { display: inline-block; white-space: nowrap; }   /* '+2 pending' stays together */
+.sb-split { display: none; color: var(--muted); font-size: 0.875rem; line-height: 1.3; }
+.sb-bar { display: block; height: 5px; margin-top: 0.3rem; border-radius: 3px; background: var(--parchment); overflow: hidden; }
+.sb-bar span { display: block; height: 100%; border-radius: 3px; background: var(--maroon); }
+.sb-total { font: 700 1.0625rem/1.2 var(--font-serif); color: var(--maroon); }
+.sb-me td { background: var(--maroon-50); }
+.sb-classes { list-style: none; margin: 0; padding: 0; font-variant-numeric: tabular-nums; }
+.sb-classes li { display: grid; grid-template-columns: minmax(0, 1fr) auto 3rem; gap: 0.75rem; align-items: baseline; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
+.sb-classes li:last-child { border-bottom: 0; }
+.sb-class { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.sb-people-n { color: var(--muted); font-size: 0.875rem; }
+.sb-classes strong { text-align: right; color: var(--maroon); }
+.sb-log, #sb-close, #sb-show { display: none; }
+@media (max-width: 480px) {
+  .sb-table .sb-kind { display: none; }
+  .sb-split { display: block; }
+}
+@media (min-width: 900px) {
+  .sb-grid { grid-template-columns: minmax(0, 1fr) 21rem; }
+  #sb-show { display: inline-flex; margin-left: auto; }
+}
+/* Everything is sized by the height of the screen, so ten rows always fit without scrolling */
+body.sb-big { overflow: hidden; }
+.sb-big .portal-header, .sb-big .sb-tabs, .sb-big .sb-tools, .sb-big #page-status { display: none; }
+.sb-big .sb-page { position: fixed; inset: 0; z-index: 50; width: auto; max-width: none; margin: 0; padding: 2.5vh 3vw; background: var(--cream); overflow: auto; }
+.sb-big .page-head { margin: 0 0 1.5vh; }
+.sb-big .page-title { font-size: 5vh; }
+.sb-big .page-title-term { display: inline; margin: 0; font-size: 2.4vh; }
+.sb-big .title-rule { margin: 0.75vh 0 0; }
+.sb-big .sb-grid { grid-template-columns: minmax(0, 1fr) minmax(16rem, 27vw); gap: 2vw; margin: 0; }
+.sb-big .portal-card { padding: 1.75vh 1.5vw; }
+.sb-big .portal-card h2 { margin: 0 0 0.75vh; font-size: 2.8vh; line-height: 1.3; }
+.sb-big .sb-table th { font-size: 1.9vh; }
+.sb-big .sb-table td { padding: 0.65vh 0.25rem; }
+.sb-big .sb-table .sb-place { width: 6vh; }
+.sb-big .sb-table .sb-num { width: 7vw; }
+.sb-big .sb-table td.sb-num { font-size: 2.6vh; }
+.sb-big .sb-place span { width: 4.4vh; height: 4.4vh; font-size: 2.2vh; }
+.sb-big .sb-name { display: inline; font-size: 2.7vh; }
+.sb-big .sb-group { display: inline; margin-left: 0.75vw; font-size: 1.9vh; }
+.sb-big .sb-bar { height: 0.7vh; margin-top: 0.4vh; }
+.sb-big .sb-table td.sb-total { font-size: 3vh; }
+.sb-big .sb-me td { background: none; }
+.sb-big .card-note { margin: 1vh 0 0; font-size: 2vh; }
+.sb-big .sb-side .portal-card .card-sub { margin: 0 0 0.75vh; font-size: 1.8vh; }
+.sb-big .sb-classes li { grid-template-columns: minmax(0, 1fr) auto 4vw; padding: 0.6vh 0; font-size: 2.2vh; }
+.sb-big .sb-people-n { font-size: 1.7vh; }
+.sb-big .sb-log { display: flex; align-items: center; gap: 1.25vw; margin-top: 2vh; font-size: 2vh; line-height: 1.35; }
+.sb-big .sb-log img { width: 16vh; height: 16vh; border-radius: var(--radius); }
+.sb-big #sb-close { display: inline-flex; position: fixed; top: 2vh; right: 3vw; margin: 0; }

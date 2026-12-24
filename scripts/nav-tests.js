@@ -49,7 +49,7 @@ function navHrefs(group, profile) {
   return A.visibleNav(group, profile).filter(function (it) { return it.href; }).map(function (it) { return it.href; });
 }
 var GUIDE = 'https://github.com/thetatauzd/thetatauzd.github.io/blob/main/portal/docs/officer-guide.md';
-var ME = ['/portal', 'voting', 'tracker', 'minutes', 'excuse', 'log-service', 'log-pd', 'brothers', 'family-tree', 'resume-bank', '/'];
+var ME = ['/portal', 'voting', 'tracker', 'minutes', 'excuse', 'log-service', 'log-pd', 'service-board', 'brothers', 'family-tree', 'resume-bank', '/'];
 var ME_PLEDGE = ME.filter(function (h) { return h !== 'minutes' && h !== 'log-pd'; });   // no chapter minutes (chapter talks about pledges) and no PD hours (pledges owe none)
 var OPS = ['attendance', 'minutes-edit', 'standards-board', 'treasurer', 'service', 'pd-hours', 'marshal', 'brother-updates', 'semester', 'settings', GUIDE];
 var ADMIN = ['admin', 'standards', 'regent', 'history', 'site-admin', 'newsletters-admin', 'portal-links'];
@@ -152,7 +152,7 @@ eq('position only: Chapter Ops holds the guide alone', hrefs(h), ME.concat([GUID
 
 // The legacy rush_chair role: the Event Timer, nothing else extra.
 h = A.navSheetHtml({ role: 'rush_chair', name: 'Rory Rush' });
-eq('rush chair: own pages plus the Event Timer', hrefs(h), ['/portal', 'voting', 'tracker', 'minutes', 'excuse', 'log-service', 'log-pd', 'brothers', 'family-tree', 'resume-bank', 'timer', '/']);
+eq('rush chair: own pages plus the Event Timer', hrefs(h), ['/portal', 'voting', 'tracker', 'minutes', 'excuse', 'log-service', 'log-pd', 'service-board', 'brothers', 'family-tree', 'resume-bank', 'timer', '/']);
 eq('rush chair: no Chapter Ops or Admin group', folds(h), []);
 
 // A role that only looks like admin is not admin.
@@ -163,7 +163,7 @@ ok('role "Admin" (wrong case): no Admin items', ADMIN.every(function (x) { retur
 var admin = { role: 'admin', name: 'Jordan Admin' };
 h = A.navSheetHtml(admin);
 eq('admin: own pages (with timer), all of Chapter Ops, all of Admin', hrefs(h),
-  ['/portal', 'voting', 'tracker', 'minutes', 'excuse', 'log-service', 'log-pd', 'brothers', 'family-tree', 'resume-bank', 'timer', '/'].concat(OPS, ADMIN));
+  ['/portal', 'voting', 'tracker', 'minutes', 'excuse', 'log-service', 'log-pd', 'service-board', 'brothers', 'family-tree', 'resume-bank', 'timer', '/'].concat(OPS, ADMIN));
 eq('admin: headings in order', labels(h), ['Jordan Admin', 'Week to week', 'Pledges and members', 'Semester', 'Help', 'People', 'Voting', 'Site']);
 eq('admin: Chapter Ops and Admin fold, both closed to start', folds(h), [['Chapter Ops', 'false', 'nav-fold-ops'], ['Admin', 'false', 'nav-fold-admin']]);
 ok('admin: a closed group is hidden (Tab skips it)', / hidden>$/.test(panelTag(h, 'nav-fold-ops')) && / hidden>$/.test(panelTag(h, 'nav-fold-admin')));
@@ -194,8 +194,8 @@ function holder(position, role, status) {
   var positions = {}; positions[position] = true;
   return { role: role || 'member', name: POS[position].label, status: status || 'active', positions: positions, perms: POS[position].perms };
 }
-var ME_TIMER = ['/portal', 'voting', 'tracker', 'minutes', 'excuse', 'log-service', 'log-pd', 'brothers', 'family-tree', 'resume-bank', 'timer', '/'];
-var ME_AWAY = ['/portal', 'voting', 'tracker', 'minutes', 'brothers', 'family-tree', 'resume-bank', '/'];   // co-op, abroad, alumni: no form they may not send
+var ME_TIMER = ['/portal', 'voting', 'tracker', 'minutes', 'excuse', 'log-service', 'log-pd', 'service-board', 'brothers', 'family-tree', 'resume-bank', 'timer', '/'];
+var ME_AWAY = ['/portal', 'voting', 'tracker', 'minutes', 'service-board', 'brothers', 'family-tree', 'resume-bank', '/'];   // co-op, abroad, alumni: no form they may not send
 var NO_ADMIN = [];
 [
   ['pledge', { role: 'member', name: 'Parker Pledge', status: 'pnm' }, ME_PLEDGE, [], NO_ADMIN, []],
@@ -259,6 +259,7 @@ eq('on Treasurer: Chapter Ops starts open, Admin closed, Treasurer marked', [ope
 ok('on Treasurer: the open group is not hidden, the closed one is', panelTag(h, 'nav-fold-ops') && !/ hidden/.test(panelTag(h, 'nav-fold-ops')) && / hidden>$/.test(panelTag(h, 'nav-fold-admin')));
 h = sheetAt('/portal/standards.html', admin);
 eq('on the voting Standards page: Admin starts open, and Demerits (standards-board) is not marked', [openFolds(h), current(h)], [['Admin'], ['standards']]);
+eq('the PD leaderboard is reached from the service one, and marks the same entry', current(sheetAt('/portal/pd-board', admin)), ['service-board']);
 eq('on one of his own pages: both groups closed, the page marked', [openFolds(sheetAt('/portal/tracker', admin)), current(sheetAt('/portal/tracker', admin))], [[], ['tracker']]);
 eq('on Portal home (/portal, /portal/ and index.html): Portal home marked, never Back to site',
   ['/portal', '/portal/', '/portal/index.html'].map(function (u) { return current(sheetAt(u, admin)).join(); }), ['/portal', '/portal', '/portal']);

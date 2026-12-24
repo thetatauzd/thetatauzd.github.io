@@ -27,7 +27,7 @@
         // the open term from pledgeRules (pledges, and new brothers in the term they pledged).
         var entry = all.directory[uid] || {};
         var pnm = OpsCore.isClosedTerm(all.termRecord) ? OpsCore.pnmInTerm(all.termRecord, uid, entry.status) : OpsCore.pledgeRules(entry, term);
-        var d = OpsCore.computeDemerits(uid, facts, all.settings, { pnm: pnm, asOf: asOf });
+        var d = OpsCore.computeDemerits(uid, facts, all.settings, { pnm: pnm, asOf: asOf, term: term });
         var l = OpsCore.ledgerSummary(facts.ledger, all.settings, { asOf: asOf });
         out[uid] = [d.total, d.standing, l.balance, (d.service || {}).approvedHours];
       });

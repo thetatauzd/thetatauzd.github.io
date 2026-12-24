@@ -273,7 +273,7 @@ wrong account.
 9. Paste the URL into `js/newsletter-config.js` as `NEWSLETTER_GATEWAY_URL`. Bump
    the `?v=` wherever that file is loaded (`newsletter.html` and
    `portal/newsletters-admin.html`). Commit and push. Until then, the public page
-   says "Email sotheta@mailbox.sc.edu to get on the list" and the portal button
+   says "Email regent@thetatauzd.org to get on the list" and the portal button
    says the script is not deployed yet.
 
 ## Redeploy after a change
@@ -492,6 +492,8 @@ It has no key to the database and never writes there.
 
 ## Setup (once, signed in as regent@thetatauzd.org)
 
+Done on 2026-12-23: version 1 runs as regent@ and the site points at it. The steps stay for reference and for moving it.
+
 About ten minutes. The script is put together from four files in this repository, so it sorts slides and writes the email
 exactly as the portal does.
 
@@ -510,8 +512,9 @@ exactly as the portal does.
    ```
 4. The manifest turns the Slides service on: under **Services** on the left there should be a line "Slides". If not, press
    **+** and add Google Slides API.
-5. Choose the function `setup` and press **Run**. Allow the permissions (read presentations, send mail, connect to other
-   services, see its own email address). The log should say "The script is complete." and "Runs as regent@thetatauzd.org". To
+5. Choose the function `setup` and press **Run**. Google lists the permissions with a box in front of each: **tick every box**
+   (see presentations, connect to an external service, send email) before Continue. If one was missed, run `setup` again and
+   it asks again. The log should say "The script is complete." and "Runs as regent@thetatauzd.org". To
    check slides too, put the address of a deck in `CHECK_DECK` first.
 6. **Deploy** → New deployment → Web app. Execute as **Me**, who has access **Anyone**. (The script checks every sign-in itself.)
 7. Open the `/exec` address. It should say `{"ok":true,"version":1}`.
@@ -535,7 +538,7 @@ sorting and writing the old way; nothing breaks.
 |---|---|
 | regent@ cannot open these slides | Share the deck with regent@thetatauzd.org as a viewer |
 | The script may not read slides yet | Step 4 or the permissions of step 5 are missing |
-| regent@ has no emails left today | Google's daily limit for the account. Press **Email brothers** the next day: whoever got it is skipped |
+| regent@ has no emails left today | Google's daily limit for the account: 100 a day when it was set up (`setup` logs what is left). One set of minutes to every brother nearly uses it up. Press **Email brothers** the next day: whoever got it is skipped |
 | These emails are already going out | Someone else pressed it. Wait a few minutes |
 
 The log (Executions, in the script editor) holds counts and account ids, never addresses, sign-ins or slide text.

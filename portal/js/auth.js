@@ -409,6 +409,7 @@
    *   pd: the PD hours form, Active brothers only (canLogPd)
    *   minutes: brothers only, no pledges (canReadMinutes)
    *   home: its name on Home (big buttons, Officer tools), when that says more than the menu's (default: label)
+   *   also: another page this entry stands for (the PD leaderboard, reached from the service one)
    *   section: a heading for the links after it, shown only when the person can see one of them
    */
   var NAV = {
@@ -421,6 +422,7 @@
       { href: 'excuse', label: 'Request an excuse', sends: true },
       { href: 'log-service', label: 'Log service hours', sends: true },
       { href: 'log-pd', label: 'Log PD hours', pd: true },
+      { href: 'service-board', label: 'Leaderboards', approved: true, also: 'pd-board' },
       { href: 'brothers', label: 'Brothers', approved: true },
       { href: 'family-tree', label: 'Family tree' },
       { href: 'resume-bank', label: 'Resume bank', approved: true },
@@ -514,7 +516,7 @@
   /** Whether a menu entry is the page now open (index.html is Portal home; "Back to site" and the guide never are). */
   function isCurrentPage(it) {
     var here = pageName(global.location && global.location.pathname);
-    return !!here && !!it.href && pageName(it.href) === (here === 'index' ? 'portal' : here);
+    return !!here && !!it.href && (pageName(it.href) === (here === 'index' ? 'portal' : here) || it.also === here);
   }
 
   /** Menu entries as HTML. Each heading and its links are one labelled group; id starts the headings' ids (one per menu). */

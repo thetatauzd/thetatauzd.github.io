@@ -49,7 +49,7 @@ Default map, before the chapter's own settings:
 sign-in), plus Pledge and Pending approval in the background. A pledge pays pledge dues ($325 by default) through
 **Charge PNM dues**. A new initiate is a full brother (votes, on the roll and the Demerits page) but keeps **pledge
 rules** for the term he pledged: the pledge service requirement (8 hours, 3 events), no brother dues for that term (any pledge dues charged while he was a pledge stand; **Charge PNM dues** reaches only
-current pledges), no service roll-over. **Pledged in** on User Management holds this: it is set automatically when a pledge is made
+current pledges, so a new brother without them is charged with **Charge people you pick**), no service roll-over. **Pledged in** on User Management holds this: it is set automatically when a pledge is made
 Active, can only be the current term, and must be set BEFORE Semester Setup starts the next term.
 
 **Statuses at Start** come from the brothers' semester updates: each brother's answer, approved Early Alumni, and
@@ -64,11 +64,12 @@ only), so set a status by hand only when none of those gives it.
 
 | Page | What it does |
 |---|---|
-| Portal home | One "Your standing" card (Demerits, Standing, Balance due, Service hours, PD hours from Spring 2027); quick actions (Request an excuse, Log service hours, Log PD hours, Voting: only the ones he may use); Coming up (the next dates and the forms still due, from the chapter minutes; not for pledges); links (Portal Links); chapter calendar; a chair who runs one part of the site has a big button to it at the top; the Regent, Vice-Regent and Standards Chair have Review excuses and Demerits there, the Scribe Take attendance, the Treasurer Payment dashboard; exec and other officers see Officer tools |
+| Portal home | One "Your standing" card (Demerits, Standing, Balance due, Service hours, PD hours from Spring 2027); quick actions (Request an excuse, Log service hours, Log PD hours, Voting: only the ones he may use); Coming up (the next dates and the forms still due, from the chapter minutes; not for pledges); Weekly winners (Brother and Chair of the Week, from the same minutes); links (Portal Links); chapter calendar; a chair who runs one part of the site has a big button to it at the top; the Regent, Vice-Regent and Standards Chair have Review excuses and Demerits there, the Scribe Take attendance, the Treasurer Payment dashboard; exec and other officers see Officer tools |
 | Stats | Standing, demerit history, attendance, dues and fees, service hours, PD hours, pledge progress, **Past terms** (read-only, opens as `tracker?term=F26`; appears once a term has closed) |
 | Chapter minutes | What is coming up, forms due soon, every form and link by week, and each meeting's minutes. Brothers only: a pledge does not see it |
 | Request an excuse | Absent, arriving late or leaving early; send 24 hours before; sickness: the bylaws ask for a doctor's note, a photo of it is optional; take it back while pending. Active and Pledge only |
-| Log service hours | Event name typed, up to 24 hours, not a future date, not before the term started, a photo or who vouches. Active and Pledge only |
+| Leaderboards | Service hours and PD hours (PD from Spring 2027): the ten people with the most approved hours, the average of each pledge class (left out when it would give one or two people's hours away), and a big-screen view for chapter. Pledges see it too |
+| Log service hours | Event name typed, internal or external (from S27 a brother needs 4 internal and 8 external of his 12), up to 24 hours, not a future date, not before the term started, a photo or who vouches. Active and Pledge only |
 | Log PD hours | From Spring 2027. Pick what it was (it sets the hours), the company or event, a photo or who vouches. Active only: pledges owe none |
 | Voting | Enter the session code; only Active brothers vote |
 | Brothers | Everyone in the chapter now with photo, class, major, graduation and position; search, sort, and name practice (every approved member, pledges included) |
@@ -86,7 +87,7 @@ setup, Chapter settings), Help (Officer guide). A heading shows only with a page
 | Attendance | attendance or standards | Add, edit or remove events; roll call (Everyone present, mark Absent, Save); E, L and ? letters from excuse flags; Lock In events |
 | Write minutes | attendance | The Scribe's page: a draft that saves itself, filled in from roll call and the chapter slides (closed parts left out), then a last look and Publish, with an email to every brother from regent@ (once its script is set up); Copy for email |
 | Demerits | standards or settings (settings alone is read-only) | Demerit dashboard, excuse queue (approve, deny, bulk, link an unlisted event), adjustments, standing overrides, roll-over edits, **Download term backup (JSON)** |
-| Treasurer | finance | Charge dues and PNM dues, fees, payments, plans, waivers, **reverse** and **reverse charge**, buy-outs, Overpaid note, balances, Export to Excel. Current term only |
+| Treasurer | finance | Charge dues and PNM dues, trips (no shirts or other purchases), payments, plans, waivers, **reverse** and **reverse charge**, buy-outs, Overpaid note, balances, Export to Excel. Current term only |
 | Service Hours | service or standards | Review queue (with last term's late entries), progress, week board, credit hours in bulk |
 | PD hours | pd | Review queue (with last term's late entries), who is met or short, credit an event in bulk. Starts Spring 2027 |
 | Marshal | pledges or standards | Create a class (unique name), add PNMs, meeting attendance, exams, readiness, initiated or de-pledged |
@@ -208,8 +209,9 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
      exec positions and saved, then **Recompute permissions from positions** on User Management (all seven exec
      holders have it, nobody else). The boxes showed ticked before they were ever saved, because the page fills in
      the built-in defaults: a box counts only once **Save positions** has stored it.
-  - **To do: the regent@ script** (`portal/apps-script/README.md`, "Regent gateway"), signed in as regent@thetatauzd.org. Until
-    then the minutes are filled in by pasting the slides' text and emailed by hand with Copy for email.
+  - **Done 2026-12-23. The regent@ script** (`portal/apps-script/README.md`, "Regent gateway"): Write minutes reads the slides
+    from their link and emails the published minutes. regent@ may send 100 emails a day, about one set of minutes. Keep the
+    chapter slides in a folder regent@thetatauzd.org can open.
   - **Done 2026-12-22. PD hours and chapter minutes.** Rules published, pages live, **Recompute permissions from
     positions** pressed (the seven exec positions have PD hours), and the Spring 2027 chairs entered on User Management
     from the Vice-Regent's list. After any change to what a position may do: **reload** User Management before pressing
@@ -259,13 +261,14 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 
 1. **Treasurer and Demerits work on the current term only.** Settle the old term before starting a new one. Only
    **Start** carries unpaid balances (and needs the finance capability); balances not carried stay in the closed term,
-   with no page to settle them (the brother still sees them under Past terms).
+   with no page to settle them (the brother still sees them under Past terms). The Treasurer can charge that money again in the
+   new term (officer guide, Treasurer, Mistakes).
 2. Pending excuses cannot carry: Standards must rule on them before Start. An Overpaid credit is never carried: refund it
    or reverse the payment and record it again on what they owe.
 3. A late service entry approved after Start changes the closed term only; Standards corrects the roll-over on Demerits.
 4. Buy-outs and carried balances ("{term} balance") cannot be reversed on the Treasurer page. Undoing a buy-out takes
    three steps: reverse the payment, **Waive** the buy-out charge, and a Standards counter-adjustment.
-5. A reversed dues charge cannot be charged again: charge a fee instead.
+5. A reversed dues charge is not charged again by **Charge dues**: use **Charge people you pick** and choose Brother dues.
 6. **Database rules hardening (Phase 7) and the Brother updates rules are live (published 2026-12-16).** Positions and
    capabilities are guarded in the rules as well as the page, adjustments are append-only, and no one can delete a
    whole term's ledger. See `ops-schema.md` → Locked nodes. The old Apps Script Gateway web app was archived on

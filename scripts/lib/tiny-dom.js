@@ -13,7 +13,7 @@ function El(doc, tag, attrs) {
   this.ownerDocument = doc; this.nodeType = 1; this.tagName = tag.toUpperCase(); this.attrs = attrs || {};
   this.childNodes = []; this.parentNode = null; this.listeners = {};
   this.value = this.attrs.value || ''; this.checked = 'checked' in this.attrs; this.disabled = 'disabled' in this.attrs;
-  this.validity = { badInput: false };
+  this.validity = { badInput: false }; this.style = {};
 }
 El.prototype = {
   get id() { return this.attrs.id || ''; },

@@ -6,7 +6,7 @@
   <title>Brother Portal – Treasurer</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=78">
+  <link rel="stylesheet" href="css/portal.css?v=86">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -71,9 +71,18 @@
       </div>
 
       <div class="portal-card">
-        <h2>Charge a fee or event</h2>
-        <label class="field-label" for="fee-item">Item</label>
-        <input id="fee-item" class="field" placeholder="e.g. BEWE, Formal, Rush shirt">
+        <h2>Charge people you pick</h2>
+        <label class="field-label" for="fee-kind">What for</label>
+        <select id="fee-kind" class="field">
+          <option value="trip">Trip</option>
+          <option value="dues">Brother dues</option>
+          <option value="pnmdues">PNM dues</option>
+        </select>
+        <div id="fee-trip">
+          <label class="field-label" for="fee-item">Trip</label>
+          <input id="fee-item" class="field" placeholder="e.g. BEWE">
+        </div>
+        <p class="step-hint">PNM dues already cover the pinning and initiation fees. Shirts and other purchases stay in the Treasurer's Google Sheet.</p>
         <div class="field-pair">
           <div><label class="field-label" for="fee-amount">Amount</label><input id="fee-amount" class="field" type="number" step="0.01" placeholder="135"></div>
           <div><label class="field-label" for="fee-due">Due</label><input id="fee-due" class="field" type="date"></div>
@@ -88,6 +97,7 @@
             <button type="button" class="btn ghost" id="fee-all">All active</button>
             <button type="button" class="btn ghost" id="fee-none">None</button>
           </div>
+          <p class="step-hint hidden" id="fee-who-hint">Only people who pay these dues and are not charged yet this term are listed.</p>
           <ul class="pick-list" id="fee-list" aria-labelledby="fee-who-label"></ul>
           <button type="button" class="btn btn-block" id="btn-charge-fee">Charge selected</button>
           <p class="status-line" id="fee-status"></p>
@@ -119,10 +129,10 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
-  <script src="js/firebase-config.js?v=78"></script>
-  <script src="js/auth.js?v=78"></script>
-  <script src="js/ops-core.js?v=78"></script>
-  <script src="js/ops-db.js?v=78"></script>
-  <script src="js/treasurer.js?v=78"></script>
+  <script src="js/firebase-config.js?v=86"></script>
+  <script src="js/auth.js?v=86"></script>
+  <script src="js/ops-core.js?v=86"></script>
+  <script src="js/ops-db.js?v=86"></script>
+  <script src="js/treasurer.js?v=86"></script>
 </body>
 </html>

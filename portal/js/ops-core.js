@@ -103,7 +103,8 @@
     policy: {
       warningThreshold: 7,
       badStandingThreshold: 10,
-      service: { hoursRequired: 12, eventsRequired: 3, perHourShort: 1, perEventShort: 2, pnmHours: 8, pnmEvents: 3, extraHourErases: 1 },
+      // Internal and external hours count from Spring 2027 (kindsFrom): Fall 2026 was logged without a kind.
+      service: { hoursRequired: 12, internalRequired: 4, externalRequired: 8, kindsFrom: 'S27', eventsRequired: 3, perHourShort: 1, perEventShort: 2, pnmHours: 8, pnmEvents: 3, extraHourErases: 1 },
       // Passed by the chapter in Fall 2026, bylaws text to come: 1 demerit next term for each hour short. Pledges owe none.
       pd:      { fromTerm: 'S27', hoursRequired: 5, perHourShort: 1 },
       buyout:  { base: 50, baseDemerits: 10, step: 25, stepDemerits: 5, cap: 125 },
@@ -621,7 +622,7 @@
     values(facts.adjustments).forEach(function (a) { adjustmentsTotal += Number(a.points) || 0; });
     var rolloverPoints = facts.rollover ? (Number(facts.rollover.points) || 0) : 0;
 
-    var svc = serviceSummary(facts.service, s, { pnm: opts.pnm });
+    var svc = serviceSummary(facts.service, s, { pnm: opts.pnm, term: opts.term });
     var serviceCredit = -(svc.extraHours * (s.policy.service.extraHourErases || 0));
 
     var pd = pdSummary(facts.pdHours, s, { pnm: opts.pnm, term: opts.term });
@@ -713,7 +714,7 @@
       }
     });
 
-    var svc = serviceSummary(facts.service, s, { pnm: opts.pnm });
+    var svc = serviceSummary(facts.service, s, { pnm: opts.pnm, term: opts.term });
     var credit = -(svc.extraHours * (s.policy.service.extraHourErases || 0));
     if (credit) lines.push({ key: 'extra', date: ymd(asOf), order: 4, kind: 'credit', label: 'Extra service hours', detail: svc.extraHours + ' h past the ' + svc.hoursRequired + ' required', points: credit });
 
@@ -797,18 +798,22 @@
   /**
    * One brother's service for a term. opts.pnm: he is on pledge rules (pledgeRules): the pledge requirement
    * (pnmHours, pnmEvents), and no shortfall demerits, because pledge rules roll nothing into the next term.
+   * opts.term: always give it. From policy.service.kindsFrom on a brother needs so many internal and so many external hours
+   * (Standards Board procedures: 12 hours, 4 internal and 8 external). Extra hours of one kind do not stand in for the other,
+   * and none erase demerits before both are done. An hour nobody marked counts where he is short. Pledges owe a total only.
    */
   function serviceSummary(entries, settings, opts) {
     var p = withDefaults(settings).policy.service;
     opts = opts || {};
     var hoursRequired = opts.pnm ? p.pnmHours : p.hoursRequired;
     var eventsRequired = opts.pnm ? p.pnmEvents : p.eventsRequired;
-    var approved = 0, pending = 0, events = {};
+    var approved = 0, pending = 0, events = {}, byKind = { internal: 0, external: 0 };
     var list = values(entries);
     list.forEach(function (e) {
       var h = Number(e.hours) || 0;
       if (e.status === 'approved') {
         approved += h;
+        if (serviceKind(e.kind)) byKind[e.kind] += h;
         // The Service Chair ticks "counts as a service event" when approving. Two
         // entries for the same event on the same day count once.
         if (e.countsAsEvent) events[nameKey(e.eventName) + '|' + (e.date || '')] = true;
@@ -816,28 +821,183 @@
       else if (e.status === 'pending') pending += h;
     });
     var distinctEvents = Object.keys(events).filter(Boolean).length;
-    var hoursShort = Math.max(0, hoursRequired - approved);
+    var hoursShort = Math.max(0, hoursRequired - approved), internalShort = 0, externalShort = 0;
+    var kinds = !opts.pnm && fromTermOn(p.kindsFrom, opts.term), unmarked = round2(approved - byKind.internal - byKind.external);
+    if (kinds) {
+      var spare = unmarked, need = function (required, have) { var n = Math.max(0, (Number(required) || 0) - have), use = Math.min(n, spare); spare -= use; return round2(n - use); };
+      internalShort = need(p.internalRequired, byKind.internal); externalShort = need(p.externalRequired, byKind.external);
+      hoursShort = round2(Math.max(hoursShort, internalShort + externalShort));
+    }
     var eventsShort = Math.max(0, eventsRequired - distinctEvents);
     return {
+      kinds: kinds, internalRequired: kinds ? Number(p.internalRequired) || 0 : 0, externalRequired: kinds ? Number(p.externalRequired) || 0 : 0,
+      internalShort: internalShort, externalShort: externalShort, unmarkedHours: unmarked,
       approvedHours: approved, pendingHours: pending, distinctEvents: distinctEvents,
+      internalHours: round2(byKind.internal), externalHours: round2(byKind.external),
       hoursRequired: hoursRequired, eventsRequired: eventsRequired,
       hoursShort: hoursShort, eventsShort: eventsShort,
-      extraHours: Math.max(0, approved - hoursRequired),
+      extraHours: hoursShort > 0 ? 0 : Math.max(0, approved - hoursRequired),
       met: hoursShort === 0 && eventsShort === 0,
       shortfallDemerits: opts.pnm ? 0 : hoursShort * p.perHourShort + eventsShort * p.perEventShort,
       entries: list
     };
   }
 
+  /**
+   * The two kinds of service hours in the Standards Board procedures: internal helps the fraternity (rush, a philanthropy
+   * build day), external helps the community. The brother picks one, the Service Chair has the last word. '' when nobody
+   * said (entries approved before December 23, 2026). From policy.service.kindsFrom on
+   * a brother owes hours of both kinds (serviceSummary).
+   */
+  function serviceKind(v) { return v === 'internal' || v === 'external' ? v : ''; }
+
+  /** What is left to do, in words: '2 internal and 4 external hours', '1 hour'. svc: a serviceSummary. */
+  function serviceLeftText(svc) {
+    var any = round2(svc.hoursShort - svc.internalShort - svc.externalShort), parts = [], last = 0;
+    [[svc.internalShort, ' internal'], [svc.externalShort, ' external'], [any, svc.kinds && any < svc.hoursShort ? ' other' : '']].forEach(function (x) { if (x[0] > 0) { parts.push(x[0] + x[1]); last = x[0]; } });
+    return (parts.join(' and ') || '0') + (last === 1 ? ' hour' : ' hours');
+  }
+  /** '2 of 4 internal, 6 of 8 external' in a term that asks for both kinds, else '' . */
+  function serviceKindsText(svc) {
+    if (!svc.kinds) return '';
+    return svc.internalHours + ' of ' + svc.internalRequired + ' internal, ' + svc.externalHours + ' of ' + svc.externalRequired + ' external' + (svc.unmarkedHours > 0 ? ', ' + svc.unmarkedHours + ' not marked' : '');
+  }
+  /** '6 of 12'; when the total alone would look better than it is, also what is missing: '12 of 12, 4 internal left'. */
+  function serviceProgress(svc, unit) {
+    var hidden = svc.kinds && svc.hoursShort > round2(Math.max(0, svc.hoursRequired - svc.approvedHours));
+    return svc.approvedHours + ' of ' + svc.hoursRequired + (unit || '') + (hidden ? ', ' + serviceLeftText(svc).replace(/ hours?$/, '') + ' left' : '');
+  }
+
+  /**
+   * One line on a review card: { hours: '6 of 12 h', more: ['0 of 4 internal', '6 of 8 external', '1 of 3 events'] }, and only
+   * '6 h' for someone with nothing to reach. sum: a serviceSummary or a pdSummary. pick: nobody said internal or external yet, so
+   * the card asks for that instead of guessing where the hours go.
+   */
+  function approvalLine(sum, owes, pick) {
+    var h = round2(sum.approvedHours), more = [];
+    if (!owes || !(sum.hoursRequired > 0)) return { hours: h + ' h', more: more };
+    if (sum.kinds) more = pick ? ['pick internal or external'] : serviceKindsText(sum).split(', ');
+    if (sum.eventsRequired > 0) more.push(sum.distinctEvents + ' of ' + sum.eventsRequired + ' events');
+    return { hours: h + ' of ' + sum.hoursRequired + ' h' + (sum.met && !(sum.kinds && pick) ? ', all done' : ''), more: more };
+  }
+  /**
+   * The two lines on a review card (Service hours, PD hours): now, and then, once this entry is approved.
+   * entries: all he sent for that semester, the waiting one under id; other waiting entries stay out of both lines.
+   * change: what Approve would save as the card is filled in ({ hours, kind, countsAsEvent }), or null while the hours would be refused
+   * (then is null). summary: entries -> serviceSummary or pdSummary, with that semester's numbers; owes: false for someone who owes no hours.
+   */
+  function approvalPreview(entries, id, change, summary, owes) {
+    var after = Object.assign({}, entries);
+    after[id] = Object.assign({}, after[id], change, { status: 'approved' });
+    return { now: approvalLine(summary(entries), owes), then: change ? approvalLine(summary(after), owes, !serviceKind(after[id].kind)) : null };
+  }
+  /** Those two lines for the page (.rv-total). note: a line under them, or nothing. */
+  function approvalHtml(p, note) {
+    function line(label, x, cls) {
+      return x ? '<span class="rv-l">' + label + '</span><span class="rv-h' + cls + '">' + esc(x.hours) + (x.more.length ? ' <span class="rv-more">' + x.more.map(function (m, i) { return '<span>' + esc(m) + (i < x.more.length - 1 ? ',' : '') + '</span>'; }).join(' ') + '</span>' : '') + '</span>' : '';
+    }
+    return line('Now', p.now, '') + line('If approved', p.then, ' rv-then') + (note ? '<span class="rv-total-note">' + esc(note) + '</span>' : '');
+  }
+
+  // ── The leaderboards: service hours (serviceBoard/{term}) and PD hours (pdBoard/{term}) ──
+
+  /** How many people the leaderboard names, and how many of a class have to be outside those before its average may show. */
+  var BOARD_TOP = 10, BOARD_CLASS_MIN = 3;
+  /** The hours of the pledges of this term were kept on the Service Chair's sheet and came in as one total each, without their events: "who is done" would be wrong, so they are left out of it and of the averages. */
+  var PLEDGE_HOURS_ELSEWHERE = 'F26';
+  function pledgeHoursElsewhere(entry, term) { return term === PLEDGE_HOURS_ELSEWHERE && pledgeRules(entry, term); }
+
+  /**
+   * The finished leaderboard of a term, for every approved member to read. Nobody outside the first ten is named, and what
+   * is in it does not give anyone's hours away: a class shows only when everyone in it is named, or when three or more are
+   * not and they have hours between them; and the total is rounded to ten.
+   * x: { term, directory, settings (the term's), classes: uid -> pledge class, termRecord: terms/{term}, saved: the board that
+   * is there now }. entries: service/{term} or pdHours/{term}. one(person, his entries): { hours, owes, met }, and for service
+   * hours internal and external too (kinds: true), which PD hours do not have.
+   *   top       the first BOARD_TOP people by approved hours: { uid, hours, group } and the two kinds, highest first
+   *   tied      how many more have the same hours as the last one named
+   *   classes   the average of everyone in a pledge class who owes hours, and of the pledges: { name, people, each }
+   *   hours     all approved hours, to the nearest ten; owing: how many people owe hours; met: how many of those are done
+   *   split     (kinds) true when at least half of the hours are marked internal or external: before that the two columns mislead
+   * A closed term keeps the classes, owing and met it was saved with: who was active or a pledge then is not in the
+   * directory any more. Without a saved board they are left out.
+   */
+  function hoursBoard(x, entries, kinds, one) {
+    var dir = x.directory || {}, classes = x.classes || {}, rows = [], groups = {}, named = {}, total = 0, marked = 0;
+    var out = { hours: 0, owing: 0, met: 0, tied: 0, top: [], classes: [] }, saved = x.saved || {};
+    if (kinds) out.split = false;
+    Object.keys(dir).forEach(function (uid) {
+      var d = dir[uid];
+      if (!d || d.status === 'pending') return;
+      var r = Object.assign({ uid: uid, name: String(d.name || ''), group: d.status === 'pnm' ? 'Pledges' : String(classes[uid] || '').slice(0, 40) }, one(d, (entries || {})[uid]));
+      r.hours = round2(r.hours); total += r.hours;
+      if (kinds) marked += r.internal + r.external;
+      if (r.owes) { out.owing++; if (r.met) out.met++; }
+      rows.push(r);
+    });
+    rows.sort(function (a, b) { return b.hours - a.hours || a.name.localeCompare(b.name) || (a.uid < b.uid ? -1 : 1); });
+    var having = rows.filter(function (r) { return r.hours > 0; });
+    out.top = having.slice(0, BOARD_TOP).map(function (r) { named[r.uid] = true; return kinds ? { uid: r.uid, hours: r.hours, internal: r.internal, external: r.external, group: r.group } : { uid: r.uid, hours: r.hours, group: r.group }; });
+    if (having.length > BOARD_TOP) out.tied = having.slice(BOARD_TOP).filter(function (r) { return r.hours === having[BOARD_TOP - 1].hours; }).length;
+    out.hours = Math.round(total / 10) * 10;
+    if (kinds) out.split = marked > 0 && marked * 2 >= total;
+    if (isClosedTerm(x.termRecord)) {
+      out.owing = saved.owing || 0; out.met = saved.met || 0;
+      out.classes = boardList(saved.classes).map(function (g) { return { name: g.name, people: g.people, each: g.each }; });
+      return out;
+    }
+    rows.forEach(function (r) {
+      if (!r.owes || !r.group) return;
+      var g = groups[r.group] || (groups[r.group] = { name: r.group, people: 0, sum: 0, others: 0, othersSum: 0 });
+      g.people++; g.sum += r.hours;
+      if (!named[r.uid]) { g.others++; g.othersSum += r.hours; }
+    });
+    out.classes = Object.keys(groups).map(function (k) { return groups[k]; })
+      .filter(function (g) { return g.people >= BOARD_CLASS_MIN && (g.others === 0 || (g.others >= BOARD_CLASS_MIN && g.othersSum > 0)); })
+      .map(function (g) { return { name: g.name, people: g.people, each: Math.round(g.sum / g.people * 10) / 10 }; })
+      .sort(function (a, b) { return b.each - a.each || a.name.localeCompare(b.name); });
+    return out;
+  }
+  /** The service leaderboard. x.service: service/{term}; the rest as hoursBoard. */
+  function serviceBoard(x) {
+    return hoursBoard(x, x.service, true, function (d, entries) {
+      var s = serviceSummary(entries, x.settings, { pnm: pledgeRules(d, x.term), term: x.term });
+      return { hours: s.approvedHours, internal: s.internalHours, external: s.externalHours, met: s.met, owes: owesHours(d, x.term, x.settings) && !pledgeHoursElsewhere(d, x.term) };
+    });
+  }
+  /** The PD leaderboard. x.pdHours: pdHours/{term}. Pledges owe no PD hours, nor does a new brother in the term he pledged (owesPd), so they are in no average. */
+  function pdBoard(x) {
+    return hoursBoard(x, x.pdHours, false, function (d, entries) {
+      var s = pdSummary(entries, x.settings, { pnm: pledgeRules(d, x.term), term: x.term });
+      return { hours: s.approvedHours, met: s.met, owes: owesPd(d, x.term, x.settings) };
+    });
+  }
+
+  /** A list as the database gives it back: an array, or an object with number keys. */
+  function boardList(v) { return Array.isArray(v) ? v.filter(Boolean) : values(v); }
+
+  /** A leaderboard as one line of text, to see whether a saved one (the database drops empty lists) still says the same. updatedAt is left out. */
+  function boardText(b) {
+    b = b || {};
+    return JSON.stringify([b.hours || 0, b.owing || 0, b.met || 0, !!b.split, b.tied || 0,
+      boardList(b.top).map(function (r) { return [r.uid, r.hours, r.internal || 0, r.external || 0, r.group || '']; }),
+      boardList(b.classes).map(function (g) { return [g.name, g.people, g.each]; })]);
+  }
+
+  /** Places for rows that are sorted by hours: the same hours share a place, and the next one counts on (1, 2, 2, 4). */
+  function places(rows) {
+    return (rows || []).map(function (r, i) { while (i > 0 && rows[i - 1].hours === r.hours) i--; return i + 1; });
+  }
+
   // ── PD hours ──
 
   function round2(n) { return Math.round(n * 100) / 100; }
 
+  /** Is term the first term of a rule (from) or a later one? No when either is not a term. */
+  function fromTermOn(from, term) { return TERM_RE.test(String(term)) && TERM_RE.test(String(from)) && termOrder(term, from) >= 0; }
+
   /** Are PD hours required in this term? From policy.pd.fromTerm on (Spring 2027). A broken first term switches them off. */
-  function pdApplies(settings, term) {
-    var from = withDefaults(settings).policy.pd.fromTerm;
-    return TERM_RE.test(String(term)) && TERM_RE.test(String(from)) && termOrder(term, from) >= 0;
-  }
+  function pdApplies(settings, term) { return fromTermOn(withDefaults(settings).policy.pd.fromTerm, term); }
 
   /**
    * One brother's PD hours for a term (opts.term). applies is false, with nothing required and nothing carried, in a term
@@ -880,7 +1040,7 @@
   /** The note on a roll-over: what a brother fell short of in the term that closes. r: { service, pd } from computeDemerits. */
   function shortfallNote(r, term) {
     var parts = [], svc = r.service || {}, pd = r.pd || {};
-    if (svc.shortfallDemerits > 0) parts.push('Service shortfall: ' + svc.approvedHours + 'h / ' + svc.distinctEvents + ' events in ' + term);
+    if (svc.shortfallDemerits > 0) parts.push('Service shortfall: ' + svc.approvedHours + 'h' + (svc.kinds ? ' (' + svc.internalHours + ' internal, ' + svc.externalHours + ' external)' : '') + ' / ' + svc.distinctEvents + ' events in ' + term);
     if (pd.shortfallDemerits > 0) parts.push('PD hours: ' + pd.approvedHours + ' of ' + pd.hoursRequired + ' in ' + term);
     return parts.join('; ');
   }
@@ -2117,7 +2277,8 @@
     weekOf: weekOf,
     computeStanding: computeStanding,
     buyoutFor: buyoutFor,
-    serviceSummary: serviceSummary,
+    serviceSummary: serviceSummary, serviceKind: serviceKind, serviceLeftText: serviceLeftText, serviceKindsText: serviceKindsText, serviceProgress: serviceProgress, approvalPreview: approvalPreview, approvalHtml: approvalHtml,
+    serviceBoard: serviceBoard, pdBoard: pdBoard, boardText: boardText, places: places, pledgeHoursElsewhere: pledgeHoursElsewhere, fromTermOn: fromTermOn, boardList: boardList, BOARD_TOP: BOARD_TOP, round2: round2,
     owesHours: owesHours,
     pdApplies: pdApplies, owesPd: owesPd,
     pdSummary: pdSummary,

@@ -134,6 +134,25 @@ p + .rows { margin-top: 22px; }
 .majors { columns: 2; column-gap: 32px; margin: 16px 0; padding: 0; list-style: none; }
 .majors li { padding: 6px 0; break-inside: avoid; color: var(--ink); font-weight: 600; }
 
+/* Questions people ask (rush page): each opens on a tap, without JavaScript */
+.questions { max-width: 820px; margin-bottom: 32px; border-bottom: 1px solid var(--line); }
+.questions details { border-top: 1px solid var(--line); }
+.questions summary { display: flex; justify-content: space-between; align-items: center; gap: 20px; min-height: 60px; padding: 12px 0; font: 400 20px/1.4 var(--serif); color: var(--ink); cursor: pointer; list-style: none; }
+.questions summary::-webkit-details-marker { display: none; }
+.questions summary::after { content: ""; flex: none; width: 10px; height: 10px; margin: -5px 5px 0 0; border: solid var(--maroon); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.questions [open] summary::after { margin-top: 5px; transform: rotate(-135deg); }
+.questions summary:hover { color: var(--maroon); }
+.questions p { max-width: 66ch; padding-bottom: 22px; }
+
+/* Chapter history (brotherhood page): the year, then what happened, along one maroon line */
+.timeline { max-width: 820px; margin-top: 30px; }
+.timeline li { position: relative; display: grid; grid-template-columns: 110px 1fr; padding-bottom: 30px; }
+.timeline li::before { content: ""; position: absolute; left: 83px; top: 15px; bottom: -15px; border-left: var(--rule); }
+.timeline li::after { content: ""; position: absolute; left: 78px; top: 10px; width: 11px; height: 11px; border-radius: 50%; background: var(--maroon); }
+.timeline li:last-child { padding-bottom: 0; }
+.timeline li:last-child::before { display: none; }
+.timeline b { font: 400 22px/1.4 var(--serif); color: var(--maroon); }
+
 /* Awards: the one maroon band (rows come from js/awards.js) */
 .band { background: var(--maroon); color: #fff; }
 .band > .wrap { padding-top: 88px; padding-bottom: 88px; }

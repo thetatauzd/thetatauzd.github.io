@@ -112,7 +112,7 @@ terms/{termId}/pnmSaved         true                             -- written with
 `PortalOps.termSettings(settings, term, termRecord)` gives a term's numbers: its saved `terms/{term}/policy`, else
 `settings/sheetPolicy` when that is for this term (F26), else the current settings. `PortalOps.loadSettings()` also
 returns `.sheetPolicy`. Chapter Settings changes re-compute the whole current term; closed terms keep their saved numbers.
-Defaults come from the Fall 2026 bylaws, the Standards Board procedures and the tracker's Config tab. Notable: chapter meetings cost 2 unexcused with 2 free per term; voting chapters 5; rush events 2; initiation and philanthropy 7 (excused still 2); committee meetings 1. Warning at 7, bad standing at 10. Buy-out $50 at 10 demerits, +$25 per further 5, cap $125. Service: 12 hours / 3 events for brothers (owner's choice; bylaws say 8), 8 / 3 for PNMs and for new brothers in the term they pledged (pledge rules); 1 demerit per hour short and 2 per event short, applied next term (never under pledge rules). Dues $250, late one day after due date, $5 per week for two weeks then $10 per week.
+Defaults come from the Fall 2026 bylaws, the Standards Board procedures and the tracker's Config tab. Notable: chapter meetings cost 2 unexcused with 2 free per term; voting chapters 5; rush events 2; initiation and philanthropy 7 (excused still 2); committee meetings 1. Warning at 7, bad standing at 10. Buy-out $50 at 10 demerits, +$25 per further 5, cap $125. Service: 12 hours / 3 events for brothers (owner's choice; bylaws say 8), from S27 with 4 internal and 8 external among the 12, 8 / 3 for PNMs and for new brothers in the term they pledged (pledge rules); 1 demerit per hour short and 2 per event short, applied next term (never under pledge rules). Dues $250, late one day after due date, $5 per week for two weeks then $10 per week.
 
 ## Attendance, excuses, demerits (per term)
 
@@ -157,8 +157,16 @@ ledger/{term}/{uid}/{entryId}   { type: charge|payment|waiver|plan|carried|rever
 ```
 The dues charge for a term uses the fixed key `dues_{term}` so "Charge dues to all active" is idempotent. Charges copied from the Fall 2026 sheet, buy-outs and `balance_{old}` charges carry `accruesLate: false`. `OpsCore.ledgerSummary(entries, settings, {asOf})` returns each charge with `paid, waived, remaining, status (paid|waived|carried|plan|fee|late|unpaid), lateFee` and a `balance`; the totals are `totalCharged`, `totalPaid`, `totalWaived`, `totalCarried`, `lateFees` and `overpaid` (money only: payments beyond what the charge needed after waivers and carries, so a waiver bigger than the charge is not overpaid). Status `fee` means the principal is paid and only the late fee is left. `OpsCore.lateFeeFor` implements the ladder; accrual stops at settlement or waiver and pauses from a plan's date until its `planDueDate`.
 
+- What the Treasurer charges by hand is a pick list (`feeKind` in `treasurer.js`): a trip with its own name, or dues (item `Dues`
+  or `PNM dues`). For dues only those who pay that kind and have none yet this term can be picked (`feePeople`), and the charge
+  gets the term's fixed key, which the rules let nobody write twice; after a reversal that key is used up, so it is
+  `dues_{term}_2`, then `_3`. A trip's key is `fee_{name}_{time}`. A trip name may not hold "dues", "early alum", "initiation", "pinning", "national fee" or
+  "shirt". `policy.pledge.pinningFee` and `initiationFee` are part of `policy.dues.pnmAmount`: for information, never charged.
+- All three charge buttons save through `saveCharges` (`treasurer.js`): locked until the balances are read again, and a refusal is
+  checked against the ledger (Firebase sends a write again when the connection drops before the answer, and the rules refuse
+  the copy), so the page never says "nobody was charged" when they were.
 - A charge is reversed with a `reversal` whose `reverses` is the charge key, only when `OpsCore.canReverseCharge`: nothing paid or carried on it, not already reversed, and the key is not `buyout_` or `balance_`. Every reversal needs a reason (`note`).
-- `OpsCore.duesCharge` is the one "has a dues charge" rule (home tile, "Already charged" note, Charge dues). The charge under the fixed key (`dues_{term}`, `pnmdues_{term}`) comes first, so a fee whose free-text name holds "dues" ("National dues") is never taken for the chapter dues; with no such key, the first charge whose item reads as dues (the Fall 2026 sheet copy, a fee charged after a reversal). `OpsCore.termDuesCharge(summary, term)` is that term's `dues_{term}` charge only (the Early Alumnus reversal uses it). A reversed `dues_{term}` key can never be written again (`keyReversed`): charge a fee instead.
+- `OpsCore.duesCharge` is the one "has a dues charge" rule (home tile, "Already charged" note, Charge dues). The charge under the fixed key (`dues_{term}`, `pnmdues_{term}`) comes first, so a fee whose free-text name holds "dues" ("National dues") is never taken for the chapter dues; with no such key, the first charge whose item reads as dues (the Fall 2026 sheet copy, a fee charged after a reversal). `OpsCore.termDuesCharge(summary, term)` is that term's `dues_{term}` charge only (the Early Alumnus reversal uses it). A reversed `dues_{term}` key can never be written again (`keyReversed`): charge them again with *Charge people you pick*.
 - An approved Early Alumnus pays his fee, never brother dues (`OpsCore.earlyAlumApproved`, the rule Start uses): the
   Treasurer page reads `earlyAlum/{term}` (a refused read, `finance` alone, is fine) and leaves out of "Already charged",
   the Dues paid tile and Charge dues anyone whose decision is approved or whose ledger holds an unreversed Early
@@ -174,15 +182,22 @@ A `carried` entry (`chargeId`, `amount`, `date`, `carriedTo`) moves what a charg
 
 ```
 service/{term}/{uid}/{id}       { eventName (typed), hours, requestedHours, date, week (Sunday of that week), photoIds[], vouchedBy,
-                                  description, countsAsEvent, status: pending|approved|denied, submittedAt,
+                                  description, countsAsEvent, kind: internal|external (absent: not marked, as on entries approved before 2026-12-23),
+                                  status: pending|approved|denied, submittedAt,
                                   name (written by log-service and bulk credit), updatedBy/updatedAt (Member Record edits),
                                   reviewedBy, reviewedByName, reviewedAt, reviewNote }
 proof/service/{term}/{uid}/{photoId}   same shape as excuse photos
+serviceBoard/{term}             { hours, owing, met, tied, split, updatedAt, top/0-9 {uid, hours, internal, external, group},
+                                  classes/0-99 {name, people, each} }   -- the finished leaderboard, OpsCore.serviceBoard
 ```
 There is no list of service events on the site: the event name is typed (`log-service.html`, and the chair's bulk credit). The Service Chair may change the hours when approving and ticks `countsAsEvent` when the entry is one of the required service events; distinct events = approved entries with `countsAsEvent`, de-duplicated by name + date. Brothers and PNMs may create, edit and take back their own entries only while `pending`. `OpsCore.serviceSummary` gives approved/pending hours, distinct events, shortfall and the extra hours that erase demerits.
 
 - One entry is at most 24 hours (`OpsCore.MAX_SERVICE_HOURS`; the rules allow 200). Blank hours are refused and approving 0 approves 0 hours (`serviceHoursProblem`).
 - Dates: a future date is refused, and a date before the term's `startDate` is refused when the term has one (F26 has none; `serviceDateProblem`). The check runs in log-service, bulk credit and approve, never in `serviceSummary`, so F26 totals do not change.
+- The review cards (Service hours, PD hours) show the approved hours now and what they become if the entry is approved as the card is filled in: `OpsCore.approvalPreview` (what `serviceSummary` or `pdSummary` gives with the entry swapped for what Approve would save) and `approvalHtml`. Nothing is stored. A late entry goes by its own term: its entries, saved numbers and pledge list.
+- **Internal or external** (`kind`, the Standards Board procedures: internal helps the fraternity, external helps the community). The brother picks one, the Service Chair has the last word when approving (filled in from the brother's pick, else from another approved entry with the same event name), bulk credit asks for it, Member Record can change it. From Spring 2027 (`policy.service.kindsFrom`) a brother needs 12 hours of which 4 internal and 8 external (`internalRequired`, `externalRequired`; owner's decision, December 2026, as the procedures say): each hour short of either kind is 1 demerit next term, hours of one kind never stand in for the other, and extra hours erase demerits only once both are done. An hour nobody marked counts where he is short. Pledges and new brothers on pledge rules owe a total only, and Fall 2026 and earlier count the total only. Always give `serviceSummary`, `computeDemerits` and `demeritTimeline` the term (`opts.term`): without it the kinds are not asked for, and extra hours could erase demerits that Stats keeps (`scripts/service-board-tests.js` checks every page).
+- **Leaderboard** (`service-board.html`, every approved member, pledges too): the ten people with the most approved hours, how many more are tied with the last one, the average of each pledge class (everyone in it who owes hours) and of the pledges, the total to the nearest ten, and how many of those who owe hours are done. Only that finished result is in `serviceBoard/{term}`. Nobody outside the ten is named, and a class shows only when all of it is named or when three or more are not and they have hours between them, so an average does not give one person's hours away. With fewer than ten people on it, everyone not named has none. Names are looked up in `directory`, never stored in it. The Internal and External columns show once at least half of the hours are marked.
+- `PortalOps.updateBoard('service', …)` counts it again in the browser of whoever holds `service`: when Service Hours opens (the term before too, when it has no board), after every approval, bulk credit or Member Record edit, and for the closed term after a late entry. It saves only a different result, and never when the hours or the family tree (pledge classes) could not be read. A closed term keeps the classes, `owing` and `met` it was saved with, because the directory no longer says who was active or a pledge then; only the ten people, the ties and the total follow. For F26 everyone who pledged that term is left out of the averages and of `owing` and `met`: the pledges' hours came from the Service Chair's sheet as one approved entry each (`sheet_new_brother_total_f26`, a second one `_2` over 24 hours) that counts no events. Whoever has no account yet gets the same entry after signing up.
 - The previous term's pending entries (stragglers) stay in the Service Hours queue, marked with their term. Approving one changes the closed term; Standards corrects the roll-over on the Demerits page.
 - Bulk credit key `bulk_{nameKey}_{yyyymmdd}` replaces an earlier credit with the same event and date.
 
@@ -195,6 +210,7 @@ pdHours/{term}/{uid}/{id}       { kind (key of settings/pdKinds), kindLabel (as 
 proof/pd/{term}/{uid}/{photoId} same shape as excuse photos (an offer letter is private: pd holders, admins and the brother only)
 settings/pdKinds/{key}          { label, order, hours (0: the brother types them), dated, off, hint }
 policy.pd                       { fromTerm: 'S27', hoursRequired: 5, perHourShort: 1 }
+pdBoard/{term}                  as serviceBoard, without split, internal and external   -- the finished leaderboard, OpsCore.pdBoard
 ```
 Design and reasons: `specs/2026-12-22-pd-hours-design.md`. The chapter passed the requirement; the bylaws text is still to come, so every number is on Chapter Settings.
 
@@ -204,6 +220,7 @@ Design and reasons: `specs/2026-12-22-pd-hours-design.md`. The chapter passed th
 - Extra PD hours erase nothing. PD hours are not on the initiation checklist (`pledgeReadiness`) or on the Marshal page.
 - A closed term on Stats shows what Start really carried (`rollover/{next term}/{uid}`), not a new calculation, and says "short" only when that was above 0 or he was a pledge: his status back then is not known. Demerits and Member Record leave the "of 5" and the carry out for people who owe no hours (`owesHours`).
 - `pdHours` is not in `PortalOps.DEMERIT_NODES`: it never changes a total. Semester Setup asks for it by name (`requireReadable(all, ['pdHours'])`) when `perHourShort` is above 0.
+- **Leaderboard** (`pd-board.html`): the service one over PD hours, with the same rules about who is named (`OpsCore.serviceBoard` and `OpsCore.pdBoard` count them, `js/hours-board.js` shows both). It starts with `policy.pd.fromTerm`. Only brothers who owe PD hours (`owesPd`) are in the averages and in "have all their PD hours", so pledges have no average. `PortalOps.updateBoard('pd', …)` counts it in the browser of whoever holds `pd`: when PD hours opens, after every approval, credit or Member Record edit, and for the closed term after a late entry.
 - Kinds with `dated: false` (an offer, a job, research, a leadership role) have no day of their own: they are filed on the day they are sent and approving them skips the date check. The others follow the service date rules.
 - Bulk credit key: `bulk_{kind}_{nameKey}_{yyyymmdd}`. The same event credited again replaces the first credit. Credited under another kind, the page asks whether to replace the first one (a wrong kind put right) or keep both.
 - Taking a pending entry back deletes its photos too (service hours as well).
@@ -463,6 +480,8 @@ imports/...                retired Refresh-from-sheet reports (F26): old mismatc
 | directory, events, settings, terms, portalLinks | every non-pending member | attendance/settings/service/finance holders as noted. `settings/mode`, `sheetPolicy`, `sheetAliases`: nobody (`.write: false`, Phase 7, live 2026-12-16). `settings/positions`: admin and settings holders, and only an admin may change a position's `settings`, `standards`, `tree` or `members` capability, including by deleting it or replacing the position's `perms`. `terms`: admin, settings, finance; a term's `policy` is written once, by the update that closes the term, and only an admin can change it after. `events/{term}`: admin, attendance, standards |
 | attendance | attendance, standards, settings holders | attendance, standards |
 | myAttendance, excuses, adjustments, rollover, standing, ledger, service | officers per domain; **self reads own subtree** | officers; self may create pending excuses/service entries |
+| serviceBoard/{term} | every approved member, pledges too | admin, `service`. The finished leaderboard only: ten places, classes of three people or more, no other child |
+| pdBoard/{term} | every approved member, pledges too | admin, `pd`. As serviceBoard, without the internal and external hours |
 | pdHours | admin, `pd`, standards, settings; self reads own | admin, `pd`; self while pending (active only, no pledges). Hours 0 to 24 |
 | minutes | every approved member but a pledge (status or old role `pnm`), and admins | admin, attendance, one meeting at a time; only an admin deletes. Addresses must be http(s) |
 | minutesDrafts | admin, attendance | the same |
@@ -578,7 +597,12 @@ page). That goes by position because every exec position holds every capability;
 its page's capability. Other exec and other admins have the list alone. A chair or director whose
 position opens no page has only the Officer guide there. Brothers have a **Coming up** card (`js/home-next.js`): the next six dates and four forms
 still due, from the newest four minutes of the semester (`MinutesCore.comingUp`, `dueSoon`). It goes by `PortalAuth.canReadMinutes`, so pledges never have it,
-and it stays hidden when there is nothing to come or the minutes cannot be read. The calendar comes from `portalLinks/calendarUrl` (agenda view on phones).
+and it stays hidden when there is nothing to come or the minutes cannot be read. The same file and the same read make the
+**Weekly winners** card: `sections.botw` and `sections.cotw` of the newest minutes that name one, for at most 13 days
+(`PortalHomeNext.newest` and `winners`). Two brothers can win (3 of 11 weeks in Fall 2026). The lines are shown as
+they were written, in that order; the page never decides who won or why. A line that is nothing but full names from `directory`
+gets `memberPhotos/{uid}` of each; no match, or two people with that name, no photo. "TBD" and "None" count as nobody. Nothing
+new is stored. The calendar comes from `portalLinks/calendarUrl` (agenda view on phones).
 
 ## Family tree
 
@@ -631,7 +655,8 @@ replaces). Add a page to the site's menus by adding one line there. Item keys:
 - `updateOpen: true`: only while a semester update window is open and he is asked (`profile.updateTerm`, set by the
   takeover; the Semester update link). Not shown on the exempt pages, which read nothing.
 - `approved: true`: not for a pending sign-up (`PortalAuth.isMember`: role or status `pending`; pledges are members;
-  admins always). The Resume bank.
+  admins always). The Resume bank, the Leaderboards and Brothers.
+- `also: 'page'`: another page this link stands for, so it is marked as the current one there too (Leaderboards: `pd-board`).
 
 On phones (768px and under) the same three lists are one Menu sheet, where Chapter Ops and Admin are buttons that fold
 their links open in place; the one holding the current page starts open. The page you are on is marked
@@ -648,6 +673,7 @@ Regent View and Standards are admin-only.
 | tracker | everyone | Stats (`js/ops-tracker.js`, menu "Stats"): standing, demerit history, attendance, dues and fees, service, PD hours, pledge progress (PNMs), Past terms (`tracker?term=F26`, read-only) |
 | tracker-preview | everyone | redirect to `tracker` (adds `from=preview` so a cached old page cannot loop) |
 | excuse, log-service, log-pd | Active, Pledge, admins (log-pd: no pledges) | the three forms. Other statuses get no link, and the page says why if opened directly (`PortalAuth.canSubmit` and `canLogPd`, the same people the rules accept) |
+| service-board, pd-board (menu: Leaderboards; two tabs) | every approved member | the ten people with the most hours, pledge class averages, his own hours; "Show on the big screen" fills the screen for chapter (from 900px wide), with a QR code to Log service hours or Log PD hours (`Images/portal/log-service-qr.svg`, `log-pd-qr.svg`) |
 | attendance | attendance, standards | events, roll call with excuse badges. Re-opening a recorded event shows only the roster saved that day |
 | standards-board (menu: Demerits) | standards, settings (settings holders read-only) | dashboard, excuse queue, adjustments, overrides, roll-over, term backup |
 | treasurer / service / pd-hours / marshal | finance / service, standards / pd / pledges, standards | their domains (the Treasurer and Demerits show the current term only) |
@@ -816,7 +842,7 @@ Why the module looks the way it does. Change these only on purpose.
 - Elections are once a year in late November; the new exec takes over in December.
 - Family tree standing (resigned or removed) and private notes are for officers only. The poster file with personal
   data stays out of the repository; the tree is filled once from a private copy.
-- Service requirement default is 12 hours / 3 events (the Service Chair's target; bylaws say 8, editable). Fall 2026 uses 12 hours, stored with the rest of F26's numbers in `settings/sheetPolicy`.
+- Service requirement default is 12 hours / 3 events (the Service Chair's target; bylaws say 8, editable), from S27 with at least 4 internal and 8 external hours. Fall 2026 uses 12 hours, stored with the rest of F26's numbers in `settings/sheetPolicy`.
 
 ## Stats and Past terms
 

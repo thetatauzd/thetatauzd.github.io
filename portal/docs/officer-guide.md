@@ -57,6 +57,9 @@ it to Lock In would credit it twice).
    only the lines of a calendar that have a date stay. When in doubt a slide is left out, so look at the list and type what
    is missing. The heading of a closed slide has to be typed text: a picture of a word is not seen. Still read the result
    before you publish.
+   Every brother's Home shows the **Brother of the Week** and **Chair of the Week** the way you wrote them, for 13 days or until
+   newer minutes name a brother or a chair. For the profile photo, put the full name as it is in the portal on a line of its own
+   (two names if there are two) and a reason on the next line. A slide with only a photo has no name to read, so type it.
 5. Give every form a due date: brothers see it under **Due soon** until that day. Set the result of each vote.
 6. The draft saves itself and only officers can see it. The line at the bottom of the screen says whether it is saved.
 7. **Look it over and publish** shows the email exactly as brothers will get it. **Send me a test** sends it only to you.
@@ -136,11 +139,18 @@ The page shows the **current term only**: settle the old term before Semester Se
 1. Set the due date (the bylaws make dues late one day after).
 2. Press **Charge dues to all active** once. Under the buttons, "Already charged this term: X of Y brothers who pay
    dues" tells you where you are. Anyone who already has a dues charge is skipped, including anyone whose dues
-   were reversed: charge them a fee if they owe. An approved Early Alumnus is skipped too: he pays the Early Alumnus
-   fee instead (the confirm counts them). Press **Charge PNM dues** separately.
+   were reversed: if they owe, use *Charge people you pick*. An approved Early Alumnus is skipped too: he pays the Early Alumnus
+   fee instead (the confirm counts them). Press **Charge PNM dues** separately: it reaches current pledges. A new brother who
+   was not charged while he was a pledge is only pointed out: *Charge people you pick*, **PNM dues**.
 
-**Fees** (BEWE $135, pinning $30, initiation $90…): *Charge a fee or event*, name it, amount, due date, tick people,
-**Charge selected**.
+**Trips, or dues for one person**: *Charge people you pick*, choose what it is for, check the amount, set the due date, tick
+people, **Charge selected**. A trip gets its own name and price (BEWE $135). For dues the amount and the term's due date are filled in
+(once that date has passed, set a new one), and only people who pay those dues and are not charged yet this term are listed.
+Someone missing? A new brother is under PNM dues, and an approved Early Alumnus pays his fee instead. If he is back from co-op
+or abroad, ask the Technology Chair to set him Active first. If the page says it is not clear whether anyone was charged,
+reload it and look at **Balances** before you charge again.
+PNM dues ($325) already cover the pinning fee and the $90 national initiation fee: never charge those on their own. Shirts and
+other purchases are not charged on the site: keep them in your own Google Sheet.
 
 **Payments**: open the person, type the amount, pick the method, **Record payment**. A blank box records the full
 amount owed; 0, a negative number or text is refused; amounts are whole cents.
@@ -159,6 +169,8 @@ does not carry into the next term.
   wrong balance charge, with a reason.
 - **Overpaid** chip: "Overpaid $X. Refund it, or reverse the payment and record it again on what they owe." A credit
   is never carried to the next term.
+- Money from an earlier semester that was not carried over: charge it as a trip named "Fall 2026 balance", with Late fees apply
+  unticked. The closed semester still shows it as owed on his Stats; he owes it once.
 - The ledger is never edited.
 
 **Buy-outs**: only after Standards confirms bad standing. **Record buy-out paid** charges and pays the fine and resets
@@ -178,8 +190,11 @@ changes until you press those buttons.
 **Early Alumnus**: an approval on Brother updates charges his Early Alumnus fee (Chapter Settings, "Early alumnus dues")
 and reverses his unpaid dues for that term. If anything was already paid on his dues (in full or in part), nothing is
 reversed: reverse the payment and the dues charge here, then refund or record the money. If an admin later changes
-the decision to denied, his dues stay reversed: charge his dues as a fee named "Dues". Never type an "Early Alumnus
-fee" by hand: use Approve.
+the decision to denied, his dues stay reversed: once an admin has set him Active again, charge them with **Brother dues**
+under *Charge people you pick*. The
+Early Alumnus fee is not in that list: use Approve. If you reversed his fee by mistake, ask an admin to open Change the
+decision on Brother updates and press Deny, then Approve: that charges it again. Dues charged again after a reversal are not
+reversed by an approval: reverse them yourself (the confirm names them).
 **Export to Excel** gives you every balance. Keep the file in the exec-only Drive folder (it holds every excuse reason and
 photo, and every brother's demerits and balances), never a folder brothers can open.
 
@@ -195,17 +210,29 @@ stays owed there.
 ## Community Service Chair: Service Hours
 
 - **Review service hours** at the top of the portal home opens this page and shows how many entries wait for you.
+- Each entry shows the hours that person has **Now** and what they get to **If approved**. The second line follows the
+  hours box, the internal or external pick and the event tick as you change them. Other entries still waiting are in
+  neither line. A late entry from last semester shows last semester's hours.
 - Approve entries as they come in. **Approve** takes 0 to 24 hours: type 0 to approve 0, and a blank box is refused.
   To give fewer hours than claimed, lower the hours box first.
+- Pick **Internal** (helps the fraternity: rush, a philanthropy build day) or **External** (helps the community). The
+  brother's pick is filled in; change it if it is wrong. Approve asks for it when nobody picked. From
+  Spring 2027 it counts: a brother needs 4 internal and 8 external hours, and each hour short of either is 1 demerit next
+  semester. Progress shows both kinds and what is left. Pledges only need their total.
 - The **counts as a service event** box is ticked by default. Untick it for hours that aren't one of the required events.
 - A future date, or one before the term started, cannot be approved: deny it and ask the brother to file again.
 - Deny with a note so they know why.
 - Last term's late entries show in the queue with their term and can still be approved. Then ask Standards to fix that
   brother's roll-over.
-- Event your committee ran: **Credit hours in bulk**, type the event name, hours and date, tick who came,
+- Event your committee ran: **Credit hours in bulk**, type the event name, hours and date, pick internal or external, tick who came,
   **Credit selected**. Future or pre-term dates are refused, and a credit with the same event and date replaces the
   earlier one.
-- Member Record (tap a name on the progress list): edit an approved entry's hours or "counts as a service event".
+- Member Record (tap a name on the progress list): edit an approved entry's hours, internal or external, or "counts as a service event".
+- **Service leaderboard** (**Leaderboards** under your name at the top right, or the link on the Progress card): the ten people with the most
+  hours and the average of each pledge class. It counts itself when you open this page or approve hours. A class is left
+  out while its average would give one or two people's hours away, and Fall 2026 has no average for that term's pledges
+  (their hours came from the Service Chair's sheet as one total each, without the events). After a semester closes, a late approval still changes the ten people, not the averages.
+  In chapter, open it on the laptop at the projector and press **Show on the big screen**; Escape closes it.
 - The week board is the weekly leaderboard.
 
 ---
@@ -217,13 +244,18 @@ From Spring 2027 every active brother needs 5 PD hours a semester. They send the
 
 - **Review PD hours** at the top of the portal home opens this page and shows how many entries wait for you.
 - **To review**: look at the photo or who vouched, change the hours if they should get more or fewer, then **Approve** or
-  **Deny** with a note. "Already approved" under each entry shows what that person has this semester, so a second entry
+  **Deny** with a note. **Now** and **If approved** show the hours that person has and what they get to; the second one
+  follows the hours box. "Already approved" under each entry shows what that person has this semester, so a second entry
   for the same thing is easy to see. You decide whether it counts again.
 - **Credit an event**: for a tong talk, workshop or dinner you ran. Pick the kind, name it, tick who came, **Credit
   selected**. Nobody has to send their own. Picked the wrong kind? Credit it again under the right one, for the same date
   and people, and press OK when it asks to replace the first credit.
 - **Progress**: who has met it and who is short. Tap a name for that person's record, where you can fix the hours of an
   approved entry.
+- **PD leaderboard** (**Leaderboards** under your name at the top right, then the PD hours tab, or the link on the Progress
+  card): the ten people with the most PD hours and the average of each pledge class, from Spring 2027 on. It counts itself
+  when you open this page or approve hours. In chapter, open it on the laptop at the projector and press **Show on the big
+  screen**; the code on it opens Log PD hours. Escape closes it.
 - What counts and for how much is on **Chapter settings → What counts as PD hours** (an officer with settings changes
   it). An entry keeps the hours it was sent with.
 - Falling short works like service hours: 1 demerit next semester for each hour missing, so 4 of 5 hours is 1 demerit. The
@@ -243,7 +275,8 @@ From Spring 2027 every active brother needs 5 PD hours a semester. They send the
 5. At initiation press **initiated**, then tell the Technology Chair to set them **Active** the same night. Until
    then they aren't on roll call, don't pay brother dues and can't vote. Setting them Active also sets **Pledged in**
    to the current term: they vote and are on roll call from then on, but keep the pledge service requirement (8
-   hours, 3 events), owe no brother dues for that term (pledge dues already charged while they were pledges stand; **Charge PNM dues** reaches only current pledges) and have no service roll-over until the term closes.
+   hours, 3 events), owe no brother dues for that term (pledge dues already charged while they were pledges stand; **Charge PNM dues** reaches only current pledges, so the
+   Treasurer charges a new brother who has none with *Charge people you pick*) and have no service roll-over until the term closes.
 
 ---
 
@@ -281,7 +314,7 @@ access": an admin sees it).
   - His status becomes Alumni: at once when an admin approves during the semester, at Start when the semester has not
     started yet, otherwise when an admin presses Apply.
   - Denied after an approval (admin): the unpaid fee is reversed, his dues stay reversed (the Treasurer charges them
-    as a fee named "Dues"), and his status is set on User Management.
+    again with **Brother dues** under *Charge people you pick*), and his status is set on User Management.
 - **Everyone**: each brother's status now, what his update says and what comes next. Search by name or roll.
 
 **Not sent yet**: who still owes an update. While the window is open, **Fill in for him** opens his update page
@@ -463,7 +496,7 @@ and the sections follow what your capability may read.
 - **Request an excuse**: tick every event it covers. For partial absences choose *Arriving late* or *Leaving early*
   (you'll be marked present). Send it 24 h ahead. For sickness the bylaws ask for a doctor's note; a photo of it is optional. Take it back while it is pending. Only you,
   the exec officers and admins can read your reason.
-- **Log service hours**: type the event name, hours (up to 24) and date (not in the future, not before the term
+- **Log service hours**: type the event name, hours (up to 24), internal or external, and date (not in the future, not before the term
   started), add a photo or who can vouch for you. Take it back while it is pending.
 - **Log PD hours** (from Spring 2027): pick what you did, name the company or event, add a photo or who can vouch for
   you. The hours are set by what you pick. Take it back while it is pending. Each hour short of 5 is 1

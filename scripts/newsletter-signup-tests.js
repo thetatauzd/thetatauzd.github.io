@@ -274,7 +274,7 @@ replyCase('network failure', { reject: true }, function (env) {
   var box = env.$('signup-status');
   check('network: message', /couldn't reach/.test(box.textContent));
   var link = box.find(function (n) { return n.tagName === 'a'; });
-  check('network: mailto link to the chapter email', !!link && link.href.indexOf('mailto:sotheta@mailbox.sc.edu') === 0 && link.textContent === 'sotheta@mailbox.sc.edu');
+  check('network: mailto link to the chapter email', !!link && link.href.indexOf('mailto:regent@thetatauzd.org') === 0 && link.textContent === 'regent@thetatauzd.org');
   check('network: button usable again', env.doc.button.disabled === false);
 });
 replyCase('reply that is not JSON', { notJson: true }, function (env) {
@@ -358,7 +358,7 @@ scenario('unsubscribe: before the URL is set', function () {
   var env = boot({ url: '', search: '?unsubscribe=' + TOKEN });
   check('not configured: nothing fetched', env.calls.length === 0);
   var box = env.$('unsubscribe-notice');
-  check('not configured: points to the chapter email', /take you off the list/.test(box.textContent) && box.textContent.indexOf('sotheta@mailbox.sc.edu') !== -1);
+  check('not configured: points to the chapter email', /take you off the list/.test(box.textContent) && box.textContent.indexOf('regent@thetatauzd.org') !== -1);
   eq('not configured: address bar cleaned', env.replaced, ['/newsletter']);
   check('not configured: form still hidden', env.$('signup-form').hidden === true);
 });
@@ -427,12 +427,12 @@ function markupChecks() {
   check('page: unsubscribe notice starts empty (it takes no space until it has a message)', /<div id="unsubscribe-notice"[^>]*><\/div>/.test(html));
   var noscript = (html.match(/<noscript>[\s\S]*?<\/noscript>/g) || []).filter(function (n) { return /unsubscribe/i.test(n); })[0] || '';
   var nsText = noscript.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-  check('page: a noscript note for people who came to unsubscribe', nsText === "Came here to unsubscribe? This page needs JavaScript for that. Reply to any newsletter email, or email sotheta@mailbox.sc.edu, and we'll take you off the list.", nsText);
-  check('page: the noscript note links the chapter email', /<a href="mailto:sotheta@mailbox\.sc\.edu[^"]*">sotheta@mailbox\.sc\.edu<\/a>/.test(noscript));
+  check('page: a noscript note for people who came to unsubscribe', nsText === "Came here to unsubscribe? This page needs JavaScript for that. Reply to any newsletter email, or email regent@thetatauzd.org, and we'll take you off the list.", nsText);
+  check('page: the noscript note links the chapter email', /<a href="mailto:regent@thetatauzd\.org[^"]*">regent@thetatauzd\.org<\/a>/.test(noscript));
   check('page: the noscript note sits right after the unsubscribe notice, outside it',
     /<div id="unsubscribe-notice"[^>]*><\/div>\s*(<!--[\s\S]*?-->\s*)?<noscript>/.test(html));
   check('page: no em dash in the noscript note', noscript.indexOf('—') === -1 && noscript.indexOf('&mdash;') === -1);
-  check('page: fallback mailto line', /<p id="signup-fallback"[^>]*>Email <a href="mailto:sotheta@mailbox\.sc\.edu[^"]*">sotheta@mailbox\.sc\.edu<\/a> to get on the list\.<\/p>/.test(html));
+  check('page: fallback mailto line', /<p id="signup-fallback"[^>]*>Email <a href="mailto:regent@thetatauzd\.org[^"]*">regent@thetatauzd\.org<\/a> to get on the list\.<\/p>/.test(html));
   check('page: section anchor #subscribe', /<section id="subscribe"/.test(html) && /href="#subscribe"/.test(html));
   var ci = html.indexOf('/js/newsletter-config.js?v='), si = html.indexOf('/js/newsletter-signup.js?v=');
   check('page: config loads before the sign-up script', ci !== -1 && si !== -1 && ci < si);

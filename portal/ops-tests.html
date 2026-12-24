@@ -144,6 +144,82 @@
     eq('service: pledge rules still show the hours and events short, but carry no shortfall demerits', [pnmShort.hoursShort, pnmShort.eventsShort, pnmShort.met, pnmShort.shortfallDemerits], [6, 3, false, 0]);
     eq('computeDemerits: pledge rules carry nothing into the next term; a brother short of everything carries 12 + 6',
       [C.computeDemerits('u', { events: {}, service: {} }, S, { pnm: true }).serviceShortfallNext, C.computeDemerits('u', { events: {}, service: {} }, S).serviceShortfallNext], [0, 18]);
+    var svcKind = C.serviceSummary({ a: { hours: 2.5, kind: 'internal', status: 'approved' }, b: { hours: 3, kind: 'external', status: 'approved' }, c: { hours: 1, status: 'approved' }, d: { hours: 9, kind: 'internal', status: 'pending' }, e: { hours: 1, kind: 'other', status: 'approved' } }, S);
+    eq('service: approved hours by kind; an entry nobody marked is only in the total', [svcKind.internalHours, svcKind.externalHours, svcKind.approvedHours], [2.5, 3, 7.5]);
+    // Standards Board procedures: 12 hours, 4 of them internal and 8 external, 1 demerit next term for each one short. From Spring 2027.
+    function kindsOf(i, e, o) { o = o || {}; var es = { ev1: { hours: 0, eventName: 'a', date: '1', status: 'approved', countsAsEvent: true }, ev2: { hours: 0, eventName: 'b', date: '1', status: 'approved', countsAsEvent: true }, ev3: { hours: 0, eventName: 'c', date: '1', status: 'approved', countsAsEvent: true } }; if (i) es.i = { hours: i, kind: 'internal', status: 'approved' }; if (e) es.e = { hours: e, kind: 'external', status: 'approved' }; if (o.none) es.n = { hours: o.none, status: 'approved' }; return C.serviceSummary(es, S, { term: o.term || 'S27', pnm: o.pnm }); }
+    function short(r) { return [r.hoursShort, r.internalShort, r.externalShort, r.met, r.shortfallDemerits, r.extraHours]; }
+    eq('service kinds: 4 internal and 8 external is done', short(kindsOf(4, 8)), [0, 0, 0, true, 0, 0]);
+    eq('service kinds: 12 external hours are 4 internal hours short, 4 demerits next term', short(kindsOf(0, 12)), [4, 4, 0, false, 4, 0]);
+    eq('service kinds: internal hours do not stand in for external ones either', short(kindsOf(10, 2)), [6, 0, 6, false, 6, 0]);
+    eq('service kinds: nothing done is 12 short, not more', short(kindsOf(0, 0)), [12, 4, 8, false, 12, 0]);
+    eq('service kinds: extra hours erase demerits only once both kinds are done', [kindsOf(0, 20).extraHours, kindsOf(3.5, 20).extraHours, kindsOf(4, 10).extraHours, kindsOf(7, 8).extraHours], [0, 0, 2, 3]);
+    eq('service kinds: an hour nobody marked counts where he is short', [short(kindsOf(3, 6, { none: 3 })), short(kindsOf(4, 6, { none: 1 }))], [[0, 0, 0, true, 0, 0], [1, 0, 1, false, 1, 0]]);
+    eq('service kinds: not in Fall 2026, not for pledges, and not with a broken first term', [short(kindsOf(0, 14, { term: 'F26' })), short(kindsOf(0, 8, { pnm: true })), C.serviceSummary({}, C.withDefaults({ policy: { service: { kindsFrom: 'never' } } }), { term: 'S27' }).kinds], [[0, 0, 0, true, 0, 2], [0, 0, 0, true, 0, 0], false]);
+    eq('service kinds: quarter hours stay exact', short(kindsOf(3.3, 7.6)), [1.1, 0.7, 0.4, false, 1.1, 0]);
+    eq('service kinds: a chapter that asks for more hours than the two kinds together', [short(C.serviceSummary({ i: { hours: 4, kind: 'internal', status: 'approved' }, e: { hours: 8, kind: 'external', status: 'approved' } }, C.withDefaults({ policy: { service: { hoursRequired: 15, eventsRequired: 0 } } }), { term: 'S27' }))], [[3, 0, 0, false, 3, 0]]);
+    eq('service kinds: in words', [C.serviceLeftText(kindsOf(0, 6)), C.serviceLeftText(kindsOf(3, 12)), C.serviceLeftText(kindsOf(1, 2, { term: 'F26' })), C.serviceKindsText(kindsOf(2, 6, { none: 1 })), C.serviceKindsText(kindsOf(2, 6, { term: 'F26' }))], ['4 internal and 2 external hours', '1 internal hour', '9 hours', '2 of 4 internal, 6 of 8 external, 1 not marked', '']);
+    eq('service kinds: the short line says what is missing when the total looks done', [C.serviceProgress(kindsOf(0, 12)), C.serviceProgress(kindsOf(0, 14), ' h'), C.serviceProgress(kindsOf(2, 4)), C.serviceProgress(kindsOf(4, 9))], ['12 of 12, 4 internal left', '14 of 12 h, 4 internal left', '6 of 12', '13 of 12']);
+    // The two lines on a review card: what he has, and what he has once this entry is approved.
+    function said(x) { return x && [x.hours].concat(x.more).join(' | '); }
+    function preview(change, o) {
+      o = o || {};
+      var es = { a: { hours: 6, kind: 'external', status: 'approved', countsAsEvent: true, eventName: 'Food bank', date: '2027-02-01' }, w: { hours: 3, kind: 'internal', status: 'pending', eventName: 'Rush', date: '2027-02-02' }, x: { hours: 9, status: 'pending' } };
+      var r = C.approvalPreview(es, 'w', change, function (list) { return C.serviceSummary(list, C.withDefaults({}), { pnm: o.pnm, term: o.term || 'S27' }); }, o.owes !== false);
+      return [said(r.now), said(r.then), es.w.status, es.w.hours];
+    }
+    eq('review card: both kinds and the events, before and after; the entry itself stays as it was', preview({ hours: 3, kind: 'internal', countsAsEvent: true }), ['6 of 12 h | 0 of 4 internal | 6 of 8 external | 1 of 3 events', '9 of 12 h | 3 of 4 internal | 6 of 8 external | 2 of 3 events', 'pending', 3]);
+    eq('review card: it goes by what is on the card, not by what he sent', preview({ hours: 1.5, kind: 'external', countsAsEvent: false })[1], '7.5 of 12 h | 0 of 4 internal | 7.5 of 8 external | 1 of 3 events');
+    eq('review card: Fall 2026 and pledges have the total only', [preview({ hours: 3, kind: 'internal', countsAsEvent: true }, { term: 'F26' })[1], /internal/.test(preview({ hours: 3 }, { pnm: true })[1])], ['9 of 12 h | 2 of 3 events', false]);
+    function almost(kind) { return said(C.approvalPreview({ a: { hours: 4, kind: 'internal', status: 'approved' }, w: { hours: 8, status: 'pending' } }, 'w', { hours: 8, kind: kind }, function (l) { return C.serviceSummary(l, C.withDefaults({ policy: { service: { eventsRequired: 0 } } }), { term: 'S27' }); }, true).then); }
+    eq('review card: says when that is everything, but not before somebody picked the kind', ['external', 'internal', ''].map(almost), ['12 of 12 h, all done | 4 of 4 internal | 8 of 8 external', '12 of 12 h | 12 of 4 internal | 0 of 8 external', '12 of 12 h | pick internal or external']);
+    eq('review card: someone who owes none has hours and no goal', preview({ hours: 3, kind: 'internal' }, { owes: false }).slice(0, 2), ['6 h', '9 h']);
+    eq('review card: no second line while the hours cannot be approved', preview(null).slice(0, 2), ['6 of 12 h | 0 of 4 internal | 6 of 8 external | 1 of 3 events', null]);
+    var pdp = C.approvalPreview({ a: { hours: 1.1, status: 'approved' }, b: { hours: 2.2, status: 'approved' }, w: { hours: 1, status: 'pending' } }, 'w', { hours: 1.7 }, function (l) { return C.pdSummary(l, C.withDefaults({}), { term: 'S27' }); }, true);
+    eq('review card: PD hours, and quarter hours stay exact', [said(pdp.now), said(pdp.then)], ['3.3 of 5 h', '5 of 5 h, all done']);
+    eq('review card: for the page', C.approvalHtml({ now: { hours: '1 h', more: [] }, then: { hours: '2 h', more: ['a', 'b'] } }, 'x < y'), '<span class="rv-l">Now</span><span class="rv-h">1 h</span><span class="rv-l">If approved</span><span class="rv-h rv-then">2 h <span class="rv-more"><span>a,</span> <span>b</span></span></span><span class="rv-total-note">x &lt; y</span>');
+    var kf = { events: {}, service: { e: { hours: 16, kind: 'external', status: 'approved', eventName: 'x', date: '2027-02-01' } }, adjustments: { a: { points: 5, date: '2027-02-01' } } };
+    eq('service kinds: the total and its lines agree in both terms (16 external hours erase 4 in F26, none in S27)', ['F26', 'S27'].map(function (t) { var tl = C.demeritTimeline('u', kf, S, { term: t }); return [C.computeDemerits('u', kf, S, { term: t }).total, (tl.lines || tl).reduce(function (n, l) { return n + l.points; }, 0)]; }), [[1, 1], [5, 5]]);
+    eq('service kinds: the roll-over note says which hours he had', C.shortfallNote({ service: kindsOf(1, 11) }, 'S27'), 'Service shortfall: 12h (1 internal, 11 external) / 3 events in S27');
+    // The leaderboard every member may read: the first ten, class averages, never who has few hours.
+    var bd = { service: {}, directory: {}, classes: {}, settings: S, term: 'S27' };
+    function person(uid, hours, o) { bd.directory[uid] = Object.assign({ name: uid, status: 'active' }, o); if (hours) bd.service[uid] = { x: { hours: hours, status: 'approved', kind: (o || {}).kind, eventName: 'e', date: '2027-02-01', countsAsEvent: true } }; }
+    for (var bi = 1; bi <= 12; bi++) { person('b' + (bi < 10 ? '0' : '') + bi, bi < 3 ? 20 : 20 - bi); bd.classes['b' + (bi < 10 ? '0' : '') + bi] = bi < 5 ? 'Alpha' : 'Beta'; }
+    bd.service.b11.x.hours = 10; person('zero', 0); bd.classes.zero = 'Beta';
+    ['p1', 'p2', 'p3'].forEach(function (u) { person(u, 3, { status: 'pnm' }); }); person('lone', 5); bd.classes.lone = 'Gamma';
+    person('gone', 50, { status: 'pending' }); person('away', 4, { status: 'coop' }); bd.classes.away = 'Alpha'; bd.service.nobody = { x: { hours: 99, status: 'approved' } }; bd.service.b01.y = { hours: 1.5, status: 'pending' };
+    var bo = C.serviceBoard(bd);
+    eq('leaderboard: ten people, highest first, equal hours by name; a pending sign-up and an unknown account are not counted', bo.top.map(function (r) { return r.uid + ' ' + r.hours; }), ['b01 20', 'b02 20', 'b03 17', 'b04 16', 'b05 15', 'b06 14', 'b07 13', 'b08 12', 'b09 11', 'b10 10']);
+    eq('leaderboard: one more has as many hours as the tenth', bo.tied, 1);
+    eq('leaderboard: averages of three people or more who owe hours, with those who have none, highest first', bo.classes, [{ name: 'Alpha', people: 4, each: 18.3 }, { name: 'Beta', people: 9, each: 10.3 }, { name: 'Pledges', people: 3, each: 3 }]);
+    eq('leaderboard: nobody outside the first ten is in it', /b11|b12|zero|lone|away|p1/.test(JSON.stringify(bo)), false);
+    eq('leaderboard: totals (184 hours, to the nearest ten)', [bo.hours, bo.owing, bo.met, bo.split], [180, 17, 0, false]);
+    bd.service.b01 = { x: { hours: 4, kind: 'internal', status: 'approved', eventName: 'a', date: '2027-02-01', countsAsEvent: true }, y: { hours: 8.1, kind: 'external', status: 'approved', eventName: 'b', date: '2027-02-02', countsAsEvent: true }, z: { hours: 0.2, status: 'approved', eventName: 'c', date: '2027-02-03', countsAsEvent: true } };
+    var bk = C.serviceBoard(bd), b1 = bk.top.filter(function (r) { return r.uid === 'b01'; })[0];
+    eq('leaderboard: by kind, no long decimals, and who is done needs hours and events', [b1.internal, b1.external, b1.hours, bk.met], [4, 8.1, 12.3, 1]);
+    function small(list, o) { var x = { term: 'S27', settings: S, directory: {}, service: {}, classes: {} }; list.forEach(function (r, i) { var u = 'u' + i; x.directory[u] = Object.assign({ name: u, status: 'active' }, r[2]); x.classes[u] = r[0]; if (r[1]) x.service[u] = { e: { hours: r[1], status: 'approved', kind: r[3] } }; }); return C.serviceBoard(Object.assign(x, o)); }
+    eq('leaderboard: the kinds show once half of the hours have one', [small([['A', 4, {}, 'internal'], ['A', 5]]).split, small([['A', 5, {}, 'internal'], ['A', 5]]).split, small([['A', 5]]).split], [false, true, false]);
+    function names(b) { return b.classes.map(function (g) { return g.name + ' ' + g.people + ' ' + g.each; }); }
+    eq('leaderboard: no average that gives one brother away (14, 12.5 and nothing), none for a class with no hours, but one for a class that is named as a whole', [names(small([['A', 14], ['A', 12.5], ['A', 0]])), names(small([['A', 14], ['B', 0], ['B', 0], ['B', 0]])), names(small([['A', 14], ['A', 12], ['A', 1]]))], [[], [], ['A 3 9']]);
+    var done8 = {}; [1, 2, 3].forEach(function (n) { done8['e' + n] = { hours: n === 3 ? 2 : 3, eventName: 'e' + n, date: '2027-02-0' + n, status: 'approved', countsAsEvent: true }; });
+    var req = C.serviceBoard({ term: 'S27', settings: S, directory: { p: { name: 'p', status: 'pnm' }, n: { name: 'n', status: 'active', pledgedIn: 'S27' }, b: { name: 'b', status: 'active' } }, service: { p: done8, n: done8, b: done8 } });
+    eq('leaderboard: 8 hours and 3 events are enough for a pledge and a new brother, not for another brother', [req.met, req.owing], [2, 3]);
+    var closedRec = { status: 'closed', closedAt: '2027-05-10T12:00:00.000Z' }, was = { hours: 30, owing: 40, met: 12, classes: { 0: { name: 'A', people: 20, each: 9.5 } } }, later = [['A', 14, { status: 'alumnus' }], ['A', 12], ['A', 6], ['P', 0, { status: 'pnm' }]];
+    var bc = small(later, { termRecord: closedRec, saved: was }), bn = small(later, { termRecord: closedRec });
+    eq('leaderboard: a closed term keeps its averages and who was done, the people and the total follow', [names(bc), bc.owing, bc.met, bc.top.length, bc.hours], [['A 20 9.5'], 40, 12, 3, 30]);
+    eq('leaderboard: a closed term nobody counted in time has the people only', [bn.classes, bn.owing, bn.met, bn.top.length], [[], 0, 0, 3]);
+    bd.directory.b12.pledgedIn = 'F26'; bd.directory.b11.pledgedIn = 'F26'; bd.term = 'F26'; var bf = C.serviceBoard(bd); bd.term = 'S27';
+    eq('leaderboard: Fall 2026 leaves its pledges out of the averages and of who is done (their hours were kept elsewhere); Beta then has one brother who is not named', [bf.owing, bf.classes.map(function (g) { return g.name + ' ' + g.people; }), bf.tied], [12, ['Alpha 4'], 1]);
+    eq('leaderboard: nobody has hours', (function () { var e = C.serviceBoard({ service: {}, directory: { a: { name: 'A' } }, settings: S, term: 'S27' }); return [e.top, e.tied, e.hours, e.owing]; })(), [[], 0, 0, 1]);
+    var bq = Object.assign({}, bd, { service: Object.assign({}, bd.service, { b02: {} }) }); ['a', 'b', 'c'].forEach(function (n) { bq.service.b02[n] = { hours: 5, kind: 'external', status: 'approved', eventName: n, date: '2027-02-01', countsAsEvent: true }; });
+    eq('leaderboard: 15 external hours alone are not done in Spring 2027, and are in Fall 2026', [C.serviceBoard(bq).met, C.serviceBoard(Object.assign({}, bq, { term: 'F26' })).met], [1, 2]);
+    eq('leaderboard: a saved one says the same after the database dropped the empty lists; another count does not', [C.boardText({ hours: 1, owing: 2, updatedAt: 'x' }) === C.boardText({ hours: 1, owing: 2, met: 0, tied: 0, split: false, top: [], classes: [] }), C.boardText(bo) === C.boardText(bk)], [true, false]);
+    // The PD leaderboard: the same count over pdHours. Pledges owe none, so they are in no average and not among the done.
+    var pb = C.pdBoard({ term: 'S27', settings: S, classes: { a: 'Alpha', b: 'Alpha', c: 'Alpha', n: 'Beta' }, directory: { a: { name: 'a', status: 'active' }, b: { name: 'b', status: 'active' }, c: { name: 'c', status: 'active' }, n: { name: 'n', status: 'active', pledgedIn: 'S27' }, p: { name: 'p', status: 'pnm' }, w: { name: 'w', status: 'coop' } },
+      pdHours: { a: { x: { hours: 5, status: 'approved' } }, b: { x: { hours: 2.5, status: 'approved' }, y: { hours: 3, status: 'pending' } }, c: { x: { hours: 1.5, status: 'approved' } }, n: { x: { hours: 1, status: 'approved' } }, w: { x: { hours: 3, status: 'approved' } } } });
+    eq('PD leaderboard: everyone with approved hours is on it, without kinds', [pb.top.map(function (r) { return r.uid + ' ' + r.hours; }), 'split' in pb, 'internal' in pb.top[0]], [['a 5', 'w 3', 'b 2.5', 'c 1.5', 'n 1'], false, false]);
+    eq('PD leaderboard: Active brothers owe them, not a pledge, a new brother in the term he pledged, or Co-op', [pb.owing, pb.met, pb.classes, pb.hours], [3, 1, [{ name: 'Alpha', people: 3, each: 3 }], 10]);
+    eq('places: equal hours share one', C.places([{ hours: 9 }, { hours: 8 }, { hours: 8 }, { hours: 2 }]), [1, 2, 2, 4]);
     var extra = C.computeDemerits('u', { events: {}, service: { s1: { hours: 15, eventId: 'a', status: 'approved' } } }, S);
     eq('3 extra hours erase 3 demerits', extra.serviceCredit, -3);
 

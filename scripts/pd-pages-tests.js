@@ -6,33 +6,11 @@
  */
 'use strict';
 process.env.TZ = 'America/New_York';
-var fs = require('fs'), path = require('path'), vm = require('vm'), DOM = require('./lib/tiny-dom.js'), makeDb = require('./lib/memory-db.js');
-function src(rel) { return fs.readFileSync(path.join(__dirname, '..', 'portal', rel), 'utf8'); }
+var makeDb = require('./lib/memory-db.js'), Page = require('./lib/open-page.js'), open = Page.open, settle = Page.settle;
 var pass = 0, fail = 0;
 function eq(name, got, want) { var a = JSON.stringify(got), b = JSON.stringify(want); if (a === b) pass++; else { fail++; console.log('FAIL: ' + name + '\n  got  ' + a + '\n  want ' + b); } }
 function has(name, text, re) { if (re.test(text)) pass++; else { fail++; console.log('FAIL: ' + name + '\n  got  ' + text + '\n  want ' + re); } }
 process.on('unhandledRejection', function (e) { fail++; console.log('FAIL: an unhandled rejection: ' + (e && e.stack || e)); });
-function settle() { var n = 0; return new Promise(function (ok) { (function go() { if (++n > 25) ok(); else setImmediate(go); })(); }); }
-
-/** Opens a page as a person on a database that stays from page to page. */
-function open(page, db, uid) {
-  var html = src(page + '.html'), doc = { listeners: {}, readyState: 'complete', visibilityState: 'visible' }, root = new DOM.El(doc, 'html', {}), pg = { asked: [], db: db };
-  DOM.parseInto(doc, root, html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')));
-  doc.getElementById = function (id) { return DOM.queryAll(root, '#' + id)[0] || null; };
-  doc.querySelectorAll = function (s) { return DOM.queryAll(root, s); }; doc.querySelector = function (s) { return DOM.queryAll(root, s)[0] || null; };
-  doc.createElement = function (t) { return new DOM.El(doc, t, {}); }; doc.addEventListener = function () {}; doc.body = root;
-  var me = Object.assign({ uid: uid }, db.get('users/' + uid)), database = function () { return db; };
-  database.ServerValue = { TIMESTAMP: { '.sv': 'timestamp' } };
-  var box = { console: console, document: doc, navigator: {}, location: { search: '', hash: '' }, URLSearchParams: URLSearchParams, setTimeout: setTimeout, clearTimeout: clearTimeout,
-    firebase: { database: database }, confirm: function (m) { pg.asked.push(m); return typeof pg.answer === 'function' ? pg.answer(m) : true; }, prompt: function () { return 'why'; }, alert: function (m) { pg.alert = m; }, addEventListener: function () {},
-    PortalAuth: { requirePerm: function () { return Promise.resolve(me); }, requireAuth: function () { return Promise.resolve(me); }, initNav: function () {}, canSubmit: function () { return true; }, canLogPd: function (p) { return p.status !== 'pnm'; }, cannotSubmitText: String, ROW_MORE: '', openRows: function () {}, isOfficer: function () { return true; }, loadFailed: function (e) { pg.error = e; } } };
-  box.window = box; vm.createContext(box);
-  vm.runInContext('(function(){var R=Date;function D(a,b,c,d,e,f){var n=arguments.length;return n===0?new R("2027-02-20T15:00:00Z"):n===1?new R(a):new R(a,b,c,d||0,e||0,f||0)}D.prototype=R.prototype;D.parse=R.parse;D.UTC=R.UTC;D.now=function(){return R.parse("2027-02-20T15:00:00Z")};Date=D})()', box);
-  ['ops-core', 'ops-db', 'ops-photos', page].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
-  pg.$ = doc.getElementById; pg.all = doc.querySelectorAll; pg.text = function (id) { return pg.$(id).textContent; }; pg.ops = box.PortalOps;
-  pg.click = function (el) { (typeof el === 'string' ? pg.$(el) : el).fire('click'); return settle(); };
-  return settle().then(function () { if (pg.error) throw pg.error; return pg; });
-}
 function world() {
   return { settings: { currentTerm: 'S27' }, terms: { F26: { label: 'Fall 2026', closedAt: '2026-12-20' }, S27: { label: 'Spring 2027', startDate: '2027-01-01' } },
     users: { AD: { name: 'Ada Admin', role: 'admin', status: 'coop' }, A: { name: 'Ann Example', role: 'user', status: 'active' }, B: { name: 'Ben Example', role: 'user', status: 'active', pledgedIn: 'F26' }, P: { name: 'Pat Pledge', role: 'pnm', status: 'pnm' } },
@@ -84,6 +62,21 @@ function row(pg, key) { return pg.all('#pk-tbody tr').filter(function (t) { retu
   }
   has('approving it after Start says the roll-over stays', await late(1), /Approved 5 h for Ann Example \(Spring 2027\)\. Fall 2027 roll-overs were set at the start: ask Standards/);
   eq('but not while falling short costs nothing', await late(0), 'Approved 5 h for Ann Example (Spring 2027).');
+
+  // ── What he has now, and what he has if this is approved ──
+  function lines(c) { return c.querySelectorAll('.rv-total .rv-h').map(function (e) { return e.textContent; }); }
+  function pdE(hours, status, o) { return Object.assign({ kind: 'internship', kindLabel: 'Internship', title: 'Acme', hours: hours, date: '2027-02-01', status: status, vouchedBy: 'Ben' }, o); }
+  w = world(); w.directory.A.status = 'active'; w.pdHours = { S27: { A: { x: pdE(2, 'approved'), y: pdE(1, 'pending', { submittedAt: 1 }) }, AD: { z: pdE(1, 'pending', { submittedAt: 2 }) } }, F26: { A: { o: pdE(2, 'pending', { date: '2026-12-01', submittedAt: 3 }) } } };
+  p = await open('pd-hours', makeDb(w), 'AD'); var cs = p.all('#rv-list .cand');
+  eq('the PD card says what he has and what he gets to', lines(cs[0]), ['2 of 5 h', '3 of 5 h']);
+  cs[0].querySelector('.rv-hours').value = '3'; cs[0].querySelector('.rv-hours').fire('input'); eq('it follows the hours box', lines(cs[0])[1], '5 of 5 h, all done');
+  cs[0].querySelector('.rv-hours').value = ''; cs[0].querySelector('.rv-hours').fire('input'); eq('an empty box promises nothing', lines(cs[0]), ['2 of 5 h']);
+  eq('on Co-op, or before PD hours started: the hours only', [lines(cs[1]), lines(cs[2])], [['0 h', '1 h'], ['0 h', '2 h']]);
+
+  // a late entry: the closed semester's own numbers and its own pledges; a deleted account has no goal
+  w = world(); w.settings.currentTerm = 'F27'; w.terms.F27 = { label: 'Fall 2027', startDate: '2027-02-15' }; Object.assign(w.terms.S27, { status: 'closed', closedAt: '2027-05-10T12:00:00.000Z', pnmSaved: true, pnm: { B: true }, policy: { policy: { pd: { hoursRequired: 3 } } } });
+  w.pdHours = { S27: { A: { x: pdE(1, 'pending', { submittedAt: 1 }) }, B: { x: pdE(1, 'pending', { submittedAt: 2 }) }, GONE: { x: pdE(1, 'pending', { submittedAt: 3 }) } }, F27: { GONE: { y: pdE(2, 'pending', { submittedAt: 4 }) } } };
+  p = await open('pd-hours', makeDb(w), 'AD'); eq('a late PD entry: that semester\'s number, nothing owed by its pledges, no goal for a deleted account', p.all('#rv-list .cand').map(function (c) { return lines(c)[1]; }), ['1 of 3 h', '1 h', '1 h', '2 h']);
 
   // ── Taking an entry back takes its photos ──
   async function back(page, node, kind) {

@@ -6,7 +6,7 @@
   <title>Brother Portal – Service hours</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=78">
+  <link rel="stylesheet" href="css/portal.css?v=86">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -42,7 +42,7 @@
     <div class="live-main">
       <div class="portal-card">
         <h2>To review <span class="count-pill" id="rv-count"></span></h2>
-        <p class="step-hint">Brothers and PNMs send these from "Log service hours". Change the hours if they should get fewer, tick "service event" when it counts toward the required events, and leave a note when you deny so they know why.</p>
+        <p class="step-hint">Brothers and PNMs send these from "Log service hours". Change the hours if they should get fewer, tick "service event" when it counts toward the required events, and leave a note when you deny so they know why. Internal hours help the fraternity (rush, a philanthropy build day), external hours help the community.</p>
         <p class="status-line" id="rv-status"></p>
         <div id="rv-list"></div>
       </div>
@@ -58,7 +58,9 @@
           <div class="stat-tile stat-owing"><div class="stat-label">Short</div><div class="stat-value" id="pg-short">—</div></div>
           <div class="stat-tile"><div class="stat-label">Approved hours</div><div class="stat-value" id="pg-total">—</div></div>
         </div>
+        <p class="step-hint" id="pg-kinds"></p>
         <div class="table-scroll"><table class="admin-table stack-table"><thead><tr><th>Name</th><th>Approved</th><th>Pending</th><th>Events</th><th>Left</th><th>Next term</th></tr></thead><tbody id="pg-tbody"></tbody></table></div>
+        <p><a class="tap" href="service-board">Service leaderboard</a></p>
         <p class="step-hint">"Next term" is the demerits a shortfall would add at rollover (1 per hour, 2 per event short, per the Standards Board procedures).</p>
       </div>
     </div>
@@ -78,6 +80,8 @@
           <div style="flex:0 0 110px;"><label class="field-label" for="bk-hours">Hours each</label><input id="bk-hours" class="field" type="number" step="0.25" placeholder="2"></div>
           <div style="flex:0 0 170px;"><label class="field-label" for="bk-date">Date</label><input id="bk-date" class="field" type="date"></div>
         </div>
+        <label class="field-label" for="bk-kind">Internal or external?</label>
+        <select id="bk-kind" class="field" style="margin-bottom:0.75rem;"><option value="">Pick one</option><option value="external">External: helps the community</option><option value="internal">Internal: helps the fraternity</option></select>
         <div class="add-row" style="align-items:center; margin-top:0.4rem;">
           <input type="search" id="bk-search" class="field" placeholder="Find…" style="max-width:200px;">
           <button type="button" class="btn ghost btn-small" id="bk-none" style="margin:0;">Clear</button>
@@ -93,11 +97,12 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=78"></script>
-  <script src="js/auth.js?v=78"></script>
-  <script src="js/ops-core.js?v=78"></script>
-  <script src="js/ops-db.js?v=78"></script>
-  <script src="js/ops-photos.js?v=78"></script>
-  <script src="js/service.js?v=78"></script>
+  <script src="js/firebase-config.js?v=86"></script>
+  <script src="js/auth.js?v=86"></script>
+  <script src="js/ops-core.js?v=86"></script>
+  <script src="js/family-tree-core.js?v=86"></script>
+  <script src="js/ops-db.js?v=86"></script>
+  <script src="js/ops-photos.js?v=86"></script>
+  <script src="js/service.js?v=86"></script>
 </body>
 </html>

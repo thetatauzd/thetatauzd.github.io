@@ -59,7 +59,7 @@
     if (canStanding) {
       var dem = C.computeDemerits(uid, facts, S, withAsOf(ctx, { pnm: isPnm, term: ctx.term }));
       tiles.push(['Demerits', dem.total], ['Standing', dem.standing === 'bad' ? 'Bad' : (dem.standing === 'warning' ? 'Warning' : 'Good')], ['Buy-out', dem.buyout ? money(dem.buyout) : '—']);
-      var tl = C.demeritTimeline(uid, facts, S, withAsOf(ctx, { pnm: isPnm }));
+      var tl = C.demeritTimeline(uid, facts, S, withAsOf(ctx, { pnm: isPnm, term: ctx.term }));
       $('m-timeline').innerHTML = tl.lines.length ? '<li class="tl-head"><span>Date</span><span>What happened</span><span class="tl-pts">Change</span><span class="tl-run">Total</span></li>' + tl.lines.map(function (l) {
         var cls = l.points > 0 ? 'plus' : (l.points < 0 ? 'minus' : 'zero');
         return '<li><span class="tl-date">' + esc(l.date ? C.shortDate(l.date) : 'Start') + '</span><span class="tl-what">' + esc(l.label) + (l.detail ? '<span class="tl-detail">' + esc(l.detail) + '</span>' : '') + '</span><span class="tl-pts ' + cls + '">' + (l.points > 0 ? '+' : '') + l.points + '</span><span class="tl-run">' + l.running + '</span></li>';
@@ -101,27 +101,28 @@
 
     show('sec-service', d.service.ok);
     if (d.service.ok) {
-      var svc = C.serviceSummary(facts.service, S, { pnm: isPnm });
-      tiles.push(['Service', svc.approvedHours + (owes ? ' of ' + svc.hoursRequired : '') + ' h']);
-      $('m-svc').textContent = owes ? svc.approvedHours + ' of ' + svc.hoursRequired + ' h · ' + svc.distinctEvents + ' of ' + svc.eventsRequired + ' events' : svc.approvedHours + ' h, none owed';
+      var svc = C.serviceSummary(facts.service, S, { pnm: isPnm, term: ctx.term });
+      tiles.push(['Service', !owes ? svc.approvedHours + ' h' : C.isClosedTerm(ctx.pnmRec) ? svc.approvedHours + ' of ' + svc.hoursRequired + ' h' : C.serviceProgress(svc, ' h')]);
+      $('m-svc').textContent = owes ? svc.approvedHours + ' of ' + svc.hoursRequired + ' h' + (svc.kinds ? ' (' + C.serviceKindsText(svc) + ')' : '') + ' · ' + svc.distinctEvents + ' of ' + svc.eventsRequired + ' events' : svc.approvedHours + ' h, none owed';
       var canEdit = PortalOps.hasPerm(me, 'service');
       var es = svc.entries.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
       $('m-service').innerHTML = es.length ? es.map(function (e) {
-        return '<div class="req-card"><div class="req-head"><strong>' + esc(e.eventName || '') + '</strong>' + pill(e.hours + ' h') + pill(e.status, statusCls(e.status)) + '</div><div class="pick-sub">' + esc(fmtDate(e.date)) + (e.vouchedBy ? ' · vouched by ' + esc(e.vouchedBy) : '') + (e.reviewedByName ? ' · ' + esc(e.reviewedByName) : '') + '</div>' +
+        return '<div class="req-card"><div class="req-head"><strong>' + esc(e.eventName || '') + '</strong>' + pill(e.hours + ' h') + pill(e.status, statusCls(e.status)) + '</div><div class="pick-sub">' + esc(fmtDate(e.date)) + (C.serviceKind(e.kind) ? ' · ' + e.kind : '') + (e.vouchedBy ? ' · vouched by ' + esc(e.vouchedBy) : '') + (e.reviewedByName ? ' · ' + esc(e.reviewedByName) : '') + '</div>' +
           (e.reviewNote ? '<div class="req-note">' + esc(e.reviewNote) + '</div>' : '') + PortalPhotos.buttonsHtml('service', term, uid, e.photoIds) +
-          (canEdit && e.status === 'approved' ? '<div class="req-actions"><label class="check-line" style="margin:0;"><input type="checkbox" class="sv-ev" data-id="' + esc(e.key) + '"' + (e.countsAsEvent ? ' checked' : '') + '> counts as a service event</label><input class="field sv-h" data-id="' + esc(e.key) + '" type="number" step="0.25" min="0" value="' + esc(e.hours) + '" style="max-width:90px;"><button type="button" class="btn ghost btn-small sv-save" data-id="' + esc(e.key) + '">Save</button></div>' : (e.countsAsEvent ? pill('service event', 'good') : '')) + '</div>';
+          (canEdit && e.status === 'approved' ? '<div class="req-actions"><label class="check-line" style="margin:0;"><input type="checkbox" class="sv-ev" data-id="' + esc(e.key) + '"' + (e.countsAsEvent ? ' checked' : '') + '> counts as a service event</label><select class="field sv-k" data-id="' + esc(e.key) + '" aria-label="Internal or external?" style="max-width:150px;">' + [['', 'Not marked'], ['external', 'External'], ['internal', 'Internal']].map(function (o) { return '<option value="' + o[0] + '"' + (C.serviceKind(e.kind) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select><input class="field sv-h" data-id="' + esc(e.key) + '" type="number" step="0.25" min="0" value="' + esc(e.hours) + '" style="max-width:90px;"><button type="button" class="btn ghost btn-small sv-save" data-id="' + esc(e.key) + '">Save</button></div>' : (e.countsAsEvent ? pill('service event', 'good') : '')) + '</div>';
       }).join('') : '<p class="section-empty">Nothing logged this term.</p>';
       PortalPhotos.wire($('m-service'));
       $('m-service').querySelectorAll('.sv-save').forEach(function (b) {
         b.addEventListener('click', function () {
           var id = this.getAttribute('data-id');
           var raw = $('m-service').querySelector('.sv-h[data-id="' + id + '"]').value, hoursProblem = C.serviceHoursProblem(raw);
-          var counts = $('m-service').querySelector('.sv-ev[data-id="' + id + '"]').checked;
+          var counts = $('m-service').querySelector('.sv-ev[data-id="' + id + '"]').checked, kind = C.serviceKind($('m-service').querySelector('.sv-k[data-id="' + id + '"]').value);
           // The same rule and message as approving on the Service Hours page.
           if (hoursProblem) { $('m-svc-status').textContent = hoursProblem; $('m-svc-status').className = 'status-line error'; return; }
           var hours = parseFloat(raw);
-          PortalOps.db.ref('service/' + term + '/' + uid + '/' + id).update({ hours: hours, countsAsEvent: counts, updatedBy: me.uid, updatedAt: new Date().toISOString() }).then(function () {
-            PortalOps.logChange(term, 'service', uid, 'Edited an approved entry for ' + person.name + ': ' + hours + 'h' + (counts ? ', service event' : ''), me);
+          PortalOps.db.ref('service/' + term + '/' + uid + '/' + id).update({ hours: hours, countsAsEvent: counts, kind: kind || null, updatedBy: me.uid, updatedAt: new Date().toISOString() }).then(function () {
+            PortalOps.logChange(term, 'service', uid, 'Edited an approved entry for ' + person.name + ': ' + hours + 'h' + (kind ? ' ' + kind : '') + (counts ? ', service event' : ''), me);
+            PortalOps.updateBoard('service', me, term);
             $('m-svc-status').textContent = 'Saved.'; $('m-svc-status').className = 'status-line success';
             return load();
           }).catch(function (err) { $('m-svc-status').textContent = err.message || 'Failed.'; $('m-svc-status').className = 'status-line error'; });
@@ -165,6 +166,7 @@
         if (problem) return say(problem, 'error');
         PortalOps.db.ref('pdHours/' + t + '/' + uid + '/' + this.getAttribute('data-id')).update({ hours: hours, updatedBy: me.uid, updatedAt: new Date().toISOString() }).then(function () {
           PortalOps.logChange(t, 'pd', uid, 'Edited an approved PD entry for ' + person.name + ': ' + hours + 'h', me);
+          PortalOps.updateBoard('pd', me, t);
           say('Saved.', 'success');
           return load();
         }).catch(function (err) { say(err.message || 'Could not save. Try again.', 'error'); });

@@ -6,7 +6,7 @@
   <title>Brother Portal – Log service hours</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=78">
+  <link rel="stylesheet" href="css/portal.css?v=86">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -53,6 +53,10 @@
             <div style="flex:0 0 170px;"><label class="field-label" for="sv-date">Date you did it</label><input id="sv-date" class="field" type="date"></div>
           </div>
 
+          <label class="field-label" for="sv-kind">Internal or external?</label>
+          <select id="sv-kind" class="field"><option value="">Pick one</option><option value="external">External: helps the community</option><option value="internal">Internal: helps the fraternity</option></select>
+          <p class="step-hint">Internal: rush, a philanthropy build day. External: Habitat for Humanity, Adopt-a-Highway.</p>
+
           <h3 class="form-step">A photo of you at the event</h3>
           <label class="btn secondary btn-small photo-add" for="sv-photos">Add a photo<input type="file" id="sv-photos" accept="image/*" multiple class="visually-hidden"></label>
           <div class="photo-preview" id="sv-preview"></div>
@@ -76,6 +80,8 @@
             <div class="stat-tile"><div class="stat-label">Service events</div><div class="stat-value" id="sv-events">—</div></div>
           </div>
           <p class="step-hint" id="sv-explain"></p>
+          <p class="step-hint hidden" id="sv-kinds"></p>
+          <p class="card-note"><a class="tap" href="service-board">Service leaderboard</a></p>
           <div id="sv-mine"></div>
         </div>
       </div>
@@ -86,11 +92,11 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=78"></script>
-  <script src="js/auth.js?v=78"></script>
-  <script src="js/ops-core.js?v=78"></script>
-  <script src="js/ops-db.js?v=78"></script>
-  <script src="js/ops-photos.js?v=78"></script>
-  <script src="js/log-service.js?v=78"></script>
+  <script src="js/firebase-config.js?v=86"></script>
+  <script src="js/auth.js?v=86"></script>
+  <script src="js/ops-core.js?v=86"></script>
+  <script src="js/ops-db.js?v=86"></script>
+  <script src="js/ops-photos.js?v=86"></script>
+  <script src="js/log-service.js?v=86"></script>
 </body>
 </html>

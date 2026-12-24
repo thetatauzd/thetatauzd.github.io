@@ -24,9 +24,9 @@
 
   function render() {
     var isPnm = C.pledgeRules(me, term);   // a pledge, or a new brother in the term he pledged, owes the pledge hours
-    var svc = C.serviceSummary(facts.service, S, { pnm: isPnm });
+    var svc = C.serviceSummary(facts.service, S, { pnm: isPnm, term: term });
     $('sv-term').textContent = C.termName(term);   // 'Fall 2026', under the page title
-    $('sv-rule').textContent = 'This term: ' + svc.hoursRequired + ' hours and ' + svc.eventsRequired + ' service events. The Community Service Chair approves each entry, so add a photo or name someone who can vouch.';
+    $('sv-rule').textContent = 'This term: ' + svc.hoursRequired + ' hours' + (svc.kinds ? ' (' + svc.internalRequired + ' internal, ' + svc.externalRequired + ' external)' : '') + ' and ' + svc.eventsRequired + ' service events. The Community Service Chair approves each entry, so add a photo or name someone who can vouch.';
     $('sv-approved').textContent = svc.approvedHours + (svc.pendingHours ? ' (+' + svc.pendingHours + ')' : '');
     $('sv-left').textContent = svc.hoursShort;
     $('sv-events').textContent = svc.distinctEvents + ' / ' + svc.eventsRequired;
@@ -36,10 +36,12 @@
     $('sv-explain').textContent = svc.met ? 'Requirement met.' + (erases > 0 ? ' Each extra approved hour erases ' + (erases === 1 ? '1 demerit' : erases + ' demerits') + '.' : '')
       : (svc.pendingHours ? svc.pendingHours + ' hours are waiting for approval. ' : '') + (isPnm ? 'This term you have the pledge requirement.'
         : 'Falling short adds demerits next term: ' + S.policy.service.perHourShort + ' per hour and ' + S.policy.service.perEventShort + ' per event.');
+    $('sv-kinds').textContent = 'Approved so far: ' + (C.serviceKindsText(svc) || svc.internalHours + ' internal, ' + svc.externalHours + ' external') + '.' + (svc.kinds && svc.hoursShort ? ' You still need ' + C.serviceLeftText(svc) + '.' : '');
+    $('sv-kinds').classList.toggle('hidden', !(svc.kinds || svc.internalHours || svc.externalHours));
     var mine = svc.entries.sort(function (a, b) { return (b.submittedAt || 0) - (a.submittedAt || 0); });
     $('sv-mine').innerHTML = mine.length ? mine.map(function (e) {
       return '<div class="req-card"><div class="req-head"><strong>' + esc(e.eventName || '') + '</strong> ' + pill(e.hours + ' h', '') + ' ' + pill(e.status, statusCls(e.status)) + (e.countsAsEvent && e.status === 'approved' ? ' ' + pill('service event', 'good') : '') + '</div>' +
-        '<div class="pick-sub">' + esc(fmtDate(e.date)) + (e.vouchedBy ? ' · vouched by ' + esc(e.vouchedBy) : '') + (e.requestedHours && e.requestedHours !== e.hours ? ' · you asked for ' + esc(e.requestedHours) + ' h' : '') + '</div>' +
+        '<div class="pick-sub">' + esc(fmtDate(e.date)) + (C.serviceKind(e.kind) ? ' · ' + e.kind : '') + (e.vouchedBy ? ' · vouched by ' + esc(e.vouchedBy) : '') + (e.requestedHours && e.requestedHours !== e.hours ? ' · you asked for ' + esc(e.requestedHours) + ' h' : '') + '</div>' +
         (e.reviewNote ? '<div class="req-note">Service Chair: ' + esc(e.reviewNote) + '</div>' : '') +
         PortalPhotos.buttonsHtml('service', term, me.uid, e.photoIds) +
         (e.status === 'pending' ? '<button type="button" class="btn-text sv-withdraw" data-id="' + esc(e.key) + '">Take this back</button>' : '') + '</div>';
@@ -58,7 +60,7 @@
 
   function send() {
     var name = $('sv-event').value.trim(), hours = parseFloat($('sv-hours').value), date = $('sv-date').value;
-    var vouch = $('sv-vouch').value.trim(), photos = photoPicker.photos();
+    var vouch = $('sv-vouch').value.trim(), photos = photoPicker.photos(), kind = C.serviceKind($('sv-kind').value);
     if (!name) return setStatus('Say which event you attended.', 'error');
     if (!(hours > 0) || hours > C.MAX_SERVICE_HOURS) return setStatus('Enter the hours as a number, like 2 or 1.5.', 'error');
     if (!date) return setStatus('Pick the date.', 'error');
@@ -66,18 +68,19 @@
     if (problem === 'missing') return setStatus('Pick a real date.', 'error');
     if (problem === 'future') return setStatus('That date is in the future. Log hours after you have done them.', 'error');
     if (problem === 'before-term') return setStatus('That date is before ' + ((facts.termRecord || {}).label || term) + ' started. Hours from an earlier term cannot be logged here: talk to the Community Service Chair.', 'error');
+    if (!kind) return setStatus('Pick internal or external.', 'error');
     if (photoPicker.busy()) return setStatus('Hang on, your photo is still being prepared.', 'error');
     if (!photos.length && !vouch) return setStatus('Add a photo, or name who can vouch for you.', 'error');
     var btn = $('btn-send'); btn.disabled = true; setStatus('Submitting…');
     PortalPhotos.save('service', term, me.uid, photos).then(function (ids) {
       return PortalOps.db.ref('service/' + term + '/' + me.uid).push({
-        eventName: name, hours: hours, requestedHours: hours, date: date, week: C.weekOf(date), photoIds: ids.length ? ids : null,
+        eventName: name, kind: kind, hours: hours, requestedHours: hours, date: date, week: C.weekOf(date), photoIds: ids.length ? ids : null,
         vouchedBy: vouch, description: $('sv-notes').value.trim(), name: me.name || '', countsAsEvent: false,
         status: 'pending', submittedAt: firebase.database.ServerValue.TIMESTAMP
       });
     }).then(function () {
       setStatus('Submitted. The Community Service Chair will review it.', 'success');
-      ['sv-event', 'sv-hours', 'sv-vouch', 'sv-notes'].forEach(function (id) { $(id).value = ''; });
+      ['sv-event', 'sv-hours', 'sv-kind', 'sv-vouch', 'sv-notes'].forEach(function (id) { $(id).value = ''; });
       photoPicker.clear();
       return reload();
     }).catch(function (err) { setStatus(err.message || 'Could not submit. Try again.', 'error'); })

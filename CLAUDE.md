@@ -16,7 +16,12 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
 - Do not change the voting system (`voting.*`, `standards.*`, `regent.*`, `history.*`, `chapter-results.*`,
   `js/slides.js`, `js/db.js`, the `sessions*` rules) or anything outside `portal/` unless the task says so.
 - Only events that can give or take demerits go in `events/`. Service events are typed in by the brother, never listed.
-- The chapter budget stays in Google Sheets.
+- **What goes on the site (owner's decision, December 2026): only what comes back every semester.** Single events, trip
+  planning, shirts and sign-ups stay in Google Sheets and GroupMe (what a brother owes for a trip is on the Treasurer page).
+  Before adding a page, ask who would have to type something in for it each time; if the answer is "for every event", it does
+  not belong here. No sign-up sheets.
+- The chapter budget stays in Google Sheets. Money on the site is dues, the Early Alumnus fee, buy-outs and trips; never
+  shirts or other purchases. PNM dues cover the pinning and national initiation fees (owner's decisions, December 2026).
 - **The repository is public and GitHub Pages serves it.** Never commit personal data: no brothers' names next to
   demerits, standing, money, excuses or notes, no phone numbers, private emails, student IDs or addresses, and no
   export of the database, the retired Tracker spreadsheet or the family tree poster file (it was removed from the repository on
@@ -66,6 +71,12 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
   `js/minutes-import.js`, which must keep leaving out closed chapter (oath, ritual, decoding, nominations, voting codes). The
   regent@ script holds a copy of `ops-core.js`, `minutes-core.js` and `minutes-import.js`: after changing one, it has to be
   pasted again (`scripts/regent-script.js`, see `portal/apps-script/README.md`).
+- Service hours: from S27 a brother's 12 hours are 4 internal and 8 external (`policy.service.kindsFrom`; owner's decision,
+  December 2026), 1 demerit next term per hour short of either; F26 and pledges count the total only. Always pass `term` to
+  `computeDemerits`, `demeritTimeline` and `serviceSummary`.
+- Leaderboards: `serviceBoard/{term}` and `pdBoard/{term}` hold only the finished result (ten people, class averages) and
+  every member reads them. Never put anyone else's hours in them, or an average that gives one person's hours away
+  (`OpsCore.serviceBoard` and `pdBoard`). `service-board.html` and `pd-board.html` are one page (`js/hours-board.js`): change both.
 - Negative demerit totals are allowed (owner's decision, December 2026): never clamp a total at zero.
 - Member records (`memberRecords`: GPA, phone, emails, birthday), the semester answers (`updates`), `updateMarks` and
   `earlyAlum` are readable only by the brother, `members` holders and admins; `memberProfiles`, `memberPhotos` and

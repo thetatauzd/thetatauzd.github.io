@@ -1095,6 +1095,41 @@ refuses('Early Alumnus: a key that is not a term code is refused, admins include
   refuses('Minutes: so must the slides', w, 'AD1', one('minutes/S27/m2', mins({ slidesUrl: 'javascript:alert(1)' })), '/minutes/S27/m2/slidesUrl .validate');
 })();
 
+// ── 14. The leaderboards: every approved member reads them, pledges too; only the service (or pd) holder and admins write
+//        them, and only the finished board fits in them. An entry says internal, external or nothing. ──
+(function () {
+  var w = clone(BW);
+  w.users.SV1 = { role: 'brother', status: 'active', perms: { service: true } };
+  w.users.OT1 = { role: 'brother', status: 'active', perms: { pd: true, standards: true, settings: true, finance: true, pledges: true, members: true, attendance: true } };
+  w.users.NS1 = { role: 'brother' };
+  w.users.PS1 = { role: 'pending', status: 'pending' };
+  function board(o) { var b = { hours: 40, owing: 80, met: 3, tied: 0, split: true, updatedAt: STAMP, top: [{ uid: 'BR1', hours: 9.5, internal: 4, external: 5.5, group: 'Alpha' }, { uid: 'PN1', hours: 3, internal: 0, external: 3, group: 'Pledges' }], classes: [{ name: 'Alpha', people: 4, each: 6.3 }] }; Object.keys(o || {}).forEach(function (k) { if (o[k] === null) delete b[k]; else b[k] = o[k]; }); return b; }
+  w.serviceBoard = { S27: board() };
+  w.service = { S27: { BR1: { a: { status: 'approved', hours: 9.5 } } } };
+  ['AD1', 'BR1', 'SV1', 'NS1', 'PN1'].forEach(function (who) { ok('Leaderboard: ' + who + ' reads it', canRead(w, who, 'serviceBoard/S27')); });
+  ['PD1', 'PS1', 'nobody', null].forEach(function (who) { ok('Leaderboard: ' + (who || 'someone signed out') + ' cannot', !canRead(w, who, 'serviceBoard/S27')); });
+  ok('Leaderboard: the hours behind it stay with the officers', !canRead(w, 'NS1', 'service/S27') && !canRead(w, 'NS1', 'service/S27/BR1') && !canRead(w, 'PN1', 'service/S27'));
+  ['AD1', 'SV1'].forEach(function (who) { allows('Leaderboard: ' + who + ' saves it', w, who, one('serviceBoard/F26', board())); });
+  allows('Leaderboard: a term without any hours', w, 'SV1', one('serviceBoard/F26', { hours: 0, owing: 0, met: 0, tied: 0, split: false, updatedAt: STAMP }));
+  ['BR1', 'PN1', 'OT1', 'PD1', null].forEach(function (who) { refuses('Leaderboard: ' + (who || 'someone signed out') + ' cannot write it', w, who, one('serviceBoard/S27', board()), 'no .write grants /serviceBoard/S27'); refuses('Leaderboard: ' + (who || 'someone signed out') + ' cannot put himself first', w, who, one('serviceBoard/S27/top/0/hours', 99), 'no .write grants /serviceBoard/S27/top/0/hours'); });
+  [['no time', { updatedAt: null }, ''], ['a note', { note: 'x' }, '/note'], ['hours as text', { hours: '40' }, '/hours'], ['an eleventh place', { top: Array.apply(null, Array(11)).map(function () { return { uid: 'BR1', hours: 1 }; }) }, '/top/10'], ['someone with no hours', { top: [{ uid: 'BR1', hours: 0 }] }, '/top/0/hours'], ['a name in it', { top: [{ uid: 'BR1', hours: 1, name: 'x' }] }, '/top/0/name'], ['a class of two', { classes: [{ name: 'Alpha', people: 2, each: 1 }] }, '/classes/0/people'], ['who is short', { short: ['BR2'] }, '/short']].forEach(function (c) { refuses('Leaderboard: ' + c[0] + ' is refused, admins included', w, 'AD1', one('serviceBoard/S27', board(c[1])), '/serviceBoard/S27' + c[2] + ' .validate'); });
+  refuses('Leaderboard: a term that is not one', w, 'AD1', one('serviceBoard/x', board()), '/serviceBoard/x .validate');
+  // PD: the same, for the pd holder, and without the kinds
+  function pdb(o) { return Object.assign({ hours: 40, owing: 60, met: 3, tied: 0, updatedAt: STAMP, top: [{ uid: 'BR1', hours: 6.5, group: 'Alpha' }], classes: [{ name: 'Alpha', people: 4, each: 3.3 }] }, o); }
+  w.users.PH1 = { role: 'brother', status: 'active', perms: { pd: true } }; delete w.users.OT1.perms.pd; w.users.OT1.perms.service = true; w.pdBoard = { S27: pdb() }; w.pdHours = { S27: { BR1: { a: { status: 'approved', hours: 6.5 } } } };
+  ['AD1', 'BR1', 'PH1', 'NS1', 'PN1'].forEach(function (who) { ok('PD leaderboard: ' + who + ' reads it', canRead(w, who, 'pdBoard/S27')); });
+  ['PD1', 'PS1', 'nobody', null].forEach(function (who) { ok('PD leaderboard: ' + (who || 'someone signed out') + ' cannot', !canRead(w, who, 'pdBoard/S27')); });
+  ok('PD leaderboard: the hours behind it stay with the officers', !canRead(w, 'NS1', 'pdHours/S27') && !canRead(w, 'NS1', 'pdHours/S27/BR1'));
+  ['AD1', 'PH1'].forEach(function (who) { allows('PD leaderboard: ' + who + ' saves it', w, who, one('pdBoard/F27', pdb())); });
+  ['BR1', 'PN1', 'OT1', 'SV1', 'PD1', null].forEach(function (who) { refuses('PD leaderboard: ' + (who || 'someone signed out') + ' cannot write it', w, who, one('pdBoard/S27', pdb()), 'no .write grants /pdBoard/S27'); });
+  [['no time', { updatedAt: null }, ''], ['a note', { note: 'x' }, '/note'], ['kinds', { split: true }, '/split'], ['an eleventh place', { top: Array.apply(null, Array(11)).map(function () { return { uid: 'BR1', hours: 1 }; }) }, '/top/10'], ['someone with no hours', { top: [{ uid: 'BR1', hours: 0 }] }, '/top/0/hours'], ['a name in it', { top: [{ uid: 'BR1', hours: 1, name: 'x' }] }, '/top/0/name'], ['a class of two', { classes: [{ name: 'Alpha', people: 2, each: 1 }] }, '/classes/0/people']].forEach(function (c) { refuses('PD leaderboard: ' + c[0] + ' is refused, admins included', w, 'AD1', one('pdBoard/S27', pdb(c[1])), '/pdBoard/S27' + c[2] + ' .validate'); });
+  refuses('PD leaderboard: a term that is not one', w, 'AD1', one('pdBoard/x', pdb()), '/pdBoard/x .validate');
+  function entry(o) { var e = { status: 'pending', hours: 2, eventName: 'x' }; Object.keys(o || {}).forEach(function (k) { e[k] = o[k]; }); return e; }
+  ['internal', 'external'].forEach(function (k) { allows('Service: a brother says ' + k, w, 'BR1', one('service/S27/BR1/n', entry({ kind: k }))); });
+  allows('Service: an entry without a kind, as in Fall 2026', w, 'BR1', one('service/S27/BR1/n', entry()));
+  refuses('Service: any other kind is refused', w, 'SV1', one('service/S27/BR1/n', entry({ kind: 'both' })), '/service/S27/BR1/n .validate');
+})();
+
 console.log('');
 console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
 process.exit(fail ? 1 : 0);

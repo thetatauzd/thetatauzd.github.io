@@ -6,7 +6,7 @@
   <title>Brother Portal | Home</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=78">
+  <link rel="stylesheet" href="css/portal.css?v=86">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -54,7 +54,7 @@
             <li class="ledger-row" id="stat-demerits"><span class="ledger-label">Demerits</span><span class="ledger-leader"></span><span class="ledger-value stat-value">—</span></li>
             <li class="ledger-row" id="stat-standing"><span class="ledger-label">Standing</span><span class="ledger-leader"></span><span class="ledger-value stat-value">—</span></li>
             <li class="ledger-row" id="stat-balance"><span class="ledger-label">Balance due</span><span class="ledger-leader"></span><span class="ledger-value stat-value">—</span></li>
-            <li class="ledger-row" id="stat-service"><span class="ledger-label">Service hours</span><span class="ledger-leader"></span><span class="ledger-value stat-value">—</span></li>
+            <li class="ledger-row ledger-row--wrap" id="stat-service"><span class="ledger-label">Service hours</span><span class="ledger-leader"></span><span class="ledger-value stat-value">—</span></li>
             <li class="ledger-row hidden" id="stat-pd"><span class="ledger-label">PD hours</span><span class="ledger-leader"></span><span class="ledger-value stat-value">—</span></li>
           </ul>
           <p class="status-line" id="stat-status"></p>
@@ -73,6 +73,13 @@
           <h2>Coming up</h2>
           <div id="next-list"></div>
           <p class="card-note"><a class="tap" id="next-all" href="minutes">Read the chapter minutes</a></p>
+        </section>
+
+        <!-- Brother and Chair of the Week, from the newest chapter minutes (js/home-next.js). Hidden without a winner, and for pledges. -->
+        <section class="portal-card hidden" id="week-card">
+          <h2>Weekly winners</h2>
+          <div id="week-list"></div>
+          <p class="card-note" id="week-day"></p>
         </section>
 
         <!-- Exec and admins: every Chapter Ops page. -->
@@ -105,15 +112,16 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=78"></script>
-  <script src="js/auth.js?v=78"></script>
-  <script src="js/ops-core.js?v=78"></script>
-  <script src="js/ops-db.js?v=78"></script>
-  <script src="js/portal-links-core.js?v=78"></script>
-  <script src="js/ops-tracker.js?v=78"></script>
-  <script src="js/home-officer.js?v=78"></script>
-  <script src="js/minutes-core.js?v=78"></script>
-  <script src="js/home-next.js?v=78"></script>
+  <script src="js/firebase-config.js?v=86"></script>
+  <script src="js/auth.js?v=86"></script>
+  <script src="js/ops-core.js?v=86"></script>
+  <script src="js/ops-db.js?v=86"></script>
+  <script src="js/portal-links-core.js?v=86"></script>
+  <script src="js/ops-tracker.js?v=86"></script>
+  <script src="js/home-officer.js?v=86"></script>
+  <script src="js/minutes-core.js?v=86"></script>
+  <script src="js/ops-photos.js?v=86"></script>
+  <script src="js/home-next.js?v=86"></script>
   <script>
     (function() {
       'use strict';

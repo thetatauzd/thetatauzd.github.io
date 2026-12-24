@@ -41,7 +41,7 @@ function gateway(o) {
   }
   var box = { console: { log: function (t) { w.logs.push(String(t)); }, warn: function (t) { w.logs.push(String(t)); }, error: function (t) { w.logs.push(String(t)); } },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: function (t) { return { setMimeType: function () { return { text: t }; } }; } },
-    UrlFetchApp: { fetch: fetchOne, fetchAll: function (list) { return list.map(slidesOne); } }, ScriptApp: { getOAuthToken: function () { return 'ya29.secret'; } }, Session: { getEffectiveUser: function () { return { getEmail: function () { return 'regent@thetatauzd.org'; } }; } },
+    UrlFetchApp: { fetch: fetchOne, fetchAll: function (list) { return list.map(slidesOne); } }, ScriptApp: { AuthMode: { FULL: 'FULL' }, requireAllScopes: function (m) { w.asked = m; }, getOAuthToken: function () { return 'ya29.secret'; } }, Session: { getEffectiveUser: function () { return { getEmail: function () { return 'regent@thetatauzd.org'; } }; } },
     LockService: { getScriptLock: function () { return { tryLock: function () { if (w.locked) return false; w.locked = true; return true; }, releaseLock: function () { w.locked = false; } }; } },
     PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return k in w.props ? w.props[k] : null; }, setProperty: function (k, v) { if (v.length > 9000) throw new Error('too big'); w.props[k] = v; } }; } },
     MailApp: { getRemainingDailyQuota: function () { return w.quota; }, sendEmail: function (x) { w.clock += w.slow || 0; if (w.refuse && w.refuse(x.to)) throw new Error(w.refuse(x.to)); if (w.quota < 1) throw new Error('Service invoked too many times for one day: email.'); w.quota--; w.mail.push(x); } } };
@@ -109,7 +109,7 @@ eq('the address in the page is empty or a web app of Google', /REGENT_GATEWAY_UR
 eq('ES5 like the rest: no arrow, let, const or template string', /=>|\b(?:let|const)\s|`/.test(gs.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), false);
 eq('it may read slides and send mail, nothing more', R.MANIFEST.oauthScopes.map(function (s) { return s.split('/').pop(); }), ['script.external_request', 'presentations.readonly', 'script.send_mail', 'userinfo.email']);
 eq('the README names this version', new RegExp('"ok":true,"version":' + /REGENT_GATEWAY_VERSION = (\d+)/.exec(gs)[1] + '\\}').test(fs.readFileSync(path.join(root, 'portal/apps-script/README.md'), 'utf8').split('# Regent gateway')[1] || ''), true);
-g = gateway({ deck: deck }); g.box.CHECK_DECK = DECK; g.box.setup(); eq('setup says that everything is there, and sends nothing', [/complete/.test(g.logs[0]), /regent@/.test(g.logs[1]), /read 1 slides, left out 4/.test(g.logs[2]), g.mail.length], [true, true, true, 0]);
+g = gateway({ deck: deck }); g.box.CHECK_DECK = DECK; g.box.setup(); eq('setup says that everything is there, asks for every permission, and sends nothing', [/complete/.test(g.logs[0]), /regent@/.test(g.logs[1]), /read 1 slides, left out 4/.test(g.logs[2]), g.mail.length, g.asked], [true, true, true, 0, 'FULL']);
 
 console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
 process.exit(fail ? 1 : 0);
