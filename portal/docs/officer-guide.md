@@ -231,7 +231,7 @@ stays owed there.
 - **Service leaderboard** (**Leaderboards** under your name at the top right, or the link on the Progress card): the ten people with the most
   hours and the average of each pledge class. It counts itself when you open this page or approve hours. A class is left
   out while its average would give one or two people's hours away, and Fall 2026 has no average for that term's pledges
-  (their hours were kept on a separate list). After a semester closes, a late approval still changes the ten people, not the averages.
+  (their hours came from the Service Chair's sheet as one total each, without the events). After a semester closes, a late approval still changes the ten people, not the averages.
   In chapter, open it on the laptop at the projector and press **Show on the big screen**; Escape closes it.
 - The week board is the weekly leaderboard.
 

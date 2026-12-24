@@ -78,7 +78,7 @@
     var elsewhere = C.pledgeHoursElsewhere(who, t), raw = card.querySelector('.rv-hours').value;
     var change = C.serviceHoursProblem(raw) ? null : { hours: parseFloat(raw), kind: card.querySelector('.rv-kind').value, countsAsEvent: card.querySelector('.rv-counts').checked };
     var p = C.approvalPreview(((late ? prevSvc : all.service) || {})[uid], card.getAttribute('data-id'), change, function (list) { return C.serviceSummary(list, settings, { pnm: pnm, term: t }); }, !!who && !elsewhere && (closed || C.owesHours(who, t, settings)));
-    var html = C.approvalHtml(p, elsewhere ? 'On the site only: the pledge hours of ' + C.termName(t) + ' were kept on a separate list.' : '');
+    var mine = ((late ? prevSvc : all.service) || {})[uid] || {}, html = C.approvalHtml(p, !elsewhere ? '' : mine.sheet_new_brother_total_f26 ? 'The hours on the Service Chair\'s ' + C.termName(t) + ' sheet are already in here as one total. Approve only what was not on it.' : 'On the site only: the pledge hours of ' + C.termName(t) + ' were kept on a separate list.');
     if (card.shownTotals !== html) card.querySelector('.rv-total').innerHTML = card.shownTotals = html;   // the same text again would be read out again
   }
 
