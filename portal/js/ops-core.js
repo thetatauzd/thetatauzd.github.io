@@ -902,7 +902,7 @@
 
   /** How many people the leaderboard names, and how many of a class have to be outside those before its average may show. */
   var BOARD_TOP = 10, BOARD_CLASS_MIN = 3;
-  /** The hours of the pledges of this term were kept on a list of their own and are not on the site: their class average and "who is done" would be wrong. */
+  /** The hours of the pledges of this term were kept on the Service Chair's sheet and came in as one total each, without their events: "who is done" would be wrong, so they are left out of it and of the averages. */
   var PLEDGE_HOURS_ELSEWHERE = 'F26';
   function pledgeHoursElsewhere(entry, term) { return term === PLEDGE_HOURS_ELSEWHERE && pledgeRules(entry, term); }
 

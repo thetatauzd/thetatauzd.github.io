@@ -76,6 +76,8 @@ function top(db, t) { return Object.values(db.get('serviceBoard/' + (t || 'S27')
   w = world(); delete w.directory.A; delete w.users.A; w.service.S27.A.a2 = done(3, { status: 'pending', kind: 'internal', submittedAt: 1 }); r = await open('service', makeDb(w), 'SV'); var dc = r.all('#rv-list .cand')[0]; eq('someone whose account was deleted has hours and no goal', lines(dc), ['5 h', '8 h']);
   var was = dc.querySelector('.rv-l'); dc.querySelector('.rv-hours').fire('change'); eq('the same lines are not written twice (they are read out)', dc.querySelector('.rv-l') === was, true); dc.querySelector('.rv-hours').value = '1'; dc.querySelector('.rv-hours').fire('input'); eq('new ones are', lines(dc)[1], '6 h');
   has('the Fall 2026 pledges had a list of their own', q.all('#rv-list .cand')[1].querySelector('.rv-total').textContent, /1 h.*pledge hours of Fall 2026 were kept on a separate list/);
+  w = world(); w.directory.B.pledgedIn = 'F26'; w.service.F26 = { B: { sheet_new_brother_total_f26: done(9), l2: done(1, { status: 'pending', kind: 'external', date: '2026-12-01', submittedAt: 2 }) } }; r = await open('service', makeDb(w), 'SV');
+  has('and once their total is in, the card says so', r.all('#rv-list .cand')[0].querySelector('.rv-total').textContent, /9 h.*10 h.*sheet are already in here as one total/);
 
   // ── Bulk credit ──
   p.$('bk-event').value = 'Build day'; p.$('bk-hours').value = '3'; p.$('bk-date').value = '2027-02-14';
