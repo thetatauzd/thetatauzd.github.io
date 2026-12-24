@@ -273,7 +273,7 @@ wrong account.
 9. Paste the URL into `js/newsletter-config.js` as `NEWSLETTER_GATEWAY_URL`. Bump
    the `?v=` wherever that file is loaded (`newsletter.html` and
    `portal/newsletters-admin.html`). Commit and push. Until then, the public page
-   says "Email sotheta@mailbox.sc.edu to get on the list" and the portal button
+   says "Email regent@thetatauzd.org to get on the list" and the portal button
    says the script is not deployed yet.
 
 ## Redeploy after a change

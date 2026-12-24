@@ -7,7 +7,7 @@
  * Workspace Regent account (see portal/apps-script/README.md). No email addresses live here, in Firebase or in the repo.
  *
  * Leave it '' until the script is deployed. While it is '':
- * - newsletter.html shows "Email sotheta@mailbox.sc.edu to get on the list" instead of the form.
+ * - newsletter.html shows "Email regent@thetatauzd.org to get on the list" instead of the form.
  * - the portal's "Email subscribers" button says the script is not deployed yet.
  *
  * After changing this file, bump ?v= wherever it is loaded:
