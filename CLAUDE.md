@@ -19,7 +19,8 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
 - **What goes on the site (owner's decision, December 2026): only what comes back every semester.** Single events, trips,
   shirts and sign-ups stay in Google Sheets and GroupMe. Before adding a page, ask who would have to type something in for
   it each time; if the answer is "for every event", it does not belong here. No sign-up sheets.
-- The chapter budget stays in Google Sheets.
+- The chapter budget stays in Google Sheets. Money on the site is dues, the Early Alumnus fee, buy-outs and trips; never
+  shirts or other purchases. PNM dues cover the pinning and national initiation fees (owner's decisions, December 2026).
 - **The repository is public and GitHub Pages serves it.** Never commit personal data: no brothers' names next to
   demerits, standing, money, excuses or notes, no phone numbers, private emails, student IDs or addresses, and no
   export of the database, the retired Tracker spreadsheet or the family tree poster file (it was removed from the repository on

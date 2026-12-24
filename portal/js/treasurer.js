@@ -96,7 +96,7 @@
       n++;
     });
     var who = isPnm ? 'PNM' : 'brother';
-    var revNote = reversedN ? ' ' + reversedN + ' ' + who + (reversedN === 1 ? '' : 's') + ' had their dues reversed. Charge them a fee if they owe.' : '';
+    var revNote = reversedN ? ' ' + reversedN + ' ' + who + (reversedN === 1 ? '' : 's') + ' had their dues reversed. If they owe, use Charge people you pick.' : '';
     if (!n) {
       // Nobody left to charge. Say "everyone is charged" only when nobody was left out because their dues were reversed.
       var lead = reversedN ? (skipped ? skipped + (skipped === 1 ? ' already has' : ' already have') + ' a dues charge.' : '') : 'Everyone eligible is already charged' + (skipped ? ' (' + skipped + (skipped === 1 ? ' has' : ' have') + ' a dues charge already)' : '') + '.';
@@ -115,7 +115,23 @@
     }).catch(function (err) { setStatus('tr-status', err.message || 'Failed.', 'error'); });
   }
 
-  // ── Fees ──
+  // ── Charge people you pick ──
+
+  /**
+   * All the Treasurer can charge by hand (owner's decisions, December 2026): a trip, with its own name and price, or dues, with
+   * the amount from Chapter Settings. Never shirts or other purchases. PNM dues cover the pinning and the national initiation
+   * fee, so those are never charged on their own. Approving an Early Alumnus charges his fee.
+   */
+  function feeKind() {
+    var d = S.policy.dues;
+    return { dues: { item: 'Dues', amount: d.amount, demerits: d.demeritsIfLate, dues: 'brother' },
+      pnmdues: { item: 'PNM dues', amount: d.pnmAmount, demerits: d.demeritsIfLate, dues: 'pnm' } }[$('fee-kind').value] || { trip: true };
+  }
+  function pickFeeKind() {
+    var k = feeKind();
+    $('fee-trip').classList.toggle('hidden', !k.trip);
+    $('fee-item').value = ''; $('fee-amount').value = k.amount || ''; $('fee-demerits').value = k.demerits || 0;
+  }
 
   function renderFeeList() {
     var q = ($('fee-search').value || '').trim().toLowerCase();
@@ -131,11 +147,15 @@
   function updateFeeCount() { $('fee-count').textContent = Object.keys(feeSel).filter(function (u) { return feeSel[u]; }).length + ' selected'; }
 
   function chargeFee() {
-    var item = $('fee-item').value.trim(), amount = parseFloat($('fee-amount').value), due = $('fee-due').value;
+    var kind = feeKind(), item = kind.item || $('fee-item').value.trim(), amount = parseFloat($('fee-amount').value), due = $('fee-due').value;
     var uids = Object.keys(feeSel).filter(function (u) { return feeSel[u]; });
-    if (!item) return setStatus('fee-status', 'Name the item.', 'error');
+    if (!item) return setStatus('fee-status', 'Name the trip.', 'error');
+    // A name with "dues" in it would count as his dues (OpsCore.duesCharge), and an Early Alumnus fee as an approval.
+    if (kind.trip && /dues|early alum/i.test(item)) return setStatus('fee-status', 'That is not a trip. Dues are in the list, and approving an Early Alumnus charges the fee.', 'error');
     if (!(amount > 0)) return setStatus('fee-status', 'Enter the amount.', 'error');
     if (!uids.length) return setStatus('fee-status', 'Pick who to charge.', 'error');
+    var has = kind.dues ? uids.filter(function (u) { return C.duesCharge(C.ledgerSummary(all.ledger[u] || {}, S), kind.dues) || (kind.dues === 'brother' && isEarlyAlum(u)); }) : [];
+    if (has.length) return setStatus('fee-status', 'Already charged dues or the Early Alumnus fee this term: ' + has.map(name).join(', ') + '. Untick them first.', 'error');
     if (!confirm('Charge ' + money(amount) + ' for "' + item + '" to ' + uids.length + ' people?')) return;
     var key = 'fee_' + C.nameKey(item) + '_' + Date.now().toString(36);
     var updates = {};
@@ -143,7 +163,7 @@
       updates['ledger/' + term + '/' + uid + '/' + key] = Object.assign({ type: 'charge', item: item, amount: amount, dueDate: due || null, date: today(), accruesLate: $('fee-late').checked && !!due, demeritsIfLate: parseInt($('fee-demerits').value, 10) || 0 }, PortalOps.audit(me));
     });
     PortalOps.db.ref().update(updates).then(function () {
-      setStatus('fee-status', 'Charged ' + uids.length + '.', 'success'); feeSel = {}; $('fee-item').value = ''; $('fee-amount').value = '';
+      setStatus('fee-status', 'Charged ' + uids.length + '.', 'success'); feeSel = {}; pickFeeKind();
       PortalOps.logChange(term, 'charge', key, 'Charged "' + item + '" ' + money(amount) + ' to ' + uids.length + ' people', me);
       return reload();
     }).catch(function (err) { setStatus('fee-status', err.message || 'Failed.', 'error'); });
@@ -327,8 +347,10 @@
       return PortalOps.loadSettings();
     }).then(function (s) {
       if (!s) return;
-      term = PortalOps.currentTerm();
+      S = s; term = PortalOps.currentTerm();
       $('fee-due').value = today();
+      pickFeeKind();
+      $('fee-kind').addEventListener('change', pickFeeKind);
       $('btn-charge-dues').addEventListener('click', function () { chargeDues('brother'); });
       $('btn-charge-pnm').addEventListener('click', function () { chargeDues('pnm'); });
       $('btn-charge-fee').addEventListener('click', chargeFee);

@@ -139,11 +139,13 @@ The page shows the **current term only**: settle the old term before Semester Se
 1. Set the due date (the bylaws make dues late one day after).
 2. Press **Charge dues to all active** once. Under the buttons, "Already charged this term: X of Y brothers who pay
    dues" tells you where you are. Anyone who already has a dues charge is skipped, including anyone whose dues
-   were reversed: charge them a fee if they owe. An approved Early Alumnus is skipped too: he pays the Early Alumnus
+   were reversed: if they owe, use *Charge people you pick*. An approved Early Alumnus is skipped too: he pays the Early Alumnus
    fee instead (the confirm counts them). Press **Charge PNM dues** separately.
 
-**Fees** (BEWE $135, pinning $30, initiation $90…): *Charge a fee or event*, name it, amount, due date, tick people,
-**Charge selected**.
+**Trips, or dues for one person**: *Charge people you pick*, choose what it is for, check the amount, set the due date, tick
+people, **Charge selected**. A trip gets its own name and price (BEWE $135). Dues fill in their amount from Chapter Settings.
+PNM dues ($325) already cover the pinning fee and the $90 national initiation fee: never charge those on their own. Shirts and
+other purchases are not charged on the site: keep them in your own Google Sheet.
 
 **Payments**: open the person, type the amount, pick the method, **Record payment**. A blank box records the full
 amount owed; 0, a negative number or text is refused; amounts are whole cents.
@@ -181,8 +183,8 @@ changes until you press those buttons.
 **Early Alumnus**: an approval on Brother updates charges his Early Alumnus fee (Chapter Settings, "Early alumnus dues")
 and reverses his unpaid dues for that term. If anything was already paid on his dues (in full or in part), nothing is
 reversed: reverse the payment and the dues charge here, then refund or record the money. If an admin later changes
-the decision to denied, his dues stay reversed: charge his dues as a fee named "Dues". Never type an "Early Alumnus
-fee" by hand: use Approve.
+the decision to denied, his dues stay reversed: charge them again with **Brother dues** under *Charge people you pick*. The
+Early Alumnus fee is not in that list: use Approve.
 **Export to Excel** gives you every balance. Keep the file in the exec-only Drive folder (it holds every excuse reason and
 photo, and every brother's demerits and balances), never a folder brothers can open.
 
@@ -301,7 +303,7 @@ access": an admin sees it).
   - His status becomes Alumni: at once when an admin approves during the semester, at Start when the semester has not
     started yet, otherwise when an admin presses Apply.
   - Denied after an approval (admin): the unpaid fee is reversed, his dues stay reversed (the Treasurer charges them
-    as a fee named "Dues"), and his status is set on User Management.
+    again with **Brother dues** under *Charge people you pick*), and his status is set on User Management.
 - **Everyone**: each brother's status now, what his update says and what comes next. Search by name or roll.
 
 **Not sent yet**: who still owes an update. While the window is open, **Fill in for him** opens his update page
