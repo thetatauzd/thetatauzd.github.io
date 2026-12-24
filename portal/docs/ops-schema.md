@@ -591,9 +591,10 @@ position opens no page has only the Officer guide there. Brothers have a **Comin
 still due, from the newest four minutes of the semester (`MinutesCore.comingUp`, `dueSoon`). It goes by `PortalAuth.canReadMinutes`, so pledges never have it,
 and it stays hidden when there is nothing to come or the minutes cannot be read. The same file and the same read make the
 **Weekly winners** card: `sections.botw` and `sections.cotw` of the newest minutes that name one, for at most 13 days
-(`PortalHomeNext.newest` and `winners`). Two brothers can win (3 of 11 weeks in Fall 2026). `directory` says which words are a
-name; the other words under the heading are the reason, and with nobody known the first line is shown as written. The photo is
-`memberPhotos/{uid}` of the one person with that full name; no match or two of them, no photo. Nothing new is stored. The calendar comes from `portalLinks/calendarUrl` (agenda view on phones).
+(`PortalHomeNext.newest` and `winners`). Two brothers can win (3 of 11 weeks in Fall 2026). The lines are shown as
+they were written, in that order; the page never decides who won or why. A line that is nothing but full names from `directory`
+gets `memberPhotos/{uid}` of each; no match, or two people with that name, no photo. "TBD" and "None" count as nobody. Nothing
+new is stored. The calendar comes from `portalLinks/calendarUrl` (agenda view on phones).
 
 ## Family tree
 
