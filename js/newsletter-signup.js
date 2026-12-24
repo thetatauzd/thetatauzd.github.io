@@ -21,7 +21,7 @@
 (function (global) {
   'use strict';
 
-  var CONTACT = 'sotheta@mailbox.sc.edu';
+  var CONTACT = 'regent@thetatauzd.org';
   var NAME_MAX = 80;
   var EMAIL_MAX = 254;
   var TIMEOUT_MS = 25000;  // Apps Script can take several seconds to wake up
