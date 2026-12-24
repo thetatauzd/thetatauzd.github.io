@@ -143,7 +143,9 @@ The page shows the **current term only**: settle the old term before Semester Se
    fee instead (the confirm counts them). Press **Charge PNM dues** separately.
 
 **Trips, or dues for one person**: *Charge people you pick*, choose what it is for, check the amount, set the due date, tick
-people, **Charge selected**. A trip gets its own name and price (BEWE $135). Dues fill in their amount from Chapter Settings.
+people, **Charge selected**. A trip gets its own name and price (BEWE $135). For dues the amount and the due date are filled in,
+and only people who pay those dues and are not charged yet this term are listed (someone missing: check his status and his
+pledge term on User Management).
 PNM dues ($325) already cover the pinning fee and the $90 national initiation fee: never charge those on their own. Shirts and
 other purchases are not charged on the site: keep them in your own Google Sheet.
 
@@ -164,6 +166,8 @@ does not carry into the next term.
   wrong balance charge, with a reason.
 - **Overpaid** chip: "Overpaid $X. Refund it, or reverse the payment and record it again on what they owe." A credit
   is never carried to the next term.
+- Money from an earlier semester that was not carried over: charge it as a trip named "Fall 2026 balance", with Late fees apply
+  unticked.
 - The ledger is never edited.
 
 **Buy-outs**: only after Standards confirms bad standing. **Record buy-out paid** charges and pays the fine and resets
@@ -184,7 +188,9 @@ changes until you press those buttons.
 and reverses his unpaid dues for that term. If anything was already paid on his dues (in full or in part), nothing is
 reversed: reverse the payment and the dues charge here, then refund or record the money. If an admin later changes
 the decision to denied, his dues stay reversed: charge them again with **Brother dues** under *Charge people you pick*. The
-Early Alumnus fee is not in that list: use Approve.
+Early Alumnus fee is not in that list: use Approve. If you reversed his fee by mistake, ask an admin to open Change the
+decision on Brother updates and press Deny, then Approve: that charges it again. Dues charged again after a reversal are not
+reversed by an approval: reverse them yourself (the confirm names them).
 **Export to Excel** gives you every balance. Keep the file in the exec-only Drive folder (it holds every excuse reason and
 photo, and every brother's demerits and balances), never a folder brothers can open.
 

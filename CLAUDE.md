@@ -16,9 +16,10 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
 - Do not change the voting system (`voting.*`, `standards.*`, `regent.*`, `history.*`, `chapter-results.*`,
   `js/slides.js`, `js/db.js`, the `sessions*` rules) or anything outside `portal/` unless the task says so.
 - Only events that can give or take demerits go in `events/`. Service events are typed in by the brother, never listed.
-- **What goes on the site (owner's decision, December 2026): only what comes back every semester.** Single events, trips,
-  shirts and sign-ups stay in Google Sheets and GroupMe. Before adding a page, ask who would have to type something in for
-  it each time; if the answer is "for every event", it does not belong here. No sign-up sheets.
+- **What goes on the site (owner's decision, December 2026): only what comes back every semester.** Single events, trip
+  planning, shirts and sign-ups stay in Google Sheets and GroupMe (what a brother owes for a trip is on the Treasurer page).
+  Before adding a page, ask who would have to type something in for it each time; if the answer is "for every event", it does
+  not belong here. No sign-up sheets.
 - The chapter budget stays in Google Sheets. Money on the site is dues, the Early Alumnus fee, buy-outs and trips; never
   shirts or other purchases. PNM dues cover the pinning and national initiation fees (owner's decisions, December 2026).
 - **The repository is public and GitHub Pages serves it.** Never commit personal data: no brothers' names next to

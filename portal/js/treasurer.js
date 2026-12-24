@@ -124,49 +124,66 @@
    */
   function feeKind() {
     var d = S.policy.dues;
-    return { dues: { item: 'Dues', amount: d.amount, demerits: d.demeritsIfLate, dues: 'brother' },
-      pnmdues: { item: 'PNM dues', amount: d.pnmAmount, demerits: d.demeritsIfLate, dues: 'pnm' } }[$('fee-kind').value] || { trip: true };
+    return { dues: { item: 'Dues', amount: d.amount, demerits: d.demeritsIfLate, dues: 'brother', key: 'dues_' + term },
+      pnmdues: { item: 'PNM dues', amount: d.pnmAmount, demerits: d.demeritsIfLate, dues: 'pnm', key: 'pnmdues_' + term } }[$('fee-kind').value] || { trip: true };
   }
-  function pickFeeKind() {
+  /** Who can be picked: everyone for a trip; for dues only those who pay that kind and are not charged yet this term. */
+  function feePeople() {
     var k = feeKind();
-    $('fee-trip').classList.toggle('hidden', !k.trip);
+    return people().filter(function (uid) {
+      return !k.dues || ((k.dues === 'pnm' ? C.pledgeRules(all.directory[uid], term) : pays(uid)) && !C.duesCharge(C.ledgerSummary(all.ledger[uid] || {}, S), k.dues));
+    });
+  }
+  function feePicked() { return feePeople().filter(function (u) { return feeSel[u]; }); }
+
+  /** A kind was chosen, or a charge is done: the form starts again, nobody ticked. */
+  function pickFeeKind() {
+    var k = feeKind(), termDue = termRec.duesDueDate;
+    $('fee-trip').classList.toggle('hidden', !k.trip); $('fee-all').classList.toggle('hidden', !k.trip); $('fee-who-hint').classList.toggle('hidden', !!k.trip);
     $('fee-item').value = ''; $('fee-amount').value = k.amount || ''; $('fee-demerits').value = k.demerits || 0;
+    $('fee-late').checked = true; $('fee-due').value = k.dues && termDue >= today() ? termDue : today();
+    feeSel = {}; renderFeeList();
   }
 
   function renderFeeList() {
     var q = ($('fee-search').value || '').trim().toLowerCase();
-    var uids = people();
-    $('fee-list').innerHTML = uids.map(function (uid) {
+    $('fee-list').innerHTML = feePeople().map(function (uid) {
       var d = all.directory[uid];
       var hide = q && name(uid).toLowerCase().indexOf(q) === -1;
-      return '<li' + (hide ? ' class="hidden"' : '') + '><label><input type="checkbox" class="fee-cb" data-uid="' + esc(uid) + '"' + (feeSel[uid] ? ' checked' : '') + '><span class="bro-name">' + esc(name(uid)) + '</span>' + (C.isActiveStatus(d.status, S) ? '' : pill(d.status)) + '</label></li>';
+      return '<li' + (hide ? ' class="hidden"' : '') + '><label><input type="checkbox" class="fee-cb" data-uid="' + esc(uid) + '"' + (feeSel[uid] ? ' checked' : '') + '><span class="bro-name">' + esc(name(uid)) + '</span>' + (newBrother(d) ? pill('New brother') : '') + (C.isActiveStatus(d.status, S) ? '' : pill(d.status)) + '</label></li>';
     }).join('');
     $('fee-list').querySelectorAll('.fee-cb').forEach(function (cb) { cb.addEventListener('change', function () { feeSel[this.getAttribute('data-uid')] = this.checked; updateFeeCount(); }); });
     updateFeeCount();
   }
-  function updateFeeCount() { $('fee-count').textContent = Object.keys(feeSel).filter(function (u) { return feeSel[u]; }).length + ' selected'; }
+  function updateFeeCount() { $('fee-count').textContent = feePicked().length + ' selected'; }
 
   function chargeFee() {
-    var kind = feeKind(), item = kind.item || $('fee-item').value.trim(), amount = parseFloat($('fee-amount').value), due = $('fee-due').value;
-    var uids = Object.keys(feeSel).filter(function (u) { return feeSel[u]; });
+    var kind = feeKind(), item = kind.item || $('fee-item').value.trim(), amount = parseFloat($('fee-amount').value), due = $('fee-due').value, uids = feePicked(), btn = $('btn-charge-fee');
+    if (btn.disabled) return;
+    if ((all.denied || []).indexOf('ledger') !== -1) return setStatus('fee-status', 'The balances could not be loaded, so nobody is charged. Reload the page.', 'error');   // without them everybody looks uncharged
     if (!item) return setStatus('fee-status', 'Name the trip.', 'error');
     // A name with "dues" in it would count as his dues (OpsCore.duesCharge), and an Early Alumnus fee as an approval.
     if (kind.trip && /dues|early alum/i.test(item)) return setStatus('fee-status', 'That is not a trip. Dues are in the list, and approving an Early Alumnus charges the fee.', 'error');
+    if (kind.trip && /initiation|pinning|national fee|shirt/i.test(item)) return setStatus('fee-status', 'That is not a trip. PNM dues already cover the pinning and initiation fees, and shirts stay in the Google Sheet.', 'error');
     if (!(amount > 0)) return setStatus('fee-status', 'Enter the amount.', 'error');
     if (!uids.length) return setStatus('fee-status', 'Pick who to charge.', 'error');
-    var has = kind.dues ? uids.filter(function (u) { return C.duesCharge(C.ledgerSummary(all.ledger[u] || {}, S), kind.dues) || (kind.dues === 'brother' && isEarlyAlum(u)); }) : [];
-    if (has.length) return setStatus('fee-status', 'Already charged dues or the Early Alumnus fee this term: ' + has.map(name).join(', ') + '. Untick them first.', 'error');
-    if (!confirm('Charge ' + money(amount) + ' for "' + item + '" to ' + uids.length + ' people?')) return;
+    if (!confirm('Charge ' + money(amount) + ' for "' + item + '" to ' + (uids.length === 1 ? name(uids[0]) : uids.length + ' people') + ', ' + (due ? 'due ' + fmtDate(due) : 'no due date') + '?')) return;
+    // Dues go under the term's own key, which the rules let nobody write twice, so an old page cannot charge them again and an
+    // Early Alumnus approval finds them. Only after a reversal is that key used up.
     var key = 'fee_' + C.nameKey(item) + '_' + Date.now().toString(36);
     var updates = {};
     uids.forEach(function (uid) {
-      updates['ledger/' + term + '/' + uid + '/' + key] = Object.assign({ type: 'charge', item: item, amount: amount, dueDate: due || null, date: today(), accruesLate: $('fee-late').checked && !!due, demeritsIfLate: parseInt($('fee-demerits').value, 10) || 0 }, PortalOps.audit(me));
+      updates['ledger/' + term + '/' + uid + '/' + (kind.key && !(all.ledger[uid] || {})[kind.key] ? kind.key : key)] = Object.assign({ type: 'charge', item: item, amount: amount, dueDate: due || null, date: today(), accruesLate: $('fee-late').checked && !!due, demeritsIfLate: parseInt($('fee-demerits').value, 10) || 0 }, PortalOps.audit(me));
     });
+    btn.disabled = true; setStatus('fee-status', 'Saving…');   // locked until the new balances are here, so a second press cannot charge twice
     PortalOps.db.ref().update(updates).then(function () {
-      setStatus('fee-status', 'Charged ' + uids.length + '.', 'success'); feeSel = {}; pickFeeKind();
-      PortalOps.logChange(term, 'charge', key, 'Charged "' + item + '" ' + money(amount) + ' to ' + uids.length + ' people', me);
-      return reload();
-    }).catch(function (err) { setStatus('fee-status', err.message || 'Failed.', 'error'); });
+      setStatus('fee-status', 'Charged ' + uids.length + '.', 'success'); pickFeeKind();
+      PortalOps.logChange(term, 'charge', kind.key || key, 'Charged "' + item + '" ' + money(amount) + ' to ' + uids.length + ' people', me);
+      return reload().then(function () { btn.disabled = false; }, function () { setStatus('fee-status', 'Charged ' + uids.length + '. Reload the page to see it.', 'success'); });
+    }, function (err) {
+      btn.disabled = false;
+      setStatus('fee-status', /permission/i.test((err && (err.code || err.message)) || '') ? 'Nobody was charged. Someone may have been charged since this page opened: reload it and try again.' : (err && err.message) || 'Failed.', 'error');
+    });
   }
 
   // ── Balances ──
@@ -347,10 +364,7 @@
       return PortalOps.loadSettings();
     }).then(function (s) {
       if (!s) return;
-      S = s; term = PortalOps.currentTerm();
-      $('fee-due').value = today();
-      pickFeeKind();
-      $('fee-kind').addEventListener('change', pickFeeKind);
+      term = PortalOps.currentTerm();
       $('btn-charge-dues').addEventListener('click', function () { chargeDues('brother'); });
       $('btn-charge-pnm').addEventListener('click', function () { chargeDues('pnm'); });
       $('btn-charge-fee').addEventListener('click', chargeFee);
@@ -360,7 +374,7 @@
       $('bal-search').addEventListener('input', renderBalances);
       $('bal-filter').addEventListener('change', renderBalances);
       $('btn-export-xlsx').addEventListener('click', exportXlsx);
-      return reload();
+      return reload().then(function () { pickFeeKind(); $('fee-kind').addEventListener('change', pickFeeKind); });
     }).catch(PortalAuth.loadFailed);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
