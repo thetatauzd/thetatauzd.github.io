@@ -1,15 +1,27 @@
 /**
- * Service leaderboard: the ten people with the most approved service hours and the average of each pledge class, as the
- * Service Chairs show it in chapter. It reads the finished board (serviceBoard/{term}, OpsCore.serviceBoard), which is
- * counted again whenever hours are approved, so nobody's low hours are ever sent to this page. "Show on the big screen"
- * hides everything else and fills the screen.
+ * The leaderboards (service-board.html and pd-board.html; data-board on #sb-body says which): the ten people with the most
+ * approved hours and the average of each pledge class, as the chairs show it in chapter. It reads the finished board
+ * (serviceBoard/{term} or pdBoard/{term}, OpsCore.hoursBoard), which is counted again whenever hours are approved, so
+ * nobody's low hours are ever sent to this page. "Show on the big screen" hides everything else and fills the screen.
  */
 (function (global) {
   'use strict';
 
   var C = global.OpsCore, A = global.PortalAuth;
-  var FIRST_TERM = 'F26';   // no hours on the site before it
-  var db = null, me = null, names = {}, settings = null, now = null, term = null;
+  /**
+   * What differs between the two. first(settings): the first term with these hours; mine(entries, term): his own approved
+   * hours; chair: who counts the board, and where; done: what "met" means; none: why somebody has none, when it is not
+   * because he sent none, or ''.
+   */
+  var KINDS = {
+    service: { page: 'service-board', node: 'serviceBoard', hours: 'service', first: function () { return 'F26'; }, chair: 'the Service Chair has opened the Service hours page',
+      mine: function (v, t) { return C.serviceSummary(v, settings, { term: t }).approvedHours; }, done: 'have all their hours and events',
+      none: function () { return C.pledgeHoursElsewhere(me, term) && (me.status !== 'pnm' || term === now) ? 'The hours of the ' + C.termName(term) + ' pledges were kept on a separate list, not here.' : ''; } },
+    pd: { page: 'pd-board', node: 'pdBoard', hours: 'pdHours', first: function (s) { return s.policy.pd.fromTerm; }, chair: 'the PD Chair has opened the PD hours page',
+      mine: function (v, t) { return C.pdSummary(v, settings, { term: t }).approvedHours; }, done: 'have all their PD hours',
+      none: function () { return C.pledgeRules(me, term) ? 'You owe no PD hours in the semester you pledge.' : ''; } }
+  };
+  var K = KINDS[$('sb-body').getAttribute('data-board')], db = null, me = null, names = {}, settings = null, now = null, term = null;
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -49,19 +61,19 @@
   function mineText(b, sum) {
     if (sum === null) return '';
     var rows = b.top, at = rows.map(function (r) { return r.uid; }).indexOf(me.uid), last = rows[rows.length - 1];
-    if (!sum && C.pledgeHoursElsewhere(me, term) && (me.status !== 'pnm' || term === now)) return 'The hours of the ' + C.termName(term) + ' pledges were kept on a separate list, not here.';
+    if (!sum && K.none()) return K.none();
     if (at !== -1) return 'You have ' + hours(sum) + ', number ' + C.places(rows)[at] + '.';
     var have = sum ? 'You have ' + hours(sum) + ' approved.' : 'You have no approved hours ' + (term === now ? 'yet.' : 'that semester.');
     return have + (rows.length >= C.BOARD_TOP && last.hours > sum ? ' Number ' + C.places(rows)[rows.length - 1] + ' has ' + last.hours + '.' : '');
   }
 
-  /** The lines under the table. saved: serviceBoard/{term}, null when nobody has counted the term yet. */
+  /** The lines under the table. saved: the board of the term, null when nobody has counted it yet. */
   function noteText(saved, b) {
-    if (!saved) return 'The hours of ' + C.termName(term) + ' have not been counted yet. They show here once the Service Chair has opened the Service hours page.';
+    if (!saved) return 'The hours of ' + C.termName(term) + ' have not been counted yet. They show here once ' + K.chair + '.';
     if (!b.last) return 'No approved hours yet in ' + C.termName(term) + '.';
     return [b.tied ? b.tied + ' more ' + (b.tied === 1 ? 'has ' : 'have ') + hours(b.last.hours) + ' too.' : '',
       b.hours ? 'About ' + hours(b.hours) + ' approved in all.' : '',
-      b.owing ? (b.met || 0) + ' of ' + b.owing + ' have all their hours and events.' : ''].filter(Boolean).join(' ');
+      b.owing ? (b.met || 0) + ' of ' + b.owing + ' ' + K.done + '.' : ''].filter(Boolean).join(' ');
   }
 
   function draw(saved, sum) {
@@ -72,8 +84,8 @@
   function show(t) {
     term = t; $('sb-term').textContent = C.termName(t); $('page-status').textContent = 'Loading…';
     draw({}, null); $('sb-note').textContent = '';   // nothing of the semester shown before
-    var mine = read('service/' + t + '/' + me.uid).then(function (v) { return C.round2(C.serviceSummary(v, settings, { term: t }).approvedHours); }, function () { return null; });
-    return Promise.all([read('serviceBoard/' + t), mine]).then(function (r) {
+    var mine = read(K.hours + '/' + t + '/' + me.uid).then(function (v) { return C.round2(K.mine(v, t)); }, function () { return null; });
+    return Promise.all([read(K.node + '/' + t), mine]).then(function (r) {
       if (term !== t) return;   // another semester was picked meanwhile
       draw(r[0], r[1]); $('page-status').textContent = ''; $('sb-body').classList.remove('hidden');
     }, function (err) { if (term === t) throw err; });
@@ -89,14 +101,18 @@
     (on ? $('sb-close') : $('sb-show')).focus();
   }
 
-  A.requireAuth({ page: 'service-board' }).then(function (profile) {
+  A.requireAuth({ page: K.page }).then(function (profile) {
     if (!profile || profile.role === 'pending') return;
     if (!A.isMember(profile)) { global.location.href = '/portal'; return; }
     me = profile; db = global.PortalOps.db; A.initNav(profile);
     return Promise.all([global.PortalOps.loadSettings(), global.PortalOps.loadDirectory()]).then(function (r) {
       settings = r[0]; Object.keys(r[1]).forEach(function (uid) { names[uid] = (r[1][uid] || {}).name || ''; });
       now = global.PortalOps.currentTerm();
-      var before = C.prevTerm(now), terms = [now].concat(before && C.termOrder(before, FIRST_TERM) >= 0 ? [before] : []);
+      var from = K.first(settings), before = C.prevTerm(now), terms = [now].concat(before && C.fromTermOn(from, before) ? [before] : []);
+      if (!C.fromTermOn(from, now)) {   // PD hours before their first semester, or switched off
+        $('page-status').textContent = C.TERM_RE.test(String(from)) ? 'PD hours start in ' + C.termName(from) + '. The leaderboard starts with them.' : 'PD hours are switched off.';
+        return;
+      }
       terms.forEach(function (t) { var o = el('option', '', C.termName(t)); o.value = t; $('sb-which').appendChild(o); });
       $('sb-which').value = now; $('sb-pick').classList.toggle('hidden', terms.length < 2);
       $('sb-which').addEventListener('change', function () { show(this.value).catch(failed); });
@@ -106,5 +122,5 @@
       return show(now);
     });
   }).catch(failed);
-  function failed(err) { console.error('Service leaderboard:', err); $('page-status').textContent = 'Could not load the leaderboard. Reload the page to try again.'; }
+  function failed(err) { console.error('Leaderboard:', err); $('page-status').textContent = 'Could not load the leaderboard. Reload the page to try again.'; }
 })(typeof window !== 'undefined' ? window : this);

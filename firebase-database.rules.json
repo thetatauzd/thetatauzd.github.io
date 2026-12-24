@@ -326,6 +326,37 @@
         }
       }
     },
+    "pdBoard": {
+      "$termId": {
+        ".read": "auth != null && (root.child('users').child(auth.uid).exists() && root.child('users').child(auth.uid).child('role').val() !== 'pending')",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('pd').val() === true)",
+        ".validate": "$termId.matches(/^[FS][0-9][0-9]$/) && newData.hasChildren(['hours', 'owing', 'met', 'updatedAt'])",
+        "hours": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "owing": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "met": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "tied": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "updatedAt": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "top": {
+          "$place": {
+            ".validate": "$place.matches(/^[0-9]$/) && newData.hasChildren(['uid', 'hours'])",
+            "uid": { ".validate": "newData.isString() && newData.val().length <= 128" },
+            "hours": { ".validate": "newData.isNumber() && newData.val() > 0" },
+            "group": { ".validate": "newData.isString() && newData.val().length <= 40" },
+            "$other": { ".validate": false }
+          }
+        },
+        "classes": {
+          "$place": {
+            ".validate": "$place.matches(/^[0-9][0-9]?$/) && newData.hasChildren(['name', 'people', 'each'])",
+            "name": { ".validate": "newData.isString() && newData.val().length <= 40" },
+            "people": { ".validate": "newData.isNumber() && newData.val() >= 3" },
+            "each": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    },
     "pledgeClasses": {
       ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('pledges').val() === true || root.child('users').child(auth.uid).child('perms').child('standards').val() === true || root.child('users').child(auth.uid).child('perms').child('settings').val() === true)",
       ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('perms').child('pledges').val() === true)"

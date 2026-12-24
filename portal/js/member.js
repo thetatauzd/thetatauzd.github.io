@@ -122,7 +122,7 @@
           var hours = parseFloat(raw);
           PortalOps.db.ref('service/' + term + '/' + uid + '/' + id).update({ hours: hours, countsAsEvent: counts, kind: kind || null, updatedBy: me.uid, updatedAt: new Date().toISOString() }).then(function () {
             PortalOps.logChange(term, 'service', uid, 'Edited an approved entry for ' + person.name + ': ' + hours + 'h' + (kind ? ' ' + kind : '') + (counts ? ', service event' : ''), me);
-            PortalOps.updateServiceBoard(me, term);
+            PortalOps.updateBoard('service', me, term);
             $('m-svc-status').textContent = 'Saved.'; $('m-svc-status').className = 'status-line success';
             return load();
           }).catch(function (err) { $('m-svc-status').textContent = err.message || 'Failed.'; $('m-svc-status').className = 'status-line error'; });
@@ -166,6 +166,7 @@
         if (problem) return say(problem, 'error');
         PortalOps.db.ref('pdHours/' + t + '/' + uid + '/' + this.getAttribute('data-id')).update({ hours: hours, updatedBy: me.uid, updatedAt: new Date().toISOString() }).then(function () {
           PortalOps.logChange(t, 'pd', uid, 'Edited an approved PD entry for ' + person.name + ': ' + hours + 'h', me);
+          PortalOps.updateBoard('pd', me, t);
           say('Saved.', 'success');
           return load();
         }).catch(function (err) { say(err.message || 'Could not save. Try again.', 'error'); });

@@ -213,7 +213,7 @@ stays owed there.
   **Credit selected**. Future or pre-term dates are refused, and a credit with the same event and date replaces the
   earlier one.
 - Member Record (tap a name on the progress list): edit an approved entry's hours, internal or external, or "counts as a service event".
-- **Service leaderboard** (your name at the top right, or the link on the Progress card): the ten people with the most
+- **Service leaderboard** (**Leaderboards** under your name at the top right, or the link on the Progress card): the ten people with the most
   hours and the average of each pledge class. It counts itself when you open this page or approve hours. A class is left
   out while its average would give one or two people's hours away, and Fall 2026 has no average for that term's pledges
   (their hours were kept on a separate list). After a semester closes, a late approval still changes the ten people, not the averages.
@@ -237,6 +237,10 @@ From Spring 2027 every active brother needs 5 PD hours a semester. They send the
   and people, and press OK when it asks to replace the first credit.
 - **Progress**: who has met it and who is short. Tap a name for that person's record, where you can fix the hours of an
   approved entry.
+- **PD leaderboard** (**Leaderboards** under your name at the top right, then the PD hours tab, or the link on the Progress
+  card): the ten people with the most PD hours and the average of each pledge class, from Spring 2027 on. It counts itself
+  when you open this page or approve hours. In chapter, open it on the laptop at the projector and press **Show on the big
+  screen**; the code on it opens Log PD hours. Escape closes it.
 - What counts and for how much is on **Chapter settings → What counts as PD hours** (an officer with settings changes
   it). An entry keeps the hours it was sent with.
 - Falling short works like service hours: 1 demerit next semester for each hour missing, so 4 of 5 hours is 1 demerit. The

@@ -1095,8 +1095,8 @@ refuses('Early Alumnus: a key that is not a term code is refused, admins include
   refuses('Minutes: so must the slides', w, 'AD1', one('minutes/S27/m2', mins({ slidesUrl: 'javascript:alert(1)' })), '/minutes/S27/m2/slidesUrl .validate');
 })();
 
-// ── 14. The service leaderboard: every approved member reads it, pledges too; only the service holder and admins write it,
-//        and only the finished board fits in it. An entry says internal, external or nothing. ──
+// ── 14. The leaderboards: every approved member reads them, pledges too; only the service (or pd) holder and admins write
+//        them, and only the finished board fits in them. An entry says internal, external or nothing. ──
 (function () {
   var w = clone(BW);
   w.users.SV1 = { role: 'brother', status: 'active', perms: { service: true } };
@@ -1114,6 +1114,16 @@ refuses('Early Alumnus: a key that is not a term code is refused, admins include
   ['BR1', 'PN1', 'OT1', 'PD1', null].forEach(function (who) { refuses('Leaderboard: ' + (who || 'someone signed out') + ' cannot write it', w, who, one('serviceBoard/S27', board()), 'no .write grants /serviceBoard/S27'); refuses('Leaderboard: ' + (who || 'someone signed out') + ' cannot put himself first', w, who, one('serviceBoard/S27/top/0/hours', 99), 'no .write grants /serviceBoard/S27/top/0/hours'); });
   [['no time', { updatedAt: null }, ''], ['a note', { note: 'x' }, '/note'], ['hours as text', { hours: '40' }, '/hours'], ['an eleventh place', { top: Array.apply(null, Array(11)).map(function () { return { uid: 'BR1', hours: 1 }; }) }, '/top/10'], ['someone with no hours', { top: [{ uid: 'BR1', hours: 0 }] }, '/top/0/hours'], ['a name in it', { top: [{ uid: 'BR1', hours: 1, name: 'x' }] }, '/top/0/name'], ['a class of two', { classes: [{ name: 'Alpha', people: 2, each: 1 }] }, '/classes/0/people'], ['who is short', { short: ['BR2'] }, '/short']].forEach(function (c) { refuses('Leaderboard: ' + c[0] + ' is refused, admins included', w, 'AD1', one('serviceBoard/S27', board(c[1])), '/serviceBoard/S27' + c[2] + ' .validate'); });
   refuses('Leaderboard: a term that is not one', w, 'AD1', one('serviceBoard/x', board()), '/serviceBoard/x .validate');
+  // PD: the same, for the pd holder, and without the kinds
+  function pdb(o) { return Object.assign({ hours: 40, owing: 60, met: 3, tied: 0, updatedAt: STAMP, top: [{ uid: 'BR1', hours: 6.5, group: 'Alpha' }], classes: [{ name: 'Alpha', people: 4, each: 3.3 }] }, o); }
+  w.users.PH1 = { role: 'brother', status: 'active', perms: { pd: true } }; delete w.users.OT1.perms.pd; w.users.OT1.perms.service = true; w.pdBoard = { S27: pdb() }; w.pdHours = { S27: { BR1: { a: { status: 'approved', hours: 6.5 } } } };
+  ['AD1', 'BR1', 'PH1', 'NS1', 'PN1'].forEach(function (who) { ok('PD leaderboard: ' + who + ' reads it', canRead(w, who, 'pdBoard/S27')); });
+  ['PD1', 'PS1', 'nobody', null].forEach(function (who) { ok('PD leaderboard: ' + (who || 'someone signed out') + ' cannot', !canRead(w, who, 'pdBoard/S27')); });
+  ok('PD leaderboard: the hours behind it stay with the officers', !canRead(w, 'NS1', 'pdHours/S27') && !canRead(w, 'NS1', 'pdHours/S27/BR1'));
+  ['AD1', 'PH1'].forEach(function (who) { allows('PD leaderboard: ' + who + ' saves it', w, who, one('pdBoard/F27', pdb())); });
+  ['BR1', 'PN1', 'OT1', 'SV1', 'PD1', null].forEach(function (who) { refuses('PD leaderboard: ' + (who || 'someone signed out') + ' cannot write it', w, who, one('pdBoard/S27', pdb()), 'no .write grants /pdBoard/S27'); });
+  [['no time', { updatedAt: null }, ''], ['a note', { note: 'x' }, '/note'], ['kinds', { split: true }, '/split'], ['an eleventh place', { top: Array.apply(null, Array(11)).map(function () { return { uid: 'BR1', hours: 1 }; }) }, '/top/10'], ['someone with no hours', { top: [{ uid: 'BR1', hours: 0 }] }, '/top/0/hours'], ['a name in it', { top: [{ uid: 'BR1', hours: 1, name: 'x' }] }, '/top/0/name'], ['a class of two', { classes: [{ name: 'Alpha', people: 2, each: 1 }] }, '/classes/0/people']].forEach(function (c) { refuses('PD leaderboard: ' + c[0] + ' is refused, admins included', w, 'AD1', one('pdBoard/S27', pdb(c[1])), '/pdBoard/S27' + c[2] + ' .validate'); });
+  refuses('PD leaderboard: a term that is not one', w, 'AD1', one('pdBoard/x', pdb()), '/pdBoard/x .validate');
   function entry(o) { var e = { status: 'pending', hours: 2, eventName: 'x' }; Object.keys(o || {}).forEach(function (k) { e[k] = o[k]; }); return e; }
   ['internal', 'external'].forEach(function (k) { allows('Service: a brother says ' + k, w, 'BR1', one('service/S27/BR1/n', entry({ kind: k }))); });
   allows('Service: an entry without a kind, as in Fall 2026', w, 'BR1', one('service/S27/BR1/n', entry()));

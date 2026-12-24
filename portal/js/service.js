@@ -31,13 +31,13 @@
     // The settings again too: a page that stays open must not count with old numbers.
     return PortalOps.loadSettings(true).then(function () { return Promise.all([PortalOps.loadTermFacts(term, ['service']), prev ? readOrEmpty('service/' + prev) : {}, prev ? readOrEmpty('terms/' + prev) : {}]); }).then(function (r) {
       all = r[0]; S = r[0].settings; prevSvc = r[1]; prevRec = r[2]; renderAll();
-      PortalOps.updateServiceBoard(me, term, all);   // after every change here, and once when the page opens
+      PortalOps.updateBoard('service', me, term, all);   // after every change here, and once when the page opens
     });
   }
   /** The term before, once when the page opens: a board that is missing or missed the last approval is put right. */
   function countPrevious() {
     if (!prev || !Object.keys(prevSvc).some(function (uid) { return C.values(prevSvc[uid]).some(function (e) { return e.status === 'approved'; }); })) return;
-    PortalOps.updateServiceBoard(me, prev);
+    PortalOps.updateBoard('service', me, prev);
   }
   function termRecFor(t) { return t === term ? (all.termRecord || {}) : prevRec; }
   function termLabel(t) { var rec = termRecFor(t); return rec.label || t; }
@@ -141,7 +141,7 @@
           return ref.update(upd).then(function () {
             delete drafts[cardKey(card)];
             PortalOps.logChange(t, 'service', uid, v + (v === 'approved' ? ' ' + upd.hours + 'h ' + upd.kind : '') + ' for ' + name(uid), me);
-            if (v === 'approved' && t !== term) PortalOps.updateServiceBoard(me, t);
+            if (v === 'approved' && t !== term) PortalOps.updateBoard('service', me, t);
             // A straggler changes the closed term's hours, but the current term's roll-overs were fixed at the start.
             if (v === 'approved' && t !== term) setStatus('rv-status', 'Approved for ' + termLabel(t) + ' (' + name(uid) + '). ' + termLabel(term) + ' roll-overs were set at the start: ask Standards to correct this brother\'s roll-over with an adjustment if needed.', 'success');
             return reload();

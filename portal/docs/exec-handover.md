@@ -68,7 +68,7 @@ only), so set a status by hand only when none of those gives it.
 | Stats | Standing, demerit history, attendance, dues and fees, service hours, PD hours, pledge progress, **Past terms** (read-only, opens as `tracker?term=F26`; appears once a term has closed) |
 | Chapter minutes | What is coming up, forms due soon, every form and link by week, and each meeting's minutes. Brothers only: a pledge does not see it |
 | Request an excuse | Absent, arriving late or leaving early; send 24 hours before; sickness: the bylaws ask for a doctor's note, a photo of it is optional; take it back while pending. Active and Pledge only |
-| Service leaderboard | The ten people with the most approved service hours, the average of each pledge class (left out when it would give one or two people's hours away), and a big-screen view for chapter. Pledges see it too |
+| Leaderboards | Service hours and PD hours (PD from Spring 2027): the ten people with the most approved hours, the average of each pledge class (left out when it would give one or two people's hours away), and a big-screen view for chapter. Pledges see it too |
 | Log service hours | Event name typed, internal or external (from S27 a brother needs 4 internal and 8 external of his 12), up to 24 hours, not a future date, not before the term started, a photo or who vouches. Active and Pledge only |
 | Log PD hours | From Spring 2027. Pick what it was (it sets the hours), the company or event, a photo or who vouches. Active only: pledges owe none |
 | Voting | Enter the session code; only Active brothers vote |

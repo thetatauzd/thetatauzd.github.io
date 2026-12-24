@@ -259,6 +259,7 @@ eq('on Treasurer: Chapter Ops starts open, Admin closed, Treasurer marked', [ope
 ok('on Treasurer: the open group is not hidden, the closed one is', panelTag(h, 'nav-fold-ops') && !/ hidden/.test(panelTag(h, 'nav-fold-ops')) && / hidden>$/.test(panelTag(h, 'nav-fold-admin')));
 h = sheetAt('/portal/standards.html', admin);
 eq('on the voting Standards page: Admin starts open, and Demerits (standards-board) is not marked', [openFolds(h), current(h)], [['Admin'], ['standards']]);
+eq('the PD leaderboard is reached from the service one, and marks the same entry', current(sheetAt('/portal/pd-board', admin)), ['service-board']);
 eq('on one of his own pages: both groups closed, the page marked', [openFolds(sheetAt('/portal/tracker', admin)), current(sheetAt('/portal/tracker', admin))], [[], ['tracker']]);
 eq('on Portal home (/portal, /portal/ and index.html): Portal home marked, never Back to site',
   ['/portal', '/portal/', '/portal/index.html'].map(function (u) { return current(sheetAt(u, admin)).join(); }), ['/portal', '/portal', '/portal']);

@@ -1,42 +1,18 @@
 /**
- * The service leaderboard on the real pages: log-service, service and member save an entry with its kind, the board in
- * serviceBoard/{term} follows, and service-board shows it. Real ops-core.js, family-tree-core.js, ops-db.js and
+ * The leaderboards on the real pages. Service: log-service, service and member save an entry with its kind, the board in
+ * serviceBoard/{term} follows, and service-board shows it. PD: pd-hours and member approve, pdBoard/{term} follows, and
+ * pd-board shows it. Real ops-core.js, family-tree-core.js, ops-db.js and
  * ops-photos.js on the small test DOM and an in-memory database. Invented names. Never touches the live database.
  * Usage: node scripts/service-board-tests.js
  */
 'use strict';
 process.env.TZ = 'America/New_York';
-var fs = require('fs'), path = require('path'), vm = require('vm'), DOM = require('./lib/tiny-dom.js'), makeDb = require('./lib/memory-db.js'), C = require('../portal/js/ops-core.js').OpsCore;
+var fs = require('fs'), path = require('path'), makeDb = require('./lib/memory-db.js'), Page = require('./lib/open-page.js'), open = Page.open, settle = Page.settle, C = require('../portal/js/ops-core.js').OpsCore;
 function src(rel) { return fs.readFileSync(path.join(__dirname, '..', 'portal', rel), 'utf8'); }
 var pass = 0, fail = 0;
 function eq(name, got, want) { var a = JSON.stringify(got), b = JSON.stringify(want); if (a === b) pass++; else { fail++; console.log('FAIL: ' + name + '\n  got  ' + a + '\n  want ' + b); } }
 function has(name, text, re) { if (re.test(text)) pass++; else { fail++; console.log('FAIL: ' + name + '\n  got  ' + text + '\n  want ' + re); } }
 process.on('unhandledRejection', function (e) { fail++; console.log('FAIL: an unhandled rejection: ' + (e && e.stack || e)); });
-function settle() { var n = 0; return new Promise(function (ok) { (function go() { if (++n > 40) ok(); else setImmediate(go); })(); }); }
-
-function open(page, db, uid, o) {
-  o = o || {};
-  var html = src(page + '.html'), doc = { readyState: 'complete', visibilityState: 'visible' }, root = new DOM.El(doc, 'html', {}), pg = { db: db, reads: [], warned: [], keys: {} };
-  DOM.parseInto(doc, root, html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')));
-  doc.getElementById = function (id) { return DOM.queryAll(root, '#' + id)[0] || null; };
-  doc.querySelectorAll = function (s) { return DOM.queryAll(root, s); }; doc.querySelector = function (s) { return DOM.queryAll(root, s)[0] || null; };
-  doc.createElement = function (t) { return new DOM.El(doc, t, {}); }; doc.addEventListener = function (t, f) { pg.keys[t] = f; }; doc.body = root; doc.documentElement = {};
-  var me = Object.assign({ uid: uid }, db.get('users/' + uid)), wrap = Object.assign({}, db, { ref: function (p) { pg.reads.push(p || ''); return db.ref(p); } }), database = function () { return wrap; };
-  database.ServerValue = { TIMESTAMP: { '.sv': 'timestamp' } };
-  var quiet = { log: function () {}, error: function () {}, warn: function (a, b) { pg.warned.push(a + ' ' + b); } };
-  var box = { console: quiet, document: doc, navigator: {}, location: { search: o.search || '', hash: '' }, URLSearchParams: URLSearchParams, setTimeout: setTimeout, clearTimeout: clearTimeout,
-    firebase: { database: database }, confirm: function () { return true; }, alert: function (m) { pg.alert = m; }, addEventListener: function () {},
-    PortalAuth: { requirePerm: function () { return Promise.resolve(me); }, requireAuth: function () { return Promise.resolve(me); }, initNav: function () {}, canSubmit: function () { return true; }, isMember: function (p) { return p.status !== 'pending'; }, cannotSubmitText: String, loadFailed: function (e) { pg.error = e; } } };
-  box.window = box; vm.createContext(box);
-  vm.runInContext('(function(){var R=Date;function D(a,b,c,d,e,f){var n=arguments.length;return n===0?new R("2027-02-20T15:00:00Z"):n===1?new R(a):new R(a,b,c,d||0,e||0,f||0)}D.prototype=R.prototype;D.parse=R.parse;D.UTC=R.UTC;D.now=function(){return R.parse("2027-02-20T15:00:00Z")};Date=D})()', box);
-  // The scripts the page itself loads, in its own order: one that is missing from the page is missing here too.
-  (html.match(/src="js\/[\w-]+\.js/g) || []).map(function (s) { return s.slice(8, -3); }).filter(function (f) { return f !== 'firebase-config' && f !== 'auth'; }).forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
-  // The page's own start (tracker.html has it in the page).
-  (html.match(/<script>([\s\S]*?)<\/script>/g) || []).forEach(function (t) { vm.runInContext(t.slice(8, -9), box, { filename: page + '.html' }); });
-  pg.$ = doc.getElementById; pg.all = doc.querySelectorAll; pg.text = function (id) { return pg.$(id).textContent; }; pg.hidden = function (id) { return pg.$(id).classList.contains('hidden'); };
-  pg.click = function (el) { (typeof el === 'string' ? pg.$(el) : el).fire('click'); return settle(); };
-  return settle().then(function () { if (pg.error) throw pg.error; return pg; });
-}
 function done(hours, o) { return Object.assign({ eventName: 'Food bank', hours: hours, date: '2027-02-01', status: 'approved', countsAsEvent: true }, o); }
 function world() {
   return { settings: { currentTerm: 'S27' }, terms: { F26: { label: 'Fall 2026', status: 'closed', closedAt: '2026-12-31T12:00:00.000Z' }, S27: { label: 'Spring 2027', startDate: '2027-01-01' } },
@@ -180,6 +156,38 @@ function top(db, t) { return Object.values(db.get('serviceBoard/' + (t || 'S27')
   db.put('users/D', { name: 'Dee Example', role: 'user', status: 'active' }); db.put('directory/D', { name: 'Dee Example', status: 'active' }); db.put('service/S27/D', { x: done(1.1), y: done(2.2) }); await open('service', db, 'SV'); p = await open('service-board', db, 'D'); has('no long decimals', p.text('sb-mine'), /^You have 3\.3 hours, number /);
   db.fails = function (k, path) { return /^serviceBoard/.test(path); }; p = await open('service-board', db, 'B'); has('a refused read says so', p.text('page-status'), /Could not load/); eq('and shows nothing', p.hidden('sb-body'), true);
 
+  // ── The PD leaderboard: the same page over pdBoard ──
+  function talk(hours, o) { return Object.assign({ kind: 'workshop', eventName: 'Resume workshop', hours: hours, date: '2027-02-01', status: 'approved' }, o); }
+  function pdTop(t) { return Object.values(db.get('pdBoard/' + (t || 'S27') + '/top') || {}).map(function (r) { return Object.keys(r).sort().join() + ' ' + r.uid + ' ' + r.hours; }); }
+  function pdWorld() { var x = world(); x.service = {}; x.users.PC = { name: 'Pia Chair', role: 'user', status: 'active', perms: { pd: true } }; x.directory.PC = { name: 'Pia Chair', status: 'active', rollNumber: '9' }; x.pdHours = { S27: { A: { a1: talk(3) }, SV: { s1: talk(5) }, B: { b1: talk(1, { status: 'pending', submittedAt: 1 }) } } }; return x; }
+  db = makeDb(pdWorld()); p = await open('pd-hours', db, 'PC');
+  eq('PD: opening the page counts the board, without kinds', [pdTop(), db.get('pdBoard/S27/split'), db.get('pdBoard/S27/met'), db.get('pdBoard/S27/owing')], [['group,hours,uid SV 5', 'group,hours,uid A 3'], null, 1, 6]);
+  eq('PD: and leaves the service one alone', db.get('serviceBoard'), null);
+  await p.click(p.all('#rv-list .rv-act')[0]); eq('PD: approving moves it', pdTop()[2], 'group,hours,uid B 1');
+  db.put('pdBoard/S27/updatedAt', 'before'); await open('pd-hours', db, 'PC'); eq('PD: the same count is not saved again', db.get('pdBoard/S27/updatedAt'), 'before');
+  db.put('pdBoard/S27/hours', 1); await open('pd-hours', db, 'ST'); eq('PD: Standards may look at the page and saves no board', db.get('pdBoard/S27/hours'), 1);
+  p = await open('member', db, 'PC', { search: '?uid=A' }); p.all('.pd-h')[0].value = '4.5'; await p.click(p.all('.pd-save')[0]); eq('PD: a correction on the Member Record counts too', pdTop()[1], 'group,hours,uid A 4.5');
+  p = await open('pd-board', db, 'A');
+  eq('PD: the page has no columns for the kinds', rows(), ['Place|Name|Hours', '1|Sam ChairAlpha|5', '2|Ann ExampleBeta|4.5', '3|Ben <b>Example</b>|1']);
+  eq('PD: his own line and the totals', [p.text('sb-mine'), p.text('sb-note')], ['You have 4.5 hours, number 2.', 'About 10 hours approved in all. 1 of 6 have all their PD hours.']);
+  eq('PD: it reads the PD board and his own hours, nobody else\'s', p.reads.filter(function (r) { return /pd|service/i.test(r); }).sort(), ['pdBoard/S27', 'pdHours/S27/A']);
+  eq('PD: no semester before Spring 2027 to pick', p.hidden('sb-pick'), true);
+  p = await open('pd-board', db, 'P'); eq('PD: a pledge sees it and is told he owes none', [rows().length, p.text('sb-mine')], [4, 'You owe no PD hours in the semester you pledge.']);
+  p = await open('pd-board', db, 'AD'); eq('PD: a brother with none is told so', p.text('sb-mine'), 'You have no approved hours yet.');
+  db.put('pdBoard', null); p = await open('pd-board', db, 'A'); has('PD: a semester nobody counted names the PD Chair', p.text('sb-note'), /once the PD Chair has opened the PD hours page\.$/);
+  // the semester after: a late entry of the closed one, and a closed one nobody counted
+  db.put('settings/currentTerm', 'F27'); db.put('terms/F27', { label: 'Fall 2027', startDate: '2027-08-01' }); db.put('terms/S27', { label: 'Spring 2027', status: 'closed', closedAt: '2027-05-10T12:00:00.000Z' }); db.put('pdHours/S27/A/a9', talk(2, { status: 'pending', submittedAt: 9 }));
+  p = await open('pd-hours', db, 'PC'); eq('PD: a closed semester nobody counted is counted when the page opens, the people only', [pdTop()[1], db.get('pdBoard/S27/owing'), db.get('pdBoard/F27/hours')], ['group,hours,uid A 4.5', 0, 0]);
+  await p.click(p.all('#rv-list .rv-act')[0]); eq('PD: approving a late entry counts that semester', pdTop()[0], 'group,hours,uid A 6.5');
+  p = await open('pd-board', db, 'A'); eq('PD: the semester before can be picked', p.$('sb-which').children.map(function (o) { return o.value; }), ['F27', 'S27']);
+  // before it starts, and switched off
+  db = makeDb(pdWorld()); db.put('settings/currentTerm', 'F26'); db.put('terms/F26', { label: 'Fall 2026' }); p = await open('pd-hours', db, 'PC'); eq('PD: nothing is counted before Spring 2027', db.get('pdBoard'), null);
+  p = await open('pd-board', db, 'A'); eq('PD: the page says when they start', [p.text('page-status'), p.hidden('sb-body')], ['PD hours start in Spring 2027. The leaderboard starts with them.', true]);
+  db.put('settings/policy/pd/fromTerm', 'never'); p = await open('pd-board', db, 'A'); eq('PD: or that they are off', [p.text('page-status'), p.hidden('sb-body')], ['PD hours are switched off.', true]);
+  // the two pages are the same page: only the words, the picture and the marked tab differ
+  function plain(f) { return src(f).replace(/<!--[\s\S]*?-->/g, '').replace(/ aria-current="page"/g, '').replace(/data-board="\w+"/, '').replace(/log-(service|pd)-qr/, 'qr').replace(/\bPD |service /gi, '').replace(/leaderboard/gi, 'board'); }
+  eq('service-board.html and pd-board.html have not drifted apart', plain('service-board.html') === plain('pd-board.html'), true);
+  ['service-board', 'pd-board'].forEach(function (f) { eq(f + ' marks its own tab', /href="([\w-]+)" aria-current="page"/.exec(src(f + '.html'))[1], f); });
 
   // ── 4 internal and 8 external, from Spring 2027 on, on every page that shows it ──
   function all12() { return { a1: done(6, { kind: 'external' }), a2: done(6, { kind: 'external', eventName: 'Build', date: '2027-02-02' }), a3: done(2, { kind: 'external', eventName: 'Walk', date: '2027-02-03' }) }; }

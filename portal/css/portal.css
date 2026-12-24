@@ -3124,7 +3124,11 @@ body:where(.page-regent) { min-height: 100vh; background: var(--maroon); color: 
   .br-grid { grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 1.25rem 1rem; }
 }
 
-/* ── Service leaderboard: ten rows with a bar, the class averages, and the big screen the Service Chairs show in chapter ── */
+/* ── The leaderboards (service hours, PD hours): ten rows with a bar, the class averages, and the big screen for chapter ── */
+.sb-tabs { display: flex; gap: 0.25rem; max-width: 22rem; margin: 0 0 1rem; padding: 0.25rem; background: var(--parchment); border-radius: var(--radius-card); }
+.sb-tabs a { flex: 1 1 0; display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0.25rem 0.5rem; border-radius: var(--radius); color: var(--muted); font-weight: 600; text-decoration: none; }
+.sb-tabs a:hover { color: var(--ink); }
+.sb-tabs a[aria-current] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px rgba(42, 13, 13, 0.12); }
 .sb-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
 .sb-tools .field { display: block; width: 12rem; margin-bottom: 0; font-weight: 400; }
 .sb-tools .btn, .sb-tools .step-hint { margin: 0; }
@@ -3169,7 +3173,7 @@ body:where(.page-regent) { min-height: 100vh; background: var(--maroon); color: 
 }
 /* Everything is sized by the height of the screen, so ten rows always fit without scrolling */
 body.sb-big { overflow: hidden; }
-.sb-big .portal-header, .sb-big .sb-tools, .sb-big #page-status { display: none; }
+.sb-big .portal-header, .sb-big .sb-tabs, .sb-big .sb-tools, .sb-big #page-status { display: none; }
 .sb-big .sb-page { position: fixed; inset: 0; z-index: 50; width: auto; max-width: none; margin: 0; padding: 2.5vh 3vw; background: var(--cream); overflow: auto; }
 .sb-big .page-head { margin: 0 0 1.5vh; }
 .sb-big .page-title { font-size: 5vh; }

@@ -23,10 +23,16 @@
   }
   function reload() {
     prev = C.prevTerm(term);
-    return Promise.all([PortalOps.loadTermFacts(term, ['pdHours']), prev ? readOrEmpty('pdHours/' + prev) : {}, prev ? readOrEmpty('terms/' + prev) : {}]).then(function (r) {
+    // The settings again too: a page that stays open must not count with old numbers.
+    return PortalOps.loadSettings(true).then(function () { return Promise.all([PortalOps.loadTermFacts(term, ['pdHours']), prev ? readOrEmpty('pdHours/' + prev) : {}, prev ? readOrEmpty('terms/' + prev) : {}]); }).then(function (r) {
       if (r[0].denied.indexOf('pdHours') !== -1) throw new Error('PD hours could not be read.');   // never show "nobody has hours" for a refused read
       all = r[0]; S = r[0].settings; prevPd = r[1]; prevRec = r[2]; renderAll();
+      PortalOps.updateBoard('pd', me, term, all);   // the PD leaderboard: after every change here, and once when the page opens
     });
+  }
+  /** The leaderboard of the term before, once when the page opens: one that is missing or missed the last approval is put right. */
+  function countPrevious() {
+    if (prev && Object.keys(prevPd).some(function (uid) { return C.values(prevPd[uid]).some(function (e) { return e.status === 'approved'; }); })) PortalOps.updateBoard('pd', me, prev);
   }
   function termRecFor(t) { return t === term ? (all.termRecord || {}) : prevRec; }
   function termLabel(t) { return C.termLabel(termRecFor(t), t); }
@@ -103,6 +109,7 @@
     PortalOps.db.ref('pdHours/' + t + '/' + uid + '/' + id).update(upd).then(function () {
       PortalOps.logChange(t, 'pd', uid, v + (v === 'approved' ? ' ' + upd.hours + 'h PD' : ' PD entry') + ' for ' + name(uid), me);
       setStatus('rv-status', (v === 'approved' ? 'Approved ' + upd.hours + ' h for ' : 'Denied for ') + name(uid) + (t !== term ? ' (' + termLabel(t) + ')' : '') + '.' + (v === 'approved' && carried(t) ? ' ' + termLabel(term) + ' roll-overs were set at the start: ask Standards to correct this brother\'s roll-over with an adjustment if needed.' : ''), 'success');
+      if (v === 'approved' && t !== term) PortalOps.updateBoard('pd', me, t);
       return reload();
     }).catch(function (err) { buttons.forEach(function (x) { x.disabled = false; }); say(err.message || 'Could not save. Try again.'); });
   }
@@ -212,7 +219,7 @@
       $('bk-none').addEventListener('click', function () { bkSel = {}; renderBulkList(); });
       $('pg-search').addEventListener('input', renderProgress);
       $('pg-filter').addEventListener('change', renderProgress);
-      return reload();
+      return reload().then(countPrevious);
     }).catch(PortalAuth.loadFailed);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

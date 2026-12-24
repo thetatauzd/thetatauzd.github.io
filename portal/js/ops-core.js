@@ -898,7 +898,7 @@
     return line('Now', p.now, '') + line('If approved', p.then, ' rv-then') + (note ? '<span class="rv-total-note">' + esc(note) + '</span>' : '');
   }
 
-  // ── Service leaderboard (serviceBoard/{term}) ──
+  // ── The leaderboards: service hours (serviceBoard/{term}) and PD hours (pdBoard/{term}) ──
 
   /** How many people the leaderboard names, and how many of a class have to be outside those before its average may show. */
   var BOARD_TOP = 10, BOARD_CLASS_MIN = 3;
@@ -910,35 +910,36 @@
    * The finished leaderboard of a term, for every approved member to read. Nobody outside the first ten is named, and what
    * is in it does not give anyone's hours away: a class shows only when everyone in it is named, or when three or more are
    * not and they have hours between them; and the total is rounded to ten.
-   * x: { term, service: service/{term}, directory, settings (the term's), classes: uid -> pledge class, termRecord:
-   * terms/{term}, saved: the board that is there now }.
-   *   top       the first BOARD_TOP people by approved hours: { uid, hours, internal, external, group }, highest first
+   * x: { term, directory, settings (the term's), classes: uid -> pledge class, termRecord: terms/{term}, saved: the board that
+   * is there now }. entries: service/{term} or pdHours/{term}. one(person, his entries): { hours, owes, met }, and for service
+   * hours internal and external too (kinds: true), which PD hours do not have.
+   *   top       the first BOARD_TOP people by approved hours: { uid, hours, group } and the two kinds, highest first
    *   tied      how many more have the same hours as the last one named
    *   classes   the average of everyone in a pledge class who owes hours, and of the pledges: { name, people, each }
    *   hours     all approved hours, to the nearest ten; owing: how many people owe hours; met: how many of those are done
-   *   split     true when at least half of the hours are marked internal or external: before that the two columns mislead
+   *   split     (kinds) true when at least half of the hours are marked internal or external: before that the two columns mislead
    * A closed term keeps the classes, owing and met it was saved with: who was active or a pledge then is not in the
    * directory any more. Without a saved board they are left out.
    */
-  function serviceBoard(x) {
-    var dir = x.directory || {}, service = x.service || {}, classes = x.classes || {}, rows = [], groups = {}, named = {}, total = 0, marked = 0;
-    var out = { hours: 0, owing: 0, met: 0, split: false, tied: 0, top: [], classes: [] }, saved = x.saved || {};
+  function hoursBoard(x, entries, kinds, one) {
+    var dir = x.directory || {}, classes = x.classes || {}, rows = [], groups = {}, named = {}, total = 0, marked = 0;
+    var out = { hours: 0, owing: 0, met: 0, tied: 0, top: [], classes: [] }, saved = x.saved || {};
+    if (kinds) out.split = false;
     Object.keys(dir).forEach(function (uid) {
       var d = dir[uid];
       if (!d || d.status === 'pending') return;
-      var s = serviceSummary(service[uid], x.settings, { pnm: pledgeRules(d, x.term), term: x.term }), r = { uid: uid, name: String(d.name || ''), hours: round2(s.approvedHours), internal: s.internalHours, external: s.externalHours };
-      r.group = d.status === 'pnm' ? 'Pledges' : String(classes[uid] || '').slice(0, 40);
-      total += r.hours; marked += r.internal + r.external;
-      r.owes = owesHours(d, x.term, x.settings) && !pledgeHoursElsewhere(d, x.term);
-      if (r.owes) { out.owing++; if (s.met) out.met++; }
+      var r = Object.assign({ uid: uid, name: String(d.name || ''), group: d.status === 'pnm' ? 'Pledges' : String(classes[uid] || '').slice(0, 40) }, one(d, (entries || {})[uid]));
+      r.hours = round2(r.hours); total += r.hours;
+      if (kinds) marked += r.internal + r.external;
+      if (r.owes) { out.owing++; if (r.met) out.met++; }
       rows.push(r);
     });
     rows.sort(function (a, b) { return b.hours - a.hours || a.name.localeCompare(b.name) || (a.uid < b.uid ? -1 : 1); });
     var having = rows.filter(function (r) { return r.hours > 0; });
-    out.top = having.slice(0, BOARD_TOP).map(function (r) { named[r.uid] = true; return { uid: r.uid, hours: r.hours, internal: r.internal, external: r.external, group: r.group }; });
+    out.top = having.slice(0, BOARD_TOP).map(function (r) { named[r.uid] = true; return kinds ? { uid: r.uid, hours: r.hours, internal: r.internal, external: r.external, group: r.group } : { uid: r.uid, hours: r.hours, group: r.group }; });
     if (having.length > BOARD_TOP) out.tied = having.slice(BOARD_TOP).filter(function (r) { return r.hours === having[BOARD_TOP - 1].hours; }).length;
     out.hours = Math.round(total / 10) * 10;
-    out.split = marked > 0 && marked * 2 >= total;
+    if (kinds) out.split = marked > 0 && marked * 2 >= total;
     if (isClosedTerm(x.termRecord)) {
       out.owing = saved.owing || 0; out.met = saved.met || 0;
       out.classes = boardList(saved.classes).map(function (g) { return { name: g.name, people: g.people, each: g.each }; });
@@ -956,12 +957,26 @@
       .sort(function (a, b) { return b.each - a.each || a.name.localeCompare(b.name); });
     return out;
   }
+  /** The service leaderboard. x.service: service/{term}; the rest as hoursBoard. */
+  function serviceBoard(x) {
+    return hoursBoard(x, x.service, true, function (d, entries) {
+      var s = serviceSummary(entries, x.settings, { pnm: pledgeRules(d, x.term), term: x.term });
+      return { hours: s.approvedHours, internal: s.internalHours, external: s.externalHours, met: s.met, owes: owesHours(d, x.term, x.settings) && !pledgeHoursElsewhere(d, x.term) };
+    });
+  }
+  /** The PD leaderboard. x.pdHours: pdHours/{term}. Pledges owe no PD hours, nor does a new brother in the term he pledged (owesPd), so they are in no average. */
+  function pdBoard(x) {
+    return hoursBoard(x, x.pdHours, false, function (d, entries) {
+      var s = pdSummary(entries, x.settings, { pnm: pledgeRules(d, x.term), term: x.term });
+      return { hours: s.approvedHours, met: s.met, owes: owesPd(d, x.term, x.settings) };
+    });
+  }
 
   /** A list as the database gives it back: an array, or an object with number keys. */
   function boardList(v) { return Array.isArray(v) ? v.filter(Boolean) : values(v); }
 
-  /** The leaderboard as one line of text, to see whether a saved one (the database drops empty lists) still says the same. updatedAt is left out. */
-  function serviceBoardText(b) {
+  /** A leaderboard as one line of text, to see whether a saved one (the database drops empty lists) still says the same. updatedAt is left out. */
+  function boardText(b) {
     b = b || {};
     return JSON.stringify([b.hours || 0, b.owing || 0, b.met || 0, !!b.split, b.tied || 0,
       boardList(b.top).map(function (r) { return [r.uid, r.hours, r.internal || 0, r.external || 0, r.group || '']; }),
@@ -2262,7 +2277,7 @@
     computeStanding: computeStanding,
     buyoutFor: buyoutFor,
     serviceSummary: serviceSummary, serviceKind: serviceKind, serviceLeftText: serviceLeftText, serviceKindsText: serviceKindsText, serviceProgress: serviceProgress, approvalPreview: approvalPreview, approvalHtml: approvalHtml,
-    serviceBoard: serviceBoard, serviceBoardText: serviceBoardText, places: places, pledgeHoursElsewhere: pledgeHoursElsewhere, boardList: boardList, BOARD_TOP: BOARD_TOP, round2: round2,
+    serviceBoard: serviceBoard, pdBoard: pdBoard, boardText: boardText, places: places, pledgeHoursElsewhere: pledgeHoursElsewhere, fromTermOn: fromTermOn, boardList: boardList, BOARD_TOP: BOARD_TOP, round2: round2,
     owesHours: owesHours,
     pdApplies: pdApplies, owesPd: owesPd,
     pdSummary: pdSummary,
