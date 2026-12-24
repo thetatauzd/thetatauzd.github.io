@@ -41,7 +41,7 @@
     { key: 'pledge', title: 'Pledging', source: 'Bylaws Art. II Sec. 5–8', fields: [
       ['pledge.minWeeks', 'Minimum weeks', 'int'], ['pledge.bidPct', 'Bid: % favorable', 'num'], ['pledge.initiationPct', 'Initiation: % favorable', 'num'], ['pledge.initiationMinActiveFraction', 'Initiation: fraction of active brothers voting', 'num'],
       ['pledge.depledgePct', 'De-pledge: % favorable', 'num'], ['pledge.flagStdDevs', 'Flag PNMs this many std. dev. below mean', 'num'],
-      ['pledge.nationalExam', 'National exam required', 'bool'], ['pledge.chapterExam', 'Chapter exam required', 'bool'], ['pledge.pinningFee', 'Pinning fee ($)', 'num'], ['pledge.initiationFee', 'Initiation fee ($)', 'num']] },
+      ['pledge.nationalExam', 'National exam required', 'bool'], ['pledge.chapterExam', 'Chapter exam required', 'bool'], ['pledge.pinningFee', 'Pinning fee ($, for information: inside PNM dues)', 'num'], ['pledge.initiationFee', 'Initiation fee ($, for information: inside PNM dues)', 'num']] },
     { key: 'gpa', title: 'GPA', source: 'Bylaws Art. II Sec. 2, Art. III Sec. 1', fields: [['gpa.member', 'Members', 'num'], ['gpa.officer', 'Officers', 'num']] }
   ];
 

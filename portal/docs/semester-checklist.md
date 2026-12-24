@@ -5,7 +5,7 @@ File locations (old tracker sheets, Budget, form responses, Apps Script projects
 
 ## End of semester (do this first, before Start of semester)
 Do this BEFORE Start: the Treasurer and Demerits pages show the current term only, so anything left in the old term has
-no page to settle it.
+no page to settle it (the Treasurer can only charge it again in the new term: officer guide, Treasurer, Mistakes).
 1. Treasurer: record every payment, refund or re-record any Overpaid credit, and decide on the carry. Balances not
    carried stay owed in the closed term. Standards: rule on every pending excuse (they cannot carry). Scribe: publish the last
    chapter's minutes (Write minutes works on the current semester only). Service Chair and

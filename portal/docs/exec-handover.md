@@ -49,7 +49,7 @@ Default map, before the chapter's own settings:
 sign-in), plus Pledge and Pending approval in the background. A pledge pays pledge dues ($325 by default) through
 **Charge PNM dues**. A new initiate is a full brother (votes, on the roll and the Demerits page) but keeps **pledge
 rules** for the term he pledged: the pledge service requirement (8 hours, 3 events), no brother dues for that term (any pledge dues charged while he was a pledge stand; **Charge PNM dues** reaches only
-current pledges), no service roll-over. **Pledged in** on User Management holds this: it is set automatically when a pledge is made
+current pledges, so a new brother without them is charged with **Charge people you pick**), no service roll-over. **Pledged in** on User Management holds this: it is set automatically when a pledge is made
 Active, can only be the current term, and must be set BEFORE Semester Setup starts the next term.
 
 **Statuses at Start** come from the brothers' semester updates: each brother's answer, approved Early Alumni, and
@@ -87,7 +87,7 @@ setup, Chapter settings), Help (Officer guide). A heading shows only with a page
 | Attendance | attendance or standards | Add, edit or remove events; roll call (Everyone present, mark Absent, Save); E, L and ? letters from excuse flags; Lock In events |
 | Write minutes | attendance | The Scribe's page: a draft that saves itself, filled in from roll call and the chapter slides (closed parts left out), then a last look and Publish, with an email to every brother from regent@ (once its script is set up); Copy for email |
 | Demerits | standards or settings (settings alone is read-only) | Demerit dashboard, excuse queue (approve, deny, bulk, link an unlisted event), adjustments, standing overrides, roll-over edits, **Download term backup (JSON)** |
-| Treasurer | finance | Charge dues and PNM dues, fees, payments, plans, waivers, **reverse** and **reverse charge**, buy-outs, Overpaid note, balances, Export to Excel. Current term only |
+| Treasurer | finance | Charge dues and PNM dues, trips (no shirts or other purchases), payments, plans, waivers, **reverse** and **reverse charge**, buy-outs, Overpaid note, balances, Export to Excel. Current term only |
 | Service Hours | service or standards | Review queue (with last term's late entries), progress, week board, credit hours in bulk |
 | PD hours | pd | Review queue (with last term's late entries), who is met or short, credit an event in bulk. Starts Spring 2027 |
 | Marshal | pledges or standards | Create a class (unique name), add PNMs, meeting attendance, exams, readiness, initiated or de-pledged |
@@ -261,13 +261,14 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 
 1. **Treasurer and Demerits work on the current term only.** Settle the old term before starting a new one. Only
    **Start** carries unpaid balances (and needs the finance capability); balances not carried stay in the closed term,
-   with no page to settle them (the brother still sees them under Past terms).
+   with no page to settle them (the brother still sees them under Past terms). The Treasurer can charge that money again in the
+   new term (officer guide, Treasurer, Mistakes).
 2. Pending excuses cannot carry: Standards must rule on them before Start. An Overpaid credit is never carried: refund it
    or reverse the payment and record it again on what they owe.
 3. A late service entry approved after Start changes the closed term only; Standards corrects the roll-over on Demerits.
 4. Buy-outs and carried balances ("{term} balance") cannot be reversed on the Treasurer page. Undoing a buy-out takes
    three steps: reverse the payment, **Waive** the buy-out charge, and a Standards counter-adjustment.
-5. A reversed dues charge cannot be charged again: charge a fee instead.
+5. A reversed dues charge is not charged again by **Charge dues**: use **Charge people you pick** and choose Brother dues.
 6. **Database rules hardening (Phase 7) and the Brother updates rules are live (published 2026-12-16).** Positions and
    capabilities are guarded in the rules as well as the page, adjustments are append-only, and no one can delete a
    whole term's ledger. See `ops-schema.md` → Locked nodes. The old Apps Script Gateway web app was archived on
