@@ -57,8 +57,9 @@ it to Lock In would credit it twice).
    only the lines of a calendar that have a date stay. When in doubt a slide is left out, so look at the list and type what
    is missing. The heading of a closed slide has to be typed text: a picture of a word is not seen. Still read the result
    before you publish.
-   Type the **Brother of the Week** with first and last name, two names if there are two. It shows on every brother's Home
-   with the photo from the profile, until the next one or for 13 days. A slide with only a photo has no name to read, so type it.
+   Type the **Brother of the Week** the way the name is in the portal, first and last name, two names if there are two. A reason
+   goes on the next line. It shows on every brother's Home with the photo from the profile, for 13 days or until newer minutes
+   name a brother or a chair. A slide with only a photo has no name to read, so type it.
 5. Give every form a due date: brothers see it under **Due soon** until that day. Set the result of each vote.
 6. The draft saves itself and only officers can see it. The line at the bottom of the screen says whether it is saved.
 7. **Look it over and publish** shows the email exactly as brothers will get it. **Send me a test** sends it only to you.
