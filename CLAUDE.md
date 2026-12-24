@@ -16,6 +16,9 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
 - Do not change the voting system (`voting.*`, `standards.*`, `regent.*`, `history.*`, `chapter-results.*`,
   `js/slides.js`, `js/db.js`, the `sessions*` rules) or anything outside `portal/` unless the task says so.
 - Only events that can give or take demerits go in `events/`. Service events are typed in by the brother, never listed.
+- **What goes on the site (owner's decision, December 2026): only what comes back every semester.** Single events, trips,
+  shirts and sign-ups stay in Google Sheets and GroupMe. Before adding a page, ask who would have to type something in for
+  it each time; if the answer is "for every event", it does not belong here. No sign-up sheets.
 - The chapter budget stays in Google Sheets.
 - **The repository is public and GitHub Pages serves it.** Never commit personal data: no brothers' names next to
   demerits, standing, money, excuses or notes, no phone numbers, private emails, student IDs or addresses, and no

@@ -194,15 +194,17 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
 
   // Coming up, from the chapter minutes: dates and forms still to come, for brothers only, and nothing when there is nothing.
   function next(me, all, refuse) {
-    var html = src('index.html'), doc = { readyState: 'complete', addEventListener: function () {} }, root = new DOM.El(doc, 'html', {}), asked = [];
+    var html = src('index.html'), doc = { readyState: 'complete', addEventListener: function () {}, createElement: function (t) { return new DOM.El(doc, t, {}); } }, root = new DOM.El(doc, 'html', {}), asked = [];
     DOM.parseInto(doc, root, html.slice(html.indexOf('<body'), html.lastIndexOf('</body>'))); doc.getElementById = function (id) { return DOM.queryAll(root, '#' + id)[0] || null; };
     var box = { console: { error: function () {} }, document: doc, firebase: { auth: function () { return {}; }, database: function () { return {}; } } }; box.window = box; vm.createContext(box);
     vm.runInContext('Date = (function (R) { function D(a) { return arguments.length ? new R(a) : new R("2027-01-20T12:00:00"); } D.prototype = R.prototype; D.parse = R.parse; return D; })(Date);', box);
-    ['ops-core', 'auth', 'minutes-core', 'home-next'].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
-    box.PortalOps = { loadSettings: function () { return Promise.resolve({}); }, currentTerm: function () { return 'S27'; }, db: { ref: function (p) { var q = { orderByKey: function () { return q; }, limitToLast: function (n) { q.n = n; return q; }, once: function () { asked.push([p, q.n]); return refuse ? Promise.reject(new Error('PERMISSION_DENIED')) : Promise.resolve({ val: function () { return all; } }); } }; return q; } } };
+    ['ops-core', 'auth', 'minutes-core', 'ops-photos', 'home-next'].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
+    box.PortalOps = { loadSettings: function () { return Promise.resolve({}); }, currentTerm: function () { return 'S27'; }, loadDirectory: function () { asked.push(['directory']); return Promise.resolve(DIR); }, db: { ref: function (p) { var q = { orderByKey: function () { return q; }, limitToLast: function (n) { q.n = n; return q; }, once: function () { asked.push([p, q.n]); if (/^memberPhotos/.test(p)) return Promise.resolve({ val: function () { return PHOTOS[p.split('/')[1]] || null; } }); return refuse ? Promise.reject(new Error('PERMISSION_DENIED')) : Promise.resolve({ val: function () { return all; } }); } }; return q; } } };
     box.PortalHomeNext.render(me);
-    return settle().then(function () { return { shown: !doc.getElementById('next-card').classList.contains('hidden'), text: doc.getElementById('next-list').textContent, all: doc.getElementById('next-all').textContent, links: DOM.queryAll(doc.getElementById('next-list'), 'a').map(function (a) { return a.getAttribute('href'); }), bold: DOM.queryAll(doc.getElementById('next-list'), 'b').length, asked: asked }; });
+    return settle().then(function () { return { shown: !doc.getElementById('next-card').classList.contains('hidden'), text: doc.getElementById('next-list').textContent, all: doc.getElementById('next-all').textContent, links: DOM.queryAll(doc.getElementById('next-list'), 'a').map(function (a) { return a.getAttribute('href'); }), bold: DOM.queryAll(doc.getElementById('next-list'), 'b').length, asked: asked,
+      week: !doc.getElementById('week-card').classList.contains('hidden'), won: DOM.queryAll(doc.getElementById('week-list'), '.week-winner').map(function (r) { return ['.week-label', '.week-name', '.week-why'].map(function (c) { return DOM.queryAll(r, c).map(function (n) { return n.textContent; }).join(' + '); }); }), weekDay: doc.getElementById('week-day').textContent, pics: DOM.queryAll(doc.getElementById('week-list'), 'img').map(function (i) { return i.src || i.getAttribute('src'); }) }; });
   }
+  var JPG = 'data:image/jpeg;base64,AAAA', DIR = { u1: { name: 'Ann Example' }, u2: { name: 'Ben Sample' }, u3: { name: 'Ben Sample' }, u4: { name: 'Cam Nophoto' }, u5: { name: 'Dee Bad' } }, PHOTOS = { u1: { data: JPG }, u2: { data: JPG }, u5: { data: 'https://example.org/x.jpg' } };
   var MIN = { k1: { title: 'Chapter 1', date: '2027-01-17', dates: [{ day: '2027-01-19', text: 'Gone already' }, { day: '2027-01-20', text: 'Rush <b>night</b>' }, { day: '2027-01-24', text: 'Chapter' }], links: [{ label: 'Shirt form', url: 'https://example.org/shirt', due: '2027-01-22' }, { label: 'Old form', url: 'https://example.org/old', due: '2027-01-18' }] } };
   h = await next(ACTIVE, MIN);
   eq('Coming up: today and later, the forms still due, and text stays text', [h.shown, /Gone already|Old form/.test(h.text), /Wed Jan 20Rush <b>night<\/b>Sun Jan 24Chapter/.test(h.text), h.links, h.bold], [true, false, true, ['https://example.org/shirt'], 0]);
@@ -213,6 +215,28 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
   eq('Coming up: hidden with no minutes, with nothing to come, and when it cannot be read', [(await next(ACTIVE, null)).shown, (await next(ACTIVE, { k: { title: 'C', date: '2027-01-10' } })).shown, (await next(ACTIVE, MIN, true)).shown], [false, false, false]);
   h = await next(Object.assign({}, ACTIVE, { status: 'pnm' }), MIN);
   eq('Coming up: not for a pledge, and nothing is asked for', [h.shown, h.asked], [false, []]);
+
+  // Weekly winners, from the same minutes.
+  function week(date, botw, cotw) { return { k1: { title: 'Chapter 1', date: date, sections: { botw: botw, cotw: cotw } } }; }
+  h = await next(ACTIVE, week('2027-01-17', ' ann  example \n- Ran the river cleanup\nand drove', 'Service'));
+  eq('winners: the first line is the name, the rest says why, with the chapter it is from', [h.week, h.won, h.weekDay], [true, [['Brother of the Week', 'ann example', 'Ran the river cleanup\nand drove'], ['Chair of the Week', 'Service', '']], 'From chapter on Sun Jan 17']);
+  eq('winners: his own photo, and one more read for it', [h.pics, h.asked], [[JPG], [['minutes/S27', 4], ['directory'], ['memberPhotos/u1', null]]]);
+  eq('winners show without any dates to come', h.shown, false);
+  h = await next(ACTIVE, week('2027-01-17', 'Ben Sample'));
+  eq('winners: two brothers with that name: no photo, so never the wrong one', [h.week, h.pics, h.asked.length], [true, [], 2]);
+  eq('winners: no photo, a photo that is not one, or a name nobody has: words only', [(await next(ACTIVE, week('2027-01-17', 'Cam Nophoto'))).pics, (await next(ACTIVE, week('2027-01-17', 'Dee Bad'))).pics, (await next(ACTIVE, week('2027-01-17', 'Eve Nobody'))).pics], [[], [], []]);
+  var two = [['Brothers of the Week', 'Ann Example + Cam Nophoto', '']];
+  eq('winners: two brothers, however they are written', (await Promise.all(['Ann Example and Cam Nophoto', 'Ann Example & Cam Nophoto', 'Ann Example, Cam Nophoto', '- Ann Example\n- Cam Nophoto'].map(function (t) { return next(ACTIVE, week('2027-01-17', t)); }))).map(function (x) { return [x.won, x.pics]; }), [[two, [JPG]], [two, [JPG]], [two, [JPG]], [two, [JPG]]]);
+  eq('winners: "and" in a reason, and a chair with "and", stay whole', [(await next(ACTIVE, week('2027-01-17', 'Ann Example\nDrove and cooked', 'Service and Outreach'))).won], [[['Brother of the Week', 'Ann Example', 'Drove and cooked'], ['Chair of the Week', 'Service and Outreach', '']]]);
+  h = await next(ACTIVE, week('2027-01-17', '', 'Social'));
+  eq('winners: a chair alone, and nobody is looked up', [h.won, h.asked.length], [[['Chair of the Week', 'Social', '']], 1]);
+  h = await next(ACTIVE, week('2027-01-17', '<img src=x onerror=alert(1)>'));
+  eq('winners: text stays text', [h.won[0][1], h.pics], ['<img src=x onerror=alert(1)>', []]);
+  eq('winners: 13 days, not 14, never from the future, and nothing without a name', [(await next(ACTIVE, week('2027-01-07', 'Ann Example'))).week, (await next(ACTIVE, week('2027-01-06', 'Ann Example'))).week, (await next(ACTIVE, week('2027-01-24', 'Ann Example'))).week, (await next(ACTIVE, week('2027-01-17', ' \n', ''))).week], [true, false, false, false]);
+  h = await next(ACTIVE, { k1: { date: '2027-01-10', sections: { botw: 'Old Winner' } }, k2: { date: '2027-01-17', sections: { botw: 'Ann Example' } }, k3: { date: '2027-01-19', sections: { service: 'An extra meeting' } } });
+  eq('winners: the newest chapter that named one, also after a meeting that named nobody', h.won, [['Brother of the Week', 'Ann Example', '']]);
+  h = await next(Object.assign({}, ACTIVE, { status: 'pnm' }), week('2027-01-17', 'Ann Example'));
+  eq('winners: not for a pledge, and hidden when the minutes cannot be read', [h.week, h.asked, (await next(ACTIVE, week('2027-01-17', 'Ann Example'), true)).week], [false, [], false]);
   eq('Coming up is the last thing Home does', script.indexOf('PortalHomeNext.render(profile)') > at, true);
 
   console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
