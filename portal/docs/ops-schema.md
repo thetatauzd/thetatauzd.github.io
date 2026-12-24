@@ -212,7 +212,7 @@ Design and reasons: `specs/2026-12-22-pd-hours-design.md`. The chapter passed th
 - Extra PD hours erase nothing. PD hours are not on the initiation checklist (`pledgeReadiness`) or on the Marshal page.
 - A closed term on Stats shows what Start really carried (`rollover/{next term}/{uid}`), not a new calculation, and says "short" only when that was above 0 or he was a pledge: his status back then is not known. Demerits and Member Record leave the "of 5" and the carry out for people who owe no hours (`owesHours`).
 - `pdHours` is not in `PortalOps.DEMERIT_NODES`: it never changes a total. Semester Setup asks for it by name (`requireReadable(all, ['pdHours'])`) when `perHourShort` is above 0.
-- **Leaderboard** (`pd-board.html`): the service one over PD hours, with the same rules about who is named (`OpsCore.hoursBoard` counts both, `js/hours-board.js` shows both). It starts with `policy.pd.fromTerm`. Only brothers who owe PD hours (`owesPd`) are in the averages and in "have all their PD hours", so pledges have no average. `PortalOps.updateBoard('pd', …)` counts it in the browser of whoever holds `pd`: when PD hours opens, after every approval, credit or Member Record edit, and for the closed term after a late entry.
+- **Leaderboard** (`pd-board.html`): the service one over PD hours, with the same rules about who is named (`OpsCore.serviceBoard` and `OpsCore.pdBoard` count them, `js/hours-board.js` shows both). It starts with `policy.pd.fromTerm`. Only brothers who owe PD hours (`owesPd`) are in the averages and in "have all their PD hours", so pledges have no average. `PortalOps.updateBoard('pd', …)` counts it in the browser of whoever holds `pd`: when PD hours opens, after every approval, credit or Member Record edit, and for the closed term after a late entry.
 - Kinds with `dated: false` (an offer, a job, research, a leadership role) have no day of their own: they are filed on the day they are sent and approving them skips the date check. The others follow the service date rules.
 - Bulk credit key: `bulk_{kind}_{nameKey}_{yyyymmdd}`. The same event credited again replaces the first credit. Credited under another kind, the page asks whether to replace the first one (a wrong kind put right) or keep both.
 - Taking a pending entry back deletes its photos too (service hours as well).
@@ -642,7 +642,8 @@ replaces). Add a page to the site's menus by adding one line there. Item keys:
 - `updateOpen: true`: only while a semester update window is open and he is asked (`profile.updateTerm`, set by the
   takeover; the Semester update link). Not shown on the exempt pages, which read nothing.
 - `approved: true`: not for a pending sign-up (`PortalAuth.isMember`: role or status `pending`; pledges are members;
-  admins always). The Resume bank and the Service leaderboard.
+  admins always). The Resume bank, the Leaderboards and Brothers.
+- `also: 'page'`: another page this link stands for, so it is marked as the current one there too (Leaderboards: `pd-board`).
 
 On phones (768px and under) the same three lists are one Menu sheet, where Chapter Ops and Admin are buttons that fold
 their links open in place; the one holding the current page starts open. The page you are on is marked
