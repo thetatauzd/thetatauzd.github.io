@@ -32,17 +32,19 @@
     </div>
   </header>
 
-  <!-- js/service-board.js fills all of this, as text and never as markup, from serviceBoard/{term} (the first ten and the
-       class averages, counted when hours are approved) and the brother's own entries. Pledges open it too. -->
+  <!-- js/hours-board.js fills all of this, as text and never as markup, from serviceBoard/{term} (the first ten and the
+       class averages, counted when hours are approved) and the brother's own entries. Pledges open it too. The PD hours
+       leaderboard is the same page: pd-board.html. Change both. -->
   <main class="portal-container ops-section sb-page">
     <div class="page-head">
       <h1 class="page-title">Service leaderboard</h1>
       <p class="page-title-term" id="sb-term"></p>
       <span class="title-rule" aria-hidden="true"></span>
     </div>
+    <nav class="sb-tabs" aria-label="Leaderboards"><a href="service-board" aria-current="page">Service hours</a><a href="pd-board">PD hours</a></nav>
     <p id="page-status" class="step-hint" role="status">Loading…</p>
 
-    <div class="hidden" id="sb-body">
+    <div class="hidden" id="sb-body" data-board="service">
       <div class="sb-tools">
         <label class="field-label hidden" id="sb-pick">Semester<select class="field" id="sb-which"></select></label>
         <p class="step-hint" id="sb-mine"></p>
@@ -77,6 +79,6 @@
   <script src="js/auth.js?v=82"></script>
   <script src="js/ops-core.js?v=82"></script>
   <script src="js/ops-db.js?v=82"></script>
-  <script src="js/service-board.js?v=82"></script>
+  <script src="js/hours-board.js?v=82"></script>
 </body>
 </html>

@@ -386,28 +386,36 @@
     });
   }
 
-  // ── Service leaderboard ──
+  // ── The leaderboards ──
 
   var boardQueue = Promise.resolve();   // one at a time, so an older count never lands on a newer one
+  /** The two leaderboards: where each is saved, the hours it is counted from, the capability that may save it, and the count. */
+  var BOARDS = {
+    service: { node: 'serviceBoard', hours: 'service', perm: 'service', count: C.serviceBoard },
+    pd: { node: 'pdBoard', hours: 'pdHours', perm: 'pd', count: C.pdBoard }
+  };
   /**
-   * Counts a term's service leaderboard again and saves it to serviceBoard/{term} when it is different: after every change
-   * of approved hours, and when the Service hours page opens, which puts right whatever was missed. facts: what
-   * loadTermFacts(term, ['service']) gave, when the page has just read it. Needs family-tree-core.js for the pledge classes.
-   * Only for the service capability. Resolves with true when it saved, else false: it never stops the page that called it.
+   * Counts a term's leaderboard again and saves it (serviceBoard/{term} or pdBoard/{term}) when it is different: after every
+   * change of approved hours, and when the Service hours or PD hours page opens, which puts right whatever was missed.
+   * facts: what loadTermFacts(term, [the hours]) gave, when the page has just read it. Needs family-tree-core.js for the
+   * pledge classes. Only for the capability that approves those hours; no PD leaderboard for a term without PD hours.
+   * Resolves with true when it saved, else false: it never stops the page that called it.
    */
-  function updateServiceBoard(profile, term, facts) {
-    if (!hasPerm(profile, 'service')) return Promise.resolve(false);
+  function updateBoard(which, profile, term, facts) {
+    var b = BOARDS[which];
+    if (!hasPerm(profile, b.perm)) return Promise.resolve(false);
     boardQueue = boardQueue.then(function () {
-      var ref = db.ref('serviceBoard/' + term);
-      return Promise.all([facts || loadSettings(true).then(function () { return loadTermFacts(term, ['service']); }), db.ref('familyTree/members').once('value'), ref.once('value')]).then(function (r) {
-        if ((r[0].denied || []).length || !Object.keys(r[0].directory || {}).length) throw new Error('the hours could not be read');
-        var board = C.serviceBoard({ term: term, service: r[0].service, directory: r[0].directory, settings: r[0].settings, termRecord: r[0].termRecord, saved: r[2].val(),
-          classes: global.FamilyTreeCore.classByUid(r[1].val() || {}, r[0].directory) });
-        if (r[2].val() && C.serviceBoardText(r[2].val()) === C.serviceBoardText(board)) return false;
+      var ref = db.ref(b.node + '/' + term);
+      return Promise.all([facts || loadSettings(true).then(function () { return loadTermFacts(term, [b.hours]); }), db.ref('familyTree/members').once('value'), ref.once('value')]).then(function (r) {
+        var x = r[0], saved = r[2].val();
+        if ((x.denied || []).length || !Object.keys(x.directory || {}).length) throw new Error('the hours could not be read');
+        if (which === 'pd' && !C.pdApplies(x.settings, term)) return false;
+        var board = b.count(Object.assign({}, x, { term: term, saved: saved, classes: global.FamilyTreeCore.classByUid(r[1].val() || {}, x.directory) }));
+        if (saved && C.boardText(saved) === C.boardText(board)) return false;
         board.updatedAt = new Date().toISOString();
         return ref.set(board).then(function () { return true; });
       });
-    }).catch(function (err) { console.warn('Service leaderboard: not saved.', err && (err.message || err)); return false; });
+    }).catch(function (err) { console.warn('Leaderboard (' + b.node + '): not saved.', err && (err.message || err)); return false; });
     return boardQueue;
   }
 
@@ -418,6 +426,6 @@
     loadUsers: loadUsers, loadDirectory: loadDirectory, userWrites: userWrites, saveUser: saveUser, migrateUsers: migrateUsers, needsUpgrade: needsUpgrade, hasPerm: hasPerm,
     loadMyFacts: loadMyFacts, loadTermFacts: loadTermFacts, DEMERIT_NODES: DEMERIT_NODES, requireReadable: requireReadable, factsFor: factsFor,
     saveAttendance: saveAttendance, submitExcuses: submitExcuses, withdrawExcuse: withdrawExcuse, decideExcuse: decideExcuse, flagValue: flagValue,
-    addLedgerEntry: addLedgerEntry, exportTermJson: exportTermJson, updateSiteNumbers: updateSiteNumbers, updateServiceBoard: updateServiceBoard
+    addLedgerEntry: addLedgerEntry, exportTermJson: exportTermJson, updateSiteNumbers: updateSiteNumbers, updateBoard: updateBoard
   };
 })(typeof window !== 'undefined' ? window : this);
