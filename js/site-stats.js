@@ -14,9 +14,9 @@
   var STATS = {
     charteredText: 'February 5, 2011',
     brothersAllTime: '520+',          // family tree, 2026-12-22: 523 initiated
-    activeMembers: '88',              // portal, 2026-12-22, the Fall 2026 class included
-    serviceHoursSince2026: '1,750+',  // Spring 2026: 911.5, Fall 2026: 847
-    serviceHoursLatest: '847',
+    activeMembers: '87',              // portal, 2026-12-25, the Fall 2026 class included
+    serviceHoursSince2026: '2,000+',  // portal, 2026-12-25. Spring 2026: 911.5, Fall 2026: 1,134
+    serviceHoursLatest: '1,134',
     serviceHoursLatestTerm: 'Fall 2026',
     studentsReached: '1,000+',        // K-12 students at STEM Extravaganza 2026
     studentsReachedEvent: 'STEM Extravaganza 2026',

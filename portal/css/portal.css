@@ -2040,6 +2040,12 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 .link-list a::after { content: ''; flex: 0 0 auto; width: 8px; height: 8px; margin-right: 4px; border-top: 2px solid var(--muted); border-right: 2px solid var(--muted); transform: rotate(45deg); }
 .link-list a:hover { color: var(--maroon); }
 .link-list a:hover::after { border-color: var(--maroon); }
+/* Add the calendar to your own: full-width buttons on a phone, a row from 640px */
+.cal-add p { margin: 0 0 0.75rem; }
+.cal-add-btns { display: grid; gap: 0.75rem; margin-bottom: 0.75rem; }
+.home-page .cal-add .status-line { color: var(--text); overflow-wrap: anywhere; }
+.ops-section .cal-add .card-note { margin: 0 0 1rem; max-width: 46rem; }
+@media (min-width: 640px) { .cal-add-btns { display: flex; flex-wrap: wrap; } }
 .calendar-card .calendar-embed { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); }
 @media (min-width: 1024px) {
   .home-page { padding: 1.5rem 2rem; }

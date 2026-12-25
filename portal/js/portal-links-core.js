@@ -3,7 +3,7 @@
  * portal-links (no code change needed to add, rename, reorder or hide a link).
  *
  *   portalLinks/sections/{id} = { title, order, links: { {id}: { label, url, icon, order, audience, hidden } } }
- *   portalLinks/calendarUrl   = Google Calendar embed URL (optional)
+ *   portalLinks/calendarUrl   = Google Calendar embed URL (optional); the add buttons on Home follow it (calendarLinks)
  *
  * audience: all | active (everyone but PNMs) | pnm | officers (admin, any position, or any capability:
  *           the same rule as PortalAuth.isOfficer) | admin
@@ -191,6 +191,29 @@
     }).catch(function () { return { sections: DEFAULT, calendarUrl: '', isDefault: true }; });
   }
 
+  /**
+   * The links that put the calendar of an embed address on someone's own calendar. It is the first one in the address that is
+   * not one of Google's own lists (holidays: their ids have a #). Google writes the id plainly or in base64. null without one.
+   *   google   Google Calendar asks whether to add it (in a browser: Google's phone app cannot add a calendar)
+   *   apple    Calendar on an iPhone, iPad or Mac asks whether to subscribe
+   *   address  what Outlook and other apps ask for
+   */
+  function calendarLinks(embedUrl) {
+    var id = '';
+    String(embedUrl || '').replace(/&amp;/g, '&').split(/[?&]/).forEach(function (part) {
+      if (id || part.indexOf('src=') !== 0) return;
+      var v = '';
+      try {
+        v = decodeURIComponent(part.slice(4));
+        if (v.indexOf('@') === -1) v = global.atob(v.replace(/-/g, '+').replace(/_/g, '/'));
+      } catch (e) { return; }
+      if (/^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]+$/i.test(v)) id = v;
+    });
+    if (!id) return null;
+    var feed = 'calendar.google.com/calendar/ical/' + encodeURIComponent(id) + '/public/basic.ics';
+    return { id: id, google: 'https://calendar.google.com/calendar/r?cid=' + encodeURIComponent(id), apple: 'webcal://' + feed, address: 'https://' + feed };
+  }
+
   function iconSvg(name) {
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || ICONS.link) + '</svg>';
   }
@@ -215,5 +238,5 @@
     });
   }
 
-  global.PortalLinks = { ICONS: ICONS, DEFAULT: DEFAULT, AUDIENCES: AUDIENCES, safeUrl: safeUrl, isExternal: isExternal, canSee: canSee, sorted: sorted, load: load, render: render, iconSvg: iconSvg };
+  global.PortalLinks = { ICONS: ICONS, DEFAULT: DEFAULT, AUDIENCES: AUDIENCES, safeUrl: safeUrl, isExternal: isExternal, canSee: canSee, sorted: sorted, load: load, calendarLinks: calendarLinks, render: render, iconSvg: iconSvg };
 })(typeof window !== 'undefined' ? window : this);

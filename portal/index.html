@@ -6,7 +6,7 @@
   <title>Brother Portal | Home</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=89">
+  <link rel="stylesheet" href="css/portal.css?v=90">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -95,6 +95,17 @@
 
     <section class="portal-card calendar-card">
       <h2>Chapter calendar</h2>
+      <!-- The links come from the embed address (PortalLinks.calendarLinks). -->
+      <div class="cal-add hidden" id="cal-add">
+        <p>Add it to your own calendar. New dates and changes then show up there by themselves.</p>
+        <div class="cal-add-btns">
+          <a class="btn secondary" id="cal-apple">Add to iPhone or Mac</a>
+          <a class="btn secondary" id="cal-google" target="_blank" rel="noopener">Add to Google Calendar</a>
+          <button type="button" class="btn secondary" id="cal-copy">Copy the address</button>
+        </div>
+        <p class="status-line" id="cal-status" role="status"></p>
+        <p class="card-note">The Google Calendar app on a phone can't add it. Open this page on a computer, press Add to Google Calendar once, and it shows in the app too. The address is for Outlook and other apps that ask for a web calendar.</p>
+      </div>
       <div class="calendar-embed">
         <iframe
             id="chapter-calendar"
@@ -112,16 +123,16 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=89"></script>
-  <script src="js/auth.js?v=89"></script>
-  <script src="js/ops-core.js?v=89"></script>
-  <script src="js/ops-db.js?v=89"></script>
-  <script src="js/portal-links-core.js?v=89"></script>
-  <script src="js/ops-tracker.js?v=89"></script>
-  <script src="js/home-officer.js?v=89"></script>
-  <script src="js/minutes-core.js?v=89"></script>
-  <script src="js/ops-photos.js?v=89"></script>
-  <script src="js/home-next.js?v=89"></script>
+  <script src="js/firebase-config.js?v=90"></script>
+  <script src="js/auth.js?v=90"></script>
+  <script src="js/ops-core.js?v=90"></script>
+  <script src="js/ops-db.js?v=90"></script>
+  <script src="js/portal-links-core.js?v=90"></script>
+  <script src="js/ops-tracker.js?v=90"></script>
+  <script src="js/home-officer.js?v=90"></script>
+  <script src="js/minutes-core.js?v=90"></script>
+  <script src="js/ops-photos.js?v=90"></script>
+  <script src="js/home-next.js?v=90"></script>
   <script>
     (function() {
       'use strict';
@@ -160,6 +171,22 @@
       function setCalendar(src) {
         var el = document.getElementById('chapter-calendar');
         if (el && src) el.src = window.matchMedia('(max-width: 768px)').matches ? src + '&mode=AGENDA' : src;
+        offerCalendar(PortalLinks.calendarLinks(src));
+      }
+
+      // The buttons that add the same calendar to a brother's own.
+      function offerCalendar(links) {
+        if (!links) return;
+        document.getElementById('cal-google').href = links.google;
+        document.getElementById('cal-apple').href = links.apple;
+        document.getElementById('cal-copy').addEventListener('click', function() { copyAddress(links.address); });
+        document.getElementById('cal-add').classList.remove('hidden');
+      }
+      function copyAddress(address) {
+        function say(text) { document.getElementById('cal-status').textContent = text; }
+        function done() { say('Copied. Paste it where the app asks for a web calendar.'); }
+        function byHand() { say(address); }
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(address).then(done, byHand); else byHand();
       }
     })();
   </script>

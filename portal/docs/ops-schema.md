@@ -624,7 +624,9 @@ and it stays hidden when there is nothing to come or the minutes cannot be read.
 (`PortalHomeNext.newest` and `winners`). Two brothers can win (3 of 11 weeks in Fall 2026). The lines are shown as
 they were written, in that order; the page never decides who won or why. A line that is nothing but full names from `directory`
 gets `memberPhotos/{uid}` of each; no match, or two people with that name, no photo. "TBD" and "None" count as nobody. Nothing
-new is stored. The calendar comes from `portalLinks/calendarUrl` (agenda view on phones).
+new is stored. The calendar comes from `portalLinks/calendarUrl` (agenda view on phones), else from
+`data-calendar-src` in `portal/index.html`. The buttons above it add the same calendar to a brother's own: `PortalLinks.calendarLinks` reads the id from that
+address (the first calendar in it that is not a holiday list), and they stay hidden when it finds none. The calendar has to be public for them to work.
 
 ## Family tree
 

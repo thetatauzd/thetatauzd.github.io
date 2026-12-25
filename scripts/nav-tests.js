@@ -104,6 +104,18 @@ Object.keys(L.DEFAULT).forEach(function (sec) { var links = L.DEFAULT[sec].links
 eq('Resume bank: the default Portal Links tile is for everyone, so a pledge sees it on Home',
   [rbTile && rbTile.audience, rbTile && L.canSee(rbTile, { role: 'member', status: 'pnm' })], ['all', true]);
 
+// The buttons on Home that add the chapter calendar to a brother's own.
+linksCtx.atob = atob;
+var HOLIDAYS = 'ZW4udXNhI2hvbGlkYXlAZ3JvdXAudi5jYWxlbmRhci5nb29nbGUuY29t', EMBED = 'https://calendar.google.com/calendar/embed?height=600&ctz=America%2FNew_York&src=';
+function calId(url) { var l = L.calendarLinks(url); return l && l.id; }
+eq('calendar links: the three addresses', L.calendarLinks(EMBED + 'c_abc123%40group.calendar.google.com&src=' + HOLIDAYS + '&color=%238B0000'), {
+  id: 'c_abc123@group.calendar.google.com', google: 'https://calendar.google.com/calendar/r?cid=c_abc123%40group.calendar.google.com',
+  apple: 'webcal://calendar.google.com/calendar/ical/c_abc123%40group.calendar.google.com/public/basic.ics', address: 'https://calendar.google.com/calendar/ical/c_abc123%40group.calendar.google.com/public/basic.ics' });
+eq('calendar links: an id in base64 with and without its padding, a holiday list first, and an embed code pasted with &amp;', [EMBED + 'Y19hYmMxQGdyb3VwLmNhbGVuZGFyLmdvb2dsZS5jb20', EMBED + 'Y19hYmMxQGdyb3VwLmNhbGVuZGFyLmdvb2dsZS5jb20%3D',
+  EMBED + HOLIDAYS + '&src=c_abc1%40group.calendar.google.com', EMBED.replace(/&/g, '&amp;') + 'c_abc1%40group.calendar.google.com'].map(calId), ['c_abc1@group.calendar.google.com', 'c_abc1@group.calendar.google.com', 'c_abc1@group.calendar.google.com', 'c_abc1@group.calendar.google.com']);
+eq('calendar links: a calendar kept in a Gmail account', calId(EMBED + 'example.chapter%40gmail.com'), 'example.chapter@gmail.com');
+eq('calendar links: none without a calendar in the address', ['', null, 'https://calendar.google.com/calendar/u/0/r', EMBED, EMBED + HOLIDAYS, EMBED + '%E0%A4%A', EMBED + '!!!', EMBED + 'x%22%3E%3Cimg%3E%40a.com'].map(calId), [null, null, null, null, null, null, null, null]);
+
 // Who may send an excuse or hours: Active brothers and pledges, as the database rules say, and admins.
 var WHO = [{ role: 'member', status: 'active' }, { role: 'member' }, { role: 'member', status: 'pnm' }, { role: 'pnm' }, { role: 'admin', status: 'alumnus' },
   { role: 'member', status: 'coop' }, { role: 'member', status: 'abroad' }, { role: 'member', status: 'alumnus' }, { role: 'pending', status: 'pending' }, null];
