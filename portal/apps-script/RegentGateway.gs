@@ -50,7 +50,7 @@ var MINUTES_PAGE = 'https://www.thetatauzd.org/portal/minutes';
 var MAX_BODY_CHARS = 20000;        // a sign-in and a full message
 var MAX_PICTURES = 40;             // Google allows 60 slide pictures a minute
 var MAX_RECIPIENTS = 250;          // more than this is a mistake, not a chapter
-var SEND_TIME_BUDGET_MS = 100000;  // then it answers, and the page asks again
+var SEND_TIME_BUDGET_MS = 45000;   // then it answers, the page shows how far it is and asks again
 var MAX_REFUSALS_IN_A_ROW = 5;
 var MAX_A_DAY = 400;               // in 24 hours. The other 100 are for the newsletter and what is written by hand
 var SEND_GAP_MS = 1100;            // Gmail takes 60 a minute
@@ -177,14 +177,15 @@ function settingsFor(term, token) {
 
 var lastSend = 0;
 
-/** mail: { subject, text, html }. An error means that Google did not take it. */
+/** mail: { subject, text, html }. An error means that Google did not take it, or very rarely that its answer was lost: then the next
+    press sends it to that one person again, which is better than not at all. */
 function send(to, mail) {
   if (!MessageCore.goodEmail(to)) throw new Error('Invalid email');   // it becomes a line of the header
   var wait = lastSend + SEND_GAP_MS - Date.now(), res, said;
   if (wait > 0) Utilities.sleep(wait);
   lastSend = Date.now();
   countOne();
-  res = UrlFetchApp.fetch(GMAIL_API, { method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true,
+  res = UrlFetchApp.fetch(GMAIL_API, { method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true, timeoutSeconds: 30,
     payload: JSON.stringify({ raw: Utilities.base64EncodeWebSafe(mime(to, mail), Utilities.Charset.UTF_8) }) });
   if (res.getResponseCode() === 200) return;
   said = parsed(res.getContentText());
@@ -193,7 +194,7 @@ function send(to, mail) {
 
 /** The email as Gmail wants it: the text and the same as HTML, both in base64, so nothing that was typed can end a part or start a header. */
 function mime(to, mail) {
-  function part(type, text) { return ['--part', 'Content-Type: ' + type + '; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', Utilities.base64Encode(text, Utilities.Charset.UTF_8).replace(/.{76}(?=.)/g, '$&\r\n')]; }
+  function part(type, text) { return ['--part', 'Content-Type: ' + type + '; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', Utilities.base64Encode(text.replace(/\r\n?|\n/g, '\r\n'), Utilities.Charset.UTF_8).replace(/.{76}(?=.)/g, '$&\r\n')]; }
   return ['From: ' + FROM_NAME + ' <' + REGENT_ADDRESS + '>', 'To: ' + to, 'Reply-To: ' + REGENT_ADDRESS, 'Subject: ' + subjectLine(mail.subject), 'MIME-Version: 1.0', 'Content-Type: multipart/alternative; boundary="part"', '']
     .concat(part('text/plain', mail.text), part('text/html', mail.html), ['--part--', '']).join('\r\n');
 }
@@ -390,6 +391,7 @@ function setup() {
   ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);   // a box left unticked on Google's screen: ask again
   var parts = [typeof OpsCore, typeof MinutesCore, typeof MinutesImport, typeof MessageCore].every(function (t) { return t === 'object'; });
   console.log(parts ? 'The script is complete.' : 'NOT COMPLETE: copy it again with node scripts/regent-script.js | pbcopy');
+  if (typeof Gmail !== 'object') console.log('NOT COMPLETE: it cannot send yet. Paste appsscript.json again too, node scripts/regent-script.js --manifest | pbcopy, and run setup once more.');
   console.log('Runs as ' + Session.getEffectiveUser().getEmail() + ' (it should say ' + REGENT_ADDRESS + '). Emails left today: ' + emailsLeft() + ' of ' + MAX_A_DAY + '.');
   if (!CHECK_DECK) return console.log('Slides: not checked. Put the address of a deck in CHECK_DECK to check.');
   try {

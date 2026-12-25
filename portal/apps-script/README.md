@@ -503,7 +503,8 @@ It has no key to the database and never writes there.
 and the first test sent with it never arrived (December 2026). Gmail stops at 500 in 24 hours for a new Workspace and at 2,000 later
 ([limits](https://support.google.com/a/answer/166852)), and what is written by hand in regent@ and the newsletter count too. Gmail does not say how many are left, so the
 script counts its own and stops at 400 in 24 hours (`MAX_A_DAY`), about four emails to the whole chapter. Over Google's limit, regent@ cannot send at all for up to a
-day, by hand either: raise the number only when Google has raised the limit. It sends about one a second, because Gmail takes 60 a minute.
+day, by hand either: raise the number only when Google has raised the limit. It sends about one a second, because Gmail takes 60 a minute,
+and answers the page after 45 seconds: the page then asks for the rest, so the whole chapter takes about two minutes.
 
 ## Setup (once, signed in as regent@thetatauzd.org)
 
@@ -543,12 +544,18 @@ open a deck to anyone with the link for this: then anyone with the link can read
 
 ## After a change
 
-Paste the script again after any change to `RegentGateway.gs`, `ops-core.js`, `minutes-core.js`, `minutes-import.js` or `message-core.js`: steps 1 and 2,
-then **Deploy → Manage deployments → pencil → New version**. The address stays the same. Until then the script keeps
-sorting and writing the old way. Nothing breaks, except that **Email the chapter** cannot send until version 2 is pasted.
-When the manifest changed as well (version 3: Gmail), do step 3 too, and step 5 before the new version: Google asks for the new permission there.
+Paste the script again after any change to `RegentGateway.gs`, `ops-core.js`, `minutes-core.js`, `minutes-import.js` or `message-core.js`:
 
-Once the weekly emails (below) are switched on, step 1 is `node scripts/regent-script.js --weekly | pbcopy`: without `--weekly` the paste takes
+1. Signed in as regent@, open the project "Regent gateway" that is already there ([script.google.com](https://script.google.com)). Never script.new: a new project
+   has another address, and the site would go on with the old script.
+2. `node scripts/regent-script.js | pbcopy`, paste it over everything in `Code.gs`, save.
+3. When `node scripts/regent-script.js --manifest` prints something else than `appsscript.json` has (version 3 did: Gmail), paste that too, save.
+4. Run `setup` and allow what Google asks. The log has to say "The script is complete." and nothing "NOT COMPLETE".
+5. **Deploy → Manage deployments → pencil → New version**. The address stays the same; opened, it says the new version.
+
+Until then the script keeps sorting and writing the old way. Nothing breaks, except that **Email the chapter** cannot send until version 2 is pasted.
+
+Once the weekly emails (below) are switched on, step 2 is `node scripts/regent-script.js --weekly | pbcopy`: without `--weekly` the paste takes
 them out of the script, and their trigger fails every day. They are not live today.
 
 ## When something goes wrong
@@ -558,7 +565,7 @@ them out of the script, and their trigger fails every day. They are not live tod
 | regent@ cannot open these slides | Share the deck with regent@thetatauzd.org as a viewer |
 | The script may not read slides yet | Step 4 or the permissions of step 5 are missing |
 | regent@ has no emails left today | 400 went out in 24 hours (`setup` logs what is left), or Gmail itself said that it is enough. Press **Email brothers** the next day: whoever got it is skipped |
-| Google refused to send | The log says why. "Gmail API has not been used" or "is disabled": the Gmail line of step 4 is missing |
+| Google refused to send | The log says why. "Gmail API has not been used", "is disabled" or "insufficient authentication scopes": step 3, 4 or 5 of the setup is missing |
 | The regent@ script has to be updated (Email the chapter) | The script in the regent@ account is older than the page: "After a change" above |
 | This same email already went out | The same words went to the same group within a week. Change something in it if it is meant |
 | regent@ is still sending emails, these or others | Someone else pressed Send. Wait a few minutes, then press again |
@@ -602,9 +609,9 @@ sends each brother at most one email:
 
 1. **Sending limit.** As regent@, run `setup` in the script editor: it logs "Emails left today". It has to be more than 200 and the number of
    brothers together. On a day without other emails it is 400.
-2. **Read access.** A Firebase project Owner opens the Google Cloud console, project `thetatauzd-2ab25`, **IAM → Grant access**, adds
-   regent@thetatauzd.org with the role **Firebase Realtime Database Viewer** and nothing more. That role only reads, but the database rules do
-   not apply to it: whoever has the sign-in of regent@ can then read the whole database, excuse reasons and votes included.
+2. **Read access.** Done: regent@ is an Owner of the Firebase project since 2026-12-25, and that includes reading the database. If it is no Owner any
+   more, the role **Firebase Realtime Database Viewer** is enough (Google Cloud console, project `thetatauzd-2ab25`, **IAM → Grant access**). The database rules
+   do not apply to either: whoever has the sign-in of regent@ can read the whole database, excuse reasons and votes included.
 3. **The script.** In the "Regent gateway" project, copy this, paste it over everything in `Code.gs`, and save:
 
    ```bash

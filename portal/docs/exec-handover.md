@@ -170,7 +170,8 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 ## 4. Owner-only steps (need accounts beyond the portal)
 
 - **Firebase project Owner** (console → Project settings → Users and permissions; project id `thetatauzd-2ab25`). Owners
-  can read the whole database, so keep it to the Technology Chair and the Standards Chair.
+  can read and change the whole database, votes and excuse reasons included, and the rules do not apply to them: keep it to the
+  Technology Chair, the Standards Chair and regent@thetatauzd.org (since 2026-12-25). So whoever has the sign-in of regent@ has all of it.
 - **Publishing database rules**: only with `scripts/publish-rules.sh`, with the Firebase CLI logged in as an Owner and
   `firebase.json` present. Name every changed top-level node, for example `scripts/publish-rules.sh "settings,adjustments"`.
   It refuses to drop a live node, asks first and checks afterwards. Then compare with

@@ -24,7 +24,7 @@ function readMail(raw) {
   parts = text.slice(cut + 2).split('\r\n--' + edge); check(parts.length === 4 && parts[0] === '' && parts[3] === '--\r\n', 'parts');
   ['text/plain', 'text/html'].forEach(function (type, i) {
     var m = /^\r\nContent-Type: (\S+); charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n([A-Za-z0-9+\/=\r\n]*)$/.exec(parts[i + 1]);
-    check(m && m[1] === type && m[2].split('\r\n').every(function (l) { return l.length <= 76; }), type); out[i ? 'htmlBody' : 'body'] = Buffer.from(m[2], 'base64').toString('utf8');
+    check(m && m[1] === type && m[2].split('\r\n').every(function (l) { return l.length <= 76; }), type); var said = Buffer.from(m[2], 'base64').toString('utf8'); check(!/[^\r]\n|^\n|\r(?!\n)/.test(said), 'line breaks'); out[i ? 'htmlBody' : 'body'] = said.replace(/\r\n/g, '\n');
   });
   out.to = head.to; out.replyTo = head['reply-to']; out.from = /^(.*) <(\S+)>$/.exec(head.from)[2]; out.name = /^(.*) <(\S+)>$/.exec(head.from)[1];
   out.subject = /=\?/.test(head.subject) ? head.subject.split(' ').map(function (p) { var m = /^=\?UTF-8\?B\?([A-Za-z0-9+\/=]+)\?=$/.exec(p), t = m && Buffer.from(m[1], 'base64'); check(m && p.length <= 75 && t.toString('utf8').indexOf('\ufffd') === -1, 'subject ' + p); return t.toString('utf8'); }).join('') : head.subject;
@@ -33,7 +33,7 @@ function readMail(raw) {
 }
 /** w: { mail, refuse(to) }. A refusal that speaks of a limit is a 429, as Gmail does it. */
 function gmail(q, w) {
-  check(q.method === 'post' && q.contentType === 'application/json' && /^Bearer ya29\.\S+$/.test(q.headers.Authorization) && q.muteHttpExceptions, 'request');
+  check(q.method === 'post' && q.contentType === 'application/json' && /^Bearer ya29\.\S+$/.test(q.headers.Authorization) && q.muteHttpExceptions && q.timeoutSeconds === 30, 'request');
   var m = readMail(JSON.parse(q.payload).raw), no = w.refuse && w.refuse(m.to), code = !no ? 200 : /limit|too many/i.test(no) ? 429 : 400;
   if (!no) w.mail.push(m);
   return { getResponseCode: function () { return code; }, getContentText: function () { return JSON.stringify(no ? { error: { code: code, message: no } } : { id: 'x', labelIds: ['SENT'] }); } };
@@ -77,7 +77,7 @@ function gateway(o) {
     UrlFetchApp: { fetch: fetchOne, fetchAll: function (list) { return list.map(slidesOne); } }, ScriptApp: { AuthMode: { FULL: 'FULL' }, requireAllScopes: function (m) { w.asked = m; }, getOAuthToken: function () { return 'ya29.secret'; } }, Session: { getEffectiveUser: function () { return { getEmail: function () { return 'regent@thetatauzd.org'; } }; } },
     LockService: { getScriptLock: function () { return { tryLock: function () { if (w.locked) return false; w.locked = true; return true; }, releaseLock: function () { w.locked = false; } }; } },
     PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return k === 'sentByHour' ? w.counted : k in w.props ? w.props[k] : null; }, setProperty: function (k, v) { if (k === 'sentByHour') { if (w.countFails) throw new Error('too big'); w.counted = v; return; } w.writes = (w.writes || 0) + 1; if (v.length > 9000 || (w.storeFails || []).indexOf(w.writes) !== -1) throw new Error('too big'); w.props[k] = v; }, getProperties: function () { return Object.assign(w.counted ? { sentByHour: w.counted } : {}, w.props); }, deleteProperty: function (k) { delete w.props[k]; } }; } },
-    Utilities: utilities(function (ms) { w.slept = (w.slept || 0) + 1; w.clock += ms; }) };
+    Gmail: {}, Utilities: utilities(function (ms) { w.slept = (w.slept || 0) + 1; w.clock += ms; }) };
   vm.createContext(box); vm.runInContext('(function(){var n=Date.now;Date.now=function(){return n()+__clock()}})()', Object.assign(box, { __clock: function () { return w.clock; } }));
   vm.runInContext(SRC, box, { filename: 'regent-script' });
   Object.defineProperty(w, 'quota', { get: function () { return box.emailsLeft(); }, set: function (n) { var h = {}; h[Math.floor((Date.now() + w.clock) / 36e5)] = box.MAX_A_DAY - n; w.counted = JSON.stringify(h); } });
