@@ -495,9 +495,16 @@ against the database with the caller's own sign-in:
   exec), one message each. The page names the group; the script finds the people and their addresses itself and puts the
   sender's name under it. It keeps the newest 15 emails (subject, text, sender, account ids of who got it) in its
   properties, so a second press sends nothing twice and the rest can be sent the next day.
-- `messages`: the list of those emails without their text, and how many emails regent@ has left today.
+- `messages`: the list of those emails without their text, and how many emails regent@ may still send today.
 
 It has no key to the database and never writes there.
+
+**It sends through Gmail itself**, not through Apps Script's own mailer (MailApp): that one may send only 100 a day from a new Workspace,
+and the first test sent with it never arrived (December 2026). Gmail stops at 500 in 24 hours for a new Workspace and at 2,000 later
+([limits](https://support.google.com/a/answer/166852)), and what is written by hand in regent@ and the newsletter count too. Gmail does not say how many are left, so the
+script counts its own and stops at 400 in 24 hours (`MAX_A_DAY`), about four emails to the whole chapter. Over Google's limit, regent@ cannot send at all for up to a
+day, by hand either: raise the number only when Google has raised the limit. It sends about one a second, because Gmail takes 60 a minute,
+and answers the page after 45 seconds: the page then asks for the rest, so the whole chapter takes about two minutes.
 
 ## Setup (once, signed in as regent@thetatauzd.org)
 
@@ -519,14 +526,14 @@ exactly as the portal does.
    ```bash
    node scripts/regent-script.js --manifest | pbcopy
    ```
-4. The manifest turns the Slides service on: under **Services** on the left there should be a line "Slides". If not, press
-   **+** and add Google Slides API.
+4. The manifest turns two services on: under **Services** on the left there should be the lines "Slides" and "Gmail". If not, press
+   **+** and add Google Slides API or Gmail API.
 5. Choose the function `setup` and press **Run**. Google lists the permissions with a box in front of each: **tick every box**
    (see presentations, connect to an external service, send email) before Continue. If one was missed, run `setup` again and
    it asks again. The log should say "The script is complete." and "Runs as regent@thetatauzd.org". To
    check slides too, put the address of a deck in `CHECK_DECK` first.
 6. **Deploy** → New deployment → Web app. Execute as **Me**, who has access **Anyone**. (The script checks every sign-in itself.)
-7. Open the `/exec` address. It should say `{"ok":true,"version":2}`.
+7. Open the `/exec` address. It should say `{"ok":true,"version":3}`.
 8. Put that address in `REGENT_GATEWAY_URL` in `portal/js/regent-mail.js`, bump `?v=` on every portal page, and ship it.
 9. On Write minutes: Fill in from a real deck, then **Send me a test**.
 
@@ -537,11 +544,18 @@ open a deck to anyone with the link for this: then anyone with the link can read
 
 ## After a change
 
-Paste the script again after any change to `RegentGateway.gs`, `ops-core.js`, `minutes-core.js`, `minutes-import.js` or `message-core.js`: steps 1 and 2,
-then **Deploy → Manage deployments → pencil → New version**. The address stays the same. Until then the script keeps
-sorting and writing the old way. Nothing breaks, except that **Email the chapter** cannot send until version 2 is pasted.
+Paste the script again after any change to `RegentGateway.gs`, `ops-core.js`, `minutes-core.js`, `minutes-import.js` or `message-core.js`:
 
-Once the weekly emails (below) are switched on, step 1 is `node scripts/regent-script.js --weekly | pbcopy`: without `--weekly` the paste takes
+1. Signed in as regent@, open the project "Regent gateway" that is already there ([script.google.com](https://script.google.com)). Never script.new: a new project
+   has another address, and the site would go on with the old script.
+2. `node scripts/regent-script.js | pbcopy`, paste it over everything in `Code.gs`, save.
+3. When `node scripts/regent-script.js --manifest` prints something else than `appsscript.json` has (version 3 did: Gmail), paste that too, save.
+4. Run `setup` and allow what Google asks. The log has to say "The script is complete." and nothing "NOT COMPLETE".
+5. **Deploy → Manage deployments → pencil → New version**. The address stays the same; opened, it says the new version.
+
+Until then the script keeps sorting and writing the old way. Nothing breaks, except that **Email the chapter** cannot send until version 2 is pasted.
+
+Once the weekly emails (below) are switched on, step 2 is `node scripts/regent-script.js --weekly | pbcopy`: without `--weekly` the paste takes
 them out of the script, and their trigger fails every day. They are not live today.
 
 ## When something goes wrong
@@ -550,7 +564,8 @@ them out of the script, and their trigger fails every day. They are not live tod
 |---|---|
 | regent@ cannot open these slides | Share the deck with regent@thetatauzd.org as a viewer |
 | The script may not read slides yet | Step 4 or the permissions of step 5 are missing |
-| regent@ has no emails left today | Google's daily limit for the account: 100 a day when it was set up (`setup` logs what is left). One set of minutes to every brother nearly uses it up. Press **Email brothers** the next day: whoever got it is skipped |
+| regent@ has no emails left today | 400 went out in 24 hours (`setup` logs what is left), or Gmail itself said that it is enough. Press **Email brothers** the next day: whoever got it is skipped |
+| Google refused to send | The log says why. "Gmail API has not been used", "is disabled" or "insufficient authentication scopes": step 3, 4 or 5 of the setup is missing |
 | The regent@ script has to be updated (Email the chapter) | The script in the regent@ account is older than the page: "After a change" above |
 | This same email already went out | The same words went to the same group within a week. Change something in it if it is meant |
 | regent@ is still sending emails, these or others | Someone else pressed Send. Wait a few minutes, then press again |
@@ -563,8 +578,8 @@ Tests: `node scripts/regent-gateway-tests.js` runs exactly the text that step 1 
 # Weekly emails (built, not switched on)
 
 **This is not live.** Nothing of it is in the script that runs as regent@ today, no trigger exists, and nobody gets these emails.
-`node scripts/regent-script.js` leaves it out; only `--weekly` prints it. It waits for the owner's word and for the full
-sending limits of the Workspace (December 2026).
+`node scripts/regent-script.js` leaves it out; only `--weekly` prints it. It waits for the owner's word
+(December 2026: not before the chapter has the full Workspace).
 
 `RegentWeekly.gs` sends and remembers; `portal/js/mail-core.js` decides who hears what. Once a day around 6 pm it reads the database and
 sends each brother at most one email:
@@ -582,7 +597,7 @@ sends each brother at most one email:
 - `test` does everything `on` does, but every email goes to regent@, at most 10 a run, with "Test for (name)" in the subject. A run in one
   mode forgets what the other one remembered: the first run after switching to `on` is a first run again, also when it was on before. What
   changed in between is then told to nobody. To pause without losing news, use `off`.
-- It keeps 200 emails a day free for the minutes and other emails, and stops when it gets down to that. With a limit of 100 a day it sends nothing.
+- Of the 400 emails a day (`MAX_A_DAY` in `RegentGateway.gs`) it keeps 200 free for the minutes and other emails, and stops when it gets down to that.
 - Whoever was not reached on Wednesday (limit, time, a refusal), and a Wednesday that did not run at all, is made up for the next day. So are dues and the
   semester update. Only the Friday email to the reviewers is not: it waits for the next Friday.
 - **A new semester starts from nothing**: everyone hears what was carried in, and what changed between the last Wednesday run and the switch is told to
@@ -592,12 +607,11 @@ sends each brother at most one email:
 
 ## Switching it on (only when the owner says go)
 
-1. **Sending limit.** As regent@, run `setup` in the script editor: it logs "Emails left today". It has to be about 1,500. Google raises it from 100
-   by itself once the Workspace has paid $100 in all and 60 days have passed since
-   ([quotas](https://developers.google.com/apps-script/guides/services/quotas)).
-2. **Read access.** A Firebase project Owner opens the Google Cloud console, project `thetatauzd-2ab25`, **IAM → Grant access**, adds
-   regent@thetatauzd.org with the role **Firebase Realtime Database Viewer** and nothing more. That role only reads, but the database rules do
-   not apply to it: whoever has the sign-in of regent@ can then read the whole database, excuse reasons and votes included.
+1. **Sending limit.** As regent@, run `setup` in the script editor: it logs "Emails left today". It has to be more than 200 and the number of
+   brothers together. On a day without other emails it is 400.
+2. **Read access.** Done: regent@ is an Owner of the Firebase project since 2026-12-25, and that includes reading the database. If it is no Owner any
+   more, the role **Firebase Realtime Database Viewer** is enough (Google Cloud console, project `thetatauzd-2ab25`, **IAM → Grant access**). The database rules
+   do not apply to either: whoever has the sign-in of regent@ can read the whole database, excuse reasons and votes included.
 3. **The script.** In the "Regent gateway" project, copy this, paste it over everything in `Code.gs`, and save:
 
    ```bash
@@ -630,7 +644,7 @@ the first evening tells everyone what changed in between.
 | In the log | What it means |
 |---|---|
 | regent@ may not read the database | The role of step 2 or a permission of step 4 is missing |
-| nothing sent. regent@ has ... emails left today | The limit is too low, or used up. The next run makes up for it, except a Friday email to the reviewers |
+| nothing sent. regent@ has ... emails left today | Too many other emails went out in the last 24 hours. The next run makes up for it, except a Friday email to the reviewers |
 | other emails are going out right now | The minutes were being sent. The next run makes up for it, except a Friday email to the reviewers |
 | Sign in as regent@ first | Somebody else ran it. It would send as him, and he cannot see or remove the trigger of regent@ |
 | ... in one run cannot be right | More than 250. Look at what changed in the portal |

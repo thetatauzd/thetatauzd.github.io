@@ -98,8 +98,8 @@ The owner: build them, but not live until the chapter has the full Workspace. So
 - Everything that changed on a brother's own record comes in one email on Wednesday: excuse decisions, hours, dues and payments too, not
   the same evening as in the table above. The reminders come on their own days, in the same email if it is the same day.
 - Test mode sends to regent@ itself, at most 10 a run. More than 250 emails in one run is what counts as far more than usual.
-- 200 emails a day stay free for the minutes. The account may send 100 a day now, not 1,500: that comes after the Workspace has paid $100 and
-  60 days have passed. Until then the weekly emails would send nothing even if they were on.
+- 200 emails a day stay free for the minutes. Since 2026-12-25 the script sends through Gmail itself, 400 a day at most, instead of MailApp,
+  which may send only 100 a day from a new Workspace. So the limit does not hold the weekly emails back any more.
 - Not proven yet: that regent@ can read the database with the read-only role. `weeklyPreview` shows it, before anything is sent.
 - The days are in `mail-core.js` (`DAYS`), not in the settings.
 - Steps to switch it on and to stop it: `portal/apps-script/README.md`, "Weekly emails".

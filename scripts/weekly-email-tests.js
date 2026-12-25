@@ -7,7 +7,7 @@
  */
 'use strict';
 process.env.TZ = 'America/New_York';
-var fs = require('fs'), path = require('path'), vm = require('vm'), run = require('child_process').execFileSync, R = require('./regent-script.js');
+var fs = require('fs'), path = require('path'), vm = require('vm'), run = require('child_process').execFileSync, R = require('./regent-script.js'), bench = require('./lib/regent-bench.js');
 var root = path.join(__dirname, '..'), pass = 0, fail = 0;
 function eq(name, got, want) { var a = JSON.stringify(got), b = JSON.stringify(want); if (a === b) pass++; else { fail++; console.log('FAIL: ' + name + '\n  got  ' + a + '\n  want ' + b); } }
 function printed() { return run(process.execPath, [path.join(__dirname, 'regent-script.js')].concat([].slice.call(arguments)), { encoding: 'utf8', maxBuffer: 1e8 }); }
@@ -24,7 +24,7 @@ function world() {
 }
 /** o: { db, props, quota, locked, refuse(to), slow (ms per email), down (code of the database), triggers, me } */
 function script(o) {
-  var w = Object.assign({ db: world(), props: {}, quota: 1500, mail: [], logs: [], read: [], odd: [], triggers: [], stored: 0, now: 0, me: REGENT }, o);
+  var w = Object.assign({ db: world(), props: {}, counted: null, quota: 400, mail: [], logs: [], read: [], odd: [], triggers: [], stored: 0, now: 0, me: REGENT }, o);
   function log(t) { w.logs.push(String(t)); }
   function get(p) { return p.split('/').reduce(function (n, k) { return n && n[k] !== undefined ? n[k] : null; }, w.db); }
   function fetchOne(q) {
@@ -35,19 +35,19 @@ function script(o) {
     return { getResponseCode: function () { return w.down || 200; }, getContentText: function () { return w.down ? '{"error":"Permission denied for ya29.secret-key"}' : JSON.stringify(v); } };
   }
   function store(k, v) { if (typeof v !== 'string' || v.length > 9000) throw new Error('too big'); w.stored++; w.props[k] = v; if (Object.keys(w.props).reduce(function (n, x) { return n + x.length + w.props[x].length; }, 0) > 500000) throw new Error('storage quota'); }
-  function refuseAll() { w.odd.push('fetch'); throw new Error('only fetchAll is used'); }
+  function onlyGmail(url, q) { if (url !== bench.GMAIL) { w.odd.push('fetch'); throw new Error('unexpected address ' + url); } w.now += w.slow || 0; w.quota--; return bench.gmail(q, w); }
   var box = { console: { log: log, warn: log, error: log }, __now: function () { return w.now; },
-    UrlFetchApp: { fetch: refuseAll, fetchAll: function (list) { return list.map(fetchOne); } }, Session: { getEffectiveUser: function () { return { getEmail: function () { return w.me; } }; } },
+    UrlFetchApp: { fetch: onlyGmail, fetchAll: function (list) { return list.map(fetchOne); } }, Session: { getEffectiveUser: function () { return { getEmail: function () { return w.me; } }; } },
     LockService: { getScriptLock: function () { return { tryLock: function (ms) { w.waited = ms; if (w.locked) return false; w.locked = true; return true; }, releaseLock: function () { w.locked = false; } }; } },
-    PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return k in w.props ? w.props[k] : null; }, getProperties: function () { w.asked = (w.asked || 0) + 1; return Object.assign({}, w.props); }, setProperty: store,
+    PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return k === 'sentByHour' ? w.counted : k in w.props ? w.props[k] : null; }, getProperties: function () { w.asked = (w.asked || 0) + 1; return Object.assign({}, w.props); }, setProperty: function (k, v) { if (k === 'sentByHour') w.counted = v; else store(k, v); },
       setProperties: function (x, others) { if (others) w.props = {}; Object.keys(x).forEach(function (k) { store(k, x[k]); }); }, deleteProperty: function (k) { w.stored++; delete w.props[k]; } }; } },
-    MailApp: { getRemainingDailyQuota: function () { return w.quota; }, sendEmail: function (x) { w.now += w.slow || 0; var no = w.refuse && w.refuse(x.to); if (no) throw new Error(no); w.quota--; w.mail.push(x); } },
+    Utilities: bench.utilities(function (ms) { w.now += ms; }),
     ScriptApp: { getOAuthToken: function () { return 'ya29.secret-key'; }, getProjectTriggers: function () { return w.triggers.filter(function (t) { return (t.by || REGENT) === w.me; }); }, deleteTrigger: function (t) { w.triggers.splice(w.triggers.indexOf(t), 1); },
       newTrigger: function (fn) { var t = { fn: fn, by: w.me, getHandlerFunction: function () { return fn; } }, b = { create: function () { w.triggers.push(t); return t; } }; ['timeBased', 'atHour', 'everyDays', 'inTimezone'].forEach(function (k) { b[k] = function (v) { t[k] = v === undefined ? true : v; return b; }; }); return b; } } };
   vm.createContext(box); vm.runInContext('Date = class extends Date { constructor(...a) { if (a.length) super(...a); else super(__now()); } static now() { return __now(); } };', box); CODE.runInContext(box);
   w.box = box;
-  /** One run, 6 pm on that day of January 2027 (or a whole date). -> who got what in it: [to, subject]. */
-  w.on = function (day, fn) { var n = w.mail.length; w.now = new Date((typeof day === 'number' ? '2027-01-' + (day < 10 ? '0' : '') + day : day) + 'T18:20:00').getTime(); try { box[fn || 'weeklyRun'](); w.threw = ''; } catch (e) { w.threw = e.message; } return w.mail.slice(n).map(function (x) { return [x.to, x.subject]; }); };
+  /** One run, 6 pm on that day of January 2027 (or a whole date), with w.quota emails left. -> who got what in it: [to, subject]. */
+  w.on = function (day, fn) { var n = w.mail.length; w.now = new Date((typeof day === 'number' ? '2027-01-' + (day < 10 ? '0' : '') + day : day) + 'T18:20:00').getTime(); var h = {}; h[Math.floor(w.now / 36e5)] = box.MAX_A_DAY - w.quota; w.counted = JSON.stringify(h); try { box[fn || 'weeklyRun'](); w.threw = ''; } catch (e) { w.threw = e.message; } return w.mail.slice(n).map(function (x) { return [x.to, x.subject]; }); };
   w.told = function (uid, mode) { return JSON.parse(w.props['weekly:' + (mode || 'on') + ':' + uid] || 'null'); };
   w.state = function (mode) { return JSON.parse(w.props['weeklyState:' + (mode || 'on')] || 'null'); };
   w.last = function () { return w.logs[w.logs.length - 1]; };
@@ -56,7 +56,7 @@ function script(o) {
 var all = [], g, r, ANN = ['ann@example.org', 'Your demerits changed'], BEN = ['ben@example.org', 'Your demerits changed'], CAM = ['cam@example.org', 'Entries are waiting for your review'];
 function absent(w, id, day, who) { w.db.events.S27[id] = { title: 'Chapter ' + id, date: '2027-01-' + day, type: 'initiation', recorded: true }; w.db.attendance.S27[id] = {}; Object.keys(w.db.users).forEach(function (u) { w.db.attendance.S27[id][u] = { present: who.indexOf(u) === -1 }; }); }
 /** Started on Monday the 11th, then an absence of these on Sunday the 17th. */
-function started(who, o) { var w = script(o); w.on(11); absent(w, 'c2', '17', who || ['uidAnn']); w.quota = o && o.quota || 1500; return w; }
+function started(who, o) { var w = script(o); w.on(11); absent(w, 'c2', '17', who || ['uidAnn']); w.quota = o && o.quota || 400; return w; }
 
 // ── What is pasted today does not change ──
 eq('the script of today holds nothing of the weekly emails', /MailCore|weekly(?:Run|Send|Install)|RegentWeekly|WEEKLY_/.test(printed()), false);
@@ -107,7 +107,7 @@ eq('ten tests a run, the rest the next day, never to a brother', [r, g.mail.filt
 g = started(null, { quota: 100 }); g.props = {}; g.quota = 100; g.stored = 0; r = g.on(20);
 eq('the limit of 100 a day: nothing is sent or stored, and one line says why', [r, g.stored, g.last()], [[], 0, 'Weekly emails: nothing sent. regent@ has 100 emails left today, and 200 are kept for the minutes and the email page.']);
 g = started(); g.quota = 200; g.stored = 0; r = [g.on(20), g.stored]; g.quota = 201; eq('200 stay for the others; the next day makes up for Wednesday', [r, g.on(21), g.quota], [[[], 0], [ANN], 200]);
-g = script({ db: many(6) }); g.on(11); absent(g, 'c2', '17', Object.keys(g.db.users)); g.quota = 204; r = g.on(20).length; var left = Object.keys(g.state().late).length; g.quota = 1500;
+g = script({ db: many(6) }); g.on(11); absent(g, 'c2', '17', Object.keys(g.db.users)); g.quota = 204; r = g.on(20).length; var left = Object.keys(g.state().late).length; g.quota = 400;
 eq('the limit halfway: the rest hear it the next day, everybody once', [r, left, g.on(21).length, g.state().late, new Set(g.mail.map(function (x) { return x.to; })).size, g.mail.length, g.on(27)], [4, 6, 6, {}, 10, 10, []]);
 g = started(['uidAnn', 'uidBen'], { slow: 280000 }); eq('it stops before Google stops it', [g.on(20), /1 of 2 sent, 1 not \(the time is up\), 1 of them tried again tomorrow/.test(g.last()), g.on(21)], [[ANN], true, [BEN]]);
 g = started(['uidAnn', 'uidBen'], { refuse: function (to) { return to === 'ann@example.org' ? 'Invalid email: ann@example.org' : ''; } }); r = g.on(20); g.refuse = null;
@@ -118,7 +118,7 @@ g = script({ db: many(20) }); g.on(11); absent(g, 'c2', '17', Object.keys(g.db.u
 eq('refusals here and there: it goes on to the end', [r, tries, Object.keys(g.state().late).length], [16, 24, 8]);
 g = script(); g.db.ledger = { S27: { uidAnn: { d: { type: 'charge', item: 'Brother dues', amount: 250, date: '2027-01-02', dueDate: '2027-01-25' } } } }; g.on(6); g.on(13); absent(g, 'c2', '17', ['uidAnn']); g.refuse = function () { return 'Backend is down'; }; r = [g.on(18), g.state().late, /1 of them tried again tomorrow/.test(g.last())]; g.refuse = null;
 eq('a dues reminder that was refused comes the next day, and does not bring the changes along', [r, g.on(19), g.on(20)], [[[], {}, true], [['ann@example.org', 'Your dues']], [ANN]]);
-g = started(['uidAnn', 'uidBen']); tries = 0; g.refuse = function () { tries++; return 'Service invoked too many times for one day: email.'; }; g.on(20); eq('no emails left after all: it stops at the first', tries, 1);
+g = started(['uidAnn', 'uidBen']); tries = 0; g.refuse = function () { tries++; return 'User-rate limit exceeded.  Retry after 2027-01-21T10:00:00.000Z (Mail sending)'; }; g.on(20); eq('no emails left after all: it stops at the first', tries, 1);
 g = script({ db: many(300) }); g.on(11); absent(g, 'c2', '17', Object.keys(g.db.users)); g.stored = 0; r = g.on(20);
 eq('more than 250 is a mistake: one email, to regent@, and nothing is remembered', [r, /304 emails/.test(g.mail[0].body), g.stored, g.threw], [[[REGENT, 'The weekly emails stopped: too many']], true, 0, '']);
 g = started(); g.db.users.uidAnn.email = 'a@example.org, b@example.org'; eq('an address that is really two gets nothing', [g.on(20), /left out, .*: uidAnn\./.test(g.logs.join())], [[], true]);
@@ -137,7 +137,7 @@ eq('a Friday that did not go out waits a week, and the log does not say otherwis
 g = script(); g.db.users.uidBen.positions = { community_service_chair: true, professional_development_chair: true }; g.db.service = { F26: { uidAnn: { s: { status: 'pending', hours: 1 } } } }; g.db.pdHours = { F26: { uidAnn: { p: { status: 'pending', hours: 1 } } } }; g.on(11);
 eq('entries of the semester before wait too', [g.on(15), /1 service entry to review\.\n- 1 PD entry to review\./.test(g.mail[0].body)], [[['ben@example.org', CAM[1]]], true]);
 [401, 503].forEach(function (code) { g = started(); g.down = code; g.stored = 0; r = g.on(20); eq('the database says ' + code + ': the run fails and says so', [r, g.stored, g.threw, g.locked, /Viewer/.test(g.last())], [[], 0, 'The weekly emails stopped. The log of this run says why.', false, code === 401]); g.down = 0; eq('and the next day makes up for it, after ' + code, g.on(21), [ANN]); });
-g = started(['uidAnn', 'uidBen']); var real = g.box.MailApp.getRemainingDailyQuota, calls = 0; g.box.MailApp.getRemainingDailyQuota = function () { if (++calls === 3) throw new Error('killed'); return 1500; }; r = g.on(20); g.box.MailApp.getRemainingDailyQuota = real;
+g = started(['uidAnn', 'uidBen']); var real = g.box.emailsLeft, calls = 0; g.box.emailsLeft = function () { if (++calls === 3) throw new Error('killed'); return 400; }; r = g.on(20); g.box.emailsLeft = real;
 eq('a run that dies halfway: what went out is remembered, the others hear it the next day', [r, g.threw !== '', g.on(21)], [[ANN], true, [BEN]]);
 
 // ── Who comes and goes, a new semester ──
@@ -171,7 +171,7 @@ g = started(); g.box.weeklyInstall(); g.me = 'sam@example.org'; g.stored = 0; r 
 eq('nor can another editor send with it, or believe that he stopped it', [r, g.stored, /regent@/.test(g.threw), g.triggers.length, /Removed|does not start/.test(g.logs.join())], [[[], true, true], 0, true, 1, false]);
 g.me = REGENT; g.box.weeklyRemove(); r = [g.triggers.length, /^Removed: 1\./.test(g.last())]; g.box.weeklyRemove(); eq('regent@ can, and with nothing there it says so', [r, /no trigger/.test(g.last())], [[0, true], true]);
 g = started(['uidAnn', 'uidBen']); g.logs = []; g.stored = 0; r = g.on(20, 'weeklyPreview');
-eq('the preview: limit, database, mode and how many of which kind; nothing sent or stored', [r, g.stored, g.logs], [[], 0, ['Emails left today: 1500.', 'The database can be read. Semester: S27. Mode: on.', '2027-01-20: 2 emails (changes 2), and a starting point without an email for 0. Nothing was sent or stored.']]);
+eq('the preview: limit, database, mode and how many of which kind; nothing sent or stored', [r, g.stored, g.logs], [[], 0, ['Emails left today: 400.', 'The database can be read. Semester: S27. Mode: on.', '2027-01-20: 2 emails (changes 2), and a starting point without an email for 0. Nothing was sent or stored.']]);
 g = script({ quota: 100 }); delete g.db.settings.weeklyEmails; g.on(20, 'weeklyPreview'); eq('also while it is off and the limit is low', [/too few/.test(g.logs[0]), /Mode: off/.test(g.logs[1]), /^If it were on, .*for 4\./.test(g.logs[2])], [true, true, true]);
 g = script({ down: 401 }); g.on(20, 'weeklyPreview'); eq('and it says when the database cannot be read', [/may not read the database.*Viewer/.test(g.last()), g.threw], [true, '']);
 

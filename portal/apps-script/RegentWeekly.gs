@@ -50,7 +50,7 @@ function weeklyRun() {
 }
 
 function weeklySend(cfg, start) {
-  var quota = MailApp.getRemainingDailyQuota();
+  var quota = emailsLeft();
   if (quota <= WEEKLY_KEEP) return console.warn('Weekly emails: nothing sent. regent@ has ' + quota + ' emails left today, and ' + WEEKLY_KEEP + ' are kept for the minutes and the email page.');
   var p = weeklyPlan(cfg, new Date(start)), todo = p.mails, total = todo.length, left = [], late = {}, sent = 0, inARow = 0, why = '', m;
   if (total > WEEKLY_MAX) {
@@ -66,7 +66,7 @@ function weeklySend(cfg, start) {
   while (todo.length && !why) {
     if (Date.now() - start > WEEKLY_TIME_MS) { why = 'the time is up'; break; }
     if (cfg.mode === 'test' && sent >= WEEKLY_TEST_MAX) { why = 'a test sends ' + WEEKLY_TEST_MAX + ' a run'; break; }
-    if (MailApp.getRemainingDailyQuota() <= WEEKLY_KEEP) { why = 'down to the ' + WEEKLY_KEEP + ' emails kept for other things'; break; }
+    if (emailsLeft() <= WEEKLY_KEEP) { why = 'down to the ' + WEEKLY_KEEP + ' emails kept for other things'; break; }
     m = todo.shift();
     try {
       send(cfg.mode === 'on' ? m.to : REGENT_ADDRESS, cfg.mode === 'on' ? m : { subject: 'Test for ' + p.nameOf(m.uid) + ': ' + m.subject, text: m.text, html: m.html });
@@ -170,7 +170,7 @@ function weeklyClean(err) { return withoutAddresses(redact((err && err.message) 
 /** What a run would do now. Sends nothing, stores nothing. */
 function weeklyPreview() {
   try {
-    var quota = MailApp.getRemainingDailyQuota();
+    var quota = emailsLeft();
     console.log('Emails left today: ' + quota + (quota > WEEKLY_KEEP ? '.' : '. That is too few: it only sends while more than ' + WEEKLY_KEEP + ' are left.'));
     var cfg = weeklySwitch(), p = weeklyPlan(cfg, new Date()), n = {};
     p.mails.forEach(function (m) { m.kinds.forEach(function (k) { n[k] = (n[k] || 0) + 1; }); });
