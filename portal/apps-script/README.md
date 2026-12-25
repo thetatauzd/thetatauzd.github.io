@@ -478,8 +478,9 @@ Admins are checked by reading the caller's own record: the script reads
 
 # Regent gateway
 
-`RegentGateway.gs`, for **Write minutes**. Two actions, both only for admins and officers with the attendance capability
-(the Scribe and exec), checked against the database with the caller's own sign-in:
+`RegentGateway.gs`, for **Write minutes** and **Email the chapter**. The first two actions are for admins and officers with
+the attendance capability (the Scribe and exec), the other two for admins and the members capability (exec). Each is checked
+against the database with the caller's own sign-in:
 
 - `readSlides`: the text of a chapter deck, without closed chapter. The oath, ritual review, decoding, nominations and voting
   codes are dropped inside the script, so that text never leaves Google. It also gives the addresses of the slide pictures,
@@ -487,14 +488,19 @@ Admins are checked by reading the caller's own record: the script reads
 - `sendMinutes`: emails published minutes to every Active, Co-op and Abroad brother, one message each. It reads the minutes
   and the addresses from the database itself, so nobody can make it send other text or write to anyone else. It keeps
   who got which version in the script's properties (account ids, no names or addresses).
+- `sendMessage`: emails what an officer wrote to one group (every brother, Active, away, pledges, everyone with a position,
+  exec), one message each. The page names the group; the script finds the people and their addresses itself and puts the
+  sender's name under it. It keeps the newest 15 emails (subject, text, sender, account ids of who got it) in its
+  properties, so a second press sends nothing twice and the rest can be sent the next day.
+- `messages`: the list of those emails without their text, and how many emails regent@ has left today.
 
 It has no key to the database and never writes there.
 
 ## Setup (once, signed in as regent@thetatauzd.org)
 
-Done on 2026-12-23: version 1 runs as regent@ and the site points at it. The steps stay for reference and for moving it.
+Done on 2026-12-23: the script runs as regent@ and the site points at it. The steps stay for reference and for moving it.
 
-About ten minutes. The script is put together from four files in this repository, so it sorts slides and writes the email
+About ten minutes. The script is put together from five files in this repository, so it sorts slides and writes the emails
 exactly as the portal does.
 
 1. Copy the script on the computer that has the repository:
@@ -517,7 +523,7 @@ exactly as the portal does.
    it asks again. The log should say "The script is complete." and "Runs as regent@thetatauzd.org". To
    check slides too, put the address of a deck in `CHECK_DECK` first.
 6. **Deploy** → New deployment → Web app. Execute as **Me**, who has access **Anyone**. (The script checks every sign-in itself.)
-7. Open the `/exec` address. It should say `{"ok":true,"version":1}`.
+7. Open the `/exec` address. It should say `{"ok":true,"version":2}`.
 8. Put that address in `REGENT_GATEWAY_URL` in `portal/js/regent-mail.js`, bump `?v=` on every portal page, and ship it.
 9. On Write minutes: Fill in from a real deck, then **Send me a test**.
 
@@ -528,7 +534,7 @@ open a deck to anyone with the link for this: then anyone with the link can read
 
 ## After a change
 
-Paste the script again after any change to `RegentGateway.gs`, `ops-core.js`, `minutes-core.js` or `minutes-import.js`: steps 1 and 2,
+Paste the script again after any change to `RegentGateway.gs`, `ops-core.js`, `minutes-core.js`, `minutes-import.js` or `message-core.js`: steps 1 and 2,
 then **Deploy → Manage deployments → pencil → New version**. The address stays the same. Until then the script keeps
 sorting and writing the old way; nothing breaks.
 
@@ -539,6 +545,8 @@ sorting and writing the old way; nothing breaks.
 | regent@ cannot open these slides | Share the deck with regent@thetatauzd.org as a viewer |
 | The script may not read slides yet | Step 4 or the permissions of step 5 are missing |
 | regent@ has no emails left today | Google's daily limit for the account: 100 a day when it was set up (`setup` logs what is left). One set of minutes to every brother nearly uses it up. Press **Email brothers** the next day: whoever got it is skipped |
+| The regent@ script has to be updated (Email the chapter) | The script in the regent@ account is older than the page: "After a change" above |
+| This same email already went out | The same words went to the same group within a week. Change something in it if it is meant |
 | These emails are already going out | Someone else pressed it. Wait a few minutes |
 
 The log (Executions, in the script editor) holds counts and account ids, never addresses, sign-ins or slide text.

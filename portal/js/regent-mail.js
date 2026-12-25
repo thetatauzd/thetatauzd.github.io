@@ -1,11 +1,14 @@
 /**
  * RegentMail: the Apps Script that regent@thetatauzd.org owns (portal/apps-script/RegentGateway.gs). It reads the chapter
- * slides for Write minutes and emails the published minutes.
+ * slides for Write minutes, emails the published minutes, and sends what exec writes on Email the chapter.
  *   readSlides(address)            { title, day, slides, leftOut, pictures: [{ page, url }] }, closed chapter already left out
  *   sendMinutes(term, id, test)    test: only to the officer who asks. Otherwise to every brother who has not had this
  *                                  version yet: { sent, left, failed, total }
+ *   sendMessage(message, test)     message: { id, group, subject, text }, or { id } to go on with one that did not reach
+ *                                  everyone: { sent, left, failed, total }. test: only to the officer who asks
+ *   messages()                     { quota: emails left today, messages: [{ id, group, subject, name, at, sent, failed, left }] }
  * Every failure is an Error with a code: 'network', 'bad-reply', 'not-set-up', or the script's own ('not-allowed',
- * 'no-access', 'busy', 'quota', ...). The script checks the sign-in and the attendance capability itself.
+ * 'no-access', 'busy', 'quota', ...). The script checks the sign-in and the capability itself.
  * With an empty address below the pages still work: the slides are pasted and the email is copied by hand.
  */
 (function (global) {
@@ -37,6 +40,8 @@
   global.RegentMail = {
     isConfigured: isConfigured,
     readSlides: function (address) { return call('readSlides', { slides: address }); },
-    sendMinutes: function (term, id, test) { return call('sendMinutes', { term: term, id: id, test: !!test }); }
+    sendMinutes: function (term, id, test) { return call('sendMinutes', { term: term, id: id, test: !!test }); },
+    sendMessage: function (m, test) { return call('sendMessage', { id: m.id, group: m.group, subject: m.subject, text: m.text, test: !!test }); },
+    messages: function () { return call('messages'); }
   };
 })(typeof window !== 'undefined' ? window : this);

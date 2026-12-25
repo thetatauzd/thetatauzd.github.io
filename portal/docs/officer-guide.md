@@ -39,6 +39,19 @@ enter an adjustment for it: that would credit it twice. A lock-in held before th
 old term. The September 2026 lock-in was credited by hand from the old sheet; leave its event type as Other (changing
 it to Lock In would credit it twice).
 
+**Email the chapter** (Chapter Ops menu, exec)
+1. Pick who gets it: every brother, Active brothers, brothers on co-op or abroad, brothers and pledges, pledges, everyone with
+   a position, or exec. The number is how many people that is now. Alumni are not in any group: they have the newsletter.
+2. Write the subject and the message. An empty line starts a new paragraph, a line that starts with - is a bullet, and web
+   addresses become links. What you write stays on this device until it is sent.
+3. **Look it over** shows the email as it arrives, with your name and position under it. **Send me a test** sends it only to
+   you. **Send to ... people** asks once more, then sends one email to each from regent@thetatauzd.org. Replies go to regent@.
+4. regent@ can send a limited number of emails a day, chapter minutes included; the page says how many are left. If it runs
+   out, the list under **Sent** shows how many still wait: press **Send to the other ...** the next day. Any exec member can.
+- Nobody gets the same email twice, also when you lose signal and press Send again. A sent email cannot be taken back.
+- Leave out ritual, names next to demerits or money, and in an email to pledges anything about chapter or a pledge.
+- For chapter minutes use Write minutes; for alumni and friends of the chapter use Newsletters.
+
 **Write minutes** (Chapter Ops menu)
 1. Take roll first. Then press **Write up Chapter ...**: it picks the latest chapter without minutes and fills in the title,
    date, start time and count present. **New minutes** is for any other meeting.

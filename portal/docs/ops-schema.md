@@ -575,6 +575,20 @@ Design and reasons: `specs/2026-12-22-minutes-design.md` (who reads, saving) and
 - `MinutesCore.warnings` points at phone numbers, emails, payment addresses, student IDs and ritual before publishing. It only warns.
 - Minutes are not part of any total, the term backup or Start. Publish a term's last minutes before Start: Write minutes works on the current term only. Semester Setup lists drafts under what is open; someone who may not read them is told to ask the Scribe.
 
+## Email the chapter
+
+Nothing of it is in the database. `js/message-core.js` (`MessageCore`, pure) holds the groups, who is in one, the limits (subject
+120, message 5,000 characters) and the email; the page (`js/email.js`) and the regent@ script run the same file. Tests:
+`scripts/email-page-tests.js` and `scripts/regent-gateway-tests.js`.
+- Who may send: `members` (exec) and admins, on the page and again in the script, which also needs to read `users` with that sign-in.
+- The page sends the id of the email, the group, the subject and the text, never addresses or a name. The script reads the people itself and
+  writes the sender's name and first position from the account.
+- The script's properties hold the newest 15 emails (`mail:{id}`: group, subject, text, sender, time) and who got each (`mailed:{id}`:
+  the first 12 characters of account ids). The id is made with the draft and stays until the script has answered, so Send pressed
+  again goes on where it was. The same words to the same group within 7 days under another id are refused.
+- A draft stays in this device's `localStorage` (`tt-email:{uid}`) until it is sent or cleared. `changeLog/{term}` gets one line per email.
+- Statuses: Active, Co-op, Abroad and Pledge only. Alumni and pending sign-ups are in no group.
+
 ## Photos (no Firebase Storage)
 
 `js/ops-photos.js` (`PortalPhotos`) shrinks a picture in the browser (longest edge 1600 px, JPEG, ≤ ~210 KB) and stores it as a data URL under `proof/{excuse|service|pd}/{term}/{uid}/{photoId}`. `PortalPhotos.square(file, 192, 90000)` makes the square thumbnail of the family tree and the profile photo (`memberPhotos`), and refuses a picture it cannot get under the limit. Requests keep only `photoIds`, so lists stay small and a photo downloads only when opened. About 30–40 MB per semester against the free plan's 1 GB; Semester Setup zips and clears closed semesters. Images only (photograph or screenshot a document).
@@ -690,6 +704,7 @@ Regent View and Standards are admin-only.
 | family-tree | every approved member (standing and notes: officers; edit: `tree`, exec by default) | big/little lineage: search, families, person cards (with his profile from the semester update), PNG export, editor, restore from a backup file (admin, empty tree) |
 | minutes | every approved member but a pledge | Chapter minutes: what is coming up, forms due soon, all forms and links by week, one card per meeting, a semester picker (F26 on). `minutes?term=S27#m-{id}` opens one |
 | minutes-edit (menu: Write minutes) | attendance | drafts and published minutes of the current term: filled in from the chapter slides, then a last look at the email before Publish; Copy for email |
+| email (menu: Email the chapter) | members | writes an email, shows it as it arrives, a test to oneself, then the regent@ script sends it to one group; the list of what was sent |
 | resume-bank | every approved member, pledges included | the resumes members shared on their semester update: name, major, graduation, LinkedIn, resume link |
 
 ## Term rollover (Semester Setup page)
