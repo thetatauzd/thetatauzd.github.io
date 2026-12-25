@@ -846,7 +846,7 @@ eq([r.sent, r.failed, r.remaining, r.done], [1, 0, 0, true], 'next press sends i
 var issue4 = withTok({ action: 'notify', newsletterId: '-OQuota', title: 'Quota', url: good.url }, adminTok);
 wa.mail.hardLimit = wa.mail.sent.length + 2;
 r = wa.post(issue4);
-eq([r.sent, r.failed, r.remaining, r.done], [2, 0, 5, false], 'Gmail says its limit is reached mid-run: stops, records what went out');
+eq([r.sent, r.failed, r.badAddresses, r.remaining, r.done], [2, 1, 0, 5, false], 'Gmail says its limit is reached mid-run: stops, records what went out, and the page can tell that Gmail stopped');
 wa.mail.hardLimit = Infinity;
 wa.ctx.MAX_SENDS_PER_PRESS = 2;
 r = wa.post(issue4);
@@ -1107,6 +1107,25 @@ var wx = makeWorld();
 delete wx.ctx.Gmail;
 ok(/^NOT COMPLETE/.test(wx.ctx.setup()), 'setup says so when the permissions file was not pasted');
 ok(!/MailApp\.|GmailApp/.test(src), 'MailApp is not used any more');
+
+var wf = makeWorld(), wfAdmin = wf.admin('uidAdmin11', 'admin');
+['p0', 'p1', 'p2', 'p3', 'p4'].forEach(function (x) { sub(wf, x + '@example.com'); later(wf, 7); });
+wf.post(withTok({ action: 'status' }, wfAdmin));
+wf.ctx.ensureSheet(G.SENDS_TAB, G.SEND_HEADERS);
+var addRow = wf.sheets.Sends.appendRow, adds = 0;
+wf.sheets.Sends.appendRow = function (row) { if (++adds === 3) throw new Error('Service Spreadsheets timed out'); return addRow.call(wf.sheets.Sends, row); };
+r = wf.post(withTok(good, wfAdmin));
+eq([r.sent, r.done, wf.mail.sent.length, wf.sheets.Sends.records().length], [5, true, 5, 5], 'a Sends row that could not be written is tried again: nobody gets the issue twice');
+wf.propStore['nl:sentByHour'] = JSON.stringify((function (h) { var o = {}; o[h - 2] = 85; return o; })(Math.floor(wf.clock.now / 36e5)));
+var ps = wf.ctx.PropertiesService.getScriptProperties(), realGet = ps.getProperty, failing = true;
+ps.getProperty = function (k) { if (k === 'nl:sentByHour' && failing) { failing = false; throw new Error('Service error: PropertiesService'); } return realGet(k); };
+threw = null;
+try { wf.ctx.sendMail('pat@example.com', { subject: 'x', body: 'x', htmlBody: 'x' }); } catch (e) { threw = e.message; }
+ps.getProperty = realGet;
+eq([/PropertiesService/.test(threw), wf.mail.sent.length, wf.ctx.emailsLeft()], [true, 5, G.EMAILS_PER_DAY - 85], 'a count that cannot be read stops the send, and what was counted stays');
+wf.ctx.errorReply(new Error('Address unavailable: https://x.firebaseio.com/users/u1.json?auth=' + wfAdmin));
+ok(wf.logs[wf.logs.length - 1].indexOf('[hidden]') !== -1 && wf.logs.join('\n').indexOf(wfAdmin) === -1, 'a sign-in never lands in the log');
+ok(fs.readFileSync(path.join(root, 'portal/js/newsletters.js'), 'utf8').indexOf('at most ' + G.EMAILS_PER_DAY + ' in 24 hours') !== -1, 'the portal page names the same limit as the script');
 
 section('House rules');
 var readme = fs.readFileSync(path.join(root, 'portal/apps-script/README.md'), 'utf8');

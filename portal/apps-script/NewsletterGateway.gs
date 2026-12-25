@@ -389,7 +389,8 @@ function notifySubscribers(req) {
         var why = String((sendErr && sendErr.message) || sendErr);
         var said = withoutAddresses(why);
         if (isQuotaError(sendErr)) {
-          console.warn('Newsletter: Gmail says the daily limit is used up, at Subscribers row ' + sub.row + ': ' + said);
+          console.warn('Newsletter: Gmail says a limit is reached (a minute or a day), at Subscribers row ' + sub.row + ': ' + said);
+          failed++;   // so the page says that Gmail stopped, not "press again"
           break;
         }
         failed++;
@@ -403,7 +404,9 @@ function notifySubscribers(req) {
         }
         continue;
       }
-      appendWithLock(sendsSheet, buildRow(sendCols, sendWidth, { newsletterId: newsletterId, email: sub.email, sentAt: new Date(t) }));
+      // The email is out: without this row the next press would send it again, so it is tried twice.
+      var row = buildRow(sendCols, sendWidth, { newsletterId: newsletterId, email: sub.email, sentAt: new Date(t) });
+      try { appendWithLock(sendsSheet, row); } catch (rowErr) { Utilities.sleep(2000); appendWithLock(sendsSheet, row); }
       sent++;
       refusedInARow = 0;
     }
@@ -460,7 +463,7 @@ function sendTest(req) {
     if (today >= TEST_SENDS_PER_DAY) {
       return fail('rate-limited', 'That is ' + TEST_SENDS_PER_DAY + ' test emails today. Try again tomorrow.');
     }
-    if (emailsLeft() < 1) return fail('quota', 'Today\'s Gmail limit is used up. Try again tomorrow.');
+    if (emailsLeft() < 1) return fail('quota', 'The newsletter has sent its ' + EMAILS_PER_DAY + ' emails for 24 hours. Try again 25 hours after the last ones went out.');
     props.setProperty(TEST_COUNT_KEY, day + ':' + (today + 1));
   } finally {
     lock.releaseLock();
@@ -471,7 +474,7 @@ function sendTest(req) {
     sendMail(to, { subject: '[Test] ' + mail.subject, body: mail.body, htmlBody: mail.htmlBody });
   } catch (err) {
     var said = withoutAddresses(String((err && err.message) || err));
-    if (isQuotaError(err)) return fail('quota', 'Today\'s Gmail limit is used up. Try again tomorrow.');
+    if (isQuotaError(err)) return fail('quota', 'Gmail is not taking more emails right now. Try again in a few minutes, or tomorrow.');
     console.warn('Newsletter: the test email was not sent: ' + said);
     return fail('send-failed', 'Gmail did not send the test: ' + said);
   }
@@ -584,8 +587,9 @@ function subjectLine(text) {
 
 /** { hour: how many went out in it }. An hour counts until all of it is a day ago. */
 function sentByHour() {
-  var had = null, from = Math.floor(nowMs() / 36e5) - 24, out = {};
-  try { had = JSON.parse(PropertiesService.getScriptProperties().getProperty(SENT_KEY) || 'null'); } catch (err) { had = null; }
+  // A read that fails stops the send: as "nothing sent yet" it would start the count over.
+  var text = PropertiesService.getScriptProperties().getProperty(SENT_KEY), had = null, from = Math.floor(nowMs() / 36e5) - 24, out = {};
+  try { had = JSON.parse(text || 'null'); } catch (err) { had = null; }
   Object.keys(had || {}).forEach(function (h) { if (+h >= from) out[h] = had[h]; });
   return out;
 }
@@ -724,8 +728,13 @@ function codedError(code, message) {
 
 function errorReply(err) {
   if (err && err.gatewayError && err.code) return fail(err.code, err.message);
-  console.error('Newsletter gateway error: ' + String((err && err.stack) || err));
+  console.error('Newsletter gateway error: ' + redact((err && err.stack) || err));
   return fail('server-error', 'Something went wrong. Try again later.');
+}
+
+/** Text for the log without any sign-in: an error of UrlFetchApp repeats the whole address. */
+function redact(text) {
+  return String(text).replace(/([?&]auth=)[^&\s"'<>]*/gi, '$1[hidden]').replace(/eyJ[A-Za-z0-9_\-]*\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]*/g, '[hidden]').replace(/ya29\.[A-Za-z0-9_\-.]+/g, '[hidden]');
 }
 
 function fail(code, message) {
@@ -1116,7 +1125,7 @@ function withoutAddresses(text) {
 }
 
 /**
- * True when Gmail says the daily limit is used up (429, or a 403 that names a limit). The address is taken out first, so a
+ * True when Gmail says that a limit is reached, for a minute or for a day (429, or a 403 that names a limit). The address is taken out first, so a
  * refused address such as quotas@example.com is not read as a quota error.
  */
 function isQuotaError(err) {

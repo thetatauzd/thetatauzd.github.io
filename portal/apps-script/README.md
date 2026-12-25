@@ -284,17 +284,23 @@ wrong account.
 
 ## Redeploy after a change
 
-Deploy → Manage deployments → pencil (**Edit**) → Version: **New version** →
-**Deploy**. That keeps the `/exec` URL. Do not press New deployment again: it makes
-a new URL the site does not know, and the old version keeps serving. Then check
-`?action=ping` again.
+1. Run `node scripts/newsletter-tests.js`. Every line must say OK.
+2. As regent@thetatauzd.org, open the existing project (script.google.com → All
+   Projects → **NewsletterGateway**). Paste `NewsletterGateway.gs` over everything in
+   `Code.gs` and save.
+3. If `newsletter-appsscript.json` differs from `appsscript.json` there, paste that too
+   and save. If you do not see that file: Project Settings (the gear) → tick
+   **Show "appsscript.json" manifest file in editor**.
+4. Run **setup** and allow what Google asks. The log must say `Ready`, not
+   `NOT COMPLETE`.
+5. **Deploy → Manage deployments** → pencil (**Edit**) → Version: **New version** →
+   **Deploy**. That keeps the `/exec` URL. Do not press New deployment: it makes
+   a new URL the site does not know, and the old version keeps serving.
+6. Check `?action=ping`, then press **Send me a test** on the Newsletters page.
 
-The ping shows the version (`NEWSLETTER_GATEWAY_VERSION` at the top of the script, now `{"ok":true,"version":5}`), so if it shows an older number, the live copy is not the one in this repository yet. Raise that number with every change. Version 3 (2026-11) is the branded email with a photo, the description and the button to the website, plus the `test` action. It needs no new permissions. Version 4 (2026-12) is the move to the Workspace: replies go to regent@thetatauzd.org and the contacts tip names it. It too needs no new permissions, but a project made in the Workspace asks for them once when you run **setup**. Version 5 (2026-12) sends through Gmail itself. It needs `newsletter-appsscript.json` pasted over `appsscript.json` and **setup** run once (Google asks again) BEFORE **Deploy**.
+The ping shows the version (`NEWSLETTER_GATEWAY_VERSION` at the top of the script, now `{"ok":true,"version":5}`), so if it shows an older number, the live copy is not the one in this repository yet. Raise that number with every change. Version 3 (2026-11) is the branded email with a photo, the description and the button to the website, plus the `test` action. It needs no new permissions. Version 4 (2026-12) is the move to the Workspace: replies go to regent@thetatauzd.org and the contacts tip names it. It too needs no new permissions, but a project made in the Workspace asks for them once when you run **setup**. Version 5 (2026-12) sends through Gmail itself and needs steps 3 and 4.
 
 **Order for version 3: push the site first, then redeploy.** The email's pictures (`Images/email/`) and the issue links (`newsletter#issue-<id>`) must be live before any version 3 email goes out. In between, the old script answers the new portal page with an error ("The link must start with https://", or "Unknown action" for Send me a test), so nothing is sent. After redeploying, the ping must show version 3.
-
-Before pasting a changed file, run `node scripts/newsletter-tests.js`. Every line
-must say OK.
 
 ## What the Sheet holds
 
@@ -328,15 +334,17 @@ and someone presses Email subscribers on it again, everyone gets it again.
 3. Press **Email subscribers** on that issue.
 4. The script emails each active subscriber who does not have that issue yet. Each
    person gets their own email, so nobody sees the list.
-5. If it says some are still to go, press it again. Wait for the next day only if it
-   says Gmail's daily limit is used up. It picks up where it stopped. Nobody gets the
-   same issue twice.
+5. If it says some are still to go, press it again. If it says the newsletter's limit
+   is used up, wait until 25 hours after the last ones went out. It picks up where it
+   stopped. Nobody gets the same issue twice.
 6. If it says Gmail turned down some addresses, find those rows: sign in as
    regent@thetatauzd.org, open the script (Extensions → Apps Script from the Sheet),
    then **Executions** on the left. The latest `doPost` run's log names each refused
    row by number. Fix a typo in the `email` cell, or set the row's `status` to
    `removed` if the address is junk. If it says Gmail is not taking emails right now,
-   the rows are fine: try again later.
+   the rows are fine: try again later. If the log says `insufficient authentication
+   scopes` or `Gmail API has not been used`, do steps 3 to 5 of
+   [Redeploy after a change](#redeploy-after-a-change).
 
 ## The email
 
@@ -375,13 +383,14 @@ files agree.
   counts too. Gmail does not say how many are left, so each script counts its own (here
   in Script Properties, `nl:sentByHour`: numbers only). Keep the two together under 500.
 - When Google raises the limit of the Workspace (up to 2,000 a day once it has paid
-  for a while), both numbers can go up.
+  for a while), both numbers can go up. `portal/js/newsletters.js`, the officer guide and
+  the exec handover name the 90 too.
 - `sendTestEmail` and **Send me a test** count too (Send me a test at most 10 a day).
-- One press sends at most 150 and stops after 4.5 minutes, because Apps Script stops
+- One press sends what is left of the 90 (never more than 150) and stops after 4.5 minutes, because Apps Script stops
   any run at 6 minutes. Sends go out about one a second (`SEND_PAUSE_MS`), not in
   one burst, so 100 take about 2 to 3 minutes.
-- So an issue to more than 90 subscribers takes more than a day: press again the next
-  day, and it goes on where it stopped.
+- So an issue to more than 90 subscribers takes more than a day: press again 25
+  hours later, and it goes on where it stopped.
 - Sign-ups are capped at 10 a minute, 30 an hour and 75 a day (UTC) for the whole
   list. That keeps a bot from adding more rows in a day than it can email. If
   real sign-ups hit the cap (say, right after a post asking alumni to sign up),
