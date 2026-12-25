@@ -15,7 +15,7 @@
  *   sendMessage  { id, group, subject, text, test }    An email exec wrote on Email the chapter, to one group of
  *                MessageCore.GROUPS. The page names the group, never addresses. With test: to the officer who asks and
  *                nobody else. With the id alone: goes on with an email that did not reach everyone yet.
- *   messages     What was sent that way, newest first, and how many emails regent@ has left today.
+ *   messages     What was sent that way, newest first, and how many emails regent@ may still send today.
  *   ping         The version. No sign-in.
  *
  * WHO MAY
@@ -26,13 +26,18 @@
  *   script's properties: account ids, no addresses.
  *   An officer who may use this can read any deck that regent@ can open, minus the closed part.
  *
+ * HOW IT SENDS
+ *   Through Gmail itself (send). Apps Script's own MailApp may send only 100 a day from a new Workspace, and its first test
+ *   never arrived. Gmail stops at 500 in 24 hours, the newsletter and what is written by hand in regent@ included, and does
+ *   not say how many are left: so the script counts its own (sentByHour, numbers only) and stops at MAX_A_DAY.
+ *
  * NOT IN THIS FILE: OpsCore, MinutesCore, MinutesImport and MessageCore (portal/js). `node scripts/regent-script.js | pbcopy`
  * copies the whole script, those four included, ready to paste. Paste again after a change to any of them.
  *
  * SETUP: portal/apps-script/README.md, "Regent gateway". Tests: scripts/regent-gateway-tests.js.
  */
 
-var REGENT_GATEWAY_VERSION = 2;
+var REGENT_GATEWAY_VERSION = 3;
 
 /** Both are public by design: they are in portal/js/firebase-config.js too. The database rules are the lock. */
 var FIREBASE_API_KEY = 'AIzaSyB7hAKBXbY79fd4UDDpV6cWLk_xvflCq8E';
@@ -47,9 +52,12 @@ var MAX_PICTURES = 40;             // Google allows 60 slide pictures a minute
 var MAX_RECIPIENTS = 250;          // more than this is a mistake, not a chapter
 var SEND_TIME_BUDGET_MS = 100000;  // then it answers, and the page asks again
 var MAX_REFUSALS_IN_A_ROW = 5;
+var MAX_A_DAY = 400;               // in 24 hours. The other 100 are for the newsletter and what is written by hand
+var SEND_GAP_MS = 1100;            // Gmail takes 60 a minute
 var KEEP_MESSAGES = 15;            // all properties together hold 500 KB
 var SAME_AGAIN_DAYS = 7;           // the same words to the same group within a week: a second tab, not a new email
 var NEEDS = { readSlides: 'attendance', sendMinutes: 'attendance', sendMessage: 'members', messages: 'members' };
+var GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
 var SLIDES_API = 'https://slides.googleapis.com/v1/presentations/';
 var DECK_FIELDS = 'title,pageSize,slides(objectId,slideProperties(isSkipped),pageElements(size,transform,image(contentUrl,placeholder(type)),wordArt(renderedText),' +
   'shape(placeholder(type),text(textElements(paragraphMarker(bullet(listId,nestingLevel)),textRun(content,style(link(url)))))),' +
@@ -165,9 +173,51 @@ function settingsFor(term, token) {
   return OpsCore.termSettings(full, term, policy);
 }
 
+// -- One email, through Gmail -----------------------------------------------------
+
+var lastSend = 0;
+
+/** mail: { subject, text, html }. An error means that Google did not take it. */
 function send(to, mail) {
-  MailApp.sendEmail({ to: to, subject: mail.subject, body: mail.text, htmlBody: mail.html, name: FROM_NAME, replyTo: REGENT_ADDRESS });
+  if (!MessageCore.goodEmail(to)) throw new Error('Invalid email');   // it becomes a line of the header
+  var wait = lastSend + SEND_GAP_MS - Date.now(), res, said;
+  if (wait > 0) Utilities.sleep(wait);
+  lastSend = Date.now();
+  countOne();
+  res = UrlFetchApp.fetch(GMAIL_API, { method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true,
+    payload: JSON.stringify({ raw: Utilities.base64EncodeWebSafe(mime(to, mail), Utilities.Charset.UTF_8) }) });
+  if (res.getResponseCode() === 200) return;
+  said = parsed(res.getContentText());
+  throw new Error('Gmail ' + res.getResponseCode() + ': ' + ((said && said.error && said.error.message) || 'no reason given'));
 }
+
+/** The email as Gmail wants it: the text and the same as HTML, both in base64, so nothing that was typed can end a part or start a header. */
+function mime(to, mail) {
+  function part(type, text) { return ['--part', 'Content-Type: ' + type + '; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', Utilities.base64Encode(text, Utilities.Charset.UTF_8).replace(/.{76}(?=.)/g, '$&\r\n')]; }
+  return ['From: ' + FROM_NAME + ' <' + REGENT_ADDRESS + '>', 'To: ' + to, 'Reply-To: ' + REGENT_ADDRESS, 'Subject: ' + subjectLine(mail.subject), 'MIME-Version: 1.0', 'Content-Type: multipart/alternative; boundary="part"', '']
+    .concat(part('text/plain', mail.text), part('text/html', mail.html), ['--part--', '']).join('\r\n');
+}
+/** Plain letters as they are. Anything else, a line break too, in base64: pieces of 11 characters, because one may hold 45 bytes and no half character. */
+function subjectLine(text) {
+  if (/^[ -~]*$/.test(text) && text.indexOf('=?') === -1) return text;
+  return text.match(/(?:[\uD800-\uDBFF][\uDC00-\uDFFF]|[\s\S]){1,11}/g).map(function (x) { return '=?UTF-8?B?' + Utilities.base64Encode(x, Utilities.Charset.UTF_8) + '?='; }).join('\r\n ');
+}
+
+/** { hour: how many went out in it }. An hour counts until all of it is a day ago. */
+function sentByHour() {
+  var had = parsed(PropertiesService.getScriptProperties().getProperty('sentByHour')) || {}, from = Math.floor(Date.now() / 36e5) - 24, out = {};
+  Object.keys(had).forEach(function (h) { if (+h >= from) out[h] = had[h]; });
+  return out;
+}
+function emailsLeft() { var h = sentByHour(); return Math.max(0, Object.keys(h).reduce(function (n, k) { return n - h[k]; }, MAX_A_DAY)); }
+/** Before it goes out: one that Google refuses counts too, which is the safe side. */
+function countOne() {
+  var h = sentByHour(), now = Math.floor(Date.now() / 36e5);
+  h[now] = (h[now] || 0) + 1;
+  try { PropertiesService.getScriptProperties().setProperty('sentByHour', JSON.stringify(h)); } catch (err) { console.warn('Regent gateway: one email was not counted.'); }
+}
+
+// -- Sending to people ------------------------------------------------------------
 
 /** To the officer who asks and nobody else. It does not count as sent. */
 function sendTest(officer, mail) {
@@ -188,7 +238,7 @@ function withLock(work) {
 function sendEach(todo, mail, keep, what, officer) {
   var sent = 0, failed = 0, inARow = 0, start = Date.now(), i;
   for (i = 0; i < todo.length; i++) {
-    if (Date.now() - start > SEND_TIME_BUDGET_MS || inARow >= MAX_REFUSALS_IN_A_ROW) break;
+    if (Date.now() - start > SEND_TIME_BUDGET_MS || inARow >= MAX_REFUSALS_IN_A_ROW || emailsLeft() < 1) break;
     try {
       send(todo[i].to, mail);
     } catch (err) {
@@ -249,7 +299,7 @@ function sentMessages(props) {
 }
 
 function messages() {
-  return { ok: true, quota: MailApp.getRemainingDailyQuota(), messages: sentMessages(PropertiesService.getScriptProperties()).map(function (x) {
+  return { ok: true, quota: emailsLeft(), messages: sentMessages(PropertiesService.getScriptProperties()).map(function (x) {
     return { id: x.id, group: x.m.group, subject: x.m.subject, name: x.m.name, at: x.m.at, sent: x.sent, failed: x.m.failed, left: Math.max(0, x.m.total - x.sent) };   // a refused address is asked again: it may have been Google
   }) };
 }
@@ -309,8 +359,8 @@ function sendMessage(req, test, token, officer) {
 function fromBothEnds(list) { var out = [], i = 0, j = list.length - 1; while (i <= j) { out.push(list[i++]); if (i <= j) out.push(list[j--]); } return out; }
 function same(a, b) { return a.group === b.group && a.subject === b.subject && a.text === b.text; }
 
-function requireQuota() { if (MailApp.getRemainingDailyQuota() < 1) throw codedError('quota', 'regent@ has no emails left today. Try again tomorrow.'); }
-function isQuotaError(err) { return /too many times|quota|limit exceeded/i.test(withoutAddresses((err && err.message) || err)); }
+function requireQuota() { if (emailsLeft() < 1) throw codedError('quota', 'regent@ has no emails left today. Try again tomorrow.'); }
+function isQuotaError(err) { return /too many times|quota|limit exceeded|^Gmail 429/i.test(withoutAddresses((err && err.message) || err)); }
 function sendError(err) {
   if (isQuotaError(err)) return codedError('quota', 'regent@ has no emails left today. Try again tomorrow.');
   console.error('Regent gateway: could not send: ' + withoutAddresses((err && err.message) || err));
@@ -340,7 +390,7 @@ function setup() {
   ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);   // a box left unticked on Google's screen: ask again
   var parts = [typeof OpsCore, typeof MinutesCore, typeof MinutesImport, typeof MessageCore].every(function (t) { return t === 'object'; });
   console.log(parts ? 'The script is complete.' : 'NOT COMPLETE: copy it again with node scripts/regent-script.js | pbcopy');
-  console.log('Runs as ' + Session.getEffectiveUser().getEmail() + ' (it should say ' + REGENT_ADDRESS + '). Emails left today: ' + MailApp.getRemainingDailyQuota() + '.');
+  console.log('Runs as ' + Session.getEffectiveUser().getEmail() + ' (it should say ' + REGENT_ADDRESS + '). Emails left today: ' + emailsLeft() + ' of ' + MAX_A_DAY + '.');
   if (!CHECK_DECK) return console.log('Slides: not checked. Put the address of a deck in CHECK_DECK to check.');
   try {
     var r = readSlides(CHECK_DECK);

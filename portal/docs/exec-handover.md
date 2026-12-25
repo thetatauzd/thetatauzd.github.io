@@ -211,10 +211,10 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
      holders have it, nobody else). The boxes showed ticked before they were ever saved, because the page fills in
      the built-in defaults: a box counts only once **Save positions** has stored it.
   - **Done 2026-12-23. The regent@ script** (`portal/apps-script/README.md`, "Regent gateway"): Write minutes reads the slides
-    from their link and emails the published minutes. regent@ may send 100 emails a day, about one set of minutes. Keep the
-    chapter slides in a folder regent@thetatauzd.org can open.
-  - **Pending (owner). The weekly emails** (demerits, dues, reminders, from regent@) are built and **not live**. They wait for the full
-    sending limits of the Workspace: `portal/apps-script/README.md`, "Weekly emails".
+    from their link and emails the published minutes. It sends at most 400 emails in 24 hours, about four to the whole
+    chapter. Keep the chapter slides in a folder regent@thetatauzd.org can open.
+  - **Pending (owner). The weekly emails** (demerits, dues, reminders, from regent@) are built and **not live**. They wait for the
+    owner's word: `portal/apps-script/README.md`, "Weekly emails".
   - **Done 2026-12-22. PD hours and chapter minutes.** Rules published, pages live, **Recompute permissions from
     positions** pressed (the seven exec positions have PD hours), and the Spring 2027 chairs entered on User Management
     from the Vice-Regent's list. After any change to what a position may do: **reload** User Management before pressing

@@ -14,8 +14,8 @@ var WEEKLY = ['portal/js/mail-core.js', 'portal/apps-script/RegentWeekly.gs'];
 var WEEKLY_SCOPES = ['https://www.googleapis.com/auth/firebase.database', 'https://www.googleapis.com/auth/script.scriptapp'];
 var MANIFEST = {
   timeZone: 'America/New_York', exceptionLogging: 'STACKDRIVER', runtimeVersion: 'V8',
-  dependencies: { enabledAdvancedServices: [{ userSymbol: 'Slides', version: 'v1', serviceId: 'slides' }] },
-  oauthScopes: ['https://www.googleapis.com/auth/script.external_request', 'https://www.googleapis.com/auth/presentations.readonly', 'https://www.googleapis.com/auth/script.send_mail', 'https://www.googleapis.com/auth/userinfo.email'],
+  dependencies: { enabledAdvancedServices: [{ userSymbol: 'Slides', version: 'v1', serviceId: 'slides' }, { userSymbol: 'Gmail', version: 'v1', serviceId: 'gmail' }] },
+  oauthScopes: ['https://www.googleapis.com/auth/script.external_request', 'https://www.googleapis.com/auth/presentations.readonly', 'https://www.googleapis.com/auth/gmail.send', 'https://www.googleapis.com/auth/userinfo.email'],
   webapp: { executeAs: 'USER_DEPLOYING', access: 'ANYONE_ANONYMOUS' }
 };
 function script(weekly) {
