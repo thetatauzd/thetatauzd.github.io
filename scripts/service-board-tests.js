@@ -172,7 +172,7 @@ function top(db, t) { return Object.values(db.get('serviceBoard/' + (t || 'S27')
   p = await open('pd-board', db, 'A');
   eq('PD: the page has no columns for the kinds', rows(), ['Place|Name|Hours', '1|Sam ChairAlpha|5', '2|Ann ExampleBeta|4.5', '3|Ben <b>Example</b>|1']);
   eq('PD: his own line and the totals', [p.text('sb-mine'), p.text('sb-note')], ['You have 4.5 hours, number 2.', 'About 10 hours approved in all. 1 of 6 have all their PD hours.']);
-  eq('PD: it reads the PD board and his own hours, nobody else\'s', p.reads.filter(function (r) { return /pd|service/i.test(r); }).sort(), ['pdBoard/S27', 'pdHours/S27/A']);
+  eq('PD: it reads the PD board and his own hours, nobody else\'s', p.reads.filter(function (r) { return /pd|service/i.test(r) && !/^settings\//.test(r); }).sort(), ['pdBoard/S27', 'pdHours/S27/A']);
   eq('PD: no semester before Spring 2027 to pick', p.hidden('sb-pick'), true);
   p = await open('pd-board', db, 'P'); eq('PD: a pledge sees it and is told he owes none', [rows().length, p.text('sb-mine')], [4, 'You owe no PD hours in the semester you pledge.']);
   p = await open('pd-board', db, 'AD'); eq('PD: a brother with none is told so', p.text('sb-mine'), 'You have no approved hours yet.');

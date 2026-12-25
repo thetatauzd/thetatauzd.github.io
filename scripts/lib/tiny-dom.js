@@ -16,7 +16,7 @@ function El(doc, tag, attrs) {
   this.validity = { badInput: false }; this.style = {};
 }
 El.prototype = {
-  get id() { return this.attrs.id || ''; },
+  get id() { return this.attrs.id || ''; }, set id(v) { this.attrs.id = String(v); },
   get className() { return this.attrs['class'] || ''; }, set className(v) { this.attrs['class'] = String(v); },
   get type() { return (this.attrs.type || '').toLowerCase(); },
   get textContent() { return this.childNodes.map(function (n) { return n.nodeType === 3 ? n.data : n.textContent; }).join(''); },
@@ -40,6 +40,9 @@ El.prototype = {
   insertAdjacentHTML: function (where, html) { if (where !== 'beforeend') throw new Error('tiny-dom knows only beforeend'); parseInto(this.ownerDocument, this, String(html)); },
   appendChild: function (c) { c.parentNode = this; this.childNodes.push(c); return c; },
   removeChild: function (c) { this.childNodes.splice(this.childNodes.indexOf(c), 1); c.parentNode = null; return c; },
+  remove: function () { if (this.parentNode) this.parentNode.removeChild(this); },
+  get firstChild() { return this.childNodes[0] || null; },
+  insertBefore: function (c, before) { c.parentNode = this; this.childNodes.splice(before ? this.childNodes.indexOf(before) : this.childNodes.length, 0, c); return c; },
   get children() { return this.childNodes.filter(function (n) { return n.nodeType === 1; }); },
   contains: function (n) { for (; n; n = n.parentNode) if (n === this) return true; return false; },
   closest: function (sel) { for (var e = this; e && e.nodeType === 1; e = e.parentNode) if (matchSimple(e, sel)) return e; return null; },

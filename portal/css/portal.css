@@ -1847,6 +1847,22 @@ main.ops-section.ft-page { max-width: 1500px; }
 html .auth-spinner { background: var(--cream); }
 html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maroon); }
 
+/* What js/wall.js adds when loading is slow. Below the spinner without moving it. */
+.wall-more { position: absolute; top: calc(50% + 44px); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-4); padding: 0 var(--page-pad); text-align: center; }
+.wall-bar { width: 200px; max-width: 100%; height: 4px; border-radius: var(--radius-pill); background: var(--line); overflow: hidden; }
+.wall-bar span, .load-bar span { display: block; width: 0; height: 100%; background: var(--maroon); transition: width 400ms ease-out; }
+.wall-text { max-width: 34ch; margin: 0; font-size: 1rem; line-height: 1.5; color: var(--text); }
+.wall-reload { min-width: 120px; min-height: 44px; padding: 0.55rem 1rem; border: 1px solid var(--maroon); border-radius: var(--radius); background: var(--maroon); color: var(--cream); font: 600 1rem/1.2 var(--font-sans); cursor: pointer; }
+.wall-reload:hover { background: var(--maroon-700); border-color: var(--maroon-700); }
+
+/* The page is shown and its first data is slow: a thin bar at the top of the window, then a line with Reload at the bottom. */
+.load-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 9998; height: 3px; background: var(--maroon-700); pointer-events: none; }
+.load-bar span { background: var(--gold); }
+.load-line { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9998; display: flex; align-items: center; justify-content: center; gap: var(--space-3); padding: var(--space-3) var(--page-pad) calc(var(--space-3) + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--paper); color: var(--text); }
+.load-line p { max-width: 60ch; margin: 0; line-height: 1.4; }
+.load-line .wall-reload { flex-shrink: 0; min-width: 0; }
+@media print { .load-bar, .load-line { display: none; } }
+
 /* No motion when the visitor asks for none (the spinner keeps turning: it is the only sign of loading) */
 @media (prefers-reduced-motion: reduce) {
   *:not(.sp), *:not(.sp)::before, *:not(.sp)::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }

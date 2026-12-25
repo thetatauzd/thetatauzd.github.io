@@ -21,10 +21,11 @@
   function readOrEmpty(path) {
     return PortalOps.db.ref(path).once('value').then(function (s) { return s.val() || {}; }).catch(function () { return {}; });
   }
-  function reload() {
+  /** first: the page is opening and has just read the settings. */
+  function reload(first) {
     prev = C.prevTerm(term);
     // The settings again too: a page that stays open must not count with old numbers.
-    return PortalOps.loadSettings(true).then(function () { return Promise.all([PortalOps.loadTermFacts(term, ['pdHours']), prev ? readOrEmpty('pdHours/' + prev) : {}, prev ? readOrEmpty('terms/' + prev) : {}]); }).then(function (r) {
+    return PortalOps.loadSettings(first !== true).then(function () { return Promise.all([PortalOps.loadTermFacts(term, ['pdHours']), prev ? readOrEmpty('pdHours/' + prev) : {}, prev ? readOrEmpty('terms/' + prev) : {}]); }).then(function (r) {
       if (r[0].denied.indexOf('pdHours') !== -1) throw new Error('PD hours could not be read.');   // never show "nobody has hours" for a refused read
       all = r[0]; S = r[0].settings; prevPd = r[1]; prevRec = r[2]; renderAll();
       PortalOps.updateBoard('pd', me, term, all);   // the PD leaderboard: after every change here, and once when the page opens
@@ -219,7 +220,7 @@
       $('bk-none').addEventListener('click', function () { bkSel = {}; renderBulkList(); });
       $('pg-search').addEventListener('input', renderProgress);
       $('pg-filter').addEventListener('change', renderProgress);
-      return reload().then(countPrevious);
+      return reload(true).then(countPrevious);
     }).catch(PortalAuth.loadFailed);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

@@ -13,6 +13,18 @@
     return;
   }
 
+  // On phones and Safari the library first loads a hidden Google frame, and waits for it before it looks at who is signed
+  // in. Only the sign-in window needs that frame, so every page but the sign-in page skips it. These are the library's own
+  // private names (Firebase 9.22.0): if a new version renames them, the pages only load as slowly as before.
+  if (pageName(global.location && global.location.pathname) !== 'login') {
+    try {
+      Object.defineProperty(auth._delegate._popupRedirectResolver, '_shouldInitProactively', { value: false });
+    } catch (e) {}
+  }
+
+  // What the wall says while a page loads (js/wall.js, first in each page's head).
+  var wall = global.PortalWall || { step: function () {}, stuck: function () {}, lock: function () {}, done: function () {}, watchReads: function () {} };
+
   /** @type {{ uid: string, email: string, name: string, role: string } | null } */
   let currentUserProfile = null;
 
@@ -38,52 +50,104 @@
    * Fetch user profile from Realtime Database. Returns { name, rollNumber, role, status, pledgedIn, ... } or null.
    * pledgedIn: the term a new brother pledged (OpsCore.pledgeRules), or null. status defaults to 'active' (or 'pending')
    * when the record has none; statusStored says whether the record itself holds one (the update takeover asks only those).
+   * A read that fails also gives null here; readUserProfile rejects instead.
    */
   function getUserProfile(uid) {
-    return new Promise(function(resolve) {
-      if (!db || !uid) {
-        resolve(null);
-        return;
-      }
-      db.ref('users/' + uid).once('value')
-        .then(function(snap) {
-          const val = snap.val();
-          resolve(val ? { name: val.name, rollNumber: val.rollNumber || '', role: val.role || 'pending', email: val.email,
-            status: val.status || (val.role === 'pending' ? 'pending' : 'active'), statusStored: typeof val.status === 'string' && val.status !== '',
-            pledgedIn: val.pledgedIn || null, positions: val.positions || {}, perms: val.perms || {} } : null);
-        })
-        .catch(function() { resolve(null); });
+    return readUserProfile(uid).catch(function() { return null; });
+  }
+  function readUserProfile(uid) {
+    if (!db || !uid) return Promise.resolve(null);
+    return db.ref('users/' + uid).once('value').then(function(snap) {
+      const val = snap.val();
+      return val ? { name: val.name, rollNumber: val.rollNumber || '', role: val.role || 'pending', email: val.email,
+        status: val.status || (val.role === 'pending' ? 'pending' : 'active'), statusStored: typeof val.status === 'string' && val.status !== '',
+        pledgedIn: val.pledgedIn || null, positions: val.positions || {}, perms: val.perms || {} } : null;
     });
   }
 
   /**
-   * Get current user's profile (cached for this page load). Fetches from DB if not yet loaded.
+   * Get current user's profile, always read fresh from the database so role changes (pending -> brother/admin) take
+   * effect immediately. No record: 'pending'. Rejects when the record could not be read, which is not the same thing.
    */
   function getCurrentUserProfile() {
-    return new Promise(function(resolve) {
-      const user = auth.currentUser;
-      if (!user) {
-        currentUserProfile = null;
-        resolve(null);
-        return;
+    const user = auth.currentUser;
+    if (!user) {
+      currentUserProfile = null;
+      return Promise.resolve(null);
+    }
+    return readUserProfile(user.uid).then(function(profile) {
+      if (profile) {
+        currentUserProfile = {
+          uid: user.uid, email: user.email, name: profile.name,
+          rollNumber: profile.rollNumber || '', role: profile.role,
+          status: profile.status, statusStored: profile.statusStored, pledgedIn: profile.pledgedIn, positions: profile.positions, perms: profile.perms
+        };
+      } else {
+        currentUserProfile = {
+          uid: user.uid, email: user.email, name: user.displayName || '',
+          rollNumber: '', role: 'pending', status: 'pending', positions: {}, perms: {}
+        };
       }
-      // Always fetch fresh from DB so role changes (e.g., pending -> brother/admin) take effect immediately.
-      getUserProfile(user.uid).then(function(profile) {
-        if (profile) {
-          currentUserProfile = {
-            uid: user.uid, email: user.email, name: profile.name,
-            rollNumber: profile.rollNumber || '', role: profile.role,
-            status: profile.status, statusStored: profile.statusStored, pledgedIn: profile.pledgedIn, positions: profile.positions, perms: profile.perms
-          };
-        } else {
-          currentUserProfile = {
-            uid: user.uid, email: user.email, name: user.displayName || '',
-            rollNumber: '', role: 'pending', status: 'pending', positions: {}, perms: {}
-          };
-        }
-        resolve(currentUserProfile);
-      });
+      return currentUserProfile;
     });
+  }
+
+  // ── While the wall is up ──
+
+  var SILENT_MS = 6000;           // connected, but no answer for this long: the connection has gone silent
+  var NO_CONNECTION_MS = 12000;   // no connection this long after sign-in (a weak line can need 9 s)
+  var RETRY_MS = 1000;
+
+  /**
+   * The database library can wait on a silent connection for 30 seconds or for ever. While the profile is unanswered,
+   * close it and open it again, once: the waiting reads are sent again on the new one. Returns the function that stops
+   * the watch. Never used once the page is shown, where it would cut off a save or a vote.
+   */
+  function watchConnection() {
+    var info = null, timer = null, used = false;
+    function arm(ms) { clearTimeout(timer); if (!used) timer = setTimeout(reconnect, ms); }
+    function reconnect() { used = true; try { db.goOffline(); db.goOnline(); } catch (e) {} }
+    function onChange(snap) {
+      if (snap.val() === true) wall.step('connected');
+      arm(snap.val() === true ? SILENT_MS : NO_CONNECTION_MS);
+    }
+    arm(NO_CONNECTION_MS);
+    try { info = db.ref('.info/connected'); info.on('value', onChange); } catch (e) {}
+    return function () { used = true; clearTimeout(timer); try { info.off('value', onChange); } catch (e) {} };
+  }
+
+  /**
+   * The profile the wall opens for. A read that fails is tried once more; after that the wall stays up and says so
+   * (this never settles). It is not taken for a pending sign-up.
+   */
+  function profileForWall() {
+    var stop = watchConnection();
+    return getCurrentUserProfile().catch(function() {
+      return new Promise(function(resolve) { setTimeout(resolve, RETRY_MS); }).then(getCurrentUserProfile);
+    }).then(function(profile) { stop(); wall.step('account'); return profile; }, function(err) {
+      stop();
+      console.error('The account could not be read', err);
+      wall.stuck('account');
+      return new Promise(function() {});
+    });
+  }
+
+  // Pages that load ops-db.js but read the settings later, forced, or not at all.
+  var NO_EARLY_SETTINGS = ['family-tree', 'settings', 'semester', 'site-admin'];
+  var earlyWindows = null;
+
+  /**
+   * Sent together with the profile read instead of after it: the update windows (openUpdate uses this answer) and the
+   * chapter settings (PortalOps keeps them). The rules refuse both to a pending sign-up, and nothing is shown before the
+   * wall opens.
+   */
+  function askEarly() {
+    var page = pageName(global.location.pathname), ops = global.PortalOps;
+    if (UPDATE_EXEMPT_PAGES.indexOf(page) === -1) {
+      earlyWindows = db.ref('updateWindows').once('value');
+      earlyWindows.catch(function() {});
+    }
+    if (ops && ops.loadSettings && NO_EARLY_SETTINGS.indexOf(page) === -1) ops.loadSettings().catch(function() {});
   }
 
   /**
@@ -109,15 +173,16 @@
    * Require auth and non-pending. Resolve with profile or redirect to login/pending.
    * Then the semester update takeover (updateTakeover, below): a brother who must send this semester's update is
    * sent to the update page first, and the promise stays unresolved while the browser leaves.
+   * The wall opens only when both sign-in and the profile have answered. While they have not, js/wall.js says so.
    */
   function requireAuth(opts) {
     opts = opts || {};
     installBfcacheGuard();
-    var authTimeout = setTimeout(function() { revealPage(); }, 8000);
+    // The voting pages are left alone: they open their own reads all evening.
+    if (VOTING_PAGES.indexOf(pageName(global.location.pathname)) === -1) wall.watchReads(firebase.database.Query && firebase.database.Query.prototype);
     return new Promise(function(resolve, reject) {
       const unsub = auth.onAuthStateChanged(function(user) {
         unsub();
-        clearTimeout(authTimeout);
         if (!user) {
           if (opts.redirect !== false) {
             window.location.href = 'login?redirect=' + encodeURIComponent(window.location.pathname + window.location.search + window.location.hash);
@@ -126,8 +191,11 @@
           }
           return;
         }
+        wall.step('signin');
         setPersistence();
-        getCurrentUserProfile().then(function(profile) {
+        var asked = profileForWall();
+        askEarly();
+        asked.then(function(profile) {
           if (!profile) {
             if (opts.redirect !== false) window.location.href = 'login';
             resolve(null);
@@ -320,10 +388,14 @@
    * pages that skip initNav (e.g. pending.html) should call this explicitly.
    */
   function revealPage() {
+    shownTo = auth.currentUser ? auth.currentUser.uid : null;
+    wall.done();
     document.body.classList.remove('auth-pending');
     var sp = document.getElementById('auth-spinner');
     if (sp) sp.remove();
   }
+
+  var shownTo = null;   // the uid this page was last shown to
 
   /**
    * An officer page's first load failed (network, rules, a bug): say so in its #page-status line at the top; the details
@@ -349,14 +421,9 @@
       sp.innerHTML = '<div class="sp"></div>';
       document.body.insertBefore(sp, document.body.firstChild);
     }
+    wall.lock();
   }
 
-  var bfcacheGuardInstalled = false;
-
-  /**
-   * Guard against the browser back-button restoring a cached authenticated page.
-   * On bfcache restore, re-lock the page and verify the user is still signed in.
-   */
   /**
    * Phones: in a table.edit-table.row-fold each row shows only its .fold-keep cell until its Edit button (ROW_MORE)
    * is tapped (css/portal.css, "Edit table"). openRows(tbody) lists the open rows by their data-uid or data-key;
@@ -379,6 +446,13 @@
     if (b) setRowOpen(b.closest('tr'), !b.closest('tr').classList.contains('is-open'));
   });
 
+  var bfcacheGuardInstalled = false;
+
+  /**
+   * Guard against the browser back-button restoring a cached authenticated page.
+   * On bfcache restore, re-lock the page and verify the user is still signed in. It opens again only for the person it
+   * was shown to; a page that never opened (no access, or it was left while loading) starts over.
+   */
   function installBfcacheGuard() {
     if (bfcacheGuardInstalled) return;
     bfcacheGuardInstalled = true;
@@ -387,8 +461,10 @@
       lockPage();
       var unsub = auth.onAuthStateChanged(function(user) {
         unsub();
-        if (user) {
+        if (user && user.uid === shownTo) {
           revealPage();
+        } else if (user) {
+          window.location.reload();
         } else {
           window.location.replace('login');
         }
@@ -740,6 +816,7 @@
   // The exempt pages, checked before ops-core.js loads, so the voting pages (which do not load it) fetch nothing.
   // OpsCore.isUpdateExempt is the rule and has the same list; scripts/takeover-tests.js keeps the two in step.
   var UPDATE_EXEMPT_PAGES = ['update', 'login', 'pending', 'voting', 'standards', 'regent', 'history', 'chapter-results', 'timer', 'attendance'];
+  var VOTING_PAGES = ['voting', 'standards', 'regent', 'history', 'chapter-results'];
   var SKIP_KEY = 'updateSkip:';
   var SKIP_MS = 12 * 3600 * 1000;   // a let-through lasts this long, for its term only
   var opsCoreLoading = null;
@@ -790,8 +867,10 @@
    * and lets him go on).
    */
   function openUpdate() {
+    var asked = earlyWindows;   // sent with the profile (askEarly), used once
+    earlyWindows = null;
     return loadOpsCore().then(function (C) {
-      return Promise.all([db.ref('updateWindows').once('value'), serverNow()]).then(function (r) {
+      return Promise.all([asked || db.ref('updateWindows').once('value'), serverNow()]).then(function (r) {
         var windows = r[0].val(), nowMs = r[1], term = C.openUpdateTerm(windows, nowMs);
         return { term: term, windowRec: term ? windows[term] : null, nowMs: nowMs };
       });

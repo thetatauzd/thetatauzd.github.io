@@ -375,7 +375,7 @@
   // ── Export ──
 
   function exportXlsx() {
-    if (typeof XLSX === 'undefined') return alert('Excel library not loaded.');
+    if (typeof XLSX === 'undefined') return alert('The Excel tool is not loaded yet. Try again in a few seconds, or reload the page.');
     var rows = summaries();
     var wb = XLSX.utils.book_new();
     var overview = [['Charged - Paid - Waived - Carried + Late fees + Overpaid = Balance. This holds unless a waiver or carry is larger than what its charge needed (the page cannot create one, but imported or hand-made entries can).'], ['Brother', 'Roll', 'Status', 'Charged', 'Paid', 'Waived', 'Carried', 'Overpaid', 'Late fees', 'Balance', 'Standing']];

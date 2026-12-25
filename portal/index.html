@@ -5,8 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brother Portal | Home</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=90">
+  <script src="js/wall.js?v=91"></script>
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="css/portal.css?v=91">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -117,22 +119,22 @@
       </div>
     </section>
 
-    <div class="page-foot"><img src="../Images/brand/coat-of-arms-240.png" alt="" width="40" height="40"></div>
+    <div class="page-foot"><img src="../Images/brand/coat-of-arms-120.webp" alt="" width="40" height="40" loading="lazy"></div>
   </main>
 
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=90"></script>
-  <script src="js/auth.js?v=90"></script>
-  <script src="js/ops-core.js?v=90"></script>
-  <script src="js/ops-db.js?v=90"></script>
-  <script src="js/portal-links-core.js?v=90"></script>
-  <script src="js/ops-tracker.js?v=90"></script>
-  <script src="js/home-officer.js?v=90"></script>
-  <script src="js/minutes-core.js?v=90"></script>
-  <script src="js/ops-photos.js?v=90"></script>
-  <script src="js/home-next.js?v=90"></script>
+  <script src="js/firebase-config.js?v=91"></script>
+  <script src="js/auth.js?v=91"></script>
+  <script src="js/ops-core.js?v=91"></script>
+  <script src="js/ops-db.js?v=91"></script>
+  <script src="js/portal-links-core.js?v=91"></script>
+  <script src="js/ops-tracker.js?v=91"></script>
+  <script src="js/home-officer.js?v=91"></script>
+  <script src="js/minutes-core.js?v=91"></script>
+  <script src="js/ops-photos.js?v=91"></script>
+  <script src="js/home-next.js?v=91"></script>
   <script>
     (function() {
       'use strict';
@@ -157,14 +159,15 @@
         // Balance, service hours, demerits and standing come from the site (js/ops-tracker.js).
         PortalOpsTracker.renderHomeStats(profile);
 
-        // Exec only, once a day: recount the numbers on the public pages (site/stats, totals only).
-        PortalOps.updateSiteNumbers(profile).catch(function() {});
+        // Brothers: what is coming up, from the chapter minutes.
+        var next = PortalHomeNext.render(profile);
 
-        // Officers: the big buttons at the top, the Officer tools list, or both. After the rest, so nothing above depends on it.
+        // Officers: the big buttons at the top, the Officer tools list, or both. After the brothers' cards, because the
+        // counts on the buttons download whole lists.
         PortalHomeOfficer.render(profile);
 
-        // Brothers: what is coming up, from the chapter minutes. Last, for the same reason.
-        PortalHomeNext.render(profile);
+        // Exec only, once a day: recount the numbers on the public pages (site/stats, totals only). Last, for the same reason.
+        next.then(function() { return PortalOps.updateSiteNumbers(profile); }).catch(function() {});
       });
 
       // Month grid is unreadable on a phone. Load the calendar in agenda mode there instead.

@@ -55,7 +55,7 @@ function quick(me, o) {
   box.PortalOps = { loadSettings: function () { return Promise.resolve(S); }, currentTerm: function () { return o.term; }, termSettings: function (s) { return s; }, updateSiteNumbers: function () { return Promise.resolve(); },
     loadMyFacts: function () { return Promise.resolve({ settings: S, events: {}, attendance: {}, excuses: {}, service: {}, pdHours: {}, adjustments: {}, ledger: {} }); } };
   box.PortalLinks = { load: function () { return Promise.resolve({ sections: {}, calendarUrl: '' }); }, calendarLinks: none, render: none };
-  box.PortalHomeOfficer = { render: none }; box.PortalHomeNext = { render: none };
+  box.PortalHomeOfficer = { render: none }; box.PortalHomeNext = { render: function () { return Promise.resolve(); } };
   vm.runInContext(src('js/ops-tracker.js'), box, { filename: 'ops-tracker.js' });
   box.PortalAuth.requireAuth = function () { return Promise.resolve(me); }; box.PortalAuth.initNav = none;
   vm.runInContext(html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>')), box, { filename: 'index.html' });
@@ -77,7 +77,7 @@ function calendar(o) {
   vm.runInContext(src('js/portal-links-core.js'), box, { filename: 'portal-links-core.js' });
   box.PortalLinks.load = function () { return Promise.resolve({ sections: {}, calendarUrl: o.saved || '' }); }; box.PortalLinks.render = none;
   box.PortalAuth = { requireAuth: function () { return Promise.resolve({ uid: 'ME', name: 'Riley Sample' }); }, initNav: none, canSubmit: none, canLogPd: none };
-  box.PortalOpsTracker = { renderHomeStats: none }; box.PortalOps = { updateSiteNumbers: function () { return Promise.resolve(); } }; box.PortalHomeOfficer = { render: none }; box.PortalHomeNext = { render: none };
+  box.PortalOpsTracker = { renderHomeStats: none }; box.PortalOps = { updateSiteNumbers: function () { return Promise.resolve(); } }; box.PortalHomeOfficer = { render: none }; box.PortalHomeNext = { render: function () { return Promise.resolve(); } };
   vm.runInContext(html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>')), box, { filename: 'index.html' });
   function el(id) { return doc.getElementById(id); }
   return settle().then(function () { el('cal-copy').fire('click'); return settle(); }).then(function () {
@@ -197,9 +197,10 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
   eq('the excuses button lands at the queue, after it is filled', [jump.jumps, jump.address], [['excuses: 1 to decide'], ['/portal/standards-board']]);
   eq('Demerits opened from anywhere else stays at the top', await board(''), { jumps: [], address: [] });
 
-  // It comes last in the page's script, so if it fails or its file does not load, the name, links and standing are there already.
+  // It comes after the brothers' cards in the page's script, so if it fails or its file does not load, the name, links and
+  // standing are there already, and its counts (whole lists) never hold up what a brother reads.
   var script = src('index.html'), at = script.indexOf('PortalHomeOfficer.render(profile)');
-  eq('the rest of Home does not wait for it', ["getElementById('greeting')", 'PortalLinks.load()', 'renderHomeStats(profile)', 'updateSiteNumbers(profile)'].map(function (s) { var i = script.indexOf(s); return i !== -1 && i < at; }), [true, true, true, true]);
+  eq('the rest of Home does not wait for it', ["getElementById('greeting')", 'PortalLinks.load()', 'renderHomeStats(profile)', 'PortalHomeNext.render(profile)'].map(function (s) { var i = script.indexOf(s); return i !== -1 && i < at; }), [true, true, true, true]);
 
   // Quick buttons: Log PD hours is there for every Active brother, also before the first PD term.
   var ACTIVE = { uid: 'ME', name: 'Riley Sample', status: 'active', role: 'member' }, pd = function (p, s) { return quick(Object.assign({}, ACTIVE, p), s); };
@@ -284,7 +285,7 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
   eq('calendar: no buttons when its address names no calendar', (await calendar({ saved: 'https://calendar.google.com/calendar/u/0/r' })).shown, false);
   eq('calendar: Copy the address, and the address to copy by hand when the browser says no', [(await calendar({})).said, (await calendar({ refuse: true })).said, (await calendar({ old: true })).said].map(function (t) { return t.replace(/ical\/.*\/public/, 'ical/ID/public'); }),
     ['Copied. Paste it where the app asks for a web calendar.', 'https://calendar.google.com/calendar/ical/ID/public/basic.ics', 'https://calendar.google.com/calendar/ical/ID/public/basic.ics']);
-  eq('Coming up is the last thing Home does', script.indexOf('PortalHomeNext.render(profile)') > at, true);
+  eq('the daily recount for the public pages is the last thing Home does', [script.indexOf('updateSiteNumbers(profile)') > at, /next\.then\(function\(\) \{ return PortalOps\.updateSiteNumbers\(profile\); \}\)\.catch/.test(script)], [true, true]);
 
   console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
   process.exit(fail ? 1 : 0);

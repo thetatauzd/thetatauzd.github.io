@@ -14,6 +14,11 @@
 
   // ── Settings & term ──
 
+  // What loadSettings reads. Not the whole node: its history of every save is most of it, and only Chapter Settings
+  // shows that. A new group of settings must be added here.
+  var SETTINGS_PARTS = ['currentTerm', 'positions', 'statuses', 'eventTypes', 'policy', 'pdKinds', 'sheetPolicy'];
+  var settingsAsked = null;   // the read on its way, so a second caller waits for the same one
+
   /**
    * Full settings (stored values over defaults). Cached per page load unless force.
    * Also carries .sheetPolicy: the retired Tracker's own numbers for the term it owned
@@ -21,8 +26,12 @@
    */
   function loadSettings(force) {
     if (settingsCache && !force) return Promise.resolve(settingsCache);
-    return db.ref('settings').once('value').then(function (s) {
-      var v = s.val() || {};
+    if (settingsAsked && !force) return settingsAsked;
+    var asked = Promise.all(SETTINGS_PARTS.map(function (part) {
+      return db.ref('settings/' + part).once('value').then(function (s) { return s.val(); });
+    })).then(function (r) {
+      var v = {};
+      SETTINGS_PARTS.forEach(function (part, i) { v[part] = r[i]; });
       termCache = v.currentTerm || null;
       settingsCache = C.withDefaults({ positions: v.positions, statuses: v.statuses, eventTypes: v.eventTypes, policy: v.policy, pdKinds: v.pdKinds });
       settingsCache.currentTerm = termCache || guessTerm();
@@ -30,6 +39,10 @@
       settingsCache.rawPositions = v.positions || {};   // as stored, without defaults (Save positions compares against it)
       return settingsCache;
     });
+    settingsAsked = asked;
+    function over() { if (settingsAsked === asked) settingsAsked = null; }
+    asked.then(over, over);
+    return asked;
   }
 
   /**

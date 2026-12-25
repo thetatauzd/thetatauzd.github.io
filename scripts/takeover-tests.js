@@ -279,7 +279,8 @@ test(function () {
 test(function () {
   var pg = page({ path: '/portal/tracker', data: mustSend(), user: { name: 'New Person', role: 'pending' } });
   return pg.start({}).then(function () {
-    eq('pending sign-up: sent to pending as before, the takeover reads nothing', [pg.log.href, pg.log.replace, takeoverReads(pg.log.reads)], [['pending'], [], []]);
+    // The windows are asked for with the profile, before his role is known; the rules refuse them to him.
+    eq('pending sign-up: sent to pending as before, the takeover reads nothing more', [pg.log.href, pg.log.replace, takeoverReads(pg.log.reads)], [['pending'], [], ['updateWindows']]);
   });
 });
 
@@ -387,8 +388,8 @@ test(function () {
 test(function () {
   var pg = page({ path: '/portal/tracker', data: mustSend(), user: { name: 'Shared Account', rollNumber: '', role: 'member' } });
   return pg.start({}).then(function () {
-    eq('no stored status: never sent to the update page, nothing read for it, no menu link',
-      [pg.log.replace, pg.log.resolved, takeoverReads(pg.log.reads), (pg.log.profile || {}).updateTerm, (pg.log.profile || {}).status], [[], true, [], undefined, 'active']);
+    eq('no stored status: never sent to the update page, his update is not read, no menu link',
+      [pg.log.replace, pg.log.resolved, takeoverReads(pg.log.reads), (pg.log.profile || {}).updateTerm, (pg.log.profile || {}).status], [[], true, ['updateWindows'], undefined, 'active']);
   });
 });
 test(function () {

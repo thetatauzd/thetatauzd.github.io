@@ -86,6 +86,11 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
   `UPDATE_EXEMPT_PAGES` and `OpsCore.UPDATE_EXEMPT`: keep them in step. Start applies the statuses and needs an admin
   when they change. The Brother List sync (RosterGateway, exec only) is an approved write to the Drive Brother List,
   not the retired Tracker sheet sync the hard rules ban.
+- The sign-in wall: `js/wall.js` is the first script in the head of every page with the wall and only draws (bar, text,
+  Reload). `requireAuth` in `auth.js` alone opens it, when sign-in and the profile have both answered; never open it on a
+  timer, and never take a failed profile read for a pending sign-up. `scripts/wall-tests.js` checks this and every page's head.
+- `auth.js` switches off a hidden Google frame through private names of Firebase 9.22.0. After changing the Firebase version,
+  sign in and open a page on a real phone.
 - Schema and rules summary: `portal/docs/ops-schema.md`. Update it in the same commit as any schema or rule change.
 - Menus: `NAV` in `portal/js/auth.js`. Home-page links: the Portal Links page (admin); defaults in
   `portal/js/portal-links-core.js`. "Officer" means admin, any position, or any capability (`PortalAuth.isOfficer`).

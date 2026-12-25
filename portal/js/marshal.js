@@ -18,10 +18,12 @@
   function pill(t, cls) { return '<span class="count-pill ' + (cls || '') + '">' + esc(t) + '</span>'; }
 
   function reload() {
+    // The term comes from the settings, so they are read first: a date alone says S27 from January 1, before the term is started.
+    var settings = PortalOps.loadSettings();
     return Promise.all([
-      PortalOps.loadSettings(), PortalOps.loadDirectory(),
+      settings, PortalOps.loadDirectory(),
       PortalOps.db.ref('pledgeClasses').once('value'), PortalOps.db.ref('pledges').once('value'),
-      PortalOps.db.ref('service/' + PortalOps.currentTerm()).once('value').then(function (s) { return s.val() || {}; }).catch(function () { return {}; })
+      settings.then(function () { return PortalOps.db.ref('service/' + PortalOps.currentTerm()).once('value'); }).then(function (s) { return s.val() || {}; }).catch(function () { return {}; })
     ]).then(function (r) {
       term = PortalOps.currentTerm(); S = PortalOps.termSettings(r[0], term); directory = r[1]; classes = r[2].val() || {}; pledges = r[3].val() || {}; service = r[4];
       if (!classId || !classes[classId]) { var ids = Object.keys(classes).sort(); classId = ids[ids.length - 1] || null; }
