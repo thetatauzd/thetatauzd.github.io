@@ -535,6 +535,9 @@ Paste the script again after any change to `RegentGateway.gs`, `ops-core.js`, `m
 then **Deploy → Manage deployments → pencil → New version**. The address stays the same. Until then the script keeps
 sorting and writing the old way; nothing breaks.
 
+Once the weekly emails (below) are switched on, step 1 is `node scripts/regent-script.js --weekly | pbcopy`: without `--weekly` the paste takes
+them out of the script, and their trigger fails every day. They are not live today.
+
 ## When something goes wrong
 
 | Message | What it means |
@@ -568,10 +571,14 @@ sends each brother at most one email:
 - The switch is `settings/weeklyEmails` in the database: `{ "mode": "off" }`, `"test"` or `"on"`. Missing or anything else is off. A kind can be
   switched off alone: `"kinds": { "changes": false }`. There is no page for it.
 - **The first run sends nothing.** It notes where everyone stands, so nobody hears about old entries. Someone new gets the same.
-- `test` does everything `on` does, but every email goes to regent@, at most 10 a run, with "Test for (name)" in the subject. It keeps a memory of its own:
-  the first run after switching to `on` is a first run again.
+- `test` does everything `on` does, but every email goes to regent@, at most 10 a run, with "Test for (name)" in the subject. A run in one
+  mode forgets what the other one remembered: the first run after switching to `on` is a first run again, also when it was on before. What
+  changed in between is then told to nobody. To pause without losing news, use `off`.
 - It keeps 200 emails a day free for the minutes and other emails, and stops when it gets down to that. With a limit of 100 a day it sends nothing.
-- Whoever was not reached on Wednesday (limit, time, a refusal), and a Wednesday that did not run at all, is made up for the next day.
+- Whoever was not reached on Wednesday (limit, time, a refusal), and a Wednesday that did not run at all, is made up for the next day. So are dues and the
+  semester update. Only the Friday email to the reviewers is not: it waits for the next Friday.
+- **A new semester starts from nothing**: everyone hears what was carried in, and what changed between the last Wednesday run and the switch is told to
+  nobody. So start the semester on a Thursday, after the Wednesday run.
 - More than 250 emails in one run is a mistake: none goes out, and regent@ gets one email about it.
 - It never writes to the database. What it told whom is in the script properties, by account id. The log holds counts and account ids.
 
@@ -583,11 +590,15 @@ sends each brother at most one email:
 2. **Read access.** A Firebase project Owner opens the Google Cloud console, project `thetatauzd-2ab25`, **IAM → Grant access**, adds
    regent@thetatauzd.org with the role **Firebase Realtime Database Viewer** and nothing more. That role only reads, but the database rules do
    not apply to it: whoever has the sign-in of regent@ can then read the whole database, excuse reasons and votes included.
-3. **The script.** In the "Regent gateway" project, paste both over what is there and save:
+3. **The script.** In the "Regent gateway" project, copy this, paste it over everything in `Code.gs`, and save:
 
    ```bash
-   node scripts/regent-script.js --weekly | pbcopy              # Code.gs
-   node scripts/regent-script.js --manifest --weekly | pbcopy   # appsscript.json
+   node scripts/regent-script.js --weekly | pbcopy
+   ```
+   Then copy the manifest, paste it over everything in `appsscript.json`, and save:
+
+   ```bash
+   node scripts/regent-script.js --manifest --weekly | pbcopy
    ```
 4. Run `setup` and allow the two new permissions (the database, and triggers). The first one is not limited to reading; what regent@ may
    really do there is decided by the role of step 2.
@@ -603,7 +614,7 @@ From then on paste with `--weekly` after every change, also to `mail-core.js` or
 ## Stopping it at once
 
 Set `settings/weeklyEmails/mode` to `"off"`: no later run sends anything. A run that is going out this minute does not look again: end it in the
-script editor under **Executions**. `weeklyRemove` takes the trigger away. It keeps its memory while it is off: switched on again,
+script editor under **Executions**. `weeklyRemove`, run as regent@, takes the trigger away. It keeps its memory while it is off: switched on again,
 the first evening tells everyone what changed in between.
 
 ## When something goes wrong
@@ -611,8 +622,9 @@ the first evening tells everyone what changed in between.
 | In the log | What it means |
 |---|---|
 | regent@ may not read the database | The role of step 2 or a permission of step 4 is missing |
-| nothing sent. regent@ has ... emails left today | The limit is too low, or used up. The next run makes up for it |
-| other emails are going out right now | The minutes were being sent. The next run makes up for it |
+| nothing sent. regent@ has ... emails left today | The limit is too low, or used up. The next run makes up for it, except a Friday email to the reviewers |
+| other emails are going out right now | The minutes were being sent. The next run makes up for it, except a Friday email to the reviewers |
+| Sign in as regent@ first | Somebody else ran it. It would send as him, and he cannot see or remove the trigger of regent@ |
 | ... in one run cannot be right | More than 250. Look at what changed in the portal |
 
 A run that stops with an error shows as failed under Executions, and Google emails regent@ about it.

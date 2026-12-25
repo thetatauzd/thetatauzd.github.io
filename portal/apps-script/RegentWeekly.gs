@@ -18,6 +18,7 @@
  * WHAT IT REMEMBERS (script properties)
  *   weekly:{mode}:{uid}   what he was told, as plan() gave it back
  *   weeklyState:{mode}    { changes: day of the last changes run that finished, late: { uid: 1 } who was not reached }
+ *   A run in one mode forgets what the other one remembered, so test and on both start clean. Off forgets nothing.
  *
  * BY HAND: weeklyPreview (sends and stores nothing), weeklyInstall, weeklyRemove. Tests: scripts/weekly-email-tests.js.
  */
@@ -36,10 +37,11 @@ var WEEKLY_NODES = ['events', 'attendance', 'excuses', 'adjustments', 'rollover'
 
 function weeklyRun() {
   try {
+    weeklyAsRegent();
     var start = Date.now(), cfg = weeklySwitch();
     if (cfg.mode === 'off') return console.log('Weekly emails: off.');
     var lock = LockService.getScriptLock();   // the same one sendMinutes takes
-    if (!lock.tryLock(WEEKLY_WAIT_MS)) return console.warn('Weekly emails: other emails are going out right now. Nothing was sent; the next run makes up for it.');
+    if (!lock.tryLock(WEEKLY_WAIT_MS)) return console.warn('Weekly emails: other emails are going out right now. Nothing was sent. The next run makes up for it, except a Friday reminder, which waits a week.');
     try { weeklySend(cfg, start); } finally { lock.releaseLock(); }
   } catch (err) {
     console.error('Weekly emails: stopped. ' + weeklyClean(err));
@@ -81,7 +83,7 @@ function weeklySend(cfg, start) {
   left = left.concat(todo);
   left.forEach(function (x) { if (x.kinds.indexOf('changes') !== -1) late[x.uid] = 1; });
   p.props.setProperty('weeklyState:' + cfg.mode, JSON.stringify({ changes: p.due ? p.today : p.state.changes, late: late }));
-  console.log('Weekly emails (' + cfg.mode + '): ' + sent + ' of ' + total + ' sent' + (left.length ? ', ' + left.length + ' not' + (why ? ' (' + why + ')' : '') + ', ' + Object.keys(late).length + ' of them tried again tomorrow' : '') + '. New starting points: ' + Object.keys(p.start).length + '.');
+  console.log('Weekly emails (' + cfg.mode + '): ' + sent + ' of ' + total + ' sent' + (left.length ? ', ' + left.length + ' not' + (why ? ' (' + why + ')' : '') + ', ' + left.filter(function (x) { return x.kinds.join() !== 'waiting'; }).length + ' of them tried again tomorrow' : '') + '. New starting points: ' + Object.keys(p.start).length + '.');
 }
 
 // -- What today would bring -----------------------------------------------------
@@ -99,7 +101,7 @@ function weeklySwitch() {
 
 /** Everything a run needs, and nothing sent or stored yet. In mode off: what 'on' would do, for weeklyPreview. */
 function weeklyPlan(cfg, now) {
-  var mode = cfg.mode === 'test' ? 'test' : 'on', key = 'weekly:' + mode + ':', today = OpsCore.ymd(now), base = weeklyRead(['settings', 'updateWindows']);
+  var mode = cfg.mode === 'test' ? 'test' : 'on', other = mode === 'on' ? 'test' : 'on', key = 'weekly:' + mode + ':', today = OpsCore.ymd(now), base = weeklyRead(['settings', 'updateWindows']);
   var s = base.settings || {}, term = s.currentTerm, before = OpsCore.prevTerm(term), windows = base.updateWindows || {}, asks = OpsCore.openUpdateTerm(windows, now.getTime());
   if (!OpsCore.TERM_RE.test(String(term))) throw new Error('settings/currentTerm is not a semester.');
   var db = weeklyRead(['users', 'terms/' + term + '/policy'].concat(WEEKLY_NODES.map(function (n) { return n + '/' + term; }),
@@ -112,8 +114,8 @@ function weeklyPlan(cfg, now) {
   var props = PropertiesService.getScriptProperties(), had = props.getProperties(), told = {}, drop = [], late = {}, start = {}, size = 0;
   Object.keys(had).forEach(function (k) {
     var mine = k.indexOf(key) === 0, uid = k.slice(key.length), u = users[uid];
-    // Gone or alumni: forgotten. Once it is on, so is what the tests remembered.
-    if (mine ? !u || u.status === 'alumnus' : mode === 'on' && /^weekly(?:State)?:test(?::|$)/.test(k)) return drop.push(k);
+    // Gone or alumni: forgotten. So is what the other mode remembered, or going back to it would tell old news.
+    if (mine ? !u || u.status === 'alumnus' : k.indexOf('weekly:' + other + ':') === 0 || k === 'weeklyState:' + other) return drop.push(k);
     if (mine) told[uid] = weeklyJson(had[k]);
     size += k.length + had[k].length;
   });
@@ -180,9 +182,12 @@ function weeklyPreview() {
 
 function weeklyTriggers() { return ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'weeklyRun'; }); }
 
-/** Exactly one daily trigger, however often it is run. A trigger sends as whoever made it, so only regent@ may. */
+/** A run sends as whoever started it or made its trigger, and Google shows nobody the triggers of somebody else. */
+function weeklyAsRegent() { if (Session.getEffectiveUser().getEmail() !== REGENT_ADDRESS) throw new Error('Sign in as regent@ first.'); }
+
+/** Exactly one daily trigger, however often it is run. */
 function weeklyInstall() {
-  if (Session.getEffectiveUser().getEmail() !== REGENT_ADDRESS) throw new Error('Sign in as ' + REGENT_ADDRESS + ' first.');
+  weeklyAsRegent();
   var have = weeklyTriggers();
   have.slice(1).forEach(function (t) { ScriptApp.deleteTrigger(t); });
   if (!have.length) ScriptApp.newTrigger('weeklyRun').timeBased().atHour(WEEKLY_HOUR).everyDays(1).inTimezone('America/New_York').create();
@@ -190,7 +195,8 @@ function weeklyInstall() {
 }
 
 function weeklyRemove() {
+  weeklyAsRegent();
   var have = weeklyTriggers();
   have.forEach(function (t) { ScriptApp.deleteTrigger(t); });
-  console.log('Removed: ' + have.length + '. weeklyRun does not start by itself any more.');
+  console.log(have.length ? 'Removed: ' + have.length + '. weeklyRun does not start by itself any more.' : 'There was no trigger to remove.');
 }

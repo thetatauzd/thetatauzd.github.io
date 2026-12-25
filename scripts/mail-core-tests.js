@@ -96,6 +96,8 @@ eq('dues that were late before the first run are not mailed', to(run(d, '2027-01
 var u = world(); u.updateWindows.S27 = { opensAt: '2027-01-04', opensAtMs: ms('2027-01-04', '08'), closesAtMs: ms('2027-01-20', '23') }; u.updates.S27 = { b: { status: 'active', submittedAt: 1 }, c: { status: 'active', submittedAt: 1 } };
 var days = [], t = early; for (var i = 4; i <= 22; i++) { var x = '2027-01-' + (i < 10 ? '0' + i : i), rr = run(u, x, t, { changes: false }); if (to(rr, 'a')) days.push(i); t = keep(t, rr); eq('update, day ' + i + ': not who sent it', rr.mails.filter(function (y) { return y.uid === 'b' || y.uid === 'c'; }), []); }
 eq('two days after it opens, then every week, and the day before it closes', days, [6, 13, 19]);
+var soon = copy(u); soon.updateWindows.S27.closesAtMs = ms('2027-01-18', '23'); t = early; ['06', '13'].forEach(function (i) { t = keep(t, run(soon, '2027-01-' + i, t, { changes: false })); }); rr = run(soon, '2027-01-18', t, { changes: false });
+eq('the day before it closes did not run: it goes out on the day itself, once', [/and it closes Jan 18/.test((to(rr, 'a') || {}).text), to(run(soon, '2027-01-18', keep(t, rr), { changes: false }), 'a')], [true, undefined]);
 eq('it has the link', /Send your update: https:\/\/thetatauzd\.org\/portal\/update$/m.test(to(run(u, '2027-01-06', early), 'a').text), true);
 
 // ── Waiting for a review ──
@@ -103,6 +105,7 @@ var q = world(); q.service.a = { s1: { status: 'pending', hours: 1 }, s2: { stat
 r = run(q, '2027-01-15', early);
 eq('Friday: each queue to whose job it is, the semester before too', r.mails.map(function (y) { return y.uid + ': ' + y.text.split('\n')[3]; }), ['b: - 2 service entries to review.', 'c: - 1 excuse to review.']);
 eq('with a link to the page', [/portal\/service$/m.test(to(r, 'b').text), /standards-board#excuses$/m.test(to(r, 'c').text), /SECRET/.test(JSON.stringify(r))], [true, true, false]);
+eq('once on a Friday, and again the next one', [run(q, '2027-01-15', keep(early, r)).mails.length, run(q, '2027-01-22', keep(early, r)).mails.length], [0, 2]);
 eq('not on another day, and nothing when nothing waits', [run(q, '2027-01-14', early).mails.length, run(world(), '2027-01-15', early).mails.length], [0, 0]);
 
 // ── A new semester, the switches, the email itself ──

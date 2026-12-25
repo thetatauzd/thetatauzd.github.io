@@ -141,7 +141,7 @@
     var term = C.openUpdateTerm(all.updateWindows, nowMs), w = term && all.updateWindows[term];
     if (!term || !C.mustSendUpdate(person, w, at(all.updates, term, uid), nowMs)) return null;
     var had = sent.update && sent.update.term === term ? sent.update.day : null, closes = typeof w.closesAtMs === 'number' ? C.ymd(new Date(w.closesAtMs)) : null;
-    var lastDay = !!closes && C.daysBetween(today, closes) === 1 && had !== today;
+    var lastDay = !!closes && C.daysBetween(today, closes) <= 1 && !(had && C.daysBetween(had, closes) <= 1);   // the day before, or the day itself when that one did not run
     if (!lastDay && !(had ? C.daysBetween(had, today) >= UPDATE_AGAIN : C.daysBetween(C.ymd(new Date(w.opensAtMs)), today) >= UPDATE_FIRST)) return null;
     sent.update = { term: term, day: today };
     return { title: C.termName(term) + ' update', about: 'update', link: ['Send your update', 'update'],
@@ -157,13 +157,16 @@
     });
   }
 
-  function waitingReminder(person, all) {
+  function waitingReminder(person, all, sent, today) {
+    if (sent.waiting === today) return null;
     var links = [], items = QUEUES.filter(function (q) { return reviews(person, q, all.settings); }).map(function (q) {
       var n = C.pendingCount(all[q.node]) + (q.before ? C.pendingCount((all.before || {})[q.node]) : 0);
       if (n) links.push(q);
       return n ? plural(n, q.one, q.many) + ' to review.' : '';
     }).filter(Boolean);
-    return items.length ? { title: 'Waiting for you', about: 'reviews', items: items, link: links.length === 1 ? ['Review ' + (links[0].many), links[0].page] : ['Open the portal', ''] } : null;
+    if (!items.length) return null;
+    sent.waiting = today;
+    return { title: 'Waiting for you', about: 'reviews', items: items, link: links.length === 1 ? ['Review ' + (links[0].many), links[0].page] : ['Open the portal', ''] };
   }
 
   // ── The email ──
@@ -226,7 +229,7 @@
       }
       if (wants('dues')) add('dues', [duesReminder(now, sent, today)]);
       if (wants('update')) add('update', [updateReminder(uid, u, all, sent, today, nowMs)]);
-      if (weekday === DAYS.waiting && wants('waiting')) add('waiting', [waitingReminder(u, all)]);
+      if (weekday === DAYS.waiting && wants('waiting')) add('waiting', [waitingReminder(u, all, sent, today)]);
       if (!sections.length) return;
       var mail = email(u.name, sections);
       out.mails.push({ uid: uid, to: to, kinds: kinds, subject: mail.subject, text: mail.text, html: mail.html, told: { term: next.term, total: next.total, lines: next.lines, seen: next.seen, fees: next.fees, sent: sent } });

@@ -42,8 +42,8 @@ function script(o) {
     PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return k in w.props ? w.props[k] : null; }, getProperties: function () { w.asked = (w.asked || 0) + 1; return Object.assign({}, w.props); }, setProperty: store,
       setProperties: function (x, others) { if (others) w.props = {}; Object.keys(x).forEach(function (k) { store(k, x[k]); }); }, deleteProperty: function (k) { w.stored++; delete w.props[k]; } }; } },
     MailApp: { getRemainingDailyQuota: function () { return w.quota; }, sendEmail: function (x) { w.now += w.slow || 0; var no = w.refuse && w.refuse(x.to); if (no) throw new Error(no); w.quota--; w.mail.push(x); } },
-    ScriptApp: { getOAuthToken: function () { return 'ya29.secret-key'; }, getProjectTriggers: function () { return w.triggers.slice(); }, deleteTrigger: function (t) { w.triggers.splice(w.triggers.indexOf(t), 1); },
-      newTrigger: function (fn) { var t = { fn: fn, getHandlerFunction: function () { return fn; } }, b = { create: function () { w.triggers.push(t); return t; } }; ['timeBased', 'atHour', 'everyDays', 'inTimezone'].forEach(function (k) { b[k] = function (v) { t[k] = v === undefined ? true : v; return b; }; }); return b; } } };
+    ScriptApp: { getOAuthToken: function () { return 'ya29.secret-key'; }, getProjectTriggers: function () { return w.triggers.filter(function (t) { return (t.by || REGENT) === w.me; }); }, deleteTrigger: function (t) { w.triggers.splice(w.triggers.indexOf(t), 1); },
+      newTrigger: function (fn) { var t = { fn: fn, by: w.me, getHandlerFunction: function () { return fn; } }, b = { create: function () { w.triggers.push(t); return t; } }; ['timeBased', 'atHour', 'everyDays', 'inTimezone'].forEach(function (k) { b[k] = function (v) { t[k] = v === undefined ? true : v; return b; }; }); return b; } } };
   vm.createContext(box); vm.runInContext('Date = class extends Date { constructor(...a) { if (a.length) super(...a); else super(__now()); } static now() { return __now(); } };', box); CODE.runInContext(box);
   w.box = box;
   /** One run, 6 pm on that day of January 2027 (or a whole date). -> who got what in it: [to, subject]. */
@@ -53,7 +53,7 @@ function script(o) {
   w.last = function () { return w.logs[w.logs.length - 1]; };
   all.push(w); return w;
 }
-var all = [], g, r, ANN = ['ann@example.org', 'Your demerits changed'], BEN = ['ben@example.org', 'Your demerits changed'];
+var all = [], g, r, ANN = ['ann@example.org', 'Your demerits changed'], BEN = ['ben@example.org', 'Your demerits changed'], CAM = ['cam@example.org', 'Entries are waiting for your review'];
 function absent(w, id, day, who) { w.db.events.S27[id] = { title: 'Chapter ' + id, date: '2027-01-' + day, type: 'initiation', recorded: true }; w.db.attendance.S27[id] = {}; Object.keys(w.db.users).forEach(function (u) { w.db.attendance.S27[id][u] = { present: who.indexOf(u) === -1 }; }); }
 /** Started on Monday the 11th, then an absence of these on Sunday the 17th. */
 function started(who, o) { var w = script(o); w.on(11); absent(w, 'c2', '17', who || ['uidAnn']); w.quota = o && o.quota || 1500; return w; }
@@ -96,6 +96,9 @@ eq('a test goes to regent@ alone and says for whom', [r, /Total now/.test(g.mail
 eq('with a memory of its own', Object.keys(g.props).filter(function (k) { return !/^weekly(State)?:test/.test(k); }), []);
 g.db.settings.weeklyEmails.mode = 'on'; g.props['sent:S27/m1'] = '{"v":"1","to":[]}';
 eq('switched on after that: a new starting point, nobody hears old news, the tests are forgotten', [g.on(21), g.on(27), Object.keys(g.props).sort()], [[], [], ['sent:S27/m1', 'weekly:on:uidAnn', 'weekly:on:uidBen', 'weekly:on:uidCam', 'weekly:on:uidPat', 'weeklyState:on']]);
+g = script(); g.on(6); g.db.settings.weeklyEmails.mode = 'test'; g.on(7); absent(g, 'c1', '10', ['uidAnn', 'uidBen']); g.db.adjustments.S27.uidCam = { x: { points: 2, reason: 'Old matter', date: '2027-01-11' } };
+r = [g.on(13).length, Object.keys(g.props).filter(function (k) { return !/^weekly(State)?:test/.test(k); })]; g.db.settings.weeklyEmails.mode = 'on';
+eq('on, back to test, then on again: a new starting point too, nobody hears what the tests told', [r, g.on(29), g.on('2027-02-03'), (absent(g, 'c3', '31', ['uidAnn']), g.on('2027-02-10'))], [[3, []], [], [], [ANN]]);
 function many(n, mode) { var db = world(); for (var i = 0; i < n; i++) db.users['uid' + String(1000 + i)] = brother('P' + i + ' Person'); db.settings.weeklyEmails.mode = mode || 'on'; return db; }
 g = script({ db: many(12, 'test') }); g.on(11); absent(g, 'c2', '17', Object.keys(g.db.users)); r = [20, 21, 22].map(function (d) { return g.on(d).length; });
 eq('ten tests a run, the rest the next day, never to a brother', [r, g.mail.filter(function (x) { return x.to !== REGENT; }).length], [[10, 6, 0], 0]);
@@ -111,6 +114,10 @@ g = started(['uidAnn', 'uidBen'], { refuse: function (to) { return to === 'ann@e
 eq('one refusal does not stop the others, and is tried again the next day', [r, g.on(21), g.on(22)], [[BEN], [ANN], []]);
 g = script({ db: many(9) }); g.on(11); absent(g, 'c2', '17', Object.keys(g.db.users)); var tries = 0; g.refuse = function () { tries++; return 'Backend is down'; }; r = g.on(20); g.refuse = null;
 eq('five refusals in a row: it stops, and all of them hear it the next day', [r, tries, g.on(21).length], [[], 5, 13]);
+g = script({ db: many(20) }); g.on(11); absent(g, 'c2', '17', Object.keys(g.db.users)); tries = 0; g.refuse = function () { return ++tries % 3 ? '' : 'Backend is down'; }; r = g.on(20).length;
+eq('refusals here and there: it goes on to the end', [r, tries, Object.keys(g.state().late).length], [16, 24, 8]);
+g = script(); g.db.ledger = { S27: { uidAnn: { d: { type: 'charge', item: 'Brother dues', amount: 250, date: '2027-01-02', dueDate: '2027-01-25' } } } }; g.on(6); g.on(13); absent(g, 'c2', '17', ['uidAnn']); g.refuse = function () { return 'Backend is down'; }; r = [g.on(18), g.state().late, /1 of them tried again tomorrow/.test(g.last())]; g.refuse = null;
+eq('a dues reminder that was refused comes the next day, and does not bring the changes along', [r, g.on(19), g.on(20)], [[[], {}, true], [['ann@example.org', 'Your dues']], [ANN]]);
 g = started(['uidAnn', 'uidBen']); tries = 0; g.refuse = function () { tries++; return 'Service invoked too many times for one day: email.'; }; g.on(20); eq('no emails left after all: it stops at the first', tries, 1);
 g = script({ db: many(300) }); g.on(11); absent(g, 'c2', '17', Object.keys(g.db.users)); g.stored = 0; r = g.on(20);
 eq('more than 250 is a mistake: one email, to regent@, and nothing is remembered', [r, /304 emails/.test(g.mail[0].body), g.stored, g.threw], [[[REGENT, 'The weekly emails stopped: too many']], true, 0, '']);
@@ -123,6 +130,12 @@ g = started(); g.db.settings.weeklyEmails.mode = 'off'; r = [20, 21].map(functio
 g = started(); g.locked = true; g.stored = 0; r = g.on(20); eq('the minutes are going out: it waits half a minute, then leaves it for tomorrow', [r, g.waited, g.stored, g.locked], [[], 30000, 0, true]);
 g.locked = false; eq('and tomorrow sends it, and gives the lock back', [g.on(21), g.locked], [[ANN], false]);
 eq('it is the lock of sendMinutes', /getScriptLock/.test(String(g.box.sendMinutes)) && /getScriptLock/.test(String(g.box.weeklyRun)), true);
+g = script(); g.on(11); g.db.excuses.S27.uidAnn = { e1: { eventText: 'x', kind: 'absent', status: 'pending', reason: 'SECRET REASON' } };
+eq('the Friday reminder: once, also when Friday runs twice, and again a week later', [15, 15, 16, 20, 22].map(function (d) { return g.on(d); }), [[CAM], [], [], [], [CAM]]);
+g.locked = true; r = g.on(29); g.locked = false; g.refuse = function () { return 'Backend is down'; };
+eq('a Friday that did not go out waits a week, and the log does not say otherwise', [r, /except a Friday reminder, which waits a week\.$/.test(g.last()), g.on('2027-02-05'), /, 0 of them tried again tomorrow/.test(g.last()), (g.refuse = null, g.on('2027-02-06')), g.on('2027-02-12')], [[], true, [], true, [], [CAM]]);
+g = script(); g.db.users.uidBen.positions = { community_service_chair: true, professional_development_chair: true }; g.db.service = { F26: { uidAnn: { s: { status: 'pending', hours: 1 } } } }; g.db.pdHours = { F26: { uidAnn: { p: { status: 'pending', hours: 1 } } } }; g.on(11);
+eq('entries of the semester before wait too', [g.on(15), /1 service entry to review\.\n- 1 PD entry to review\./.test(g.mail[0].body)], [[['ben@example.org', CAM[1]]], true]);
 [401, 503].forEach(function (code) { g = started(); g.down = code; g.stored = 0; r = g.on(20); eq('the database says ' + code + ': the run fails and says so', [r, g.stored, g.threw, g.locked, /Viewer/.test(g.last())], [[], 0, 'The weekly emails stopped. The log of this run says why.', false, code === 401]); g.down = 0; eq('and the next day makes up for it, after ' + code, g.on(21), [ANN]); });
 g = started(['uidAnn', 'uidBen']); var real = g.box.MailApp.getRemainingDailyQuota, calls = 0; g.box.MailApp.getRemainingDailyQuota = function () { if (++calls === 3) throw new Error('killed'); return 1500; }; r = g.on(20); g.box.MailApp.getRemainingDailyQuota = real;
 eq('a run that dies halfway: what went out is remembered, the others hear it the next day', [r, g.threw !== '', g.on(21)], [[ANN], true, [BEN]]);
@@ -154,6 +167,9 @@ eq('one trigger, never a second: every day around 6 pm in New York', [g.triggers
 g.triggers.push({ getHandlerFunction: function () { return 'weeklyRun'; } }, { getHandlerFunction: function () { return 'other'; } }); g.box.weeklyInstall(); eq('two that are there become one, others are left alone', g.triggers.map(function (t) { return t.getHandlerFunction(); }), ['weeklyRun', 'other']);
 g.box.weeklyRemove(); eq('weeklyRemove takes it away', g.triggers.map(function (t) { return t.getHandlerFunction(); }), ['other']);
 g = script({ me: 'sam@example.org' }); g.on(20, 'weeklyInstall'); eq('only regent@ can install it, or it would send as somebody else', [g.triggers.length, /regent@/.test(g.threw)], [0, true]);
+g = started(); g.box.weeklyInstall(); g.me = 'sam@example.org'; g.stored = 0; r = [g.on(20), /regent@/.test(g.last()), g.threw !== '']; g.on(20, 'weeklyRemove');
+eq('nor can another editor send with it, or believe that he stopped it', [r, g.stored, /regent@/.test(g.threw), g.triggers.length, /Removed|does not start/.test(g.logs.join())], [[[], true, true], 0, true, 1, false]);
+g.me = REGENT; g.box.weeklyRemove(); r = [g.triggers.length, /^Removed: 1\./.test(g.last())]; g.box.weeklyRemove(); eq('regent@ can, and with nothing there it says so', [r, /no trigger/.test(g.last())], [[0, true], true]);
 g = started(['uidAnn', 'uidBen']); g.logs = []; g.stored = 0; r = g.on(20, 'weeklyPreview');
 eq('the preview: limit, database, mode and how many of which kind; nothing sent or stored', [r, g.stored, g.logs], [[], 0, ['Emails left today: 1500.', 'The database can be read. Semester: S27. Mode: on.', '2027-01-20: 2 emails (changes 2), and a starting point without an email for 0. Nothing was sent or stored.']]);
 g = script({ quota: 100 }); delete g.db.settings.weeklyEmails; g.on(20, 'weeklyPreview'); eq('also while it is off and the limit is low', [/too few/.test(g.logs[0]), /Mode: off/.test(g.logs[1]), /^If it were on, .*for 4\./.test(g.logs[2])], [true, true, true]);
@@ -170,6 +186,11 @@ var gs = fs.readFileSync(path.join(root, 'portal/apps-script/RegentWeekly.gs'), 
 eq('ES5 like the rest: no arrow, let, const or template string', /=>|\b(?:let|const)\s|`/.test(gs.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), false);
 eq('no page loads it', fs.readdirSync(path.join(root, 'portal')).filter(function (f) { return /\.html$/.test(f) && /mail-core\.js/.test(fs.readFileSync(path.join(root, 'portal', f), 'utf8')); }), []);
 eq('the README says that it is not live, and how to start and stop it', ['not live', '--weekly', 'weeklyPreview', 'weeklyInstall', 'weeklyRemove', 'Realtime Database Viewer', '"test"', '"off"'].filter(function (x) { return readme.indexOf(x) === -1; }), []);
+
+r = fs.readFileSync(path.join(root, 'portal/apps-script/README.md'), 'utf8').split('## After a change')[1].split('\n## ')[0];
+eq('one command in each block to copy, or the second takes the place of the first', (readme.match(/```bash[\s\S]*?```/g) || []).map(function (b) { return b.split('pbcopy').length - 1 + (/#/.test(b) ? ' and a comment' : ''); }), ['1', '1']);
+eq('whoever pastes a change to the minutes is told about --weekly', /--weekly/.test(r), true);
+eq('and whoever starts a semester, which day keeps news from getting lost', [readme, fs.readFileSync(path.join(root, 'portal/docs/semester-checklist.md'), 'utf8')].map(function (t) { return /Thursday/.test(t); }), [true, true]);
 
 console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
 process.exit(fail ? 1 : 0);

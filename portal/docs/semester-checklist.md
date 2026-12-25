@@ -54,6 +54,8 @@ no page to settle it (the Treasurer can only charge it again in the new term: of
    set him back on User Management after Start. Dues follow the new statuses and never go to an approved Early
    Alumnus. If the preview says the status changes cannot be read, Start is held for everyone: the database rules may
    not be published, or the account lacks Member records.
+   Only once the weekly emails are on (built, not live): finish the End of semester steps, let the Wednesday evening run pass and start
+   on the Thursday. What changes between that run and the start is emailed to nobody.
    Then **Start the semester**. There is no undo, so check the preview carefully. Closing saves the term's numbers
    and its pledge list.
 4. **Semester Setup → 2** (creating events needs the attendance or standards capability, or admin): weekly chapters (first and last date, day, time, skipped weeks) → **Add these to the list
