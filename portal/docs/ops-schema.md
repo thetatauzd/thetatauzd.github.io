@@ -470,7 +470,7 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
 ## Bookkeeping
 
 ```
-changeLog/{term}/{push}   { type, where, detail, by, byName, at }   -- F26 holds old `sheetSync` rows from the retired refresh
+changeLog/{term}/{push, or a fixed key for emails}   { type, where, detail, by, byName, at }   -- F26 holds old `sheetSync` rows from the retired refresh
 imports/...                retired Refresh-from-sheet reports (F26): old mismatch and unmatched-name lists. Admin-only;
                           locked in Phase 7 (live 2026-12-16). Nothing reads or writes it any more.
 ```
@@ -589,9 +589,12 @@ Nothing of it is in the database. `js/message-core.js` (`MessageCore`, pure) hol
   writes the sender's name and first position from the account.
 - The script's properties hold the newest 15 emails (`mail:{id}`: group, subject, text, sender, time) and who got each (`mailed:{id}`:
   the first 12 characters of account ids). The id is made of the draft's random part and its words (`idOf` in `js/email.js`), so Send pressed
-  again, also after a reload or in another tab, goes on where it was, and changed text is another email. The same words to the same group within 7 days under another id are refused.
-- A draft stays in this device's `localStorage` (`tt-email:{uid}`) until it is sent or cleared. `changeLog/{term}` gets a line when a press
-  got an email further and the page heard of it: the subject, the group, and how many have it.
+  again, also after a reload or in another tab, goes on where it was, and changed text is another email. The same words to the same
+  group within 7 days under another id are refused.
+- A draft stays in this device's `localStorage` (`tt-email:{uid}`) until it is sent or cleared. Emails whose sending nobody saw end are in
+  `tt-email:{uid}:open` until the list under Sent says how far they got.
+- `changeLog/{term}/email-{id}-{how many have it}`: one line each time an email got further, with the subject and the group. The key makes
+  sure that no tab and no other officer writes it twice.
 - Statuses: Active, Co-op, Abroad and Pledge only. Alumni and pending sign-ups are in no group.
 
 ## Photos (no Firebase Storage)
