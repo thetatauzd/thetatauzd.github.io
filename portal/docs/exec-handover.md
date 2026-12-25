@@ -253,8 +253,8 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 - **Chapter calendar** (on portal Home): "Theta Tau Calendar", owned by regent@thetatauzd.org and public, id
   `c_e3cd2f2a09d31783e746aed225811361d871d8527283c4056172c572e4cf7fc3@group.calendar.google.com`. Its embed is the
   `data-calendar-src` in `portal/index.html`. It replaced the old thetataucalendar9@gmail.com calendar on 2026-12-21
-  (every event was copied). Add events there, signed in as regent@ or as someone it is shared with ("Make changes to
-  events"; regent@ sets that in the calendar's settings). The buttons above it on Home add it to a brother's own calendar.
+  (every event was copied). Add events there, signed in as regent@ or as someone it is shared with ("Make changes
+  and see all event details"; regent@ sets that in the calendar's settings). The buttons above it on Home add it to a brother's own calendar.
 - **Bylaws** (portal Resources): the public "Bylaws" folder in the chapter shared drive (Theta Tau Resource Bank →
   Bylaws), anyone with the link can view.
 - **GitHub** organisation Owners; **domain registrar** renewal; **Drive** ownership of the Budget sheet and the old

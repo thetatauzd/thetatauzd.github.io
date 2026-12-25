@@ -113,6 +113,7 @@ eq('calendar links: the three addresses', L.calendarLinks(EMBED + 'c_abc123%40gr
   apple: 'webcal://calendar.google.com/calendar/ical/c_abc123%40group.calendar.google.com/public/basic.ics', address: 'https://calendar.google.com/calendar/ical/c_abc123%40group.calendar.google.com/public/basic.ics' });
 eq('calendar links: an id in base64 with and without its padding, a holiday list first, and an embed code pasted with &amp;', [EMBED + 'Y19hYmMxQGdyb3VwLmNhbGVuZGFyLmdvb2dsZS5jb20', EMBED + 'Y19hYmMxQGdyb3VwLmNhbGVuZGFyLmdvb2dsZS5jb20%3D',
   EMBED + HOLIDAYS + '&src=c_abc1%40group.calendar.google.com', EMBED.replace(/&/g, '&amp;') + 'c_abc1%40group.calendar.google.com'].map(calId), ['c_abc1@group.calendar.google.com', 'c_abc1@group.calendar.google.com', 'c_abc1@group.calendar.google.com', 'c_abc1@group.calendar.google.com']);
+eq('calendar links: the first of two calendars', calId(EMBED + 'c_abc1%40group.calendar.google.com&src=other%40gmail.com'), 'c_abc1@group.calendar.google.com');
 eq('calendar links: a calendar kept in a Gmail account', calId(EMBED + 'example.chapter%40gmail.com'), 'example.chapter@gmail.com');
 eq('calendar links: none without a calendar in the address', ['', null, 'https://calendar.google.com/calendar/u/0/r', EMBED, EMBED + HOLIDAYS, EMBED + '%E0%A4%A', EMBED + '!!!', EMBED + 'x%22%3E%3Cimg%3E%40a.com'].map(calId), [null, null, null, null, null, null, null, null]);
 
