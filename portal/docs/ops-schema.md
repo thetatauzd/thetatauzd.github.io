@@ -588,8 +588,8 @@ Nothing of it is in the database. `js/message-core.js` (`MessageCore`, pure) hol
 - The page sends the id of the email, the group, the subject and the text, never addresses or a name. The script reads the people itself and
   writes the sender's name and first position from the account.
 - The script's properties hold the newest 15 emails (`mail:{id}`: group, subject, text, sender, time) and who got each (`mailed:{id}`:
-  the first 12 characters of account ids). The id is made with the draft and stays until the script has answered, so Send pressed
-  again goes on where it was. The same words to the same group within 7 days under another id are refused.
+  the first 12 characters of account ids). The id is made of the draft's random part and its words (`idOf` in `js/email.js`), so Send pressed
+  again, also after a reload or in another tab, goes on where it was, and changed text is another email. The same words to the same group within 7 days under another id are refused.
 - A draft stays in this device's `localStorage` (`tt-email:{uid}`) until it is sent or cleared. `changeLog/{term}` gets a line when a press
   got an email further and the page heard of it: the subject, the group, and how many have it.
 - Statuses: Active, Co-op, Abroad and Pledge only. Alumni and pending sign-ups are in no group.

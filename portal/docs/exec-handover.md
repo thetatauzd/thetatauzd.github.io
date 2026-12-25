@@ -85,7 +85,7 @@ setup, Chapter settings), Help (Officer guide). A heading shows only with a page
 | Page | Opens with | What it does |
 |---|---|---|
 | Attendance | attendance or standards | Add, edit or remove events; roll call (Everyone present, mark Absent, Save); E, L and ? letters from excuse flags; Lock In events |
-| Write minutes | attendance | The Scribe's page: a draft that saves itself, filled in from roll call and the chapter slides (closed parts left out), then a last look and Publish, with an email to every brother from regent@ (once its script is set up); Copy for email |
+| Write minutes | attendance | The Scribe's page: a draft that saves itself, filled in from roll call and the chapter slides (closed parts left out), then a last look and Publish, with an email to every brother from regent@; Copy for email |
 | Email the chapter | members | Exec writes an email to one group (brothers, Active, away, pledges, everyone with a position, exec); the regent@ script sends one to each and keeps who got it, so nothing goes twice and the rest can follow the next day |
 | Demerits | standards or settings (settings alone is read-only) | Demerit dashboard, excuse queue (approve, deny, bulk, link an unlisted event), adjustments, standing overrides, roll-over edits, **Download term backup (JSON)** |
 | Treasurer | finance | Charge dues and PNM dues, trips (no shirts or other purchases), payments, plans, waivers, **reverse** and **reverse charge**, buy-outs, Overpaid note, balances, Export to Excel. Current term only |

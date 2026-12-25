@@ -1,16 +1,18 @@
 /**
  * Email the chapter (members capability: exec). An officer writes a message, looks at it as it will arrive, and the regent@
  * script (js/regent-mail.js) sends it to everyone in the group, one email each. The script reads the addresses itself and
- * keeps who got what under the email's id, so pressing Send again never sends it twice. That is why the id stays with the
- * draft until the script has answered; changing the text after Send was pressed makes it a new email. The draft is kept on this device only. Tests: scripts/email-page-tests.js.
+ * keeps who got what under the email's id, so pressing Send again never sends it twice. The id is made from the words
+ * themselves: the same draft has the same id after a reload, and changed text is another email. The draft is kept on this
+ * device only. Tests: scripts/email-page-tests.js.
  */
 (function (global) {
   'use strict';
   var C = global.OpsCore, X = global.MessageCore, Mail = global.RegentMail, esc = C.esc;
   var ROUNDS = 5;                                             // the script stops after a few minutes and is asked again
   var me = null, settings = null, users = {}, busy = false;
-  var id = '', tried = false, before = '';                    // of the draft: Send was pressed and it is not known yet what came of it; the id it had before it was changed after that
+  var seed = '', last = null;                                 // of the draft: the random part of its id, and { id, logged } of an email from it whose sending nobody saw end
   var quota = null, sentList = null, old = false;             // what the script said last: emails left today, what was sent, and whether it knows this page
+  var asks = 0;
   var OLD = 'This page cannot send yet: the regent@ script has to be updated. Tell whoever looks after the website ("After a change" in portal/apps-script/README.md).';
   function $(x) { return document.getElementById(x); }
   function show(x, on) { $(x).classList.toggle('hidden', !on); }
@@ -22,16 +24,24 @@
   // ── The draft ──
 
   function draftKey() { return 'tt-email:' + me.uid; }
-  function newId() { var s = ''; while (s.length < 20) s += Math.random().toString(36).slice(2); return s.slice(0, 20); }
-  function read() { return { id: id, group: $('em-group').value, subject: $('em-subject').value, text: $('em-text').value, tried: tried, before: before }; }
-  function keep() { try { localStorage.setItem(draftKey(), JSON.stringify(read())); } catch (e) { /* no room or not allowed: the text is still on the screen */ } }
-  function fill(m) {
-    id = m.id || newId(); tried = !!m.tried; before = m.before || ''; $('em-group').value = X.group(m.group) ? m.group : ''; $('em-subject').value = m.subject || ''; $('em-text').value = m.text || ''; grow();
+  function newSeed() { var s = ''; while (s.length < 12) s += Math.random().toString(36).slice(2); return s.slice(0, 12); }
+  /** What the script knows about an id is always about exactly these words to this group, so the page cannot take one email for another. */
+  function idOf(m) {
+    var s = JSON.stringify(X.clean(m)), a = 5381, b = 7, i;
+    for (i = 0; i < s.length; i++) { a = (a * 33) ^ s.charCodeAt(i); b = (b * 31 + s.charCodeAt(i)) | 0; }
+    return seed + [a, b].map(function (n) { return ('000000' + (n >>> 0).toString(36)).slice(-7); }).join('');
   }
-  /** A draft whose sending nobody saw end: once it is put away, the log says how far it got. */
-  function leave() { var out = tried && row(id); if (out) log(out, out); }
-  function changed() { if (tried) { leave(); before = id; id = newId(); tried = false; } keep(); }
-  function clear() { fill({}); try { localStorage.removeItem(draftKey()); } catch (e) { /* nothing was kept */ } }
+  function read() { var m = { group: $('em-group').value, subject: $('em-subject').value, text: $('em-text').value, seed: seed, last: last }; m.id = idOf(m); return m; }
+  function kept() { try { return JSON.parse(localStorage.getItem(draftKey()) || 'null'); } catch (e) { return null; } }
+  function keep() { try { localStorage.setItem(draftKey(), JSON.stringify(read())); } catch (e) { /* no room or not allowed: the text is still on the screen */ } }
+  /** All tabs share one kept draft: only typing may write over what another tab has kept. */
+  function mine() { var k = kept(); return !k || k.id === read().id; }
+  function fill(m) {
+    seed = m.seed || newSeed(); last = m.last || null; $('em-group').value = X.group(m.group) ? m.group : ''; $('em-subject').value = m.subject || ''; $('em-text').value = m.text || ''; grow();
+  }
+  function clear() { var own = mine(); fill({}); try { if (own) localStorage.removeItem(draftKey()); } catch (e) { /* nothing was kept */ } }
+  /** An email whose sending nobody saw end gets its line in the change log once a list says how far it got. */
+  function settle(x) { var out = x && !x.logged && row(x.id); if (out) { x.logged = true; log(out, out, { code: 'network' }); } return !!out; }
   function grow() { var n = $('em-text'); if (n.scrollHeight) { n.style.height = 'auto'; n.style.height = n.scrollHeight + 2 + 'px'; } }
 
   // ── What was sent ──
@@ -49,9 +59,15 @@
     }).join('') : sentList ? '<li class="section-empty">Nothing sent from here yet.</li>' : '';
     $('em-sent').querySelectorAll('.em-rest').forEach(function (b) { b.disabled = busy; b.addEventListener('click', function () { sendRest(this.getAttribute('data-id')); }); });
   }
-  /** Never fails: without the list a message can still be written. sentList is null when it could not be read. */
+  /** Never fails: without the list a message can still be written. sentList is null when it could not be read. An answer that a later one has overtaken is dropped. */
   function loadSent() {
-    return Mail.messages().then(function (r) { quota = r.quota; sentList = r.messages || []; old = false; renderSent(); }, function (err) {
+    var ask = ++asks;
+    return Mail.messages().then(function (r) {
+      if (ask !== asks) return;
+      quota = r.quota; sentList = r.messages || []; old = false; renderSent();
+      if (!busy && settle(last) && mine()) keep();   // busy: send() writes the line itself
+    }, function (err) {
+      if (ask !== asks) return;
       quota = null; sentList = null; old = err.code === 'bad-request'; renderSent();
       if (!old) $('em-quota').textContent = 'Could not read what was sent: ' + err.message;
     }).then(notes);
@@ -62,10 +78,10 @@
   /** What to know before sending, and whether the buttons work: read again whenever the number of emails left is. */
   function notes() {
     if ($('review').classList.contains('hidden')) return;
-    var m = read(), n = to(m.group).length, out = row(id), warn = X.warnings(m).map(function (w) { return 'It has ' + w + ' in it. Is that meant?'; });
+    var m = read(), n = to(m.group).length, out = row(m.id), first = last && last.id !== m.id ? last.id : '', warn = X.warnings(m).map(function (w) { return 'It has ' + w + ' in it. Is that meant?'; });
     if (old) warn.push(OLD);
     else if (out) warn.push(out.left ? 'Part of it already went out: ' + have(out) + ' Press Send to finish it: nobody gets it twice.' : 'This email already went out: ' + have(out) + ' For a new one, go back and write over it.');
-    else if (before && (row(before) || !sentList)) warn.push((row(before) ? 'The email you had here before already went out: ' + have(row(before)) : 'It is not known whether the email you had here before went out.') + ' This one is a new email.');
+    else if (first && (row(first) || !sentList)) warn.push((row(first) ? 'The email you had here before already went out: ' + have(row(first)) : 'It is not known whether the email you had here before went out.') + ' This one is a new email.');
     if (!old && !out && quota !== null && quota < n) warn.push(quota === 0 ? 'regent@ has no emails left today. Your text stays here on this device: reload this page tomorrow and send it then.' : 'regent@ can only send ' + more(quota) + '. The rest get it when you press Send to the others in the list under Sent, tomorrow or later.');
     $('rv-warn').innerHTML = warn.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join(''); show('rv-warn', warn.length > 0);
     $('btn-send').textContent = out && out.left ? 'Send to the other ' + out.left : 'Send to ' + people(n);
@@ -133,16 +149,21 @@
     var m = read(), n = to(m.group).length, out = row(m.id);
     if (!confirm(out ? 'Send this to everyone who does not have it yet?' : 'Send this to ' + people(n) + ' now (' + X.group(m.group).to + ')? It cannot be taken back.')) return Promise.resolve();
     return step('Sending. Keep this page open.', function () {
-      tried = true; keep();
+      var again = last && last.id === m.id ? last : null, first = again ? null : last, own = mine();
+      last = { id: m.id, logged: !!again && again.logged }; if (own) keep();
       return sendAll(m).then(function (r) {
         var err = r.err;
-        if (err && err.code === 'changed') {   // the text was changed after part of it went out: from here on it is an email of its own
-          before = id; id = newId(); tried = false; keep();
+        settle(first);
+        if (err && err.code === 'changed') {   // the script has other words under this id, which idOf() should make impossible: another id, never taken for sent
+          seed = newSeed(); last = null; keep();
           throw new Error(err.message + ' To finish that one, use the list under Sent. To send this text to everyone as a new email, press Send again.');
         }
-        if (r.at) { log(m, r.at, err); clear(); back(); return tell(r.at, err); }   // the script has it: the list goes on from here
-        // No answer is not a no. The id stays, so the same button goes on where it was.
-        if (!UNSURE.test(err.code || '')) { tried = false; keep(); }
+        if (r.at) {   // the script has it: the list goes on from here
+          if (!out || r.at.sent > out.sent || (again && !again.logged)) log(m, r.at, err);   // not again when this press got it no further
+          clear(); back(); return tell(r.at, err);
+        }
+        // No answer is not a no. The words stay, and with them the id, so the same button goes on where it was.
+        if (!UNSURE.test(err.code || '') && (sentList || !again)) { last = null; if (own) keep(); }
         throw new Error(UNSURE.test(err.code || '') ? 'It is not known yet whether it went out: ' + err.message + ' Press Send again in a few minutes: nobody gets it twice.' : (sentList ? 'It did not go out: ' : 'Nothing went out this time: ') + err.message);
       });
     });
@@ -167,11 +188,10 @@
       return Promise.all([PortalOps.loadSettings(), PortalOps.loadUsers()]).then(function (r) {
         settings = r[0]; users = r[1];
         $('em-group').innerHTML = '<option value="">Pick a group</option>' + X.GROUPS.map(function (g) { return '<option value="' + g.key + '">' + esc(g.label) + ': ' + to(g.key).length + '</option>'; }).join('');
-        var kept = null; try { kept = JSON.parse(localStorage.getItem(draftKey()) || 'null'); } catch (e) { kept = null; }
-        fill(kept || {});
-        $('em-form').addEventListener('input', function (e) { changed(); if (e.target.id === 'em-text') grow(); });
+        fill(kept() || {});
+        $('em-form').addEventListener('input', function (e) { keep(); if (e.target.id === 'em-text') grow(); });
         $('btn-look').addEventListener('click', look); $('btn-back').addEventListener('click', function () { back(); say(''); $('btn-look').focus(); });
-        $('btn-clear').addEventListener('click', function () { var m = X.clean(read()); if (!(m.subject || m.text) || confirm('Clear what you wrote?')) { leave(); clear(); show('em-bad', false); say(''); } });
+        $('btn-clear').addEventListener('click', function () { var m = X.clean(read()); if (!(m.subject || m.text) || confirm('Clear what you wrote?')) { var x = last; clear(); show('em-bad', false); say(''); if (x && !x.logged) loadSent().then(function () { settle(x); }); } });
         $('btn-send').addEventListener('click', send); $('btn-test').addEventListener('click', test);
         global.addEventListener('beforeunload', function (e) { if (busy) { e.preventDefault(); e.returnValue = ''; } });
         show('page-status', false); show('page-body', true); grow();

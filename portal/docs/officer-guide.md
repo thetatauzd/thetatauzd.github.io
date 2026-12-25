@@ -52,6 +52,7 @@ it to Lock In would credit it twice).
 - Nobody gets the same email twice, also when you lose signal and press Send again. A sent email cannot be taken back.
 - Leave out ritual, names next to demerits or money, and in an email to pledges anything about chapter or a pledge.
 - For chapter minutes use Write minutes; for alumni and friends of the chapter use Newsletters.
+- The page needs Member records and one more capability that can read the brothers, such as Attendance. Every exec position has both.
 
 **Write minutes** (Chapter Ops menu)
 1. Take roll first. Then press **Write up Chapter ...**: it picks the latest chapter without minutes and fills in the title,

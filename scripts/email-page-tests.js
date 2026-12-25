@@ -1,7 +1,7 @@
 /**
  * Email the chapter: the pure part (portal/js/message-core.js) and the page run for real (email.html + js/email.js) on the
  * small test DOM, with a pretended regent@ script. What the script itself does is in regent-gateway-tests.js. Above all:
- * the right people are counted, nothing goes out without a yes, and an email keeps its id until the script has answered.
+ * the right people are counted, nothing goes out without a yes, and an email's id is made of its words, so no other text is taken for it.
  * Invented names. Never touches the live database. Usage: node scripts/email-page-tests.js
  */
 'use strict';
@@ -75,7 +75,7 @@ function page(o) {
 }
 
 (async function () {
-  var p = await page(), first, again;
+  var p = await page(), first, again, g, s, q;
   eq('every group with its count', p.$('em-group').innerHTML.match(/: \d+/g).join(''), ': 4: 2: 2: 6: 2: 2: 1');
   has('what regent@ has left', p.text('em-quota'), /1500 more emails today/);
   await p.click('btn-look'); eq('nothing filled in: it says what is missing and stays', [p.all('#em-bad li').length, p.hidden('review')], [3, true]);
@@ -86,7 +86,7 @@ function page(o) {
   await p.click('btn-test'); eq('a test is a test', p.sent.map(function (m) { return m.test; }), [true]); has('and says so', p.text('em-status'), /only/);
   p.answer = function () { return false; }; await p.click('btn-send'); eq('no to the question: nothing goes out', [p.sent.length, p.asked.length], [1, 1]); has('the question says how many and that it is final', p.asked[0], /2 people.*every Active brother.*cannot be taken back/);
   p.answer = null; await p.click('btn-send');
-  eq('yes: once, with what was written', p.sent.slice(1).map(function (m) { return [m.test, m.group, m.subject, m.text, /^[a-z0-9]{20}$/.test(m.id)]; }), [[false, 'active', 'Chapter Sunday', 'At 7.', true]]);
+  eq('yes: once, with what was written', p.sent.slice(1).map(function (m) { return [m.test, m.group, m.subject, m.text, /^[a-z0-9]{26}$/.test(m.id)]; }), [[false, 'active', 'Chapter Sunday', 'At 7.', true]]);
   has('it says so', p.text('em-status'), /^Sent to 2 people\.$/); eq('and the form is empty for the next one, with another id', [p.$('em-subject').value, p.hidden('review'), Object.keys(p.store).length], ['', true, 0]);
   has('who sent what to how many is in the change log', JSON.stringify(p.db.get('changeLog/S27')), /Emailed \\"Chapter Sunday\\" to every Active brother: 2 of 2/);
 
@@ -100,6 +100,7 @@ function page(o) {
   eq('and pressing again is the same email', [p.sent[0].id === p.sent[1].id, p.text('em-status')], [true, 'Sent to 2 people.']);
   p = await page({ answers: ['changed', { sent: 2, left: 0, failed: 0 }] }); p.write('active', 'S', 'T2'); await p.click('btn-look'); await p.click('btn-send');
   has('changed after part of it went out: what the two ways are', p.text('em-status'), /list under Sent.*as a new email/); await p.click('btn-send'); eq('then it is a new one', p.sent[0].id === p.sent[1].id, false);
+  p = await page({ answers: [{ sent: 1, left: 1, failed: 0 }, 'not-allowed'] }); p.write('active', 'S', 'T'); await p.click('btn-look'); await p.click('btn-send'); has('a plain no halfway: how far it got', p.text('em-status'), /^1 of 2 people have it\. Then it stopped: Code not-allowed\./); has('and the log has no "maybe"', JSON.stringify(p.db.get('changeLog/S27')), /: 1 of 2"/);
   p = await page({ answers: ['not-allowed'] }); p.write('active', 'S', 'T'); await p.click('btn-look'); await p.click('btn-send'); has('a plain no', p.text('em-status'), /^It did not go out: Code not-allowed\./); eq('and it can be tried again', [p.$('btn-send').disabled, p.$('em-form').disabled], [false, false]);
   p = await page({ answers: [{ sent: 1, left: 0, failed: 1 }] }); p.write('active', 'S', 'T'); await p.click('btn-look'); await p.click('btn-send'); has('an address that does not work can be tried again', p.text('em-status') + p.$('em-sent').innerHTML, /^1 of 2 people have it\. Google refused 1 address\. For the rest, press Send to the other 1 under Sent\. If Google keeps refusing.*1 address did not work.*Send to the other 1</);
 
@@ -128,7 +129,8 @@ function page(o) {
 
   // ── The draft ──
   first = {}; p = await page({ store: first }); p.write('active', 'Half', 'written'); again = await page({ store: first });
-  eq('a reload keeps what was written, and its id', [again.$('em-subject').value, again.$('em-text').value, JSON.parse(first['tt-email:a']).id.length], ['Half', 'written', 20]);
+  eq('a reload keeps what was written, and its id', [again.$('em-subject').value, again.$('em-text').value, JSON.parse(first['tt-email:a']).id.length], ['Half', 'written', 26]);
+  s = JSON.parse(first['tt-email:a']).id; again.write('active', 'Half', 'written!'); q = JSON.parse(first['tt-email:a']).id; again.write('pledges', 'Half', 'written'); g = JSON.parse(first['tt-email:a']).id; again.write('active', 'Half', 'written  '); eq('one letter or another group is another email; the same words again are the same one', [new Set([s, q, g]).size, JSON.parse(first['tt-email:a']).id === s], [3, true]);
   await again.click('btn-clear'); eq('Clear asks, then empties it', [again.asked.length, again.$('em-text').value, Object.keys(first).length], [1, '', 0]);
   p = await page({ store: { 'tt-email:a': '{broken' } }); eq('a broken copy is no draft', p.$('em-text').value, '');
 
@@ -138,10 +140,10 @@ function page(o) {
     var g = bench.gateway(o); g.net = {}; g.log = makeDb(JSON.parse(JSON.stringify(g.db)));
     g.db.users.EX = { name: 'Eve Exec', email: 'eve@example.com', status: 'active', role: 'brother', positions: { treasurer: true }, perms: { members: true, attendance: true } }; return g;
   }
-  /** net[action]: 'down' the script never hears it, 'lost' its answer never comes back; for one call, or with '!' until changed. */
+  /** net[action]: 'down' the script never hears it, 'lost' its answer never comes back, 'late' it comes when the test calls g.late(); for one call, or with '!' until changed. */
   function client(g, uid) {
     var b = { firebase: { auth: function () { return { currentUser: { getIdToken: function () { return Promise.resolve('tok-' + uid); } } }; } },
-      fetch: function (url, q) { var body = JSON.parse(q.body), how = g.net[body.action] || '', r; if (how && !/!/.test(how)) g.net[body.action] = ''; if (/down/.test(how)) return Promise.reject(new Error('offline')); r = g.post(body); return /lost/.test(how) ? Promise.reject(new Error('offline')) : Promise.resolve({ json: function () { return Promise.resolve(r); } }); } };
+      fetch: function (url, q) { var body = JSON.parse(q.body), how = g.net[body.action] || '', r; if (how && !/!/.test(how)) g.net[body.action] = ''; if (/down/.test(how)) return Promise.reject(new Error('offline')); r = g.post(body); if (/late/.test(how)) return new Promise(function (go) { g.late = function () { go({ json: function () { return Promise.resolve(r); } }); }; }); return /lost/.test(how) ? Promise.reject(new Error('offline')) : Promise.resolve({ json: function () { return Promise.resolve(r); } }); } };
     b.window = b; vm.createContext(b); vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'portal', 'js', 'regent-mail.js'), 'utf8'), b); return b.RegentMail;
   }
   function visit(g, uid, store) {
@@ -156,7 +158,6 @@ function page(o) {
   }
   function logged(g) { var l = g.log.get('changeLog/S27') || {}; return Object.keys(l).map(function (k) { return /(\d+ of \d+)/.exec(JSON.stringify(l[k]))[1]; }); }
   function twice(g) { return g.to().length - new Set(g.to()).size; }
-  var g, s, q;
   g = chapter(); p = await visit(g, 'EX', {}); s = await p.go(); eq('all of it in one go', [s, g.to().sort(), logged(g), p.$('em-text').value], ['Sent to 4 people.', ['ada@example.com', 'ben@example.com', 'eve@example.com', 'sam@example.com'], ['4 of 4'], '']);
 
   g = chapter({ quota: 3 }); p = await visit(g, 'EX', {}); s = await p.go(); has('the day runs out halfway: how many have it and what to do', s, /^3 of 4 people have it\. For the rest, press Send to the other 1 under Sent, tomorrow if regent@ has no emails left today\.$/);
@@ -187,13 +188,36 @@ function page(o) {
   g.locked = false; await p.click('btn-send'); eq('then the pledge gets it', [p.text('em-status'), g.to()[4], g.mail.length, logged(g)], ['Sent to 1 person.', 'pat@example.com', 5, ['4 of 4', '1 of 1']]);
 
   kept = {}; g = chapter({ quota: 3 }); g.net = { sendMessage: 'lost' }; p = await visit(g, 'EX', kept); g.net.messages = 'down!'; await p.go(); await p.click('btn-back'); p.write('active', 'Dues', 'Pay by Monday.'); await p.click('btn-look'); has('no list to look in: it says that it does not know', p.text('rv-warn'), /^It is not known whether the email you had here before went out\./);
-  g.net.messages = ''; g.quota = 100; await p.click('btn-send'); eq('the corrected text goes to everyone, and the first one can still be finished', [p.text('em-status'), g.mail.length, p.all('.em-rest').length], ['Sent to 4 people.', 7, 1]);
+  g.net.messages = ''; g.quota = 100; await p.click('btn-send'); eq('the corrected text goes to everyone, and the first one can still be finished', [p.text('em-status'), g.mail.length, p.all('.em-rest').length, logged(g)], ['Sent to 4 people.', 7, 1, ['3 of 4', '4 of 4']]);
   await p.rest(); eq('finished', [g.mail.length, new Set(g.mail.map(function (x) { return x.to + x.body; })).size], [8, 8]);
 
   kept = {}; g = chapter({ quota: 3 }); g.net = { sendMessage: 'lost' }; p = await visit(g, 'EX', kept); g.net.messages = 'down!'; await p.go(); g.net.messages = ''; g.quota = 100; p = await visit(g, 'EX', kept); await p.click('btn-look');
   has('a reload after part of it went out', p.text('rv-warn'), /^Part of it already went out: 3 of 4 people have it\. Press Send to finish it/); eq('the button says for how many', p.text('btn-send'), 'Send to the other 1'); await p.click('btn-send'); eq('it asks the right question and finishes it', [p.asked[0], p.text('em-status'), g.mail.length, twice(g)], ['Send this to everyone who does not have it yet?', 'Sent to 4 people.', 4, 0]);
   kept = {}; g = chapter(); g.net = { sendMessage: 'lost' }; p = await visit(g, 'EX', kept); g.net.messages = 'down!'; await p.go(); g.net.messages = ''; p = await visit(g, 'EX', kept); await p.click('btn-clear'); eq('Clear on one that went out: in the log too', [logged(g), Object.keys(kept).length], [['4 of 4'], 0]);
-  kept = {}; g = chapter({ quota: 0 }); p = await visit(g, 'EX', kept); g.quota = 100; p.write('active', 'Dues', 'x'); g.refuse = function () { return 'Backend is down'; }; await p.click('btn-look'); await p.click('btn-send'); s = JSON.parse(kept['tt-email:EX']); p.write('active', 'Dues', 'xy'); eq('a plain no is over: changing the text after it says nothing about an earlier email', [s.tried, JSON.parse(kept['tt-email:EX']).id === s.id], [false, true]);
+  kept = {}; g = chapter({ quota: 0 }); p = await visit(g, 'EX', kept); g.quota = 100; p.write('active', 'Dues', 'x'); g.refuse = function () { return 'Backend is down'; }; await p.click('btn-look'); await p.click('btn-send'); await p.click('btn-back'); p.write('active', 'Dues', 'xy'); g.net.messages = 'down!'; await p.click('btn-look'); eq('a plain no is over: changing the text after it says nothing about an earlier email', [JSON.parse(kept['tt-email:EX']).last, p.hidden('rv-warn')], [null, true]);
+
+  // The same draft in two tabs, and answers that come late: found by the last reviewer.
+  function lines(g) { var l = g.log.get('changeLog/S27') || {}; return Object.keys(l).map(function (k) { return /to every[^"]*/.exec(JSON.stringify(l[k]))[0]; }); }
+  kept = {}; g = chapter(); p = await visit(g, 'EX', kept); p.write('active', 'Dues', 'Pay by Friday.'); q = await visit(g, 'EX', kept); await p.click('btn-look'); await p.click('btn-send'); q.write('pledges', 'Exam', 'Study.'); await q.click('btn-look');
+  eq('sent in the first tab, written over in the second: a new email', [q.hidden('rv-warn'), q.text('btn-send')], [true, 'Send to 1 person']); g.locked = true; await q.click('btn-send'); g.locked = false;
+  has('and never taken for sent', q.text('em-status'), /^It is not known yet/); eq('its text stays', [q.$('em-text').value, JSON.parse(kept['tt-email:EX']).text, lines(g)], ['Study.', 'Study.', ['to every Active brother: 4 of 4']]);
+  kept = {}; g = chapter(); p = await visit(g, 'EX', kept); p.write('active', 'Dues', 'Pay by Friday.'); q = await visit(g, 'EX', kept); await p.click('btn-look'); q.write('pledges', 'Exam', 'Study.'); await p.click('btn-send'); eq('the first tab sends: what the second one has kept stays', [p.text('em-status'), (JSON.parse(kept['tt-email:EX'] || '{}')).text], ['Sent to 4 people.', 'Study.']);
+  kept = {}; g = chapter(); p = await visit(g, 'EX', kept); p.write('active', 'Dues', 'Pay by Friday.'); q = await visit(g, 'EX', kept); await p.click('btn-look'); await p.click('btn-send'); await q.click('btn-look'); has('the same words in the second tab: it already went out', q.text('rv-warn'), /^This email already went out: 4 of 4/); await q.click('btn-send'); eq('Send there puts it away: nobody twice, one line', [q.text('em-status'), g.mail.length, lines(g).length], ['Sent to 4 people.', 4, 1]);
+
+  kept = {}; g = chapter(); g.net = { sendMessage: 'lost' }; p = await visit(g, 'EX', kept); g.net.messages = 'down!'; await p.go(); g.db.users.EX.perms = {}; await p.click('btn-send'); has('lost, then a plain no', p.text('em-status'), /^Nothing went out this time/); g.db.users.EX.perms = { members: true, attendance: true };
+  p = await visit(g, 'EX', kept); p.write('pledges', 'Exam', 'Study.'); await p.click('btn-look'); has('the first press is still open: other words ask about it', p.text('rv-warn'), /^It is not known whether the email you had here before went out/); await p.click('btn-send'); eq('and are not taken for it', [p.text('em-status'), g.mail.length], ['Sent to 1 person.', 5]);
+
+  async function lost(o) { kept = {}; g = chapter(o); g.net = { sendMessage: 'lost' }; p = await visit(g, 'EX', kept); g.net.messages = 'down!'; await p.go(); }
+  await lost(); g.net.messages = ''; p = await visit(g, 'EX', kept); 'Study.'.split('').forEach(function (c, i, all) { p.write('pledges', 'Exam', all.slice(0, i + 1).join('')); }); p = await visit(g, 'EX', kept); await p.click('btn-look');
+  has('written over letter by letter, then a reload: it still knows about the one before', p.text('rv-warn'), /^The email you had here before already went out: 4 of 4/); eq('which has one line in the log', lines(g), ['to every Active brother: 4 of 4']); await p.click('btn-send'); p.write('active', 'Next', 'Hi.'); await p.click('btn-look'); eq('the next email has no such note', p.hidden('rv-warn'), true);
+  await lost(); g.net.messages = ''; await visit(g, 'EX', kept); await visit(g, 'EX', kept); eq('opened twice after it: one line', lines(g).length, 1);
+  await lost(); g.net.messages = ''; await p.click('btn-test'); await p.click('btn-send'); eq('a test, then Send again: one line too', [p.text('em-status'), lines(g).length], ['Sent to 4 people.', 1]);
+  await lost(); await p.click('btn-back'); p.write('pledges', 'Exam', 'Study.'); g.net.messages = ''; await p.click('btn-look'); eq('the list was down when it was written over: in the log once the list is back', lines(g), ['to every Active brother: 4 of 4']);
+  await lost(); g.net.messages = ''; await p.click('btn-clear'); await p.click('btn-look'); eq('the same with Clear', [lines(g), Object.keys(kept).length], [['to every Active brother: 4 of 4'], 0]);
+  await lost({ quota: 2 }); g.net.messages = ''; p = await visit(g, 'EX', kept); eq('halfway: the log says that it may go on', lines(g), ['to every Active brother: 2 of 4, maybe still going out']); g.quota = 100; await p.click('btn-look'); await p.click('btn-send'); eq('finished: without it', lines(g)[1], 'to every Active brother: 4 of 4');
+  g = chapter({ quota: 3 }); p = await visit(g, 'EX', {}); await p.go(); eq('the day ran out: that is known, so not "maybe"', lines(g), ['to every Active brother: 3 of 4']);
+
+  g = chapter(); p = await visit(g, 'EX', {}); p.write('pledges', 'Exam', 'Study.'); g.net.messages = 'late'; p.$('btn-look').fire('click'); await p.click('btn-send'); g.late(); await p.click('btn-look'); has('a list that comes late does not replace a newer one', p.$('em-sent').innerHTML, /Sent to 1</);
 
   g = chapter({ quota: 6 }); p = await visit(g, 'EX', {}); await p.go(); g.quota = 100; p.write('active', 'Next', 'Hi.'); await p.click('btn-look'); eq('the next day in the same tab: today\'s number, no warning', [p.hidden('rv-warn'), /100 more/.test(p.text('em-quota'))], [true, true]);
   g = chapter({ quota: 2 }); p = await visit(g, 'EX', {}); await p.go(); g.quota = 1; q = await visit(g, 'AD', {}); g.post({ action: 'sendMessage', idToken: 'tok-EX', id: g.box.messages().messages[0].id }); g.locked = true; await q.rest(); eq('somebody else\'s press got it further: not in the log under his name', logged(g), ['2 of 4']); g.locked = false;
