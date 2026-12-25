@@ -140,7 +140,7 @@ portal/
 ├── portal-links.html, site-admin.html   # Admin: home page links, public rush page
 ├── ops-tests.html       # Test page (pure code, invented names)
 ├── docs/                 # exec-handover.md, officer-guide.md, semester-checklist.md, ops-schema.md, specs/, plans/ (not served)
-├── apps-script/          # RosterGateway.gs (sign-up autofill, Brother List sync), NewsletterGateway.gs, RegentGateway.gs (slides in, minutes out), setup README
+├── apps-script/          # RosterGateway.gs (sign-up autofill, Brother List sync), NewsletterGateway.gs, RegentGateway.gs (slides in, minutes out), RegentWeekly.gs (weekly emails: built, not live), setup README
 │
 ├── css/
 │   └── portal.css        # All portal styles: Collegiate heritage tokens at the top; shared header, cards,

@@ -4,19 +4,27 @@
  * three files it uses, so the script sorts slides and writes the email exactly as the portal does.
  * Usage: node scripts/regent-script.js | pbcopy      then paste over everything in Code.gs, save, and deploy a new version.
  *        node scripts/regent-script.js --manifest    prints appsscript.json (its permissions)
+ * With --weekly either one has the weekly emails too. They are built and NOT live: without --weekly nothing of them is
+ * printed. See portal/apps-script/README.md, "Weekly emails".
  */
 'use strict';
 var fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
 var FILES = ['portal/js/ops-core.js', 'portal/js/minutes-core.js', 'portal/js/minutes-import.js', 'portal/apps-script/RegentGateway.gs'];
+var WEEKLY = ['portal/js/mail-core.js', 'portal/apps-script/RegentWeekly.gs'];
+var WEEKLY_SCOPES = ['https://www.googleapis.com/auth/firebase.database', 'https://www.googleapis.com/auth/script.scriptapp'];
 var MANIFEST = {
   timeZone: 'America/New_York', exceptionLogging: 'STACKDRIVER', runtimeVersion: 'V8',
   dependencies: { enabledAdvancedServices: [{ userSymbol: 'Slides', version: 'v1', serviceId: 'slides' }] },
   oauthScopes: ['https://www.googleapis.com/auth/script.external_request', 'https://www.googleapis.com/auth/presentations.readonly', 'https://www.googleapis.com/auth/script.send_mail', 'https://www.googleapis.com/auth/userinfo.email'],
   webapp: { executeAs: 'USER_DEPLOYING', access: 'ANYONE_ANONYMOUS' }
 };
-function script() {
+function script(weekly) {
   return '// Made by scripts/regent-script.js from the files named below. Change them in the repository, never here.\nvar window = globalThis;\n\n' +
-    FILES.map(function (f) { return '// ===== ' + f + ' =====\n' + fs.readFileSync(path.join(root, f), 'utf8').trim() + '\n'; }).join('\n');
+    (weekly ? FILES.concat(WEEKLY) : FILES).map(function (f) { return '// ===== ' + f + ' =====\n' + fs.readFileSync(path.join(root, f), 'utf8').trim() + '\n'; }).join('\n');
 }
-module.exports = { script: script, MANIFEST: MANIFEST };
-if (require.main === module) process.stdout.write(process.argv[2] === '--manifest' ? JSON.stringify(MANIFEST, null, 2) + '\n' : script());
+function manifest(weekly) { return weekly ? Object.assign({}, MANIFEST, { oauthScopes: MANIFEST.oauthScopes.concat(WEEKLY_SCOPES) }) : MANIFEST; }
+module.exports = { script: script, manifest: manifest, MANIFEST: MANIFEST };
+if (require.main === module) {
+  var weekly = process.argv.indexOf('--weekly') !== -1;
+  process.stdout.write(process.argv.indexOf('--manifest') !== -1 ? JSON.stringify(manifest(weekly), null, 2) + '\n' : script(weekly));
+}

@@ -40,8 +40,8 @@
 
   /** How things stand for one brother today, in the shape that is kept: demerit lines, decisions, ledger entries, late fees. */
   function stand(uid, person, all, today) {
-    var facts = factsOf(all, uid), pledge = C.pledgeRules(person, all.term), opts = { pnm: pledge, asOf: today, term: all.term };
-    var dem = C.computeDemerits(uid, facts, all.settings, opts), lines = C.demeritTimeline(uid, facts, all.settings, opts).lines, led = C.ledgerSummary(facts.ledger, all.settings, opts);
+    var facts = factsOf(all, uid), pledge = C.pledgeRules(person, all.term);
+    var opts = { pnm: pledge, asOf: today, term: all.term }, dem = C.computeDemerits(uid, facts, all.settings, opts), lines = C.demeritTimeline(uid, facts, all.settings, opts).lines, led = C.ledgerSummary(facts.ledger, all.settings, opts);
     var told = { term: all.term, total: round(dem.total), lines: {}, seen: {}, fees: {}, sent: {} };
     lines.forEach(function (l) { told.lines[l.key] = round(l.points); });
     ['excuses', 'service', 'pdHours'].forEach(function (node) {
@@ -199,10 +199,11 @@
    * Today's emails. all: { term, settings (for that term, OpsCore.termSettings), users, events, attendance, excuses, adjustments, rollover, ledger, service, pdHours,
    * standing (each the node of that term), before: { service, pdHours } of the term before, updateWindows, updates }.
    * today 'YYYY-MM-DD', nowMs the same moment. told: uid -> what plan() gave back for that brother last time. on: { kind: false } switches a kind off.
+   * late: { uid: true } (may be left out): who was not reached on the day of the changes email. For them today is that day.
    * -> { mails: [{ uid, to, kinds, subject, text, html, told }], start: { uid: told } }. Save a mail's told only after it went out, and start's at once:
    * a brother seen for the first time gets a starting point and no email about what is already there.
    */
-  function plan(all, today, nowMs, told, on) {
+  function plan(all, today, nowMs, told, on, late) {
     if (!all || !C.TERM_RE.test(String(all.term)) || !all.settings || !all.users) throw new Error('plan: the semester, the settings and the brothers are needed');
     var weekday = C.toDate(today).getDay(), out = { mails: [], start: {} };
     function wants(kind) { return !(on && on[kind] === false); }
@@ -219,7 +220,7 @@
       }
       var sent = JSON.parse(JSON.stringify(had.sent || {})), next = had, before = { total: 0, lines: {}, seen: {}, fees: {} };
       if (had.term === all.term) ['total', 'lines', 'seen', 'fees'].forEach(function (k) { if (had[k]) before[k] = had[k]; });   // a new semester starts from nothing: what was carried in is news
-      if (weekday === DAYS.changes && wants('changes')) {
+      if ((weekday === DAYS.changes || own(late, uid)) && wants('changes')) {
         add('changes', [demeritNews(before, now, all, today), excuseNews(before, now, all, today), hourNews(before, now, all, today, u), moneyNews(before, now, all, today)]);
         next = now.told;
       }

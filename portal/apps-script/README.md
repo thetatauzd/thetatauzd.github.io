@@ -8,6 +8,9 @@ There are **three**, each with its own deployment and `/exec` URL. The first two
 | [`NewsletterGateway.gs`](NewsletterGateway.gs) | **Newsletter Subscribers** (owned by regent@thetatauzd.org) | The newsletter email list: public `subscribe` and `unsubscribe`, and the admin-only `notify` and `status` behind **Email subscribers** |
 | [`RegentGateway.gs`](RegentGateway.gs) | A script project of its own in regent@'s Drive | **Write minutes**: reads the chapter slides (closed parts left out) and emails published minutes to brothers. See [Regent gateway](#regent-gateway) |
 
+A fourth file, [`RegentWeekly.gs`](RegentWeekly.gs), is **built and not live**: the weekly emails, which would run in the same
+script as the Regent gateway. See [Weekly emails](#weekly-emails-built-not-switched-on).
+
 They verify callers differently, and the reason matters:
 
 - The **Roster** gateway's sign-up `lookup` can't check a portal account, because
@@ -543,3 +546,74 @@ sorting and writing the old way; nothing breaks.
 
 The log (Executions, in the script editor) holds counts and account ids, never addresses, sign-ins or slide text.
 Tests: `node scripts/regent-gateway-tests.js` runs exactly the text that step 1 copies.
+
+---
+
+# Weekly emails (built, not switched on)
+
+**This is not live.** Nothing of it is in the script that runs as regent@ today, no trigger exists, and nobody gets these emails.
+`node scripts/regent-script.js` leaves it out; only `--weekly` prints it. It waits for the owner's word and for the full
+sending limits of the Workspace (December 2026).
+
+`RegentWeekly.gs` sends and remembers; `portal/js/mail-core.js` decides who hears what. Once a day around 6 pm it reads the database and
+sends each brother at most one email:
+
+| Kind | When | To |
+|---|---|---|
+| `changes` | Wednesday, only if something changed: demerits with the new total, excuse decisions, hours, dues and payments | That brother |
+| `dues` | In the week before a due date, and when it is late | Who still owes |
+| `update` | 2 days after the semester update opens, then weekly, and the day before it closes | Who has not sent it |
+| `waiting` | Friday | The officers who review entries that wait |
+
+- The switch is `settings/weeklyEmails` in the database: `{ "mode": "off" }`, `"test"` or `"on"`. Missing or anything else is off. A kind can be
+  switched off alone: `"kinds": { "changes": false }`. There is no page for it.
+- **The first run sends nothing.** It notes where everyone stands, so nobody hears about old entries. Someone new gets the same.
+- `test` does everything `on` does, but every email goes to regent@, at most 10 a run, with "Test for (name)" in the subject. It keeps a memory of its own:
+  the first run after switching to `on` is a first run again.
+- It keeps 200 emails a day free for the minutes and other emails, and stops when it gets down to that. With a limit of 100 a day it sends nothing.
+- Whoever was not reached on Wednesday (limit, time, a refusal), and a Wednesday that did not run at all, is made up for the next day.
+- More than 250 emails in one run is a mistake: none goes out, and regent@ gets one email about it.
+- It never writes to the database. What it told whom is in the script properties, by account id. The log holds counts and account ids.
+
+## Switching it on (only when the owner says go)
+
+1. **Sending limit.** As regent@, run `setup` in the script editor: it logs "Emails left today". It has to be about 1,500. Google raises it from 100
+   by itself once the Workspace has paid $100 in all and 60 days have passed since
+   ([quotas](https://developers.google.com/apps-script/guides/services/quotas)).
+2. **Read access.** A Firebase project Owner opens the Google Cloud console, project `thetatauzd-2ab25`, **IAM → Grant access**, adds
+   regent@thetatauzd.org with the role **Firebase Realtime Database Viewer** and nothing more. That role only reads, but the database rules do
+   not apply to it: whoever has the sign-in of regent@ can then read the whole database, excuse reasons and votes included.
+3. **The script.** In the "Regent gateway" project, paste both over what is there and save:
+
+   ```bash
+   node scripts/regent-script.js --weekly | pbcopy              # Code.gs
+   node scripts/regent-script.js --manifest --weekly | pbcopy   # appsscript.json
+   ```
+4. Run `setup` and allow the two new permissions (the database, and triggers). The first one is not limited to reading; what regent@ may
+   really do there is decided by the role of step 2.
+5. Run `weeklyPreview`. It sends and stores nothing. The log has to say "The database can be read" and "Mode: off".
+6. **Deploy → Manage deployments → pencil → New version**, so Write minutes runs the same code. Send yourself a test of the minutes.
+7. In the Firebase console, Realtime Database → Data, add `settings/weeklyEmails/mode` with the value `"test"`.
+8. Run `weeklyInstall`. Under Triggers there is now exactly one line, `weeklyRun`, once a day. Running it again changes nothing.
+9. **Look at the tests** in the inbox of regent@ for two Wednesdays. Compare a few totals with Stats.
+10. Set the mode to `"on"`. That evening is a first run: no emails. The first ones follow from the next day on, changes on Wednesday.
+
+From then on paste with `--weekly` after every change, also to `mail-core.js` or `RegentWeekly.gs`. Without it the trigger fails every day.
+
+## Stopping it at once
+
+Set `settings/weeklyEmails/mode` to `"off"`: no later run sends anything. A run that is going out this minute does not look again: end it in the
+script editor under **Executions**. `weeklyRemove` takes the trigger away. It keeps its memory while it is off: switched on again,
+the first evening tells everyone what changed in between.
+
+## When something goes wrong
+
+| In the log | What it means |
+|---|---|
+| regent@ may not read the database | The role of step 2 or a permission of step 4 is missing |
+| nothing sent. regent@ has ... emails left today | The limit is too low, or used up. The next run makes up for it |
+| other emails are going out right now | The minutes were being sent. The next run makes up for it |
+| ... in one run cannot be right | More than 250. Look at what changed in the portal |
+
+A run that stops with an error shows as failed under Executions, and Google emails regent@ about it.
+Tests: `node scripts/weekly-email-tests.js` runs exactly the text that step 3 copies, `node scripts/mail-core-tests.js` what the emails say.

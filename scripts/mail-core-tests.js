@@ -28,7 +28,7 @@ function world() {
     events: {}, attendance: {}, excuses: {}, adjustments: {}, rollover: {}, ledger: {}, service: {}, pdHours: {}, standing: {}, before: { service: {}, pdHours: {} }, updateWindows: {}, updates: {}
   };
 }
-function run(w, day, told, on) { return M.plan(copy(w), day, ms(day), told, on); }
+function run(w, day, told, on, late) { return M.plan(copy(w), day, ms(day), told, on, late); }
 function keep(told, r) { var t = copy(told || {}); Object.keys(r.start).forEach(function (u) { t[u] = copy(r.start[u]); }); r.mails.forEach(function (m) { t[m.uid] = copy(m.told); }); return t; }
 function to(r, uid) { return r.mails.filter(function (m) { return m.uid === uid; })[0]; }
 function chapter(w, id, day, absent) { w.events[id] = { title: 'Chapter ' + id, date: day, type: 'chapter', recorded: true }; w.attendance[id] = {}; ['a', 'b', 'c'].forEach(function (u) { w.attendance[id][u] = { present: absent.indexOf(u) === -1 }; }); }
@@ -56,6 +56,8 @@ eq('nobody else is in it', /Ben|Cam|Pat/.test(m.text + m.html), false);
 eq('old lines are not repeated', /Old matter|Chapter 1/.test(m.text), false);
 eq('any other day: nothing', ['2027-01-18', '2027-01-19', '2027-01-21', '2027-01-22', '2027-01-23', '2027-01-24'].map(function (d) { return run(w2, d, told, { dues: false }).mails.length; }), [0, 0, 0, 0, 0, 0]);
 var told2 = keep(told, r), again = keep(toldPaid, run(paidUp(w2), '2027-01-20', toldPaid)); eq('the same news is not told twice', run(paidUp(w2), '2027-01-27', again).mails, []);
+eq('who was not reached on Wednesday hears it on Thursday, nobody else does', run(w2, '2027-01-21', told, { dues: false }, { a: true, o: true, gone: true }).mails.map(function (x) { return [x.uid, x.kinds, x.told.total]; }), [['a', ['changes'], 6]]);
+eq('but not twice, and not when the kind is switched off', [run(paidUp(w2), '2027-01-21', again, {}, { a: true }).mails, run(w2, '2027-01-21', told, { dues: false, changes: false }, { a: true }).mails], [[], []]);
 var w3 = copy(w2); w3.excuses.a = { e1: { eventId: '3', kind: 'absent', status: 'approved', category: 'Medical', reason: 'SECRET REASON', reviewNote: 'SECRET NOTE' } };
 r = run(w3, '2027-01-27', told2, { dues: false }); m = to(r, 'a');
 eq('an excuse approved later: the decision and what it changes', [/- Approved: Chapter 3, Jan 18\./.test(m.text), /Excused absence: Chapter 3, Jan 18.*(it was \+2 demerits)/.test(m.text), m.told.total === stats(w3, 'a', '2027-01-27')], [true, true, true]);
