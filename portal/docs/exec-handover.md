@@ -283,6 +283,11 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 8. Photos count against the database's 1 GB (about 30 to 40 MB a semester): clear them each semester.
 9. There is no Firebase emulator: write paths are tested on the live database with "test" entries reversed after.
 10. Phones cache old files: every JS or CSS change needs the `?v=` bump on every `portal/*.html`.
+    A page that is slow to open says so: a bar after 2 seconds, what it waits for after 4, and after 10 "This is taking
+    longer than usual" with **Reload**. That is nearly always the phone's connection: reload, or switch between wifi and
+    mobile data. "Part of the page did not load" is a file that did not arrive (reload). "We could not load your account"
+    for one person only, again and again, means the database refused their own record: look at them in User Management.
+    When everybody gets it, open the Firebase console first (the free plan's monthly download limit, or a rules change).
 11. **Brother updates** (the semester update, Early Alumnus, the Brother List sync, the Resume bank) is
     built: `portal/docs/specs/2026-12-14-brother-updates-design.md`, `ops-schema.md` → Brother updates.
     Known gaps:

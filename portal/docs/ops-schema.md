@@ -114,7 +114,9 @@ terms/{termId}/pnmSaved         true                             -- written with
 
 `PortalOps.termSettings(settings, term, termRecord)` gives a term's numbers: its saved `terms/{term}/policy`, else
 `settings/sheetPolicy` when that is for this term (F26), else the current settings. `PortalOps.loadSettings()` also
-returns `.sheetPolicy`. Chapter Settings changes re-compute the whole current term; closed terms keep their saved numbers.
+returns `.sheetPolicy`. It reads the seven groups in `SETTINGS_PARTS` (`js/ops-db.js`), not the whole node, because
+`settings/history` is most of its size: **a new group under `settings/` that pages need must be added to that list**.
+Chapter Settings changes re-compute the whole current term; closed terms keep their saved numbers.
 Defaults come from the Fall 2026 bylaws, the Standards Board procedures and the tracker's Config tab. Notable: chapter meetings cost 2 unexcused with 2 free per term; voting chapters 5; rush events 2; initiation and philanthropy 7 (excused still 2); committee meetings 1. Warning at 7, bad standing at 10. Buy-out $50 at 10 demerits, +$25 per further 5, cap $125. Service: 12 hours / 3 events for brothers (owner's choice; bylaws say 8), from S27 with 4 internal and 8 external among the 12, 8 / 3 for PNMs and for new brothers in the term they pledged (pledge rules); 1 demerit per hour short and 2 per event short, applied next term (never under pledge rules). Dues $250, late one day after due date, $5 per week for two weeks then $10 per week.
 
 ## Attendance, excuses, demerits (per term)

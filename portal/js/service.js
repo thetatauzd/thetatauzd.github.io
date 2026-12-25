@@ -26,10 +26,11 @@
   function readOrEmpty(path) {
     return PortalOps.db.ref(path).once('value').then(function (s) { return s.val() || {}; }).catch(function () { return {}; });
   }
-  function reload() {
+  /** first: the page is opening and has just read the settings. */
+  function reload(first) {
     prev = C.prevTerm(term);
     // The settings again too: a page that stays open must not count with old numbers.
-    return PortalOps.loadSettings(true).then(function () { return Promise.all([PortalOps.loadTermFacts(term, ['service']), prev ? readOrEmpty('service/' + prev) : {}, prev ? readOrEmpty('terms/' + prev) : {}]); }).then(function (r) {
+    return PortalOps.loadSettings(first !== true).then(function () { return Promise.all([PortalOps.loadTermFacts(term, ['service']), prev ? readOrEmpty('service/' + prev) : {}, prev ? readOrEmpty('terms/' + prev) : {}]); }).then(function (r) {
       all = r[0]; S = r[0].settings; prevSvc = r[1]; prevRec = r[2]; renderAll();
       PortalOps.updateBoard('service', me, term, all);   // after every change here, and once when the page opens
     });
@@ -265,7 +266,7 @@
       $('pg-search').addEventListener('input', renderProgress);
       $('pg-filter').addEventListener('change', renderProgress);
       ['input', 'change'].forEach(function (t) { $('rv-list').addEventListener(t, keepDraft); });
-      return reload().then(countPrevious);
+      return reload(true).then(countPrevious);
     }).catch(PortalAuth.loadFailed);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

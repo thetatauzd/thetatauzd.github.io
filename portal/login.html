@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brother Portal | Sign In</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="css/portal.css?v=90">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="css/portal.css?v=91">
 </head>
 <body>
   <header class="portal-header">
@@ -41,17 +41,19 @@
         <p id="reg-kind-hint" class="hidden reg-kind-hint">Pledges get a roll number at initiation. Leave it blank if you do not have one yet.</p>
         <button type="button" class="btn btn-primary" id="btn-submit-register" style="width:100%; padding: 0.75rem;">Submit for approval</button>
       </div>
-      <p id="login-error" class="hidden" style="color: var(--bad); margin-top: 0.5rem;"></p>
+      <p id="login-wait" class="hidden login-wait" role="status"></p>
+      <p id="login-error" class="hidden" role="alert" style="color: var(--bad); margin-top: 0.5rem;"></p>
+      <button type="button" class="btn btn-primary btn-reload hidden" id="btn-reload">Reload</button>
     </div>
   </main>
 
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=90"></script>
-  <script src="js/auth.js?v=90"></script>
-  <script src="js/ops-core.js?v=90"></script>
-  <script src="js/roster.js?v=90"></script>
+  <script src="js/firebase-config.js?v=91"></script>
+  <script src="js/auth.js?v=91"></script>
+  <script src="js/ops-core.js?v=91"></script>
+  <script src="js/roster.js?v=91"></script>
   <script>
     (function() {
       var btnGoogle = document.getElementById('btn-google');
@@ -61,6 +63,9 @@
       var regRoll = document.getElementById('reg-roll');
 
       var loginError = document.getElementById('login-error');
+      var loginWait = document.getElementById('login-wait');
+      var btnReload = document.getElementById('btn-reload');
+      btnReload.addEventListener('click', function() { window.location.reload(); });
 
       // Typing either a name or a roll number fills in the other from the
       // chapter roll. Purely a convenience — the account is still created as
@@ -111,20 +116,62 @@
         window.location.href = '/portal';
       }
 
+      // Without these the page cannot sign anyone in.
+      if (!window.firebase || !window.PortalAuth) {
+        showError('Part of the page did not load. Reload to try again.');
+        btnGoogle.classList.add('hidden');
+        btnReload.classList.remove('hidden');
+        return;
+      }
+
+      /** While the account is read: '' ends it. The Google button waits too, so that nobody signs in twice. */
+      function showWait(msg) {
+        loginWait.textContent = msg;
+        loginWait.classList.toggle('hidden', !msg);
+        btnGoogle.disabled = !!msg;
+      }
+
+      /**
+       * Someone is signed in: read the account and send him on, or show the sign-up form when there is no record yet. A
+       * record that could not be read is neither. Asked for twice after the Google button (its own answer and the
+       * sign-in listener), so the second call does nothing.
+       */
+      var opening = false;
+      function openAccount(user) {
+        if (opening) return;
+        opening = true;
+        showError('');
+        btnReload.classList.add('hidden');
+        showWait('Loading your account…');
+        var slow = setTimeout(function() {
+          showWait('This is taking longer than usual. Your connection may be weak. You can wait or reload.');
+          btnReload.classList.remove('hidden');
+        }, 10000);
+        PortalAuth.getUserProfile(user.uid).then(function(profile) {
+          clearTimeout(slow);
+          btnReload.classList.add('hidden');
+          if (profile) { redirectAfterLogin(profile); return; }   // the page leaves: the text stays until it has
+          showWait('');
+          registerForm.classList.remove('hidden');
+          btnGoogle.classList.add('hidden');
+          regName.value = user.displayName || '';
+          regRoll.value = '';
+        }).catch(function(err) {
+          console.error('The account could not be read', err);
+          clearTimeout(slow);
+          opening = false;
+          showWait('');
+          showError('We could not load your account. Reload to try again.');
+          btnReload.classList.remove('hidden');
+        });
+      }
+      // Back to this page as the browser kept it, still waiting: start over.
+      window.addEventListener('pageshow', function(e) { if (e.persisted && opening) window.location.reload(); });
+
       btnGoogle.addEventListener('click', function() {
         showError('');
         PortalAuth.signInWithGoogle().then(function(result) {
-          var user = result.user;
-          return PortalAuth.getUserProfile(user.uid).then(function(profile) {
-            if (!profile) {
-              registerForm.classList.remove('hidden');
-              btnGoogle.classList.add('hidden');
-              regName.value = user.displayName || '';
-              regRoll.value = '';
-              return;
-            }
-            redirectAfterLogin(profile);
-          });
+          openAccount(result.user);
         }).catch(function(err) {
           showError(err.message || 'Sign-in failed.');
         });
@@ -159,26 +206,8 @@
         });
       });
 
-      // Already signed in? If user exists BUT no DB profile, treat as new and show registration form.
-      firebase.auth().onAuthStateChanged(function(user) {
-        if (!user) return;
-        PortalAuth.getUserProfile(user.uid).then(function(dbProfile) {
-          if (!dbProfile) {
-            // No record in Realtime Database yet – show registration form instead of redirecting.
-            registerForm.classList.remove('hidden');
-            btnGoogle.classList.add('hidden');
-            regName.value = user.displayName || '';
-            regRoll.value = '';
-            return;
-          }
-          // Existing DB profile – redirect by role.
-          if (dbProfile.role !== 'pending') {
-            redirectAfterLogin(dbProfile);
-          } else {
-            window.location.href = 'pending';
-          }
-        });
-      });
+      // Already signed in?
+      firebase.auth().onAuthStateChanged(function(user) { if (user) openAccount(user); });
     })();
   </script>
 </body>

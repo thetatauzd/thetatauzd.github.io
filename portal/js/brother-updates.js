@@ -779,7 +779,7 @@
   }
 
   function exportXlsx() {
-    if (typeof global.XLSX === 'undefined') return setStatus('export-status', 'The Excel tool did not load. Reload the page and try again.', 'error');
+    if (typeof global.XLSX === 'undefined') return setStatus('export-status', 'The Excel tool is not loaded yet. Try again in a few seconds, or reload the page.', 'error');
     if (['updates', 'marks', 'records', 'profiles', 'earlyAlum'].some(function (p) { return !canRead(p); })) {
       return setStatus('export-status', 'Part of the updates cannot be read, so the export would be missing data. Nothing was exported.', 'error');
     }

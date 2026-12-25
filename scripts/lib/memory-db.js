@@ -48,6 +48,7 @@ function makeDb(world) {
     return {
       limitToLast: function () { return db.ref(p); }, orderByChild: function () { return db.ref(p); },   // a test holds few enough rows
       once: function () { return when('once', p, function () { var v = known(p); return { val: function () { return v; }, exists: function () { return v !== null; }, forEach: function (f) { Object.keys(v || {}).forEach(function (k) { f({ key: k, val: function () { return v[k]; } }); }); } }; }); },
+      on: function (type, f, no) { db.ref(p).once(type).then(f, no || function () {}); return f; }, off: function () {},   // the first answer only
       push: function (v) { var key = 'new' + (++n), r = db.ref(p + '/' + key), done = v === undefined ? null : r.set(v); return { key: key, then: function (a, b) { return done.then(a, b); }, catch: function (f) { return done.catch(f); } }; },
       set: set, remove: function () { return set(null); },
       update: function (u) { return when('update', p, function () { Object.keys(u).forEach(function (k) { db.put(p + '/' + k, u[k]); }); }); },

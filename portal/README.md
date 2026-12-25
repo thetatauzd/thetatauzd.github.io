@@ -149,7 +149,8 @@ portal/
 │
 └── js/
     ├── firebase-config.js  # Firebase project config, EDIT THIS with your keys
-    ├── auth.js             # Auth state, role checks, nav init, sign-in/out
+    ├── wall.js             # What the sign-in wall says while a page loads: bar, text, Reload (draws only)
+    ├── auth.js             # Auth state, role checks, nav init, sign-in/out; opens the wall
     ├── db.js               # Realtime Database helpers (refs, vote submission, aggregation)
     ├── voting.js           # Brother voting page logic
     ├── standards.js        # Standards session and poll control logic

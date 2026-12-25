@@ -4,7 +4,8 @@
  * ops-core.js, a stub document, location, PortalAuth and Firebase. After sign-in (or on load, for a brother who is
  * already signed in) the page follows ?redirect= only to a portal page on this site: never another site, a
  * protocol-relative address or a javascript: address that would run in the site's origin. Pending accounts still go
- * to pending and admins to admin. Every name is invented. Never touches the live database.
+ * to pending and admins to admin. While the account is read the page says so; an account that could not be read is not a
+ * new sign-up: no form, a message and Reload. Every name is invented. Never touches the live database.
  * Usage: node scripts/login-tests.js
  */
 'use strict';
@@ -28,37 +29,59 @@ if (inline.length !== 1) { console.error('Expected one inline <script> in portal
 
 /**
  * A fresh sign-in page. opts.search: the address's query. opts.profile: users/{uid} (null: no record yet).
- * opts.core: false to leave ops-core.js out (it failed to load). Resolves with { href } once the page has decided.
+ * opts.core: false to leave ops-core.js out (it failed to load). opts.auth: false to leave auth.js out. opts.read: what
+ * the account read does ('refuse': fails, 'hang': never answers). opts.ms: how far the clock moves. opts.back: then Back
+ * to the page as the browser kept it. Resolves with { href, reads, reloads, see } once the page has decided; see is what
+ * is on the screen, of the Google button, the sign-up form, the waiting text, the error and Reload.
  */
 function page(opts) {
   var els = {};
+  var timers = [], shown = {}, reads = 0, reloads = 0;
   function el(id) {
-    return els[id] || (els[id] = { id: id, value: '', placeholder: '', listeners: {}, classList: { add: function () {}, remove: function () {}, toggle: function () {} },
+    if (els[id]) return els[id];
+    var hidden = new RegExp('class="[^"]*\\bhidden\\b[^"]*"[^>]*id="' + id + '"|id="' + id + '"[^>]*class="[^"]*\\bhidden\\b').test(HTML);
+    return (els[id] = { id: id, value: '', placeholder: '', textContent: '', listeners: {}, hidden: function () { return hidden; },
+      classList: { add: function () { hidden = true; }, remove: function () { hidden = false; }, toggle: function (c, on) { hidden = !!on; } },
       addEventListener: function (t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); } });
   }
-  var loc = { search: opts.search || '', href: '' };
+  var loc = { search: opts.search || '', href: '', reload: function () { reloads++; } };
   var authCb = null;
   var user = { uid: 'U1', email: 'u1@example.com', displayName: 'Rowan Vale' };
   var ctx = {
-    console: console, Promise: Promise, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, RegExp: RegExp,
+    console: { error: function () {}, log: console.log }, Promise: Promise, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, RegExp: RegExp,
     Math: Math, Date: Date, Error: Error, isFinite: isFinite, decodeURIComponent: decodeURIComponent, encodeURIComponent: encodeURIComponent,
-    location: loc,
+    location: loc, addEventListener: function (t, fn) { shown[t] = fn; },
+    setTimeout: function (fn, ms) { return timers.push({ at: ms, fn: fn }); }, clearTimeout: function (i) { if (i) timers[i - 1].fn = null; },
     document: { getElementById: el, querySelector: function () { return null; }, querySelectorAll: function () { return []; } },
     PortalAuth: {
-      getUserProfile: function () { return Promise.resolve(opts.profile === undefined ? { name: 'Rowan Vale', role: 'member', status: 'active' } : opts.profile); },
+      getUserProfile: function () {
+        reads++;
+        if (opts.read === 'hang') return new Promise(function () {});
+        if (opts.read === 'refuse') return Promise.reject(new Error('PERMISSION_DENIED'));
+        return Promise.resolve(opts.profile === undefined ? { name: 'Rowan Vale', role: 'member', status: 'active' } : opts.profile);
+      },
       signInWithGoogle: function () { return Promise.resolve({ user: user }); },
       registerBrother: function () { return Promise.resolve(); }
     },
     firebase: { auth: function () { return { currentUser: user, onAuthStateChanged: function (fn) { authCb = fn; } }; } }
   };
+  if (opts.auth === false) delete ctx.PortalAuth;
   ctx.window = ctx;
   vm.createContext(ctx);
   if (opts.core !== false) vm.runInContext(CORE, ctx, { filename: 'portal/js/ops-core.js' });
   vm.runInContext(inline[0], ctx, { filename: 'portal/login.html#inline' });
-  if (opts.click) el('btn-google').listeners.click[0]();
-  else authCb(user);
-  return new Promise(function (r) { setImmediate(r); }).then(function () { return new Promise(function (r) { setImmediate(r); }); })
-    .then(function () { return { href: loc.href }; });
+  function settle() { return new Promise(function (r) { setImmediate(r); }).then(function () { return new Promise(function (r) { setImmediate(r); }); }); }
+  if (opts.auth !== false) {
+    // The Google button: the library tells the listener too.
+    if (opts.click) { el('btn-google').listeners.click[0](); Promise.resolve().then(function () { authCb(user); }); }
+    else authCb(opts.signedOut ? null : user);
+  }
+  return settle().then(function () {
+    timers.forEach(function (t) { if (t.fn && t.at <= (opts.ms || 0)) t.fn(); });
+    if (opts.back) shown.pageshow({ persisted: true });
+    return { href: loc.href, reads: reads, reloads: reloads, see: [!el('btn-google').hidden() && !el('btn-google').disabled, !el('register-form').hidden(),
+      el('login-wait').hidden() ? '' : el('login-wait').textContent, el('login-error').hidden() ? '' : el('login-error').textContent, !el('btn-reload').hidden()] };
+  });
 }
 
 function q(v) { return '?redirect=' + encodeURIComponent(v); }
@@ -91,6 +114,23 @@ var chain = Promise.resolve();
 cases.forEach(function (c) {
   chain = chain.then(function () { return page(c[1]).then(function (r) { eq(c[0], r.href, c[2]); }); });
 });
+var SLOW = 'This is taking longer than usual. Your connection may be weak. You can wait or reload.';
+var FAILED = 'We could not load your account. Reload to try again.';
+[
+  ['signed out: the Google button and nothing else', { signedOut: true }, [true, false, '', '', false], 0],
+  ['no record yet: the sign-up form', { profile: null }, [false, true, '', '', false], 1],
+  ['reading the account: said at once, and the button waits', { read: 'hang' }, [false, false, 'Loading your account…', '', false], 1],
+  ['after the Google button: the same, read once', { read: 'hang', click: true }, [false, false, 'Loading your account…', '', false], 1],
+  ['10 s without an answer: the message and Reload', { read: 'hang', ms: 10000 }, [false, false, SLOW, '', true], 1],
+  ['the read is refused: a message and Reload, never the sign-up form', { read: 'refuse' }, [true, false, '', FAILED, true], 1],
+  ['refused after the Google button: the same', { read: 'refuse', click: true }, [true, false, '', FAILED, true], null],
+  ['answered in time: no message later', { ms: 60000 }, [false, false, 'Loading your account…', '', false], 1],
+  ['auth.js did not load: said at once', { auth: false }, [false, false, '', 'Part of the page did not load. Reload to try again.', true], 0]
+].forEach(function (c) {
+  chain = chain.then(function () { return page(c[1]).then(function (r) { eq(c[0], [r.see, c[3] === null ? null : r.reads], [c[2], c[3]]); }); });
+});
+chain = chain.then(function () { return page({ back: true }); }).then(function (r) { eq('Back to the page as the browser kept it: starts over instead of waiting for ever', r.reloads, 1); })
+  .then(function () { return page({ signedOut: true, back: true }); }).then(function (r) { eq('Back to it signed out: left alone', r.reloads, 0); });
 chain.then(function () {
   // The page script stays plain ES5 (no arrow functions, let, const, classes or template strings).
   eq('the sign-in script is plain ES5', /=>|\blet\s|\bconst\s|\bclass\s|`/.test(inline[0].replace(/\/\/[^\n]*/g, '')), false);
