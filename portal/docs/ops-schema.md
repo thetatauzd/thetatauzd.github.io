@@ -568,7 +568,7 @@ Design and reasons: `specs/2026-12-22-minutes-design.md` (who reads, saving) and
 - QR codes are read in the browser (`js/minutes-qr.js`, jsQR 1.4.0 from jsdelivr with an integrity hash, loaded only when needed) from the slide pictures.
 - The address of the slides opens closed chapter too. It stays in the draft; `minutes` gets `slidesUrl` only with `shareSlides`, a tick that starts off, and the email never links to it.
 - The email: `js/regent-mail.js` asks the regent@ script (`apps-script/RegentGateway.gs`), which reads the published minutes and the addresses itself with the officer's sign-in. The page cannot send it text or addresses. Active, Co-op and Abroad (`MinutesCore.MAIL_TO`), never a pledge. The script remembers per version (`correctedAt` or `publishedAt`) who got it. While `REGENT_GATEWAY_URL` is empty the page has no Fill in from an address and no email, only pasting and Copy for email.
-- `ops-core.js`, `minutes-core.js` and `minutes-import.js` are part of that script: after a change to one of them, paste the script again (`node scripts/regent-script.js | pbcopy`; with `--weekly` once the weekly emails are switched on, or the paste takes them out).
+- `ops-core.js`, `minutes-core.js`, `minutes-import.js` and `message-core.js` are part of that script: after a change to one of them, paste the script again (`node scripts/regent-script.js | pbcopy`; with `--weekly` once the weekly emails are switched on, or the paste takes them out).
 - **Weekly emails: built, not live.** `js/mail-core.js` (`MailCore.plan`, pure, loaded by no page) decides who hears what about his own record; `apps-script/RegentWeekly.gs` sends it. Only `node scripts/regent-script.js --weekly` prints them, so the script that runs today has neither. `settings/weeklyEmails` is the only thing they have in the database, covered by the rule for `settings` (admins and `settings` holders write, members read). They never write there: what each brother was told is in the script properties of regent@. They would read with the role Firebase Realtime Database Viewer, which the rules do not apply to, so what may be in an email is up to `mail-core.js`. Switching on and stopping: `apps-script/README.md`, "Weekly emails". Tests: `scripts/mail-core-tests.js`, `scripts/weekly-email-tests.js`.
 - A draft saves itself two seconds after the last change, to `minutesDrafts`, which brothers cannot read. Publish writes `minutes`, then removes the draft.
 - Nobody's save goes over someone else's: before a save, a publish or a delete, the page compares the draft's `updatedAt` and the published `correctedAt` or `publishedAt` with what it last read, and every write is a transaction. Never a plain `set` or `update` here: Firebase sends those again by itself after a dropped connection, over whatever is there by then. If they differ, the text stays on screen and the only ways on are to copy it or open the newer version. A draft of this page that arrived without an answer is recognised by its time (`sent`) and is not a conflict; a Publish without an answer looks whether the minutes went out before it says anything. A draft someone published or deleted meanwhile does not come back.
@@ -578,6 +578,21 @@ Design and reasons: `specs/2026-12-22-minutes-design.md` (who reads, saving) and
 - `present` and `active` are counts. They are filled from roll call (active brothers only) and never name anyone. Quorum comes from the term's own `policy.quorum`; 0.6667 there means two thirds (60 of 90), on Attendance too (`OpsCore.quorum`).
 - `MinutesCore.warnings` points at phone numbers, emails, payment addresses, student IDs and ritual before publishing. It only warns.
 - Minutes are not part of any total, the term backup or Start. Publish a term's last minutes before Start: Write minutes works on the current term only. Semester Setup lists drafts under what is open; someone who may not read them is told to ask the Scribe.
+
+## Email the chapter
+
+Nothing of it is in the database. `js/message-core.js` (`MessageCore`, pure) holds the groups, who is in one, the limits (subject
+120, message 5,000 characters) and the email; the page (`js/email.js`) and the regent@ script run the same file. Tests:
+`scripts/email-page-tests.js` and `scripts/regent-gateway-tests.js`.
+- Who may send: `members` (exec) and admins, on the page and again in the script, which also needs to read `users` with that sign-in.
+- The page sends the id of the email, the group, the subject and the text, never addresses or a name. The script reads the people itself and
+  writes the sender's name and first position from the account.
+- The script's properties hold the newest 15 emails (`mail:{id}`: group, subject, text, sender, time) and who got each (`mailed:{id}`:
+  the first 12 characters of account ids). The id is made with the draft and stays until the script has answered, so Send pressed
+  again goes on where it was. The same words to the same group within 7 days under another id are refused.
+- A draft stays in this device's `localStorage` (`tt-email:{uid}`) until it is sent or cleared. `changeLog/{term}` gets a line when a press
+  got an email further and the page heard of it: the subject, the group, and how many have it.
+- Statuses: Active, Co-op, Abroad and Pledge only. Alumni and pending sign-ups are in no group.
 
 ## Photos (no Firebase Storage)
 
@@ -694,6 +709,7 @@ Regent View and Standards are admin-only.
 | family-tree | every approved member (standing and notes: officers; edit: `tree`, exec by default) | big/little lineage: search, families, person cards (with his profile from the semester update), PNG export, editor, restore from a backup file (admin, empty tree) |
 | minutes | every approved member but a pledge | Chapter minutes: what is coming up, forms due soon, all forms and links by week, one card per meeting, a semester picker (F26 on). `minutes?term=S27#m-{id}` opens one |
 | minutes-edit (menu: Write minutes) | attendance | drafts and published minutes of the current term: filled in from the chapter slides, then a last look at the email before Publish; Copy for email |
+| email (menu: Email the chapter) | members | writes an email, shows it as it arrives, a test to oneself, then the regent@ script sends it to one group; the list of what was sent |
 | resume-bank | every approved member, pledges included | the resumes members shared on their semester update: name, major, graduation, LinkedIn, resume link |
 
 ## Term rollover (Semester Setup page)

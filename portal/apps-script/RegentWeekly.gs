@@ -135,7 +135,7 @@ function weeklyPlan(cfg, now) {
     return true;
   }
   Object.keys(r.start).forEach(function (uid) { if (fits(uid, r.start[uid])) start[key + uid] = JSON.stringify(r.start[uid]); });
-  var mails = r.mails.filter(function (m) { if (goodEmail(m.to)) return fits(m.uid, m.told); odd.push(m.uid); return false; });
+  var mails = r.mails.filter(function (m) { if (MessageCore.goodEmail(m.to)) return fits(m.uid, m.told); odd.push(m.uid); return false; });
   if (odd.length) console.warn('Weekly emails: left out, no usable address or too much to remember: ' + odd.join(', ') + '.');
   return { term: term, today: today, key: key, props: props, mails: mails, start: start, drop: drop, state: state, due: due, size: size,
     nameOf: function (uid) { return String((users[uid] || {}).name || 'a brother').replace(/\s+/g, ' ').trim().slice(0, 60); } };

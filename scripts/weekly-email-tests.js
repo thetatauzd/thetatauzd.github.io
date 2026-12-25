@@ -129,7 +129,7 @@ g = started(); eq('nor did the days after it', [g.on(25), g.state()], [[ANN], { 
 g = started(); g.db.settings.weeklyEmails.mode = 'off'; r = [20, 21].map(function (d) { return g.on(d).length; }); g.db.settings.weeklyEmails.mode = 'on'; eq('off for a while, then on again: the first evening tells what changed in between', [r, g.on(25)], [[0, 0], [ANN]]);
 g = started(); g.locked = true; g.stored = 0; r = g.on(20); eq('the minutes are going out: it waits half a minute, then leaves it for tomorrow', [r, g.waited, g.stored, g.locked], [[], 30000, 0, true]);
 g.locked = false; eq('and tomorrow sends it, and gives the lock back', [g.on(21), g.locked], [[ANN], false]);
-eq('it is the lock of sendMinutes', /getScriptLock/.test(String(g.box.sendMinutes)) && /getScriptLock/.test(String(g.box.weeklyRun)), true);
+eq('it is the lock of the minutes and of the emails exec writes', /withLock\(/.test(String(g.box.sendMinutes)) && /withLock\(/.test(String(g.box.sendMessage)) && /getScriptLock/.test(String(g.box.withLock)) && /getScriptLock/.test(String(g.box.weeklyRun)), true);
 g = script(); g.on(11); g.db.excuses.S27.uidAnn = { e1: { eventText: 'x', kind: 'absent', status: 'pending', reason: 'SECRET REASON' } };
 eq('the Friday reminder: once, also when Friday runs twice, and again a week later', [15, 15, 16, 20, 22].map(function (d) { return g.on(d); }), [[CAM], [], [], [], [CAM]]);
 g.locked = true; r = g.on(29); g.locked = false; g.refuse = function () { return 'Backend is down'; };

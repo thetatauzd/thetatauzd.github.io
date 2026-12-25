@@ -136,11 +136,12 @@ portal/
 ├── update.html           # The semester update (the takeover sends brothers here while a window is open)
 ├── brother-updates.html  # Officers (members capability): updates, statuses, Early Alumnus, Brother List sync
 ├── minutes.html, minutes-edit.html   # Chapter minutes (brothers, not pledges) and the Scribe's page to write them
+├── email.html            # Exec writes an email to a group of brothers or pledges, sent from regent@
 ├── resume-bank.html      # Resumes members chose to share (every approved member)
 ├── portal-links.html, site-admin.html   # Admin: home page links, public rush page
 ├── ops-tests.html       # Test page (pure code, invented names)
 ├── docs/                 # exec-handover.md, officer-guide.md, semester-checklist.md, ops-schema.md, specs/, plans/ (not served)
-├── apps-script/          # RosterGateway.gs (sign-up autofill, Brother List sync), NewsletterGateway.gs, RegentGateway.gs (slides in, minutes out), RegentWeekly.gs (weekly emails: built, not live), setup README
+├── apps-script/          # RosterGateway.gs (sign-up autofill, Brother List sync), NewsletterGateway.gs, RegentGateway.gs (slides in, minutes and exec's emails out), RegentWeekly.gs (weekly emails: built, not live), setup README
 │
 ├── css/
 │   └── portal.css        # All portal styles: Collegiate heritage tokens at the top; shared header, cards,
@@ -169,7 +170,8 @@ portal/
     ├── brothers.js         # The Brothers page (PortalBrothers)
     ├── hours-board.js      # Both leaderboard pages
     ├── home-next.js        # Coming up on Home, from the chapter minutes (PortalHomeNext)
-    ├── regent-mail.js      # Asks the regent@ script for slides and for the minutes email (REGENT_GATEWAY_URL)
+    ├── message-core.js, email.js   # Email the chapter: who gets it and the email (pure, also in the regent@ script), the page
+    ├── regent-mail.js      # Asks the regent@ script for slides, the minutes email and exec's emails (REGENT_GATEWAY_URL)
     ├── site-admin.js       # Admin → Website (rush page)
     └── family-tree-core.js, family-tree.js, portal-links-core.js, ops-photos.js, …
 ```

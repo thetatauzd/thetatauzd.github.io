@@ -51,7 +51,7 @@ function navHrefs(group, profile) {
 var GUIDE = 'https://github.com/thetatauzd/thetatauzd.github.io/blob/main/portal/docs/officer-guide.md';
 var ME = ['/portal', 'voting', 'tracker', 'minutes', 'excuse', 'log-service', 'log-pd', 'service-board', 'brothers', 'family-tree', 'resume-bank', '/'];
 var ME_PLEDGE = ME.filter(function (h) { return h !== 'minutes' && h !== 'log-pd'; });   // no chapter minutes (chapter talks about pledges) and no PD hours (pledges owe none)
-var OPS = ['attendance', 'minutes-edit', 'standards-board', 'treasurer', 'service', 'pd-hours', 'marshal', 'brother-updates', 'semester', 'settings', GUIDE];
+var OPS = ['attendance', 'minutes-edit', 'email', 'standards-board', 'treasurer', 'service', 'pd-hours', 'marshal', 'brother-updates', 'semester', 'settings', GUIDE];
 var ADMIN = ['admin', 'standards', 'regent', 'history', 'site-admin', 'newsletters-admin', 'portal-links'];
 
 ok('PortalAuth.navSheetHtml exists', A && typeof A.navSheetHtml === 'function');
@@ -142,7 +142,7 @@ eq('treasurer: Chapter Ops folds, no Admin', folds(h), [['Chapter Ops', 'false',
 
 // Brother updates: holders of members (and admins) only; finance alone does not open it.
 h = A.navSheetHtml({ role: 'member', name: 'Morgan Records', perms: { members: true } });
-eq('members holder: own pages, then Brother updates and the guide', hrefs(h), ME.concat(['brother-updates', GUIDE]));
+eq('members holder: own pages, then Email the chapter, Brother updates and the guide', hrefs(h), ME.concat(['email', 'brother-updates', GUIDE]));
 ok('Brother updates: the menu label reads Brother updates', h.indexOf('<a href="brother-updates">Brother updates</a>') !== -1);
 eq('Brother updates: not for a finance-only or a plain brother', [navHrefs('ops', treasurer).indexOf('brother-updates'), navHrefs('ops', brother).indexOf('brother-updates')], [-1, -1]);
 
@@ -167,7 +167,7 @@ eq('admin: own pages (with timer), all of Chapter Ops, all of Admin', hrefs(h),
 eq('admin: headings in order', labels(h), ['Jordan Admin', 'Week to week', 'Pledges and members', 'Semester', 'Help', 'People', 'Voting', 'Site']);
 eq('admin: Chapter Ops and Admin fold, both closed to start', folds(h), [['Chapter Ops', 'false', 'nav-fold-ops'], ['Admin', 'false', 'nav-fold-admin']]);
 ok('admin: a closed group is hidden (Tab skips it)', / hidden>$/.test(panelTag(h, 'nav-fold-ops')) && / hidden>$/.test(panelTag(h, 'nav-fold-admin')));
-eq('Chapter Ops by heading', outline('ops', admin), ['# Week to week', 'Attendance', 'Write minutes', 'Demerits', 'Treasurer', 'Service hours', 'PD hours',
+eq('Chapter Ops by heading', outline('ops', admin), ['# Week to week', 'Attendance', 'Write minutes', 'Email the chapter', 'Demerits', 'Treasurer', 'Service hours', 'PD hours',
   '# Pledges and members', 'Marshal', 'Brother updates', '# Semester', 'Semester setup', 'Chapter settings', '# Help', 'Officer guide']);
 eq('Admin by heading', outline('admin', admin), ['# People', 'User management', '# Voting', 'Standards', 'Regent view', 'Session history',
   '# Site', 'Website', 'Newsletters', 'Portal links']);

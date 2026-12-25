@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Prints the whole script for the regent@ Apps Script project in one piece: portal/apps-script/RegentGateway.gs and the
- * three files it uses, so the script sorts slides and writes the email exactly as the portal does.
+ * four files it uses, so the script sorts slides and writes the email exactly as the portal does.
  * Usage: node scripts/regent-script.js | pbcopy      then paste over everything in Code.gs, save, and deploy a new version.
  *        node scripts/regent-script.js --manifest    prints appsscript.json (its permissions)
  * With --weekly either one has the weekly emails too. They are built and NOT live: without --weekly nothing of them is
@@ -9,7 +9,7 @@
  */
 'use strict';
 var fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
-var FILES = ['portal/js/ops-core.js', 'portal/js/minutes-core.js', 'portal/js/minutes-import.js', 'portal/apps-script/RegentGateway.gs'];
+var FILES = ['portal/js/ops-core.js', 'portal/js/minutes-core.js', 'portal/js/minutes-import.js', 'portal/js/message-core.js', 'portal/apps-script/RegentGateway.gs'];
 var WEEKLY = ['portal/js/mail-core.js', 'portal/apps-script/RegentWeekly.gs'];
 var WEEKLY_SCOPES = ['https://www.googleapis.com/auth/firebase.database', 'https://www.googleapis.com/auth/script.scriptapp'];
 var MANIFEST = {

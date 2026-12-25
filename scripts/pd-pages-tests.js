@@ -10,7 +10,7 @@ var makeDb = require('./lib/memory-db.js'), Page = require('./lib/open-page.js')
 var pass = 0, fail = 0;
 function eq(name, got, want) { var a = JSON.stringify(got), b = JSON.stringify(want); if (a === b) pass++; else { fail++; console.log('FAIL: ' + name + '\n  got  ' + a + '\n  want ' + b); } }
 function has(name, text, re) { if (re.test(text)) pass++; else { fail++; console.log('FAIL: ' + name + '\n  got  ' + text + '\n  want ' + re); } }
-process.on('unhandledRejection', function (e) { fail++; console.log('FAIL: an unhandled rejection: ' + (e && e.stack || e)); });
+process.on('unhandledRejection', function (e) { process.exitCode = 1; fail++; console.log('FAIL: an unhandled rejection: ' + (e && e.stack || e)); });
 function world() {
   return { settings: { currentTerm: 'S27' }, terms: { F26: { label: 'Fall 2026', closedAt: '2026-12-20' }, S27: { label: 'Spring 2027', startDate: '2027-01-01' } },
     users: { AD: { name: 'Ada Admin', role: 'admin', status: 'coop' }, A: { name: 'Ann Example', role: 'user', status: 'active' }, B: { name: 'Ben Example', role: 'user', status: 'active', pledgedIn: 'F26' }, P: { name: 'Pat Pledge', role: 'pnm', status: 'pnm' } },

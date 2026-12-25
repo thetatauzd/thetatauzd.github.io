@@ -6,66 +6,25 @@
  */
 'use strict';
 process.env.TZ = 'America/New_York';
-var fs = require('fs'), path = require('path'), vm = require('vm'), R = require('./regent-script.js');
+var fs = require('fs'), path = require('path'), R = require('./regent-script.js');
 var root = path.join(__dirname, '..'), pass = 0, fail = 0;
 function eq(name, got, want) { var a = JSON.stringify(got), b = JSON.stringify(want); if (a === b) pass++; else { fail++; console.log('FAIL: ' + name + '\n  got  ' + a + '\n  want ' + b); } }
-var DECK = 'https://docs.google.com/presentation/d/deckdeckdeckdeckdeckdeck01/edit', SRC = R.script();
+var DECK = 'https://docs.google.com/presentation/d/deckdeckdeckdeckdeckdeck01/edit';
 
-function minutes(more) { return Object.assign({ title: 'Chapter 2', date: '2027-01-24', present: 3, active: 4, publishedAt: '2027-01-25T10:00:00Z', publishedBy: 'SC', sections: { regent: 'Hello <b>all</b>' } }, more); }
-function world() {
-  return {
-    users: { SC: { name: 'Sam Scribe', email: 'sam@example.com', status: 'active', role: 'brother', perms: { attendance: true } }, AD: { name: 'Ada Admin', email: 'ada@example.com', status: 'active', role: 'admin' },
-      B1: { name: 'Ben Example', email: 'ben@example.com', status: 'active', role: 'brother' }, B2: { name: 'Same Inbox', email: 'BEN@example.com', status: 'active', role: 'brother' }, CO: { name: 'Cora Coop', email: 'cora@example.com', status: 'coop', role: 'brother' }, AB: { name: 'Abe Abroad', email: 'abe@example.com', status: 'abroad', role: 'brother' },
-      PN: { name: 'Pat Pledge', email: 'pat@example.com', status: 'pnm', role: 'pnm' }, AL: { name: 'Al Alum', email: 'al@example.com', status: 'alumnus', role: 'brother' }, PD: { name: 'Pia Pending', email: 'pia@example.com', status: 'pending', role: 'pending' }, OD: { name: 'Odd Record', email: 'odd@example.com', status: 'active', role: 'pending' }, NO: { name: 'No Email', status: 'active', role: 'brother' }, BA: { name: 'Bad', email: 'a@example.com, b@example.com', status: 'active', role: 'brother' } },
-    settings: { currentTerm: 'S27' }, terms: { S27: { status: 'active' } }, minutes: { S27: { m1: minutes() } }, minutesDrafts: { S27: { d1: { title: 'Draft', sections: { regent: 'Not ready' } } } }
-  };
-}
-/** o: { db, sheets: deck json or status code, quota, refuse(to), slow (ms per email) } */
-function gateway(o) {
-  var w = Object.assign({ db: world(), quota: 1500, props: {}, mail: [], fetched: [], logs: [], locked: false, clock: 0 }, o);
-  function answer(code, body) { return { getResponseCode: function () { return code; }, getContentText: function () { return typeof body === 'string' ? body : JSON.stringify(body); } }; }
-  function get(p) { return p.split('/').reduce(function (n, k) { return n && n[k] !== undefined ? n[k] : null; }, w.db); }
-  /** The rules that matter here: a user reads himself; attendance and admin read users, drafts and minutes; members settings and terms. */
-  function may(uid, p) { var u = w.db.users[uid] || {}, big = u.role === 'admin' || (u.perms || {}).attendance; return p === 'users/' + uid || (/^(settings|terms)\b/.test(p) ? u.role !== 'pending' : !!big); }
-  function fetchOne(url, q) {
-    w.fetched.push(url);
-    if (/identitytoolkit/.test(url)) { var t = JSON.parse(q.payload).idToken, uid = /^tok-(\w+)$/.exec(t); return uid ? answer(200, { users: [{ localId: uid[1], email: (w.db.users[uid[1]] || {}).email || 'new@example.com' }] }) : answer(400, {}); }
-    var m = /^https:\/\/thetatauzd-2ab25-default-rtdb\.firebaseio\.com\/(.+)\.json\?auth=tok-(\w+)$/.exec(url);
-    if (m) return w.dbDown ? answer(503, '') : may(m[2], m[1]) ? answer(200, JSON.stringify(get(m[1]))) : answer(401, {});
-    throw new Error('unexpected address ' + url);
-  }
-  function slidesOne(q) {
-    w.fetched.push(q.url); if (q.headers.Authorization !== 'Bearer ya29.secret') throw new Error('no authorization');
-    if (/\/thumbnail\?/.test(q.url)) return w.noPictures ? answer(429, {}) : answer(200, { contentUrl: 'https://pictures.example.com/' + /pages\/([^/]+)\//.exec(q.url)[1] });
-    return typeof w.deck === 'number' ? answer(w.deck, w.deckBody || {}) : answer(200, w.deck);
-  }
-  var box = { console: { log: function (t) { w.logs.push(String(t)); }, warn: function (t) { w.logs.push(String(t)); }, error: function (t) { w.logs.push(String(t)); } },
-    ContentService: { MimeType: { JSON: 'json' }, createTextOutput: function (t) { return { setMimeType: function () { return { text: t }; } }; } },
-    UrlFetchApp: { fetch: fetchOne, fetchAll: function (list) { return list.map(slidesOne); } }, ScriptApp: { AuthMode: { FULL: 'FULL' }, requireAllScopes: function (m) { w.asked = m; }, getOAuthToken: function () { return 'ya29.secret'; } }, Session: { getEffectiveUser: function () { return { getEmail: function () { return 'regent@thetatauzd.org'; } }; } },
-    LockService: { getScriptLock: function () { return { tryLock: function () { if (w.locked) return false; w.locked = true; return true; }, releaseLock: function () { w.locked = false; } }; } },
-    PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return k in w.props ? w.props[k] : null; }, setProperty: function (k, v) { if (v.length > 9000) throw new Error('too big'); w.props[k] = v; } }; } },
-    MailApp: { getRemainingDailyQuota: function () { return w.quota; }, sendEmail: function (x) { w.clock += w.slow || 0; if (w.refuse && w.refuse(x.to)) throw new Error(w.refuse(x.to)); if (w.quota < 1) throw new Error('Service invoked too many times for one day: email.'); w.quota--; w.mail.push(x); } } };
-  vm.createContext(box); vm.runInContext('(function(){var n=Date.now;Date.now=function(){return n()+__clock()}})()', Object.assign(box, { __clock: function () { return w.clock; } }));
-  vm.runInContext(SRC, box, { filename: 'regent-script' });
-  w.box = box; w.post = function (body) { return JSON.parse(box.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).text); };
-  w.send = function (who, more) { return w.post(Object.assign({ action: 'sendMinutes', idToken: 'tok-' + who, term: 'S27', id: 'm1' }, more)); };
-  w.read = function (who, address) { return w.post({ action: 'readSlides', idToken: 'tok-' + who, slides: address || DECK }); };
-  w.to = function () { return w.mail.map(function (x) { return x.to; }); };
-  return w;
-}
+var bench = require('./lib/regent-bench.js'), minutes = bench.minutes, gateway = bench.gateway;
 var g, r;
 
 // ── Who gets in ──
-g = gateway(); eq('ping: the version, without a sign-in', [JSON.parse(g.box.doGet({}).text), g.post({ action: 'ping' })], [{ ok: true, version: 1 }, { ok: true, version: 1 }]);
+g = gateway(); eq('ping: the version, without a sign-in', [JSON.parse(g.box.doGet({}).text), g.post({ action: 'ping' })], [{ ok: true, version: 2 }, { ok: true, version: 2 }]);
 eq('only the Scribe and exec send', ['B1', 'CO', 'PN', 'AL', 'PD', 'OD', 'XX'].map(function (who) { return gateway().send(who).code; }), ['not-allowed', 'not-allowed', 'not-allowed', 'not-allowed', 'not-allowed', 'not-allowed', 'not-allowed']);
 eq('and read slides', ['B1', 'PN', 'PD'].map(function (who) { g = gateway({ deck: {} }); r = g.read(who).code; return [r, g.fetched.some(function (u) { return /slides\.googleapis/.test(u); })]; }), [['not-allowed', false], ['not-allowed', false], ['not-allowed', false]]);
 eq('no sign-in, an old one, a made-up one', [{}, { idToken: '' }, { idToken: 'bad' }, { idToken: 5 }, { idToken: new Array(4500).join('x') }].map(function (x) { return gateway().post(Object.assign({ action: 'sendMinutes', term: 'S27', id: 'm1' }, x)).code; }), ['not-signed-in', 'not-signed-in', 'not-signed-in', 'not-signed-in', 'not-signed-in']);
-eq('requests that make no sense', ['', '[]', 'x', '{"action":"rowsFor","idToken":"tok-SC"}', JSON.stringify({ action: 'ping', x: new Array(6000).join('x') })].map(function (b) { return gateway().post(b).code; }), ['bad-request', 'bad-request', 'bad-request', 'bad-request', 'bad-request']);
+eq('requests that make no sense', ['', '[]', 'x', '{"action":"rowsFor","idToken":"tok-SC"}', JSON.stringify({ action: 'ping', x: new Array(21000).join('x') })].map(function (b) { return gateway().post(b).code; }), ['bad-request', 'bad-request', 'bad-request', 'bad-request', 'bad-request']);
 eq('a term or id that is really a path', [{ term: '../users' }, { term: 'S27/x' }, { id: 'm1/title' }, { id: '..' }, { id: '' }, { id: null }, { term: null }].map(function (x) { g = gateway(); r = g.send('SC', x).code; return [r, g.mail.length]; }), [1, 1, 1, 1, 1, 1, 1].map(function () { return ['bad-request', 0]; }));
 
 // ── Sending ──
 g = gateway(); r = g.send('SC');
-eq('to every Active, Co-op and Abroad brother, one inbox once', [r, g.to()], [{ ok: true, sent: 5, left: 0, failed: 0, total: 5 }, ['sam@example.com', 'ada@example.com', 'ben@example.com', 'cora@example.com', 'abe@example.com']]);
+eq('to every Active, Co-op and Abroad brother, one inbox once', [r, g.to()], [{ ok: true, sent: 5, left: 0, failed: 0, total: 5 }, ['abe@example.com', 'ada@example.com', 'ben@example.com', 'cora@example.com', 'sam@example.com']]);
 eq('one message each, from the chapter, answers to regent@', g.mail.map(function (x) { return [x.name, x.replyTo, /,|;/.test(x.to), 'cc' in x || 'bcc' in x]; }).filter(function (x) { return x[0] !== 'Theta Tau Zeta Delta' || x[1] !== 'regent@thetatauzd.org' || x[2] || x[3]; }), []);
 eq('it says what the page says, markup as text', [g.mail[0].subject, /3 of 4 active brothers present\. Quorum/.test(g.mail[0].body), g.mail[0].htmlBody.indexOf('Hello &lt;b&gt;all') > 0, g.mail[0].body.indexOf('https://www.thetatauzd.org/portal/minutes?term=S27#m-m1') > 0], ['Chapter minutes, Jan 24', true, true, true]);
 eq('a second press sends nothing', [g.send('AD'), g.mail.length], [{ ok: true, sent: 0, left: 0, failed: 0, total: 5 }, 5]);
@@ -78,13 +37,55 @@ for (i = 200; i < 300; i++) g.db.users['uid' + String(i).padStart(25, '0')] = { 
 g = gateway({ slow: 60000 }); r = g.send('SC'); eq('it stops before Google stops it', [r.sent, r.left], [2, 3]); eq('and goes on where it was', [g.send('SC').sent, g.send('SC').left, g.to().length], [2, 0, 5]);
 g = gateway({ quota: 2 }); r = g.send('SC'); eq('no emails left halfway', [r.sent, r.left, r.failed], [2, 3, 0]); eq('or before the first', [g.send('SC').code, g.locked], ['quota', false]); g.quota = 100; eq('the next day the rest get it', [g.send('SC').sent, new Set(g.to()).size], [3, 5]);
 g = gateway({ refuse: function (to) { return to === 'ben@example.com' ? 'Invalid email: ben@example.com' : ''; } }); r = g.send('SC'); eq('one address that does not work does not stop the others', r, { ok: true, sent: 4, left: 0, failed: 1, total: 5 }); eq('and is not in the log', /ben@/.test(g.logs.join()), false);
-g = gateway({ refuse: function () { return 'Backend is down'; } }); r = g.send('SC'); eq('Google refuses everything: it says so', [r.code, g.props], ['server-error', {}]);
+g = gateway({ refuse: function () { return 'Backend is down'; } }); r = g.send('SC'); eq('Google refuses everything: it says so', [r.code, g.props], ['refused', {}]);
 g = gateway({ locked: true }); eq('two presses at once: the second waits its turn', [g.send('SC').code, g.mail.length], ['busy', 0]);
 eq('drafts, and minutes that are gone, never go to everyone', [{ id: 'd1' }, { id: 'zz' }].map(function (x) { g = gateway(); r = g.send('SC', x).code; return [r, g.mail.length]; }), [['not-found', 0], ['not-found', 0]]);
 g = gateway({ dbDown: true }); eq('the database is down', [g.send('SC').code, g.mail.length], ['server-error', 0]);
 g = gateway(); r = g.send('SC', { id: 'd1', test: true }); eq('a test: the draft, to the officer alone, and it does not count', [r.sent, g.to(), g.mail[0].subject, g.props], [1, ['sam@example.com'], 'Test: Chapter minutes', {}]);
 g = gateway(); g.db.minutesDrafts.S27.m1 = { title: 'Chapter 2', correctedNote: 'Wrong room', sections: { regent: 'My correction' } }; g.send('SC', { test: true }); eq('a test of a correction: the changed text, and what changed', [/My correction/.test(g.mail[0].body), /Hello/.test(g.mail[0].body), /Corrected: Wrong room/.test(g.mail[0].body)], [true, false, true]);
 g = gateway(); g.send('SC', { test: 'yes' }); eq('test has to be true, nothing like it', g.mail.length, 5);
+
+// ── Emails exec writes ──
+var ID = 'abcdefghij0123456789';
+function mails(o) {
+  var g = gateway(o); Object.assign(g.db.users, { EX: { name: 'Eve Exec', email: 'eve@example.com', status: 'active', role: 'brother', positions: { treasurer: true }, perms: { members: true, attendance: true } } });
+  g.mailTo = function (who, more) { return g.post(Object.assign({ action: 'sendMessage', idToken: 'tok-' + who, id: ID, group: 'active', subject: 'Dues', text: 'Pay by Friday.' }, more)); };
+  g.sentList = function (who) { return g.post({ action: 'messages', idToken: 'tok-' + (who || 'EX') }); };
+  return g;
+}
+g = mails(); eq('only exec writes emails: not a Scribe without the members capability, not a brother, not a pledge', ['SC', 'B1', 'PN', 'AL', 'PD', 'XX'].map(function (who) { return [g.mailTo(who).code, g.sentList(who).code]; }).filter(function (x) { return x[0] !== 'not-allowed' || x[1] !== 'not-allowed'; }).length + g.mail.length, 0);
+r = g.mailTo('EX'); eq('to the group, one inbox once, and how many have it now', [r, g.to().sort()], [{ ok: true, sent: 4, left: 0, failed: 0, total: 4, reached: 4, waiting: 0 }, ['ada@example.com', 'ben@example.com', 'eve@example.com', 'sam@example.com']]);
+eq('from the chapter, answers to regent@, one address each', g.mail.filter(function (x) { return x.name !== 'Theta Tau Zeta Delta' || x.replyTo !== 'regent@thetatauzd.org' || /,/.test(x.to) || 'cc' in x || 'bcc' in x; }).length, 0);
+eq('the name under it comes from the account, not from the page', [/Sent by Eve Exec, Treasurer, to every Active brother/.test(g.mail[0].body), g.mail[0].subject], [true, 'Dues']);
+eq('a second press sends nothing', [g.mailTo('EX').sent, g.mail.length], [0, 4]);
+eq('the same words again under another id: refused', [g.mailTo('AD', { id: 'zzzzzzzzzz1' }).code, g.mail.length], ['already-sent', 4]);
+eq('other words under the same id: refused', [g.mailTo('EX', { text: 'Pay by Monday.' }).code, g.mail.length], ['changed', 4]);
+eq('another email goes out', [g.mailTo('EX', { id: 'zzzzzzzzzz2', group: 'pledges', subject: 'Exam' }).sent, g.to()[4]], [1, 'pat@example.com']);
+r = g.sentList(); eq('the list: newest first, no text and no addresses', [r.messages.map(function (m) { return [m.subject, m.sent, m.left, m.name]; }).sort(), /@|Pay by/.test(JSON.stringify(r.messages))], [[['Dues', 4, 0, 'Eve Exec, Treasurer'], ['Exam', 1, 0, 'Eve Exec, Treasurer']], false]);
+eq('no address is kept or logged', /@example/.test(JSON.stringify(g.props) + g.logs.join()), false);
+g = mails(); eq('what the page may not decide: addresses, a made-up group, an id that is a path, no text', [g.mailTo('EX', { to: 'x@example.com', group: 'x@example.com' }), g.mailTo('EX', { group: 'constructor' }), g.mailTo('EX', { id: '../users' }), g.mailTo('EX', { text: '' }), g.mailTo('EX', { text: { a: 1 } })].map(function (x) { return x.code; }).concat(g.mail.length), ['bad-request', 'bad-request', 'bad-request', 'bad-request', 'bad-request', 0]);
+eq('an unfinished email that does not exist', g.mailTo('EX', { subject: undefined, text: undefined, group: undefined }).code, 'not-found');
+r = g.mailTo('EX', { test: true }); eq('a test: to the officer alone, and nothing is kept', [r.sent, g.to(), g.mail[0].subject, g.props], [1, ['eve@example.com'], 'Test: Dues', {}]);
+g = mails({ quota: 3 }); r = g.mailTo('EX'); eq('no emails left halfway', [r.sent, r.left, g.sentList().messages[0].left], [3, 1, 1]); r = g.mailTo('EX'); eq('the same day nothing more, and it says how far it is', [r.ok, r.sent, r.reached, r.waiting, g.mail.length], [true, 0, 3, 1, 3]);
+g.quota = 100; r = g.post({ action: 'sendMessage', idToken: 'tok-AD', id: ID }); eq('the next day another officer sends the rest, by its id alone, with the first name under it', [r.sent, r.left, new Set(g.to()).size, /Eve Exec/.test(g.mail[3].body), g.sentList().messages[0].left], [1, 0, 4, true, 0]);
+g = mails({ quota: 0 }); eq('none left before the first: nothing is kept', [g.mailTo('EX').code, g.props, g.locked], ['quota', {}, false]);
+g = mails({ slow: 60000 }); r = g.mailTo('EX'); eq('it stops before Google stops it, and goes on', [r.sent, r.left, g.mailTo('EX').sent, new Set(g.to()).size], [2, 2, 2, 4]);
+g = mails({ refuse: function () { return 'Backend is down'; } }); r = g.mailTo('EX'); eq('refused every time, however small the group: an error, so the page keeps the text', [r.ok, r.code, g.sentList().messages, g.props, g.locked], [false, 'refused', [], {}, false]);
+g = mails({ refuse: function () { return 'Service invoked too many times for one day: email.'; } }); r = g.mailTo('EX'); eq('the limit on the very first one is an error too', [r.code, g.props], ['quota', {}]);
+g = mails({ refuse: function (to) { return to === 'ben@example.com' ? 'Invalid email' : ''; } }); r = g.mailTo('EX'); eq('one address that does not work', [r.sent, r.failed, g.sentList().messages[0].failed, g.sentList().messages[0].left], [3, 1, 1, 1]);
+g.refuse = null; r = g.mailTo('EX'); eq('it may have been Google: the next press gets it to him, and only to him', [r.sent, g.sentList().messages[0].left, g.to().length, new Set(g.to()).size], [1, 0, 4, 4]);
+g = mails({ quota: 3 }); g.mailTo('EX'); g.quota = 100; Object.keys(g.db.users).forEach(function (u) { if (g.to().indexOf(g.db.users[u].email) === -1) g.db.users[u].status = 'alumnus'; }); r = g.mailTo('EX'); eq('the last one left the group: the email is finished', [r.sent, r.total, g.sentList().messages[0].left, g.to().length], [0, 3, 0, 3]);
+g = mails({ storeFails: [4] }); r = g.mailTo('EX'); eq('a hiccup of the store: written the second time, nobody gets it twice', [r.sent, g.mailTo('EX').sent, new Set(g.to()).size, g.to().length], [4, 0, 4, 4]);
+g = mails({ storeFails: [2] }); r = g.mailTo('EX'); eq('a store with no room for who got it: nothing goes out', [r.code, g.mail.length], ['server-error', 0]); g.mailTo('EX', { id: 'zzzzzzzzzz3', subject: 'Next' }); eq('and what it left behind is cleared by the next email', Object.keys(g.props).sort(), ['mail:zzzzzzzzzz3', 'mailed:zzzzzzzzzz3']);
+g = mails({ locked: true }); eq('while minutes are going out: wait', [g.mailTo('EX').code, g.mail.length], ['busy', 0]);
+g = mails(); for (i = 0; i < 300; i++) g.db.users['uid' + String(i).padStart(25, '0')] = { email: 'p' + i + '@example.com', status: 'active' }; eq('300 people is a mistake', [g.mailTo('EX').code, g.mail.length, g.props], ['too-many', 0, {}]);
+g = mails(); g.db.users = { EX: g.db.users.EX }; eq('an empty group', g.mailTo('EX', { group: 'pledges' }).code, 'nobody');
+g = mails({ quota: 1 }); g.db.users.P2 = { name: 'Pip Pledge', email: 'pip@example.com', status: 'pnm', role: 'pnm' }; g.mailTo('EX', { group: 'pledges' }); g.db.users.PN.status = g.db.users.P2.status = 'active'; g.db.users.PN.role = g.db.users.P2.role = 'brother'; g.quota = 9; r = g.mailTo('EX', { group: 'pledges' }); eq('the group is empty now, after part of it went out: finished', [r.ok, r.reached, r.waiting, g.sentList().messages[0].left], [true, 1, 0, 0]);
+g = mails({ quota: 0 }); for (i = 0; i < 12; i++) g.db.users['A' + (10 + i)] = { email: 'p' + (10 + i) + '@example.com', status: 'active' }; g.refuse = function (to) { return /^p1[0-4]@/.test(to) ? 'Invalid email' : ''; }; g.quota = 3; for (i = 0; i < 6; i++) { g.mailTo('EX'); g.quota = 100; } eq('five that are always refused do not keep the others waiting', [g.to().length, new Set(g.to()).size, g.sentList().messages[0].left], [11, 11, 5]);
+g = mails(); g.send('SC'); var n = g.mail.length; for (i = 0; i < 20; i++) g.mailTo('EX', { id: 'message' + (100 + i), subject: 'No ' + i, group: 'exec' }); eq('only the newest are kept', [g.sentList().messages.length, Object.keys(g.props).length, g.mail.length - n], [15, 31, 20]); eq('and who got the minutes stays', [Object.keys(g.props).filter(function (k) { return k === 'sent:S27/m1'; }).length, g.send('SC').sent], [1, 0]);
+g = mails({ quota: 1 }); g.mailTo('EX', { id: 'oldest12345' }); g.quota = 100; for (i = 0; i < 14; i++) g.mailTo('EX', { id: 'message' + (100 + i), subject: 'No ' + i, group: 'exec' }); g.props['mail:oldest12345'] = g.props['mail:oldest12345'].replace(/"at":"\d{4}/, '"at":"2020'); g.props['mail:zzzzzzzzzz9'] = JSON.stringify({ group: 'exec', subject: 'x', text: 'x', at: '2099-01-01T00:00:00Z', total: 2, failed: 0 }); g.props['mailed:zzzzzzzzzz9'] = '["q"]'; g.quota = 1; g.mailTo('EX', { id: 'oldest12345' }); g.quota = 9; r = g.mailTo('EX', { id: 'oldest12345' }); eq('the email that is being sent is never cleared: nobody gets it twice', [r.reached, r.waiting, g.mail.filter(function (x) { return x.subject === 'Dues'; }).length], [4, 0, 4]);
+g = mails(); r = g.mailTo('EX', { text: new Array(5001).join('\u00e9').slice(0, 3990), subject: 'Long' }); eq('the longest one fits in a property', [r.ok, r.sent], [true, 4]);
+g = mails(); eq('five thousand quotation marks do not fit: said before, not a crash', g.mailTo('EX', { text: new Array(5001).join('"') }).code, 'bad-request');
 
 // ── Slides ──
 function shape(type, t) { return { shape: { placeholder: { type: type }, text: { textElements: [{ paragraphMarker: {} }, { textRun: { content: t + '\n', style: {} } }] } } }; }
@@ -103,7 +104,7 @@ eq('the sign-in and the key of regent@ never reach the log', /tok-|ya29/.test([g
 
 // ── The page and the script agree; house rules ──
 var client = fs.readFileSync(path.join(root, 'portal/js/regent-mail.js'), 'utf8'), gs = fs.readFileSync(path.join(root, 'portal/apps-script/RegentGateway.gs'), 'utf8'), conf = fs.readFileSync(path.join(root, 'portal/js/firebase-config.js'), 'utf8');
-eq('the page calls what the script answers', ['readSlides', 'sendMinutes'].filter(function (a) { return client.indexOf("call('" + a + "'") === -1 || gs.indexOf("'" + a + "'") === -1; }), []);
+eq('the page calls what the script answers', ['readSlides', 'sendMinutes', 'sendMessage', 'messages'].filter(function (a) { return client.indexOf("call('" + a + "'") === -1 || gs.indexOf(a + ': \'') === -1; }), []);
 eq('the same database and key as the site', [/FIREBASE_API_KEY = '([^']+)'/.exec(gs)[1], /FIREBASE_DB_URL = '([^']+)'/.exec(gs)[1]].filter(function (v) { return conf.indexOf(v) === -1; }), []);
 eq('the address in the page is empty or a web app of Google', /REGENT_GATEWAY_URL = '(?:|https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec)';/.test(client), true);
 eq('ES5 like the rest: no arrow, let, const or template string', /=>|\b(?:let|const)\s|`/.test(gs.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), false);

@@ -12,7 +12,7 @@ function src(rel) { return fs.readFileSync(path.join(__dirname, '..', 'portal', 
 var pass = 0, fail = 0;
 function eq(name, got, want) { var a = JSON.stringify(got), b = JSON.stringify(want); if (a === b) pass++; else { fail++; console.log('FAIL: ' + name + '\n  got  ' + a + '\n  want ' + b); } }
 function has(name, text, re) { if (re.test(text)) pass++; else { fail++; console.log('FAIL: ' + name + '\n  got  ' + text + '\n  want ' + re); } }
-process.on('unhandledRejection', function (e) { fail++; console.log('FAIL: an unhandled rejection: ' + (e && e.stack || e)); });
+process.on('unhandledRejection', function (e) { process.exitCode = 1; fail++; console.log('FAIL: an unhandled rejection: ' + (e && e.stack || e)); });
 function done(hours, o) { return Object.assign({ eventName: 'Food bank', hours: hours, date: '2027-02-01', status: 'approved', countsAsEvent: true }, o); }
 function world() {
   return { settings: { currentTerm: 'S27' }, terms: { F26: { label: 'Fall 2026', status: 'closed', closedAt: '2026-12-31T12:00:00.000Z' }, S27: { label: 'Spring 2027', startDate: '2027-01-01' } },

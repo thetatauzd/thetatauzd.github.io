@@ -433,6 +433,7 @@
       { section: 'Week to week' },
       { href: 'attendance', label: 'Attendance', home: 'Take attendance', perm: ['attendance', 'standards'] },
       { href: 'minutes-edit', label: 'Write minutes', perm: ['attendance'] },
+      { href: 'email', label: 'Email the chapter', perm: ['members'] },
       { href: 'standards-board', label: 'Demerits', perm: ['standards', 'settings'] },
       { href: 'treasurer', label: 'Treasurer', home: 'Payment dashboard', perm: ['finance'] },
       { href: 'service', label: 'Service hours', home: 'Review service hours', perm: ['service', 'standards'] },

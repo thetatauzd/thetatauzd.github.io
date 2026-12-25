@@ -10,7 +10,7 @@ var fs = require('fs'), path = require('path'), vm = require('vm'), DOM = requir
 function src(rel) { return fs.readFileSync(path.join(__dirname, '..', 'portal', rel), 'utf8'); }
 var pass = 0, fail = 0;
 function eq(name, got, want) { var a = JSON.stringify(got), b = JSON.stringify(want); if (a === b) pass++; else { fail++; console.log('FAIL: ' + name + '\n  got  ' + a + '\n  want ' + b); } }
-process.on('unhandledRejection', function (e) { fail++; console.log('FAIL: an unhandled rejection: ' + (e && e.stack || e)); });
+process.on('unhandledRejection', function (e) { process.exitCode = 1; fail++; console.log('FAIL: an unhandled rejection: ' + (e && e.stack || e)); });
 function settle() { var n = 0; return new Promise(function (ok) { (function go() { if (++n > 25) ok(); else setImmediate(go); })(); }); }
 
 /** Portal home for one person. o: positions, off (positions stored as false), status, term, data (path -> value), refuse (paths that may not be read), settings, settingsFail, role. */
@@ -123,21 +123,21 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
     h = await home({ positions: [ex[0]], data: EXC });
     eq(ex[1] + ': excuses with what waits, and demerits', [h.chair, h.title, h.buttons], [true, ex[1], [['standards-board#excuses', 'Review excuses', '2 to review', true], ['standards-board', 'Demerits', '', false]]]);
     eq(ex[1] + ': only this semester is read, excuses never carry over', h.reads, ['excuses/S27']);
-    eq(ex[1] + ': the whole list is still there, and the guide is on it once', [h.list, h.rows.length, h.rows.indexOf('treasurer') !== -1, h.guide], [true, 11, true, '']);
+    eq(ex[1] + ': the whole list is still there, and the guide is on it once', [h.list, h.rows.length, h.rows.indexOf('treasurer') !== -1, h.guide], [true, 12, true, '']);
   }
   eq('exec: the buttons are there before anything is read', [h.first.chair, h.first.title, h.first.buttons.map(function (b) { return b[2]; })], [true, 'Standards Chair', ['Checking\u2026', '']]);
   eq('exec with nothing open', (await home({ positions: ['regent'] })).buttons.map(function (b) { return b.slice(2); }), [['Nothing waiting', false], ['', false]]);
   eq('exec: a count that cannot be read claims nothing', (await home({ positions: ['regent'], refuse: ['excuses/S27'], data: EXC })).buttons.map(function (b) { return b[2]; }), ['', '']);
   h = await home({ positions: ['scribe'], data: EXC });
-  eq('Scribe: attendance alone, with no number and nothing read for one', [h.chair, h.title, h.first.buttons, h.buttons, h.reads, h.list, h.rows.length], [true, 'Scribe', [['attendance', 'Take attendance', '', false]], [['attendance', 'Take attendance', '', false]], [], true, 11]);
+  eq('Scribe: attendance alone, with no number and nothing read for one', [h.chair, h.title, h.first.buttons, h.buttons, h.reads, h.list, h.rows.length], [true, 'Scribe', [['attendance', 'Take attendance', '', false]], [['attendance', 'Take attendance', '', false]], [], true, 12]);
   h = await home({ positions: ['treasurer'], data: EXC });
-  eq('Treasurer: the payment dashboard', [h.chair, h.title, h.buttons, h.reads, h.list, h.rows.length], [true, 'Treasurer', [['treasurer', 'Payment dashboard', '', false]], [], true, 11]);
+  eq('Treasurer: the payment dashboard', [h.chair, h.title, h.buttons, h.reads, h.list, h.rows.length], [true, 'Treasurer', [['treasurer', 'Payment dashboard', '', false]], [], true, 12]);
   for (var none of ['corresponding_secretary', 'marshal']) {
     h = await home({ positions: [none], data: EXC });
-    eq(none + ': the list alone', [h.chair, h.buttons.length, h.list, h.rows.length, h.reads], [false, 0, true, 11, []]);
+    eq(none + ': the list alone', [h.chair, h.buttons.length, h.list, h.rows.length, h.reads], [false, 0, true, 12, []]);
   }
   h = await home({ positions: ['technology_chair'], role: 'admin' });
-  eq('an admin without one of those positions: the list alone', [h.chair, h.buttons.length, h.list, h.rows.length], [false, 0, true, 11]);
+  eq('an admin without one of those positions: the list alone', [h.chair, h.buttons.length, h.list, h.rows.length], [false, 0, true, 12]);
   h = await home({ positions: ['scribe', 'treasurer', 'marshal', 'community_service_chair'] });
   eq('two of those jobs: both buttons, and only those two positions are named though every exec position opens both pages', [h.title, h.buttons.map(function (b) { return b[1]; })], ['Scribe and Treasurer', ['Take attendance', 'Payment dashboard']]);
   h = await home({ positions: ['regent'], settingsFail: true });
@@ -152,7 +152,7 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
   function only(key, perms) { var o = { positions: [key], settings: { positions: {} } }, all = {}; CAPS.forEach(function (p) { all[p] = perms.indexOf(p) !== -1; }); o.settings.positions[key] = { label: 'Money', group: 'officer', order: 3, perms: all }; return o; }
   function but(p) { return CAPS.filter(function (x) { return x !== p; }); }
   h = await home(only('treasurer', but('pd')));
-  eq('exec without one capability, renamed in Chapter Settings: still his button and the list', [h.title, h.buttons.length, h.list, h.rows.length], ['Money', 1, true, 10]);
+  eq('exec without one capability, renamed in Chapter Settings: still his button and the list', [h.title, h.buttons.length, h.list, h.rows.length], ['Money', 1, true, 11]);
   h = await home(only('treasurer', but('finance')));
   eq('no button to a page he may not open', [h.chair, h.list, h.rows.indexOf('treasurer')], [false, true, -1]);
   h = await home({ positions: ['regent'], off: ['vice_regent', 'scribe'] });
