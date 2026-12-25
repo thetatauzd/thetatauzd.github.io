@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Tests portal/apps-script/NewsletterGateway.gs in node. The script is loaded in a vm sandbox with
- * in-memory stand-ins for SpreadsheetApp, MailApp, LockService, CacheService, UrlFetchApp, Utilities,
+ * in-memory stand-ins for SpreadsheetApp, Gmail (scripts/lib/regent-bench.js takes every message apart), LockService, CacheService, UrlFetchApp, Utilities,
  * ContentService and Session, so nothing touches Google, Firebase or a real Sheet.
  *
  * The fake Sheet behaves like a real one where it matters: a cell that starts with = + - or @ turns into
@@ -15,6 +15,7 @@ var fs = require('fs');
 var path = require('path');
 var vm = require('vm');
 var crypto = require('crypto');
+var bench = require('./lib/regent-bench.js');
 
 var root = path.join(__dirname, '..');
 var GS_PATH = 'portal/apps-script/NewsletterGateway.gs';
@@ -146,17 +147,16 @@ function makeWorld() {
     getSheets: function () { return Object.keys(sheets).map(function (k) { return sheets[k]; }); }
   };
   var mail = {
-    quota: 100,
-    hardLimit: Infinity,      // MailApp refuses after this many, even if the quota said more
+    // quota: how many the script may still send. It counts for itself, in the property nl:sentByHour.
+    get quota() { return ctx.emailsLeft(); },
+    set quota(n) { var h = {}; h[Math.floor(clock.now / 36e5)] = ctx.EMAILS_PER_DAY - n; propStore['nl:sentByHour'] = JSON.stringify(h); },
+    hardLimit: Infinity,      // Gmail refuses after this many, even if the script would go on
     failFor: {},
     sent: [],
-    getRemainingDailyQuota: function () { return mail.quota; },
     sendEmail: function (msg) {
-      if (!msg || typeof msg !== 'object') throw new Error('sendEmail expects one message object');
-      if (mail.quota <= 0 || mail.sent.length >= mail.hardLimit) throw new Error('Service invoked too many times for one day: email.');
-      if (mail.failFor[msg.to]) throw new Error('Invalid email: ' + msg.to);
+      if (mail.sent.length >= mail.hardLimit) throw new Error('User-rate limit exceeded.  Retry after 2026-11-04T15:00:00.000Z (Mail sending)');
+      if (mail.failFor[msg.to]) throw new Error('Invalid To header');
       mail.sent.push(JSON.parse(JSON.stringify(msg)));
-      mail.quota--;
     }
   };
   var cacheStore = {};
@@ -214,6 +214,10 @@ function makeWorld() {
   var fetches = [];
   var urlFetch = {
     fetch: function (url, opts) {
+      if (url === bench.GMAIL) {
+        // What a test's sendEmail throws is what Gmail answers with.
+        return bench.gmail(opts, { mail: [], take: function (msg) { try { mail.sendEmail(msg); return null; } catch (e) { return e.message; } } });
+      }
       fetches.push({ url: url, opts: opts });
       var m = /^https:\/\/thetatauzd-2ab25-default-rtdb\.firebaseio\.com\/users\/([^.\/?]+)\.json\?auth=(.+)$/.exec(url);
       var code = 401, body = '{"error":"Permission denied"}';
@@ -239,13 +243,15 @@ function makeWorld() {
       getActiveSpreadsheet: function () { return ss; },
       flush: function () { lockState.dirty = false; lockState.flushes++; }
     },
-    MailApp: mail,
+    Gmail: {},
+    ScriptApp: { AuthMode: { FULL: 'FULL' }, requireAllScopes: function (m) { mail.asked = m; }, getOAuthToken: function () { return 'ya29.secret'; } },
     CacheService: { getScriptCache: function () { return cache; } },
     PropertiesService: { getScriptProperties: function () { return props; } },
     LockService: lockService,
     UrlFetchApp: urlFetch,
     Utilities: {
       getUuid: function () { return crypto.randomUUID(); },
+      Charset: bench.utilities().Charset, base64Encode: bench.utilities().base64Encode, base64EncodeWebSafe: bench.utilities().base64EncodeWebSafe,
       sleep: function (ms) { pauses.push(ms); },
       base64DecodeWebSafe: function (s) {
         return Array.prototype.slice.call(Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'base64'));
@@ -258,7 +264,7 @@ function makeWorld() {
         return { content: s, mime: null, setMimeType: function (m) { this.mime = m; return this; }, getContent: function () { return this.content; } };
       }
     },
-    Session: { getEffectiveUser: function () { return { getEmail: function () { return 'owner@example.com'; } }; } }
+    Session: { getEffectiveUser: function () { return { getEmail: function () { return mail.owner || 'owner@example.com'; } }; } }
   };
   var ctx = vm.createContext(sandbox);
   vm.runInContext(src, ctx, { filename: GS_PATH });
@@ -309,7 +315,7 @@ section('Config');
 var fbConfig = fs.readFileSync(path.join(root, 'portal/js/firebase-config.js'), 'utf8');
 var dbUrl = (/databaseURL:\s*'([^']+)'/.exec(fbConfig) || [])[1];
 eq(G.FIREBASE_DB_URL, dbUrl, 'FIREBASE_DB_URL matches databaseURL in portal/js/firebase-config.js');
-eq(G.REPLY_TO, 'regent@thetatauzd.org', 'replies go to the chapter Workspace Regent account');
+eq(G.REGENT_ADDRESS, 'regent@thetatauzd.org', 'it sends as the chapter Workspace Regent account, and replies go there');
 eq(G.FROM_NAME, 'Theta Tau Zeta Delta', 'display name');
 eq(G.SITE_NEWSLETTER_URL + '?unsubscribe=abc', 'https://www.thetatauzd.org/newsletter?unsubscribe=abc', 'unsubscribe page is the public Newsletters page');
 eq([].slice.call(G.SUBSCRIBER_HEADERS), ['email', 'name', 'status', 'subscribedAt', 'unsubscribedAt', 'token', 'source'], 'Subscribers headers');
@@ -486,7 +492,7 @@ ok(G.rateAllows({ minute: 9, hour: 59 }, { minute: 10, hour: 60 }), 'under both 
 ok(!G.rateAllows({ minute: 10, hour: 0 }, { minute: 10, hour: 60 }), 'minute limit');
 ok(!G.rateAllows({ minute: 0, hour: 60 }, { minute: 10, hour: 60 }), 'hour limit');
 eq([G.SIGNUPS_PER_MINUTE, G.SIGNUPS_PER_HOUR, G.SIGNUPS_PER_DAY], [10, 30, 75], 'limits: 10 a minute, 30 an hour, 75 a day');
-ok(G.SIGNUPS_PER_DAY < 100, 'a day of bot sign-ups is less than a day of Gmail quota');
+ok(G.SIGNUPS_PER_DAY < G.EMAILS_PER_DAY, 'a day of bot sign-ups is less than a day of emails');
 var d1 = G.dayKey(Date.UTC(2026, 10, 3, 23, 59, 59)), d2 = G.dayKey(Date.UTC(2026, 10, 4, 0, 0, 0));
 ok(d1 !== d2, 'day key changes at UTC midnight');
 eq([G.dayCount(d1 + ':7', d1), G.dayCount(d1 + ':7', d2), G.dayCount(null, d1), G.dayCount('junk', d1)], [7, 0, 0, 0], 'day count: same day, new day, none, junk');
@@ -499,7 +505,7 @@ ok(G.recentKey(new Array(300).join('a') + '@example.com').length <= 250, 'cache 
 ok(G.isQuotaError(new Error('Service invoked too many times for one day: email.')), 'quota error spotted');
 eq(G.withoutAddresses('Invalid email: pat.lee+x@example.com, or <b@example.org>'), 'Invalid email: <address>, or <<address>>', 'addresses taken out of log lines');
 ok(!G.isQuotaError(new Error('Invalid email: x')), 'bad address is not a quota error');
-// MailApp quotes the refused address. Words inside it must not read as a quota error, or one
+// An error may quote the refused address. Words inside it must not read as a quota error, or one
 // address would stop every press at its row. The spaced ones show the words go even when
 // they sit right against the address.
 ok(!G.isQuotaError(new Error('Invalid email: quotas@example.com')), 'an address with "quota" in it is not a quota error');
@@ -604,14 +610,14 @@ eq(G.uidFromIdToken('garbage'), null, 'garbage token has no uid');
 
 section('Web app: GET');
 var w = makeWorld();
-eq(w.get({ action: 'ping' }), { ok: true, version: 4 }, 'GET ?action=ping');
-eq(w.get({}), { ok: true, version: 4 }, 'GET with no action is a ping');
+eq(w.get({ action: 'ping' }), { ok: true, version: 5 }, 'GET ?action=ping');
+eq(w.get({}), { ok: true, version: 5 }, 'GET with no action is a ping');
 eq(w.get({ action: 'subscribe', email: 'x@example.com' }).code, 'use-post', 'GET cannot subscribe');
 eq(w.get({ action: 'notify' }).code, 'use-post', 'GET cannot notify');
 eq(Object.keys(w.sheets).length, 0, 'ping touches no Sheet');
 
 section('Web app: POST basics');
-eq(w.post({ action: 'ping' }), { ok: true, version: 4 }, 'POST ping');
+eq(w.post({ action: 'ping' }), { ok: true, version: 5 }, 'POST ping');
 eq(w.post('').code, 'bad-request', 'empty POST');
 eq(w.post('not json').code, 'bad-request', 'non-JSON POST');
 eq(w.post({ action: 'drop-table' }).code, 'bad-request', 'unknown action');
@@ -756,7 +762,7 @@ eq(wa.mail.sent.length, 0, 'nothing sent to non-admins');
 var lastFetch = wa.fetches[wa.fetches.length - 1].url;
 ok(lastFetch.indexOf('https://thetatauzd-2ab25-default-rtdb.firebaseio.com/users/uidBrother1.json?auth=') === 0, 'checks users/{uid}.json?auth=<token>');
 r = wa.post({ action: 'status', idToken: adminTok });
-eq(JSON.parse(JSON.stringify(r)), { ok: true, active: 0, unsubscribed: 0, newSinceLastSend: 0, quotaLeft: 100, issues: {} }, 'status on an empty list');
+eq(JSON.parse(JSON.stringify(r)), { ok: true, active: 0, unsubscribed: 0, newSinceLastSend: 0, quotaLeft: 90, issues: {} }, 'status on an empty list');
 eq(wa.sheets.Sends.rows[0], ['newsletterId', 'email', 'sentAt'], 'Sends tab made with headers');
 
 section('Web app: notify bad input');
@@ -783,11 +789,11 @@ eq(wa.mail.sent.length, 3, '3 emails out');
 var handTok = WS.records().filter(function (x) { return /hand\.typed/i.test(x.email); })[0].token;
 ok(G.isValidToken(handTok), 'the typed-in row got a token before sending');
 var first = wa.mail.sent[0];
-eq(Object.keys(first).sort(), ['body', 'htmlBody', 'name', 'replyTo', 'subject', 'to'], 'message fields: no cc or bcc');
-eq([first.name, first.replyTo, first.subject], ['Theta Tau Zeta Delta', 'regent@thetatauzd.org', 'Fall 2026 Newsletter'], 'from name, reply-to and subject');
+eq(Object.keys(first).sort(), ['body', 'from', 'htmlBody', 'name', 'replyTo', 'subject', 'to'], 'message fields: no cc or bcc');
+eq([first.name, first.from, first.replyTo, first.subject], ['Theta Tau Zeta Delta', 'regent@thetatauzd.org', 'regent@thetatauzd.org', 'Fall 2026 Newsletter'], 'from name, from, reply-to and subject');
 ok(wa.mail.sent.every(function (msg) { return G.isValidEmail(msg.to); }), 'one recipient per message');
-eq([wa.pauses.length, wa.pauses.every(function (ms) { return ms === G.SEND_PAUSE_MS; }), G.SEND_PAUSE_MS], [wa.mail.sent.length - 1, true, 1000],
-  'a one-second pause between two sends, none before the first, so a press is not one burst');
+eq([wa.pauses.length, wa.pauses.every(function (ms) { return ms === G.SEND_PAUSE_MS; }), G.SEND_PAUSE_MS], [wa.mail.sent.length - 1, true, 1100],
+  'a little over a second between two sends (Gmail takes 60 a minute), none before the first, so a press is not one burst');
 ok(wa.mail.sent.every(function (msg) {
   var t = tokenOf(wa, msg.to);
   return t && msg.body.indexOf('?unsubscribe=' + t) !== -1 && msg.htmlBody.indexOf('?unsubscribe=' + t) !== -1;
@@ -832,7 +838,7 @@ section('Web app: notify edge cases');
 var issue3 = withTok({ action: 'notify', newsletterId: '-OEdge', title: 'Edge', url: good.url }, adminTok);
 wa.mail.failFor['ben@example.com'] = true;
 r = wa.post(issue3);
-eq([r.sent, r.failed, r.remaining, r.done], [6, 1, 1, false], 'an address MailApp refuses is counted as failed and stays pending');
+eq([r.sent, r.failed, r.remaining, r.done], [6, 1, 1, false], 'an address Gmail refuses is counted as failed and stays pending');
 ok(wa.logs.some(function (l) { return /could not send to Subscribers row/.test(l) && l.indexOf('ben@') === -1; }), 'failure logged by row, without the address');
 delete wa.mail.failFor['ben@example.com'];
 r = wa.post(issue3);
@@ -840,16 +846,17 @@ eq([r.sent, r.failed, r.remaining, r.done], [1, 0, 0, true], 'next press sends i
 var issue4 = withTok({ action: 'notify', newsletterId: '-OQuota', title: 'Quota', url: good.url }, adminTok);
 wa.mail.hardLimit = wa.mail.sent.length + 2;
 r = wa.post(issue4);
-eq([r.sent, r.failed, r.remaining, r.done], [2, 0, 5, false], 'MailApp says quota mid-run: stops, records what went out');
+eq([r.sent, r.failed, r.badAddresses, r.remaining, r.done], [2, 1, 0, 5, false], 'Gmail says its limit is reached mid-run: stops, records what went out, and the page can tell that Gmail stopped');
 wa.mail.hardLimit = Infinity;
 wa.ctx.MAX_SENDS_PER_PRESS = 2;
 r = wa.post(issue4);
 eq([r.sent, r.remaining], [2, 3], 'never more than MAX_SENDS_PER_PRESS in one press');
 wa.ctx.MAX_SENDS_PER_PRESS = 150;
-wa.ctx.nowMs = function () { wa.clock.now += 100000; return wa.clock.now; };
+var waReal = wa.mail.sendEmail;
+wa.mail.sendEmail = function (msg) { later(wa, 140); return waReal(msg); };   // each email takes 140 seconds
 r = wa.post(issue4);
 eq([r.sent, r.remaining, r.done], [2, 1, false], 'stops before the 6 minute limit and says how many are left');
-wa.ctx.nowMs = function () { return wa.clock.now; };
+wa.mail.sendEmail = waReal;
 wa.propStore[G.NOTIFY_FLAG_KEY] = String(wa.clock.now - 1000);
 r = wa.post(issue4);
 eq(r.code, 'busy', 'a second press while one is sending: busy');
@@ -887,11 +894,11 @@ var wzAdmin = wz.admin('uidAdmin6', 'admin');
 ['quota.fan', 'ann', 'ben', 'cat'].forEach(function (x) { sub(wz, x + '@example.com'); later(wz, 7); });
 wz.mail.failFor['quota.fan@example.com'] = true;
 r = wz.post(withTok(good, wzAdmin));
-eq(JSON.parse(JSON.stringify(r)), { ok: true, sent: 3, total: 4, alreadySent: 0, remaining: 1, quotaLeft: 97, done: false, failed: 1 , badAddresses: 1 },
+eq(JSON.parse(JSON.stringify(r)), { ok: true, sent: 3, total: 4, alreadySent: 0, remaining: 1, quotaLeft: 86, done: false, failed: 1 , badAddresses: 1 },
   'one bad row first, the others fine: the rest are sent and the bad one stays pending');
 eq(wz.mail.sent.map(function (msg) { return msg.to; }), ['ann@example.com', 'ben@example.com', 'cat@example.com'], 'the 3 good addresses got it');
-ok(wz.logs.some(function (l) { return /could not send to Subscribers row 2: Invalid email: <address>/.test(l); }), 'the log names the refused row, not the address');
-// Rows with a bad address never reach MailApp (isValidEmail), so these are addresses the form takes.
+ok(wz.logs.some(function (l) { return /could not send to Subscribers row 2: Gmail 400: Invalid To header/.test(l); }), 'the log names the refused row, not the address');
+// Rows with a bad address never reach Gmail (isValidEmail), so these are addresses the form takes.
 ['too.many.times', 'limit.exceeded'].forEach(function (x) { later(wz, 7); sub(wz, x + '@quota.example.com'); wz.mail.failFor[x + '@quota.example.com'] = true; });
 later(wz, 7);
 sub(wz, 'dee@example.com');
@@ -907,7 +914,7 @@ var wgAdmin = wg.admin('uidAdmin5', 'admin');
 var wgTries = 0;
 wg.mail.sendEmail = function () { wgTries++; throw new Error('Gmail operation not allowed.'); };
 r = wg.post(withTok(good, wgAdmin));
-eq(JSON.parse(JSON.stringify(r)), { ok: true, sent: 0, total: 8, alreadySent: 0, remaining: 8, quotaLeft: 100, done: false, failed: 5 , badAddresses: 0 },
+eq(JSON.parse(JSON.stringify(r)), { ok: true, sent: 0, total: 8, alreadySent: 0, remaining: 8, quotaLeft: 85, done: false, failed: 5 , badAddresses: 0 },
   'every send refused (restricted account): stops after 5, all 8 still to go');
 eq(wgTries, 5, 'it tried 5 sends, not all 8');
 eq(wg.sheets.Sends.records().length, 0, 'nothing written to Sends');
@@ -1054,7 +1061,8 @@ locksClean(wt, 'test sends');
 
 section('Editor helpers');
 var ws = makeWorld();
-ok(/Ready\. Tabs: Subscribers and Sends\. Emails left today: 100\./.test(ws.ctx.setup()), 'setup makes both tabs and reports the quota');
+ok(/Ready\. Tabs: Subscribers and Sends\. Emails left today: 90 of 90\./.test(ws.ctx.setup()), 'setup makes both tabs and reports the quota');
+eq([ws.mail.asked, ws.mail.sent.length], ['FULL', 0], 'setup asks for every permission and sends nothing');
 ok(ws.sheets.Subscribers && ws.sheets.Sends, 'both tabs exist');
 ws.ctx.setup();
 eq(ws.sheets.Subscribers.rows[0], H, 'running setup twice changes nothing');
@@ -1064,12 +1072,67 @@ eq(ws.sheets.Subscribers.rows[0], ['Email', 'Name', 'Status', 'subscribedAt', 'u
 ws.ctx.sendTestEmail();
 eq([ws.mail.sent.length, ws.mail.sent[0].to, ws.mail.sent[0].subject.indexOf('[Test] ')], [1, 'owner@example.com', 0], 'sendTestEmail mails the owner only');
 
+section('Sending through Gmail');
+var wm = makeWorld();
+wm.ctx.sendMail('pat@example.com', { subject: 'Fall \u2019Issue\u2019 \ud83c\udf34', body: 'one\ntwo \u00e9', htmlBody: '<p>one</p>\n<p>\u00e9</p>' });
+var gm = wm.mail.sent[0];
+eq([gm.to, gm.from, gm.replyTo, gm.name], ['pat@example.com', 'regent@thetatauzd.org', 'regent@thetatauzd.org', 'Theta Tau Zeta Delta'], 'one person, from regent@, replies to regent@');
+eq([gm.subject, gm.body.replace(/\r\n/g, '\n'), gm.htmlBody.replace(/\r\n/g, '\n')], ['Fall \u2019Issue\u2019 \ud83c\udf34', 'one\ntwo \u00e9', '<p>one</p>\n<p>\u00e9</p>'], 'subject, text and HTML arrive as written');
+var threw = null;
+try { wm.ctx.sendMail('pat@example.com\r\nBcc: all@example.com', { subject: 'x', body: 'x', htmlBody: 'x' }); } catch (e) { threw = e.message; }
+ok(/^Invalid email/.test(threw) && wm.mail.sent.length === 1, 'a line break in an address cannot add a header: refused before Gmail');
+eq(wm.ctx.emailsLeft(), G.EMAILS_PER_DAY - 1, 'the one sent is counted, the one never tried is not');
+later(wm, 23 * 3600);
+eq(wm.ctx.emailsLeft(), G.EMAILS_PER_DAY - 1, 'it still counts 23 hours later');
+later(wm, 2 * 3600);
+eq(wm.ctx.emailsLeft(), G.EMAILS_PER_DAY, 'and no longer after 25');
+wm.propStore['nl:sentByHour'] = 'junk';
+eq(wm.ctx.emailsLeft(), G.EMAILS_PER_DAY, 'a broken count starts over');
+ok(!/@/.test(JSON.stringify(wm.propStore)), 'the count holds no addresses');
+wm.mail.sendEmail = function () { throw new Error('User-rate limit exceeded.  Retry after 2026-11-04T15:00:00.000Z (Mail sending)'); };
+threw = null;
+try { wm.ctx.sendMail('pat@example.com', { subject: 'x', body: 'x', htmlBody: 'x' }); } catch (e) { threw = e; }
+ok(threw && G.isQuotaError(threw), 'Gmail over its limit reads as a quota error (' + (threw && threw.message.slice(0, 40)) + ')');
+eq([G.isBadAddress('Gmail 400: Invalid To header'), G.isBadAddress('Gmail 400: Recipient address required'), G.isBadAddress('Gmail 403: Insufficient Permission'), G.isBadAddress('Gmail 500: Backend Error')],
+  [true, true, false, false], 'only a 400 about the address blames the row');
+var REGENT = fs.readFileSync(path.join(root, 'portal/apps-script/RegentGateway.gs'), 'utf8');
+function fn(text, name) { var m = new RegExp('function ' + name + '\\([\\s\\S]*?\\n}').exec(text); return m ? m[0].replace(/mail\.body\b/g, 'mail.text').replace(/mail\.htmlBody\b/g, 'mail.html') : name + ' missing'; }
+['mime', 'subjectLine'].forEach(function (n) { eq(fn(src, n), fn(REGENT, n), n + ' is the same here and in RegentGateway.gs'); });
+var perDay = +(/var MAX_A_DAY = (\d+)/.exec(REGENT) || [])[1];
+ok(perDay > 0 && perDay + G.EMAILS_PER_DAY < 500, 'the two scripts together stay under the 500 that Gmail lets regent@ send (' + perDay + ' + ' + G.EMAILS_PER_DAY + ')');
+var manifest = JSON.parse(fs.readFileSync(path.join(root, 'portal/apps-script/newsletter-appsscript.json'), 'utf8'));
+eq(manifest.oauthScopes.map(function (x) { return x.replace(/^.*\/auth\//, ''); }).sort(), ['gmail.send', 'script.external_request', 'spreadsheets.currentonly', 'userinfo.email'], 'the permissions file asks for these four and no more');
+eq([manifest.webapp.executeAs, manifest.webapp.access, manifest.dependencies.enabledAdvancedServices.map(function (x) { return x.userSymbol; })], ['USER_DEPLOYING', 'ANYONE_ANONYMOUS', ['Gmail']], 'it runs as regent@, the public page can reach it, and Gmail is on');
+var wx = makeWorld();
+delete wx.ctx.Gmail;
+ok(/^NOT COMPLETE/.test(wx.ctx.setup()), 'setup says so when the permissions file was not pasted');
+ok(!/MailApp\.|GmailApp/.test(src), 'MailApp is not used any more');
+
+var wf = makeWorld(), wfAdmin = wf.admin('uidAdmin11', 'admin');
+['p0', 'p1', 'p2', 'p3', 'p4'].forEach(function (x) { sub(wf, x + '@example.com'); later(wf, 7); });
+wf.post(withTok({ action: 'status' }, wfAdmin));
+wf.ctx.ensureSheet(G.SENDS_TAB, G.SEND_HEADERS);
+var addRow = wf.sheets.Sends.appendRow, adds = 0;
+wf.sheets.Sends.appendRow = function (row) { if (++adds === 3) throw new Error('Service Spreadsheets timed out'); return addRow.call(wf.sheets.Sends, row); };
+r = wf.post(withTok(good, wfAdmin));
+eq([r.sent, r.done, wf.mail.sent.length, wf.sheets.Sends.records().length], [5, true, 5, 5], 'a Sends row that could not be written is tried again: nobody gets the issue twice');
+wf.propStore['nl:sentByHour'] = JSON.stringify((function (h) { var o = {}; o[h - 2] = 85; return o; })(Math.floor(wf.clock.now / 36e5)));
+var ps = wf.ctx.PropertiesService.getScriptProperties(), realGet = ps.getProperty, failing = true;
+ps.getProperty = function (k) { if (k === 'nl:sentByHour' && failing) { failing = false; throw new Error('Service error: PropertiesService'); } return realGet(k); };
+threw = null;
+try { wf.ctx.sendMail('pat@example.com', { subject: 'x', body: 'x', htmlBody: 'x' }); } catch (e) { threw = e.message; }
+ps.getProperty = realGet;
+eq([/PropertiesService/.test(threw), wf.mail.sent.length, wf.ctx.emailsLeft()], [true, 5, G.EMAILS_PER_DAY - 85], 'a count that cannot be read stops the send, and what was counted stays');
+wf.ctx.errorReply(new Error('Address unavailable: https://x.firebaseio.com/users/u1.json?auth=' + wfAdmin));
+ok(wf.logs[wf.logs.length - 1].indexOf('[hidden]') !== -1 && wf.logs.join('\n').indexOf(wfAdmin) === -1, 'a sign-in never lands in the log');
+ok(fs.readFileSync(path.join(root, 'portal/js/newsletters.js'), 'utf8').indexOf('at most ' + G.EMAILS_PER_DAY + ' in 24 hours') !== -1, 'the portal page names the same limit as the script');
+
 section('House rules');
 var readme = fs.readFileSync(path.join(root, 'portal/apps-script/README.md'), 'utf8');
 var at = readme.indexOf('# Newsletter sign-up gateway');
 ok(at !== -1, 'README has the Newsletter sign-up gateway section');
 var readmeSection = at === -1 ? '' : readme.slice(at);
-eq(G.NEWSLETTER_GATEWAY_VERSION, 4, 'gateway version 4 (raise it with every change, so a ping shows the live copy is current)');
+eq(G.NEWSLETTER_GATEWAY_VERSION, 5, 'gateway version 5 (raise it with every change, so a ping shows the live copy is current)');
 ok(readmeSection.indexOf('{"ok":true,"version":' + G.NEWSLETTER_GATEWAY_VERSION + '}') !== -1, 'the README shows the ping reply for the current version');
 ok(readmeSection.indexOf('`version: ' + G.NEWSLETTER_GATEWAY_VERSION + '`') !== -1, 'the README actions table shows the current version');
 var intro = at === -1 ? readme : readme.slice(0, at);
