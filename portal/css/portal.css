@@ -2070,7 +2070,6 @@ body:has(> .load-line) { padding-bottom: 5.5rem; }   /* the end of the page stay
 .home-page .calendar-card .cal-add { margin: -0.25rem 0 0.75rem; padding-top: 0; border-top: 0; }
 .cal-add-btns { display: grid; gap: 0.75rem; margin-bottom: 0.75rem; }
 .home-page .cal-add .status-line { color: var(--text); overflow-wrap: anywhere; }
-.ops-section .cal-add .card-note { margin: 0 0 1rem; max-width: 46rem; }
 @media (min-width: 640px) { .cal-add-btns { display: flex; flex-wrap: wrap; } }
 .calendar-card .calendar-embed { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); }
 @media (min-width: 1024px) {
