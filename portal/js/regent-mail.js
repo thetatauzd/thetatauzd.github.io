@@ -5,7 +5,8 @@
  *   sendMinutes(term, id, test)    test: only to the officer who asks. Otherwise to every brother who has not had this
  *                                  version yet: { sent, left, failed, total }
  *   sendMessage(message, test)     message: { id, group, subject, text }, or { id } to go on with one that did not reach
- *                                  everyone: { sent, left, failed, total }. test: only to the officer who asks
+ *                                  everyone: { sent, left, failed, total, reached: how many have it by now, waiting: how many
+ *                                  do not }. test: only to the officer who asks
  *   messages()                     { quota: emails left today, messages: [{ id, group, subject, name, at, sent, failed, left }] }
  * Every failure is an Error with a code: 'network', 'bad-reply', 'not-set-up', or the script's own ('not-allowed',
  * 'no-access', 'busy', 'quota', ...). The script checks the sign-in and the capability itself.

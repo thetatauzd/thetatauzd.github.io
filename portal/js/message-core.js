@@ -60,7 +60,7 @@
     if (m.subject.length > MAX_SUBJECT) out.push('The subject is too long: ' + m.subject.length + ' of ' + MAX_SUBJECT + ' characters.');
     if (!m.text) out.push('Write the message.');
     if (m.text.length > MAX_TEXT) out.push('The message is too long: ' + m.text.length + ' of ' + MAX_TEXT + ' characters. Put the rest in a document and link to it.');
-    else if (bytes(m.subject + m.text) > MAX_BYTES) out.push('The message is too long for its many emoji or special characters. Shorten it.');
+    else if (bytes(JSON.stringify(m.subject + m.text)) > MAX_BYTES) out.push('The message is too long for its many emoji or special characters. Shorten it.');
     return out;
   }
 

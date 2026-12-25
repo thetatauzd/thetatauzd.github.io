@@ -58,11 +58,13 @@
   /** What to know before sending, and whether the buttons work: read again whenever the number of emails left is. */
   function notes() {
     if ($('review').classList.contains('hidden')) return;
-    var m = read(), n = to(m.group).length, warn = X.warnings(m).map(function (w) { return 'It has ' + w + ' in it. Is that meant?'; });
+    var m = read(), n = to(m.group).length, out = row(id), warn = X.warnings(m).map(function (w) { return 'It has ' + w + ' in it. Is that meant?'; });
     if (old) warn.push(OLD);
-    else if (quota !== null && quota < n) warn.push(quota === 0 ? 'regent@ has no emails left today. Your text stays here on this device: send it tomorrow.' : 'regent@ can only send ' + more(quota) + '. The rest get it when you press Send to the others in the list under Sent, tomorrow or later.');
+    else if (out) warn.push(out.left ? 'Part of it already went out: ' + have(out) + ' Press Send to finish it: nobody gets it twice.' : 'This email already went out: ' + have(out) + ' For a new one, go back and press Clear.');
+    else if (quota !== null && quota < n) warn.push(quota === 0 ? 'regent@ has no emails left today. Your text stays here on this device: reload this page tomorrow and send it then.' : 'regent@ can only send ' + more(quota) + '. The rest get it when you press Send to the others in the list under Sent, tomorrow or later.');
     $('rv-warn').innerHTML = warn.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join(''); show('rv-warn', warn.length > 0);
-    $('btn-send').textContent = 'Send to ' + people(n); $('btn-send').disabled = busy || old || !n || quota === 0; $('btn-test').disabled = busy || old; $('btn-back').disabled = busy;
+    $('btn-send').textContent = out && out.left ? 'Send to the other ' + out.left : 'Send to ' + people(n);
+    $('btn-send').disabled = busy || old || !n || (quota === 0 && !out); $('btn-test').disabled = busy || old; $('btn-back').disabled = busy;
   }
   function look() {
     var m = read(), bad = X.problems(m), n = to(m.group).length;
@@ -93,43 +95,48 @@
     });
   }
 
-  /** Asks the script until everyone has it or it stops making headway. -> { sent, missing } of this press */
+  /**
+   * Asks the script until everyone has it or it stops making headway, then reads the list again. -> { err, sent: with this
+   * press, at: { sent, left, failed }, how far it is }. at is null when nobody has it, or when nobody can say.
+   */
   function sendAll(m) {
-    var sent = 0;
+    var sent = 0, at = null;
     function go(round) {
       return Mail.sendMessage(m, false).then(function (r) {
-        sent += r.sent || 0;
-        if (r.left > 0 && r.sent > 0 && round < ROUNDS) { say('Sending: ' + sent + ' so far. Keep this page open.'); return go(round + 1); }
-        return { sent: sent, missing: (r.left || 0) + (r.failed || 0) };
+        sent += r.sent; at = { sent: r.reached, left: r.waiting, failed: r.failed };
+        if (r.left > 0 && r.sent > 0 && round < ROUNDS) { say('Sending: ' + at.sent + ' of ' + (at.sent + at.left) + ' so far. Keep this page open.'); return go(round + 1); }
+        return null;
       });
     }
-    return go(1);
+    return go(1).catch(function (err) { return err; }).then(function (err) {
+      return loadSent().then(function () { return { err: err, sent: sent, at: err ? row(m.id) || at : at }; });
+    });
   }
-  var UNSURE = /^(?:network|bad-reply|busy|server-error)$/;   // it may have gone out all the same
-  function theRest(n) { return ' ' + n + ' did not get it yet: press Send to the other ' + n + ' in the list below, tomorrow if regent@ has no emails left today.'; }
-  /** What the script's own list says about an email, once it has it; every press that got it further is in the change log. */
-  function tell(m, before) {
-    if (m.sent > before) PortalOps.logChange(PortalOps.currentTerm(), 'email', m.id, 'Emailed "' + m.subject + '" to ' + (X.group(m.group) || { to: 'the chapter' }).to + ': ' + m.sent + ' of ' + (m.sent + m.left), me);
-    say(m.left ? 'It has reached ' + m.sent + ' of ' + (m.sent + m.left) + ' people.' + theRest(m.left) : 'Sent to ' + people(m.sent) + '.', m.left ? 'error' : 'success');
+  var UNSURE = /^(?:network|bad-reply|busy|server-error)$/;   // it may have gone out, or still be going out
+  function have(at) { return at.sent + ' of ' + (at.sent + at.left) + ' people have it.'; }
+  function log(m, at) { PortalOps.logChange(PortalOps.currentTerm(), 'email', m.id, 'Emailed "' + X.clean(m).subject + '" to ' + (X.group(m.group) || { to: 'the chapter' }).to + ': ' + at.sent + ' of ' + (at.sent + at.left), me); }
+  /** How far it is and what to do about the rest. */
+  function tell(at, err) {
+    if (!at.left) return say('Sent to ' + people(at.sent) + '.', 'success');
+    var button = 'press Send to the other ' + at.left + ' under Sent', lost = err && UNSURE.test(err.code || '');
+    say(have(at) + (lost ? ' It may still be going out: ' + err.message + ' Reload this page in a few minutes. If some are still missing then, press Send to the others under Sent: nobody gets it twice.'
+      : (err ? ' Then it stopped: ' + err.message : '') + (at.failed ? ' Google refused ' + at.failed + (at.failed === 1 ? ' address.' : ' addresses.') : '') + ' For the rest, ' + (sentList ? '' : 'reload this page, then ') + button +
+        (at.failed === at.left ? '. If Google keeps refusing, tell whoever looks after the website.' : ', tomorrow if regent@ has no emails left today.')), 'error');
   }
 
   function send() {
-    var m = read(), g = X.group(m.group), n = to(m.group).length;
-    if (!confirm('Send this to ' + people(n) + ' now (' + g.to + ')? It cannot be taken back.')) return Promise.resolve();
+    var m = read(), n = to(m.group).length, out = row(m.id);
+    if (!confirm(out ? 'Send this to everyone who does not have it yet?' : 'Send this to ' + people(n) + ' now (' + X.group(m.group).to + ')? It cannot be taken back.')) return Promise.resolve();
     return step('Sending. Keep this page open.', function () {
-      var had = row(m.id) ? row(m.id).sent : 0;
-      return sendAll(m).then(function (r) { return { r: r }; }, function (err) { return { err: err }; }).then(function (x) {
-        return loadSent().then(function () {
-          var it = row(m.id), err = x.err;
-          if (err && err.code === 'changed') {   // the text was changed after part of it went out: from here on it is an email of its own
-            id = newId(); keep();
-            throw new Error(err.message + ' To finish that one, use the list below. To send this text to everyone as a new email, press Send again.');
-          }
-          if (it) { clear(); back(); return tell(it, had); }   // the script has it: the list below goes on from here
-          if (!err) { clear(); back(); return say(x.r.sent ? 'Sent to ' + people(x.r.sent) + '.' + (x.r.missing ? theRest(x.r.missing) : '') : 'Everyone already has it.', x.r.missing ? 'error' : 'success'); }
-          // No answer is not a no. The id stays, so the same button goes on where it was.
-          throw new Error(!sentList || UNSURE.test(err.code || '') ? 'It is not known yet whether it went out: ' + err.message + ' Press Send again in a few minutes: nobody gets it twice.' : 'It did not go out: ' + err.message);
-        });
+      return sendAll(m).then(function (r) {
+        var err = r.err;
+        if (err && err.code === 'changed') {   // the text was changed after part of it went out: from here on it is an email of its own
+          id = newId(); keep();
+          throw new Error(err.message + ' To finish that one, use the list under Sent. To send this text to everyone as a new email, press Send again.');
+        }
+        if (r.at) { log(m, r.at); clear(); back(); return tell(r.at, err); }   // the script has it: the list goes on from here
+        // No answer is not a no. The id stays, so the same button goes on where it was.
+        throw new Error(UNSURE.test(err.code || '') ? 'It is not known yet whether it went out: ' + err.message + ' Press Send again in a few minutes: nobody gets it twice.' : (sentList ? 'It did not go out: ' : 'Nothing went out this time: ') + err.message);
       });
     });
   }
@@ -137,13 +144,11 @@
     var was = row(which);
     if (!was || !confirm('Send it to the other ' + people(was.left) + ' now?')) return Promise.resolve();
     return step('Sending. Keep this page open.', function () {
-      return sendAll({ id: which }).then(function () { return null; }, function (err) { return err; }).then(function (err) {
-        return loadSent().then(function () {
-          var it = row(which);
-          if (it && (!err || it.sent > was.sent)) return tell(it, was.sent);
-          if (err) throw new Error((it && !UNSURE.test(err.code || '') ? 'Nothing more went out: ' + err.message : 'It is not known yet how many more got it: ' + err.message + ' Look again in a few minutes: nobody gets it twice.'));
-          say('Done. The list could not be read again: reload the page to see it.');
-        });
+      return sendAll({ id: which }).then(function (r) {
+        var on = r.at && (r.err ? r.at.sent > was.sent : r.sent > 0);
+        if (on) log(was, r.at);
+        if (r.at && (on || !r.err)) return tell(r.at, r.err);
+        throw new Error(UNSURE.test(r.err.code || '') ? 'It is not known yet how many more got it: ' + r.err.message + ' Look again in a few minutes: nobody gets it twice.' : 'Nothing more went out: ' + r.err.message);
       });
     });
   }

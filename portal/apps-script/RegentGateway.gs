@@ -180,7 +180,7 @@ function sendTest(officer, mail) {
 /** One at a time: two presses would read the same list of who has had it. */
 function withLock(work) {
   var lock = LockService.getScriptLock();
-  if (!lock.tryLock(1000)) throw codedError('busy', 'These emails are already going out. Wait a few minutes.');
+  if (!lock.tryLock(1000)) throw codedError('busy', 'regent@ is still sending emails, these or others. Wait a few minutes.');
   try { return work(); } finally { lock.releaseLock(); }
 }
 
@@ -254,6 +254,8 @@ function messages() {
   }) };
 }
 
+/** Once an email has reached someone, the answer always says how many have it (reached) and how many do not (waiting); an error
+    then never hides that. An error on one that reached nobody means that nothing went out. */
 function sendMessage(req, test, token, officer) {
   var positions = { positions: readDb('settings/positions', token, 'the positions') }, asked = MessageCore.clean(req), wrong;
   if (test) {
@@ -275,15 +277,16 @@ function sendMessage(req, test, token, officer) {
     } else if ((asked.text || asked.subject) && !same(m, asked)) {
       throw codedError('changed', 'An earlier version of this email already went out to ' + had.length + (had.length === 1 ? ' person.' : ' people.'));
     }
+    function answer(r) { return { ok: true, sent: r.sent, left: r.left, failed: r.failed, total: m.total, reached: had.length, waiting: Math.max(0, m.total - had.length) }; }
     var all = MessageCore.recipients(readDb('users', token, 'the brothers'), m.group, positions);
-    var todo = all.filter(function (p) { return had.indexOf(shortId(p.uid)) === -1; });
-    if (!all.length) throw codedError('nobody', 'Nobody with an email address is in that group.');
+    var todo = fromBothEnds(all.filter(function (p) { return had.indexOf(shortId(p.uid)) === -1; }));
+    if (!all.length && !had.length) throw codedError('nobody', 'Nobody with an email address is in that group.');
     if (all.length > MAX_RECIPIENTS) throw tooMany(all.length);
     if (!todo.length) {   // whoever was still waiting is not in the group any more
       if (m.total !== had.length || m.failed) { m.total = had.length; m.failed = 0; props.setProperty(key, JSON.stringify(m)); }
-      return { ok: true, sent: 0, left: 0, failed: 0, total: had.length };
+      return answer({ sent: 0, left: 0, failed: 0 });
     }
-    requireQuota();
+    if (!had.length) requireQuota();
     // Written down before the first one goes out, so a press after a lost answer finds it and goes on instead of starting over, and a full store stops it here.
     var log = 'mailed:' + req.id;
     m.total = had.length + todo.length; m.failed = 0; props.setProperty(key, JSON.stringify(m)); props.setProperty(log, JSON.stringify(had));
@@ -297,12 +300,13 @@ function sendMessage(req, test, token, officer) {
       requireQuota(); throw codedError('quota', 'Google sends no more emails for regent@ right now. Try again in a few hours.');
     }
     if (r.failed) { m.failed = r.failed; props.setProperty(key, JSON.stringify(m)); }
-    if (r.refused) throw refusedAll();
     var kept = sentMessages(props).slice(0, KEEP_MESSAGES).map(function (x) { return x.id; });
-    Object.keys(props.getProperties()).forEach(function (k) { var x = /^mail(?:ed)?:(.+)$/.exec(k); if (x && kept.indexOf(x[1]) === -1) props.deleteProperty(k); });
-    return { ok: true, sent: r.sent, left: r.left, failed: r.failed, total: m.total };
+    Object.keys(props.getProperties()).forEach(function (k) { var x = /^mail(?:ed)?:(.+)$/.exec(k); if (x && x[1] !== req.id && kept.indexOf(x[1]) === -1) props.deleteProperty(k); });
+    return answer(r);
   });
 }
+/** Five refusals in a row stop a run. Taken from both ends in turn, the same few bad addresses cannot stop every run at the start. */
+function fromBothEnds(list) { var out = [], i = 0, j = list.length - 1; while (i <= j) { out.push(list[i++]); if (i <= j) out.push(list[j--]); } return out; }
 function same(a, b) { return a.group === b.group && a.subject === b.subject && a.text === b.text; }
 
 function requireQuota() { if (MailApp.getRemainingDailyQuota() < 1) throw codedError('quota', 'regent@ has no emails left today. Try again tomorrow.'); }

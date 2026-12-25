@@ -48,6 +48,7 @@ it to Lock In would credit it twice).
    you. **Send to ... people** asks once more, then sends one email to each from regent@thetatauzd.org. Replies go to regent@.
 4. regent@ can send a limited number of emails a day, chapter minutes included; the page says how many are left. If it runs
    out, the list under **Sent** shows how many still wait: press **Send to the other ...** the next day. Any exec member can.
+   The same button tries again when Google refused an address.
 - Nobody gets the same email twice, also when you lose signal and press Send again. A sent email cannot be taken back.
 - Leave out ritual, names next to demerits or money, and in an email to pledges anything about chapter or a pledge.
 - For chapter minutes use Write minutes; for alumni and friends of the chapter use Newsletters.
