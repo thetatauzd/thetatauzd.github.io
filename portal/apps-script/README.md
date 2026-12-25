@@ -553,7 +553,7 @@ them out of the script, and their trigger fails every day. They are not live tod
 | regent@ has no emails left today | Google's daily limit for the account: 100 a day when it was set up (`setup` logs what is left). One set of minutes to every brother nearly uses it up. Press **Email brothers** the next day: whoever got it is skipped |
 | The regent@ script has to be updated (Email the chapter) | The script in the regent@ account is older than the page: "After a change" above |
 | This same email already went out | The same words went to the same group within a week. Change something in it if it is meant |
-| These emails are already going out | Someone else pressed it. Wait a few minutes |
+| regent@ is still sending emails, these or others | Someone else pressed Send. Wait a few minutes, then press again |
 
 The log (Executions, in the script editor) holds counts and account ids, never addresses, sign-ins or slide text.
 Tests: `node scripts/regent-gateway-tests.js` runs exactly the text that step 1 copies.
