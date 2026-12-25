@@ -288,6 +288,9 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
   eq('calendar: no buttons when its address names no calendar', (await calendar({ saved: 'https://calendar.google.com/calendar/u/0/r' })).shown, false);
   eq('calendar: Copy the address, and the address to copy by hand when the browser says no', [(await calendar({})).said, (await calendar({ refuse: true })).said, (await calendar({ old: true })).said].map(function (t) { return t.replace(/ical\/.*\/public/, 'ical/ID/public'); }),
     ['Copied. Paste it where the app asks for a web calendar.', 'https://calendar.google.com/calendar/ical/ID/public/basic.ics', 'https://calendar.google.com/calendar/ical/ID/public/basic.ics']);
+  var card = src('index.html').slice(src('index.html').indexOf('calendar-card'), src('index.html').indexOf('calendar-embed'));
+  eq('calendar: the buttons and their notes are closed until "Add to your calendar" is pressed',
+    [/<h2>Chapter calendar<\/h2>[\s\S]*<details class="[^"]*" id="cal-add"><summary>Add to your calendar<\/summary>/.test(card), /<details[^>]*\bopen\b/.test(card), card.indexOf('cal-apple') < card.indexOf('</details>'), card.indexOf('card-note') < card.indexOf('</details>')], [true, false, true, true]);
   c = await calendar({ noNext: true });
   eq('Home without the Coming up file: the officer buttons after it are still drawn, and the recount still runs', [c.officers, c.recounts], [1, 1]);
   eq('the daily recount for the public pages is the last thing Home does', [script.indexOf('updateSiteNumbers(profile)') > at, /next\.then\(function\(\) \{ return PortalOps\.updateSiteNumbers\(profile\); \}\)\.catch/.test(script)], [true, true]);
