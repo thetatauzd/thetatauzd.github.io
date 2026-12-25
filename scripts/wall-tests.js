@@ -6,7 +6,7 @@
  *   - the wall opens only when sign-in and the profile have answered, however long that takes;
  *   - a silent connection is opened again once, never after the page is shown;
  *   - a profile that cannot be read is not a pending sign-up;
- *   - Back to a page the browser kept opens it only for the person it was shown to;
+ *   - Back to a page the browser kept opens it only for the person it was shown to, while he is still signed in;
  *   - the page's own slow reads: the thin bar, the line with Reload, and once() put back when they are in.
  * Invented names. Never touches the live database.
  * Usage: node scripts/wall-tests.js
@@ -27,9 +27,9 @@ function settle() { var n = 0; return new Promise(function (ok) { (function go()
  */
 function page(o) {
   o = o || {};
-  var clock = 1e12, loaded = clock, timers = [], id = 0, listeners = {}, hung = {}, refused = {}, watchers = [];
+  var clock = 1e12, loaded = clock, timers = [], id = 0, listeners = {}, docListeners = {}, store = {}, hung = {}, refused = {}, watchers = [];
   var log = { reads: [], went: [], reloads: 0, reconnects: 0, profile: undefined };
-  var doc = { readyState: 'complete', addEventListener: function () {}, getElementsByTagName: function () { return []; } }, root = new DOM.El(doc, 'html', {});
+  var doc = { readyState: 'complete', addEventListener: function (t, f) { (docListeners[t] = docListeners[t] || []).push(f); }, getElementsByTagName: function () { return []; } }, root = new DOM.El(doc, 'html', {});
   DOM.parseInto(doc, root, '<body class="auth-pending"><div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div><main></main></body>');
   doc.body = DOM.queryAll(root, '.auth-pending')[0];
   doc.getElementById = function (i) { return DOM.queryAll(root, '#' + i)[0] || null; };
@@ -47,10 +47,13 @@ function page(o) {
       if ((o.hang || []).indexOf(p) !== -1 && !hung[p + ':done']) return new Promise(function (ok) { (hung[p] = hung[p] || []).push(function () { ok(snap(data[p])); }); });
       return Promise.resolve(snap(data[p]));
     },
-    on: function (t, f) { watchers.push(f); f(snap(false)); if (o.connected !== 'never') later(o.connected || 0, function () { if (watchers.indexOf(f) !== -1) f(snap(true)); }); return f; },
+    on: function (t, f, no) {
+      if (this.p !== '.info/connected') { once.call(this).then(f, no); return f; }
+      watchers.push(f); f(snap(false)); if (o.connected !== 'never') later(o.connected || 0, function () { if (watchers.indexOf(f) !== -1) f(snap(true)); }); return f;
+    },
     off: function (t, f) { watchers = watchers.filter(function (x) { return x !== f; }); }
   };
-  var once = Query.prototype.once;
+  var once = Query.prototype.once, on = Query.prototype.on;
   function later(ms, f) { timers.push({ id: ++id, at: clock + ms, f: f }); return id; }
   var auth = { currentUser: null, setPersistence: function () { return Promise.resolve(); },
     onAuthStateChanged: function (cb) {
@@ -71,6 +74,7 @@ function page(o) {
   FakeDate.now = function () { return clock; }; FakeDate.UTC = Date.UTC;
   var box = { console: { log: function () {}, warn: function () {}, error: function () {} }, document: doc, location: loc, firebase: firebase, navigator: { onLine: !o.offline }, Date: FakeDate,
     performance: { now: function () { return clock - loaded; } }, sessionStorage: { getItem: function () { return null; }, setItem: function () {} },
+    localStorage: { getItem: function (k) { return k in store ? store[k] : null; }, setItem: function (k, v) { store[k] = String(v); }, removeItem: function (k) { delete store[k]; }, key: function (i) { return Object.keys(store)[i]; }, get length() { return Object.keys(store).length; } },
     setTimeout: function (f, ms) { return later(ms || 0, f); }, clearTimeout: function (i) { timers = timers.filter(function (t) { return t.id !== i; }); },
     setInterval: function (f, ms) { var i = ++id; (function again(at) { timers.push({ id: i, at: at, f: function () { again(clock + ms); f(); } }); })(clock + ms); return i; },
     addEventListener: function (t, f) { (listeners[t] = listeners[t] || []).push(f); } };
@@ -81,7 +85,7 @@ function page(o) {
   if (o.ops) box.PortalOps = o.ops(log);
   if (o.auth !== false) vm.runInContext(AUTH, box, { filename: 'auth.js' });
   var pg = {
-    log: log, box: box, doc: doc, auth: auth, data: data,
+    log: log, box: box, doc: doc, auth: auth, data: data, store: store,
     /** Moves the clock on, running each timer that falls due and what follows from it. */
     pass: async function (ms) {
       var end = clock + ms;
@@ -96,6 +100,11 @@ function page(o) {
     start: function () { box.PortalAuth.requireAuth({}).then(function (p) { log.profile = p; if (p) { box.PortalAuth.revealPage(); (o.load || function () {})(db); } }); return pg; },
     answer: async function (p) { var l = hung[p] || []; hung[p] = null; hung[p + ':done'] = true; l.forEach(function (f) { f(); }); await settle(); },
     fire: function (t, e) { (listeners[t] || []).forEach(function (f) { f(e || {}); }); return settle(); },
+    /** A file arrived ('load') or did not ('error'). As in a browser, its load event stops at the document. */
+    file: function (t, tag, src, async) {
+      var e = { target: { tagName: tag, async: !!async, getAttribute: function () { return src; } } };
+      (docListeners[t] || []).concat(t === 'error' ? listeners[t] || [] : []).forEach(function (f) { f(e); }); return settle();
+    },
     up: function () { return doc.body.classList.contains('auth-pending'); },
     /** What the person sees: the bar (its width, or null), the words, and whether Reload is there. */
     look: function () {
@@ -104,7 +113,7 @@ function page(o) {
     },
     top: function () { var l = DOM.queryAll(root, '.load-line')[0]; return [DOM.queryAll(root, '.load-bar').length, l ? l.textContent : '']; },
     reload: function () { DOM.queryAll(root, '.wall-reload')[0].fire('click'); },
-    wrapped: function () { return Query.prototype.once !== once; },
+    wrapped: function () { return Query.prototype.once !== once || Query.prototype.on !== on; },
     timers: function () { return timers.length; }
   };
   return pg;
@@ -136,10 +145,10 @@ var DATA = 'Still loading. Your connection may be slow. You can wait or reload.'
 
   // ── The bar follows real steps and never goes back ──
   pg = page({ signin: 3000, connected: 2000, hang: ['users/U1'], onReconnect: function () {} }).start();
-  for (var i = 0; i < 3; i++) await pg.fire('load', { target: { tagName: 'SCRIPT' } });
-  await pg.fire('load', { target: { tagName: 'IMG' } });
+  for (var i = 0; i < 3; i++) await pg.file('load', 'SCRIPT', 'js/ops-core.js?v=9');
+  await pg.file('load', 'IMG', 'x.png'); await pg.fire('load', { target: pg.doc });
   await pg.pass(2500); eq('each script moves it a little, a picture does not', pg.look()[0], '12%');
-  for (i = 0; i < 30; i++) await pg.fire('load', { target: { tagName: 'SCRIPT' } });
+  for (i = 0; i < 30; i++) await pg.file('load', 'SCRIPT', 'js/ops-core.js?v=9');
   await pg.pass(250); eq('scripts alone never pass their share', pg.look()[0], '35%');
   await pg.pass(1500); eq('signed in', pg.look().slice(0, 2), ['55%', 'Connecting…']);
   await pg.pass(1500); eq('connected', pg.look().slice(0, 2), ['65%', 'Loading your account…']);
@@ -149,14 +158,23 @@ var DATA = 'Still loading. Your connection may be slow. You can wait or reload.'
 
   // ── What is said at once ──
   pg = page({ auth: false });
-  await pg.fire('error', { target: { tagName: 'SCRIPT', async: false } });
+  await pg.file('error', 'SCRIPT', 'js/auth.js?v=9');
   eq('a script that did not load: said at once, no bar', pg.look(), [null, 'Part of the page did not load. Reload to try again.', true]);
   await pg.pass(30000); eq('and it stays', pg.look()[1], 'Part of the page did not load. Reload to try again.');
   pg = page({ signin: 100 });
-  await pg.fire('error', { target: { tagName: 'SCRIPT', async: true } });
-  await pg.fire('error', { target: { tagName: 'IMG' } });
+  await pg.file('error', 'SCRIPT', 'https://cdn.sheetjs.com/xlsx.js', true);
+  await pg.file('error', 'SCRIPT', 'https://cdnjs.cloudflare.com/jszip.js');
+  await pg.file('error', 'IMG', 'x.png');
   await pg.fire('error', { target: pg.box });
-  eq('the Excel tool, a picture or a bug: nothing is said', pg.look(), [null, '', false]);
+  eq('the Excel or zip tool, a picture or a bug: nothing is said', pg.look(), [null, '', false]);
+  for (var file of ['https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js', '../js/newsletter-config.js?v=9', '/portal/js/ops-core.js?v=9']) {
+    pg = page({ auth: false }); await pg.file('error', 'SCRIPT', file); eq('needed: ' + file, pg.look()[2], true);
+  }
+  pg = page({ signin: 300, hang: ['events/F26'], load: function (db) { db.ref('events/F26').once('value'); } }).start();
+  await pg.file('error', 'SCRIPT', 'js/ops-tracker.js?v=9');
+  await pg.pass(1000); eq('a page file is missing and sign-in works: the page is shown and the line stays with it', [pg.up(), pg.top()[1]], [false, 'Part of the page did not load. Reload to try again.Reload']);
+  await pg.pass(20000); eq('no second line over it', pg.top()[1], 'Part of the page did not load. Reload to try again.Reload');
+  await pg.answer('events/F26'); await pg.pass(60000); eq('and it does not go away', pg.top(), [0, 'Part of the page did not load. Reload to try again.Reload']);
   pg = page({ signin: 'never', offline: true }).start();
   await pg.pass(300); eq('offline: said at once', pg.look(), ['0%', 'You are offline. Connect to the internet, then reload.', true]);
   pg.box.navigator.onLine = true; await pg.fire('online');
@@ -191,6 +209,10 @@ var DATA = 'Still loading. Your connection may be slow. You can wait or reload.'
   pg = page({ signin: 100, connected: 50, hang: ['users/U1'], ops: ops }).start();
   await pg.pass(200); eq('the profile goes first, the windows and the settings with it', [pg.log.reads, settings, pg.up()], [['users/U1', 'updateWindows'], 1, true]);
   await pg.answer('users/U1'); eq('a refused settings read changes nothing', pg.up(), false);
+  pg = page({ signin: 100, deny: { 'users/U1': 1, updateWindows: 1 } }).start();
+  await pg.pass(2000); eq('both refused once: the windows are asked for again too', pg.log.reads.filter(function (p) { return p[0] !== '.'; }), ['users/U1', 'updateWindows', 'users/U1', 'updateWindows']);
+  pg = page({ signin: 100, connected: 50, hang: ['users/U1'], ops: ops }).start();
+  await pg.pass(200); await pg.answer('users/U1');
   eq('the windows are read once', pg.log.reads.filter(function (p) { return p === 'updateWindows'; }).length, 1);
   settings = 0;
   for (var skip of ['family-tree', 'settings', 'semester', 'site-admin']) await page({ path: '/portal/' + skip, ops: ops }).start().pass(200);
@@ -209,6 +231,10 @@ var DATA = 'Still loading. Your connection may be slow. You can wait or reload.'
   eq('nothing was reloaded or opened again', [pg.log.reloads, pg.log.reconnects], [0, 0]);
   await pg.answer('events/F26'); await pg.pass(600);
   eq('the data lands: both go away and once() is the library\'s own', [pg.top(), got, pg.wrapped(), pg.timers()], [[0, ''], 1, false, 0]);
+  var fresh = 0;
+  pg = page({ signin: 100, hang: ['users'], load: function (db) { db.ref('settings/x').once('value'); db.ref('users').on('value', function () { fresh++; }); } }).start();
+  await pg.pass(13000); eq('data that comes through a listener counts too', pg.top(), [1, DATA + 'Reload']);
+  await pg.answer('users'); await pg.pass(600); eq('its first answer ends the wait', [pg.top(), fresh, pg.wrapped()], [[0, ''], 1, false]);
   pg = page({ signin: 100, hang: ['familyTree/photos/p1', 'memberPhotos/U2'], load: function (db) { db.ref('familyTree/photos/p1').once('value'); db.ref('memberPhotos/U2').once('value'); } }).start();
   await pg.pass(20000); eq('photos never count as loading', pg.top(), [0, '']);
   pg = page({ signin: 100 }).start();
@@ -219,7 +245,15 @@ var DATA = 'Still loading. Your connection may be slow. You can wait or reload.'
   pg = page({ signin: 100 }).start(); await pg.pass(3000);
   await pg.fire('pageshow', { persisted: false }); eq('an ordinary load: nothing', pg.up(), false);
   await pg.fire('pageshow', { persisted: true }); await pg.pass(10); eq('Back, same person: shown again', [pg.up(), pg.log.reloads, pg.log.went], [false, 0, []]);
-  pg.auth.currentUser = { uid: 'U2' };
+  // The kept page's own memory still says U1: only the note in the browser knows better.
+  delete pg.store.portalOpenFor;
+  await pg.fire('pageshow', { persisted: true }); await pg.pass(10); eq('Back after he signed out on another page: starts over behind the wall', [pg.up(), pg.log.reloads], [true, 1]);
+  pg = page({ signin: 100 }).start(); await pg.pass(3000); pg.store.portalOpenFor = 'U2';
+  await pg.fire('pageshow', { persisted: true }); await pg.pass(10); eq('Back after someone else signed in on another page: the same', [pg.up(), pg.log.reloads], [true, 1]);
+  pg = page({ signin: 100 }).start(); await pg.pass(3000); pg.auth.signOut = function () { return Promise.resolve(); };
+  eq('the note is written when the page is shown', pg.store.portalOpenFor, 'U1');
+  await pg.box.PortalAuth.signOut(); eq('and removed at sign-out', 'portalOpenFor' in pg.store, false);
+  pg = page({ signin: 100 }).start(); await pg.pass(3000); pg.auth.currentUser = { uid: 'U2' };
   await pg.fire('pageshow', { persisted: true }); await pg.pass(10); eq('Back, someone else signed in: starts over behind the wall', [pg.up(), pg.log.reloads], [true, 1]);
   pg = page({ signin: 100 }).start(); await pg.pass(3000); pg.auth.currentUser = null;
   await pg.fire('pageshow', { persisted: true }); await pg.pass(10); eq('Back after signing out: to sign-in, behind the wall', [pg.up(), pg.log.went], [true, ['login']]);
@@ -241,7 +275,7 @@ var DATA = 'Still loading. Your connection may be slow. You can wait or reload.'
   eq('wall.js is the first script of every walled page, above its stylesheets', walled.filter(function (f) { var t = src(f), w = t.search(/<script src="js\/wall\.js\?v=\d+"><\/script>/); return w === -1 || w !== t.indexOf('<script') || w > t.indexOf('rel="stylesheet"'); }), []);
   eq('and every page with the wall\'s style has the wall', pages.filter(function (f) { return src(f).indexOf('id="auth-wall"') !== -1 && walled.indexOf(f) === -1; }), []);
   eq('no page waits for Google\'s fonts', pages.filter(function (f) { return /<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^>]*">/.test(src(f)) && !/fonts\.googleapis\.com[^>]*media="print" onload="this\.media='all'">/.test(src(f)); }), []);
-  eq('no page waits for the Excel or zip tool', pages.filter(function (f) { return /<script src="https:\/\/(cdn\.sheetjs|cdnjs)/.test(src(f)); }), []);
+  eq('no page waits for the Excel tool; Standards still waits for the zip tool, which reads the slide deck', [pages.filter(function (f) { return /<script src="https:\/\/cdn\.sheetjs/.test(src(f)); }), pages.filter(function (f) { return /<script async[^>]*jszip/.test(src(f)); })], [[], []]);
 
   console.log(fail ? fail + ' FAILED, ' + pass + ' passed.' : 'All ' + pass + ' checks passed.');
   process.exit(fail ? 1 : 0);

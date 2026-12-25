@@ -16,6 +16,7 @@
   var C = global.OpsCore;
   var esc = C.esc, fmtDate = C.shortDate;   // 'Sep 10'; the year only when it is not this year
   var me = null, S = null, term = null, events = {}, attendance = {}, drafts = [], preview = null;
+  var haveEvents = false;   // the term's events are in: a list made before that could take the place of events with the same titles
 
   function $(id) { return document.getElementById(id); }
   function setStatus(id, msg, kind) { var el = $(id); el.textContent = msg || ''; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
@@ -77,6 +78,7 @@
   }
 
   function fillWeekly() {
+    if (!haveEvents) return setStatus('draft-status', 'The events are still loading. Try again in a few seconds.', 'error');
     var first = $('wk-first').value, last = $('wk-last').value;
     if (!first || !last) return setStatus('draft-status', 'Pick the first and last meeting dates.', 'error');
     var skip = $('wk-skip').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
@@ -98,6 +100,7 @@
   }
 
   function createDrafts() {
+    if (!haveEvents) return setStatus('draft-status', 'The events are still loading. Try again in a few seconds.', 'error');
     var rows = drafts.filter(function (d) { return (d.title || '').trim(); });
     if (!rows.length) return setStatus('draft-status', 'The list is empty.', 'error');
     var missing = rows.filter(function (d) { return !d.date; });
@@ -407,6 +410,7 @@
       PortalOps.logChange(id, 'rollover', old, 'Started ' + id + ' from ' + old + ': ' + P.carry.length + ' roll-overs' + (duesCharged ? ', dues charged' : '') + (carryOn ? ', ' + carried + ' balances carried' : '') +
         (applied ? ', ' + statusCount(applied) + ' changed' : ''), me);
       setStatus('nt-status', 'Started ' + id + '.' + (applied ? ' ' + statusCount(applied) + ' changed.' : '') + ' Now schedule its events.', 'success');
+      haveEvents = false;   // until the reload this page still holds the old term: nothing may be added to it
       setTimeout(function () { window.location.reload(); }, 900);
     }).catch(function (err) { setStatus('nt-status', err.message || 'Failed.', 'error'); btn.disabled = false; });
   }
@@ -614,7 +618,7 @@
       $('nt-due').addEventListener('input', renderPreviewLine);
       $('btn-start-term').addEventListener('click', startTerm);
       renderDrafts(); renderPhotos(); initUpdates();
-      PortalOps.db.ref('events/' + term).on('value', function (snap) { events = snap.val() || {}; renderEvents(); });
+      PortalOps.db.ref('events/' + term).on('value', function (snap) { events = snap.val() || {}; haveEvents = true; renderEvents(); }, PortalAuth.loadFailed);
       $('page-status').classList.add('hidden'); $('page-body').classList.remove('hidden');
     }).catch(function (err) { $('page-status').textContent = (err && err.message) || 'Could not load.'; });
   }

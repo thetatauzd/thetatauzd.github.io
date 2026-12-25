@@ -10,7 +10,8 @@
  * A script that did not load, a phone that is offline and an account that could not be read are said at once.
  *
  * Once the page is shown, watchReads counts its first reads: while they are slow a thin bar runs along the top, and after
- * STUCK_MS a line with Reload says so. The page stays usable, and the line goes away when the data lands.
+ * STUCK_MS a line with Reload says so. The page stays usable, and the line goes away when the data lands. After a script
+ * that did not load the line is there from the start and stays: without it the page cannot finish.
  */
 (function (global) {
   'use strict';
@@ -28,11 +29,15 @@
     offline: 'You are offline. Connect to the internet, then reload.',
     data: 'Still loading. Your connection may be slow. You can wait or reload.'
   };
-  var PHOTOS = /\/(memberPhotos|familyTree\/photos)(\/|$)/;   // they come in after the page and never hold it up
+  // Not counted: photos come in after the page and never hold it up; .info is the connection itself.
+  var NOT_COUNTED = /\/(memberPhotos|familyTree\/photos|\.info)(\/|$)/;
+  // The site's own files and Firebase. The Excel and zip tools come from elsewhere and each says so itself when it is used.
+  var NEEDED = /^((\.\.|\/portal)?\/?js\/|https:\/\/www\.gstatic\.com\/firebasejs\/)/;
 
   var doc = global.document;
   var startedAt = Date.now() - (global.performance && global.performance.now ? global.performance.now() : 0);
   var up = true, step = 'scripts', pct = 0, problem = null, timer = null, box = null;
+  var broken = null;    // the line about a script that did not load, once the page is shown
   var reads = null;     // the first reads after the wall: { open, asked, shownAt, quietAt, bar, line }
 
   function elapsed() { return Date.now() - startedAt; }
@@ -94,28 +99,50 @@
   function done() {
     if (!up) return;
     up = false; box = null;
+    if (problem === 'script' && !broken) broken = line(TEXT.script);
     if (reads) { reads.shownAt = Date.now(); look(); } else stop();
   }
 
   function stop() { clearInterval(timer); timer = null; }
 
-  // ── The page's own first reads ──
+  // ── Once the page is shown ──
+
+  /** A line with Reload along the bottom of the window. */
+  function line(text) {
+    var l = el('div', 'load-line'), t = el('p', '');
+    t.setAttribute('role', 'status');
+    l.appendChild(t);
+    l.appendChild(reloadButton());
+    doc.body.appendChild(l);
+    setText(t, text);
+    return l;
+  }
 
   /**
-   * Counts the once() reads of the page's first load, through firebase.database.Query.prototype. When none has been open
-   * for IDLE_MS after the page is shown, the library's own once() is put back, so later reads and saves are never touched.
+   * Counts the reads of the page's first load, through firebase.database.Query.prototype: every once(), and the first
+   * answer of every on('value') (a once() on the same place, which shares the listener's download). When none has been
+   * open for IDLE_MS after the page is shown, the library's own functions are put back, so later reads and saves are
+   * never touched.
    */
   function watchReads(proto) {
     if (reads || !proto || typeof proto.once !== 'function') return;
-    var own = proto.once;
-    reads = { open: 0, asked: 0, shownAt: 0, quietAt: 0, bar: null, line: null, restore: function () { proto.once = own; } };
-    proto.once = function () {
-      var p = own.apply(this, arguments), r = reads;
-      if (!r || PHOTOS.test(String(this))) return p;
+    var once = proto.once, on = proto.on, r;
+    r = reads = { open: 0, asked: 0, shownAt: 0, quietAt: 0, bar: null, line: null, restore: function () { proto.once = once; proto.on = on; } };
+    function count(p) {
       function answered() { r.open--; if (!r.open) r.quietAt = Date.now(); }
       r.open++; r.asked++;
       p.then(answered, answered);
+    }
+    function counted(query) { return reads === r && !NOT_COUNTED.test(String(query)); }
+    proto.once = function () {
+      var p = once.apply(this, arguments);
+      if (counted(this)) count(p);
       return p;
+    };
+    proto.on = function (type) {
+      var cb = on.apply(this, arguments);
+      if (type === 'value' && counted(this)) count(once.call(this, 'value'));
+      return cb;
     };
   }
 
@@ -138,26 +165,19 @@
       pct = Math.max(pct, STEPS.shown + Math.round((100 - STEPS.shown) * (r.asked - r.open) / Math.max(r.asked, 1)));
       r.bar.firstChild.style.width = pct + '%';
     }
-    if (r.open && !r.line && waited >= STUCK_MS) {
-      r.line = el('div', 'load-line');
-      var t = el('p', '');
-      t.setAttribute('role', 'status');
-      r.line.appendChild(t);
-      r.line.appendChild(reloadButton());
-      doc.body.appendChild(r.line);
-      setText(t, TEXT.data);
-    }
+    if (r.open && !r.line && !broken && waited >= STUCK_MS) r.line = line(TEXT.data);
   }
 
   function look() { if (up) draw(); else if (reads) drawReads(); else stop(); }
 
-  // A script the page needs did not arrive. An async one (the Excel and zip tools) is not needed to start.
+  // A script the page needs did not arrive.
   global.addEventListener('error', function (e) {
     var t = e && e.target;
-    if (t && t.tagName === 'SCRIPT' && !t.async) stuck('script');
+    if (t && t.tagName === 'SCRIPT' && !t.async && NEEDED.test(t.getAttribute('src') || '')) stuck('script');
   }, true);
-  // Each script that arrives moves the bar a little, up to the first real step.
-  global.addEventListener('load', function (e) {
+  // Each script that arrives moves the bar a little, up to the first real step. On the document: a file's load event never
+  // reaches the window.
+  doc.addEventListener('load', function (e) {
     if (up && step === 'scripts' && e && e.target && e.target.tagName === 'SCRIPT') pct = Math.min(STEPS.scripts, pct + 4);
   }, true);
   ['online', 'offline'].forEach(function (name) { global.addEventListener(name, look); });

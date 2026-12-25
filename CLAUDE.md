@@ -89,6 +89,10 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
 - The sign-in wall: `js/wall.js` is the first script in the head of every page with the wall and only draws (bar, text,
   Reload). `requireAuth` in `auth.js` alone opens it, when sign-in and the profile have both answered; never open it on a
   timer, and never take a failed profile read for a pending sign-up. `scripts/wall-tests.js` checks this and every page's head.
+  Back to a page the browser kept shows it only while `portalOpenFor` in localStorage (written when a page is shown, removed at
+  sign-out) still names the same person. `getUserProfile` rejects when the record cannot be read; null means there is none.
+- A page that saves from what it read (a roll, a list of new events) must not let anyone save before that data is in: an empty
+  start value looks like "nobody" and would be written over the real one (`scripts/attendance-tests.js`).
 - `auth.js` switches off a hidden Google frame through private names of Firebase 9.22.0. After changing the Firebase version,
   sign in and open a page on a real phone.
 - Schema and rules summary: `portal/docs/ops-schema.md`. Update it in the same commit as any schema or rule change.

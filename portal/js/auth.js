@@ -50,11 +50,8 @@
    * Fetch user profile from Realtime Database. Returns { name, rollNumber, role, status, pledgedIn, ... } or null.
    * pledgedIn: the term a new brother pledged (OpsCore.pledgeRules), or null. status defaults to 'active' (or 'pending')
    * when the record has none; statusStored says whether the record itself holds one (the update takeover asks only those).
-   * A read that fails also gives null here; readUserProfile rejects instead.
+   * Rejects when the record could not be read.
    */
-  function getUserProfile(uid) {
-    return readUserProfile(uid).catch(function() { return null; });
-  }
   function readUserProfile(uid) {
     if (!db || !uid) return Promise.resolve(null);
     return db.ref('users/' + uid).once('value').then(function(snap) {
@@ -116,17 +113,28 @@
     return function () { used = true; clearTimeout(timer); try { info.off('value', onChange); } catch (e) {} };
   }
 
+  /** read() with the watch above, and once more when it fails. Rejects when that fails too. */
+  function readPatiently(read) {
+    var stop = watchConnection();
+    return read().catch(function() {
+      return new Promise(function(resolve) { setTimeout(resolve, RETRY_MS); }).then(read);
+    }).then(function(profile) { stop(); return profile; }, function(err) { stop(); throw err; });
+  }
+
   /**
-   * The profile the wall opens for. A read that fails is tried once more; after that the wall stays up and says so
-   * (this never settles). It is not taken for a pending sign-up.
+   * For the sign-in page: the account record, or null when there is none yet (a new sign-up). Rejects when it could not
+   * be read, which is not the same thing.
+   */
+  function getUserProfile(uid) {
+    return readPatiently(function() { return readUserProfile(uid); });
+  }
+
+  /**
+   * The profile the wall opens for. When it cannot be read the wall stays up and says so (this never settles). It is not
+   * taken for a pending sign-up.
    */
   function profileForWall() {
-    var stop = watchConnection();
-    return getCurrentUserProfile().catch(function() {
-      return new Promise(function(resolve) { setTimeout(resolve, RETRY_MS); }).then(getCurrentUserProfile);
-    }).then(function(profile) { stop(); wall.step('account'); return profile; }, function(err) {
-      stop();
-      console.error('The account could not be read', err);
+    return readPatiently(getCurrentUserProfile).then(function(profile) { wall.step('account'); return profile; }, function(err) {
       wall.stuck('account');
       return new Promise(function() {});
     });
@@ -341,6 +349,7 @@
    */
   function signOut() {
     clearSavedVotes();
+    setOpenFor(null);
     return auth.signOut().then(function() {
       currentUserProfile = null;
     });
@@ -389,6 +398,7 @@
    */
   function revealPage() {
     shownTo = auth.currentUser ? auth.currentUser.uid : null;
+    setOpenFor(shownTo);
     wall.done();
     document.body.classList.remove('auth-pending');
     var sp = document.getElementById('auth-spinner');
@@ -396,6 +406,14 @@
   }
 
   var shownTo = null;   // the uid this page was last shown to
+
+  /**
+   * Who the portal is open for in this browser, written when a page is shown and removed at sign-out. A page kept for
+   * Back asks this, because its own memory still says who was signed in when it was left.
+   */
+  var OPEN_FOR = 'portalOpenFor';
+  function setOpenFor(uid) { try { if (uid) window.localStorage.setItem(OPEN_FOR, uid); else window.localStorage.removeItem(OPEN_FOR); } catch (e) {} }
+  function openFor() { try { return window.localStorage.getItem(OPEN_FOR); } catch (e) { return null; } }
 
   /**
    * An officer page's first load failed (network, rules, a bug): say so in its #page-status line at the top; the details
@@ -451,7 +469,8 @@
   /**
    * Guard against the browser back-button restoring a cached authenticated page.
    * On bfcache restore, re-lock the page and verify the user is still signed in. It opens again only for the person it
-   * was shown to; a page that never opened (no access, or it was left while loading) starts over.
+   * was shown to, while nobody has signed out since. Otherwise it starts over, as does a page that never opened (no
+   * access, or it was left while loading).
    */
   function installBfcacheGuard() {
     if (bfcacheGuardInstalled) return;
@@ -459,6 +478,7 @@
     window.addEventListener('pageshow', function(e) {
       if (!e.persisted) return;
       lockPage();
+      if (!shownTo || openFor() !== shownTo) { window.location.reload(); return; }
       var unsub = auth.onAuthStateChanged(function(user) {
         unsub();
         if (user && user.uid === shownTo) {
@@ -870,7 +890,8 @@
     var asked = earlyWindows;   // sent with the profile (askEarly), used once
     earlyWindows = null;
     return loadOpsCore().then(function (C) {
-      return Promise.all([asked || db.ref('updateWindows').once('value'), serverNow()]).then(function (r) {
+      function ask() { return db.ref('updateWindows').once('value'); }
+      return Promise.all([asked ? asked.catch(ask) : ask(), serverNow()]).then(function (r) {
         var windows = r[0].val(), nowMs = r[1], term = C.openUpdateTerm(windows, nowMs);
         return { term: term, windowRec: term ? windows[term] : null, nowMs: nowMs };
       });

@@ -78,12 +78,15 @@ function calendar(o) {
   box.PortalLinks.load = function () { return Promise.resolve({ sections: {}, calendarUrl: o.saved || '' }); }; box.PortalLinks.render = none;
   box.PortalAuth = { requireAuth: function () { return Promise.resolve({ uid: 'ME', name: 'Riley Sample' }); }, initNav: none, canSubmit: none, canLogPd: none };
   box.PortalOpsTracker = { renderHomeStats: none }; box.PortalOps = { updateSiteNumbers: function () { return Promise.resolve(); } }; box.PortalHomeOfficer = { render: none }; box.PortalHomeNext = { render: function () { return Promise.resolve(); } };
+  var officers = 0, recounts = 0;
+  box.PortalHomeOfficer.render = function () { officers++; }; box.PortalOps.updateSiteNumbers = function () { recounts++; return Promise.resolve(); };
+  if (o.noNext) delete box.PortalHomeNext;
   vm.runInContext(html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>')), box, { filename: 'index.html' });
   function el(id) { return doc.getElementById(id); }
   return settle().then(function () { el('cal-copy').fire('click'); return settle(); }).then(function () {
     var links = box.PortalLinks.calendarLinks(o.saved || el('chapter-calendar').getAttribute('data-calendar-src')) || {};
     if (copied.length && copied[0] !== links.address) { fail++; console.log('FAIL: copied ' + copied[0]); }
-    return { shown: !el('cal-add').classList.contains('hidden'), frame: el('chapter-calendar').src, google: el('cal-google').href, apple: el('cal-apple').href, id: links.id, said: el('cal-status').textContent };
+    return { officers: officers, recounts: recounts, shown: !el('cal-add').classList.contains('hidden'), frame: el('chapter-calendar').src, google: el('cal-google').href, apple: el('cal-apple').href, id: links.id, said: el('cal-status').textContent };
   });
 }
 
@@ -285,6 +288,8 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
   eq('calendar: no buttons when its address names no calendar', (await calendar({ saved: 'https://calendar.google.com/calendar/u/0/r' })).shown, false);
   eq('calendar: Copy the address, and the address to copy by hand when the browser says no', [(await calendar({})).said, (await calendar({ refuse: true })).said, (await calendar({ old: true })).said].map(function (t) { return t.replace(/ical\/.*\/public/, 'ical/ID/public'); }),
     ['Copied. Paste it where the app asks for a web calendar.', 'https://calendar.google.com/calendar/ical/ID/public/basic.ics', 'https://calendar.google.com/calendar/ical/ID/public/basic.ics']);
+  c = await calendar({ noNext: true });
+  eq('Home without the Coming up file: the officer buttons after it are still drawn, and the recount still runs', [c.officers, c.recounts], [1, 1]);
   eq('the daily recount for the public pages is the last thing Home does', [script.indexOf('updateSiteNumbers(profile)') > at, /next\.then\(function\(\) \{ return PortalOps\.updateSiteNumbers\(profile\); \}\)\.catch/.test(script)], [true, true]);
 
   console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');

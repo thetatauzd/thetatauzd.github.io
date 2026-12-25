@@ -438,6 +438,9 @@ button, input, select, textarea { font-family: inherit; }
   margin-bottom: 1rem;
 }
 
+.login-card .btn-google:disabled { opacity: 0.5; cursor: default; }   /* the account is being read */
+.login-wait { margin: 0 0 1rem; text-align: center; line-height: 1.5; }
+.login-card .btn-reload { width: 100%; margin-top: 1rem; }
 .login-card .btn-google:hover {
   background: var(--parchment);
   border-color: var(--maroon);
@@ -1861,7 +1864,13 @@ html .auth-spinner .sp { border-color: var(--line); border-top-color: var(--maro
 .load-line { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9998; display: flex; align-items: center; justify-content: center; gap: var(--space-3); padding: var(--space-3) var(--page-pad) calc(var(--space-3) + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--paper); color: var(--text); }
 .load-line p { max-width: 60ch; margin: 0; line-height: 1.4; }
 .load-line .wall-reload { flex-shrink: 0; min-width: 0; }
+body:has(> .load-line) { padding-bottom: 5.5rem; }   /* the end of the page stays readable above the line */
 @media print { .load-bar, .load-line { display: none; } }
+/* A phone held sideways: the spinner goes up, so that Reload is on the screen. */
+@media (max-height: 480px) {
+  html .auth-spinner { align-items: flex-start; padding-top: 24px; overflow-y: auto; }
+  .wall-more { top: 84px; }
+}
 
 /* No motion when the visitor asks for none (the spinner keeps turning: it is the only sign of loading) */
 @media (prefers-reduced-motion: reduce) {

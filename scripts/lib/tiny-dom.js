@@ -70,15 +70,15 @@ function descendants(node, out) {
 function matchSimple(el, sel) {
   var not = /^(.+):not\(([^()]+)\)$/.exec(sel.trim());
   if (not) return matchSimple(el, not[1]) && !matchSimple(el, not[2]);
-  var m = /^([a-z0-9]*)((?:#[\w-]+|\.[\w-]+|\[[\w-]+="[^"]*"\])*)$/i.exec(sel.trim());
+  var m = /^([a-z0-9]*)((?:#[\w-]+|\.[\w-]+|\[[\w-]+(?:="[^"]*")?\])*)$/i.exec(sel.trim());
   if (!m) throw new Error('selector not supported by the test DOM: ' + sel);
   if (m[1] && el.tagName !== m[1].toUpperCase()) return false;
-  var parts = m[2].match(/#[\w-]+|\.[\w-]+|\[[\w-]+="[^"]*"\]/g) || [];
+  var parts = m[2].match(/#[\w-]+|\.[\w-]+|\[[\w-]+(?:="[^"]*")?\]/g) || [];
   return parts.every(function (p) {
     if (p[0] === '#') return el.id === p.slice(1);
     if (p[0] === '.') return el.classList.contains(p.slice(1));
-    var a = /^\[([\w-]+)="([^"]*)"\]$/.exec(p);
-    return el.getAttribute(a[1]) === a[2];
+    var a = /^\[([\w-]+)(?:="([^"]*)")?\]$/.exec(p);
+    return a[2] === undefined ? el.getAttribute(a[1]) !== null : el.getAttribute(a[1]) === a[2];
   });
 }
 function queryAll(scope, sel) {

@@ -11,6 +11,9 @@
   var esc = C.esc;
   var me = null, S = null, term = null;
   var events = {}, directory = {}, attendance = {}, flags = {};
+  // The two lists that must be in before an event is shown or added: with an empty one, opening an event would show an
+  // empty roll (and Save would write it over the real one), and a new event could take the place of one with its title.
+  var have = { events: false, attendance: false };
   var selected = null;       // eventId
   var marks = {};            // uid -> bool for the selected event (unsaved)
   var dirty = false;         // unsaved marks exist; also kept in localStorage so a phone reload does not lose them
@@ -36,6 +39,7 @@
 
   function renderEvents() {
     $('ev-term').textContent = term;
+    if (!have.events || !have.attendance) { $('ev-tbody').innerHTML = '<tr><td colspan="4" class="section-empty">Loading the events…</td></tr>'; return; }
     var list = C.values(events).sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')) || String(a.title).localeCompare(String(b.title)); });
     $('ev-tbody').innerHTML = list.length ? list.map(function (ev) {
       var typeDef = S.eventTypes[ev.type] || S.eventTypes.other;
@@ -69,6 +73,7 @@
   function addEvent() {
     var title = $('ev-title').value.trim(), date = $('ev-date').value, type = $('ev-type').value, time = $('ev-time').value;
     if (!title) return setStatus('ev-status', 'Give the event a title.', 'error');
+    if (!have.events) return setStatus('ev-status', 'The events are still loading. Try again in a few seconds.', 'error');
     var key = C.nameKey(title) || 'event';
     var base = key, n = 2;
     while (events[key]) { key = base + '_' + (n++); }
@@ -150,17 +155,21 @@
 
   function saveAttendance() {
     if (!selected) return;
-    var toSave = {};
+    // The answer can come after another event was opened or more was marked: clear and log only what was saved.
+    var toSave = {}, id = selected, key = draftKey(), title = (events[id] || {}).title;
+    function same(m) { return !!m && Object.keys(toSave).every(function (u) { return (m[u] === true) === toSave[u]; }); }
     Object.keys(marks).forEach(function (uid) { toSave[uid] = marks[uid] === true; });
     var absent = Object.keys(marks).filter(function (u) { return marks[u] !== true; });
     var names = absent.map(function (u) { return (directory[u] || {}).name || u; }).sort();
     if (!confirm('Save: ' + (Object.keys(marks).length - absent.length) + ' present, ' + absent.length + ' absent.\n\nAbsent: ' + (names.join(', ') || 'nobody'))) return;
     var btn = $('btn-save-att'); btn.disabled = true; setStatus('take-status', 'Saving…');
-    PortalOps.saveAttendance(term, selected, toSave, me).then(function () {
-      clearDraft();
-      setStatus('take-status', 'Saved.', 'success');
+    PortalOps.saveAttendance(term, id, toSave, me).then(function () {
+      if (selected === id && same(marks)) dirty = false;
+      try { if (same(JSON.parse(localStorage.getItem(key) || 'null'))) localStorage.removeItem(key); } catch (e) {}
+      if (selected === id && dirty) setStatus('take-status', 'Saved, but not what you marked since. Press Save again.', 'error');
+      else setStatus('take-status', selected === id ? 'Saved.' : 'Saved "' + title + '".', 'success');
       var present = Object.keys(toSave).filter(function (u) { return toSave[u]; }).length;
-      PortalOps.logChange(term, 'attendance', selected, 'Recorded ' + present + ' present / ' + (Object.keys(toSave).length - present) + ' absent for "' + (events[selected] || {}).title + '"', me);
+      PortalOps.logChange(term, 'attendance', id, 'Recorded ' + present + ' present / ' + (Object.keys(toSave).length - present) + ' absent for "' + title + '"', me);
     }).catch(function (err) { setStatus('take-status', err.message || 'Failed.', 'error'); }).finally(function () { btn.disabled = false; });
   }
 
@@ -210,12 +219,13 @@
       $('take-search').addEventListener('input', renderList);
       $('btn-ed-save').addEventListener('click', saveEventEdit);
       $('btn-ed-delete').addEventListener('click', deleteEvent);
+      renderEvents();
       PortalOps.db.ref('excuseFlags/' + term).on('value', function (s) { flags = s.val() || {}; if (selected) renderList(); }, function () {});
       PortalOps.db.ref('events/' + term).on('value', function (s) {
-        events = s.val() || {};
+        events = s.val() || {}; have.events = true;
         renderEvents();
       }, PortalAuth.loadFailed);
-      PortalOps.db.ref('attendance/' + term).on('value', function (s) { attendance = s.val() || {}; renderEvents(); }, PortalAuth.loadFailed);
+      PortalOps.db.ref('attendance/' + term).on('value', function (s) { attendance = s.val() || {}; have.attendance = true; renderEvents(); }, PortalAuth.loadFailed);
     }).catch(PortalAuth.loadFailed);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

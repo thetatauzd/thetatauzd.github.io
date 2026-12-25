@@ -160,7 +160,7 @@
         PortalOpsTracker.renderHomeStats(profile);
 
         // Brothers: what is coming up, from the chapter minutes.
-        var next = PortalHomeNext.render(profile);
+        var next = window.PortalHomeNext ? PortalHomeNext.render(profile) : Promise.resolve();
 
         // Officers: the big buttons at the top, the Officer tools list, or both. After the brothers' cards, because the
         // counts on the buttons download whole lists.
