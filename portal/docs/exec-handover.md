@@ -256,7 +256,7 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
   (every event was copied). Add events there, signed in as regent@ or as someone it is shared with. Exec has
   "Make changes and manage sharing" (owner's decision, December 2026), so any of them can add or remove people, and could
   also delete the calendar. That level needs Admin console → Apps → Google Workspace → Calendar → General settings →
-  External sharing options for secondary calendars on "Share all information, and allow managing of calendars". The buttons above it on Home add it to a brother's own calendar.
+  External sharing options for secondary calendars on "Share all information, and allow managing of calendars". "Add to your calendar" under the card's title on Home opens the buttons that add it to a brother's own calendar.
 - **Bylaws** (portal Resources): the public "Bylaws" folder in the chapter shared drive (Theta Tau Resource Bank →
   Bylaws), anyone with the link can view.
 - **GitHub** organisation Owners; **domain registrar** renewal; **Drive** ownership of the Budget sheet and the old
