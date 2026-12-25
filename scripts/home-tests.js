@@ -54,7 +54,7 @@ function quick(me, o) {
   var S = box.OpsCore.withDefaults(o.settings || {});
   box.PortalOps = { loadSettings: function () { return Promise.resolve(S); }, currentTerm: function () { return o.term; }, termSettings: function (s) { return s; }, updateSiteNumbers: function () { return Promise.resolve(); },
     loadMyFacts: function () { return Promise.resolve({ settings: S, events: {}, attendance: {}, excuses: {}, service: {}, pdHours: {}, adjustments: {}, ledger: {} }); } };
-  box.PortalLinks = { load: function () { return Promise.resolve({ sections: {}, calendarUrl: '' }); }, render: none };
+  box.PortalLinks = { load: function () { return Promise.resolve({ sections: {}, calendarUrl: '' }); }, calendarLinks: none, render: none };
   box.PortalHomeOfficer = { render: none }; box.PortalHomeNext = { render: none };
   vm.runInContext(src('js/ops-tracker.js'), box, { filename: 'ops-tracker.js' });
   box.PortalAuth.requireAuth = function () { return Promise.resolve(me); }; box.PortalAuth.initNav = none;
@@ -62,6 +62,28 @@ function quick(me, o) {
   return settle().then(function () {
     if (doc.getElementById('stat-grid').classList.contains('hidden')) { fail++; console.log('FAIL: Home did not load for ' + JSON.stringify(me) + ': ' + doc.getElementById('stat-status').textContent); }
     return DOM.queryAll(root, '.quick-actions a').filter(function (a) { return !a.classList.contains('hidden'); }).map(function (a) { return a.getAttribute('href'); });
+  });
+}
+
+/** The calendar card, after its Copy button was pressed. o: saved (the address on Portal Links), phone, refuse (copying is refused), old (a browser that cannot copy). */
+function calendar(o) {
+  var html = src('index.html'), doc = { readyState: 'complete', addEventListener: function () {} }, root = new DOM.El(doc, 'html', {}), none = function () {}, copied = [];
+  DOM.parseInto(doc, root, html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')));
+  doc.getElementById = function (id) { return DOM.queryAll(root, '#' + id)[0] || null; };
+  doc.createElement = function (t) { return new DOM.El(doc, t, {}); };
+  var box = { console: console, document: doc, atob: atob, matchMedia: function () { return { matches: !!o.phone }; },
+    navigator: o.old ? {} : { clipboard: { writeText: function (t) { copied.push(t); return o.refuse ? Promise.reject(new Error('no')) : Promise.resolve(); } } } };
+  box.window = box; vm.createContext(box);
+  vm.runInContext(src('js/portal-links-core.js'), box, { filename: 'portal-links-core.js' });
+  box.PortalLinks.load = function () { return Promise.resolve({ sections: {}, calendarUrl: o.saved || '' }); }; box.PortalLinks.render = none;
+  box.PortalAuth = { requireAuth: function () { return Promise.resolve({ uid: 'ME', name: 'Riley Sample' }); }, initNav: none, canSubmit: none, canLogPd: none };
+  box.PortalOpsTracker = { renderHomeStats: none }; box.PortalOps = { updateSiteNumbers: function () { return Promise.resolve(); } }; box.PortalHomeOfficer = { render: none }; box.PortalHomeNext = { render: none };
+  vm.runInContext(html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>')), box, { filename: 'index.html' });
+  function el(id) { return doc.getElementById(id); }
+  return settle().then(function () { el('cal-copy').fire('click'); return settle(); }).then(function () {
+    var links = box.PortalLinks.calendarLinks(o.saved || el('chapter-calendar').getAttribute('data-calendar-src')) || {};
+    if (copied.length && copied[0] !== links.address) { fail++; console.log('FAIL: copied ' + copied[0]); }
+    return { shown: !el('cal-add').classList.contains('hidden'), frame: el('chapter-calendar').src, google: el('cal-google').href, apple: el('cal-apple').href, id: links.id, said: el('cal-status').textContent };
   });
 }
 
@@ -251,6 +273,17 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
   eq('winners: the newest chapter that named one, also after a meeting that named nobody', h.won, [['Brother of the Week', 'Ann Example', '']]);
   h = await next(Object.assign({}, ACTIVE, { status: 'pnm' }), week('2027-01-17', 'Ann Example'));
   eq('winners: not for a pledge, and hidden when the minutes cannot be read', [h.week, h.asked, (await next(ACTIVE, week('2027-01-17', 'Ann Example'), true)).week], [false, [], false]);
+
+  // The calendar card: the buttons add the calendar that is shown there.
+  var BUILT_IN = /data-calendar-src="([^"]+)"/.exec(src('index.html'))[1], c = await calendar({});
+  eq('calendar: the built-in one, and the buttons add the same one', [c.shown, c.frame === BUILT_IN, BUILT_IN.indexOf('src=' + encodeURIComponent(c.id)) > 0, c.google, c.apple],
+    [true, true, true, 'https://calendar.google.com/calendar/r?cid=' + encodeURIComponent(c.id), 'webcal://calendar.google.com/calendar/ical/' + encodeURIComponent(c.id) + '/public/basic.ics']);
+  eq('calendar: agenda view on a phone, the same buttons', [(await calendar({ phone: true })).frame, (await calendar({ phone: true })).google], [BUILT_IN + '&mode=AGENDA', c.google]);
+  c = await calendar({ saved: 'https://calendar.google.com/calendar/embed?src=other%40group.calendar.google.com' });
+  eq('calendar: one saved on Portal Links moves the buttons with it', [c.frame, c.google], ['https://calendar.google.com/calendar/embed?src=other%40group.calendar.google.com', 'https://calendar.google.com/calendar/r?cid=other%40group.calendar.google.com']);
+  eq('calendar: no buttons when its address names no calendar', (await calendar({ saved: 'https://calendar.google.com/calendar/u/0/r' })).shown, false);
+  eq('calendar: Copy the address, and the address to copy by hand when the browser says no', [(await calendar({})).said, (await calendar({ refuse: true })).said, (await calendar({ old: true })).said].map(function (t) { return t.replace(/ical\/.*\/public/, 'ical/ID/public'); }),
+    ['Copied. Paste it where the app asks for a web calendar.', 'https://calendar.google.com/calendar/ical/ID/public/basic.ics', 'https://calendar.google.com/calendar/ical/ID/public/basic.ics']);
   eq('Coming up is the last thing Home does', script.indexOf('PortalHomeNext.render(profile)') > at, true);
 
   console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');

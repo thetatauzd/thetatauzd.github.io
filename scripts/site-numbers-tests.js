@@ -97,7 +97,7 @@ Promise.all([
   var typed;
   return publicPage(json({ activeMembers: 91, brothersAllTime: 536, serviceHoursSince2026: 2013, serviceHoursLatest: 1100, serviceHoursLatestTerm: 'Spring 2027', averageGpa: 4 })).then(function (p) {
     typed = p.log.first;
-    eq('public page: the typed values show before the answer', typed, ['88', '520+', '1,750+', '847', 'Fall 2026', '3.8', '1,000+']);
+    eq('public page: the typed values show before the answer', typed, ['87', '520+', '2,000+', '1,134', 'Fall 2026', '3.8', '1,000+']);
     eq('public page: it asks for the totals only', p.log.urls, ['https://thetatauzd-2ab25-default-rtdb.firebaseio.com/site/stats.json']);
     eq('public page: the saved totals replace them; K-12 students stays typed', p.text, ['91', '530+', '2,000+', '1,100', 'Spring 2027', '4.0', '1,000+']);
     return publicPage(json(null));

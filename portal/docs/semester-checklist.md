@@ -82,6 +82,8 @@ no page to settle it (the Treasurer can only charge it again in the new term: of
 - When the Regent changes, the outgoing Regent hands the new one the sign-in of **regent@thetatauzd.org** (the
   Workspace account that owns the site's Apps Script gateways, the newsletter email and the chapter calendar, and
   manages the chapter shared drive) and changes its password and recovery details to the new Regent's.
+- Chapter calendar: signed in as regent@, open the calendar's settings → Shared with, add the new exec with "Make changes and
+  see all event details" and remove the ones who left.
 
 ## Before Spring 2027 (steps for the owner)
 - Done: the rules (published 2026-12-16); **Member records** on the seven exec positions and **Recompute permissions
