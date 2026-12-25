@@ -6,7 +6,10 @@ There are **three**, each with its own deployment and `/exec` URL. The first two
 |---|---|---|
 | [`RosterGateway.gs`](RosterGateway.gs) | **Brother list** (the chapter roll) | Roll number ↔ name, for sign-up autofill; the Brother List sync on the portal's Brother updates screen (exec only) |
 | [`NewsletterGateway.gs`](NewsletterGateway.gs) | **Newsletter Subscribers** (owned by regent@thetatauzd.org) | The newsletter email list: public `subscribe` and `unsubscribe`, and the admin-only `notify` and `status` behind **Email subscribers** |
-| [`RegentGateway.gs`](RegentGateway.gs) | A script project of its own in regent@'s Drive | **Write minutes**: reads the chapter slides (closed parts left out) and emails published minutes to brothers. See [Regent gateway](#regent-gateway) |
+| [`RegentGateway.gs`](RegentGateway.gs) | A script project of its own in regent@'s Drive | **Write minutes**: reads the chapter slides (closed parts left out) and emails published minutes to brothers. **Email the chapter**: sends an email exec wrote to one group. See [Regent gateway](#regent-gateway) |
+
+A fourth file, [`RegentWeekly.gs`](RegentWeekly.gs), is **built and not live**: the weekly emails, which would run in the same
+script as the Regent gateway. See [Weekly emails](#weekly-emails-built-not-switched-on).
 
 They verify callers differently, and the reason matters:
 
@@ -478,8 +481,9 @@ Admins are checked by reading the caller's own record: the script reads
 
 # Regent gateway
 
-`RegentGateway.gs`, for **Write minutes**. Two actions, both only for admins and officers with the attendance capability
-(the Scribe and exec), checked against the database with the caller's own sign-in:
+`RegentGateway.gs`, for **Write minutes** and **Email the chapter**. The first two actions are for admins and officers with
+the attendance capability (the Scribe and exec), the other two for admins and the members capability (exec). Each is checked
+against the database with the caller's own sign-in:
 
 - `readSlides`: the text of a chapter deck, without closed chapter. The oath, ritual review, decoding, nominations and voting
   codes are dropped inside the script, so that text never leaves Google. It also gives the addresses of the slide pictures,
@@ -487,14 +491,19 @@ Admins are checked by reading the caller's own record: the script reads
 - `sendMinutes`: emails published minutes to every Active, Co-op and Abroad brother, one message each. It reads the minutes
   and the addresses from the database itself, so nobody can make it send other text or write to anyone else. It keeps
   who got which version in the script's properties (account ids, no names or addresses).
+- `sendMessage`: emails what an officer wrote to one group (every brother, Active, away, pledges, everyone with a position,
+  exec), one message each. The page names the group; the script finds the people and their addresses itself and puts the
+  sender's name under it. It keeps the newest 15 emails (subject, text, sender, account ids of who got it) in its
+  properties, so a second press sends nothing twice and the rest can be sent the next day.
+- `messages`: the list of those emails without their text, and how many emails regent@ has left today.
 
 It has no key to the database and never writes there.
 
 ## Setup (once, signed in as regent@thetatauzd.org)
 
-Done on 2026-12-23: version 1 runs as regent@ and the site points at it. The steps stay for reference and for moving it.
+Done on 2026-12-23: the script runs as regent@ and the site points at it. The steps stay for reference and for moving it.
 
-About ten minutes. The script is put together from four files in this repository, so it sorts slides and writes the email
+About ten minutes. The script is put together from five files in this repository, so it sorts slides and writes the emails
 exactly as the portal does.
 
 1. Copy the script on the computer that has the repository:
@@ -517,7 +526,7 @@ exactly as the portal does.
    it asks again. The log should say "The script is complete." and "Runs as regent@thetatauzd.org". To
    check slides too, put the address of a deck in `CHECK_DECK` first.
 6. **Deploy** → New deployment → Web app. Execute as **Me**, who has access **Anyone**. (The script checks every sign-in itself.)
-7. Open the `/exec` address. It should say `{"ok":true,"version":1}`.
+7. Open the `/exec` address. It should say `{"ok":true,"version":2}`.
 8. Put that address in `REGENT_GATEWAY_URL` in `portal/js/regent-mail.js`, bump `?v=` on every portal page, and ship it.
 9. On Write minutes: Fill in from a real deck, then **Send me a test**.
 
@@ -528,9 +537,12 @@ open a deck to anyone with the link for this: then anyone with the link can read
 
 ## After a change
 
-Paste the script again after any change to `RegentGateway.gs`, `ops-core.js`, `minutes-core.js` or `minutes-import.js`: steps 1 and 2,
+Paste the script again after any change to `RegentGateway.gs`, `ops-core.js`, `minutes-core.js`, `minutes-import.js` or `message-core.js`: steps 1 and 2,
 then **Deploy → Manage deployments → pencil → New version**. The address stays the same. Until then the script keeps
-sorting and writing the old way; nothing breaks.
+sorting and writing the old way. Nothing breaks, except that **Email the chapter** cannot send until version 2 is pasted.
+
+Once the weekly emails (below) are switched on, step 1 is `node scripts/regent-script.js --weekly | pbcopy`: without `--weekly` the paste takes
+them out of the script, and their trigger fails every day. They are not live today.
 
 ## When something goes wrong
 
@@ -539,7 +551,89 @@ sorting and writing the old way; nothing breaks.
 | regent@ cannot open these slides | Share the deck with regent@thetatauzd.org as a viewer |
 | The script may not read slides yet | Step 4 or the permissions of step 5 are missing |
 | regent@ has no emails left today | Google's daily limit for the account: 100 a day when it was set up (`setup` logs what is left). One set of minutes to every brother nearly uses it up. Press **Email brothers** the next day: whoever got it is skipped |
-| These emails are already going out | Someone else pressed it. Wait a few minutes |
+| The regent@ script has to be updated (Email the chapter) | The script in the regent@ account is older than the page: "After a change" above |
+| This same email already went out | The same words went to the same group within a week. Change something in it if it is meant |
+| regent@ is still sending emails, these or others | Someone else pressed Send. Wait a few minutes, then press again |
 
 The log (Executions, in the script editor) holds counts and account ids, never addresses, sign-ins or slide text.
 Tests: `node scripts/regent-gateway-tests.js` runs exactly the text that step 1 copies.
+
+---
+
+# Weekly emails (built, not switched on)
+
+**This is not live.** Nothing of it is in the script that runs as regent@ today, no trigger exists, and nobody gets these emails.
+`node scripts/regent-script.js` leaves it out; only `--weekly` prints it. It waits for the owner's word and for the full
+sending limits of the Workspace (December 2026).
+
+`RegentWeekly.gs` sends and remembers; `portal/js/mail-core.js` decides who hears what. Once a day around 6 pm it reads the database and
+sends each brother at most one email:
+
+| Kind | When | To |
+|---|---|---|
+| `changes` | Wednesday, only if something changed: demerits with the new total, excuse decisions, hours, dues and payments | That brother |
+| `dues` | In the week before a due date, and when it is late | Who still owes |
+| `update` | 2 days after the semester update opens, then weekly, and the day before it closes | Who has not sent it |
+| `waiting` | Friday | The officers who review entries that wait |
+
+- The switch is `settings/weeklyEmails` in the database: `{ "mode": "off" }`, `"test"` or `"on"`. Missing or anything else is off. A kind can be
+  switched off alone: `"kinds": { "changes": false }`. There is no page for it.
+- **The first run sends nothing.** It notes where everyone stands, so nobody hears about old entries. Someone new gets the same.
+- `test` does everything `on` does, but every email goes to regent@, at most 10 a run, with "Test for (name)" in the subject. A run in one
+  mode forgets what the other one remembered: the first run after switching to `on` is a first run again, also when it was on before. What
+  changed in between is then told to nobody. To pause without losing news, use `off`.
+- It keeps 200 emails a day free for the minutes and other emails, and stops when it gets down to that. With a limit of 100 a day it sends nothing.
+- Whoever was not reached on Wednesday (limit, time, a refusal), and a Wednesday that did not run at all, is made up for the next day. So are dues and the
+  semester update. Only the Friday email to the reviewers is not: it waits for the next Friday.
+- **A new semester starts from nothing**: everyone hears what was carried in, and what changed between the last Wednesday run and the switch is told to
+  nobody. So start the semester on a Thursday, after the Wednesday run.
+- More than 250 emails in one run is a mistake: none goes out, and regent@ gets one email about it.
+- It never writes to the database. What it told whom is in the script properties, by account id. The log holds counts and account ids.
+
+## Switching it on (only when the owner says go)
+
+1. **Sending limit.** As regent@, run `setup` in the script editor: it logs "Emails left today". It has to be about 1,500. Google raises it from 100
+   by itself once the Workspace has paid $100 in all and 60 days have passed since
+   ([quotas](https://developers.google.com/apps-script/guides/services/quotas)).
+2. **Read access.** A Firebase project Owner opens the Google Cloud console, project `thetatauzd-2ab25`, **IAM → Grant access**, adds
+   regent@thetatauzd.org with the role **Firebase Realtime Database Viewer** and nothing more. That role only reads, but the database rules do
+   not apply to it: whoever has the sign-in of regent@ can then read the whole database, excuse reasons and votes included.
+3. **The script.** In the "Regent gateway" project, copy this, paste it over everything in `Code.gs`, and save:
+
+   ```bash
+   node scripts/regent-script.js --weekly | pbcopy
+   ```
+   Then copy the manifest, paste it over everything in `appsscript.json`, and save:
+
+   ```bash
+   node scripts/regent-script.js --manifest --weekly | pbcopy
+   ```
+4. Run `setup` and allow the two new permissions (the database, and triggers). The first one is not limited to reading; what regent@ may
+   really do there is decided by the role of step 2.
+5. Run `weeklyPreview`. It sends and stores nothing. The log has to say "The database can be read" and "Mode: off".
+6. **Deploy → Manage deployments → pencil → New version**, so Write minutes runs the same code. Send yourself a test of the minutes.
+7. In the Firebase console, Realtime Database → Data, add `settings/weeklyEmails/mode` with the value `"test"`.
+8. Run `weeklyInstall`. Under Triggers there is now exactly one line, `weeklyRun`, once a day. Running it again changes nothing.
+9. **Look at the tests** in the inbox of regent@ for two Wednesdays. Compare a few totals with Stats.
+10. Set the mode to `"on"`. That evening is a first run: no emails. The first ones follow from the next day on, changes on Wednesday.
+
+From then on paste with `--weekly` after every change, also to `mail-core.js` or `RegentWeekly.gs`. Without it the trigger fails every day.
+
+## Stopping it at once
+
+Set `settings/weeklyEmails/mode` to `"off"`: no later run sends anything. A run that is going out this minute does not look again: end it in the
+script editor under **Executions**. `weeklyRemove`, run as regent@, takes the trigger away. It keeps its memory while it is off: switched on again,
+the first evening tells everyone what changed in between.
+
+## When something goes wrong
+
+| In the log | What it means |
+|---|---|
+| regent@ may not read the database | The role of step 2 or a permission of step 4 is missing |
+| nothing sent. regent@ has ... emails left today | The limit is too low, or used up. The next run makes up for it, except a Friday email to the reviewers |
+| other emails are going out right now | The minutes were being sent. The next run makes up for it, except a Friday email to the reviewers |
+| Sign in as regent@ first | Somebody else ran it. It would send as him, and he cannot see or remove the trigger of regent@ |
+| ... in one run cannot be right | More than 250. Look at what changed in the portal |
+
+A run that stops with an error shows as failed under Executions, and Google emails regent@ about it.
+Tests: `node scripts/weekly-email-tests.js` runs exactly the text that step 3 copies, `node scripts/mail-core-tests.js` what the emails say.

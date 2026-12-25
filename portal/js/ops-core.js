@@ -656,7 +656,8 @@
    * The same numbers as computeDemerits, as dated lines a brother can read:
    * what was carried in, every absence (including the free ones and what an
    * excused absence still cost), every adjustment, late-fee demerits and the
-   * extra-service credit, with a running total. Sum of points === computeDemerits().total.
+   * extra-service credit, with a running total. Sum of points === computeDemerits().total. key names what a line is about
+   * (event:{id}, adjustment:{id}, late:{charge}, carried, extra) and stays the same from day to day.
    */
   function demeritTimeline(uid, facts, settings, opts) {
     var s = withDefaults(settings);
@@ -665,7 +666,7 @@
     var termLabels = opts.termLabels || {};
     var lines = [];
     var ro = facts.rollover ? (Number(facts.rollover.points) || 0) : 0;
-    if (ro || facts.rollover) lines.push({ date: null, order: 0, kind: 'rollover', label: 'Carried in from ' + ((facts.rollover && facts.rollover.from) || 'last term'), detail: (facts.rollover && facts.rollover.note) || '', points: ro });
+    if (ro || facts.rollover) lines.push({ key: 'carried', date: null, order: 0, kind: 'rollover', label: 'Carried in from ' + ((facts.rollover && facts.rollover.from) || 'last term'), detail: (facts.rollover && facts.rollover.note) || '', points: ro });
 
     var excused = excusedMap(facts);
     var events = facts.events || {};
@@ -679,43 +680,43 @@
       var mark = markFor(facts.attendance, eid, uid);
       if (!mark) return;
       if (mark.present) {
-        if (Number(def.attended)) lines.push({ date: ev.date || null, order: 1, kind: 'credit', eventId: eid, label: 'Attended: ' + ev.title, detail: def.label, points: Number(def.attended) });
+        if (Number(def.attended)) lines.push({ key: 'event:' + eid, date: ev.date || null, order: 1, kind: 'credit', eventId: eid, label: 'Attended: ' + ev.title, detail: def.label, points: Number(def.attended) });
         return;
       }
       if (excused[eid]) {
-        lines.push({ date: ev.date || null, order: 1, kind: 'excused', eventId: eid, label: 'Excused absence: ' + ev.title, detail: def.excused ? 'An excused ' + def.label.toLowerCase() + ' still costs ' + def.excused : def.label, points: def.excused || 0 });
+        lines.push({ key: 'event:' + eid, date: ev.date || null, order: 1, kind: 'excused', eventId: eid, label: 'Excused absence: ' + ev.title, detail: def.excused ? 'An excused ' + def.label.toLowerCase() + ' still costs ' + def.excused : def.label, points: def.excused || 0 });
         return;
       }
       if (!def.unexcused && !def.excused && Number(def.attended)) {   // credit-only type (Lock In): missing it is not a penalty
-        lines.push({ date: ev.date || null, order: 1, kind: 'free', eventId: eid, label: 'Missed: ' + ev.title, detail: 'No penalty for missing a ' + def.label.toLowerCase(), points: 0 });
+        lines.push({ key: 'event:' + eid, date: ev.date || null, order: 1, kind: 'free', eventId: eid, label: 'Missed: ' + ev.title, detail: 'No penalty for missing a ' + def.label.toLowerCase(), points: 0 });
         return;
       }
       var free = def.freePerTerm || 0;
       var used = freeUsed[type] || 0;
       if (used < free) {
         freeUsed[type] = used + 1;
-        lines.push({ date: ev.date || null, order: 1, kind: 'free', eventId: eid, label: 'Absent: ' + ev.title, detail: 'Free absence ' + (used + 1) + ' of ' + free, points: 0 });
+        lines.push({ key: 'event:' + eid, date: ev.date || null, order: 1, kind: 'free', eventId: eid, label: 'Absent: ' + ev.title, detail: 'Free absence ' + (used + 1) + ' of ' + free, points: 0 });
       } else if (def.unexcused) {   // an absence that costs nothing (a type with no penalty) is not a line
-        lines.push({ date: ev.date || null, order: 1, kind: 'absence', eventId: eid, label: 'Absent: ' + ev.title, detail: 'Unexcused ' + def.label.toLowerCase(), points: def.unexcused || 0 });
+        lines.push({ key: 'event:' + eid, date: ev.date || null, order: 1, kind: 'absence', eventId: eid, label: 'Absent: ' + ev.title, detail: 'Unexcused ' + def.label.toLowerCase(), points: def.unexcused || 0 });
       }
     });
 
     values(facts.adjustments).forEach(function (a) {
       var pts = Number(a.points) || 0;
-      lines.push({ date: a.date || (a.createdAt ? ymd(a.createdAt) : null), order: 2, kind: pts < 0 ? 'credit' : 'adjustment', label: a.reason || (pts < 0 ? 'Credit' : 'Demerits'), detail: 'Standards' + (a.enteredBy || a.createdByName ? ' · ' + (a.enteredBy || a.createdByName) : ''), points: pts });
+      lines.push({ key: 'adjustment:' + a.key, date: a.date || (a.createdAt ? ymd(a.createdAt) : null), order: 2, kind: pts < 0 ? 'credit' : 'adjustment', label: a.reason || (pts < 0 ? 'Credit' : 'Demerits'), detail: 'Standards' + (a.enteredBy || a.createdByName ? ' · ' + (a.enteredBy || a.createdByName) : ''), points: pts });
     });
 
     var led = ledgerSummary(facts.ledger, s, { asOf: asOf });
     led.charges.forEach(function (c) {
       if (c.amount - c.paid - c.waived <= 0.005 || c.waived || !c.demeritsIfLate || c.onPlan || c.planHeld) return;
       if (c.dueDate && daysBetween(c.dueDate, asOf) > (s.policy.dues.graceDays || 0)) {
-        lines.push({ date: c.dueDate, order: 3, kind: 'payment', label: 'Unpaid past due: ' + c.item, detail: c.status === 'carried' ? 'Balance carried to ' + ((c.carriedTo && termLabels[c.carriedTo]) || c.carriedTo || 'the next term') + '; these points stay on this term.' : 'Removed once it is paid', points: c.demeritsIfLate });
+        lines.push({ key: 'late:' + c.key, date: c.dueDate, order: 3, kind: 'payment', label: 'Unpaid past due: ' + c.item, detail: c.status === 'carried' ? 'Balance carried to ' + ((c.carriedTo && termLabels[c.carriedTo]) || c.carriedTo || 'the next term') + '; these points stay on this term.' : 'Removed once it is paid', points: c.demeritsIfLate });
       }
     });
 
     var svc = serviceSummary(facts.service, s, { pnm: opts.pnm, term: opts.term });
     var credit = -(svc.extraHours * (s.policy.service.extraHourErases || 0));
-    if (credit) lines.push({ date: ymd(asOf), order: 4, kind: 'credit', label: 'Extra service hours', detail: svc.extraHours + ' h past the ' + svc.hoursRequired + ' required', points: credit });
+    if (credit) lines.push({ key: 'extra', date: ymd(asOf), order: 4, kind: 'credit', label: 'Extra service hours', detail: svc.extraHours + ' h past the ' + svc.hoursRequired + ' required', points: credit });
 
     lines.sort(function (a, b) {
       if (!a.date && b.date) return -1; if (a.date && !b.date) return 1;

@@ -1,6 +1,6 @@
 /**
- * Regent gateway: chapter slides in, minutes out
- * ==============================================
+ * Regent gateway: chapter slides in, minutes and exec's emails out
+ * ================================================================
  * A Google Apps Script web app of its own (not bound to a Sheet), owned and deployed by regent@thetatauzd.org, because
  * Apps Script reads files and sends mail as the account that owns it.
  *
@@ -12,21 +12,27 @@
  *   sendMinutes  { term, id, test }    Emails published minutes, as they are in the database, to every Active, Co-op and
  *                Abroad brother who has not had this version. It writes down who got it, so a second press never sends
  *                twice. With test: the draft, to the officer who asks and nobody else.
+ *   sendMessage  { id, group, subject, text, test }    An email exec wrote on Email the chapter, to one group of
+ *                MessageCore.GROUPS. The page names the group, never addresses. With test: to the officer who asks and
+ *                nobody else. With the id alone: goes on with an email that did not reach everyone yet.
+ *   messages     What was sent that way, newest first, and how many emails regent@ has left today.
  *   ping         The version. No sign-in.
  *
  * WHO MAY
- *   An admin or a holder of the attendance capability (the Scribe and exec). The page sends the officer's Firebase
- *   sign-in; the script checks it with Google and reads the officer's own record, the minutes and the addresses from the
- *   database WITH THAT SIGN-IN, so the database rules decide. It has no key to the database of its own and never writes there.
+ *   An admin or a holder of the capability in NEEDS: attendance (the Scribe and exec) for slides and minutes, members
+ *   (exec) for emails. The page sends the officer's Firebase sign-in; the script checks it with Google and reads the
+ *   officer's own record, the minutes and the addresses from the database WITH THAT SIGN-IN, so the database rules
+ *   decide. It has no key to the database of its own and never writes there. What went out to whom is kept in the
+ *   script's properties: account ids, no addresses.
  *   An officer who may use this can read any deck that regent@ can open, minus the closed part.
  *
- * NOT IN THIS FILE: OpsCore, MinutesCore and MinutesImport (portal/js). `node scripts/regent-script.js | pbcopy` copies
- * the whole script, those three included, ready to paste. Paste again after a change to any of them.
+ * NOT IN THIS FILE: OpsCore, MinutesCore, MinutesImport and MessageCore (portal/js). `node scripts/regent-script.js | pbcopy`
+ * copies the whole script, those four included, ready to paste. Paste again after a change to any of them.
  *
  * SETUP: portal/apps-script/README.md, "Regent gateway". Tests: scripts/regent-gateway-tests.js.
  */
 
-var REGENT_GATEWAY_VERSION = 1;
+var REGENT_GATEWAY_VERSION = 2;
 
 /** Both are public by design: they are in portal/js/firebase-config.js too. The database rules are the lock. */
 var FIREBASE_API_KEY = 'AIzaSyB7hAKBXbY79fd4UDDpV6cWLk_xvflCq8E';
@@ -36,11 +42,14 @@ var REGENT_ADDRESS = 'regent@thetatauzd.org';
 var FROM_NAME = 'Theta Tau Zeta Delta';
 var MINUTES_PAGE = 'https://www.thetatauzd.org/portal/minutes';
 
-var MAX_BODY_CHARS = 5000;
+var MAX_BODY_CHARS = 20000;        // a sign-in and a full message
 var MAX_PICTURES = 40;             // Google allows 60 slide pictures a minute
 var MAX_RECIPIENTS = 250;          // more than this is a mistake, not a chapter
 var SEND_TIME_BUDGET_MS = 100000;  // then it answers, and the page asks again
 var MAX_REFUSALS_IN_A_ROW = 5;
+var KEEP_MESSAGES = 15;            // all properties together hold 500 KB
+var SAME_AGAIN_DAYS = 7;           // the same words to the same group within a week: a second tab, not a new email
+var NEEDS = { readSlides: 'attendance', sendMinutes: 'attendance', sendMessage: 'members', messages: 'members' };
 var SLIDES_API = 'https://slides.googleapis.com/v1/presentations/';
 var DECK_FIELDS = 'title,pageSize,slides(objectId,slideProperties(isSkipped),pageElements(size,transform,image(contentUrl,placeholder(type)),wordArt(renderedText),' +
   'shape(placeholder(type),text(textElements(paragraphMarker(bullet(listId,nestingLevel)),textRun(content,style(link(url)))))),' +
@@ -54,10 +63,11 @@ function doPost(e) {
   try {
     var req = parseBody(e && e.postData && typeof e.postData.contents === 'string' ? e.postData.contents : '');
     if (req.action === 'ping') return json({ ok: true, version: REGENT_GATEWAY_VERSION });
-    if (req.action !== 'readSlides' && req.action !== 'sendMinutes') throw codedError('bad-request', 'Unknown action.');
+    if (typeof req.action !== 'string' || !Object.prototype.hasOwnProperty.call(NEEDS, req.action)) throw codedError('bad-request', 'Unknown action.');
     var token = typeof req.idToken === 'string' ? req.idToken.trim() : '';
-    var officer = requireOfficer(token);
-    return json(req.action === 'readSlides' ? readSlides(req.slides) : sendMinutes(req.term, req.id, req.test === true, token, officer));
+    var officer = requireOfficer(token, NEEDS[req.action]);
+    return json(req.action === 'readSlides' ? readSlides(req.slides) : req.action === 'sendMinutes' ? sendMinutes(req.term, req.id, req.test === true, token, officer) :
+      req.action === 'sendMessage' ? sendMessage(req, req.test === true, token, officer) : messages());
   } catch (err) {
     return json(errorReply(err));
   }
@@ -78,8 +88,8 @@ function parseBody(raw) {
 
 // -- Who is asking ------------------------------------------------------------
 
-/** { uid, email } of an admin or attendance holder. Throws a coded error for anyone else. */
-function requireOfficer(token) {
+/** { uid, email, rec } of an admin or a holder of that capability. Throws a coded error for anyone else. */
+function requireOfficer(token, perm) {
   if (!token || token.length > 4096) throw codedError('not-signed-in', 'Sign in to the portal first.');
   var res = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_API_KEY, {
     method: 'post', contentType: 'application/json', payload: JSON.stringify({ idToken: token }), muteHttpExceptions: true
@@ -89,9 +99,9 @@ function requireOfficer(token) {
   if (typeof user.localId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(user.localId)) throw codedError('not-signed-in', 'Could not read your sign-in. Sign in again.');
   var rec = readDb('users/' + user.localId, token, 'your account');
   var ok = !!rec && typeof rec === 'object' && rec.role !== 'pending' && rec.status !== 'pending' &&
-    (rec.role === 'admin' || (!!rec.perms && typeof rec.perms === 'object' && rec.perms.attendance === true));
-  if (!ok) throw codedError('not-allowed', 'Only the Scribe and exec can do this.');
-  return { uid: user.localId, email: goodEmail(user.email) ? user.email : '' };
+    (rec.role === 'admin' || (!!rec.perms && typeof rec.perms === 'object' && rec.perms[perm] === true));
+  if (!ok) throw codedError('not-allowed', perm === 'members' ? 'Only exec can do this.' : 'Only the Scribe and exec can do this.');
+  return { uid: user.localId, email: MessageCore.goodEmail(user.email) ? user.email : '', rec: rec };
 }
 
 /** A database read with the officer's own sign-in. The token rides in the address, so an error is logged without it. */
@@ -147,8 +157,6 @@ function slidesError(code, body) {
 
 // -- Email --------------------------------------------------------------------
 
-function goodEmail(v) { return typeof v === 'string' && v.length <= 254 && /^[^\s@<>",;:()\\]+@[^\s@<>",;:()\\]+\.[^\s@<>",;:()\\]+$/.test(v); }
-
 /** The settings Stats would use for that term, for the quorum line. */
 function settingsFor(term, token) {
   var s = readDb('settings', token, 'the chapter settings') || {}, policy = readDb('terms/' + term + '/policy', token, 'the semester');
@@ -161,58 +169,64 @@ function send(to, mail) {
   MailApp.sendEmail({ to: to, subject: mail.subject, body: mail.text, htmlBody: mail.html, name: FROM_NAME, replyTo: REGENT_ADDRESS });
 }
 
+/** To the officer who asks and nobody else. It does not count as sent. */
+function sendTest(officer, mail) {
+  if (!officer.email) throw codedError('bad-request', 'Your sign-in has no email address.');
+  requireQuota();
+  try { send(officer.email, { subject: 'Test: ' + mail.subject, text: mail.text, html: mail.html }); } catch (err) { throw sendError(err); }
+  return { ok: true, sent: 1, left: 0, failed: 0, total: 1 };
+}
+
+/** One at a time: two presses would read the same list of who has had it. */
+function withLock(work) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) throw codedError('busy', 'regent@ is still sending emails, these or others. Wait a few minutes.');
+  try { return work(); } finally { lock.releaseLock(); }
+}
+
+/** One message to each of todo [{ uid, to }], so nobody sees the list. keep(uid) runs after every one: a run that dies repeats at most one. */
+function sendEach(todo, mail, keep, what, officer) {
+  var sent = 0, failed = 0, inARow = 0, start = Date.now(), i;
+  for (i = 0; i < todo.length; i++) {
+    if (Date.now() - start > SEND_TIME_BUDGET_MS || inARow >= MAX_REFUSALS_IN_A_ROW) break;
+    try {
+      send(todo[i].to, mail);
+    } catch (err) {
+      if (isQuotaError(err)) break;
+      failed++; inARow++;
+      console.warn('Regent gateway: one address was refused: ' + withoutAddresses((err && err.message) || err));
+      continue;
+    }
+    sent++; inARow = 0; keep(todo[i].uid);
+  }
+  console.log('Regent gateway: ' + what + ' sent to ' + sent + ' of ' + todo.length + ', asked by ' + officer.uid);
+  return { sent: sent, left: todo.length - sent - failed, failed: failed, refused: !sent && inARow >= MAX_REFUSALS_IN_A_ROW };
+}
+function refusedAll() { return codedError('refused', 'Google refused to send. Nothing went out this time. Try again later.'); }
+function tooMany(n) { return codedError('too-many', 'That would email ' + n + ' people, which cannot be right. Nothing was sent.'); }
+
 function sendMinutes(term, id, test, token, officer) {
   if (typeof term !== 'string' || !OpsCore.TERM_RE.test(term) || typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,60}$/.test(id)) throw codedError('bad-request', 'Which minutes? Reload the page and try again.');
   var path = term + '/' + id, url = MINUTES_PAGE + '?term=' + term + '#m-' + id, m, mail;
   if (test) {
-    if (!officer.email) throw codedError('bad-request', 'Your sign-in has no email address.');
     m = readDb('minutesDrafts/' + path, token, 'the draft') || readDb('minutes/' + path, token, 'the minutes');
     if (!m) throw codedError('not-found', 'Those minutes are not there any more.');
-    requireQuota();
-    mail = MinutesCore.email(m, settingsFor(term, token), url); mail.subject = 'Test: ' + mail.subject;
-    try { send(officer.email, mail); } catch (err) { throw sendError(err); }
-    return { ok: true, sent: 1, left: 0, failed: 0, total: 1 };
+    return sendTest(officer, MinutesCore.email(m, settingsFor(term, token), url));
   }
-
-  // One at a time: two presses would read the same list of who has had it.
-  var lock = LockService.getScriptLock();
-  if (!lock.tryLock(1000)) throw codedError('busy', 'These emails are already going out. Wait a few minutes.');
-  try {
+  return withLock(function () {
     m = readDb('minutes/' + path, token, 'the minutes');
     if (!m || !m.publishedAt) throw codedError('not-found', 'Those minutes are not published.');
     var version = String(m.correctedAt || m.publishedAt), props = PropertiesService.getScriptProperties(), key = 'sent:' + path, had = readLog(props, key, version);
-    var users = readDb('users', token, 'the brothers'), seen = {}, all = [], todo;
-    Object.keys(users || {}).forEach(function (uid) {
-      var u = users[uid] || {}, to = typeof u.email === 'string' ? u.email.trim() : '', low = to.toLowerCase();
-      if (!MinutesCore.MAIL_TO[u.status] || u.role === 'pending' || u.role === 'pnm' || !goodEmail(to) || seen[low]) return;
-      seen[low] = true; all.push({ uid: uid, to: to });
-    });
-    if (all.length > MAX_RECIPIENTS) throw codedError('too-many', 'That would email ' + all.length + ' people, which cannot be right. Nothing was sent.');
+    var all = MessageCore.recipients(readDb('users', token, 'the brothers'), 'brothers', null), todo;
+    if (all.length > MAX_RECIPIENTS) throw tooMany(all.length);
     todo = all.filter(function (p) { return had.indexOf(shortId(p.uid)) === -1; });
     if (!todo.length) return { ok: true, sent: 0, left: 0, failed: 0, total: all.length };
     requireQuota();
     mail = MinutesCore.email(m, settingsFor(term, token), url);
-
-    var sent = 0, failed = 0, inARow = 0, start = Date.now(), i;
-    for (i = 0; i < todo.length; i++) {
-      if (Date.now() - start > SEND_TIME_BUDGET_MS || inARow >= MAX_REFUSALS_IN_A_ROW) break;
-      try {
-        send(todo[i].to, mail);   // one message each, so nobody sees the list
-      } catch (err2) {
-        if (isQuotaError(err2)) break;
-        failed++; inARow++;
-        console.warn('Regent gateway: one address was refused: ' + withoutAddresses((err2 && err2.message) || err2));
-        continue;
-      }
-      sent++; inARow = 0; had.push(shortId(todo[i].uid));
-      props.setProperty(key, JSON.stringify({ v: version, to: had }));   // after every one: a run that dies repeats at most one
-    }
-    console.log('Regent gateway: minutes ' + path + ' sent to ' + sent + ' of ' + todo.length + ', asked by ' + officer.uid);
-    if (!sent && failed && inARow >= MAX_REFUSALS_IN_A_ROW) throw codedError('server-error', 'Google refused to send. Nothing went out. Try again later.');
-    return { ok: true, sent: sent, left: todo.length - sent - failed, failed: failed, total: all.length };
-  } finally {
-    lock.releaseLock();
-  }
+    var r = sendEach(todo, mail, function (uid) { had.push(shortId(uid)); props.setProperty(key, JSON.stringify({ v: version, to: had })); }, 'minutes ' + path, officer);
+    if (r.refused) throw refusedAll();
+    return { ok: true, sent: r.sent, left: r.left, failed: r.failed, total: all.length };
+  });
 }
 
 /** Who has had this version. An older version's list does not count: a correction goes to everyone again. */
@@ -222,6 +236,78 @@ function readLog(props, key, version) {
   return x && x.v === version && Array.isArray(x.to) ? x.to : [];
 }
 function shortId(uid) { return String(uid).slice(0, 12); }   // a property holds 9 KB
+
+// -- Emails exec writes ---------------------------------------------------------
+
+/** mail:{id} { group, subject, text, by, name, at, total, failed } and mailed:{id} [short ids]: two properties, because one holds 9 KB. */
+function parsed(text) { try { return JSON.parse(text || 'null'); } catch (e) { return null; } }
+/** Every email that reached someone, newest first: [{ id, m, sent }]. */
+function sentMessages(props) {
+  var all = props.getProperties();
+  return Object.keys(all).filter(function (k) { return k.indexOf('mail:') === 0; }).map(function (k) { return { id: k.slice(5), m: parsed(all[k]), sent: (parsed(all['mailed:' + k.slice(5)]) || []).length }; })
+    .filter(function (x) { return x.m && x.m.at && x.sent; }).sort(function (a, b) { return String(b.m.at).localeCompare(String(a.m.at)); });
+}
+
+function messages() {
+  return { ok: true, quota: MailApp.getRemainingDailyQuota(), messages: sentMessages(PropertiesService.getScriptProperties()).map(function (x) {
+    return { id: x.id, group: x.m.group, subject: x.m.subject, name: x.m.name, at: x.m.at, sent: x.sent, failed: x.m.failed, left: Math.max(0, x.m.total - x.sent) };   // a refused address is asked again: it may have been Google
+  }) };
+}
+
+/** Once an email has reached someone, the answer always says how many have it (reached) and how many do not (waiting); an error
+    then never hides that. An error on one that reached nobody means that nothing went out. */
+function sendMessage(req, test, token, officer) {
+  var positions = { positions: readDb('settings/positions', token, 'the positions') }, asked = MessageCore.clean(req), wrong;
+  if (test) {
+    wrong = MessageCore.problems(asked);
+    if (wrong.length) throw codedError('bad-request', wrong.join(' '));
+    return sendTest(officer, MessageCore.email(asked, MessageCore.sender(officer.rec, positions)));
+  }
+  if (typeof req.id !== 'string' || !/^[A-Za-z0-9]{10,40}$/.test(req.id)) throw codedError('bad-request', 'Which email? Reload the page and try again.');
+  return withLock(function () {
+    var props = PropertiesService.getScriptProperties(), key = 'mail:' + req.id, m = parsed(props.getProperty(key)), had = parsed(props.getProperty('mailed:' + req.id)) || [], now = new Date().toISOString();
+    if (!m || !had.length) {
+      if (!asked.text && !asked.subject) throw codedError('not-found', 'That email is not in the list any more.');
+      wrong = MessageCore.problems(asked);
+      if (wrong.length) throw codedError('bad-request', wrong.join(' '));
+      if (sentMessages(props).some(function (x) { return same(x.m, asked) && Date.parse(now) - Date.parse(x.m.at) < SAME_AGAIN_DAYS * 864e5; })) {
+        throw codedError('already-sent', 'This same email already went out to the same people this week. See the list under Sent. If you mean to send it again, change something in it.');
+      }
+      m = { group: asked.group, subject: asked.subject, text: asked.text, by: officer.uid, name: MessageCore.sender(officer.rec, positions), at: now, total: 0, failed: 0 };
+    } else if ((asked.text || asked.subject) && !same(m, asked)) {
+      throw codedError('changed', 'An earlier version of this email already went out to ' + had.length + (had.length === 1 ? ' person.' : ' people.'));
+    }
+    function answer(r) { return { ok: true, sent: r.sent, left: r.left, failed: r.failed, total: m.total, reached: had.length, waiting: Math.max(0, m.total - had.length) }; }
+    var all = MessageCore.recipients(readDb('users', token, 'the brothers'), m.group, positions);
+    var todo = fromBothEnds(all.filter(function (p) { return had.indexOf(shortId(p.uid)) === -1; }));
+    if (!all.length && !had.length) throw codedError('nobody', 'Nobody with an email address is in that group.');
+    if (all.length > MAX_RECIPIENTS) throw tooMany(all.length);
+    if (!todo.length) {   // whoever was still waiting is not in the group any more
+      if (m.total !== had.length || m.failed) { m.total = had.length; m.failed = 0; props.setProperty(key, JSON.stringify(m)); }
+      return answer({ sent: 0, left: 0, failed: 0 });
+    }
+    if (!had.length) requireQuota();
+    // Written down before the first one goes out, so a press after a lost answer finds it and goes on instead of starting over, and a full store stops it here.
+    var log = 'mailed:' + req.id;
+    m.total = had.length + todo.length; m.failed = 0; props.setProperty(key, JSON.stringify(m)); props.setProperty(log, JSON.stringify(had));
+    var r = sendEach(todo, MessageCore.email(m, m.name), function (uid) {
+      had.push(shortId(uid));
+      try { props.setProperty(log, JSON.stringify(had)); } catch (err) { props.setProperty(log, JSON.stringify(had)); }   // once more: without it he would get it twice
+    }, 'email ' + req.id, officer);
+    if (!had.length) {   // it reached nobody: not an email that was sent, and the page has to keep the text
+      props.deleteProperty(key); props.deleteProperty(log);
+      if (r.failed) throw refusedAll();
+      requireQuota(); throw codedError('quota', 'Google sends no more emails for regent@ right now. Try again in a few hours.');
+    }
+    if (r.failed) { m.failed = r.failed; props.setProperty(key, JSON.stringify(m)); }
+    var kept = sentMessages(props).slice(0, KEEP_MESSAGES).map(function (x) { return x.id; });
+    Object.keys(props.getProperties()).forEach(function (k) { var x = /^mail(?:ed)?:(.+)$/.exec(k); if (x && x[1] !== req.id && kept.indexOf(x[1]) === -1) props.deleteProperty(k); });
+    return answer(r);
+  });
+}
+/** Five refusals in a row stop a run. Taken from both ends in turn, the same few bad addresses cannot stop every run at the start. */
+function fromBothEnds(list) { var out = [], i = 0, j = list.length - 1; while (i <= j) { out.push(list[i++]); if (i <= j) out.push(list[j--]); } return out; }
+function same(a, b) { return a.group === b.group && a.subject === b.subject && a.text === b.text; }
 
 function requireQuota() { if (MailApp.getRemainingDailyQuota() < 1) throw codedError('quota', 'regent@ has no emails left today. Try again tomorrow.'); }
 function isQuotaError(err) { return /too many times|quota|limit exceeded/i.test(withoutAddresses((err && err.message) || err)); }
@@ -252,7 +338,7 @@ function redact(text) {
 var CHECK_DECK = '';
 function setup() {
   ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);   // a box left unticked on Google's screen: ask again
-  var parts = [typeof OpsCore, typeof MinutesCore, typeof MinutesImport].every(function (t) { return t === 'object'; });
+  var parts = [typeof OpsCore, typeof MinutesCore, typeof MinutesImport, typeof MessageCore].every(function (t) { return t === 'object'; });
   console.log(parts ? 'The script is complete.' : 'NOT COMPLETE: copy it again with node scripts/regent-script.js | pbcopy');
   console.log('Runs as ' + Session.getEffectiveUser().getEmail() + ' (it should say ' + REGENT_ADDRESS + '). Emails left today: ' + MailApp.getRemainingDailyQuota() + '.');
   if (!CHECK_DECK) return console.log('Slides: not checked. Put the address of a deck in CHECK_DECK to check.');

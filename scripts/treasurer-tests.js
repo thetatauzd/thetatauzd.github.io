@@ -7,7 +7,7 @@
 var P = require('./lib/open-page.js'), makeDb = require('./lib/memory-db.js');
 var pass = 0, fail = 0;
 function eq(name, got, want) { var a = JSON.stringify(got), b = JSON.stringify(want); if (a === b) pass++; else { fail++; console.log('FAIL: ' + name + '\n  got  ' + a + '\n  want ' + b); } }
-process.on('unhandledRejection', function (e) { fail++; console.log('FAIL: an unhandled rejection: ' + (e && e.stack || e)); });
+process.on('unhandledRejection', function (e) { process.exitCode = 1; fail++; console.log('FAIL: an unhandled rejection: ' + (e && e.stack || e)); });
 
 function world(ledger, term) {
   return { settings: { currentTerm: 'S27', mode: { source: 'site' }, policy: { dues: { amount: 250, pnmAmount: 325, demeritsIfLate: 3 } } },

@@ -67,8 +67,10 @@
   function audit(profile) {
     return { createdBy: profile.uid, createdByName: profile.name || profile.email || '', createdAt: new Date().toISOString() };
   }
-  function logChange(term, type, where, detail, profile) {
-    return db.ref('changeLog/' + term).push({ type: type, where: where, detail: detail, by: profile.uid, byName: profile.name || '', at: new Date().toISOString() }).catch(function () {});
+  /** One line in the change log. With a key it is written once: a second line under the same key changes nothing. */
+  function logChange(term, type, where, detail, profile, key) {
+    var path = 'changeLog/' + term, line = { type: type, where: where, detail: detail, by: profile.uid, byName: profile.name || '', at: new Date().toISOString() };
+    return (key ? db.ref(path + '/' + key).transaction(function (was) { return was ? undefined : line; }) : db.ref(path).push(line)).catch(function () {});
   }
 
   // ── People ──

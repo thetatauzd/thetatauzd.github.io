@@ -12,7 +12,7 @@ function src(rel) { return fs.readFileSync(path.join(__dirname, '..', 'portal', 
 var CORE = src('js/ops-core.js'), MCORE = src('js/minutes-core.js'), ICORE = src('js/minutes-import.js'), pass = 0, fail = 0;
 function eq(name, got, want) { var a = JSON.stringify(got), b = JSON.stringify(want); if (a === b) pass++; else { fail++; console.log('FAIL: ' + name + '\n  got  ' + a + '\n  want ' + b); } }
 function has(name, text, re) { if (re.test(text)) pass++; else { fail++; console.log('FAIL: ' + name + '\n  got  ' + text + '\n  want ' + re); } }
-process.on('unhandledRejection', function (e) { fail++; console.log('FAIL: an unhandled rejection: ' + (e && e.stack || e)); });
+process.on('unhandledRejection', function (e) { process.exitCode = 1; fail++; console.log('FAIL: an unhandled rejection: ' + (e && e.stack || e)); });
 var copy = makeDb.copy;
 function settle() { var n = 0; return new Promise(function (ok) { (function go() { if (++n > 12) ok(); else setImmediate(go); })(); }); }
 

@@ -2,7 +2,8 @@
 
 2026-12-23. The owner finds the first minutes page too much work: minutes are a summary of the chapter slides and should
 fill themselves in, then be edited. He also wants the portal to email brothers from regent@, demerit updates included.
-Approved 2026-12-23. The minutes part is built (see the end); the regent@ script waits to be set up by its owner, and the daily emails are not built. It replaces the Write minutes page of `2026-12-22-minutes-design.md`; who may read stays the same.
+Approved 2026-12-23. The minutes part is built (see the end); the regent@ script runs since 2026-12-23.
+The weekly emails are built and **not live**: they wait for the full Workspace (see the end). This design replaces the Write minutes page of `2026-12-22-minutes-design.md`; who may read stays the same.
 
 ## The owner's answers (2026-12-23)
 
@@ -87,3 +88,18 @@ Minutes first (the first spring chapter needs them), then excuse, hours and dues
   minutes go out with Copy for email, now with layout and links.
 - Slides that name who has not done something ("wall of shame") are left out like closed chapter: minutes give counts, not names.
 - The minutes need no read-only role for regent@: the script reads with the officer's own sign-in. Only the daily emails need it.
+
+## As built: the weekly emails (2026-12-24, not live)
+
+The owner: build them, but not live until the chapter has the full Workspace. So the script that runs today does not have them
+(`node scripts/regent-script.js`, without `--weekly`), nothing starts them, and nothing in the portal sets `settings/weeklyEmails`, which means off.
+
+- `portal/js/mail-core.js` decides who hears what; `portal/apps-script/RegentWeekly.gs` reads, sends and remembers.
+- Everything that changed on a brother's own record comes in one email on Wednesday: excuse decisions, hours, dues and payments too, not
+  the same evening as in the table above. The reminders come on their own days, in the same email if it is the same day.
+- Test mode sends to regent@ itself, at most 10 a run. More than 250 emails in one run is what counts as far more than usual.
+- 200 emails a day stay free for the minutes. The account may send 100 a day now, not 1,500: that comes after the Workspace has paid $100 and
+  60 days have passed. Until then the weekly emails would send nothing even if they were on.
+- Not proven yet: that regent@ can read the database with the read-only role. `weeklyPreview` shows it, before anything is sent.
+- The days are in `mail-core.js` (`DAYS`), not in the settings.
+- Steps to switch it on and to stop it: `portal/apps-script/README.md`, "Weekly emails".
