@@ -10,7 +10,7 @@ var fs = require('fs'), path = require('path'), vm = require('vm'), DOM = requir
 function src(rel) { return fs.readFileSync(path.join(__dirname, '..', 'portal', rel), 'utf8'); }
 var pass = 0, fail = 0;
 function eq(name, got, want) { var a = JSON.stringify(got), b = JSON.stringify(want); if (a === b) pass++; else { fail++; console.log('FAIL: ' + name + '\n  got  ' + a + '\n  want ' + b); } }
-process.on('unhandledRejection', function (e) { fail++; console.log('FAIL: an unhandled rejection: ' + (e && e.stack || e)); });
+process.on('unhandledRejection', function (e) { process.exitCode = 1; fail++; console.log('FAIL: an unhandled rejection: ' + (e && e.stack || e)); });
 function settle() { var n = 0; return new Promise(function (ok) { (function go() { if (++n > 25) ok(); else setImmediate(go); })(); }); }
 
 /** Portal home for one person. o: positions, off (positions stored as false), status, term, data (path -> value), refuse (paths that may not be read), settings, settingsFail, role. */

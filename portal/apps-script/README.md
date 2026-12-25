@@ -6,7 +6,7 @@ There are **three**, each with its own deployment and `/exec` URL. The first two
 |---|---|---|
 | [`RosterGateway.gs`](RosterGateway.gs) | **Brother list** (the chapter roll) | Roll number ↔ name, for sign-up autofill; the Brother List sync on the portal's Brother updates screen (exec only) |
 | [`NewsletterGateway.gs`](NewsletterGateway.gs) | **Newsletter Subscribers** (owned by regent@thetatauzd.org) | The newsletter email list: public `subscribe` and `unsubscribe`, and the admin-only `notify` and `status` behind **Email subscribers** |
-| [`RegentGateway.gs`](RegentGateway.gs) | A script project of its own in regent@'s Drive | **Write minutes**: reads the chapter slides (closed parts left out) and emails published minutes to brothers. See [Regent gateway](#regent-gateway) |
+| [`RegentGateway.gs`](RegentGateway.gs) | A script project of its own in regent@'s Drive | **Write minutes**: reads the chapter slides (closed parts left out) and emails published minutes to brothers. **Email the chapter**: sends an email exec wrote to one group. See [Regent gateway](#regent-gateway) |
 
 They verify callers differently, and the reason matters:
 
@@ -536,7 +536,7 @@ open a deck to anyone with the link for this: then anyone with the link can read
 
 Paste the script again after any change to `RegentGateway.gs`, `ops-core.js`, `minutes-core.js`, `minutes-import.js` or `message-core.js`: steps 1 and 2,
 then **Deploy → Manage deployments → pencil → New version**. The address stays the same. Until then the script keeps
-sorting and writing the old way; nothing breaks.
+sorting and writing the old way. Nothing breaks, except that **Email the chapter** cannot send until version 2 is pasted.
 
 ## When something goes wrong
 

@@ -202,7 +202,7 @@ function sendEach(todo, mail, keep, what, officer) {
   console.log('Regent gateway: ' + what + ' sent to ' + sent + ' of ' + todo.length + ', asked by ' + officer.uid);
   return { sent: sent, left: todo.length - sent - failed, failed: failed, refused: !sent && inARow >= MAX_REFUSALS_IN_A_ROW };
 }
-function refusedAll() { return codedError('server-error', 'Google refused to send. Nothing went out. Try again later.'); }
+function refusedAll() { return codedError('refused', 'Google refused to send. Nothing went out this time. Try again later.'); }
 function tooMany(n) { return codedError('too-many', 'That would email ' + n + ' people, which cannot be right. Nothing was sent.'); }
 
 function sendMinutes(term, id, test, token, officer) {
@@ -250,7 +250,7 @@ function sentMessages(props) {
 
 function messages() {
   return { ok: true, quota: MailApp.getRemainingDailyQuota(), messages: sentMessages(PropertiesService.getScriptProperties()).map(function (x) {
-    return { id: x.id, group: x.m.group, subject: x.m.subject, name: x.m.name, at: x.m.at, sent: x.sent, failed: x.m.failed, left: Math.max(0, x.m.total - x.sent - x.m.failed) };
+    return { id: x.id, group: x.m.group, subject: x.m.subject, name: x.m.name, at: x.m.at, sent: x.sent, failed: x.m.failed, left: Math.max(0, x.m.total - x.sent) };   // a refused address is asked again: it may have been Google
   }) };
 }
 
@@ -279,15 +279,27 @@ function sendMessage(req, test, token, officer) {
     var todo = all.filter(function (p) { return had.indexOf(shortId(p.uid)) === -1; });
     if (!all.length) throw codedError('nobody', 'Nobody with an email address is in that group.');
     if (all.length > MAX_RECIPIENTS) throw tooMany(all.length);
-    if (!todo.length) return { ok: true, sent: 0, left: 0, failed: 0, total: all.length };
+    if (!todo.length) {   // whoever was still waiting is not in the group any more
+      if (m.total !== had.length || m.failed) { m.total = had.length; m.failed = 0; props.setProperty(key, JSON.stringify(m)); }
+      return { ok: true, sent: 0, left: 0, failed: 0, total: had.length };
+    }
     requireQuota();
-    // Written down before the first one goes out, so a press after a lost answer finds it and goes on instead of starting over.
-    m.total = had.length + todo.length; m.failed = 0; props.setProperty(key, JSON.stringify(m));
-    var r = sendEach(todo, MessageCore.email(m, m.name), function (uid) { had.push(shortId(uid)); props.setProperty('mailed:' + req.id, JSON.stringify(had)); }, 'email ' + req.id, officer);
-    if (!had.length) props.deleteProperty(key);   // it reached nobody: not an email that was sent
-    else if (r.failed) { m.failed = r.failed; props.setProperty(key, JSON.stringify(m)); }
+    // Written down before the first one goes out, so a press after a lost answer finds it and goes on instead of starting over, and a full store stops it here.
+    var log = 'mailed:' + req.id;
+    m.total = had.length + todo.length; m.failed = 0; props.setProperty(key, JSON.stringify(m)); props.setProperty(log, JSON.stringify(had));
+    var r = sendEach(todo, MessageCore.email(m, m.name), function (uid) {
+      had.push(shortId(uid));
+      try { props.setProperty(log, JSON.stringify(had)); } catch (err) { props.setProperty(log, JSON.stringify(had)); }   // once more: without it he would get it twice
+    }, 'email ' + req.id, officer);
+    if (!had.length) {   // it reached nobody: not an email that was sent, and the page has to keep the text
+      props.deleteProperty(key); props.deleteProperty(log);
+      if (r.failed) throw refusedAll();
+      requireQuota(); throw codedError('quota', 'Google sends no more emails for regent@ right now. Try again in a few hours.');
+    }
+    if (r.failed) { m.failed = r.failed; props.setProperty(key, JSON.stringify(m)); }
     if (r.refused) throw refusedAll();
-    sentMessages(props).slice(KEEP_MESSAGES).forEach(function (x) { props.deleteProperty('mail:' + x.id); props.deleteProperty('mailed:' + x.id); });
+    var kept = sentMessages(props).slice(0, KEEP_MESSAGES).map(function (x) { return x.id; });
+    Object.keys(props.getProperties()).forEach(function (k) { var x = /^mail(?:ed)?:(.+)$/.exec(k); if (x && kept.indexOf(x[1]) === -1) props.deleteProperty(k); });
     return { ok: true, sent: r.sent, left: r.left, failed: r.failed, total: m.total };
   });
 }

@@ -47,7 +47,7 @@ function eq(name, got, want) {
   if (g === w) { pass++; console.log('OK — ' + name); }
   else { fail++; console.log('FAIL — ' + name + '\n  got  ' + g + '\n  want ' + w); }
 }
-process.on('unhandledRejection', function (e) { fail++; console.log('FAIL — an unhandled rejection: ' + (e && e.stack || e)); });
+process.on('unhandledRejection', function (e) { process.exitCode = 1; fail++; console.log('FAIL — an unhandled rejection: ' + (e && e.stack || e)); });
 
 var DOM = require('./lib/tiny-dom.js'), El = DOM.El, parseInto = DOM.parseInto, queryAll = DOM.queryAll;
 

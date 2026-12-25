@@ -34,7 +34,7 @@ function eq(name, got, want) {
   if (g === w) { pass++; console.log('OK   ' + name); }
   else { fail++; console.log('FAIL ' + name + '\n     got      ' + g + '\n     expected ' + w); }
 }
-process.on('unhandledRejection', function (e) { fail++; console.log('FAIL an unhandled rejection: ' + (e && e.stack || e)); });
+process.on('unhandledRejection', function (e) { process.exitCode = 1; fail++; console.log('FAIL an unhandled rejection: ' + (e && e.stack || e)); });
 
 // ── A small tree DOM: elements and text, ids, classes, attributes, innerHTML, style, click listeners ──
 var VOID = { input: 1, img: 1, br: 1, meta: 1, link: 1, hr: 1, source: 1 };

@@ -10,7 +10,7 @@ var fs = require('fs'), path = require('path'), vm = require('vm'), makeDb = req
 var pass = 0, fail = 0;
 function eq(name, got, want) { var a = JSON.stringify(got), b = JSON.stringify(want); if (a === b) pass++; else { fail++; console.log('FAIL: ' + name + '\n  got  ' + a + '\n  want ' + b); } }
 function has(name, text, re) { if (re.test(text)) pass++; else { fail++; console.log('FAIL: ' + name + '\n  got  ' + text + '\n  want ' + re); } }
-process.on('unhandledRejection', function (e) { fail++; console.log('FAIL: an unhandled rejection: ' + (e && e.stack || e)); });
+process.on('unhandledRejection', function (e) { process.exitCode = 1; fail++; console.log('FAIL: an unhandled rejection: ' + (e && e.stack || e)); });
 var box = {}; box.window = box; vm.createContext(box);
 ['ops-core', 'minutes-core', 'message-core'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'portal', 'js', f + '.js'), 'utf8'), box, { filename: f + '.js' }); });
 var X = box.MessageCore;
@@ -52,17 +52,23 @@ eq('a phone number, a password: pointed at', [X.warnings({ subject: 'Hi', text: 
 
 // ── The page ──
 function world() { return { settings: { currentTerm: 'S27' }, users: JSON.parse(JSON.stringify(USERS)), directory: {} }; }
-/** answers: what the script says to each real send, in order. Everything asked of it is in pg.sent. */
+/** answers: what the script says to each real send, in order; a text is an error code, and { lost: {...} } an answer that never arrives.
+ *  Like the real one it keeps a list of what reached somebody (pg.script.list). Everything asked of it is in pg.sent. */
 function page(o) {
   o = o || {};
-  var asked = [], answers = (o.answers || []).slice(), store = o.store || {}, list = o.list || [];
+  var asked = [], answers = (o.answers || []).slice(), store = o.store || {}, script = { list: o.list || [], quota: 'quota' in o ? o.quota : 1500, old: !!o.old, down: !!o.down, at: o.at };
   function err(code, msg) { var e = new Error(msg || code); e.code = code; return e; }
-  var fake = { isConfigured: function () { return true; }, messages: function () { return o.old ? Promise.reject(err('bad-request', 'Unknown action.')) : Promise.resolve({ quota: 'quota' in o ? o.quota : 1500, messages: list }); },
-    sendMessage: function (m, test) { asked.push(Object.assign({ test: test }, m)); if (test) return Promise.resolve({ sent: 1 }); var a = answers.shift() || { sent: 2, left: 0, failed: 0 }; return typeof a === 'string' ? Promise.reject(err(a, 'Code ' + a + '.')) : Promise.resolve(a); } };
+  var fake = { isConfigured: function () { return true; }, messages: function () { script.read = (script.read || 0) + 1; return script.old ? Promise.reject(err('bad-request', 'Unknown action.')) : script.down ? Promise.reject(err('network', 'No connection.')) : Promise.resolve(JSON.parse(JSON.stringify({ quota: script.quota, messages: script.list }))); },
+    sendMessage: function (m, test) { asked.push(Object.assign({ test: test }, m)); if (test) return Promise.resolve({ sent: 1 }); var a = answers.shift() || { sent: 2, left: 0, failed: 0 }; if (typeof a === 'string') return Promise.reject(err(a, 'Code ' + a + '.')); keep(m, a.lost || a); return a.lost ? Promise.reject(err('network', 'No connection.')) : Promise.resolve(a); } };
+  function keep(m, a) {
+    var r = script.list.filter(function (x) { return x.id === m.id; })[0];
+    if (!r) { if (!a.sent) return; r = { id: m.id, group: m.group, subject: m.subject, name: 'Ann Example, Scribe', at: '2027-02-20T02:00:00Z', sent: 0 }; script.list = [r].concat(script.list); }
+    r.sent += a.sent; r.left = a.left + a.failed; r.failed = a.failed;
+  }
   var ls = { getItem: function (k) { return k in store ? store[k] : null; }, setItem: function (k, v) { store[k] = v; }, removeItem: function (k) { delete store[k]; } };
   var db = makeDb(world());
   return open('email', db, 'a', { instead: { 'regent-mail': { RegentMail: fake, localStorage: ls } } }).then(function (p) {
-    p.sent = asked; p.store = store;
+    p.sent = asked; p.store = store; p.script = script;
     p.write = function (g, s, t) { p.$('em-group').value = g; p.$('em-subject').value = s; p.$('em-text').value = t; p.$('em-form').fire('input', { target: p.$('em-text') }); };
     return p;
   });
@@ -82,20 +88,30 @@ function page(o) {
   p.answer = null; await p.click('btn-send');
   eq('yes: once, with what was written', p.sent.slice(1).map(function (m) { return [m.test, m.group, m.subject, m.text, /^[a-z0-9]{20}$/.test(m.id)]; }), [[false, 'active', 'Chapter Sunday', 'At 7.', true]]);
   has('it says so', p.text('em-status'), /^Sent to 2 people\.$/); eq('and the form is empty for the next one, with another id', [p.$('em-subject').value, p.hidden('review'), Object.keys(p.store).length], ['', true, 0]);
-  has('who sent what to how many is in the change log', JSON.stringify(p.db.get('changeLog/S27')), /Emailed \\"Chapter Sunday\\" to every Active brother \(2\)/);
+  has('who sent what to how many is in the change log', JSON.stringify(p.db.get('changeLog/S27')), /Emailed \\"Chapter Sunday\\" to every Active brother: 2 of 2/);
 
   // ── When it does not go in one piece ──
   p = await page({ answers: [{ sent: 1, left: 1, failed: 0 }, { sent: 1, left: 0, failed: 0 }] }); p.write('active', 'S', 'T'); await p.click('btn-look'); await p.click('btn-send');
   eq('the script stopped halfway: asked again with the same id', [p.sent.length, p.sent[0].id === p.sent[1].id, p.text('em-status')], [2, true, 'Sent to 2 people.']);
   p = await page({ answers: [{ sent: 1, left: 1, failed: 0 }, 'quota'] }); p.write('active', 'S', 'T'); await p.click('btn-look'); await p.click('btn-send');
-  has('no emails left halfway: how the rest get it', p.text('em-status'), /Sent to 1 person\. The others did not get it yet.*list below/); eq('the script keeps it from here, so the draft is gone', p.$('em-text').value, '');
+  has('no emails left halfway: how the rest get it', p.text('em-status'), /^It has reached 1 of 2 people\. 1 did not get it yet: press Send to the other 1 in the list below, tomorrow/); eq('the script keeps it from here, so the draft is gone', p.$('em-text').value, '');
   p = await page({ answers: ['network', { sent: 0, left: 0, failed: 0 }] }); p.write('active', 'S', 'T'); await p.click('btn-look'); await p.click('btn-send');
   has('no answer is not a no', p.text('em-status'), /not known yet.*nobody gets it twice/); eq('the text stays', p.$('em-text').value, 'T'); await p.click('btn-send');
   eq('and pressing again is the same email', [p.sent[0].id === p.sent[1].id, p.text('em-status')], [true, 'Everyone already has it.']);
   p = await page({ answers: ['changed', { sent: 2, left: 0, failed: 0 }] }); p.write('active', 'S', 'T2'); await p.click('btn-look'); await p.click('btn-send');
   has('changed after part of it went out: what the two ways are', p.text('em-status'), /list below.*as a new email/); await p.click('btn-send'); eq('then it is a new one', p.sent[0].id === p.sent[1].id, false);
   p = await page({ answers: ['not-allowed'] }); p.write('active', 'S', 'T'); await p.click('btn-look'); await p.click('btn-send'); has('a plain no', p.text('em-status'), /^It did not go out: Code not-allowed\./); eq('and it can be tried again', [p.$('btn-send').disabled, p.$('em-form').disabled], [false, false]);
-  p = await page({ answers: [{ sent: 1, left: 0, failed: 1 }] }); p.write('active', 'S', 'T'); await p.click('btn-look'); await p.click('btn-send'); has('an address that does not work', p.text('em-status'), /1 address did not work/);
+  p = await page({ answers: [{ sent: 1, left: 0, failed: 1 }] }); p.write('active', 'S', 'T'); await p.click('btn-look'); await p.click('btn-send'); has('an address that does not work can be tried again', p.text('em-status') + p.$('em-sent').innerHTML, /1 of 2 people.*1 address did not work.*Send to the other 1</);
+
+  // ── What the reviewers broke (December 2026) ──
+  p = await page({ answers: ['refused', 'quota'] }); p.write('active', 'S', 'T'); await p.click('btn-look'); await p.click('btn-send'); has('Google refused: a plain no', p.text('em-status'), /^It did not go out/); eq('it reached nobody: the text and its id stay, nothing is in the change log', [p.$('em-text').value, Object.keys(p.store).length, p.db.get('changeLog/S27') || null], ['T', 1, null]);
+  await p.click('btn-send'); eq('and a plain no says so', [p.text('em-status'), p.$('em-text').value, p.sent[0].id === p.sent[1].id], ['It did not go out: Code quota.', 'T', true]);
+  p = await page({ answers: [{ lost: { sent: 1, left: 1, failed: 0 } }, 'quota'] }); p.script.down = true; p.write('active', 'S', 'T'); await p.click('btn-look'); await p.click('btn-send'); has('the answer and the list are lost: not known', p.text('em-status'), /^It is not known yet whether it went out/);
+  p.script.down = false; p.script.quota = 0; await p.click('btn-send'); has('pressed again with none left: never that it did not go out', p.text('em-status'), /^It has reached 1 of 2 people/); has('and it is in the change log', JSON.stringify(p.db.get('changeLog/S27')), /: 1 of 2/);
+  p = await page({ answers: [{ lost: { sent: 2, left: 0, failed: 0 } }] }); p.write('active', 'S', 'T'); await p.click('btn-look'); await p.click('btn-send'); eq('the answer is lost but the list has it: it went out, said once and logged once', [p.text('em-status'), p.sent.length, p.$('em-text').value, Object.keys(p.db.get('changeLog/S27')).length], ['Sent to 2 people.', 1, '', 1]);
+  p = await page({ quota: 0 }); p.write('active', 'S', 'T'); await p.click('btn-look'); again = p.$('btn-send').disabled; p.script.quota = 100; await p.click('btn-back'); await p.click('btn-look'); eq('a page left open since yesterday asks again', [again, p.$('btn-send').disabled, p.hidden('rv-warn')], [true, false, true]);
+  p = await page({ old: true }); p.write('active', 'S', 'T'); await p.click('btn-look'); eq('the old script: both buttons are off', [p.$('btn-send').disabled, p.$('btn-test').disabled], [true, true]); has('and it says why', p.text('rv-warn'), /cannot send yet.*Tell whoever looks after the website/);
+  p = await page(); p.write('active', 'S', 'T'); await p.click('btn-look'); await p.click('btn-send'); has('an evening email has the day it was here, not in London', p.$('em-sent').innerHTML, /Feb 19/);
 
   // ── The daily limit, and what may not belong in it ──
   p = await page(); p.write('active', 'S', 'Call 803-555-0142'); await p.click('btn-look'); eq('a phone number: asked about, not stopped', [p.text('rv-warn'), p.$('btn-send').disabled], ['It has a phone number in it. Is that meant?', false]);
@@ -106,7 +122,9 @@ function page(o) {
   // ── What was sent ──
   p = await page({ answers: [{ sent: 27, left: 0, failed: 0 }], list: [{ id: 'abcdefghij1', group: 'active', subject: '<i>Dues</i>', name: 'Ann Example, Scribe', at: '2027-02-19T10:00:00Z', sent: 60, failed: 1, left: 27 }, { id: 'abcdefghij2', group: 'exec', subject: 'Old', name: 'Ann Example', at: '2027-02-10T10:00:00Z', sent: 7, failed: 0, left: 0 }] });
   eq('one unfinished, one done; a subject is text', [p.all('.em-rest').length, /60 of 87/.test(p.$('em-sent').innerHTML), /Sent to 7/.test(p.$('em-sent').innerHTML), /<i>/.test(p.$('em-sent').innerHTML)], [1, true, true, false]);
-  await p.click(p.all('.em-rest')[0]); eq('the rest: only its id is sent, after a yes', [p.sent[0].id, p.sent[0].text, p.asked.length], ['abcdefghij1', undefined, 1]); has('and it says so', p.text('em-status'), /^Sent to 27 people/);
+  await p.click(p.all('.em-rest')[0]); eq('the rest: only its id is sent, after a yes', [p.sent[0].id, p.sent[0].text, p.asked.length], ['abcdefghij1', undefined, 1]); has('and it says so', p.text('em-status'), /^Sent to 87 people\.$/); has('and logs how many have it now', JSON.stringify(p.db.get('changeLog/S27')), /: 87 of 87/); eq('its button is gone', p.all('.em-rest').length, 0);
+  p = await page({ answers: [{ sent: 0, left: 0, failed: 2 }, 'server-error'], list: [{ id: 'abcdefghij1', group: 'active', subject: 'Dues', name: 'Ann Example', at: '2027-02-19T10:00:00Z', sent: 2, failed: 0, left: 2 }] });
+  await p.click(p.all('.em-rest')[0]); eq('Google refused the last two: the button stays, nothing is logged', [p.all('.em-rest').length, p.db.get('changeLog/S27') || null], [1, null]); await p.click(p.all('.em-rest')[0]); has('an error there: not known', p.text('em-status'), /^It is not known yet how many more got it/); eq('and it can be pressed again', p.all('.em-rest')[0].disabled, false);
 
   // ── The draft ──
   first = {}; p = await page({ store: first }); p.write('active', 'Half', 'written'); again = await page({ store: first });

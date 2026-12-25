@@ -565,7 +565,7 @@ Design and reasons: `specs/2026-12-22-minutes-design.md` (who reads, saving) and
 - QR codes are read in the browser (`js/minutes-qr.js`, jsQR 1.4.0 from jsdelivr with an integrity hash, loaded only when needed) from the slide pictures.
 - The address of the slides opens closed chapter too. It stays in the draft; `minutes` gets `slidesUrl` only with `shareSlides`, a tick that starts off, and the email never links to it.
 - The email: `js/regent-mail.js` asks the regent@ script (`apps-script/RegentGateway.gs`), which reads the published minutes and the addresses itself with the officer's sign-in. The page cannot send it text or addresses. Active, Co-op and Abroad (`MinutesCore.MAIL_TO`), never a pledge. The script remembers per version (`correctedAt` or `publishedAt`) who got it. While `REGENT_GATEWAY_URL` is empty the page has no Fill in from an address and no email, only pasting and Copy for email.
-- `ops-core.js`, `minutes-core.js` and `minutes-import.js` are part of that script: after a change to one of them, paste the script again (`node scripts/regent-script.js | pbcopy`).
+- `ops-core.js`, `minutes-core.js`, `minutes-import.js` and `message-core.js` are part of that script: after a change to one of them, paste the script again (`node scripts/regent-script.js | pbcopy`).
 - A draft saves itself two seconds after the last change, to `minutesDrafts`, which brothers cannot read. Publish writes `minutes`, then removes the draft.
 - Nobody's save goes over someone else's: before a save, a publish or a delete, the page compares the draft's `updatedAt` and the published `correctedAt` or `publishedAt` with what it last read, and every write is a transaction. Never a plain `set` or `update` here: Firebase sends those again by itself after a dropped connection, over whatever is there by then. If they differ, the text stays on screen and the only ways on are to copy it or open the newer version. A draft of this page that arrived without an answer is recognised by its time (`sent`) and is not a conflict; a Publish without an answer looks whether the minutes went out before it says anything. A draft someone published or deleted meanwhile does not come back.
 - What is not saved yet is also in this device's `localStorage` (`minutes:{uid}:{term}:{id}:{tab}`) until the database has it. The next visit marks it "Not saved yet" in the list; opening it saves it. No question is asked, because a browser may answer one by itself. The form is locked while minutes open, publish or are deleted.
@@ -586,7 +586,8 @@ Nothing of it is in the database. `js/message-core.js` (`MessageCore`, pure) hol
 - The script's properties hold the newest 15 emails (`mail:{id}`: group, subject, text, sender, time) and who got each (`mailed:{id}`:
   the first 12 characters of account ids). The id is made with the draft and stays until the script has answered, so Send pressed
   again goes on where it was. The same words to the same group within 7 days under another id are refused.
-- A draft stays in this device's `localStorage` (`tt-email:{uid}`) until it is sent or cleared. `changeLog/{term}` gets one line per email.
+- A draft stays in this device's `localStorage` (`tt-email:{uid}`) until it is sent or cleared. `changeLog/{term}` gets a line for every press
+  that got an email further: the subject, the group, and how many have it.
 - Statuses: Active, Co-op, Abroad and Pledge only. Alumni and pending sign-ups are in no group.
 
 ## Photos (no Firebase Storage)

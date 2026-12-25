@@ -20,7 +20,7 @@ function world() {
     settings: { currentTerm: 'S27' }, terms: { S27: { status: 'active' } }, minutes: { S27: { m1: minutes() } }, minutesDrafts: { S27: { d1: { title: 'Draft', sections: { regent: 'Not ready' } } } }
   };
 }
-/** o: { db, sheets: deck json or status code, quota, refuse(to), slow (ms per email) } */
+/** o: { db, sheets: deck json or status code, quota, refuse(to), slow (ms per email), storeFails [which writes of a property fail] } */
 function gateway(o) {
   var w = Object.assign({ db: world(), quota: 1500, props: {}, mail: [], fetched: [], logs: [], locked: false, clock: 0 }, o);
   function answer(code, body) { return { getResponseCode: function () { return code; }, getContentText: function () { return typeof body === 'string' ? body : JSON.stringify(body); } }; }
@@ -43,7 +43,7 @@ function gateway(o) {
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: function (t) { return { setMimeType: function () { return { text: t }; } }; } },
     UrlFetchApp: { fetch: fetchOne, fetchAll: function (list) { return list.map(slidesOne); } }, ScriptApp: { AuthMode: { FULL: 'FULL' }, requireAllScopes: function (m) { w.asked = m; }, getOAuthToken: function () { return 'ya29.secret'; } }, Session: { getEffectiveUser: function () { return { getEmail: function () { return 'regent@thetatauzd.org'; } }; } },
     LockService: { getScriptLock: function () { return { tryLock: function () { if (w.locked) return false; w.locked = true; return true; }, releaseLock: function () { w.locked = false; } }; } },
-    PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return k in w.props ? w.props[k] : null; }, setProperty: function (k, v) { if (v.length > 9000) throw new Error('too big'); w.props[k] = v; }, getProperties: function () { return Object.assign({}, w.props); }, deleteProperty: function (k) { delete w.props[k]; } }; } },
+    PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return k in w.props ? w.props[k] : null; }, setProperty: function (k, v) { w.writes = (w.writes || 0) + 1; if (v.length > 9000 || (w.storeFails || []).indexOf(w.writes) !== -1) throw new Error('too big'); w.props[k] = v; }, getProperties: function () { return Object.assign({}, w.props); }, deleteProperty: function (k) { delete w.props[k]; } }; } },
     MailApp: { getRemainingDailyQuota: function () { return w.quota; }, sendEmail: function (x) { w.clock += w.slow || 0; if (w.refuse && w.refuse(x.to)) throw new Error(w.refuse(x.to)); if (w.quota < 1) throw new Error('Service invoked too many times for one day: email.'); w.quota--; w.mail.push(x); } } };
   vm.createContext(box); vm.runInContext('(function(){var n=Date.now;Date.now=function(){return n()+__clock()}})()', Object.assign(box, { __clock: function () { return w.clock; } }));
   vm.runInContext(SRC, box, { filename: 'regent-script' });
@@ -78,7 +78,7 @@ for (i = 200; i < 300; i++) g.db.users['uid' + String(i).padStart(25, '0')] = { 
 g = gateway({ slow: 60000 }); r = g.send('SC'); eq('it stops before Google stops it', [r.sent, r.left], [2, 3]); eq('and goes on where it was', [g.send('SC').sent, g.send('SC').left, g.to().length], [2, 0, 5]);
 g = gateway({ quota: 2 }); r = g.send('SC'); eq('no emails left halfway', [r.sent, r.left, r.failed], [2, 3, 0]); eq('or before the first', [g.send('SC').code, g.locked], ['quota', false]); g.quota = 100; eq('the next day the rest get it', [g.send('SC').sent, new Set(g.to()).size], [3, 5]);
 g = gateway({ refuse: function (to) { return to === 'ben@example.com' ? 'Invalid email: ben@example.com' : ''; } }); r = g.send('SC'); eq('one address that does not work does not stop the others', r, { ok: true, sent: 4, left: 0, failed: 1, total: 5 }); eq('and is not in the log', /ben@/.test(g.logs.join()), false);
-g = gateway({ refuse: function () { return 'Backend is down'; } }); r = g.send('SC'); eq('Google refuses everything: it says so', [r.code, g.props], ['server-error', {}]);
+g = gateway({ refuse: function () { return 'Backend is down'; } }); r = g.send('SC'); eq('Google refuses everything: it says so', [r.code, g.props], ['refused', {}]);
 g = gateway({ locked: true }); eq('two presses at once: the second waits its turn', [g.send('SC').code, g.mail.length], ['busy', 0]);
 eq('drafts, and minutes that are gone, never go to everyone', [{ id: 'd1' }, { id: 'zz' }].map(function (x) { g = gateway(); r = g.send('SC', x).code; return [r, g.mail.length]; }), [['not-found', 0], ['not-found', 0]]);
 g = gateway({ dbDown: true }); eq('the database is down', [g.send('SC').code, g.mail.length], ['server-error', 0]);
@@ -111,8 +111,13 @@ g = mails({ quota: 3 }); r = g.mailTo('EX'); eq('no emails left halfway', [r.sen
 g.quota = 100; r = g.post({ action: 'sendMessage', idToken: 'tok-AD', id: ID }); eq('the next day another officer sends the rest, by its id alone, with the first name under it', [r.sent, r.left, new Set(g.to()).size, /Eve Exec/.test(g.mail[3].body), g.sentList().messages[0].left], [1, 0, 4, true, 0]);
 g = mails({ quota: 0 }); eq('none left before the first: nothing is kept', [g.mailTo('EX').code, g.props, g.locked], ['quota', {}, false]);
 g = mails({ slow: 60000 }); r = g.mailTo('EX'); eq('it stops before Google stops it, and goes on', [r.sent, r.left, g.mailTo('EX').sent, new Set(g.to()).size], [2, 2, 2, 4]);
-g = mails({ refuse: function () { return 'Backend is down'; } }); eq('refused every time: it reached nobody and is not in the list', [g.mailTo('EX').ok, g.sentList().messages, g.props], [true, [], {}]);
-g = mails({ refuse: function (to) { return to === 'ben@example.com' ? 'Invalid email' : ''; } }); r = g.mailTo('EX'); eq('one address that does not work', [r.sent, r.failed, g.sentList().messages[0].failed, g.sentList().messages[0].left], [3, 1, 1, 0]);
+g = mails({ refuse: function () { return 'Backend is down'; } }); r = g.mailTo('EX'); eq('refused every time, however small the group: an error, so the page keeps the text', [r.ok, r.code, g.sentList().messages, g.props, g.locked], [false, 'refused', [], {}, false]);
+g = mails({ refuse: function () { return 'Service invoked too many times for one day: email.'; } }); r = g.mailTo('EX'); eq('the limit on the very first one is an error too', [r.code, g.props], ['quota', {}]);
+g = mails({ refuse: function (to) { return to === 'ben@example.com' ? 'Invalid email' : ''; } }); r = g.mailTo('EX'); eq('one address that does not work', [r.sent, r.failed, g.sentList().messages[0].failed, g.sentList().messages[0].left], [3, 1, 1, 1]);
+g.refuse = null; r = g.mailTo('EX'); eq('it may have been Google: the next press gets it to him, and only to him', [r.sent, g.sentList().messages[0].left, g.to().length, new Set(g.to()).size], [1, 0, 4, 4]);
+g = mails({ quota: 3 }); g.mailTo('EX'); g.quota = 100; Object.keys(g.db.users).forEach(function (u) { if (g.to().indexOf(g.db.users[u].email) === -1) g.db.users[u].status = 'alumnus'; }); r = g.mailTo('EX'); eq('the last one left the group: the email is finished', [r.sent, r.total, g.sentList().messages[0].left, g.to().length], [0, 3, 0, 3]);
+g = mails({ storeFails: [4] }); r = g.mailTo('EX'); eq('a hiccup of the store: written the second time, nobody gets it twice', [r.sent, g.mailTo('EX').sent, new Set(g.to()).size, g.to().length], [4, 0, 4, 4]);
+g = mails({ storeFails: [2] }); r = g.mailTo('EX'); eq('a store with no room for who got it: nothing goes out', [r.code, g.mail.length], ['server-error', 0]); g.mailTo('EX', { id: 'zzzzzzzzzz3', subject: 'Next' }); eq('and what it left behind is cleared by the next email', Object.keys(g.props).sort(), ['mail:zzzzzzzzzz3', 'mailed:zzzzzzzzzz3']);
 g = mails({ locked: true }); eq('while minutes are going out: wait', [g.mailTo('EX').code, g.mail.length], ['busy', 0]);
 g = mails(); for (i = 0; i < 300; i++) g.db.users['uid' + String(i).padStart(25, '0')] = { email: 'p' + i + '@example.com', status: 'active' }; eq('300 people is a mistake', [g.mailTo('EX').code, g.mail.length, g.props], ['too-many', 0, {}]);
 g = mails(); g.db.users = { EX: g.db.users.EX }; eq('an empty group', g.mailTo('EX', { group: 'pledges' }).code, 'nobody');
