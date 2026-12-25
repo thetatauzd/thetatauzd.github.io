@@ -11,8 +11,8 @@
  *   status -> { active, unsubscribed, newSinceLastSend, quotaLeft, issues: { <newsletterId>: { sent, total } } }
  *   notify -> { sent, total, alreadySent, remaining, quotaLeft, done, failed }
  *   test   -> { to }: one preview of the issue's email to the admin's own portal address
- * with the admin's Firebase ID token; the script checks the role is admin. Gmail lets the
- * chapter's Workspace account (regent@thetatauzd.org) send about 1,500 emails a day, so notify
+ * with the admin's Firebase ID token; the script checks the role is admin. The script sends at
+ * most 90 emails in 24 hours (EMAILS_PER_DAY in NewsletterGateway.gs), so notify
  * sends what it can and remembers who has the issue. Pressing the button again carries on where it stopped.
  *
  * The email shows the issue's title, month, description and one photo from the website
@@ -26,7 +26,7 @@
   var db = firebase.database();
 
   var BUTTON_LABEL = 'Email subscribers';
-  var DAILY_NOTE = '(Gmail lets the chapter account send about 1,500 a day)';
+  var DAILY_NOTE = '(the newsletter sends at most 90 in 24 hours)';
   // MAX_REFUSALS_IN_A_ROW in NewsletterGateway.gs: the script stops a press after this many
   // refusals with nothing sent between them, because then Gmail is refusing every email.
   var REFUSALS_IN_A_ROW = 5;
@@ -223,7 +223,7 @@
     return active + ' active ' + plural(active, 'subscriber') + '. ' +
       unsub + ' unsubscribed. ' +
       (hasSent(s) && fresh ? fresh + ' signed up since the last email. ' : '') +
-      'Gmail can send ' + quota + ' more ' + plural(quota, 'email') + ' today.';
+      quota + ' more ' + plural(quota, 'email') + ' can go out today.';
   }
 
   function applyStatus(s) {
@@ -334,7 +334,7 @@
     var onlyBadLeft = known ? (bad > 0 && remaining <= bad && !gmail)
       : (failed > 0 && remaining <= failed && (sent > 0 || failed < REFUSALS_IN_A_ROW));
     if (onlyBadLeft) return (sent ? 'Sent ' + sent + '. ' : 'Nothing sent. ') + fixRefused(remaining, quotaLeft);
-    if (!sent && !quotaLeft) return 'Nothing sent. Today\'s Gmail limit is used up. ' + stillToGo(remaining, 0);
+    if (!sent && !quotaLeft) return 'Nothing sent. Today\'s limit is used up. ' + stillToGo(remaining, 0);
     // Quota left but Gmail refused sends that were not about one address (its limit can run out
     // before the number it reports does, or the account is restricted), so the press stopped.
     if (!sent || gmail) {
@@ -374,7 +374,7 @@
       if (!active) { setNote(id, 'No one has subscribed yet.', ''); return; }
       if (!pending) { setNote(id, 'Everyone has it.', 'success'); return; }
       if (!quota) {
-        setNote(id, 'Today\'s Gmail limit is used up. ' + stillToGo(pending, 0), '');
+        setNote(id, 'Today\'s limit is used up. ' + stillToGo(pending, 0), '');
         return;
       }
       var question = 'Email ' + pending + ' ' + plural(pending, 'subscriber') + ' about ' + title + '?';

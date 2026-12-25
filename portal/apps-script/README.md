@@ -232,9 +232,9 @@ the chapter email a stranger.
 ## Who owns it
 
 The Workspace Regent account, **regent@thetatauzd.org**, owns the Sheet and the
-script. Apps Script sends mail as the account that owns it. Emails go out as "Theta
+script. The script sends through that account's Gmail. Emails go out as "Theta
 Tau Zeta Delta" from regent@thetatauzd.org, and replies go to the same address. (The
-USC mailbox, sotheta@mailbox.sc.edu, is Microsoft 365, so Apps Script cannot send
+USC mailbox, sotheta@mailbox.sc.edu, is Microsoft 365, so the script cannot send
 from it.)
 
 No email address goes into Firebase or this repository. The Sheet is the list.
@@ -252,13 +252,16 @@ wrong account.
    [`NewsletterGateway.gs`](NewsletterGateway.gs). Press **Save**. This project is
    new, so there is nothing to keep. Never paste this file into another
    Apps Script project: both define `doGet` and `doPost`.
-4. Pick **setup** in the function menu at the top and press **Run**. Google asks for
+4. Project Settings (the gear) → tick **Show "appsscript.json" manifest file in
+   editor**. Paste [`newsletter-appsscript.json`](newsletter-appsscript.json) over
+   everything in `appsscript.json` and save. Then pick **setup** in the function menu
+   at the top of `Code.gs` and press **Run**. Google asks for
    permission. Allow it. The script needs to edit this one spreadsheet, send email
-   as you, and connect to Firebase to check admins. If Google says the app is not
+   as you, see your address, and connect to Gmail and Firebase. If Google says the app is not
    verified, press **Advanced**, then **Go to Newsletter gateway**. That is normal
    for a script you made yourself.
-   The log should say `Ready. Tabs: Subscribers and Sends. Emails left today: 100.`
-   (the number can differ). You can delete the empty `Sheet1` tab.
+   The log should say `Ready. Tabs: Subscribers and Sends. Emails left today: 90 of 90.`
+   `NOT COMPLETE` means `appsscript.json` was not pasted. You can delete the empty `Sheet1` tab.
 5. Optional: run **sendTestEmail**. It sends one sample (sample text, the chapter
    photo) to regent@thetatauzd.org so you can see how it looks. Its unsubscribe link
    is a sample and changes nothing. Once the site is set up, **Send me a test** on
@@ -271,7 +274,7 @@ wrong account.
    check inside the script is what protects sending, not this setting.
 7. Copy the **Web app URL**. It ends in `/exec`.
 8. Open that URL with `?action=ping` on the end. You should see
-   `{"ok":true,"version":4}`. If you get a Google sign-in page or an error, the
+   `{"ok":true,"version":5}`. If you get a Google sign-in page or an error, the
    access is probably not set to **Anyone**.
 9. Paste the URL into `js/newsletter-config.js` as `NEWSLETTER_GATEWAY_URL`. Bump
    the `?v=` wherever that file is loaded (`newsletter.html` and
@@ -286,7 +289,7 @@ Deploy → Manage deployments → pencil (**Edit**) → Version: **New version**
 a new URL the site does not know, and the old version keeps serving. Then check
 `?action=ping` again.
 
-The ping shows the version (`NEWSLETTER_GATEWAY_VERSION` at the top of the script, now `{"ok":true,"version":4}`), so if it shows an older number, the live copy is not the one in this repository yet. Raise that number with every change. Version 3 (2026-11) is the branded email with a photo, the description and the button to the website, plus the `test` action. It needs no new permissions. Version 4 (2026-12) is the move to the Workspace: replies go to regent@thetatauzd.org and the contacts tip names it. It too needs no new permissions, but a project made in the Workspace asks for them once when you run **setup**.
+The ping shows the version (`NEWSLETTER_GATEWAY_VERSION` at the top of the script, now `{"ok":true,"version":5}`), so if it shows an older number, the live copy is not the one in this repository yet. Raise that number with every change. Version 3 (2026-11) is the branded email with a photo, the description and the button to the website, plus the `test` action. It needs no new permissions. Version 4 (2026-12) is the move to the Workspace: replies go to regent@thetatauzd.org and the contacts tip names it. It too needs no new permissions, but a project made in the Workspace asks for them once when you run **setup**. Version 5 (2026-12) sends through Gmail itself. It needs `newsletter-appsscript.json` pasted over `appsscript.json` and **setup** run once (Google asks again) BEFORE **Deploy**.
 
 **Order for version 3: push the site first, then redeploy.** The email's pictures (`Images/email/`) and the issue links (`newsletter#issue-<id>`) must be live before any version 3 email goes out. In between, the old script answers the new portal page with an error ("The link must start with https://", or "Unknown action" for Send me a test), so nothing is sent. After redeploying, the ping must show version 3.
 
@@ -366,19 +369,21 @@ files agree.
 
 ## Quota
 
-- A Google Workspace account like regent@thetatauzd.org can email about **1,500
-  people a day** from Apps Script (the old free Gmail could email about 100). The
-  count refreshes once a day, not always at midnight. The script asks Gmail how
-  many are left and never sends more.
-- `sendTestEmail` and **Send me a test** use the same quota (Send me a test at most
-  10 a day). Mail you send by hand in Gmail does not.
+- The script sends at most **90 emails in 24 hours** (`EMAILS_PER_DAY`). Gmail lets
+  regent@thetatauzd.org send 500 in 24 hours, and that is shared: the regent@ script
+  (minutes, Email the chapter) takes up to 400 (`MAX_A_DAY`), and mail written by hand
+  counts too. Gmail does not say how many are left, so each script counts its own (here
+  in Script Properties, `nl:sentByHour`: numbers only). Keep the two together under 500.
+- When Google raises the limit of the Workspace (up to 2,000 a day once it has paid
+  for a while), both numbers can go up.
+- `sendTestEmail` and **Send me a test** count too (Send me a test at most 10 a day).
 - One press sends at most 150 and stops after 4.5 minutes, because Apps Script stops
   any run at 6 minutes. Sends go out about one a second (`SEND_PAUSE_MS`), not in
   one burst, so 100 take about 2 to 3 minutes.
-- So 300 subscribers means two presses on one day. Past about 1,500, an issue
-  takes more than a day, and a mailing service is the next step.
+- So an issue to more than 90 subscribers takes more than a day: press again the next
+  day, and it goes on where it stopped.
 - Sign-ups are capped at 10 a minute, 30 an hour and 75 a day (UTC) for the whole
-  list. That keeps a bot from adding more rows in a day than Gmail can email. If
+  list. That keeps a bot from adding more rows in a day than it can email. If
   real sign-ups hit the cap (say, right after a post asking alumni to sign up),
   raise `SIGNUPS_PER_MINUTE`, `SIGNUPS_PER_HOUR` and `SIGNUPS_PER_DAY` at the top of
   the script and redeploy. The daily count lives in Script Properties
@@ -429,7 +434,7 @@ answers only `?action=ping`. Replies are `{ "ok": true, ... }` or
 
 | Action | Who | Sends | Gets back |
 |---|---|---|---|
-| `ping` | anyone | nothing | `version: 4` |
+| `ping` | anyone | nothing | `version: 5` |
 | `subscribe` | anyone | `email`, `name` (optional), `website` (honeypot, must be empty), `source` | `status`: `subscribed`, `already`, `resubscribed` or `held` (an admin set another status; nothing written). Errors: `invalid-email`, `rate-limited`, `bot` |
 | `unsubscribe` | anyone with the link | `token` | `status`: `unsubscribed` or `already`. Only active rows become `unsubscribed`; a `removed` or `paused` row keeps its status and gets `unsubscribedAt`, and with no active row the answer is `already`. Error: `unknown-token` |
 | `notify` | admins | `idToken`, `newsletterId`, `title`, `description`, `date`, `photo` | `sent`, `total`, `alreadySent`, `remaining`, `quotaLeft`, `done`, `failed`, `badAddresses` |

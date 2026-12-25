@@ -16,7 +16,7 @@ var root = path.join(__dirname, '..');
 function read(rel) { return fs.readFileSync(path.join(root, rel), 'utf8'); }
 
 var SCRIPT_URL = 'https://script.google.com/macros/s/TEST-DEPLOYMENT/exec';
-var DAILY = '(Gmail lets the chapter account send about 1,500 a day)';
+var DAILY = '(the newsletter sends at most 90 in 24 hours)';
 
 // ── A tiny DOM ──
 function FakeEl(tag) {
@@ -305,7 +305,7 @@ test('summary line: active, unsubscribed, quota left; per-issue sent counts; pla
     eq(c.opts.headers['Content-Type'], 'text/plain;charset=utf-8', 'content type (no preflight)');
     eq(c.body.action, 'status', 'action');
     eq(c.body.idToken, 'test-id-token', 'id token');
-    eq(env.summary().textContent, '5 active subscribers. 1 unsubscribed. Gmail can send 97 more emails today.', 'summary');
+    eq(env.summary().textContent, '5 active subscribers. 1 unsubscribed. 97 more emails can go out today.', 'summary');
     eq(env.summary().className, 'nl-subscribers-summary', 'summary class');
     eq(env.rowFor('-a').note.textContent, 'Emailed to 2 of 5.', 'sent count on the row');
     eq(env.rowFor('-b').note.textContent, '', 'nothing on an issue never sent');
@@ -315,7 +315,7 @@ test('summary line: active, unsubscribed, quota left; per-issue sent counts; pla
 test('summary: singular words and a status error', function () {
   var env = load({ script: function () { return statusReply({ active: 1, unsubscribed: 0, quotaLeft: 1 }); } });
   return settle().then(function () {
-    eq(env.summary().textContent, '1 active subscriber. 0 unsubscribed. Gmail can send 1 more email today.', 'summary');
+    eq(env.summary().textContent, '1 active subscriber. 0 unsubscribed. 1 more email can go out today.', 'summary');
     var env2 = load({ script: function () { return { ok: false, code: 'not-admin', error: 'Only admins can see the list.' }; } });
     return settle().then(function () {
       eq(env2.summary().textContent, 'Could not load the subscriber list. Only admins can see the list.', 'error summary');
@@ -394,7 +394,7 @@ test('success: disabled while sending, sends id/title/url with the token, then "
           eq(r.btn.disabled, false, 'enabled again');
           eq(r.btn.textContent, 'Email subscribers', 'label back');
           eq(env.calls('status').length, 3, 'summary refreshed after sending');
-          eq(env.summary().textContent, '5 active subscribers. 1 unsubscribed. Gmail can send 92 more emails today.', 'summary updated');
+          eq(env.summary().textContent, '5 active subscribers. 1 unsubscribed. 92 more emails can go out today.', 'summary updated');
         });
       });
     });
@@ -426,7 +426,7 @@ test('nothing to do: everyone has it, nobody subscribed, or the daily limit is u
       env3.rowFor('-b').btn.click();
       return settle();
     }).then(function () {
-      eq(env3.rowFor('-b').note.textContent, 'Today\'s Gmail limit is used up. 5 still to go: press again tomorrow ' + DAILY + '.', 'quota');
+      eq(env3.rowFor('-b').note.textContent, 'Today\'s limit is used up. 5 still to go: press again tomorrow ' + DAILY + '.', 'quota');
       eq(env3.confirms.length, 0, 'no confirm');
       eq(env3.calls('notify').length, 0, 'no notify');
     });
@@ -458,7 +458,7 @@ test('partial: more subscribers than today\'s quota; "Sent X. Y still to go: pre
 test('result wording for the other replies', function () {
   var f = load({ url: '' }).sb.PortalNewsletters.resultText;
   eq(f({ sent: 0, remaining: 0, done: true }), 'Everyone has it.', 'already done');
-  eq(f({ sent: 0, remaining: 30, quotaLeft: 0, done: false }), 'Nothing sent. Today\'s Gmail limit is used up. 30 still to go: press again tomorrow ' + DAILY + '.', 'no quota');
+  eq(f({ sent: 0, remaining: 30, quotaLeft: 0, done: false }), 'Nothing sent. Today\'s limit is used up. 30 still to go: press again tomorrow ' + DAILY + '.', 'no quota');
   eq(f({ sent: 60, remaining: 30, quotaLeft: 20, done: false }), 'Sent 60. 30 still to go: press again to send the rest.', 'stopped early with quota left');
   eq(f({ sent: 0, remaining: 30, quotaLeft: 20, done: false, failed: 0 }),
     'Nothing sent: Gmail is not taking emails right now. 30 still to go: try again in a while, or tomorrow ' + DAILY + '.',
@@ -542,9 +542,9 @@ test('result wording when the script says which refusals were bad addresses (bad
 
 test('sign-ups since the last email: in the summary and the confirm, only once something was sent', function () {
   var sum = load({ url: '' }).sb.PortalNewsletters.summaryText;
-  eq(sum(statusReply({ newSinceLastSend: 5 })), '5 active subscribers. 1 unsubscribed. Gmail can send 97 more emails today.', 'no email sent yet: not shown');
+  eq(sum(statusReply({ newSinceLastSend: 5 })), '5 active subscribers. 1 unsubscribed. 97 more emails can go out today.', 'no email sent yet: not shown');
   eq(sum(statusReply({ newSinceLastSend: 3, issues: { '-a': { sent: 2, total: 5 } } })),
-    '5 active subscribers. 1 unsubscribed. 3 signed up since the last email. Gmail can send 97 more emails today.', 'shown after a send');
+    '5 active subscribers. 1 unsubscribed. 3 signed up since the last email. 97 more emails can go out today.', 'shown after a send');
   var env = load({ script: function () { return statusReply({ newSinceLastSend: 3, issues: { '-a': { sent: 2, total: 5 } } }); }, confirm: [false] });
   return settle().then(function () {
     env.rowFor('-b').btn.click();

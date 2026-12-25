@@ -31,10 +31,10 @@ function readMail(raw) {
   ['cc', 'bcc'].forEach(function (k) { if (head[k]) out[k] = head[k]; });
   return out;
 }
-/** w: { mail, refuse(to) }. A refusal that speaks of a limit is a 429, as Gmail does it. */
+/** w: { mail, refuse(to) }, or take(message) for a world that decides itself: it gives back why not. A refusal that speaks of a limit is a 429, as Gmail does it. */
 function gmail(q, w) {
   check(q.method === 'post' && q.contentType === 'application/json' && /^Bearer ya29\.\S+$/.test(q.headers.Authorization) && q.muteHttpExceptions && q.timeoutSeconds === 30, 'request');
-  var m = readMail(JSON.parse(q.payload).raw), no = w.refuse && w.refuse(m.to), code = !no ? 200 : /limit|too many/i.test(no) ? 429 : 400;
+  var m = readMail(JSON.parse(q.payload).raw), no = w.take ? w.take(m) : w.refuse && w.refuse(m.to), code = !no ? 200 : /limit|too many/i.test(no) ? 429 : 400;
   if (!no) w.mail.push(m);
   return { getResponseCode: function () { return code; }, getContentText: function () { return JSON.stringify(no ? { error: { code: code, message: no } } : { id: 'x', labelIds: ['SENT'] }); } };
 }

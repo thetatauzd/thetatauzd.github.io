@@ -22,8 +22,14 @@
  *   - After an admin posts an issue, they press "Email subscribers" on the
  *     portal's Newsletters admin page. That sends 'notify'. The script emails
  *     each active subscriber who has not had that issue yet, one message per
- *     person, and never more than the account's daily quota. Each send is
- *     written to the Sends tab, so pressing again carries on where it stopped.
+ *     person, and never more than EMAILS_PER_DAY. Each send is written to the
+ *     Sends tab, so pressing again carries on where it stopped.
+ *
+ * HOW IT SENDS
+ *   Through Gmail itself (sendMail), like RegentGateway.gs. Apps Script's own MailApp may
+ *   send only 100 a day from a new Workspace, and its first test never arrived. Gmail stops
+ *   at 500 in 24 hours for all of regent@ and does not say how many are left, so this script
+ *   counts its own (sentByHour, numbers only) and stops at EMAILS_PER_DAY.
  *
  * WHERE THE DATA LIVES
  *   Only in this Sheet. No email address goes into Firebase or the repository.
@@ -38,7 +44,8 @@
  * SETUP: see portal/apps-script/README.md, "Newsletter sign-up gateway".
  *   1. Create the Sheet while signed in as regent@thetatauzd.org.
  *   2. Extensions - Apps Script. Paste this file over Code.gs.
- *   3. Run setup once and allow the permissions it asks for.
+ *   3. Paste newsletter-appsscript.json over appsscript.json (its permissions).
+ *      Run setup once and allow what it asks for.
  *   4. Deploy - New deployment - Web app. Execute as: Me. Who has access: Anyone.
  *   5. Put the /exec URL in js/newsletter-config.js. Check it with ?action=ping.
  *
@@ -53,7 +60,7 @@
 
 // -- Config -------------------------------------------------------------------
 
-var NEWSLETTER_GATEWAY_VERSION = 4;
+var NEWSLETTER_GATEWAY_VERSION = 5;
 
 // From portal/js/firebase-config.js (databaseURL).
 var FIREBASE_DB_URL = 'https://thetatauzd-2ab25-default-rtdb.firebaseio.com';
@@ -62,7 +69,7 @@ var SITE_URL = 'https://www.thetatauzd.org';
 var SITE_NEWSLETTER_URL = SITE_URL + '/newsletter';
 var INSTAGRAM_URL = 'https://www.instagram.com/thetatauzd/';
 var FROM_NAME = 'Theta Tau Zeta Delta';
-var REPLY_TO = 'regent@thetatauzd.org';
+var REGENT_ADDRESS = 'regent@thetatauzd.org';   // sends, and gets the replies
 // The subject is the issue's title. A title without the word newsletter gets this in front.
 var SUBJECT_PREFIX = 'Zeta Delta Newsletter: ';
 
@@ -97,8 +104,8 @@ var DEFAULT_INTRO = 'Our newest newsletter is out. Catch up on what the Zeta Del
   'The full issue is on our website.';
 // A new sender's first emails often land in spam. Saving the address as a contact helps most.
 var CONTACTS_TIP = 'To make sure these emails reach your inbox, add regent@thetatauzd.org to your contacts.';
-// Pause between two sends, so a press goes out at a steady pace instead of in one burst.
-var SEND_PAUSE_MS = 1000;
+// Pause between two sends: Gmail takes 60 a minute.
+var SEND_PAUSE_MS = 1100;
 var DESCRIPTION_MAX = 1000;
 
 // "Send me a test": one preview to the admin's own portal address, at most this many a day.
@@ -113,16 +120,19 @@ var SUBSCRIBER_HEADERS = ['email', 'name', 'status', 'subscribedAt', 'unsubscrib
 var SEND_HEADERS = ['newsletterId', 'email', 'sentAt'];
 
 // Sign-up limits for the whole list, not per person. A bot that gets past the
-// honeypot can add at most SIGNUPS_PER_DAY rows a day, fewer than one day of
-// Gmail quota. Raise them before a big sign-up push if real sign-ups hit them.
+// honeypot can add at most SIGNUPS_PER_DAY rows a day, fewer than EMAILS_PER_DAY.
+// Raise them before a big sign-up push if real sign-ups hit them.
 var SIGNUPS_PER_MINUTE = 10;
 var SIGNUPS_PER_HOUR = 30;
 var SIGNUPS_PER_DAY = 75;      // counted in Script Properties: the cache forgets after 6 hours
 var DAY_COUNT_KEY = 'nl:rate:day';
 var SAME_EMAIL_SECONDS = 60;   // the same email again within this time is just 'already'
 
-// Sending. A Workspace account allows about 1,500 recipients a day (free Gmail about 100). MailApp reports the
-// exact number left, and the script never goes past it.
+// Sending. Gmail lets regent@ send 500 in 24 hours. RegentGateway.gs (minutes, Email the chapter) takes up to 400 of
+// them (MAX_A_DAY there), so together the two stay under it, with a few left for mail written by hand.
+var EMAILS_PER_DAY = 90;
+var SENT_KEY = 'nl:sentByHour';   // a Script Property: { hour: how many went out in it }
+var GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
 var MAX_SENDS_PER_PRESS = 150;
 // This many refusals in a row, with nothing sent between them, means Gmail is refusing
 // every email (a restricted account, an outage), not that these addresses are bad. The
@@ -220,7 +230,7 @@ function subscribe(req) {
     var day = dayKey(nowMs());
     var today = dayCount(props.getProperty(DAY_COUNT_KEY), day);
     if (today >= SIGNUPS_PER_DAY) {
-      return fail('rate-limited', 'A lot of people signed up today. Try again tomorrow, or email ' + REPLY_TO + '.');
+      return fail('rate-limited', 'A lot of people signed up today. Try again tomorrow, or email ' + REGENT_ADDRESS + '.');
     }
     props.setProperty(DAY_COUNT_KEY, day + ':' + (today + 1));
     cache.put(keys.minute, String(counts.minute + 1), 120);
@@ -272,7 +282,7 @@ function subscribe(req) {
  */
 function unsubscribe(req) {
   var token = normalizeToken(req.token);
-  var unknown = fail('unknown-token', 'That unsubscribe link is not valid. Email ' + REPLY_TO + ' and we will take you off the list.');
+  var unknown = fail('unknown-token', 'That unsubscribe link is not valid. Email ' + REGENT_ADDRESS + ' and we will take you off the list.');
   if (!isValidToken(token)) return unknown;
 
   var lock = LockService.getScriptLock();
@@ -316,8 +326,8 @@ function unsubscribe(req) {
  *
  * total: active subscribers now. alreadySent: of those, how many had this issue
  * before this press. sent: emailed by this press. remaining: still to go.
- * failed: addresses MailApp refused this press (they stay in remaining).
- * badAddresses: the refusals whose error named the address (a bad row). The rest of
+ * failed: addresses Gmail refused this press (they stay in remaining).
+ * badAddresses: the refusals that are about the address (a bad row). The rest of
  * failed is Gmail refusing everything: after MAX_REFUSALS_IN_A_ROW of those with
  * nothing sent between them, the press stops. Bad rows never stop it.
  */
@@ -351,7 +361,7 @@ function notifySubscribers(req) {
     var sends = parseSends(sendsSheet.getDataRange().getValues());
     sendCols = sends.cols;
     sendWidth = sends.width;
-    plan = planNotify(book, sends.list, newsletterId, MailApp.getRemainingDailyQuota(), MAX_SENDS_PER_PRESS);
+    plan = planNotify(book, sends.list, newsletterId, emailsLeft(), MAX_SENDS_PER_PRESS);
     SpreadsheetApp.flush();   // the tokens fillMissingTokens wrote
   } catch (err) {
     if (flagSet) props.deleteProperty(NOTIFY_FLAG_KEY);
@@ -374,14 +384,7 @@ function notifySubscribers(req) {
       var mail = issueEmail(issue, sub.token);
       try {
         // One recipient per message, so nobody sees the list.
-        MailApp.sendEmail({
-          to: sub.email,
-          subject: mail.subject,
-          body: mail.body,
-          htmlBody: mail.htmlBody,
-          name: FROM_NAME,
-          replyTo: REPLY_TO
-        });
+        sendMail(sub.email, mail);
       } catch (sendErr) {
         var why = String((sendErr && sendErr.message) || sendErr);
         var said = withoutAddresses(why);
@@ -390,9 +393,9 @@ function notifySubscribers(req) {
           break;
         }
         failed++;
-        // An error that names the address is about that row. One that does not is Gmail
+        // Gmail turning down the address is about that row. Anything else is Gmail
         // refusing everything, and only those count toward stopping the press.
-        if (said !== why) badAddresses++; else refusedInARow++;
+        if (said !== why || isBadAddress(why)) badAddresses++; else refusedInARow++;
         console.warn('Newsletter: could not send to Subscribers row ' + sub.row + ': ' + said);
         if (refusedInARow >= MAX_REFUSALS_IN_A_ROW) {
           console.warn('Newsletter: ' + refusedInARow + ' refused in a row with nothing sent between them. Stopping this press: Gmail is not taking emails.');
@@ -424,7 +427,7 @@ function notifySubscribers(req) {
     total: plan.total,
     alreadySent: plan.alreadySent,
     remaining: remaining,
-    quotaLeft: MailApp.getRemainingDailyQuota(),
+    quotaLeft: emailsLeft(),
     done: remaining === 0,
     failed: failed,
     badAddresses: badAddresses
@@ -457,7 +460,7 @@ function sendTest(req) {
     if (today >= TEST_SENDS_PER_DAY) {
       return fail('rate-limited', 'That is ' + TEST_SENDS_PER_DAY + ' test emails today. Try again tomorrow.');
     }
-    if (MailApp.getRemainingDailyQuota() < 1) return fail('quota', 'Today\'s Gmail limit is used up. Try again tomorrow.');
+    if (emailsLeft() < 1) return fail('quota', 'Today\'s Gmail limit is used up. Try again tomorrow.');
     props.setProperty(TEST_COUNT_KEY, day + ':' + (today + 1));
   } finally {
     lock.releaseLock();
@@ -465,14 +468,7 @@ function sendTest(req) {
 
   var mail = issueEmail(issue, SAMPLE_TOKEN);
   try {
-    MailApp.sendEmail({
-      to: to,
-      subject: '[Test] ' + mail.subject,
-      body: mail.body,
-      htmlBody: mail.htmlBody,
-      name: FROM_NAME,
-      replyTo: REPLY_TO
-    });
+    sendMail(to, { subject: '[Test] ' + mail.subject, body: mail.body, htmlBody: mail.htmlBody });
   } catch (err) {
     var said = withoutAddresses(String((err && err.message) || err));
     if (isQuotaError(err)) return fail('quota', 'Today\'s Gmail limit is used up. Try again tomorrow.');
@@ -510,7 +506,7 @@ function getStatus(req) {
     active: counts.active,
     unsubscribed: counts.unsubscribed,
     newSinceLastSend: countNewSince(book, lastPlanAt || sends.lastSentAt),
-    quotaLeft: MailApp.getRemainingDailyQuota(),
+    quotaLeft: emailsLeft(),
     issues: summarizeIssues(book, sends.list)
   };
 }
@@ -519,13 +515,15 @@ function getStatus(req) {
 
 /**
  * Run once after pasting the script. It makes the two tabs and asks Google for
- * the permissions the web app needs (the Sheet, sending mail, calling Firebase).
+ * the permissions the web app needs (the Sheet, sending mail, calling Firebase). It sends nothing.
  */
 function setup() {
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);   // a box left unticked on Google's screen: ask again
   var subs = ensureSheet(SUBSCRIBERS_TAB, SUBSCRIBER_HEADERS);
   var sends = ensureSheet(SENDS_TAB, SEND_HEADERS);
   var msg = 'Ready. Tabs: ' + subs.getName() + ' and ' + sends.getName() +
-            '. Emails left today: ' + MailApp.getRemainingDailyQuota() + '.';
+            '. Emails left today: ' + emailsLeft() + ' of ' + EMAILS_PER_DAY + '.';
+  if (typeof Gmail !== 'object') msg = 'NOT COMPLETE: it cannot send yet. Paste newsletter-appsscript.json over appsscript.json, save, and run setup once more.';
   console.log(msg);
   return msg;
 }
@@ -546,15 +544,62 @@ function sendTestEmail() {
     newsletterId: '',
     token: SAMPLE_TOKEN
   });
-  MailApp.sendEmail({
-    to: me,
-    subject: '[Test] ' + mail.subject,
-    body: mail.body,
-    htmlBody: mail.htmlBody,
-    name: FROM_NAME,
-    replyTo: REPLY_TO
-  });
+  sendMail(me, { subject: '[Test] ' + mail.subject, body: mail.body, htmlBody: mail.htmlBody });
   console.log('Sent a test email to ' + me + '.');
+}
+
+// -- One email, through Gmail ---------------------------------------------------
+
+/** mail: { subject, body, htmlBody }. An error means that Google did not take it, or very rarely that its answer was
+    lost: then the next press sends it to that one person again, which is better than not at all. */
+function sendMail(to, mail) {
+  if (!isValidEmail(to)) throw new Error('Invalid email: ' + to);   // it becomes a line of the header
+  countOne();
+  var res = UrlFetchApp.fetch(GMAIL_API, {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    muteHttpExceptions: true,
+    timeoutSeconds: 30,
+    payload: JSON.stringify({ raw: Utilities.base64EncodeWebSafe(mime(to, mail), Utilities.Charset.UTF_8) })
+  });
+  if (res.getResponseCode() === 200) return;
+  var said = null;
+  try { said = JSON.parse(res.getContentText()); } catch (err) { said = null; }
+  throw new Error('Gmail ' + res.getResponseCode() + ': ' + ((said && said.error && said.error.message) || 'no reason given'));
+}
+
+// mime and subjectLine are the ones of RegentGateway.gs (scripts/newsletter-tests.js compares them): change both.
+/** The email as Gmail wants it: the text and the same as HTML, both in base64, so nothing that was typed can end a part or start a header. */
+function mime(to, mail) {
+  function part(type, text) { return ['--part', 'Content-Type: ' + type + '; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', Utilities.base64Encode(text.replace(/\r\n?|\n/g, '\r\n'), Utilities.Charset.UTF_8).replace(/.{76}(?=.)/g, '$&\r\n')]; }
+  return ['From: ' + FROM_NAME + ' <' + REGENT_ADDRESS + '>', 'To: ' + to, 'Reply-To: ' + REGENT_ADDRESS, 'Subject: ' + subjectLine(mail.subject), 'MIME-Version: 1.0', 'Content-Type: multipart/alternative; boundary="part"', '']
+    .concat(part('text/plain', mail.body), part('text/html', mail.htmlBody), ['--part--', '']).join('\r\n');
+}
+/** Plain letters as they are. Anything else, a line break too, in base64: pieces of 11 characters, because one may hold 45 bytes and no half character. */
+function subjectLine(text) {
+  if (/^[ -~]*$/.test(text) && text.indexOf('=?') === -1) return text;
+  return text.match(/(?:[\uD800-\uDBFF][\uDC00-\uDFFF]|[\s\S]){1,11}/g).map(function (x) { return '=?UTF-8?B?' + Utilities.base64Encode(x, Utilities.Charset.UTF_8) + '?='; }).join('\r\n ');
+}
+
+/** { hour: how many went out in it }. An hour counts until all of it is a day ago. */
+function sentByHour() {
+  var had = null, from = Math.floor(nowMs() / 36e5) - 24, out = {};
+  try { had = JSON.parse(PropertiesService.getScriptProperties().getProperty(SENT_KEY) || 'null'); } catch (err) { had = null; }
+  Object.keys(had || {}).forEach(function (h) { if (+h >= from) out[h] = had[h]; });
+  return out;
+}
+
+function emailsLeft() {
+  var h = sentByHour();
+  return Math.max(0, Object.keys(h).reduce(function (n, k) { return n - h[k]; }, EMAILS_PER_DAY));
+}
+
+/** Before it goes out: one that Google refuses counts too, which is the safe side. */
+function countOne() {
+  var h = sentByHour(), now = Math.floor(nowMs() / 36e5);
+  h[now] = (h[now] || 0) + 1;
+  try { PropertiesService.getScriptProperties().setProperty(SENT_KEY, JSON.stringify(h)); } catch (err) { console.warn('Newsletter: one email was not counted.'); }
 }
 
 // -- Identity -----------------------------------------------------------------
@@ -704,7 +749,7 @@ function normalizeEmail(v) {
 }
 
 /**
- * Practical rules, not the full RFC. Rejects anything MailApp could read as two
+ * Practical rules, not the full RFC. Rejects anything that could be read as two
  * addresses (commas, semicolons, spaces, angle brackets) and anything a Sheet
  * could read as a formula (the first character must be a letter, digit or _).
  */
@@ -1063,7 +1108,7 @@ function recentKey(email) {
 }
 
 /**
- * MailApp errors quote the address. The log only needs the row number. An apostrophe can
+ * An error may quote the address. The log only needs the row number. An apostrophe can
  * be part of an address (EMAIL_RE allows it), so it is not treated as an edge here.
  */
 function withoutAddresses(text) {
@@ -1071,11 +1116,16 @@ function withoutAddresses(text) {
 }
 
 /**
- * True when MailApp says the daily limit is used up. The address is taken out first, so a
+ * True when Gmail says the daily limit is used up (429, or a 403 that names a limit). The address is taken out first, so a
  * refused address such as quotas@example.com is not read as a quota error.
  */
 function isQuotaError(err) {
-  return /too many times|quota|limit exceeded/i.test(withoutAddresses(String((err && err.message) || err || '')));
+  return /too many times|quota|limit exceeded|^Gmail 429/i.test(withoutAddresses(String((err && err.message) || err || '')));
+}
+
+/** Gmail turned down the address itself. It does not repeat it. */
+function isBadAddress(why) {
+  return /^Gmail 400: .*(to header|recipient)/i.test(why);
 }
 
 function escapeHtml(s) {
