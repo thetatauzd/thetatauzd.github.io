@@ -88,9 +88,11 @@ one whenever a status changes, and that is nearly always. Everything else it nee
      something already sent (hours, an excuse) is still saved, under the semester it was sent for. It does not change a roll-over any more: if
      hours are approved late, Standards corrects the roll-over on Demerits.
    - A wrong first or last day can be corrected afterwards: **Change the dates** at the top of Semester Setup.
-3. **Semester Setup → 2** (creating events needs the attendance or standards capability, or admin): weekly chapters (first and last date, day, time, weeks with no meeting typed like 2027-03-14) → **Add these to the list
-   below** → fix titles and types (**Voting Chapter** is only for the voting sessions after rush events; a weekly chapter with a vote in it stays a Chapter Meeting) → add rush events, initiation, philanthropy, committee meetings →
-   **Create these events**.
+3. **Semester Setup → 2** (saving events needs the attendance or standards capability, or admin), after Start and once the semester is on the
+   chapter's Google calendar: **Get events from the calendar** → read the ones without a tick and the notes above the list → **edit** what is
+   wrong (**Voting Chapter** is only for the voting sessions after rush events; a weekly chapter with a vote in it stays a Chapter Meeting) →
+   **+ Add a row** for what the calendar does not have (philanthropy, committee meetings) → **Save the ticked events**. If the calendar cannot
+   be read, **Or fill in the weekly meetings by hand** does the chapters. Press the button again whenever the calendar changed during the semester.
 4. **Treasurer**: confirm dues were charged, or charge them when the national invoice arrives. Whoever is approved or made Active after
    the dues were charged has not been charged yet: **Charge people you pick**. **Charge PNM dues** leaves out a pledge of last semester, who paid them then.
 5. **Marshal**: create the pledge class after bid day.

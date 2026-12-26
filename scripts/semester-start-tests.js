@@ -48,7 +48,7 @@ var vm = require('vm');
 var root = path.join(__dirname, '..');
 function src(rel) { return fs.readFileSync(path.join(root, rel), 'utf8'); }
 var SEM_HTML = src('portal/semester.html');
-var CORE = src('portal/js/ops-core.js'), OPSDB = src('portal/js/ops-db.js'), MEMBERS = src('portal/js/members-db.js'), SEM_JS = src('portal/js/semester.js');
+var CORE = src('portal/js/ops-core.js'), OPSDB = src('portal/js/ops-db.js'), MEMBERS = src('portal/js/members-db.js'), CALENDAR = src('portal/js/calendar-core.js'), SEM_JS = src('portal/js/semester.js');
 var pass = 0, fail = 0;
 // The clock every page and check here goes by (Start refuses a dues date that has passed, so the real date would break
 // these tests one day). A test of another day sets clock.
@@ -273,6 +273,7 @@ function page(opts) {
   vm.runInContext(CORE, ctx, { filename: 'portal/js/ops-core.js' });
   vm.runInContext(OPSDB, ctx, { filename: 'portal/js/ops-db.js' });
   vm.runInContext(MEMBERS, ctx, { filename: 'portal/js/members-db.js' });
+  vm.runInContext(CALENDAR, ctx, { filename: 'portal/js/calendar-core.js' });
   vm.runInContext(SEM_JS, ctx, { filename: 'portal/js/semester.js' });
   function $(id) { return doc.getElementById(id); }
   var pg = {
@@ -1521,7 +1522,7 @@ t(function () { return page({ me: ADMIN, world: world(), hold: ['settings/curren
 }); });
 t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
   p.$('wk-first').value = p.$('wk-last').value = '2027-03-01'; p.$('wk-day').value = '1'; p.$('btn-wk-fill').fire('click');
-  eq('one weekly meeting is one meeting', p.text('draft-status'), 'Added 1 meeting to the list. Review, then press Create.');
+  eq('one weekly meeting is one meeting', p.text('draft-status'), 'Added 1 meeting to the list. Look it over, then press Save.');
 }); });
 
 // ── 22. A save the rules refuse is said, and can be tried again ──
@@ -1539,7 +1540,7 @@ t(function () { var refuse = ['terms/F26', 'events/F26']; return page({ me: ADMI
   p.$('wk-first').value = p.$('wk-last').value = '2027-03-01'; p.$('wk-day').value = '1'; p.$('btn-wk-fill').fire('click');
   return dates().then(create).then(function () {
     eq('Save the dates, refused: said, the form stays with what was typed', [/PERMISSION_DENIED/.test(p.text('sd-status')), p.hidden('sm-dates'), p.$('sd-end').value, p.$('btn-dates-save').disabled], [true, false, '2026-12-18', false]);
-    eq('Create, refused: said, and the list stays and can be changed', [/PERMISSION_DENIED/.test(p.text('draft-status')), p.q('#draft-tbody .d-title').map(function (i) { return i.disabled; }), p.$('btn-draft-create').disabled], [true, [false], false]);
+    eq('Save, refused: said, and the list stays and can be changed', [/PERMISSION_DENIED/.test(p.text('draft-status')), p.q('#draft-tbody .d-edit').map(function (i) { return i.disabled; }), p.$('btn-draft-create').disabled], [true, [false], false]);
     refuse.length = 0; return dates().then(create);
   }).then(function () { eq('both pressed again: saved', [p.text('sd-status'), p.db.read('terms/F26/endDate'), p.text('draft-status')], ['Saved.', '2026-12-18', 'Created 1 event.']); });
 }); });

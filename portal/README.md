@@ -459,7 +459,7 @@ If you'd rather have one-click file uploads instead of a Drive-link paste step, 
 |---|---|
 | Firebase API keys | `portal/js/firebase-config.js` |
 | Security rules | `firebase-database.rules.json` → `scripts/publish-rules.sh` (see Security Rules) |
-| Embedded Google Calendar | **Admin → Portal Links** (calendar link); the fallback is the `<iframe>` in `portal/index.html` |
+| Embedded Google Calendar | **Admin → Portal Links** (calendar link); the fallback is `CALENDAR` in `portal/js/portal-links-core.js`. Semester Setup reads its events from the same calendar |
 | Portal home links (bylaws, forms, resources) | **Admin → Portal Links**; the built-in set is in `portal/js/portal-links-core.js` |
 | Header menus | `NAV` in `portal/js/auth.js` |
 | Chapter numbers (demerits, dues, service) | **Chapter Settings**; defaults in `OpsCore.DEFAULTS`. Change them between semesters: a change re-computes the whole current term. |
