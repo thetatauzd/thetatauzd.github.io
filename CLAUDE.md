@@ -77,7 +77,9 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
   is `drive.file`, only files it made itself: never ask for more. A change to both sides: paste and deploy the script first, then merge.
 - Service hours: from S27 a brother's 12 hours are 4 internal and 8 external (`policy.service.kindsFrom`; owner's decision,
   December 2026), 1 demerit next term per hour short of either; F26 and pledges count the total only. Always pass `term` to
-  `computeDemerits`, `demeritTimeline` and `serviceSummary`.
+  `computeDemerits`, `demeritTimeline` and `serviceSummary`. No number of service events is asked for (same decision): only F26 keeps
+  its 3 in its own numbers, and pages show events only where a term's `eventsRequired` is above 0. `js/review-card.js` draws the cards of
+  Service hours and PD hours: change both pages.
 - Leaderboards: `serviceBoard/{term}` and `pdBoard/{term}` hold only the finished result (ten people, class averages) and
   every member reads them. Never put anyone else's hours in them, or an average that gives one person's hours away
   (`OpsCore.serviceBoard` and `pdBoard`). `service-board.html` and `pd-board.html` are one page (`js/hours-board.js`): change both.

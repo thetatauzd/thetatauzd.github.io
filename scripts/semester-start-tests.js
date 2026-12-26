@@ -1115,13 +1115,12 @@ function everybody() {
 }
 var AUG = '2027-08-10T16:00:00.000Z', F27_DAYS = { start: '2027-08-19', end: '2027-12-10', due: '2027-09-02' };
 var WAS = {
-  C3: [19, 'Service shortfall: 2h (2 internal, 0 external) / 1 events in Spring 2027; PD hours: 0 of 5 in Spring 2027'],
-  L1: [8, 'Service shortfall: 8h (0 internal, 8 external) / 1 events in Spring 2027'],
-  S2: [10, 'Service shortfall: 11h (1 internal, 10 external) / 1 events in Spring 2027; PD hours: 2 of 5 in Spring 2027'],
-  S3: [5.75, 'Service shortfall: 10.75h (3.5 internal, 7.25 external) / 1 events in Spring 2027; PD hours: 4.5 of 5 in Spring 2027'],
-  S4: [8, 'Service shortfall: 10h (4 internal, 6 external) / 1 events in Spring 2027; PD hours: 3 of 5 in Spring 2027'],
-  S5: [23, 'Service shortfall: 0h (0 internal, 0 external) / 0 events in Spring 2027; PD hours: 0 of 5 in Spring 2027'],
-  S6: [4, 'Service shortfall: 12h (0 internal, 0 external) / 1 events in Spring 2027']
+  C3: [15, 'Service shortfall: 2h (2 internal, 0 external) in Spring 2027; PD hours: 0 of 5 in Spring 2027'],
+  L1: [4, 'Service shortfall: 8h (0 internal, 8 external) in Spring 2027'],
+  S2: [6, 'Service shortfall: 11h (1 internal, 10 external) in Spring 2027; PD hours: 2 of 5 in Spring 2027'],
+  S3: [1.75, 'Service shortfall: 10.75h (3.5 internal, 7.25 external) in Spring 2027; PD hours: 4.5 of 5 in Spring 2027'],
+  S4: [4, 'Service shortfall: 10h (4 internal, 6 external) in Spring 2027; PD hours: 3 of 5 in Spring 2027'],
+  S5: [17, 'Service shortfall: 0h (0 internal, 0 external) in Spring 2027; PD hours: 0 of 5 in Spring 2027']
 };
 /** Sets the clock for one test and puts it back after. */
 function at(when, fn) { t(function () { clock = when; return Promise.resolve(fn()).then(function () { clock = NOW; }); }); }
@@ -1133,14 +1132,14 @@ at(AUG, function () { return page({ me: ADMIN, world: everybody() }).then(functi
     eq('everybody: the note under the pledges', p.q('#nt-pledges .step-hint')[0].textContent,
       'Initiated already? Make them Active on User Management first, then press Preview again. Initiated later? Make them Active then and choose "initiated late". Do not charge them PNM dues again.');
     eq('everybody: who carries demerits in: the one with hours waiting first, then by points and name; not the pledges, who leaves for or comes back from co-op, is abroad, graduates, is an Early Alumnus or has done it all',
-      p.group('nt-carriers'), ['Nia Koa', 'Oz Larch', 'Gus Dogwood', 'Liv Ironwood', 'Dov Alder', 'Mo Juniper', 'Pia Maple']);
-    eq('everybody: a row: the hours with those waiting, internal and external, events, PD', p.carrier('Nia Koa'), 'Nia Koa | +8 | 10 h, 2 h waiting | 4 internal, 6 external | 1 event | 3 h PD, 2 h waiting');
+      p.group('nt-carriers'), ['Nia Koa', 'Oz Larch', 'Gus Dogwood', 'Liv Ironwood', 'Dov Alder', 'Mo Juniper']);
+    eq('everybody: a row: the hours with those waiting, internal and external, PD', p.carrier('Nia Koa'), 'Nia Koa | +4 | 10 h, 2 h waiting | 4 internal, 6 external | 3 h PD, 2 h waiting');
     eq('everybody: what the ticks do, and that hours are still waiting, stands above the list', p.q('#nt-carriers .step-hint')[0].textContent,
       'They fell short of what Spring 2027 asks for. Take the tick off and that person carries nothing. First come those with hours still waiting: approve or deny them, then press Preview again.');
     eq('everybody: a brother set back to Active by hand in April: the row says until when they were away, and leaves it to the officer', p.carrier('Gus Dogwood'),
-      'Gus Dogwood | +19 | 2 h | 2 internal, 0 external | 1 event | 0 h PD | Co-op until Apr 20. They may not have owed these hours: you decide.');
-    eq('everybody: initiated late in the closing semester: not called away (a pledge is not), and the row names the semester they are marked with', p.carrier('Dov Alder'), 'Dov Alder | +8 | 8 h | 0 internal, 8 external | 1 event | Marked as pledged in Fall 2026.');
-    eq('everybody: the total', /^7 brothers would carry service and PD shortfall demerits into Fall 2027 \(77\.75 points total\)\./.test(p.text('nt-lead')), true);
+      'Gus Dogwood | +15 | 2 h | 2 internal, 0 external | 0 h PD | Co-op until Apr 20. They may not have owed these hours: you decide.');
+    eq('everybody: initiated late in the closing semester: not called away (a pledge is not), and the row names the semester they are marked with', p.carrier('Dov Alder'), 'Dov Alder | +4 | 8 h | 0 internal, 8 external | Marked as pledged in Fall 2026.');
+    eq('everybody: the total', /^6 brothers would carry service and PD shortfall demerits into Fall 2027 \(47\.75 points total\)\./.test(p.text('nt-lead')), true);
     var order = p.$('nt-preview').children.map(function (e) { return e.id; }).filter(function (x) { return /^nt-(open|zero|pledges|carriers|st-list|away|alumni)$/.test(x); });
     eq('everybody: the order: still open, start at 0, still pledges, carry demerits, statuses, still away', order, ['nt-open', 'nt-zero', 'nt-pledges', 'nt-carriers', 'nt-st-list', 'nt-away']);
     return p.start();
@@ -1148,16 +1147,16 @@ at(AUG, function () { return page({ me: ADMIN, world: everybody() }).then(functi
     var u = p.startUpdate();
     eq('everybody: the roll-overs Start writes: the points main wrote, and its notes with the name of the semester', rollsOf(u, 'F27'), WAS);
     eq('everybody: the closed semester keeps who was on pledge rules', p.db.read('terms/S27/pnm'), { N1: true, P1: true, P2: true });
-    eq('everybody: the log', p.db.read('changeLog/F27/' + Object.keys(p.db.read('changeLog/F27'))[0]).detail, 'Started Fall 2027 from Spring 2027: 7 roll-overs, dues charged, 1 balance carried, 4 statuses changed');
+    eq('everybody: the log', p.db.read('changeLog/F27/' + Object.keys(p.db.read('changeLog/F27'))[0]).detail, 'Started Fall 2027 from Spring 2027: 6 roll-overs, dues charged, 1 balance carried, 4 statuses changed');
   });
 }); });
 
 // ── 9. Somebody left out: the tick under "Carry demerits in" ──
 at(AUG, function () { return page({ me: ADMIN, world: everybody() }).then(function (p) {
   return p.preview(F27_DAYS).then(function () {
-    eq('ticks: on for everyone at first', p.q('.nt-tick').map(function (b) { return b.checked; }), [true, true, true, true, true, true, true]);
+    eq('ticks: on for everyone at first', p.q('.nt-tick').map(function (b) { return b.checked; }), [true, true, true, true, true, true]);
     p.tick('C3', false);
-    eq('ticks: one off: the line counts them out, with their points', p.text('nt-lead'), '6 brothers would carry service and PD shortfall demerits into Fall 2027 (58.75 points total). 1 is left out and carries nothing.');
+    eq('ticks: one off: the line counts them out, with their points', p.text('nt-lead'), '5 brothers would carry service and PD shortfall demerits into Fall 2027 (32.75 points total). 1 is left out and carries nothing.');
     return p.preview(F27_DAYS);
   }).then(function () {
     eq('ticks: Preview again keeps the tick off', [p.q('.nt-tick').filter(function (b) { return !b.checked; }).map(function (b) { return b.getAttribute('data-uid'); }), /1 is left out/.test(p.text('nt-lead'))], [['C3'], true]);
@@ -1166,18 +1165,18 @@ at(AUG, function () { return page({ me: ADMIN, world: everybody() }).then(functi
   }).then(function () {
     var u = p.startUpdate(), want = JSON.parse(JSON.stringify(WAS)); delete want.C3;
     eq('ticks: Start writes everyone else and nothing for the one left out', rollsOf(u, 'F27'), want);
-    eq('ticks: the question says how many were left out', p.log.confirms[0].split('\n')[3], '6 brothers carry demerits in, everyone else starts at 0. You left out 1 person, who carries nothing.');
-    eq('ticks: the log counts them, with no name', p.db.read('changeLog/F27/' + Object.keys(p.db.read('changeLog/F27'))[0]).detail, 'Started Fall 2027 from Spring 2027: 6 roll-overs, 1 left out, dues charged, 1 balance carried, 4 statuses changed');
+    eq('ticks: the question says how many were left out', p.log.confirms[0].split('\n')[3], '5 brothers carry demerits in, everyone else starts at 0. You left out 1 person, who carries nothing.');
+    eq('ticks: the log counts them, with no name', p.db.read('changeLog/F27/' + Object.keys(p.db.read('changeLog/F27'))[0]).detail, 'Started Fall 2027 from Spring 2027: 5 roll-overs, 1 left out, dues charged, 1 balance carried, 4 statuses changed');
   });
 }); });
 at(AUG, function () { return page({ me: ADMIN, world: everybody() }).then(function (p) {
   return p.preview(F27_DAYS).then(function () {
     Object.keys(WAS).forEach(function (uid) { p.tick(uid, false); });
-    eq('ticks: everybody off', p.text('nt-lead'), 'No brother would carry service and PD shortfall demerits into Fall 2027. 7 are left out and carry nothing.');
+    eq('ticks: everybody off', p.text('nt-lead'), 'No brother would carry service and PD shortfall demerits into Fall 2027. 6 are left out and carry nothing.');
     return p.start();
   }).then(function () {
-    eq('ticks: everybody off: no roll-over at all, and the question and the log say so', [rollsOf(p.startUpdate(), 'F27'), p.log.confirms[0].split('\n')[3], /: 0 roll-overs, 7 left out,/.test(p.db.read('changeLog/F27/' + Object.keys(p.db.read('changeLog/F27'))[0]).detail)],
-      [{}, 'Everyone starts at 0 demerits. You left out 7 people, who carry nothing.', true]);
+    eq('ticks: everybody off: no roll-over at all, and the question and the log say so', [rollsOf(p.startUpdate(), 'F27'), p.log.confirms[0].split('\n')[3], /: 0 roll-overs, 6 left out,/.test(p.db.read('changeLog/F27/' + Object.keys(p.db.read('changeLog/F27'))[0]).detail)],
+      [{}, 'Everyone starts at 0 demerits. You left out 6 people, who carry nothing.', true]);
   });
 }); });
 
@@ -1346,7 +1345,7 @@ at(AUG, function () { return page({ me: ADMIN, world: everybody(), confirm: betw
   return p.preview(F27_DAYS).then(function () { return p.start(); }).then(function () {
     eq('fresh numbers: hours approved after the preview: nothing written, Preview again', [p.db.log.updates.length, p.text('nt-status'), p.db.read('settings/currentTerm')], [0, 'What Start changes in Fall 2027 is different now from the preview, so nothing was started. Press Preview again.', 'S27']);
     return p.preview(F27_DAYS);
-  }).then(function () { eq('fresh numbers: the new preview has the new points, and nobody is waiting for service hours', p.carrier('Nia Koa'), 'Nia Koa | +6 | 12 h | 4 internal, 8 external | 1 event | 3 h PD, 2 h waiting'); });
+  }).then(function () { eq('fresh numbers: the new preview has the new points, and nobody is waiting for service hours', p.carrier('Nia Koa'), 'Nia Koa | +2 | 12 h | 4 internal, 8 external | 3 h PD, 2 h waiting'); });
 }); });
 at(AUG, function () { return page({ me: ADMIN, world: everybody(), confirm: between(function (r) { r.ref('service/S27/S5/x').set(hoursRow(1, 'external', 'pending')); }) }).then(function (p) {
   return p.preview(F27_DAYS).then(function () { return p.start(); }).then(function () {
@@ -1496,11 +1495,15 @@ t(function () { return Promise.all([page({ me: ADMIN, world: away() }), page({ m
 // ── 20. A sign-up approved just before Start had no way to send hours: said in their row ──
 t(function () {
   var w = quietWorld(); w.statusHistory.U8 = { a: { from: 'pending', to: 'active', at: '2026-12-20T15:00:00.000Z' } };
+  w.settings.sheetPolicy = { term: 'F26', policy: { service: { eventsRequired: 3 } } };   // Fall 2026 asked for 3 service events, and closes with its own numbers
   return page({ me: ADMIN, world: w }).then(function (p) {
     return p.preview().then(function () {
       eq('approved lately: the row says so; the tick stays on, since it is for the officer to decide', [p.carrier('Harper Jun'), p.q('.nt-tick[data-uid="U8"]')[0].checked],
         ['Harper Jun | +18 | 0 h | 0 events | Their sign-up was approved Dec 20, so they could not send hours here before: you decide.', true]);
       eq('approved lately: nobody else has that line', p.q('#nt-carriers .stack-row-note').filter(function (e) { return /sign-up/.test(e.textContent); }).length, 1);
+      return p.start();
+    }).then(function () {
+      eq('Fall 2026 closes with its own numbers: its 3 service events stay with it and count in what is carried', [p.db.read('terms/F26/policy/policy/service/eventsRequired'), p.db.read('rollover/S27/U8/points'), p.db.read('rollover/S27/U8/note')], [3, 18, 'Service shortfall: 0h / 0 events in Fall 2026']);
     });
   });
 });

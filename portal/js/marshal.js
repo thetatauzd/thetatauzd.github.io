@@ -1,6 +1,6 @@
 /**
  * Marshal — pledge classes, PNM meeting attendance, exams and initiation
- * readiness against the bylaws (hours, events, weeks, exams).
+ * readiness against the bylaws (hours, weeks, exams).
  */
 (function (global) {
   'use strict';
@@ -75,7 +75,7 @@
   function renderReadiness() {
     var members = classMembers().sort(function (a, b) { return name(a).localeCompare(name(b)); });
     var p = S.policy;
-    $('rd-rules').textContent = 'Requirements: ' + p.service.pnmHours + ' service hours, ' + p.service.pnmEvents + ' events, ' + p.pledge.minWeeks + ' weeks' + (p.pledge.nationalExam ? ', national exam' : '') + (p.pledge.chapterExam ? ', chapter exam' : '') + '. Initiation needs ' + p.pledge.initiationPct + '% favorable with at least ' + Math.round(p.pledge.initiationMinActiveFraction * 100) + '% of active brothers voting.';
+    $('rd-rules').textContent = 'Requirements: ' + p.service.pnmHours + ' service hours, ' + p.pledge.minWeeks + ' weeks' + (p.pledge.nationalExam ? ', national exam' : '') + (p.pledge.chapterExam ? ', chapter exam' : '') + '. Initiation needs ' + p.pledge.initiationPct + '% favorable with at least ' + Math.round(p.pledge.initiationMinActiveFraction * 100) + '% of active brothers voting.';
     var ready = 0;
     var mts = meetings();
     $('rd-tbody').innerHTML = members.length ? members.map(function (uid) {
@@ -89,12 +89,12 @@
         var passed = !!(pl[e] && pl[e].passed);
         return '<label><input type="checkbox" class="exam" data-uid="' + esc(uid) + '" data-e="' + e + '"' + (passed ? ' checked' : '') + '></label>';
       }
-      return '<tr><td><strong>' + esc(name(uid)) + '</strong>' + (pl.initiatedAt ? ' ' + pill('initiated', 'good') : '') + '</td><td data-label="Hours">' + chk('hours') + '</td><td data-label="Events">' + chk('events') + '</td>' + '<td data-label="Weeks">' + chk('weeks') + '</td>' +
+      return '<tr><td><strong>' + esc(name(uid)) + '</strong>' + (pl.initiatedAt ? ' ' + pill('initiated', 'good') : '') + '</td><td data-label="Hours">' + chk('hours') + '</td><td data-label="Weeks">' + chk('weeks') + '</td>' +
         '<td data-label="National">' + exam('nationalExam') + '</td>' +
         '<td data-label="Chapter">' + exam('chapterExam') + '</td>' +
         '<td data-label="Meetings">' + attended + ' / ' + recorded + '</td><td class="stack-key">' + (r.ready ? pill('Ready', 'good') : pill('Not yet', 'warn')) + '</td>' +
         '<td><button type="button" class="btn-text act" data-a="initiate" data-uid="' + esc(uid) + '">initiated</button> · <button type="button" class="btn-text act" data-a="depledge" data-uid="' + esc(uid) + '">de-pledge</button></td></tr>';
-    }).join('') : '<tr><td colspan="10" class="section-empty">No PNMs in this class yet.</td></tr>';
+    }).join('') : '<tr><td colspan="8" class="section-empty">No PNMs in this class yet.</td></tr>';
     $('rd-count').textContent = members.length ? ready + ' of ' + members.length + ' ready' : '';
     $('rd-tbody').querySelectorAll('.exam').forEach(function (cb) {
       cb.addEventListener('change', function () {

@@ -74,7 +74,7 @@
       var meta = [active ? '' : '<span>' + esc(statusLabel(r.status)) + '</span>',
         '<span' + (r.buyout ? ' class="is-bad"' : '') + '>Buy-out ' + (r.buyout ? esc(money(r.buyout)) : 'none') + '</span>',
         override ? '<span>Override</span>' : ''].filter(Boolean).join(' ');
-      var svc = (r.owes ? C.serviceProgress(r.service, '\u00a0h') : r.service.approvedHours + '\u00a0h') + ' \u00b7 ' + r.service.distinctEvents + (r.service.distinctEvents === 1 ? '\u00a0event' : '\u00a0events');
+      var svc = (r.owes ? C.serviceProgress(r.service, '\u00a0h') : r.service.approvedHours + '\u00a0h') + (r.service.eventsRequired ? ' \u00b7 ' + r.service.distinctEvents + (r.service.distinctEvents === 1 ? '\u00a0event' : '\u00a0events') : '');
       return '<details class="roster-item' + (active ? '' : ' is-muted') + '" data-uid="' + esc(r.uid) + '"' + (openRows[r.uid] ? ' open' : '') + '>' +
         '<summary><span class="roster-line">' +
           '<span class="roster-name">' + esc(r.name) + (r.roll ? ' <span class="roster-roll">#' + esc(r.roll) + '</span>' : '') + '</span>' +

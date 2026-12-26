@@ -113,12 +113,12 @@ async function form(f) {
     w.pledgeClasses = { f: { label: 'Fall 2026 PC', termId: 'F26', startDate: '2026-09-17' } }; w.pledges = { P: { classId: 'f', startDate: '2026-09-17', nationalExam: { passed: true }, chapterExam: { passed: true } } };
     w.service = { F26: { P: hours(3, '2026-10-03') }, S27: { P: hours(1, '2027-02-06') } }; return w;   // h0 in both: one is not taken for the other
   }
-  function ready(p) { return /(\d\/8)(\d\/3)/.exec(p.text('rd-tbody')).slice(1); }
-  s = await open('marshal', 'AD', late('pnm')); eq('Marshal: the hours of both semesters', ready(s.p), ['8/8', '4/3']);
-  w = late('active'); w.pledges.P.initiatedAt = '2027-01-10'; s = await open('marshal', 'AD', w); eq('... initiated January 10: what he does as a brother afterwards does not count', ready(s.p), ['6/8', '3/3']);
-  w = late('pnm'); w.pledgeClasses.f.termId = 'S27'; s = await open('marshal', 'AD', w); eq('... a class typed in only after Start: his first day decides, as on Stats', ready(s.p), ['8/8', '4/3']);
-  w = late('pnm'); w.pledges.P.startDate = '2027-01-20'; s = await open('marshal', 'AD', w); eq('... who began this semester: only this one', ready(s.p), ['2/8', '1/3']);
-  s = { db: makeDb(late('pnm')) }; s.db.fails = function (kind, path) { return path === 'service/F26'; }; s.p = await Page.open('marshal', s.db, 'AD', {}); eq('... last semester cannot be read: the page still works, with this one', ready(s.p), ['2/8', '1/3']);
+  function ready(p) { return /(\d\/8)(?!.*events?)/.exec(p.text('rd-tbody'))[1]; }
+  s = await open('marshal', 'AD', late('pnm')); eq('Marshal: the hours of both semesters', ready(s.p), '8/8');
+  w = late('active'); w.pledges.P.initiatedAt = '2027-01-10'; s = await open('marshal', 'AD', w); eq('... initiated January 10: what he does as a brother afterwards does not count', ready(s.p), '6/8');
+  w = late('pnm'); w.pledgeClasses.f.termId = 'S27'; s = await open('marshal', 'AD', w); eq('... a class typed in only after Start: his first day decides, as on Stats', ready(s.p), '8/8');
+  w = late('pnm'); w.pledges.P.startDate = '2027-01-20'; s = await open('marshal', 'AD', w); eq('... who began this semester: only this one', ready(s.p), '2/8');
+  s = { db: makeDb(late('pnm')) }; s.db.fails = function (kind, path) { return path === 'service/F26'; }; s.p = await Page.open('marshal', s.db, 'AD', {}); eq('... last semester cannot be read: the page still works, with this one', ready(s.p), '2/8');
 
   // ── Marshal: the marks of a meeting ──
   function twoClasses() { w = late('pnm'); w.users.N = { name: 'Nia New', role: 'pnm', status: 'pnm' }; w.directory.N = { name: 'Nia New', status: 'pnm' }; w.pledges.N = { classId: 's', startDate: '2027-02-01' };
@@ -154,7 +154,7 @@ async function form(f) {
   s = await open('marshal', 'AD', pair()); await choose(s.p, 'pc-select', 'f'); await mark(s.p, 'P', '1'); s.db.fails = writing; await tap(s.p, 'btn-ma-save'); x = [/PERMISSION_DENIED/.test(s.p.text('ma-status')), marked(s.p, 'P'), !!s.p.$('btn-ma-save').disabled]; s.db.fails = null; await tap(s.p, 'btn-ma-save');
   eq('Marshal: a save that is refused: the marks stay, and it can be pressed again', [x, s.db.get('pledgeAttendance/f/m0/P/present')], [[true, 'Present', false], true]);
 
-  s = await open('tracker', 'P', late('pnm')); eq('Stats: the pledge sees the same', [/8\/8/.test(s.p.text('pledge-checks')), /4\/3/.test(s.p.text('pledge-checks')), /All requirements met/.test(s.p.text('pledge-checks'))], [true, true, true]);
+  s = await open('tracker', 'P', late('pnm')); eq('Stats: the pledge sees the same', [/8\/8/.test(s.p.text('pledge-checks')), /event/i.test(s.p.text('pledge-checks')), /All requirements met/.test(s.p.text('pledge-checks'))], [true, false, true]);
   w = late('pnm'); w.pledges.P.startDate = '2027-01-20'; s = await open('tracker', 'P', w); eq('... who began this semester: only this one', /2\/8/.test(s.p.text('pledge-checks')), true);
 
   // ── The function itself ──
@@ -226,9 +226,9 @@ async function form(f) {
     s = await open(a[0], 'AD', late('S27', '2027-02-01')); start(s.db); await tap(s.p, pick(s.p, '.rv-act', { v: 'approved' }));
     eq(a[0] + ': an entry of the old semester is approved on a page left open over Start', [s.db.get(a[1] + '/S27/A/x/status'), s.p.alert], ['approved', undefined]);
     eq(a[0] + ': and it says that the roll-over does not follow, as on a page opened afterwards', /^Approved .*Spring 2027.*\. Fall 2027 roll-overs were set at the start: ask Standards to correct/.test(s.p.text('rv-status')), true);
-    s = await open(a[0], 'AD', late('S27', '2027-02-01')); start(s.db); await tap(s.p, pick(s.p, '.rv-act', { v: 'denied' })); x = s.p.text('rv-status');
+    s = await open(a[0], 'AD', late('S27', '2027-02-01')); start(s.db); await tap(s.p, pick(s.p, '.rv-act', { v: 'denied' })); await tap(s.p, pick(s.p, '.rv-act', { v: 'denied' })); x = s.db.get(a[1] + '/S27/A/x/status') + s.p.text('rv-status');
     s = await open(a[0], 'AD', late('S27', '2027-02-01')); await tap(s.p, pick(s.p, '.rv-act', { v: 'approved' }));
-    eq(a[0] + ': not when it is denied, nor while the semester runs', [/roll-over/.test(x), /roll-over/.test(s.p.text('rv-status')), s.db.get(a[1] + '/S27/A/x/status')], [false, false, 'approved']);
+    eq(a[0] + ': not when it is denied, nor while the semester runs', [/^denied/.test(x), /roll-over/.test(x), /roll-over/.test(s.p.text('rv-status')), s.db.get(a[1] + '/S27/A/x/status')], [true, false, false, 'approved']);
     s = await open(a[0] === 'service' ? 'log-service' : 'log-pd', 'A', late('S27', '2027-02-01')); start(s.db); s.no = never; await tap(s.p, s.p.all(a[0] === 'service' ? '.sv-withdraw' : '.pd-withdraw')[0]);
     eq(a[0] + ': or taken back by whoever sent it', [s.db.get(a[1] + '/S27/A/x'), s.p.alert], [null, undefined]);
     w = late('S27', '2027-02-01'); w.settings.currentTerm = 'F27'; w.terms.F27 = { startDate: '2027-02-10' }; s = await open(a[0], 'AD', w); await tap(s.p, pick(s.p, '.rv-act', { v: 'approved' }));

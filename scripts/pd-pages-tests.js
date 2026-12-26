@@ -64,19 +64,21 @@ function row(pg, key) { return pg.all('#pk-tbody tr').filter(function (t) { retu
   eq('but not while falling short costs nothing', await late(0), 'Approved 5 h for Ann Example (Spring 2027).');
 
   // ── What he has now, and what he has if this is approved ──
-  function lines(c) { return c.querySelectorAll('.rv-total .rv-h').map(function (e) { return e.textContent; }); }
+  function goals(c) { return c.querySelectorAll('.rv-total .hb').map(function (e) { return e.querySelector('.hb-name').textContent + ' ' + e.querySelector('.hb-num').textContent.replace(/ ?\u2192now, if approved ?/, ' > ').replace(/ ?\u2713done/, ' done'); }).concat(c.querySelectorAll('.rv-total .rv-line').map(function (e) { return e.textContent; })).join(' | '); }
   function pdE(hours, status, o) { return Object.assign({ kind: 'internship', kindLabel: 'Internship', title: 'Acme', hours: hours, date: '2027-02-01', status: status, vouchedBy: 'Ben' }, o); }
   w = world(); w.directory.A.status = 'active'; w.pdHours = { S27: { A: { x: pdE(2, 'approved'), y: pdE(1, 'pending', { submittedAt: 1 }) }, AD: { z: pdE(1, 'pending', { submittedAt: 2 }) } }, F26: { A: { o: pdE(2, 'pending', { date: '2026-12-01', submittedAt: 3 }) } } };
-  p = await open('pd-hours', makeDb(w), 'AD'); var cs = p.all('#rv-list .cand');
-  eq('the PD card says what he has and what he gets to', lines(cs[0]), ['2 of 5 h', '3 of 5 h']);
-  cs[0].querySelector('.rv-hours').value = '3'; cs[0].querySelector('.rv-hours').fire('input'); eq('it follows the hours box', lines(cs[0])[1], '5 of 5 h, all done');
-  cs[0].querySelector('.rv-hours').value = ''; cs[0].querySelector('.rv-hours').fire('input'); eq('an empty box promises nothing', lines(cs[0]), ['2 of 5 h']);
-  eq('on Co-op, or before PD hours started: the hours only', [lines(cs[1]), lines(cs[2])], [['0 h', '1 h'], ['0 h', '2 h']]);
+  p = await open('pd-hours', makeDb(w), 'AD'); var cs = p.all('#rv-list .rv-item');
+  eq('the PD card says what he has and what he gets to', [goals(cs[0]), cs[0].querySelectorAll('.rv-k').length], ['Hours 2 > 3 of 5', 0]);
+  cs[0].querySelector('.rv-hours').value = '3'; cs[0].querySelector('.rv-hours').fire('input'); eq('it follows the hours box', goals(cs[0]), 'Hours 2 > 5 of 5 done | That completes their hours.');
+  cs[0].querySelector('.rv-hours').value = ''; cs[0].querySelector('.rv-hours').fire('input'); eq('an empty box promises nothing', goals(cs[0]), 'Hours 2 of 5');
+  eq('on Co-op, or before PD hours started: the hours only', [goals(cs[1]), goals(cs[2])], ['Hours 0 > 1 h', 'Hours 0 > 2 h']);
+  has('what he already has is named, so the same talk twice shows', cs[0].textContent, /Already approved: Acme \(Internship, 2 h\)\./); eq('and nothing is said when there is nothing', /approved yet|Already approved/.test(cs[1].textContent), false);
+  await p.click(cs[1].querySelectorAll('.rv-act')[1]); eq('Deny first asks why', [p.db.get('pdHours/S27/AD/z/status'), cs[1].querySelector('.rv-why').classList.contains('hidden')], ['pending', false]); await p.click(cs[1].querySelectorAll('.rv-act')[1]); eq('and denies on the second press', p.db.get('pdHours/S27/AD/z/status'), 'denied');
 
   // a late entry: the closed semester's own numbers and its own pledges; a deleted account has no goal
   w = world(); w.settings.currentTerm = 'F27'; w.terms.F27 = { label: 'Fall 2027', startDate: '2027-02-15' }; Object.assign(w.terms.S27, { status: 'closed', closedAt: '2027-05-10T12:00:00.000Z', pnmSaved: true, pnm: { B: true }, policy: { policy: { pd: { hoursRequired: 3 } } } });
   w.pdHours = { S27: { A: { x: pdE(1, 'pending', { submittedAt: 1 }) }, B: { x: pdE(1, 'pending', { submittedAt: 2 }) }, GONE: { x: pdE(1, 'pending', { submittedAt: 3 }) } }, F27: { GONE: { y: pdE(2, 'pending', { submittedAt: 4 }) } } };
-  p = await open('pd-hours', makeDb(w), 'AD'); eq('a late PD entry: that semester\'s number, nothing owed by its pledges, no goal for a deleted account', p.all('#rv-list .cand').map(function (c) { return lines(c)[1]; }), ['1 of 3 h', '1 h', '1 h', '2 h']);
+  p = await open('pd-hours', makeDb(w), 'AD'); eq('a late PD entry: that semester\'s number, nothing owed by its pledges, no goal for a deleted account', p.all('#rv-list .rv-item').map(goals), ['Hours 0 > 1 of 3', 'Hours 0 > 1 h', 'Hours 0 > 1 h', 'Hours 0 > 2 h']);
 
   // ── Taking an entry back takes its photos ──
   async function back(page, node, kind) {
@@ -96,11 +98,11 @@ function row(pg, key) { return pg.all('#pk-tbody tr').filter(function (t) { retu
   w.users.B.pledgedIn = w.directory.B.pledgedIn = 'S27'; p = await open('log-pd', makeDb(w), 'B'); has('nor does a new brother in the term he pledged', p.text('page-status'), /owe no PD hours in the semester you pledge/);
   // PD hours: the pledge, the new brother and the admin on Co-op are on no list; last term's new brother is
   function names(pg, sel) { return pg.all(sel).map(function (e) { return e.textContent; }); }
-  p = await open('pd-hours', makeDb(w), 'AD'); eq('Progress and Credit an event: Active brothers who owe hours only', [names(p, '#pg-tbody a'), names(p, '#bk-list .bro-name')], [['Ann Example'], ['Ann Example']]);
-  has('and it says what falling short costs', p.text('pg-penalty'), /gets 1 demerit per missing hour next term\. Pledges owe no PD hours/);
+  p = await open('pd-hours', makeDb(w), 'AD'); eq('Progress and Credit an event: Active brothers who owe hours only', [names(p, '#pg-list a'), names(p, '#bk-list .bro-name')], [['Ann Example'], ['Ann Example']]);
+  has('and it says what falling short costs', p.text('pg-sum'), /^Done0 of 1Each brother needs 5 hours\. A brother who falls short gets 1 demerit per missing hour next term\. Pledges owe no PD hours/);
   w = world(); w.settings.currentTerm = 'F26'; delete w.terms.F26.closedAt; p = await open('pd-hours', makeDb(w), 'AD');
   eq('before Spring 2027 the page says when they start, with no list and nothing to credit', [/start in Spring 2027/.test(p.text('pd-off')), p.$('card-progress').classList.contains('hidden'), p.$('card-credit').classList.contains('hidden')], [true, true, true]);
-  p = await open('pd-hours', makeDb(world()), 'AD'); eq('a brother of last term\'s class owes them', names(p, '#pg-tbody a'), ['Ann Example', 'Ben Example']);
+  p = await open('pd-hours', makeDb(world()), 'AD'); eq('a brother of last term\'s class owes them', names(p, '#pg-list a'), ['Ann Example', 'Ben Example']);
   w = world(); w.pledgeClasses = { c1: { name: 'Spring 2027', term: 'S27', startDate: '2027-02-01' } }; w.pledges = { P: { classId: 'c1' } };
   p = await open('marshal', makeDb(w), 'AD'); eq('Marshal: nothing about PD hours', [p.all('#rd-tbody tr').length, /PD/.test(p.text('rd-rules') + p.text('rd-tbody'))], [1, false]);
 

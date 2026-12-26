@@ -1376,15 +1376,79 @@ main.ops-section.ft-page { max-width: 1500px; }
 .ops-section .status-line { font-size: 0.9375rem; margin: 0.5rem 0 0; }
 .ops-section .status-line.error { color: var(--bad); }
 .ops-section .status-line.success { color: var(--good); }
-/* The empty message line under a Service review card takes no space until it shows a message */
+/* ── Service hours and PD hours: approving (js/review-card.js) ──
+   One row per waiting entry: who, what and the proof on the left, how far they are and the decision on the right; one column on a
+   phone. Every line runs the full width of its column, so nothing leaves a hole. */
+.rv-item { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: 1.25rem 0; border-top: 1px solid var(--line); }
+.rv-item:last-child { padding-bottom: 0; }
+.rv-who { display: flex; align-items: baseline; gap: 0.75rem; margin: 0; font-size: 1.0625rem; line-height: 1.35; color: var(--ink); }
+.rv-name { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.rv-date { flex: 0 0 auto; color: var(--muted); font-size: 0.9375rem; white-space: nowrap; }
+.rv-title { margin: 0.125rem 0 0; color: var(--ink); overflow-wrap: anywhere; }
+.rv-fact { margin: 0.125rem 0 0; color: var(--muted); font-size: 0.9375rem; line-height: 1.4; overflow-wrap: anywhere; }
+.rv-missing { color: var(--warn); font-weight: 600; }
+.ops-section .rv-what .photo-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 0.5rem; max-width: 26rem; margin: 0.625rem 0 0; }
+.ops-section .rv-what .photo-btn { min-height: 44px; margin: 0; }
+.ops-section .rv-what .photo-btn--loaded { max-width: none; border-radius: var(--radius-card); }
+.ops-section .rv-what .photo-btn--loaded img { display: block; width: 100%; height: 8rem; max-width: none; max-height: none; object-fit: cover; }
+.rv-decide { display: grid; gap: 0.75rem; align-content: start; min-width: 0; }
+.rv-line { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.9375rem; line-height: 1.4; }
+.rv-set, .rv-btns { display: flex; align-items: center; gap: 0.75rem; }
+.rv-box { display: flex; align-items: center; gap: 0.5rem; flex: 0 0 auto; font-weight: 600; color: var(--ink); }
+.ops-section .rv-hours { width: 4.75rem; min-height: 48px; text-align: center; font-weight: 600; }
+.rv-box:only-child { flex: 1 1 auto; }   /* PD hours have no kind: the box takes the line */
+.ops-section .rv-box:only-child .rv-hours { flex: 1 1 0; width: auto; }
+.rv-kind { flex: 1 1 0; min-width: 0; }
+.ops-section .rv-kind button { flex: 1 1 0; min-height: 40px; }
+.rv-btns .rv-act { flex: 0 0 auto; margin: 0; }
+.rv-btns .rv-act[data-v="approved"] { flex: 1 1 auto; }
+.ops-section .rv-btns .btn { min-height: 44px; }
+.rv-btns .rv-add { flex: 0 0 auto; }
+.rv-why-label { display: block; margin-bottom: 0.25rem; color: var(--ink); font-size: 0.9375rem; font-weight: 600; line-height: 1.35; }
+.ops-section .rv-note { max-width: none; }
+.ops-section .rv-decide .rv-set + .check-line { margin: -0.375rem 0; }
 .ops-section .rv-msg { margin: 0; }
-.rv-total { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.125rem 0.75rem; margin: 0.5rem 0; line-height: 1.4; }   /* review cards: his hours now, and once this is approved */
-.rv-l, .rv-more, .rv-total-note { color: var(--muted); }
-.rv-then { font-weight: 700; color: var(--ink); }
-.rv-more { display: block; font-weight: 400; font-size: 0.9375rem; }
-.rv-more > span { display: inline-block; }   /* breaks between the parts, inside one only when it is wider than the card */
-.rv-total-note { grid-column: 1 / -1; font-size: 0.9375rem; }
-.ops-section .rv-msg:not(:empty) { margin-top: 0.5rem; }
+.ops-section .rv-msg:empty { display: none; }
+@media (max-width: 400px) { .rv-set { gap: 0.5rem; } .ops-section .rv-kind button { padding: 0.25rem; } }
+@media (min-width: 768px) {
+  .rv-item { grid-template-columns: minmax(0, 1fr) minmax(19rem, 25rem); gap: 0 2.5rem; }
+}
+/* A goal: its name, the numbers and a bar that is full at the goal. What an entry would add is striped. */
+.hb-group { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr)); gap: 0.625rem 1.25rem; }
+.hb { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.5rem; min-width: 0; line-height: 1.35; }
+.hb-name { color: var(--muted); font-size: 0.9375rem; }
+.hb-num { margin-left: auto; color: var(--muted); font-size: 0.9375rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hb-num strong { color: var(--ink); }
+.hb-num.is-full, .hb-num.is-full strong { color: var(--good); }
+.hb-bar { flex: 0 0 100%; display: flex; height: 0.5rem; border-radius: var(--radius-pill); background: var(--parchment); overflow: hidden; }
+.hb-bar > span { flex: 0 0 auto; background: var(--maroon); transition: width 200ms; }
+.hb-bar > .hb-new { background: repeating-linear-gradient(-45deg, var(--maroon) 0 3px, #D9A9A2 3px 6px); }
+@media (prefers-reduced-motion: reduce) { .hb-bar > span { transition: none; } }
+/* Progress: everybody in as many columns as fit */
+.pg-sum { margin: 0.75rem 0 0.25rem; }
+.ops-section .pg-sum .step-hint { margin: 0.625rem 0 0; }
+.pg-list { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 0 2rem; }
+.pg-list > .section-empty { grid-column: 1 / -1; }
+.pg-row { padding: 0.875rem 0; border-top: 1px solid var(--line); min-width: 0; }
+.pg-row .hb-group { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+.pg-row .hb-bar { height: 0.375rem; }
+.pg-who { display: flex; align-items: center; gap: 0.75rem; margin: 0 0 0.375rem; }
+.pg-who a { font-weight: 600; }
+.pg-who > .count-pill { flex: 0 0 auto; }
+.pg-head > h2 { margin-right: auto !important; }   /* the search and the choice sit together on the right */
+.pg-more { margin: 0.375rem 0 0; color: var(--muted); font-size: 0.9375rem; line-height: 1.4; overflow-wrap: anywhere; }
+/* Crediting everyone who came: fields that fill the card */
+.ops-section .bk-wide .field { max-width: none; }
+.bk-two { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 0.75rem; }
+.bk-find { display: flex; align-items: center; gap: 0.75rem; margin-top: 1rem; }
+.bk-find .field { flex: 1 1 0; min-width: 0; }
+.ops-section .bk-find .btn { margin: 0; }
+.ops-section .bk-wide .brother-list { max-height: 16.5rem; }
+.ops-section .bk-go { width: 100%; min-height: 44px; margin: 0.75rem 0 0; }
+@media (min-width: 900px) {
+  .bk-wide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2.5rem; }
+  .bk-wide .bk-find { margin-top: 0; }
+}
 .ops-section .standing-good { color: var(--good); }
 .ops-section .standing-warning { color: var(--warn); }
 @media (min-width: 1024px) {
@@ -1448,13 +1512,6 @@ main.ops-section.ft-page { max-width: 1500px; }
   .tracker-grid #card-service { order: 5; }
   .tracker-grid #card-pd { order: 6; }
   .tracker-grid #card-pledge { order: 7; }
-}
-/* PD hours on a phone: review, then Credit an event, then the long progress list. */
-@media (max-width: 899px) {
-  .pd-grid { display: flex; flex-direction: column; }
-  .pd-grid > .live-main, .pd-grid > .live-side { display: contents; }
-  .pd-grid #card-credit { order: 1; }
-  .pd-grid #card-progress { order: 2; }
 }
 @media (min-width: 1024px) {
   .ops-section.tracker-page { max-width: calc(var(--content-max) + 4rem); padding-left: 2rem; padding-right: 2rem; }
@@ -3202,12 +3259,6 @@ body:where(.page-regent) { min-height: 100vh; background: var(--maroon); color: 
 .sb-first .sb-place span { border-radius: 50%; background: var(--maroon); color: var(--gold); }
 .sb-name { display: block; font-weight: 700; line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; }
 .sb-group { display: block; color: var(--muted); font-size: 0.875rem; line-height: 1.3; }
-.pg-kind { display: block; color: var(--muted); font-size: 0.85rem; white-space: nowrap; }   /* Service hours, Progress: the two kinds under the total, from Spring 2027 on */
-@media (max-width: 768px) {
-  .stack-table td.stack-meta.pg-hours { white-space: normal; }   /* breaks between the parts, never inside one */
-  .pg-kind { display: inline-block; font-size: inherit; }
-  .pg-hours span:not(:last-child)::after { content: ','; }
-}
 .ledger-row--wrap .ledger-hint { display: inline-block; white-space: nowrap; }   /* '+2 pending' stays together */
 .sb-split { display: none; color: var(--muted); font-size: 0.875rem; line-height: 1.3; }
 .sb-bar { display: block; height: 5px; margin-top: 0.3rem; border-radius: 3px; background: var(--parchment); overflow: hidden; }

@@ -219,6 +219,7 @@
     $('svc-approved').textContent = !owes ? svc.approvedHours : past ? svc.approvedHours + ' of ' + svc.hoursRequired : C.serviceProgress(svc);   // nothing is left to do in a closed term
     $('svc-pending').textContent = svc.pendingHours ? '+' + svc.pendingHours + ' pending' : '';
     $('svc-pending').classList.toggle('hidden', !svc.pendingHours);
+    $('svc-ledger').classList.toggle('hidden', !svc.eventsRequired);   // only a term that asks for a number of events (Fall 2026) counts them
     $('svc-events').textContent = svc.distinctEvents + (owes ? ' of ' + svc.eventsRequired : '');
     $('svc-explain').textContent = (owes && svc.kinds && (!past || endedShort || svc.met) ? C.serviceKindsText(svc) + '. ' : '') + (!owes ? none + 'service hours.' : svc.met ? 'Requirement met.' + (erases > 0 ? ' Each extra approved hour erases ' + demeritsWord(erases) + '.' : '') :
       (past && !endedShort ? noneCarried : past ? 'Ended ' + C.serviceLeftText(svc) + ' short' + (svc.eventsShort ? ' and ' + svc.eventsShort + ' event' + (svc.eventsShort === 1 ? '' : 's') + ' short' : '') + '.' :
@@ -226,7 +227,7 @@
     var entries = svc.entries.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
     // One row per entry: the event with its chips stacked at the right, then "Oct 15 | 4 hours", then any review note
     $('svc-tbody').innerHTML = entries.length ? entries.map(function (e) {
-      var chips = pill(cap(e.status), e.status === 'approved' ? 'good' : (e.status === 'denied' ? 'bad' : 'warn')) + (e.countsAsEvent && e.status === 'approved' ? pill('Service event', 'good') : '');
+      var chips = pill(cap(e.status), e.status === 'approved' ? 'good' : (e.status === 'denied' ? 'bad' : 'warn')) + (svc.eventsRequired && e.countsAsEvent && e.status === 'approved' ? pill('Service event', 'good') : '');
       return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + esc(e.eventName || '') + '</span><span class="stack-row-key"><span class="chip-stack">' + chips + '</span></span></div>' +
         '<div class="stack-row-meta"><span>' + esc(day(e.date)) + '</span><span class="svc-hours">' + esc(e.hours) + (Number(e.hours) === 1 ? ' hour' : ' hours') + '</span></div>' +
         (e.reviewNote ? '<p class="stack-row-note">' + esc(e.reviewNote) + '</p>' : '') + '</li>';

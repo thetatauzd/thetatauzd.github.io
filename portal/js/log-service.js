@@ -2,8 +2,7 @@
  * Log service hours — replaces the Service Hours Google Form. Same questions:
  * what you did, how many hours, when, a photo of you there, or who can vouch.
  * Service events are NOT kept on the site, so the event is typed in. The
- * Community Service Chair approves each entry (and may adjust the hours or
- * mark it as one of the required service events).
+ * Community Service Chair approves each entry (and may adjust the hours).
  */
 (function (global) {
   'use strict';
@@ -26,21 +25,22 @@
     var isPnm = C.pledgeRules(me, term);   // a pledge, or a new brother in the term he pledged, owes the pledge hours
     var svc = C.serviceSummary(facts.service, S, { pnm: isPnm, term: term });
     $('sv-term').textContent = C.termName(term);   // 'Fall 2026', under the page title
-    $('sv-rule').textContent = 'This term: ' + svc.hoursRequired + ' hours' + (svc.kinds ? ' (' + svc.internalRequired + ' internal, ' + svc.externalRequired + ' external)' : '') + ' and ' + svc.eventsRequired + ' service events. The Community Service Chair approves each entry, so add a photo or name someone who can vouch.';
+    $('sv-rule').textContent = 'This term: ' + svc.hoursRequired + ' hours' + (svc.kinds ? ' (' + svc.internalRequired + ' internal, ' + svc.externalRequired + ' external)' : '') + (svc.eventsRequired ? ' and ' + svc.eventsRequired + ' service events' : '') + '. The Community Service Chair approves each entry, so add a photo or name someone who can vouch.';
     $('sv-approved').textContent = svc.approvedHours + (svc.pendingHours ? ' (+' + svc.pendingHours + ')' : '');
     $('sv-left').textContent = svc.hoursShort;
     $('sv-events').textContent = svc.distinctEvents + ' / ' + svc.eventsRequired;
+    $('sv-events-tile').classList.toggle('hidden', !svc.eventsRequired);   // only a term that asks for a number of events (Fall 2026) counts them
     // The extra-hour credit comes from the settings for this term: the F26 term (sheetPolicy) gives none (0).
     var erases = Number((S.policy.service || {}).extraHourErases) || 0;
     // Pledge rules carry no shortfall into the next term, so a pledge or new brother is not told about next-term demerits.
     $('sv-explain').textContent = svc.met ? 'Requirement met.' + (erases > 0 ? ' Each extra approved hour erases ' + (erases === 1 ? '1 demerit' : erases + ' demerits') + '.' : '')
       : (svc.pendingHours ? svc.pendingHours + ' hours are waiting for approval. ' : '') + (isPnm ? 'This term you have the pledge requirement.'
-        : 'Falling short adds demerits next term: ' + S.policy.service.perHourShort + ' per hour and ' + S.policy.service.perEventShort + ' per event.');
+        : 'Falling short adds demerits next term: ' + S.policy.service.perHourShort + ' per hour' + (svc.eventsRequired ? ' and ' + S.policy.service.perEventShort + ' per event' : '') + '.');
     $('sv-kinds').textContent = 'Approved so far: ' + (C.serviceKindsText(svc) || svc.internalHours + ' internal, ' + svc.externalHours + ' external') + '.' + (svc.kinds && svc.hoursShort ? ' You still need ' + C.serviceLeftText(svc) + '.' : '');
     $('sv-kinds').classList.toggle('hidden', !(svc.kinds || svc.internalHours || svc.externalHours));
     var mine = svc.entries.sort(function (a, b) { return (b.submittedAt || 0) - (a.submittedAt || 0); });
     $('sv-mine').innerHTML = mine.length ? mine.map(function (e) {
-      return '<div class="req-card"><div class="req-head"><strong>' + esc(e.eventName || '') + '</strong> ' + pill(e.hours + ' h', '') + ' ' + pill(e.status, statusCls(e.status)) + (e.countsAsEvent && e.status === 'approved' ? ' ' + pill('service event', 'good') : '') + '</div>' +
+      return '<div class="req-card"><div class="req-head"><strong>' + esc(e.eventName || '') + '</strong> ' + pill(e.hours + ' h', '') + ' ' + pill(e.status, statusCls(e.status)) + (svc.eventsRequired && e.countsAsEvent && e.status === 'approved' ? ' ' + pill('service event', 'good') : '') + '</div>' +
         '<div class="pick-sub">' + esc(fmtDate(e.date)) + (C.serviceKind(e.kind) ? ' · ' + e.kind : '') + (e.vouchedBy ? ' · vouched by ' + esc(e.vouchedBy) : '') + (e.requestedHours && e.requestedHours !== e.hours ? ' · you asked for ' + esc(e.requestedHours) + ' h' : '') + '</div>' +
         (e.reviewNote ? '<div class="req-note">Service Chair: ' + esc(e.reviewNote) + '</div>' : '') +
         PortalPhotos.buttonsHtml('service', term, me.uid, e.photoIds) +
@@ -76,7 +76,7 @@
     PortalOps.requireSameTerm(term).then(function () { return PortalPhotos.save('service', term, me.uid, photos); }).then(function (ids) {
       return PortalOps.db.ref('service/' + term + '/' + me.uid).push({
         eventName: name, kind: kind, hours: hours, requestedHours: hours, date: date, week: C.weekOf(date), photoIds: ids.length ? ids : null,
-        vouchedBy: vouch, description: notes, name: me.name || '', countsAsEvent: false,
+        vouchedBy: vouch, description: notes, name: me.name || '',
         status: 'pending', submittedAt: firebase.database.ServerValue.TIMESTAMP
       });
     }).then(function () {
