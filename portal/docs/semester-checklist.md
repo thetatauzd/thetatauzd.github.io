@@ -8,8 +8,8 @@ August 1), which one is next, and in its preview what is still open and what Sta
 of Spring 2027; the pages name the right semesters themselves.
 
 ## Brother updates (a month before: December for spring, July for fall)
-1. **Semester Setup → Brother updates** card (settings capability): **Opens on** starts on today in the month before
-   the semester (else on its first day); press **Open the window** (or pick another day first). Once it is open the box shows its day and the button says **Change the
+1. **Semester Setup → Brother updates** card (settings capability): press **Open the window**. Brothers are asked from
+   the day in **Opens on** (filled in with today in December and July; pick a later day if you want). Once it is open the box shows its day and the button says **Change the
    opening day**: never move an open window to a later day, it stops the window until then. Do it BEFORE Start: the card opens only the window of the semester after
    the current one, so once a semester has started its window can no longer be opened. Every Active, Co-op and Abroad
    brother and every pledge is asked when they open the portal; Alumni are not. The voting pages, sign-in, the Event
@@ -63,7 +63,7 @@ one whenever a status changes, and that is nearly always. Everything else it nee
      - **Still open in Fall 2026**: settle it on the page each line links to, then press Preview again.
      - **Start at 0: pledged Fall 2026**: everybody who was initiated in the semester that is ending has to be here.
      - **Still pledges**: only those whose initiation is still to come. Anyone initiated already: step 1, then Preview again.
-     - **Carry demerits in**: the brothers who fell short of their service or PD hours, normally a handful, not everyone. Those with hours
+     - **Carry demerits in**: the brothers who fell short of their service or PD hours. This can be a long list. Those with hours
        still waiting come first: approve or deny them, then press Preview again. Somebody who pledged this semester does not belong here: press
        **Pledged Fall 2026: start at 0** next to the name (saved at once). A line such as "Co-op until Dec 20" means they may not have owed the hours, and
        "Their sign-up was approved Jan 5" that they could not send any here before: ask them, then you decide. Take the tick off and that person
