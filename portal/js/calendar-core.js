@@ -139,12 +139,15 @@
     ['committee',    null,                                                                                /\bcommittee\b/],
     ['lockin',       /^(?:chapter )?lock ?in$/,                                                           /\block ?in\b/]
   ];
-  var BIRTHDAY = /(?:^|[^a-z])(?:birth[-\s]?|b[-'\u2018\u2019]?)days?\b/i;
+  var BIRTHDAY = /(?:^|[^a-z])(?:birth[-\s]?|b[-'\u2018\u2019]?)day+s?(?![a-z])|['\u2018\u2019]s\s+b\s+day/i;
   var PLEDGES = /\b(?:pnm|pledge)s? (?:chapter|meeting|retreat)\b/i;                                        // what the Marshal keeps
   var NEVER = new RegExp('^no\\b|' + PLEDGES.source, 'i');                                                 // and days without
   /** Words anywhere in a title that say not everyone has to be there, or not then. 'PNM' alone is not one: 'Chapter #4 (First PNM Voting)'. */
-  var DOUBT = new RegExp('\\bdeferred\\b|\\boptional\\b|\\btentative\\b|\\btbd\\b|\\bcancel|\\bpostpone|\\bmoved\\b|\\breschedul|\\breserv|\\bset[ -]?up\\b|\\bif needed\\b|\\bmaybe\\b|' +
+  var DOUBT = new RegExp('\\bdeferred\\b|\\boptional\\b|\\btentative\\b|\\btbd\\b|\\bcancel[a-z]*|\\bpostpone[a-z]*|\\bmoved\\b|\\breschedul[a-z]*|\\breserv[a-z]*|\\bset[ -]?up\\b|\\bif needed\\b|\\bmaybe\\b|' +
     '\\bno\\b|\\bnot\\b|\\bnon\\b|\\b(?:pnm|pledge)s? only\\b|\\(\\s*(?:pnm|pledge)s?\\s*\\)|\\?|' + PLEDGES.source, 'i');
+
+  function doubts(t) { return String(t).toLowerCase().match(new RegExp(DOUBT.source, 'g')) || []; }
+  var UNSURE = 'Not sure what this is.', SECOND = 'One calendar entry for two events: set when this one starts.', MORE = 'The calendar has more in this title. Look at it there.';
 
   /** Lower case, plain letters, 'professional' as 'pd', no number: what two ways to write one event have in common. */
   function plain(t) {
@@ -168,10 +171,10 @@
       type = before && before.type === 'rush' ? 'voting' : 'chapter';
       if (type === 'chapter') why = 'A weekly chapter with a vote in it stays a Chapter. A voting session after a rush event is a Voting Chapter.';
     } else type = (exact || hits.filter(function (t) { return t[0] !== 'chapter' && t[0] !== 'rush'; })[0] || hits[0])[0];   // 'rush voting' is a vote: the more special word names it
-    if (!why && !exact && !(tagged && type === 'rush') && !(before && type === 'voting')) why = 'Not sure what this is.';
+    if (!why && !exact && !(tagged && type === 'rush') && !(before && type === 'voting')) why = UNSURE;
     else if (!why && (DOUBT.test(part) || (type !== 'chapter' && notes))) why = 'Read the title: does everyone have to be there?';
-    if (before && !why) why = 'One calendar entry for two events: set when this one starts.';
-    return { title: bare + (notes ? ' ' + notes : ''), type: type, sure: !why, why: why };
+    if (before && !why) why = SECOND;
+    return { title: bare + (notes ? ' ' + notes : ''), type: type, sure: !why, why: why, known: !!exact || tagged };
   }
 
   function split(title) { return title.split(/\s*[+\/&]\s*|\s+and\s+/i); }
@@ -180,10 +183,12 @@
   /** Birthdays are left out while the file is read, so no name is drawn or kept anywhere. An event in the same title stays: 'Chapter #8 (Ann's birthday)'. */
   function withoutBirthdays(title) {
     if (!BIRTHDAY.test(title)) return title;
-    // On more signs than split(): in 'Chapter #5 - Ann and Ben's birthday' no part with a name may stay. What names no event goes too.
-    var parts = title.replace(/\([^)]*\)/g, function (x) { return BIRTHDAY.test(x) ? ' ' : x; }).split(/\s*[+\/&,;]\s*|\s+and\s+|\s+[-\u2013\u2014]\s+|:\s/i);
-    var rest = parts.filter(function (p) { return !BIRTHDAY.test(p) && suggest(p).length; }).join(' + ');
-    return rest.replace(/\s+/g, ' ').trim();
+    // Only what is known by its name may stay, so no name can hide in a part: 'Chapter #5 Ann & Ben's birthday' is left out whole. Brackets go too, but (Rush).
+    var rest = title.replace(/\([^)]*\)/g, function (x) { return /^\(\s*rush\s*\)$/i.test(x) ? x : ' '; }).split(/\s*[+\/&,;]\s*|\s+and\s+|\s+[-\u2013\u2014]\s+|:\s/i)
+      .filter(function (p) { return !BIRTHDAY.test(p) && (one(p) || {}).known; }).join(' + ').replace(/\s+/g, ' ').trim();
+    // 'Chapter #8 (Ann's birthday) - CANCELLED' must still say so.
+    var words = (title.match(new RegExp(DOUBT.source, 'gi')) || []).map(function (w) { return w.replace(/[()]/g, '').trim(); }).filter(function (w, i, a) { return a.indexOf(w) === i; });
+    return rest && words.length ? rest + ' (' + words.join(', ') + ')' : rest;
   }
 
   function suggest(title) {
@@ -218,53 +223,75 @@
    *   none     kinds a semester always has and that are neither on the site nor in rows, so that a missing one is noticed
    *   gaps     the Sundays of weeks without a chapter, between the first one and the last
    *   after    what the calendar has in the three weeks after `to`: [{ title, date }]. The last day may be wrong
+   * Ticked only when all of this is so: the title is clear and has none of the DOUBT words; the day is in the semester and the calendar gives
+   * a time the site can read; nobody changed the day or time by hand on the site; and no other event of that kind is on that day (busy).
+   * An event typed by hand is never ticked for another day. Whatever has no tick says why.
    * cal: { id, was }, kept with the event (events/{term}/{id}/cal). was is what the calendar said then, 'day time title', so a day
    * changed by hand on the site is not undone, and only a change on the calendar comes up.
    */
   function plan(o) {
-    var events = o.events || {}, keys = Object.keys(events), byId = {}, used = {}, linked = {}, lost = [], fresh = [], pairs = [], first;
+    var events = o.events || {}, keys = Object.keys(events), byId = {}, used = {}, linked = {}, lost = [], fresh = [], pairs = [], has = {}, first;
     var out = { rows: [], already: 0, taken: 0, gone: [], extra: [], names: [], others: [], unread: unread(o.entries, fromNum(num(o.from) - 14)), none: [], gaps: [], after: [] };
     function was(e) { return [e.day, e.time || '', e.title].join(' '); }
+    function titleIn(w) { return String(w).split(' ').slice(2).join(' '); }
+    function whenIn(w) { return String(w).split(' ').slice(0, 2).join(' '); }
     function isChapter(ev) { return ev.type === 'chapter' || (ev.type === 'voting' && /\bchapter\b/i.test(ev.title || '')); }
-    function second(ev) { return /\+\d$/.test(ev.cal.id); }   // the vote of 'Speed Dating (Rush) + Voting': its time is set by hand
+    /** a should not be there next to b on one evening: the same title, two chapters, or a vote on the evening of a chapter, which is part of it. */
+    function clash(a, b) { return sameKey(a.title) === sameKey(b.title) || (isChapter(b) && (isChapter(a) || a.type === 'voting')); }
+    /** The vote of 'Speed Dating (Rush) + Voting', the chapter of 'Initiation + Chapter #5': the calendar only says when the first one starts, so this time is set by hand. */
+    function later(ev, title) {
+      var i = suggest(title).map(function (s) { return sameKey(s.title); }).indexOf(sameKey(ev.title));
+      return i > 0 || (i === -1 && /\+\d$/.test(ev.cal.id));
+    }
     /** The site still has the day and time the calendar had: nobody changed them by hand. */
-    function follows(ev) { var w = String(ev.cal.was).split(' '); return w[0] === (ev.date || '') && (second(ev) || w[1] === (ev.time || '')); }
+    function follows(ev) { var w = whenIn(ev.cal.was).split(' '); return w[0] === (ev.date || '') && (later(ev, titleIn(ev.cal.was)) || w[1] === (ev.time || '')); }
     /** The calendar's title says something else than when the event was read in: not this event any more, or 'cancelled', 'optional'. */
     function renamed(ev, now) {
-      var before = String(ev.cal.was).split(' ').slice(2).join(' ');
-      return before !== now && (!suggest(now).some(function (s) { return sameKey(s.title) === sameKey(ev.title); }) || (DOUBT.test(now) && !DOUBT.test(before)));
+      var before = titleIn(ev.cal.was), had = doubts(before);
+      return before !== now && (!suggest(now).some(function (s) { return sameKey(s.title) === sameKey(ev.title); }) || doubts(now).some(function (w) { return had.indexOf(w) === -1; }));
     }
     function where(ev) { return ev.date ? 'on ' + say(ev.date, ev.time) : 'without a date'; }
+    function calls(title, now) { return title ? 'The calendar calls it "' + title + '"' + now + '.' : 'The calendar calls it something else' + now + '.'; }
+    function off(r, why) { r.on = false; r.why = (r.why ? r.why + ' ' : '') + why; }
+    /** A move of the event on the site under k. Ticked only when nothing speaks against it; the rows below may take the tick off again. */
+    function move(k, e, time, clear, why, cal) {
+      var ev = events[k], r = { key: k, title: ev.title, date: e.day, time: time, on: clear, why: why, cal: cal, had: stamp(ev) };
+      if (ev.cal && renamed(ev, e.title)) off(r, calls(e.title, ' now')); else if (DOUBT.test(e.title)) off(r, calls(e.title, ''));
+      if (e.cut) off(r, MORE);
+      if (e.odd) off(r, 'Look at it: ' + e.odd + '.');
+      if (ev.cal && !follows(ev)) r.on = false;                                                        // changed by hand on the site: the officer decides
+      if (e.day !== ev.date && (e.day < o.from || e.day > o.to)) off(r, 'The new day is outside the semester.');
+      r.sure = r.on; out.rows.push(r); return r;
+    }
     between(o.entries, '2000-01-01', fromNum(num(o.to) + 366)).forEach(function (e) { byId[e.id] = e; });
 
     // Events that came from the calendar: found by the entry itself, whatever it is called now.
     keys.forEach(function (k) {
-      var ev = events[k], id = ev.cal && ev.cal.id, e, w, time, inside;
+      var ev = events[k], id = ev.cal && ev.cal.id, e, w, time;
       if (!id) return;
       used[k] = true; linked[id] = ev; e = byId[id.replace(/\+\d$/, '')];
       if (ev.recorded) { out.taken++; return; }
       if (!e) { lost.push(k); used[k] = false; return; }   // deleted, or made again: looked for by day and title below
-      w = String(ev.cal.was).split(' '); time = (second(ev) ? '' : e.time) || ev.time || null;
+      w = whenIn(ev.cal.was).split(' '); time = (later(ev, e.title) ? '' : e.time) || ev.time || null;
       if ((w[0] === e.day && (!e.time || w[1] === e.time)) || (e.day === ev.date && time === (ev.time || null))) {   // not moved, or to where the site has it
         out.already++;
         if (renamed(ev, e.title)) out.names.push({ key: k, title: ev.title, date: ev.date || '', calendar: e.title });
         return;
       }
-      inside = e.day >= o.from && e.day <= o.to;
-      out.rows.push({ key: k, title: ev.title, date: e.day, time: time, on: inside && follows(ev) && !renamed(ev, e.title), cal: { id: id, was: was(e) }, had: stamp(ev),
-        why: 'Moved on the calendar. The site has it ' + where(ev) + '.' + (inside ? '' : ' The new day is outside the semester.') + (renamed(ev, e.title) ? e.title ? ' The calendar calls it "' + e.title + '" now.' : ' The calendar calls it something else now.' : '') });
+      move(k, e, time, true, 'Moved on the calendar. The site has it ' + where(ev) + '.', { id: id, was: was(e) });
     });
     first = !Object.keys(linked).length;
 
     // Two weeks early too: an initiation or a first chapter before the first day of class.
     between(o.entries, fromNum(num(o.from) - 14), o.to).forEach(function (e) {
       var list = suggest(e.title), mine = linked[e.id];
+      list.forEach(function (s, i) { s.later = i > 0; has[e.day + s.type] = true; });
       // 'Chapter #5' that became 'Initiation + Chapter #5': the entry's own id stays with the chapter on the site, the initiation is the new one.
       if (mine) list.sort(function (a, b) { return (sameKey(b.title) === sameKey(mine.title)) - (sameKey(a.title) === sameKey(mine.title)); });
       if (!list.length && e.title && e.day >= o.from && !NEVER.test(e.title)) out.others.push({ title: e.title, date: e.day, time: e.time, cal: { id: e.id, was: was(e) } });
       list.forEach(function (s, i) {
         var id = e.id + (i ? '+' + (i + 1) : '');
-        if (!linked[id]) fresh.push({ title: s.title, date: e.day, time: e.time, type: s.type, on: s.sure && !e.cut, why: s.why || (e.cut ? 'The calendar has more in this title. Look at it there.' : ''), odd: e.odd, cal: { id: id, was: was(e) } });
+        if (!linked[id]) fresh.push({ title: s.title, date: e.day, time: e.time, type: s.type, on: s.sure && !e.cut, why: s.why || (e.cut ? MORE : ''), cal: { id: id, was: was(e) }, e: e, later: s.later, sure: s.sure && !e.cut });
       });
     });
     out.others = out.others.filter(function (x) { return !linked[x.cal.id]; });   // one the officer added
@@ -273,49 +300,68 @@
     // Two entries for one event: the clear one before 'Chapter Room Reservation', then the same title, then the same time.
     fresh.forEach(function (r) {
       keys.forEach(function (k) {
-        var ev = events[k], far = ev.date ? Math.abs(num(ev.date) - num(r.date)) : 0, same = sameKey(ev.title) === sameKey(r.title), fit = (r.on ? 4 : 0) + (same ? 2 : 0) + (r.time && ev.time === r.time ? 1 : 0);
+        var ev = events[k], far = ev.date ? Math.abs(num(ev.date) - num(r.date)) : 0, named = sameKey(ev.title) === sameKey(r.title), fit = (r.on ? 4 : 0) + (named ? 2 : 0) + (r.time && ev.time === r.time ? 1 : 0);
         if (used[k]) return;
         if (r.type === 'chapter' && isChapter(ev) && ev.date === r.date) pairs.push({ r: r, k: k, far: 0, rank: -1 - fit });
-        else if (same && (sameKey(r.title) !== 'chapter' || !far)) pairs.push({ r: r, k: k, far: far, rank: far + 0.9 - fit / 10 });
+        else if (named && (sameKey(r.title) !== 'chapter' || !far)) pairs.push({ r: r, k: k, far: far, rank: far + 0.9 - fit / 10 });
       });
     });
     pairs.sort(function (a, b) { return a.rank - b.rank; }).forEach(function (p) {
-      var ev = events[p.k], r = p.r, called = r.cal.was.split(' ').slice(2).join(' '), clear;
+      var ev = events[p.k], r = p.r, time = (r.later ? '' : r.time) || ev.time || null, x;
       if (r.done || used[p.k]) return;
       r.done = used[p.k] = true;
       if (ev.recorded) { out.taken++; return; }
-      if (/\+\d$/.test(r.cal.id) && ev.time) r.time = ev.time;   // the vote of an entry for two: its time was set by hand
-      if (!p.far && ((r.type === 'chapter' && sameKey(ev.title) !== sameKey(r.title)) || (DOUBT.test(r.title) && !DOUBT.test(ev.title)))) out.names.push({ key: p.k, title: ev.title, date: ev.date, calendar: r.title });
-      if (!p.far && ev.date && (!r.time || ev.time === r.time)) { out.already++; return; }
-      clear = (r.on || /\+\d$/.test(r.cal.id)) && !r.odd && !DOUBT.test(called) && (r.date >= o.from || ev.date === r.date);
-      if (p.far && !(ev.cal && follows(ev))) clear = false;   // on another day only when its entry was deleted and made again
-      out.rows.push({ key: p.k, title: ev.title, date: r.date, time: r.time || ev.time || null, on: clear, cal: r.cal, had: stamp(ev),
-        why: (p.far ? 'The site has it ' + where(ev) + (ev.cal ? ', which is not on the calendar any more.' : '.') + (clear ? '' : ' Tick it to move it to this day.') : ev.date ? 'The same day, but the site has ' + (ev.time ? clock(ev.time) : 'no time') + '.' : 'The site has it without a date.') +
-          (DOUBT.test(called) ? ' The calendar calls it "' + called + '".' : '') });
+      if (ev.cal ? renamed(ev, r.e.title) : !p.far && ((r.type === 'chapter' && sameKey(ev.title) !== sameKey(r.title)) || (DOUBT.test(r.e.title) && !DOUBT.test(ev.title)))) x = { key: p.k, title: ev.title, date: ev.date || '', calendar: DOUBT.test(r.e.title) ? r.e.title : r.title };
+      if ((!p.far && ev.date && time === (ev.time || null)) || (ev.cal && whenIn(ev.cal.was) === whenIn(r.cal.was))) {   // the same, or made again on the same day while the site was changed by hand
+        out.already++; if (x) out.names.push(x); return;
+      }
+      if (x && !ev.cal) out.names.push(x);
+      x = p.far && !ev.cal;   // typed by hand for another day: only the officer knows if it is the same event
+      move(p.k, r.e, time, !x && (r.sure || r.why === SECOND), p.far ? 'The site has it ' + where(ev) + (ev.cal ? ', which is not on the calendar any more.' : '. Tick it to move it to this day.') : ev.date ? 'The same day, but the site has ' + (ev.time ? clock(ev.time) : 'no time') + '.' : 'The site has it without a date.', r.cal);
     });
     fresh = fresh.filter(function (r) { return !r.done; });
     lost.forEach(function (k) { if (!used[k]) out.gone.push({ key: k, title: events[k].title, date: events[k].date || '' }); });
-    keys.forEach(function (k) { var ev = events[k]; if (!used[k] && !ev.recorded && lost.indexOf(k) === -1 && isChapter(ev) && ev.date >= o.from && ev.date <= o.to) out.extra.push({ key: k, title: ev.title, date: ev.date }); });
+    keys.forEach(function (k) {
+      var ev = events[k];
+      if (used[k] || ev.recorded || lost.indexOf(k) !== -1 || !isChapter(ev) || !(ev.date >= o.from && ev.date <= o.to)) return;
+      if (!has[ev.date + 'chapter'] && !(ev.type === 'voting' && has[ev.date + 'voting'])) out.extra.push({ key: k, title: ev.title, date: ev.date });
+    });
 
+    /** The event under k is on its way to another day in this list. */
+    function leaves(k) { return out.rows.some(function (r) { return r.key === k && r.on && r.date !== events[k].date; }); }
     fresh.forEach(function (r) {
       function doubt(why) { r.on = false; r.why = r.why || why; }
-      if (r.odd) { r.on = false; r.why = (r.why ? r.why + ' ' : '') + 'Look at it: ' + r.odd + '.'; }
+      if (r.e.odd) off(r, 'Look at it: ' + r.e.odd + '.');
       if (!r.time) doubt('The calendar gives no time.');
       if (r.date < o.from) doubt('Before the first day of the semester.');
-      var like = keys.filter(function (k) {   // one that nothing on the calendar was matched with may be this one under another name
-        var ev = events[k], left = !used[k];
-        return (sameKey(ev.title) === sameKey(r.title) && (sameKey(r.title) !== 'chapter' || ev.date === r.date)) || (left && r.type !== 'chapter' && ev.type === r.type) || (left && r.type === 'chapter' && ev.type === 'voting' && ev.date === r.date);
+      var like = keys.filter(function (k) {   // the same title or a chapter of that day; or one that nothing on the calendar was matched with, under another name
+        var ev = events[k], left = !used[k], there = ev.date === r.date && !leaves(k);
+        return (there && clash(r, ev)) || (sameKey(ev.title) === sameKey(r.title) && sameKey(r.title) !== 'chapter') || (left && r.type !== 'chapter' && ev.type === r.type) || (left && r.type === 'chapter' && ev.type === 'voting' && there);
       }).map(function (k) { return events[k]; }).sort(function (a, b) {   // the likeliest one: the same title, then the same day
         function fit(ev) { return (sameKey(ev.title) === sameKey(r.title) ? 2 : 0) + (ev.date === r.date ? 1 : 0); }
         return fit(b) - fit(a);
       })[0];
-      if (like) { r.on = false; r.why = (r.why ? r.why + ' ' : '') + 'The site already has ' + like.title + ' ' + where(like) + '. Is it the same?'; }
+      if (like) off(r, 'The site already has ' + like.title + ' ' + where(like) + '. Is it the same?');
       fresh.forEach(function (x) {   // 'Chapter' without a number is every chapter's name: then two on one day are one too many
         if (x !== r && sameKey(x.title) === sameKey(r.title) && (x.date === r.date || sameKey(r.title) !== 'chapter')) doubt('The calendar has two of this name: the other is on ' + say(x.date) + '.');
       });
       if (!first) doubt('New on the calendar, or left out last time.');
-      delete r.odd; out.rows.push(r);
     });
+    out.rows = out.rows.concat(fresh);
+
+    // Never two of one kind on one evening: what is ticked must find its day free, on the site and in the list. A tick taken off can leave
+    // an event on its old day, where another one was to go: again until nothing changes.
+    function at(r) { return r.key ? events[r.key] : r; }
+    function busy(r) {
+      if (!r.on || (r.key && events[r.key].date === r.date)) return false;
+      var k = keys.filter(function (k) { return k !== r.key && events[k].date === r.date && clash(at(r), events[k]) && !leaves(k); })[0];
+      var x = !k && out.rows.filter(function (x) { return x !== r && x.sure && x.date === r.date && clash(at(r), at(x)); })[0];
+      if (k) off(r, 'The site already has ' + events[k].title + ' ' + where(events[k]) + '. Is it the same?');
+      else if (x) off(r, 'The calendar also has "' + x.title + '" that day.');
+      return !!(k || x);
+    }
+    while (out.rows.some(busy));
+    out.rows.forEach(function (r) { delete r.e; delete r.later; delete r.sure; delete r.done; });
 
     out.none = ['chapter', 'rush', 'voting', 'initiation', 'philanthropy'].filter(function (t) {
       return !out.rows.some(function (r) { return r.type === t; }) && !keys.some(function (k) { return events[k].type === t; });

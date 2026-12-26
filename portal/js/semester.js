@@ -108,9 +108,10 @@
   function listed(rows) { var known = {}; Object.keys(events).forEach(function (k) { known[k] = events[k].date || ''; }); rows.forEach(function (d) { d.known = known; }); return rows; }
   /** Somebody else has put this one on the site since, or moved it there: the same day and title, or for a chapter any chapter of that day. */
   function twin(d) {
+    var type = (d.key ? events[d.key] : d).type;
     return Object.keys(events).some(function (k) {
       var ev = events[k];
-      return (d.known || {})[k] !== (ev.date || '') && (ev.date || '') === (d.date || '') && (CalendarCore.sameKey(ev.title) === CalendarCore.sameKey(d.title) || (d.type === 'chapter' && ev.type === 'chapter'));
+      return k !== d.key && (d.known || {})[k] !== (ev.date || '') && (ev.date || '') === (d.date || '') && (CalendarCore.sameKey(ev.title) === CalendarCore.sameKey(d.title) || (type === 'chapter' && ev.type === 'chapter'));
     });
   }
   function sortDrafts() { drafts.sort(function (a, b) { return (String(a.date || '9999') + (a.time || '')).localeCompare(String(b.date || '9999') + (b.time || '')); }); }
@@ -234,7 +235,7 @@
       C.values(events).forEach(function (e) { if (e.cal) there[e.cal.id] = true; });
       picked.forEach(function (d) {
         if (d.key) {
-          if (!events[d.key] || events[d.key].recorded || CalendarCore.stamp(events[d.key]) !== d.had) return;
+          if (!events[d.key] || events[d.key].recorded || CalendarCore.stamp(events[d.key]) !== d.had || twin(d)) return;
           moved.push(d.title.trim() + ' to ' + (d.date || 'no date')); days[d.key] = d.date || '';
           var p = at + d.key + '/';
           updates[p + 'date'] = d.date || null; updates[p + 'time'] = d.time || null; updates[p + 'cal'] = d.cal;

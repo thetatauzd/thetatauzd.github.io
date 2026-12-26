@@ -177,7 +177,10 @@ the regent@ script fetches it (`readCalendar`; attendance, standards or admin) a
 - **`cal`** ties an event to its entry: `id` is the entry's own id (with its date for one of a weekly series, `+2` for the second event of one entry), `was`
   the day, time and title it had when it was read in. That is how a second press knows it: the same = nothing to do; the entry moved = a move of
   the same event, which keeps its key and so its excuse requests (not ticked when its title now says something else, or "cancelled"). An entry deleted and made
-  again is a move too, ticked only when its new title is clear. An event without `cal`, typed by hand, is matched by type and day, or by title.
+  again is a move too, ticked only when its new title is clear. An event without `cal`, typed by hand, is matched by its title, a chapter by its day; another one of the same type is only asked about.
+- **A tick**, on a new event or a move, needs all of this (`plan`): a clear title without one of the `DOUBT` words, a day in the semester, a time the site can
+  read, no change by hand on the site, and no other event of that kind on that day, on the site or in the list. An event typed by hand is never
+  ticked for another day. A vote on the evening of a chapter is part of the chapter. Whatever has no tick says why.
 - Never changed: an event with the roll taken (`recorded`). Never undone: a day an officer changed by hand on the site (the calendar has to move
   too, to another day than the site has, and then it is asked, not ticked). Never removed: an event missing from the calendar is only named.
 - Save asks `requireSameTerm`, then compares with the site once more: a roll taken, a day changed (`stamp`) or the same event added or

@@ -148,7 +148,7 @@ eq('and "Chapter #3 + Pinning" stays ticked', C.suggest('Chapter #3 + Pinning')[
 // Its entry was deleted: another one of that name is the same event only when nothing speaks against it
 var april = one('i', '20270410T220000Z', 'Initiation'), jan = one('d', '20270110T220000Z', 'Initiation (deferred PNMs) + Chapter #1');
 site = save({}, plan(ics(april))); p = plan(ics(jan), site);
-eq('the initiation is not moved to the deferred one in January', [show(p)[0], p.rows[0].why], ['- =initiation 2027-01-10 17:00', 'The site has it on Sat Apr 10 at 6:00 PM, which is not on the calendar any more. Tick it to move it to this day. The calendar calls it "Initiation (deferred PNMs) + Chapter #1".']);
+eq('the initiation is not moved to the deferred one in January', [show(p)[0], p.rows[0].why], ['- =initiation 2027-01-10 17:00', 'The site has it on Sat Apr 10 at 6:00 PM, which is not on the calendar any more. The calendar calls it "Initiation (deferred PNMs) + Chapter #1" now.']);
 p = plan(ics(one('j', '20270409T220000Z', 'Initiation (setup)')), site); eq('nor to its setup', show(p), ['- =initiation 2027-04-09 18:00']);
 p = plan(ics(one('j', '20261229T220000Z', 'Initiation')), site); eq('nor to a day before the semester', show(p), ['- =initiation 2026-12-29 17:00']);
 p = plan(ics(one('j', '20270411T220000Z', 'Initiation')), site); eq('made again with a clear title: ticked, and it does not ask to tick it', [show(p), p.rows[0].why], [['x =initiation 2027-04-11 18:00'], 'The site has it on Sat Apr 10 at 6:00 PM, which is not on the calendar any more.']);
@@ -169,6 +169,92 @@ p = plan(ics(one('sp', '20270128T233000Z', 'Speed Dating (Rush) + Voting')), sit
 // Birthdays behind other signs
 p = plan(ics(one('a', '20270208T013000Z', "Chapter #3 - Ann's Birthday"), one('b', '20270213T000000Z', "Speed Dating (Rush) - Ann's bday"), one('c', '20270222T013000Z', "Chapter #5, Ann and Ben's birthday"), one('d', '20270301T013000Z', "Chapter #8 \u2013 Ann Smith (birthday)"), one('e', '20270308T013000Z', "Ann & Ben's birthday: Chapter #9")));
 eq('the event stays, unticked, and no name does', [show(p), p.rows.map(function (r) { return r.title; }), /Ann|Ben|Smith|irthday|bday/.test(JSON.stringify(p))], [['- chapter 2027-02-07 20:30', '- rush 2027-02-12 19:00', '- chapter 2027-02-21 20:30', '- chapter 2027-02-28 20:30', '- chapter 2027-03-07 20:30'], ['Chapter 3', 'Speed Dating', 'Chapter 5', 'Chapter 8', 'Chapter 9'], false]);
+
+// ── Never two of one kind on one evening ──
+function why(p, i) { return p.rows[i || 0].why; }
+var on21 = { title: 'Chapter 5', type: 'chapter', date: '2027-02-21', time: '20:30', cal: { id: 'c5', was: '2027-02-21 20:30 Chapter #5' } }, to23 = one('c5', '20270224T013000Z', 'Chapter #5');
+function typed(title, type, date, time, more) { return Object.assign({ title: title, type: type, date: date, time: time }, more); }
+[['the same chapter typed by hand on the new day', typed('Chapter 5', 'chapter', '2027-02-23', '20:30')], ['another chapter', typed('Chapter 6', 'chapter', '2027-02-23', '20:30')], ['one with the roll taken', typed('Chapter 5', 'chapter', '2027-02-23', '20:30', { recorded: true })]].forEach(function (t) {
+  p = plan(ics(to23), { chapter_5: on21, x: t[1] }); eq('a move to a day that has ' + t[0] + ': not ticked, and said', [show(p), why(p), p.extra], [['- =chapter_5 2027-02-23 20:30'], 'Moved on the calendar. The site has it on Sun Feb 21 at 8:30 PM. The site already has ' + t[1].title + ' on Tue Feb 23 at 8:30 PM. Is it the same?', []]);
+});
+p = plan(ics(one('i', '20270411T200000Z', 'Initiation')), { i: typed('Initiation', 'initiation', '2027-04-10', '16:00', { cal: { id: 'i', was: '2027-04-10 16:00 Initiation' } }), j: typed('Initiation', 'initiation', '2027-04-11', '16:00') }); eq('the same for an initiation', show(p), ['- =i 2027-04-11 16:00']);
+ev = { chapter_5: on21, chapter_6: typed('Chapter 6', 'chapter', '2027-02-28', '20:30', { cal: { id: 'c6', was: '2027-02-28 20:30 Chapter #6' } }) };
+p = plan(ics(one('c5', '20270301T013000Z', 'Chapter #5'), one('c6', '20270222T013000Z', 'Chapter #6')), ev); eq('two chapters that change places are both ticked', show(p), ['x =chapter_6 2027-02-21 20:30', 'x =chapter_5 2027-02-28 20:30']);
+p = plan(ics(one('c5', '20270301T013000Z', 'Chapter #5'), one('c6', '20270308T013000Z', 'Chapter #6 (tentative)')), ev); eq('the second one may not go: then the first one cannot come', show(p), ['- =chapter_5 2027-02-28 20:30', '- =chapter_6 2027-03-07 20:30']);
+p = plan(ics(one('c5', '20270310T013000Z', 'Chapter #5'), one('c6', '20270310T013000Z', 'Chapter #6')), ev); eq('both to one day: neither', show(p).map(function (r) { return r[0]; }), ['-', '-']);
+var week = one('w', '20270207T203000', 'Chapter', ['RRULE:FREQ=WEEKLY;COUNT=3']), vote4 = one('v', '20270214T130000', 'Chapter #4 (First PNM Voting)');
+p = plan(ics(week, vote4)); eq('a weekly chapter and a chapter of its own on one Sunday: neither, and each names the other', [show(p), why(p, 1), why(p, 2)], [['x chapter 2027-02-07 20:30', '- chapter 2027-02-14 13:00', '- chapter 2027-02-14 20:30', 'x chapter 2027-02-21 20:30'], 'The calendar also has "Chapter" that day.', 'The calendar also has "Chapter 4 (First PNM Voting)" that day.']);
+p = plan(ics(week, vote4), { a: typed('Chapter 1', 'chapter', '2027-02-07', '20:30'), b: typed('Chapter 2', 'chapter', '2027-02-14', '20:30'), c: typed('Chapter 3', 'chapter', '2027-02-21', '20:30') }); eq('also when the site has the weekly one', [show(p), why(p)], [['- chapter 2027-02-14 13:00'], 'The site already has Chapter 2 on Sun Feb 14 at 8:30 PM. Is it the same?']);
+p = plan(ics(week, one('v', '20270214T203000', 'Chapter #5 (Pinning)')), { a: typed('Chapter 5', 'chapter', '2027-02-14', '20:30', { recorded: true }) }); eq('or its roll was taken', show(p), ['x chapter 2027-02-07 20:30', '- chapter 2027-02-14 20:30', 'x chapter 2027-02-21 20:30']);
+p = plan(ics(one('a', '20270201T013000Z', 'Chapter #3 (PNM Voting)'), one('b', '20270201T013000Z', 'PNM Voting'))); eq('a vote on the evening of a chapter is part of it: only the chapter is ticked', show(p), ['x chapter 2027-01-31 20:30', '- voting 2027-01-31 20:30']);
+p = plan(ics(one('b', '20270129T020000Z', 'Bid Voting')), { v: typed('Voting Chapter 1', 'voting', '2027-01-28', '21:00') }); eq('the calendar has that vote under another name: asked, and not said to be missing', [show(p), p.extra], [['- voting 2027-01-28 21:00'], []]);
+// ── The calendar did not change, or does not say it ──
+p = plan(ics(week)); site = save({}, p); Object.keys(site).forEach(function (k) { if (site[k].date === '2027-02-14') site[k].time = '13:00'; });
+var halves = [one('w', '20270207T203000', 'Chapter', ['RRULE:FREQ=WEEKLY;COUNT=1']), one('w2', '20270214T203000', 'Chapter', ['RRULE:FREQ=WEEKLY;COUNT=2'])];
+p = plan(ics(halves[0], halves[1]), site); eq('a series cut in two, days and times as before: a time set by hand stays', [p.rows, p.gone, p.already], [[], [], 3]);
+p = plan(ics(halves[0], one('w2', '20270214T200000', 'Chapter', ['RRULE:FREQ=WEEKLY;COUNT=2'])), site); eq('with a new time: ticked only where nobody changed it', show(p), ['- =chapter_2 2027-02-14 20:00', 'x =chapter_3 2027-02-21 20:00']);
+p = plan(ics(one('c5', '20270221T230000Z', 'Initiation + Chapter #5')), { chapter_5: on21 }); eq('a chapter that now comes after an initiation keeps its own time', [p.rows.map(function (r) { return r.title; }), p.already], [['Initiation'], 1]);
+sp = one('sp', '20270129T000000Z', 'Speed Dating (Rush) + Voting');
+p = plan(ics(sp), { v: typed('Speed Dating Voting', 'voting', '2027-01-28', null) }); eq('a vote without a time does not get the one of the rush event', show(p), ['x rush 2027-01-28 19:00']);
+p = plan(ics(sp), { v: typed('Speed Dating Voting', 'voting', undefined, null) }); eq('nor one without a day', p.rows.filter(function (r) { return r.key; }).map(function (r) { return [r.date, r.time]; }), [['2027-01-28', null]]);
+ev = { chapter_2: typed('Chapter 2', 'chapter', '2027-01-31', '20:30', { cal: { id: 'x', was: '2027-01-31 20:30 Chapter #2 + PNM Meeting' } }) };
+p = plan(ics(one('x', '20270202T013000Z', 'Chapter #2 + PNM Meeting (CANCELLED)')), ev); eq('cancelled is seen next to an older word like that, moved', [show(p), /The calendar calls it "Chapter #2 \+ PNM Meeting \(CANCELLED\)" now\.$/.test(why(p))], [['- =chapter_2 2027-02-01 20:30'], true]);
+p = plan(ics(one('x', '20270201T013000Z', 'Chapter #2 + PNM Meeting (CANCELLED)')), ev); eq('... or not', [p.rows, p.names.length], [[], 1]);
+// ── Birthdays ──
+site = save({}, plan(ics(one('c8', '20270301T013000Z', 'Chapter #8'))));
+["Chapter #8 (Ann's birthday) - CANCELLED", "CANCELLED: Chapter #8 (Ann's birthday)", "Chapter #8 (Ann's birthday), cancelled"].forEach(function (t) {
+  p = plan(ics(one('c8', '20270302T013000Z', t)), site); var q = plan(ics(one('c8', '20270301T013000Z', t)), site);
+  eq('cancelled is seen next to a birthday: ' + t, [show(p), /cancelled\)" now/i.test(why(p)), q.rows, q.names.length, /Ann|irthday/.test(JSON.stringify([p, q]))], [['- =chapter_8 2027-03-01 20:30'], true, [], 1, false]);
+});
+p = plan(ics.apply(null, ["Chapter #5 Ann & Ben's birthday", "Chapter #6 (Ann & Ben) birthdays", "Chapter #7 Ann Smith (birthday)", "Chapter #7 (Ann Smith) - birthday", "Chapter #8 for Ann and Ben's birthday", "Chapter #9 | Ann & Ben's birthday", "Chapter Voting Ann & Ben's birthday", "Ann's B Day", "ANN'S BIRTHDAYYY", "Chapter #3 - Ann's B Day"].map(function (t, i) { return one('n' + i, '202702' + (10 + i) + 'T193000', t); })));
+eq('no name gets through, however it is written', [/Ann|ANN|Ben|Smith/.test(JSON.stringify(p)), p.rows.map(function (r) { return (r.on ? 'x ' : '- ') + r.title; }), p.others], [false, ['- Chapter 7', '- Chapter 3'], []]);
+eq('days that are no birthday stay', C.parse(ics.apply(null, ['Bid Day', 'Founders Day', 'Plan B Day', 'Rush Days'].map(function (t, i) { return one('n' + i, '2027021' + i, t); }))).map(function (e) { return e.title; }), ['Bid Day', 'Founders Day', 'Plan B Day', 'Rush Days']);
+
+// ── Made-up calendars that change at random, read again after every change: what must never happen ──
+if (!process.env.CAL_TZ) (function () {
+  var seed = 7, uid = 0, bad = {}, runs = 0;
+  function rnd() { seed = (seed + 0x6D2B79F5) | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+  function upTo(n) { return Math.floor(rnd() * n); }
+  function pick(a) { return a[upTo(a.length)]; }
+  function two(n) { return ('0' + n).slice(-2); }
+  function day(n) { return new Date(Date.UTC(2027, 0, 1 + n)).toISOString().slice(0, 10); }
+  function stampOf(e, i) { return day(e.d + 7 * (i || 0)).replace(/-/g, '') + 'T' + two(e.h) + '3000'; }
+  var titles = ['Chapter #1', 'Chapter #2', 'Chapter #3', 'Chapter #4 (Pinning)', 'Chapter Meeting', 'Info Night #1 (Rush)', 'Speed Dating (Rush) + Voting', 'Initiation', 'Initiation + Chapter #5', 'Philanthropy Event', 'Lock In', 'Bid Voting', 'Rush Event', 'Gala', 'Chapter Room Reservation', "Chapter #6 (Ben's bday)"];
+  var words = [' (Pinning)', ' (CANCELLED)', ' (optional)', ' - rescheduled', ' + PNM Meeting', " - Ann's birthday"];
+  function entry() { var e = { u: 'u' + uid++, t: pick(titles), d: upTo(125), h: 12 + upTo(11) }; if (rnd() < 0.2) { e.t = pick(['Chapter', 'Chapter Meeting', 'Info Night (Rush)']); e.n = 3 + upTo(6); } return e; }
+  function file(all) { return ics.apply(null, all.map(function (e) { return one(e.u, stampOf(e), e.t, e.n ? ['RRULE:FREQ=WEEKLY;COUNT=' + e.n] : []); })); }
+  function chapter(ev) { return ev.type === 'chapter' || (ev.type === 'voting' && /chapter/i.test(ev.title)); }
+  function note(what, x) { if (!bad[what]) bad[what] = x; }
+  for (var r = 0; r < 250; r++) {
+    var all = [], ev = {}, hand = {}, i;
+    for (i = 0; i < 3 + upTo(8); i++) all.push(entry());
+    if (rnd() < 0.4) ev.typed = { title: pick(['Chapter 2', 'Initiation', 'Info Night 1', 'Speed Dating Voting']), type: 'chapter', date: day(10 + upTo(110)), time: '19:00' };
+    if (ev.typed) ev.typed.type = { C: 'chapter', I: 'rush', S: 'voting' }[ev.typed.title[0]]; if (ev.typed && ev.typed.title === 'Initiation') ev.typed.type = 'initiation';
+    for (var round = 0; round < 4; round++) {
+      var text = file(all), q = plan(text, ev, '2027-01-11', '2027-05-07'), next = save(ev, q), ks = Object.keys(next); runs++;
+      q.rows.forEach(function (x) {
+        if (x.on && /cancel|optional|resched|reserv/i.test(x.cal.was)) note('ticked though the title speaks against it', x);
+        if (!x.on && !x.why) note('no tick and no reason', x);
+        if (x.on && x.key && hand[x.key] && hand[x.key] !== ev[x.key].cal.was.split(' ').slice(0, 2).join(' ')) note('ticked over a change by hand', x);
+      });
+      ks.forEach(function (a, n) { ks.slice(n + 1).forEach(function (b) {
+        var A = next[a], B = next[b]; if (!A.date || A.date !== B.date || (ev[a] && ev[b] && ev[a].date === ev[b].date)) return;
+        if (C.sameKey(A.title) === C.sameKey(B.title) || (chapter(A) && chapter(B))) note('two of one kind on one evening after Save', [A, B]);
+      }); });
+      Object.keys(ev).forEach(function (k) { if (ev[k].recorded && JSON.stringify(ev[k]) !== JSON.stringify(next[k])) note('changed after its roll was taken', k); });
+      if (/Ann|Ben|irthday|bday/.test(JSON.stringify(q))) note('a name', q);
+      if (plan(text, next, '2027-01-11', '2027-05-07').rows.some(function (x) { return x.on; })) note('still ticked after Save', show(q));
+      ev = next;
+      ks.forEach(function (k) { if (rnd() < 0.04) ev[k].recorded = true; else if (ev[k].cal && !ev[k].recorded && rnd() < 0.06) { ev[k].time = two(12 + upTo(11)) + ':15'; hand[k] = ev[k].date + ' ' + ev[k].time; } });
+      for (i = 0; i < 1 + upTo(3); i++) {
+        var e = pick(all), what = upTo(7);
+        if (what === 0) e.d += pick([-1, 1, 7]); else if (what === 1) e.h = 12 + upTo(11); else if (what === 2) e.t += pick(words); else if (what === 3 && all.length > 1) all.splice(all.indexOf(e), 1);
+        else if (what === 4) e.u = 'u' + uid++; else if (what === 5) { e.u = 'u' + uid++; e.d += pick([1, 2, -1]); } else all.push(entry());
+      }
+    }
+  }
+  eq('1,000 readings of 250 calendars', [runs, bad], [1000, {}]);
+}());
 
 // ── A whole spring: every kind of entry the chapter writes ──
 var SPRING = ics(one('i', '20270110T220000Z', 'Initiation (deferred PNMs) + Chapter #1'), one('l', '20270113T000000Z', 'Chapter Lock-In'), one('s1', '20270118T010000Z', 'Chapter #1'), one('b', '20270120', "Ann's Birthday"),
@@ -274,6 +360,10 @@ async function setup(db, uid, text, o) {
   db = makeDb(world({ events: { S27: { chapter_4: { title: 'Chapter 4', type: 'chapter', date: '2027-02-14', time: '19:00' } } } })); p = await setup(db, 'AD', ics(one('c5', '20270217T003000Z', 'Chapter #5'))); await p.click('btn-cal'); p.tick('Chapter 5', true);
   await p.ops.db.ref('events/S27/chapter_4').update({ date: '2027-02-16', time: '19:30' }); await settle(); await p.click('btn-draft-create');
   eq('no second chapter that evening', [Object.keys(db.get('events/S27')), /^Nothing was saved: the site has changed/.test(p.text('draft-status'))], [['chapter_4'], true]);
+  // The chapter that moves is typed by hand on its new day by somebody else, before Save
+  db = makeDb(world({ events: { S27: { chapter_5: { title: 'Chapter 5', type: 'chapter', date: '2027-02-21', time: '20:30', cal: { id: 'c5', was: '2027-02-21 20:30 Chapter #5' } } } } })); p = await setup(db, 'AD', ics(one('c5', '20270224T013000Z', 'Chapter #5'))); await p.click('btn-cal'); eq('a move is listed with its tick', p.list(), ['x Chapter 5']);
+  await p.ops.db.ref('events/S27/chapter_5_2').set({ title: 'Chapter 5', type: 'chapter', date: '2027-02-23', time: '20:30' }); await settle(); await p.click('btn-draft-create');
+  eq('and is not written next to it', [db.get('events/S27/chapter_5/date'), /^Nothing was saved: the site has changed/.test(p.text('draft-status'))], ['2027-02-21', true]);
   // Weekly meetings after the calendar: the day a chapter is moving to counts
   db = makeDb(world({ events: { S27: { chapter_2: { title: 'Chapter 2', type: 'chapter', date: '2027-02-21', time: '20:30', cal: { id: 'c2', was: '2027-02-21 20:30 Chapter #2' } } } } })); p = await setup(db, 'AD', ics(one('c2', '20270301T013000Z', 'Chapter #2'))); await p.click('btn-cal');
   p.$('wk-first').value = '2027-02-28'; p.$('wk-last').value = '2027-03-14'; p.$('wk-day').value = '0'; p.$('wk-skip').value = ''; await p.click('btn-wk-fill');

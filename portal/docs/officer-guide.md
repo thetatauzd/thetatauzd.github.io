@@ -423,17 +423,18 @@ Open it with the settings capability (step 1) or the attendance capability (step
   held for everyone, admins included, and the preview says why.
 - Without the finance capability the dues and carry boxes are off.
 - **Change the dates** corrects the first and last day of the semester that is running. Hours dated before the first day are refused.
-- **Get events from the calendar** (step 2; attendance or standards) reads the chapter's Google calendar and fills a list. Nothing is on the
+- **Get events from the calendar** (step 2) reads the chapter's Google calendar and fills a list. Nothing is on the
   site until you press **Save the ticked events**. A tick means the title says clearly what it is. Without a tick, the line under the title says
   why: read the calendar entry, press **edit** if something is wrong, then tick it or leave it. One entry for two events ("Speed Dating (Rush) +
   Voting") gives two lines: set when the second one starts.
 - The notes above the list say what looks missing: weeks without a chapter, no philanthropy event, an event that is on the site but not on the
   calendar any more. **Other entries on the calendar** are those without demerits; **add** puts one in the list after all. Birthdays are never read in.
-- **Press it again** whenever the calendar changed. Events already saved are not doubled: only what is new or moved is listed. A move keeps the event and
+- **Press it again** whenever the calendar changed. Events already saved are not doubled: the list has what is new or moved, and again what you left without a tick. A move keeps the event and
   the excuse requests filed for it. An event with attendance taken is never changed, and nothing is ever removed for you.
 - **Titles the site understands**: "Chapter #5", "Chapter #5 (Pinning)", "Info Night #1 (Rush)", "Speed Dating (Rush) + Voting", "Bid Voting",
   "Initiation", "Philanthropy Event", "Lock In". Put (Rush) behind every rush event brothers have to come to. A longer name such as "Philanthropy Car
-  Smash" is listed without a tick. So is every title with "reservation", "setup", "optional", "not", "moved", "cancelled" or a question mark in it.
+  Smash" is listed without a tick. So is every title with "reservation", "setup", "optional", "not", "moved", "cancelled" or a question mark in it, and
+  every second chapter on one day.
 - Step 3 (zip and clear old photos) is admin only. Save the zip to the exec-only Drive folder (it holds every excuse
   reason and photo, and every brother's demerits and balances), never a folder brothers can open.
 
