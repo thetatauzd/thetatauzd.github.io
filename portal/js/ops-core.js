@@ -134,6 +134,8 @@
       });
     }
     merge(out, stored || {});
+    // Only a semester's own numbers (termSettings) can ask for service events. Chapter Settings saves all numbers at once, so an old 3 may still be stored there.
+    if (!out.termRules) out.policy.service.eventsRequired = DEFAULTS.policy.service.eventsRequired;
     return out;
   }
 
@@ -967,14 +969,14 @@
    * change: what Approve would save as the card is filled in ({ hours, kind, countsAsEvent }), or null while the hours would be refused
    * (then the rows only say where he is now). summary: entries -> serviceSummary or pdSummary, with that semester's numbers; owes: false
    * for someone who owes no hours. pick: nobody said internal or external yet, so the card asks for that instead of guessing where the
-   * hours go. done: this entry is the one that completes his hours. unmarked: approved hours nobody marked with a kind.
+   * hours go. done: this entry is the one that completes his hours (not: the events of Fall 2026). unmarked: approved hours nobody marked with a kind.
    */
   function approvalPreview(entries, id, change, summary, owes) {
     var after = Object.assign({}, entries), now = summary(entries), then;
     after[id] = Object.assign({}, after[id], change, { status: 'approved' });
     then = summary(after);
     var pick = !!(change && owes && now.kinds && !serviceKind(after[id].kind));
-    return { rows: goalRows(now, change && !pick ? then : null, owes), pick: pick, done: !!(change && owes && !pick && then.met && !now.met), unmarked: owes && now.kinds ? now.unmarkedHours : 0 };
+    return { rows: goalRows(now, change && !pick ? then : null, owes), pick: pick, done: !!(change && owes && !pick && now.hoursShort > 0 && !then.hoursShort), unmarked: owes && now.kinds ? now.unmarkedHours : 0 };
   }
   /** Rows of goalRows for a page: the name, the numbers and a bar, full at the goal; what an entry would add is striped. */
   function goalsHtml(rows) {

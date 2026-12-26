@@ -26,6 +26,9 @@ function top(db, t) { return Object.values(db.get('serviceBoard/' + (t || 'S27')
 // The review cards (js/review-card.js): the kind that is picked, picking one, and the goals in words: 'Internal 0 > 3 of 4'.
 function kindOf(c) { var b = c.querySelector('.rv-k.selected'); return b ? b.getAttribute('data-v') : ''; }
 function pickKind(c, v) { c.querySelectorAll('.rv-k').forEach(function (b) { if (b.getAttribute('data-v') === v) b.fire('click'); }); }
+/** A press as a browser does it: nothing happens on a button that is off. */
+function press(b) { if (!b.disabled) b.fire('click'); }
+function note(c) { return [c.querySelector('.rv-why').classList.contains('hidden') ? 'closed' : c.querySelector('.rv-why-label').textContent, c.querySelectorAll('.rv-act')[1].textContent, c.querySelector('.rv-hours').value]; }
 function setHours(c, v) { c.querySelector('.rv-hours').value = v; c.querySelector('.rv-hours').fire('input'); }
 function goals(c) { return c.querySelectorAll('.rv-total .hb').map(function (e) { return e.querySelector('.hb-name').textContent + ' ' + e.querySelector('.hb-num').textContent.replace(/ ?\u2192now, if approved ?/, ' > ').replace(/ ?\u2713done/, ' done'); }).concat(c.querySelectorAll('.rv-total .rv-line').map(function (e) { return e.textContent; })).join(' | '); }
 
@@ -60,7 +63,7 @@ function goals(c) { return c.querySelectorAll('.rv-total .hb').map(function (e) 
   card.querySelector('.rv-note').value = 'No proof'; card.querySelector('.rv-note').fire('input'); await p.click(card.querySelectorAll('.rv-act')[1]);
   eq('the second press denies, with the note; it needs no kind', [db.get('service/S27/B/b3/status'), db.get('service/S27/B/b3/reviewNote')], ['denied', 'No proof']);
   db.put('service/S27/B/b4', { eventName: 'Another', hours: 1, date: '2027-02-10', status: 'pending', kind: 'internal', vouchedBy: 'x', submittedAt: 7 }); p = await open('service', db, 'SV'); card = p.all('#rv-list .rv-item')[1];
-  card.querySelector('.rv-add').fire('click'); eq('"Add a note" opens the box', [card.querySelector('.rv-why').classList.contains('hidden'), card.querySelector('.rv-why-label').textContent, card.querySelector('.rv-add').classList.contains('hidden')], [false, 'Note', true]);
+  card.querySelector('.rv-add').fire('click'); eq('"Add a note" opens the box', [card.querySelector('.rv-why').classList.contains('hidden'), card.querySelector('.rv-why-label').textContent, card.querySelector('.rv-add').classList.contains('hidden')], [false, 'Note (they will read it)', true]);
   card.querySelector('.rv-note').value = 'Not service'; await p.click(card.querySelectorAll('.rv-act')[1]); eq('somebody who already wrote why is not asked again', db.get('service/S27/B/b4/status'), 'denied');
 
   // ── What he has now, and what he has if this is approved ──
@@ -139,6 +142,48 @@ function goals(c) { return c.querySelectorAll('.rv-total .hb').map(function (e) 
   eq('approving one card keeps what the chair changed on another', [p.all('#rv-list .rv-item').length, kindOf(card), card.querySelector('.rv-hours').value, card.querySelector('.rv-note').value, card.querySelector('.rv-why').classList.contains('hidden')], [1, 'external', '4', 'long day', false]);
   await p.click(card.querySelectorAll('.rv-act')[0]); eq('and it is what gets saved', ['kind', 'hours', 'reviewNote'].map(function (k) { return db.get('service/S27/A/c2/' + k); }), ['external', 4, 'long day']);
 
+  // the same for what the note box asks, and for a Deny that waits for its reason
+  var SENT = 'They sent 1 h. Why the change? (optional, they will read it)', WHY = 'Why not? They will read this.', NOTE = 'Note (they will read it)';
+  w = world(); w.service.S27.A = {}; ['c1', 'c2', 'c3', 'c4'].forEach(function (k, n) { w.service.S27.A[k] = done(1, { status: 'pending', kind: 'internal', submittedAt: n }); }); db = makeDb(w); p = await open('service', db, 'SV'); cs = p.all('#rv-list .rv-item');
+  setHours(cs[1], '4'); await p.click(cs[2].querySelectorAll('.rv-act')[1]); await p.click(cs[0].querySelectorAll('.rv-act')[0]); cs = p.all('#rv-list .rv-item');
+  eq('after another approval a card still says what was sent, and Deny still waits for its reason', cs.map(note), [[SENT, 'Deny', '4'], [WHY, 'Deny now', '1'], ['closed', 'Deny', '1']]);
+  setHours(cs[0], '1'); eq('the hours changed back: nothing left to explain', note(cs[0]), [NOTE, 'Deny', '1']); setHours(cs[0], '1.0'); eq('1.0 is 1', note(cs[0])[0], NOTE);
+  setHours(cs[1], '3'); eq('other hours after Deny: it still asks why not, as the button says', note(cs[1]), [WHY, 'Deny now', '3']);
+  await p.click(cs[1].querySelectorAll('.rv-act')[1]); eq('and the next press denies', db.get('service/S27/A/c3/status'), 'denied');
+  // two quick presses, a slow line and a refused save
+  function logged() { return Object.values(db.get('changeLog/S27') || {}).length; }
+  var before = logged(); cs = p.all('#rv-list .rv-item'); press(cs[0].querySelectorAll('.rv-act')[0]); press(cs[0].querySelectorAll('.rv-act')[0]); press(cs[0].querySelectorAll('.rv-act')[1]); await settle();
+  eq('pressed twice: saved and logged once, and no message that says otherwise', [db.get('service/S27/A/c2/status'), logged() - before, p.text('rv-status'), p.text('rv-count')], ['approved', 1, '', '1 pending']);
+  ['c5', 'c6'].forEach(function (k, n) { db.put('service/S27/A/' + k, done(1, { status: 'pending', kind: 'internal', submittedAt: 10 + n })); }); p = await open('service', db, 'SV'); cs = p.all('#rv-list .rv-item');
+  db.stalled = function (k, at) { return k === 'update' && /c5$/.test(at); }; press(cs[1].querySelectorAll('.rv-act')[0]); await settle(); press(cs[0].querySelectorAll('.rv-act')[0]); await settle(); cs = p.all('#rv-list .rv-item');
+  eq('drawn again while another card is being saved: its buttons stay off', cs.map(function (c) { return c.querySelectorAll('.rv-act').map(function (b) { return !!b.disabled; }); }), [[true, true], [false, false]]);
+  db.fails = function (k, at) { return k === 'update' && /c5$/.test(at); }; db.resume(); await settle(); cs = p.all('#rv-list .rv-item');
+  eq('refused: the card that is on the page now says so, and can be tried again', [cs[0].querySelector('.rv-msg').textContent, cs[0].querySelectorAll('.rv-act').map(function (b) { return !!b.disabled; }), db.get('service/S27/A/c5/status')], ['PERMISSION_DENIED: Permission denied', [false, false], 'pending']);
+  db.fails = false; await p.click(cs[0].querySelectorAll('.rv-act')[0]); eq('and then it is saved', db.get('service/S27/A/c5/status'), 'approved');
+
+  // ── Fall 2026 while it is still the open semester: its events are ticked, kept and saved everywhere ──
+  function fall(o) { w = world(); w.settings = { currentTerm: 'F26', sheetPolicy: { term: 'F26', policy: { service: { eventsRequired: 3 } } } }; w.terms = { F26: { label: 'Fall 2026' } }; w.service = { F26: { A: o } }; return makeDb(w); }
+  function f26(id, o) { return done(2, Object.assign({ date: '2026-11-0' + id, eventName: 'Drive ' + id }, o)); }
+  db = fall({ e1: f26(1, { status: 'pending', kind: 'internal', submittedAt: 1 }), e2: f26(2, { status: 'pending', kind: 'internal', submittedAt: 2 }) }); p = await open('service', db, 'SV', { now: '2026-12-10T17:00:00.000Z' }); card = p.all('#rv-list .rv-item')[1];
+  card.querySelector('.rv-counts').checked = false; card.querySelector('.rv-counts').fire('change'); await p.click(p.all('#rv-list .rv-act')[0]); card = p.all('#rv-list .rv-item')[0];
+  eq('a tick taken off stays off when another card is approved', [card.getAttribute('data-id'), card.querySelector('.rv-counts').checked, note(card)[0]], ['e2', false, 'closed']);
+  await p.click(card.querySelectorAll('.rv-act')[0]); eq('and is saved, the other one as ticked', [db.get('service/F26/A/e1/countsAsEvent'), db.get('service/F26/A/e2/countsAsEvent')], [true, false]);
+  async function bulk(name, tick) {
+    p.$('bk-event').value = name; p.$('bk-hours').value = '1'; p.$('bk-date').value = p.$('bk-date').max || '2027-02-14'; p.$('bk-kind').value = 'internal'; p.$('bk-counts').checked = tick;
+    p.all('.bk-cb').forEach(function (c) { if (c.getAttribute('data-uid') === 'B') { c.checked = true; c.fire('change'); } }); await p.click('btn-bulk');
+    return Object.values(db.get('service/' + db.get('settings/currentTerm') + '/B') || {}).filter(function (e) { return e.eventName === name; }).map(function (e) { return 'countsAsEvent' in e ? e.countsAsEvent : 'not said'; });
+  }
+  eq('hours credited in bulk say it too, as ticked', [p.hidden('bk-events'), await bulk('Build day', true), await bulk('Tabling', false)], [false, [true], [false]]);
+  p = await open('member', db, 'SV', { search: '?uid=A', now: '2026-12-10T17:00:00.000Z' }); eq('Member Record has the tick', p.all('.sv-ev').length, 2);
+  function of(sel) { return p.all(sel).filter(function (b) { return b.getAttribute('data-id') === 'e1'; })[0]; }
+  of('.sv-ev').checked = false; await p.click(of('.sv-save')); eq('and saves it', [db.get('service/F26/A/e1/countsAsEvent'), of('.sv-ev').checked], [false, false]);
+  p = await open('service', db, 'SV', { now: '2026-12-10T17:00:00.000Z' }); p = await open('service-board', db, 'A'); has('its leaderboard names the events', p.text('sb-note'), / have all their hours and events\.$/);
+  // an old 3 that Chapter Settings once saved with everything else asks nobody for events
+  w = world(); w.settings.policy = { service: { eventsRequired: 3, pnmEvents: 3 } }; w.service.S27 = { B: { i: done(4, { kind: 'internal' }), e: done(8, { kind: 'external' }), n: done(1, { status: 'pending', kind: 'internal' }) } }; db = makeDb(w); p = await open('service', db, 'SV');
+  eq('an old 3 in Chapter Settings: no events on Service hours', [/event/i.test(p.text('pg-sum') + p.text('pg-list')), p.all('.rv-counts').length, p.hidden('bk-events'), /^Done1 of/.test(p.text('pg-sum')), await bulk('Build day', true)], [false, 0, true, true, ['not said']]);
+  p = await open('member', db, 'SV', { search: '?uid=B' }); eq('nor on Member Record', [p.all('.sv-ev').length, /of 3 events/.test(p.text('m-tiles'))], [0, false]);
+  p = await open('log-service', db, 'B'); eq('nor for the brother', [p.text('sv-left'), /event/i.test(p.text('sv-rule') + p.text('sv-explain'))], ['0', false]);
+
   // ── Member Record ──
   db = makeDb(world()); p = await open('member', db, 'SV', { search: '?uid=A' });
   eq('an entry from before says it is not marked', p.all('.sv-k')[0].value, ''); p.all('.sv-k')[0].value = 'internal'; p.all('.sv-h')[0].value = '6'; await p.click(p.all('.sv-save')[0]);
@@ -152,7 +197,7 @@ function goals(c) { return c.querySelectorAll('.rv-total .hb').map(function (e) 
   eq('places, names, class, kinds and hours; a dash when nobody said which kind', rows(), ['Place|Name|Internal|External|Hours', '1|Ann ExampleBeta1 internal, 0 external|1|0|6', '1|Sam ChairAlpha0 internal, 6 external|0|6|6', '3|Ben <b>Example</b>|—|—|2']);
   eq('a name is text', p.all('#sb-top b').length, 0);
   eq('his own row and his own line', [p.all('.sb-me').length, p.text('sb-mine')], [1, 'You have 6 hours, number 1.']);
-  has('the totals', p.text('sb-note'), /^About 10 hours approved in all\. 0 of 6 have all their hours and events\.$/);
+  has('the totals', p.text('sb-note'), /^About 10 hours approved in all\. 0 of 6 have all their hours\.$/);
   eq('no class while an average would give two brothers away', p.hidden('sb-classes-card'), true);
   eq('it reads the board and his own hours, nobody else\'s', p.reads.filter(function (r) { return /service/i.test(r); }).sort(), ['service/S27/A', 'serviceBoard/S27']);
   eq('the term before can be picked', [p.hidden('sb-pick'), p.$('sb-which').children.map(function (o) { return o.textContent; })], [false, ['Spring 2027', 'Fall 2026']]);

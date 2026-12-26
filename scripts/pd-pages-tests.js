@@ -75,6 +75,18 @@ function row(pg, key) { return pg.all('#pk-tbody tr').filter(function (t) { retu
   has('what he already has is named, so the same talk twice shows', cs[0].textContent, /Already approved: Acme \(Internship, 2 h\)\./); eq('and nothing is said when there is nothing', /approved yet|Already approved/.test(cs[1].textContent), false);
   await p.click(cs[1].querySelectorAll('.rv-act')[1]); eq('Deny first asks why', [p.db.get('pdHours/S27/AD/z/status'), cs[1].querySelector('.rv-why').classList.contains('hidden')], ['pending', false]); await p.click(cs[1].querySelectorAll('.rv-act')[1]); eq('and denies on the second press', p.db.get('pdHours/S27/AD/z/status'), 'denied');
 
+  // two at once: what is typed on one card stays while another is approved, two quick presses save once, and an old page overturns nothing
+  function press(b) { if (!b.disabled) b.fire('click'); }
+  w = world(); w.directory.A.status = 'active'; w.pdHours = { S27: { A: { x: pdE(1, 'pending', { submittedAt: 1 }) }, B: { y: pdE(4, 'pending', { submittedAt: 2 }), z: pdE(3, 'pending', { submittedAt: 3 }) } } }; db = makeDb(w); p = await open('pd-hours', db, 'AD'); cs = p.all('#rv-list .rv-item');
+  cs[1].querySelector('.rv-hours').value = '1'; cs[1].querySelector('.rv-hours').fire('input'); cs[1].querySelector('.rv-note').value = 'Only one hour'; cs[1].querySelector('.rv-note').fire('input');
+  press(cs[0].querySelectorAll('.rv-act')[0]); press(cs[0].querySelectorAll('.rv-act')[0]); await settle(); cs = p.all('#rv-list .rv-item');
+  eq('pressed twice: logged once', Object.values(db.get('changeLog/S27')).length, 1);
+  eq('approving one PD card keeps what is typed on another', [cs.length, cs[0].querySelector('.rv-hours').value, cs[0].querySelector('.rv-note').value, cs[0].querySelector('.rv-why-label').textContent, goals(cs[0])], [2, '1', 'Only one hour', 'They sent 4 h. Why the change? (optional, they will read it)', 'Hours 0 > 1 of 5']);
+  await p.click(cs[0].querySelectorAll('.rv-act')[0]); eq('and it is what gets saved', [db.get('pdHours/S27/B/y/hours'), db.get('pdHours/S27/B/y/reviewNote')], [1, 'Only one hour']);
+  db.put('pdHours/S27/B/z/status', 'denied'); db.put('pdHours/S27/B/z/reviewNote', 'Same talk twice'); await p.click(p.all('#rv-list .rv-act')[0]);
+  eq('what another officer decided meanwhile stays, and the page says so', [db.get('pdHours/S27/B/z/status'), db.get('pdHours/S27/B/z/reviewNote'), p.text('rv-status'), p.text('rv-count')], ['denied', 'Same talk twice', "Ben Example's entry was taken back or already reviewed, so nothing was changed.", 'nothing pending']);
+  db.put('pdHours/S27/A/k', pdE(1, 'pending')); p = await open('pd-hours', db, 'AD'); db.put('pdHours/S27/A/k', null); await p.click(p.all('#rv-list .rv-act')[0]); eq('and one that was taken back does not come back', [db.get('pdHours/S27/A/k'), /taken back/.test(p.text('rv-status'))], [null, true]);
+
   // a late entry: the closed semester's own numbers and its own pledges; a deleted account has no goal
   w = world(); w.settings.currentTerm = 'F27'; w.terms.F27 = { label: 'Fall 2027', startDate: '2027-02-15' }; Object.assign(w.terms.S27, { status: 'closed', closedAt: '2027-05-10T12:00:00.000Z', pnmSaved: true, pnm: { B: true }, policy: { policy: { pd: { hoursRequired: 3 } } } });
   w.pdHours = { S27: { A: { x: pdE(1, 'pending', { submittedAt: 1 }) }, B: { x: pdE(1, 'pending', { submittedAt: 2 }) }, GONE: { x: pdE(1, 'pending', { submittedAt: 3 }) } }, F27: { GONE: { y: pdE(2, 'pending', { submittedAt: 4 }) } } };

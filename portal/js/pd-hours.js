@@ -78,7 +78,7 @@
         facts: [esc(proof), PortalPhotos.photoIdList(e.photoIds).length || e.vouchedBy ? '' : '<span class="rv-missing">No photo or voucher</span>', esc(alreadyText(e))],
         photos: PortalPhotos.buttonsHtml('pd', e.term, e.uid, e.photoIds), hours: e.hours });
     }).join('') : '<p class="section-empty">All caught up.</p>';
-    $('rv-list').querySelectorAll('.rv-item').forEach(showTotals);
+    $('rv-list').querySelectorAll('.rv-item').forEach(function (card) { Card.restore(card); showTotals(card); });
     PortalPhotos.wire($('rv-list'));
     if (pending.length <= 12) PortalPhotos.loadAll($('rv-list'));
     $('rv-list').querySelectorAll('.rv-act').forEach(function (b) { b.addEventListener('click', review); });
@@ -93,24 +93,20 @@
   }
 
   function review() {
-    var card = this.closest('.rv-item'), msg = card.querySelector('.rv-msg');
-    var uid = card.getAttribute('data-uid'), id = card.getAttribute('data-id'), t = card.getAttribute('data-term'), v = this.getAttribute('data-v');
+    var card = this.closest('.rv-item'), uid = card.getAttribute('data-uid'), id = card.getAttribute('data-id'), t = card.getAttribute('data-term'), v = this.getAttribute('data-v');
     var entry = (((t === term ? all.pdHours : prevPd) || {})[uid] || {})[id] || {};
-    function say(m) { msg.textContent = m; msg.className = 'status-line rv-msg error'; }
-    msg.textContent = ''; msg.className = 'status-line rv-msg';
-    setStatus('rv-status', '');
+    Card.say(card, ''); setStatus('rv-status', '');
     if (v === 'denied' && Card.asksWhy(card)) return;
     var upd = { status: v, reviewedBy: me.uid, reviewedByName: me.name || '', reviewedAt: new Date().toISOString(), reviewNote: card.querySelector('.rv-note').value.trim() };
     if (v === 'approved') {
       var raw = card.querySelector('.rv-hours').value, hoursProblem = C.serviceHoursProblem(raw);
-      if (hoursProblem) return say(hoursProblem);
+      if (hoursProblem) return Card.say(card, hoursProblem);
       var problem = isDated(entry) ? C.serviceDateProblem(entry.date, C.ymd(new Date()), termRecFor(t)) : null;
-      if (problem === 'future' || problem === 'before-term') return say('This entry\'s date is ' + problemText(termLabel(t), problem) + '. Deny it, or ask for it to be sent again with the right date.');
+      if (problem === 'future' || problem === 'before-term') return Card.say(card, 'This entry\'s date is ' + problemText(termLabel(t), problem) + '. Deny it, or ask for it to be sent again with the right date.');
       upd.hours = parseFloat(raw);
     }
-    var buttons = card.querySelectorAll('.rv-act');
-    buttons.forEach(function (x) { x.disabled = true; });
-    PortalOps.db.ref('pdHours/' + t + '/' + uid + '/' + id).update(upd).then(function () {
+    Card.save(card, PortalOps.db.ref('pdHours/' + t + '/' + uid + '/' + id), upd, function (saved) {
+      if (!saved) return reload().then(function () { setStatus('rv-status', name(uid) + '\'s entry was taken back or already reviewed, so nothing was changed.', 'error'); });
       PortalOps.logChange(t, 'pd', uid, v + (v === 'approved' ? ' ' + upd.hours + 'h PD' : ' PD entry') + ' for ' + name(uid), me);
       setStatus('rv-status', (v === 'approved' ? 'Approved ' + upd.hours + ' h for ' : 'Denied for ') + name(uid) + (t !== term ? ' (' + termLabel(t) + ')' : '') + '.' + (v === 'approved' && t !== term ? carriedText(t, term) : ''), 'success');
       if (v === 'approved' && t !== term) PortalOps.updateBoard('pd', me, t);
@@ -118,7 +114,7 @@
         var more = v === 'approved' && t === term ? carriedText(t, PortalOps.currentTerm()) : '';
         if (more) setStatus('rv-status', 'Approved ' + upd.hours + ' h for ' + name(uid) + ' (' + termLabel(t) + ').' + more, 'success');
       });
-    }).catch(function (err) { buttons.forEach(function (x) { x.disabled = false; }); say(err.message || 'Could not save. Try again.'); });
+    });
   }
 
   // ── Progress ──
@@ -218,7 +214,7 @@
       term = PortalOps.currentTerm();
       $('bk-date').value = C.ymd(new Date());
       $('bk-date').max = C.ymd(new Date());
-      Card.wire($('rv-list'), function (card, onlyNote) { if (!onlyNote) showTotals(card); });
+      Card.wire($('rv-list'), showTotals);
       $('btn-bulk').addEventListener('click', bulkCredit);
       $('bk-kind').addEventListener('change', kindHours);
       $('bk-search').addEventListener('input', renderBulkList);

@@ -1070,8 +1070,9 @@ t(function () { var w = world(); delete w.updateWindows; return page({ me: ADMIN
 }); });
 
 // ── 8. The numbers are the ones Start always wrote: a chapter with everybody in it, closing S27 (12 hours split 4 and 8,
-// 5 PD hours). WAS is what the Start before the names, ticks and second reading (main, 6a40bd3) wrote for it, copied from a run;
-// only the notes say Spring 2027 now, where they said S27. ──
+// 5 PD hours). WITH_EVENTS is what the Start before the names, ticks and second reading (6a40bd3) wrote for it, copied from a run, when
+// every semester asked for 3 service events; only the notes say Spring 2027 now, where they said S27. A semester whose own numbers still
+// ask for them has to give exactly that. WAS is the same without the events. ──
 function hoursRow(hours, kind, status, date) { return { hours: hours, kind: kind, status: status || 'approved', date: date || '2027-03-10', eventName: 'Example drive', countsAsEvent: true, submittedAt: '2027-03-11T15:00:00.000Z' }; }
 function pdRow(hours, status) { return { hours: hours, kind: 'interview', title: 'Example Works', status: status || 'approved', submittedAt: '2027-03-11T15:00:00.000Z' }; }
 function everybody() {
@@ -1122,6 +1123,15 @@ var WAS = {
   S4: [4, 'Service shortfall: 10h (4 internal, 6 external) in Spring 2027; PD hours: 3 of 5 in Spring 2027'],
   S5: [17, 'Service shortfall: 0h (0 internal, 0 external) in Spring 2027; PD hours: 0 of 5 in Spring 2027']
 };
+var WITH_EVENTS = {
+  C3: [19, 'Service shortfall: 2h (2 internal, 0 external) / 1 events in Spring 2027; PD hours: 0 of 5 in Spring 2027'],
+  L1: [8, 'Service shortfall: 8h (0 internal, 8 external) / 1 events in Spring 2027'],
+  S2: [10, 'Service shortfall: 11h (1 internal, 10 external) / 1 events in Spring 2027; PD hours: 2 of 5 in Spring 2027'],
+  S3: [5.75, 'Service shortfall: 10.75h (3.5 internal, 7.25 external) / 1 events in Spring 2027; PD hours: 4.5 of 5 in Spring 2027'],
+  S4: [8, 'Service shortfall: 10h (4 internal, 6 external) / 1 events in Spring 2027; PD hours: 3 of 5 in Spring 2027'],
+  S5: [23, 'Service shortfall: 0h (0 internal, 0 external) / 0 events in Spring 2027; PD hours: 0 of 5 in Spring 2027'],
+  S6: [4, 'Service shortfall: 12h (0 internal, 0 external) / 1 events in Spring 2027']
+};
 /** Sets the clock for one test and puts it back after. */
 function at(when, fn) { t(function () { clock = when; return Promise.resolve(fn()).then(function () { clock = NOW; }); }); }
 function rollsOf(u, id) { var out = {}; keys(u, 'rollover/' + id + '/').forEach(function (k) { out[k.split('/')[2]] = [u[k].points, u[k].note]; }); return out; }
@@ -1145,9 +1155,21 @@ at(AUG, function () { return page({ me: ADMIN, world: everybody() }).then(functi
     return p.start();
   }).then(function () {
     var u = p.startUpdate();
-    eq('everybody: the roll-overs Start writes: the points main wrote, and its notes with the name of the semester', rollsOf(u, 'F27'), WAS);
+    eq('everybody: the roll-overs Start writes: hours and PD hours, with the name of the semester in the note', rollsOf(u, 'F27'), WAS);
     eq('everybody: the closed semester keeps who was on pledge rules', p.db.read('terms/S27/pnm'), { N1: true, P1: true, P2: true });
     eq('everybody: the log', p.db.read('changeLog/F27/' + Object.keys(p.db.read('changeLog/F27'))[0]).detail, 'Started Fall 2027 from Spring 2027: 6 roll-overs, dues charged, 1 balance carried, 4 statuses changed');
+  });
+}); });
+
+at(AUG, function () { var w = everybody(); w.settings.sheetPolicy = { term: 'S27', policy: { service: { eventsRequired: 3 } } }; return page({ me: ADMIN, world: w }).then(function (p) {
+  return p.preview(F27_DAYS).then(function () { return p.start(); }).then(function () {
+    eq('everybody, a semester whose own numbers ask for 3 events: the points and notes Start always wrote', rollsOf(p.startUpdate(), 'F27'), WITH_EVENTS);
+    eq('... and it closes with that rule', p.db.read('terms/S27/policy/policy/service/eventsRequired'), 3);
+  });
+}); });
+at(AUG, function () { var w = everybody(); w.settings.policy.service = { eventsRequired: 3 }; return page({ me: ADMIN, world: w }).then(function (p) {
+  return p.preview(F27_DAYS).then(function () { return p.start(); }).then(function () {
+    eq('everybody, an old 3 that Chapter Settings saved with everything else: nobody pays for events', [rollsOf(p.startUpdate(), 'F27'), p.db.read('terms/S27/policy/policy/service/eventsRequired')], [WAS, 0]);
   });
 }); });
 

@@ -133,7 +133,12 @@
     eq('Paid dues add no demerits', payDemPaid.paymentDemerits, 0);
 
     // Service: 12 hours for brothers; shortfall demerits for next term. Fall 2026 asked for 3 events as well: a term of its own numbers (EV).
-    var EV = C.withDefaults({ policy: { service: { eventsRequired: 3 } } });
+    var withSheet = C.withDefaults({}); withSheet.sheetPolicy = { term: 'F26', policy: { service: { eventsRequired: 3 } } };
+    var EV = C.termSettings(withSheet, 'F26');
+    var oldPolicy = C.withDefaults({ policy: { service: { eventsRequired: 3, hoursRequired: 12 } } }), full = { a: { hours: 4, kind: 'internal', status: 'approved' }, b: { hours: 8, kind: 'external', status: 'approved' } };
+    eq('service: a 3 still stored in Chapter Settings asks nobody for events; only a semester of its own numbers does, closed or not',
+      [oldPolicy.policy.service.eventsRequired, C.serviceSummary(full, { policy: { service: { eventsRequired: 3 } } }, { term: 'S27' }).met, EV.policy.service.eventsRequired, C.serviceSummary(full, EV, { term: 'F26' }).shortfallDemerits, C.termSettings(oldPolicy, 'F26', { policy: { service: { eventsRequired: 3 } } }).policy.service.eventsRequired, C.withDefaults(EV).policy.service.eventsRequired],
+      [0, true, 3, 6, 3, 3]);
     var noEv = C.serviceSummary({ s1: { hours: 2, eventId: 'ev1', status: 'approved' } }, S);
     eq('service: no events are asked for, so none are missing and none cost anything', [noEv.eventsRequired, noEv.eventsShort, noEv.shortfallDemerits, C.serviceSummary({ a: { hours: 12, status: 'approved' } }, S).met], [0, 0, 10, true]);
     var svc = C.serviceSummary({ s1: { hours: 2, eventId: 'ev1', status: 'approved' }, s2: { hours: 4, eventId: 'ev2', status: 'pending' } }, EV);
@@ -142,6 +147,12 @@
     eq('service: hours short of 12', svc.hoursShort, 10);
     eq('service: hours alone do not count as an event', svc.eventsShort, 3);
     eq('service: shortfall demerits 10×1 + 3×2', svc.shortfallDemerits, 16);
+    var doneBy = function (had, events, adds) {   // had: approved hours, events: how many events they came from; adds: the hours of the waiting entry, which counts as an event
+      var e = { w: { hours: adds, eventName: 'Waiting', date: '2026-11-20', status: 'pending' } };
+      for (var i = 0; i < events; i++) e['a' + i] = { hours: had / events, eventName: 'E' + i, date: '2026-11-0' + (i + 1), status: 'approved', countsAsEvent: true };
+      return C.approvalPreview(e, 'w', { hours: adds, countsAsEvent: true }, function (l) { return C.serviceSummary(l, EV, { term: 'F26' }); }, true).done;
+    };
+    eq('service: "completes their hours" is about the hours, not about the events of Fall 2026', [doneBy(14, 2, 2), doneBy(10, 1, 2), doneBy(10, 2, 2), doneBy(10, 2, 1)], [false, true, true, false]);
     var svcEv = C.serviceSummary({ a: { hours: 2, eventName: 'Habitat', date: '2026-09-19', status: 'approved', countsAsEvent: true }, b: { hours: 2, eventName: 'habitat ', date: '2026-09-19', status: 'approved', countsAsEvent: true }, c: { hours: 1, eventName: 'Tabling', date: '2026-09-01', status: 'approved' } }, EV);
     eq('service: only entries the chair ticks count as events, same event once', svcEv.distinctEvents, 1);
     var pnmSvc = C.serviceSummary({}, S, { pnm: true });
