@@ -4,7 +4,8 @@
  * Any Google account can write its own pending record, and the rules do not check that the name is text, so the
  * page must still list everyone when a pending name is a number, true or an object: one bad record must not stop
  * every admin from approving, editing or deleting anyone. Delete removes the account with his private member record,
- * profile and photo in one update (OpsCore.accountDeleteWrites), and its confirm says what goes and what stays.
+ * profile and photo in one update (OpsCore.accountDeleteWrites), and its confirm says what goes and what stays. After that
+ * the regent@ script is asked to remove the resume file, for every member; the delete never waits for the script.
  * Each brother's pledge class shows under his name, read from the Family Tree with the Family Tree card's match.
  * Never touches the live database. Every name is invented.
  * Usage: node scripts/admin-tests.js
@@ -27,12 +28,13 @@ function eq(name, got, want) {
  * Loads admin.js on a fresh fake page and resolves with render(users) for that page. render.deleteButton(uid, name)
  * hands back the Delete button's click handler the page attached for that uid; render.log holds the confirm texts and
  * the multi-path updates the page sent (opts.confirm: the answer to every confirm, default yes). opts.tree is what the
- * familyTree/members read gives (default nothing); opts.treeFail makes that read fail. render.rows(name) gives the HTML
+ * familyTree/members read gives (default nothing); opts.treeFail makes that read fail. opts.deleteFails refuses the
+ * delete; opts.script() is what the regent@ script answers (default { removed: 1 }). log.order is what happened, in order. render.rows(name) gives the HTML
  * of the member rows that hold that text; render.search(q) types q into the search box.
  */
 function page(opts) {
   opts = opts || {};
-  var els = {}, log = { confirms: [], updates: [], alerts: [] }, buttons = {};
+  var els = {}, log = { confirms: [], updates: [], alerts: [], order: [] }, buttons = {};
   // A fake element: enough for admin.js to fill tables and keep the Show select's options (the "Show: Other"
   // option is added or removed by value, ahead of the "positions" option).
   function node(props) {
@@ -82,7 +84,11 @@ function page(opts) {
       if (at === 'familyTree/members') return { once: function () {
         return opts.treeFail ? Promise.reject(new Error('PERMISSION_DENIED')) : Promise.resolve({ val: function () { return opts.tree || null; } });
       } };
-      return { on: function (ev, cb) { listener = cb; }, update: function (u) { log.updates.push(JSON.parse(JSON.stringify(u))); return Promise.resolve(); } };
+      return { on: function (ev, cb) { listener = cb; }, update: function (u) {
+        log.order.push('delete');
+        if (opts.deleteFails) return Promise.reject(new Error('PERMISSION_DENIED: Permission denied'));
+        log.updates.push(JSON.parse(JSON.stringify(u))); return Promise.resolve();
+      } };
     } }; } }
   };
   sandbox.window = sandbox;
@@ -94,6 +100,7 @@ function page(opts) {
     ROW_MORE: '<button type="button" class="btn-text row-more" aria-expanded="false">Edit</button>', openRows: function (tbody, list) { return list || []; } };
   sandbox.PortalOps = { loadSettings: function () { return Promise.resolve(settings); }, needsUpgrade: function (u) { return !(u && u.status); },
     currentTerm: function () { return 'F26'; } };
+  sandbox.RegentMail = { removeResume: function (uid) { log.order.push('script ' + uid); return opts.script ? opts.script() : Promise.resolve({ ok: true, removed: 1 }); } };
   vm.runInContext(read('portal/js/admin.js'), context, { filename: 'portal/js/admin.js' });
   return new Promise(function (r) { setTimeout(r, 20); }).then(function () {
     if (!listener) throw new Error('admin.js did not listen to users');
@@ -154,16 +161,42 @@ page().then(function (render) {
     click.call({ getAttribute: function (a) { return a === 'data-uid' ? 'B2' : 'Jordan Pike'; } });
     return new Promise(function (r) { setTimeout(r, 5); }).then(function () {
       eq('Delete: the confirm names what is removed and what stays', render.log.confirms,
-        ['Delete "Jordan Pike"? Their account, private member record (GPA, phone, emails, birthday), profile and photo are removed. Ledger, attendance, status history and semester updates stay. This cannot be undone.']);
+        ['Delete "Jordan Pike"? Their account, private member record (GPA, phone, emails, birthday), profile, photo and uploaded resume are removed. Ledger, attendance, status history and semester updates stay. This cannot be undone.']);
       eq('Delete: ONE update removes users, directory, memberRecords, memberProfiles and memberPhotos for him, nothing else',
         render.log.updates, [{ 'users/B2': null, 'directory/B2': null, 'memberRecords/B2': null, 'memberProfiles/B2': null, 'memberPhotos/B2': null }]);
+      eq('Delete: after it the script is asked for the resume file (it can be there without a link in the profile), and nothing is said', [render.log.order, render.log.alerts], [['delete', 'script B2'], []]);
     });
+  });
+}).then(function () {
+  // The resume file is in the chapter Drive: the script takes it away, after the account is gone.
+  function remove(opts, uid, name) {
+    return page(opts).then(function (render) {
+      render(users('Rowan Vale'));
+      render.deleteButton(uid || 'B2').call({ getAttribute: function (a) { return a === 'data-uid' ? uid || 'B2' : name || 'Jordan Pike'; } });
+      return new Promise(function (r) { setTimeout(r, 5); }).then(function () { return render.log; });
+    });
+  }
+  var told = ['The account of "Jordan Pike" is deleted. If there was an uploaded resume, the file may still be in the folder "Resume bank" in the Drive of regent@thetatauzd.org. Stop sharing it there first, then delete it: a file in the trash still opens for whoever has its link.'];
+  function down() { return Promise.reject(new Error('Google did not answer.')); }
+  return remove({ script: down }).then(function (log) {
+    eq('Delete with the script down: the account is deleted all the same, and the admin is told how to close the file', [log.order, log.updates.length, log.alerts], [['delete', 'script B2'], 1, told]);
+    return remove({ script: function () { return new Promise(function () {}); } });
+  }).then(function (log) {
+    eq('Delete with a script that never answers: deleted all the same', [log.updates.length, log.alerts], [1, []]);
+    return remove({ script: down }, 'P1', 'Cal Lowe');
+  }).then(function (log) {
+    eq('Delete of a sign-up that waits for approval: it cannot have a resume, so the script is not asked', [log.order, log.updates.length, log.alerts], [['delete'], 1, []]);
+    return remove({ deleteFails: true });
+  }).then(function (log) {
+    eq('Delete refused by the database: said as before, and the resume file stays', [log.order, log.updates.length, log.alerts], [['delete'], 0, ['PERMISSION_DENIED: Permission denied']]);
+    var html = read('portal/admin.html'), mail = html.indexOf('src="js/regent-mail.js?v=');
+    eq('the page loads regent-mail.js before its own script, or Delete could not ask', mail > 0 && mail < html.indexOf('src="js/admin.js?v='), true);
   });
 }).then(function () {
   return page({ confirm: false }).then(function (render) {
     render(users('Rowan Vale'));
     render.deleteButton('P1').call({ getAttribute: function (a) { return a === 'data-uid' ? 'P1' : 'Cal Lowe'; } });
-    eq('Delete: a cancelled confirm writes nothing', [render.log.confirms.length, render.log.updates], [1, []]);
+    eq('Delete: a cancelled confirm writes nothing', [render.log.confirms.length, render.log.updates, render.log.order], [1, [], []]);
   });
 }).then(function () {
   // The pledge class comes from the Family Tree, matched by roll number with the card's rule (the names must agree).

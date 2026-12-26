@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brother Portal – Semester update</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=93"></script>
+  <script src="js/wall.js?v=94"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=93">
+  <link rel="stylesheet" href="css/portal.css?v=94">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -35,7 +35,8 @@
   </header>
 
   <!-- One reading column. The status card shows for brothers (active, co-op, abroad) while a window is open; pledges
-       and anyone not asked see only "Your info". js/update.js fills and sends it. -->
+       and anyone not asked see only "Your info". js/update.js fills and sends it. The resume card (js/resume-card.js)
+       saves by itself; with no update open it is all there is. -->
   <main class="portal-container ops-section update-page">
     <div class="page-head">
       <h1 class="page-title" id="up-title">Semester update</h1>
@@ -79,6 +80,11 @@
         <label class="check-line up-early" id="up-early-line"><input type="checkbox" id="up-early"> <span id="up-early-text">Request Early Alumnus status (needs a chapter vote)</span></label>
       </section>
 
+      <section class="portal-card" aria-labelledby="resume-h">
+        <div id="resume-card"></div>
+        <p class="step-hint">The resume saves right away, by itself.</p>
+      </section>
+
       <section class="portal-card" id="card-info" aria-labelledby="up-info-h">
         <h2 id="up-info-h">Your info</h2>
         <p class="card-sub">Members see your profile. Only you, exec and admins see your GPA, phone, emails and birthday.</p>
@@ -104,9 +110,6 @@
         <input id="up-societies" class="field" maxlength="1000" placeholder="ASME, IEEE" autocomplete="off">
         <label class="field-label" for="up-bio">Bio</label>
         <textarea id="up-bio" class="field" rows="4" maxlength="1000"></textarea>
-        <label class="field-label" for="up-resume">Resume link</label>
-        <input id="up-resume" class="field" type="url" maxlength="500" placeholder="A Google Drive link anyone can view" autocomplete="off" inputmode="url">
-        <label class="check-line"><input type="checkbox" id="up-resume-ok"> OK for the resume bank (members, pledges included, can open it)</label>
 
         <h3 class="sub-head">Private</h3>
         <div class="field-pair">
@@ -132,11 +135,13 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=93"></script>
-  <script src="js/auth.js?v=93"></script>
-  <script src="js/ops-core.js?v=93"></script>
-  <script src="js/ops-photos.js?v=93"></script>
-  <script src="js/members-db.js?v=93"></script>
-  <script src="js/update.js?v=93"></script>
+  <script src="js/firebase-config.js?v=94"></script>
+  <script src="js/auth.js?v=94"></script>
+  <script src="js/ops-core.js?v=94"></script>
+  <script src="js/ops-photos.js?v=94"></script>
+  <script src="js/members-db.js?v=94"></script>
+  <script src="js/regent-mail.js?v=94"></script>
+  <script src="js/resume-card.js?v=94"></script>
+  <script src="js/update.js?v=94"></script>
 </body>
 </html>

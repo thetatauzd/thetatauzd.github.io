@@ -46,7 +46,12 @@ function makeDb(world) {
     p = parts(p).join('/');
     function set(v) { return when('set', p, function () { db.put(p, v); }); }
     return {
-      limitToLast: function () { return db.ref(p); }, orderByChild: function () { return db.ref(p); },   // a test holds few enough rows
+      limitToLast: function () { return db.ref(p); },   // a test holds few enough rows
+      orderByChild: function (child) {
+        var r = db.ref(p);
+        r.equalTo = function (want) { return { once: function () { return r.once().then(function (s) { var v = s.val() || {}, out = {}; Object.keys(v).forEach(function (k) { if (v[k] && v[k][child] === want) out[k] = v[k]; }); return { val: function () { return strip(out); } }; }); } }; };
+        return r;
+      },
       once: function () { return when('once', p, function () { var v = known(p); return { val: function () { return v; }, exists: function () { return v !== null; }, forEach: function (f) { Object.keys(v || {}).forEach(function (k) { f({ key: k, val: function () { return v[k]; } }); }); } }; }); },
       on: function (type, f, no) { db.ref(p).once(type).then(f, no || function () {}); return f; }, off: function () {},   // the first answer only
       push: function (v) { var key = 'new' + (++n), r = db.ref(p + '/' + key), done = v === undefined ? null : r.set(v); return { key: key, then: function (a, b) { return done.then(a, b); }, catch: function (f) { return done.catch(f); } }; },

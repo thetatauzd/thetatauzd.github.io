@@ -233,10 +233,15 @@
       btn.addEventListener('click', function() {
         var uid = this.getAttribute('data-uid');
         var name = this.getAttribute('data-name');
-        if (!confirm('Delete "' + name + '"? Their account, private member record (GPA, phone, emails, birthday), profile and photo are removed. Ledger, attendance, status history and semester updates stay. This cannot be undone.')) return;
-        // One update (OpsCore.accountDeleteWrites): his account with his member record, profile and photo, so none is
-        // left readable by members after he is gone.
-        db.ref().update(C.accountDeleteWrites(uid)).catch(function(err) { alert(err.message || 'Failed to delete user.'); });
+        if (!confirm('Delete "' + name + '"? Their account, private member record (GPA, phone, emails, birthday), profile, photo and uploaded resume are removed. Ledger, attendance, status history and semester updates stay. This cannot be undone.')) return;
+        var pending = (users[uid] || {}).role === 'pending';   // a sign-up that waits for approval cannot have a resume
+        // One update (OpsCore.accountDeleteWrites): the account with the member record, profile and photo, so none is
+        // left readable by members after the person is gone.
+        db.ref().update(C.accountDeleteWrites(uid)).then(function() {
+          // The file itself is in the chapter Drive, and only the regent@ script can take it away. It is asked for every member:
+          // a file can be there without a link in the profile (js/resume-card.js).
+          if (!pending) RegentMail.removeResume(uid).catch(function() { alert('The account of "' + name + '" is deleted. If there was an uploaded resume, the file may still be in the folder "Resume bank" in the Drive of regent@thetatauzd.org. Stop sharing it there first, then delete it: a file in the trash still opens for whoever has its link.'); });
+        }).catch(function(err) { alert(err.message || 'Failed to delete user.'); });
       });
     });
   }

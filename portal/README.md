@@ -137,11 +137,11 @@ portal/
 ├── brother-updates.html  # Officers (members capability): updates, statuses, Early Alumnus, Brother List sync
 ├── minutes.html, minutes-edit.html   # Chapter minutes (brothers, not pledges) and the Scribe's page to write them
 ├── email.html            # Exec writes an email to a group of brothers or pledges, sent from regent@
-├── resume-bank.html      # Resumes members chose to share (every approved member)
+├── resume-bank.html      # A member's own resume (upload, replace, remove) and the ones members share (every approved member)
 ├── portal-links.html, site-admin.html   # Admin: home page links, public rush page
 ├── ops-tests.html       # Test page (pure code, invented names)
 ├── docs/                 # exec-handover.md, officer-guide.md, semester-checklist.md, ops-schema.md, specs/, plans/ (not served)
-├── apps-script/          # RosterGateway.gs (sign-up autofill, Brother List sync), NewsletterGateway.gs, RegentGateway.gs (slides in, minutes and exec's emails out), RegentWeekly.gs (weekly emails: built, not live), setup README
+├── apps-script/          # RosterGateway.gs (sign-up autofill, Brother List sync), NewsletterGateway.gs, RegentGateway.gs (slides in, minutes and exec's emails out), RegentResumes.gs (the resumes in regent@'s Drive), RegentWeekly.gs (weekly emails: built, not live), setup README
 │
 ├── css/
 │   └── portal.css        # All portal styles: Collegiate heritage tokens at the top; shared header, cards,
@@ -162,8 +162,9 @@ portal/
     ├── ops-db.js           # Chapter Ops Firebase glue (PortalOps)
     ├── ops-tracker.js      # Stats and the home tiles
     ├── roster.js           # Sign-up autofill and the Brother List sync (PortalRoster; ROSTER_GATEWAY_URL)
-    ├── members-db.js       # Brother updates data layer (PortalMembers: load, send, openWindow, loadTerm)
+    ├── members-db.js       # Brother updates data layer (PortalMembers: load, send, saveResume, openWindow, loadTerm)
     ├── update.js, brother-updates.js, resume-bank.js   # one script per Brother updates page
+    ├── resume-card.js      # The card for one member's resume, on the Resume bank and the update page
     ├── attendance.js, standards-board.js, treasurer.js, service.js, pd-hours.js, marshal.js, semester.js, settings.js,
     │   member.js, excuse.js, log-service.js, log-pd.js    # one script per Chapter Ops page
     ├── minutes-core.js, minutes.js, minutes-edit.js   # Chapter minutes: pure code, the page, the Scribe's page
@@ -172,7 +173,7 @@ portal/
     ├── hours-board.js      # Both leaderboard pages
     ├── home-next.js        # Coming up on Home, from the chapter minutes (PortalHomeNext)
     ├── message-core.js, email.js   # Email the chapter: who gets it and the email (pure, also in the regent@ script), the page
-    ├── regent-mail.js      # Asks the regent@ script for slides, the minutes email and exec's emails (REGENT_GATEWAY_URL)
+    ├── regent-mail.js      # Asks the regent@ script for slides, the minutes email, exec's emails and the resumes (REGENT_GATEWAY_URL)
     ├── site-admin.js       # Admin → Website (rush page)
     └── family-tree-core.js, family-tree.js, portal-links-core.js, ops-photos.js, …
 ```

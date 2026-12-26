@@ -62,7 +62,7 @@ function started(who, o) { var w = script(o); w.on(11); absent(w, 'c2', '17', wh
 eq('the script of today holds nothing of the weekly emails', /MailCore|weekly(?:Run|Send|Install)|RegentWeekly|WEEKLY_/.test(printed()), false);
 eq('nor do its permissions', JSON.parse(printed('--manifest')).oauthScopes, R.MANIFEST.oauthScopes);
 eq('--weekly is the same script with two files behind it', [SRC.indexOf(printed().trim()) === 0, /===== portal\/js\/mail-core\.js =====/.test(SRC), /===== portal\/apps-script\/RegentWeekly\.gs =====/.test(SRC), SRC === R.script(true)], [true, true, true, true]);
-r = JSON.parse(printed('--manifest', '--weekly')); eq('two more permissions, in either order: read the database, make the trigger', [r.oauthScopes.slice(4), r.oauthScopes.slice(0, 4), printed('--weekly', '--manifest') === printed('--manifest', '--weekly'), r.timeZone], [['https://www.googleapis.com/auth/firebase.database', 'https://www.googleapis.com/auth/script.scriptapp'], R.MANIFEST.oauthScopes, true, 'America/New_York']);
+r = JSON.parse(printed('--manifest', '--weekly')); eq('two more permissions, in either order: read the database, make the trigger', [r.oauthScopes.slice(-2), r.oauthScopes.slice(0, -2), printed('--weekly', '--manifest') === printed('--manifest', '--weekly'), r.timeZone], [['https://www.googleapis.com/auth/firebase.database', 'https://www.googleapis.com/auth/script.scriptapp'], R.MANIFEST.oauthScopes, true, 'America/New_York']);
 
 // ── Off ──
 eq('off, nothing set, or anything unknown: nothing sent, stored or read but the switch', [undefined, null, { mode: 'off' }, {}, { mode: 'ON' }, { mode: 'live' }, { mode: true }, { mode: ['on'] }, 'on', true, { kinds: { changes: true } }].map(function (x) {
@@ -94,8 +94,8 @@ g.on(2); eq('the semester update: who has not sent it, without reading what the 
 g = started(['uidAnn', 'uidBen'], { db: Object.assign(world(), { settings: { currentTerm: 'S27', weeklyEmails: { mode: 'test' } } }) }); r = g.on(20);
 eq('a test goes to regent@ alone and says for whom', [r, /Total now/.test(g.mail[0].body)], [[[REGENT, 'Test for Ann Example: Your demerits changed'], [REGENT, 'Test for Ben Sample: Your demerits changed']], true]);
 eq('with a memory of its own', Object.keys(g.props).filter(function (k) { return !/^weekly(State)?:test/.test(k); }), []);
-g.db.settings.weeklyEmails.mode = 'on'; g.props['sent:S27/m1'] = '{"v":"1","to":[]}';
-eq('switched on after that: a new starting point, nobody hears old news, the tests are forgotten', [g.on(21), g.on(27), Object.keys(g.props).sort()], [[], [], ['sent:S27/m1', 'weekly:on:uidAnn', 'weekly:on:uidBen', 'weekly:on:uidCam', 'weekly:on:uidPat', 'weeklyState:on']]);
+g.db.settings.weeklyEmails.mode = 'on'; g.props['sent:S27/m1'] = '{"v":"1","to":[]}'; g.props.resumeFolder = 'folder1';
+eq('switched on after that: a new starting point, nobody hears old news, the tests are forgotten', [g.on(21), g.on(27), Object.keys(g.props).sort()], [[], [], ['resumeFolder', 'sent:S27/m1', 'weekly:on:uidAnn', 'weekly:on:uidBen', 'weekly:on:uidCam', 'weekly:on:uidPat', 'weeklyState:on']]);
 g = script(); g.on(6); g.db.settings.weeklyEmails.mode = 'test'; g.on(7); absent(g, 'c1', '10', ['uidAnn', 'uidBen']); g.db.adjustments.S27.uidCam = { x: { points: 2, reason: 'Old matter', date: '2027-01-11' } };
 r = [g.on(13).length, Object.keys(g.props).filter(function (k) { return !/^weekly(State)?:test/.test(k); })]; g.db.settings.weeklyEmails.mode = 'on';
 eq('on, back to test, then on again: a new starting point too, nobody hears what the tests told', [r, g.on(29), g.on('2027-02-03'), (absent(g, 'c3', '31', ['uidAnn']), g.on('2027-02-10'))], [[3, []], [], [], [ANN]]);

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Prints the whole script for the regent@ Apps Script project in one piece: portal/apps-script/RegentGateway.gs and the
- * four files it uses, so the script sorts slides and writes the email exactly as the portal does.
+ * Prints the whole script for the regent@ Apps Script project in one piece: portal/apps-script/RegentGateway.gs, RegentResumes.gs
+ * and the four files they use, so the script sorts slides and writes the email exactly as the portal does.
  * Usage: node scripts/regent-script.js | pbcopy      then paste over everything in Code.gs, save, and deploy a new version.
  *        node scripts/regent-script.js --manifest    prints appsscript.json (its permissions)
  * With --weekly either one has the weekly emails too. They are built and NOT live: without --weekly nothing of them is
@@ -9,13 +9,14 @@
  */
 'use strict';
 var fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
-var FILES = ['portal/js/ops-core.js', 'portal/js/minutes-core.js', 'portal/js/minutes-import.js', 'portal/js/message-core.js', 'portal/apps-script/RegentGateway.gs'];
+var FILES = ['portal/js/ops-core.js', 'portal/js/minutes-core.js', 'portal/js/minutes-import.js', 'portal/js/message-core.js', 'portal/apps-script/RegentGateway.gs', 'portal/apps-script/RegentResumes.gs'];
 var WEEKLY = ['portal/js/mail-core.js', 'portal/apps-script/RegentWeekly.gs'];
 var WEEKLY_SCOPES = ['https://www.googleapis.com/auth/firebase.database', 'https://www.googleapis.com/auth/script.scriptapp'];
 var MANIFEST = {
   timeZone: 'America/New_York', exceptionLogging: 'STACKDRIVER', runtimeVersion: 'V8',
-  dependencies: { enabledAdvancedServices: [{ userSymbol: 'Slides', version: 'v1', serviceId: 'slides' }, { userSymbol: 'Gmail', version: 'v1', serviceId: 'gmail' }] },
-  oauthScopes: ['https://www.googleapis.com/auth/script.external_request', 'https://www.googleapis.com/auth/presentations.readonly', 'https://www.googleapis.com/auth/gmail.send', 'https://www.googleapis.com/auth/userinfo.email'],
+  dependencies: { enabledAdvancedServices: [{ userSymbol: 'Slides', version: 'v1', serviceId: 'slides' }, { userSymbol: 'Gmail', version: 'v1', serviceId: 'gmail' }, { userSymbol: 'Drive', version: 'v3', serviceId: 'drive' }] },
+  // drive.file: only the files the script made itself. Never the whole Drive.
+  oauthScopes: ['https://www.googleapis.com/auth/script.external_request', 'https://www.googleapis.com/auth/presentations.readonly', 'https://www.googleapis.com/auth/gmail.send', 'https://www.googleapis.com/auth/userinfo.email', 'https://www.googleapis.com/auth/drive.file'],
   webapp: { executeAs: 'USER_DEPLOYING', access: 'ANYONE_ANONYMOUS' }
 };
 function script(weekly) {

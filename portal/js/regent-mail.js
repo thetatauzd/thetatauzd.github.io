@@ -1,6 +1,7 @@
 /**
  * RegentMail: the Apps Script that regent@thetatauzd.org owns (portal/apps-script/RegentGateway.gs). It reads the chapter
- * slides for Write minutes, emails the published minutes, and sends what exec writes on Email the chapter.
+ * slides for Write minutes, emails the published minutes, sends what exec writes on Email the chapter, and keeps the resumes
+ * of the Resume bank in the chapter Drive.
  *   readSlides(address)            { title, day, slides, leftOut, pictures: [{ page, url }] }, closed chapter already left out
  *   sendMinutes(term, id, test)    test: only to the officer who asks. Otherwise to every brother who has not had this
  *                                  version yet: { sent, left, failed, total }
@@ -8,6 +9,8 @@
  *                                  everyone: { sent, left, failed, total, reached: how many have it by now, waiting: how many
  *                                  do not }. test: only to the officer who asks
  *   messages()                     { quota: emails left today, messages: [{ id, group, subject, name, at, sent, failed, left }] }
+ *   saveResume(base64, uid)        { url }: a PDF kept as the resume of that member, in place of the one before
+ *   removeResume(uid)              { removed: how many files there were }. uid goes along only when it is someone else's
  * Every failure is an Error with a code: 'network', 'bad-reply', 'not-set-up', or the script's own ('not-allowed',
  * 'no-access', 'busy', 'quota', ...). The script checks the sign-in and the capability itself.
  * With an empty address below the pages still work: the slides are pasted and the email is copied by hand.
@@ -38,11 +41,23 @@
     });
   }
 
+  /** An older script without these actions refuses a real file for its size before it looks at the action. The page has checked the size, so both answers mean the same. */
+  function resume(action, uid, more) {
+    var user = firebase.auth().currentUser;
+    if (uid && !(user && user.uid === uid)) more.uid = uid;
+    return call(action, more).catch(function (err) {
+      if (!isConfigured() || (err.code === 'bad-request' && /^(Unknown action|Request too large)\.$/.test(err.message))) throw coded('not-set-up', 'Resume uploads are not set up yet.');
+      throw err;
+    });
+  }
+
   global.RegentMail = {
     isConfigured: isConfigured,
     readSlides: function (address) { return call('readSlides', { slides: address }); },
     sendMinutes: function (term, id, test) { return call('sendMinutes', { term: term, id: id, test: !!test }); },
     sendMessage: function (m, test) { return call('sendMessage', { id: m.id, group: m.group, subject: m.subject, text: m.text, test: !!test }); },
-    messages: function () { return call('messages'); }
+    messages: function () { return call('messages'); },
+    saveResume: function (base64, uid) { return resume('saveResume', uid, { data: base64 }); },
+    removeResume: function (uid) { return resume('removeResume', uid, {}); }
   };
 })(typeof window !== 'undefined' ? window : this);

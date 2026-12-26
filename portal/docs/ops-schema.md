@@ -255,7 +255,8 @@ memberRecords/{uid}       { gpa (number 0 to 4), phone, personalEmail, schoolEma
                             -- PRIVATE: only the brother, members holders and admins read it
 memberProfiles/{uid}      { major, minor, gradTerm 'S28', bio (<= 1000), linkedin 'https://www.linkedin.com/...',
                             societies (<= 1000), resumeUrl 'https://...' (<= 500, only while resumeBankOk is true),
-                            resumeBankOk (boolean), updatedAt, updatedBy (the writer's uid), source }
+                            resumeBankOk (boolean), updatedAt, updatedBy (the writer's uid),
+                            source (as above, or 'resume' and 'officer-resume' from the resume card) }
                             -- every approved member reads it (Family Tree card, Resume bank); .indexOn resumeBankOk
 memberPhotos/{uid}        { data: 'data:image/jpeg;base64,...' (<= 90000), w: 192, h: 192, bytes, createdAt, by (the writer's uid) }
                             -- the family tree photo's shape and limit, kept apart so listing profiles downloads no photo
@@ -322,6 +323,8 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
 - **Who writes these nodes** (nothing else in the code does):
   - `PortalMembers.send` (`portal/js/members-db.js`, the update page): `memberRecords`, `memberProfiles`,
     `memberPhotos`, `updates/{term}/{uid}` and, when an officer sends, the `enteredBy` marks;
+  - `PortalMembers.saveResume` (the resume card on the Resume bank and the update page): `resumeUrl` and `resumeBankOk` of
+    `memberProfiles`, always both in one update;
   - `PortalMembers.openWindow` (Semester Setup): `updateWindows`;
   - Delete on User Management (`OpsCore.accountDeleteWrites`): removes `memberRecords`, `memberProfiles` and
     `memberPhotos`;
@@ -352,20 +355,32 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   A **Go to voting** link sits at the top, outside the form. Alumni are not asked and have no menu entry; they reach
   the page only by its address. Reads that have not answered after 10 seconds (`LOAD_WAIT_MS`, a dropped connection)
   show the same cannot-load state and let him go on (for any term when the window was not read yet); a load that
-  answers later still shows the form. One exception to sending only changed boxes: ticking the resume bank again after
-  an untick was sent sends the link still in the box with the tick (the untick removed the stored link), so a link
-  saved meanwhile in another tab or by an officer is written over by the one on his screen.
+  answers later still shows the form. The resume card on it (below) is no part of the form or of Send. With no update
+  open the page shows its message and that card. While the card is saving, or after something went wrong in it, Send sends the
+  update but does not leave the page.
+- **The resume card** (`js/resume-card.js`, `ResumeCard.mount`): one member's resume, at the top of the Resume bank and on
+  the update page (with `?uid=` the card of that person). It reads `memberProfiles/{uid}` and saves by itself, at once.
+  Upload and Replace: the page checks the file (5 MB at most, and it starts with `%PDF-`; the type a phone gives is not
+  asked), the regent@ script keeps it (`RegentMail.saveResume`; `apps-script/RegentResumes.gs`) and answers its link, and
+  `PortalMembers.saveResume` writes the link with the OK. "Saved" is said only after both. When the database does not save,
+  the card says that the file is uploaded and not in the bank yet; pressing again puts it into the same file. Remove goes
+  the other way round: first `resumeUrl: null` and `resumeBankOk: false`, then the script ends the sharing and moves the
+  file to the trash. When the script fails, the card says that the file may still be in the chapter Drive and keeps
+  **Remove**, until the page is reloaded: nothing in the database remembers it, so leaving the page asks first. There is
+  no tick: uploading is the OK, and the card says who can open it before a file is picked. A script without these actions:
+  "Resume uploads are not set up yet." `scripts/resume-card-tests.js` pins all of this.
 - **Resume bank.** A resume link is kept only while `resumeBankOk` is true. The test sits on the whole profile
-  (`memberProfiles/{uid}` `.validate`), because a removed field runs no rule of its own: unticking (`false`) or
-  removing `resumeBankOk` (`null`) while a link is stored is refused, for officers too. The page removes `resumeUrl`
-  in the same update. The update refuses, with a message, a resume link that `OpsCore.httpsUrl` or a LinkedIn link
-  that `OpsCore.linkedinUrl` would not show (a port, a user name, a backslash, a host with an underscore, an accent
-  or a trailing dot), so a link he saves is a link the card and the bank show. Unticking still removes an older stored
-  link that would now be refused.
+  (`memberProfiles/{uid}` `.validate`), because a removed field runs no rule of its own: setting it to `false` or
+  removing `resumeBankOk` (`null`) while a link is stored is refused, for officers too, so both go in one update.
+  `PortalMembers.saveResume` refuses a resume link that `OpsCore.httpsUrl`, and the update a LinkedIn link
+  that `OpsCore.linkedinUrl`, would not show (a port, a user name, a backslash, a host with an underscore, an accent
+  or a trailing dot), so a saved link is a link the card and the bank show. A link pasted before uploads existed stays
+  and opens as before; an older one that would now be refused can still be replaced or removed.
   The Resume bank page (`resume-bank.html`, `js/resume-bank.js`; every approved member, pledges included, never a
   pending sign-up: `PortalAuth.isMember`; its menu entry and its default Portal Links tile are for everyone too; the
   default tile shows only until the chapter saves its own links, after which an admin adds it on Portal Links)
-  reads `memberProfiles` through the `resumeBankOk` index (`equalTo(true)`) and the directory, and lists
+  has the resume card at the top, whatever the list below it does, and reads the list again when the card has changed the
+  bank. It reads `memberProfiles` through the `resumeBankOk` index (`equalTo(true)`) and the directory, and lists
   `OpsCore.resumeBankRows`: only `resumeBankOk === true` with an https link (`OpsCore.httpsUrl`) and a name in the
   directory; name, major, graduation (`OpsCore.gradText`), LinkedIn (`OpsCore.linkedinUrl`: linkedin.com or a
   subdomain) and the resume link, opened in a new tab with `rel="noopener noreferrer"`. Never a phone, an email, a
@@ -450,7 +465,10 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
 - An approved member (not a pending sign-up) may write his own record and profile but never delete the whole node;
   he may remove his own photo. Delete on User Management (admin) removes `memberRecords/{uid}`, `memberProfiles/{uid}`
   and `memberPhotos/{uid}` with `users/{uid}` and `directory/{uid}` in one update (`OpsCore.accountDeleteWrites`); his
-  ledger, attendance, status history and semester updates stay, and the confirm says so.
+  ledger, attendance, status history and semester updates stay, and the confirm says so. For a member (not a
+  pending sign-up) the page then asks the regent@ script to remove the resume file (`RegentMail.removeResume`), also when the
+  profile holds no link: a file can be left in the Drive without one. The delete never waits for that, and the admin is told
+  when it fails.
 - **The Fall 2026 form import** ran once (2026-12-21: 67 brothers), and its page and code were removed after it; git
   history keeps them. The records and profiles it wrote still say `source: 'form-F26-import'`; no code reads that
   value. The resume links it stored are files in the old chapter Gmail's Drive, so that account must stay
@@ -711,13 +729,13 @@ Regent View and Standards are admin-only.
 | standards, regent, history | admin | voting sessions, projector board, session history |
 | timer | everyone views; `rush_chair` and admin control | synced countdown |
 | voting | everyone; only `active` votes | enter the session code |
-| update | brothers and pledges (own); admin and `members` with `?uid=` | the semester update: status (brothers), away details, Early Alumnus request, profile, private details, photo; strict load, sends only the boxes changed; Go to voting at the top; the takeover sends him here (`?return=`) |
+| update | brothers and pledges (own); admin and `members` with `?uid=` | the semester update: status (brothers), away details, Early Alumnus request, profile, private details, photo; the resume card, which saves by itself; strict load, sends only the boxes changed; Go to voting at the top; the takeover sends him here (`?return=`) |
 | brothers | every approved member, pledges included | everyone in the chapter now (Active, Co-op, Abroad, pledges): photo, class, major, graduation, positions, big, LinkedIn and shared resume; search, four ways to sort, and **Practice names** (stores nothing). Reads only what every member already may: `directory`, `memberProfiles`, `memberPhotos`, `familyTree/members`, its classes and photos; a photo is read when it comes into sight. A tree entry is matched to an account by roll number, and only when the last names agree (`FamilyTreeCore.profileUids`) and the first names start with the same letter or nobody else in the tree has that last name |
 | family-tree | every approved member (standing and notes: officers; edit: `tree`, exec by default) | big/little lineage: search, families, person cards (with his profile from the semester update), PNG export, editor, restore from a backup file (admin, empty tree) |
 | minutes | every approved member but a pledge | Chapter minutes: what is coming up, forms due soon, all forms and links by week, one card per meeting, a semester picker (F26 on). `minutes?term=S27#m-{id}` opens one |
 | minutes-edit (menu: Write minutes) | attendance | drafts and published minutes of the current term: filled in from the chapter slides, then a last look at the email before Publish; Copy for email |
 | email (menu: Email the chapter) | members | writes an email, shows it as it arrives, a test to oneself, then the regent@ script sends it to one group; the list of what was sent |
-| resume-bank | every approved member, pledges included | the resumes members shared on their semester update: name, major, graduation, LinkedIn, resume link |
+| resume-bank | every approved member, pledges included | the card for one's own resume (upload a PDF, replace, remove), and the resumes members share: name, major, graduation, LinkedIn, resume link |
 
 ## Term rollover (Semester Setup page)
 

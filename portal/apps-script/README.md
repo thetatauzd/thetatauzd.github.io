@@ -6,9 +6,9 @@ There are **three**, each with its own deployment and `/exec` URL. The first two
 |---|---|---|
 | [`RosterGateway.gs`](RosterGateway.gs) | **Brother list** (the chapter roll) | Roll number ↔ name, for sign-up autofill; the Brother List sync on the portal's Brother updates screen (exec only) |
 | [`NewsletterGateway.gs`](NewsletterGateway.gs) | **Newsletter Subscribers** (owned by regent@thetatauzd.org) | The newsletter email list: public `subscribe` and `unsubscribe`, and the admin-only `notify` and `status` behind **Email subscribers** |
-| [`RegentGateway.gs`](RegentGateway.gs) | A script project of its own in regent@'s Drive | **Write minutes**: reads the chapter slides (closed parts left out) and emails published minutes to brothers. **Email the chapter**: sends an email exec wrote to one group. See [Regent gateway](#regent-gateway) |
+| [`RegentGateway.gs`](RegentGateway.gs) | A script project of its own in regent@'s Drive | **Write minutes**: reads the chapter slides (closed parts left out) and emails published minutes to brothers. **Email the chapter**: sends an email exec wrote to one group. **Resume bank**: keeps the members' resumes ([`RegentResumes.gs`](RegentResumes.gs), part of the same script). See [Regent gateway](#regent-gateway) |
 
-A fourth file, [`RegentWeekly.gs`](RegentWeekly.gs), is **built and not live**: the weekly emails, which would run in the same
+Another file, [`RegentWeekly.gs`](RegentWeekly.gs), is **built and not live**: the weekly emails, which would run in the same
 script as the Regent gateway. See [Weekly emails](#weekly-emails-built-not-switched-on).
 
 They verify callers differently, and the reason matters:
@@ -495,9 +495,9 @@ Admins are checked by reading the caller's own record: the script reads
 
 # Regent gateway
 
-`RegentGateway.gs`, for **Write minutes** and **Email the chapter**. The first two actions are for admins and officers with
-the attendance capability (the Scribe and exec), the other two for admins and the members capability (exec). Each is checked
-against the database with the caller's own sign-in:
+`RegentGateway.gs`, for **Write minutes** and **Email the chapter**, and `RegentResumes.gs`, for the **Resume bank**. The first two
+actions are for admins and officers with the attendance capability (the Scribe and exec), the next two for admins and the members
+capability (exec), the last two for every approved member. Each is checked against the database with the caller's own sign-in:
 
 - `readSlides`: the text of a chapter deck, without closed chapter. The oath, ritual review, decoding, nominations and voting
   codes are dropped inside the script, so that text never leaves Google. It also gives the addresses of the slide pictures,
@@ -510,8 +510,20 @@ against the database with the caller's own sign-in:
   sender's name under it. It keeps the newest 15 emails (subject, text, sender, account ids of who got it) in its
   properties, so a second press sends nothing twice and the rest can be sent the next day.
 - `messages`: the list of those emails without their text, and how many emails regent@ may still send today.
+- `saveResume`: keeps a member's PDF (5 MB at most) in the folder "Resume bank" of regent@'s Drive and answers with its link, which
+  anyone can open. The next one replaces the content of the same file, so the link stays. The file is named after the account.
+- `removeResume`: ends the sharing of that file, then moves it to the trash, where Google deletes it after 30 days. In that order: a
+  file in the trash still opens for whoever has its link. A file that somebody put in the trash by hand is closed too.
 
-It has no key to the database and never writes there.
+A member saves and removes only their own resume; admins and the members capability also somebody else's.
+
+It has no key to the database and never writes there: the page puts the link of a resume into the profile.
+
+**What it may do in Drive**: its permission is `drive.file`, which covers only the files this script made itself. It cannot see or change
+anything else in the Drive of regent@, so a mistake in it cannot reach the chapter's other files. Never give it the full Drive
+permission (`auth/drive`), and never use `DriveApp` in it, which asks for that. The permission belongs to the script project: another
+project cannot see the resumes this one saved. It finds a member's file by a private mark on it (the account id); its properties
+hold only the id of the folder.
 
 **It sends through Gmail itself**, not through Apps Script's own mailer (MailApp): that one may send only 100 a day from a new Workspace,
 and the first test sent with it never arrived (December 2026). Gmail stops at 500 in 24 hours for a new Workspace and at 2,000 later
@@ -524,7 +536,7 @@ and answers the page after 45 seconds: the page then asks for the rest, so the w
 
 Done on 2026-12-23: the script runs as regent@ and the site points at it. The steps stay for reference and for moving it.
 
-About ten minutes. The script is put together from five files in this repository, so it sorts slides and writes the emails
+About ten minutes. The script is put together from six files in this repository, so it sorts slides and writes the emails
 exactly as the portal does.
 
 1. Copy the script on the computer that has the repository:
@@ -540,16 +552,29 @@ exactly as the portal does.
    ```bash
    node scripts/regent-script.js --manifest | pbcopy
    ```
-4. The manifest turns two services on: under **Services** on the left there should be the lines "Slides" and "Gmail". If not, press
-   **+** and add Google Slides API or Gmail API.
+4. The manifest turns three services on: under **Services** on the left there should be the lines "Slides", "Gmail" and "Drive". If not,
+   press **+** and add Google Slides API, Gmail API or Google Drive API (v3).
 5. Choose the function `setup` and press **Run**. Google lists the permissions with a box in front of each: **tick every box**
-   (see presentations, connect to an external service, send email) before Continue. If one was missed, run `setup` again and
-   it asks again. The log should say "The script is complete." and "Runs as regent@thetatauzd.org". To
-   check slides too, put the address of a deck in `CHECK_DECK` first.
+   (see presentations, connect to an external service, send email, and only the Drive files used with this app) before Continue.
+   If one was missed, run `setup` again and it asks again. The log should say "The script is complete.", "Runs as
+   regent@thetatauzd.org" and "Resumes: can be saved.": it makes the folder "Resume bank" and uploads nothing. To check slides
+   too, put the address of a deck in `CHECK_DECK` first.
 6. **Deploy** → New deployment → Web app. Execute as **Me**, who has access **Anyone**. (The script checks every sign-in itself.)
-7. Open the `/exec` address. It should say `{"ok":true,"version":3}`.
+7. Open the `/exec` address. It should say `{"ok":true,"version":4}`.
 8. Put that address in `REGENT_GATEWAY_URL` in `portal/js/regent-mail.js`, bump `?v=` on every portal page, and ship it.
 9. On Write minutes: Fill in from a real deck, then **Send me a test**.
+10. On the Resume bank: upload a small test PDF and open its link in a private window, without any sign-in. Replace it with a PDF just
+    under 5 MB: the link is the same and shows the new file. Remove it: the link opens nothing any more, and the file is in the trash of
+    regent@'s Drive. Upload once more, put that file in the trash by hand, and press Remove: the link has to be dead again.
+    If Google refuses the large one, the limit has to go down: `MAX_RESUME_BYTES` and the texts in `RegentResumes.gs`, and
+    `MAX_BYTES` and the texts in `portal/js/resume-card.js`.
+
+## The resumes in Drive
+
+They are in the folder "Resume bank" in regent@'s Drive. The folder is not shared, only each file is. Do not move it or a file to the
+trash by hand: the site would still show the link, which opens until Google deletes the file after 30 days and is dead after that. Use
+**Remove** on the site, also when it has happened: that ends the sharing of a file in the trash too. When the account is deleted already,
+do it by hand: stop sharing the file first, then delete it. A folder that is gone is made again with the next upload.
 
 ## Slides it can read
 
@@ -558,16 +583,21 @@ open a deck to anyone with the link for this: then anyone with the link can read
 
 ## After a change
 
-Paste the script again after any change to `RegentGateway.gs`, `ops-core.js`, `minutes-core.js`, `minutes-import.js` or `message-core.js`:
+Paste the script again after any change to `RegentGateway.gs`, `ops-core.js`, `minutes-core.js`, `minutes-import.js`, `message-core.js` or
+`RegentResumes.gs`:
 
 1. Signed in as regent@, open the project "Regent gateway" that is already there ([script.google.com](https://script.google.com)). Never script.new: a new project
-   has another address, and the site would go on with the old script.
+   has another address, and the site would go on with the old script. A new one cannot see the resumes either.
 2. `node scripts/regent-script.js | pbcopy`, paste it over everything in `Code.gs`, save.
-3. When `node scripts/regent-script.js --manifest` prints something else than `appsscript.json` has (version 3 did: Gmail), paste that too, save.
-4. Run `setup` and allow what Google asks. The log has to say "The script is complete." and nothing "NOT COMPLETE".
+3. When `node scripts/regent-script.js --manifest` prints something else than `appsscript.json` has (version 4 does: Drive), paste that too, save.
+4. Run `setup` and allow what Google asks. The log has to say "The script is complete." and "Resumes: can be saved.", and nothing
+   "NOT COMPLETE".
 5. **Deploy → Manage deployments → pencil → New version**. The address stays the same; opened, it says the new version.
 
-Until then the script keeps sorting and writing the old way. Nothing breaks, except that **Email the chapter** cannot send until version 2 is pasted.
+Until then the script keeps sorting and writing the old way. Nothing breaks, except that a page cannot use an action that is not there yet.
+
+**Version 4 (resumes)** needs both pastes, the script of step 2 and the manifest of step 3, then the new permission in step 4. Do it before the
+pages with the upload go live: until then a member reads that uploads are not set up yet. Then do step 10 of the setup.
 
 Once the weekly emails (below) are switched on, step 2 is `node scripts/regent-script.js --weekly | pbcopy`: without `--weekly` the paste takes
 them out of the script, and their trigger fails every day. They are not live today.
@@ -582,10 +612,14 @@ them out of the script, and their trigger fails every day. They are not live tod
 | Google refused to send | The log says why. "Gmail API has not been used", "is disabled" or "insufficient authentication scopes": step 3, 4 or 5 of the setup is missing |
 | The regent@ script has to be updated (Email the chapter) | The script in the regent@ account is older than the page: "After a change" above |
 | This same email already went out | The same words went to the same group within a week. Change something in it if it is meant |
+| The script may not save resumes yet | The Drive service (step 4 of the setup) or its permission (step 5) is missing. Paste the manifest again and run `setup` |
+| Google did not let regent@ share the file | The Workspace does not allow links for anyone: Admin console → Apps → Google Workspace → Drive and Docs → Sharing settings. Otherwise Google had a bad moment: try again |
+| The Drive of regent@ is full | Free some space, the trash counts too |
+| Other resumes are being saved right now | Uploads go one at a time. Try again in a minute |
 | regent@ is still sending emails, these or others | Someone else pressed Send. Wait a few minutes, then press again |
 
-The log (Executions, in the script editor) holds counts and account ids, never addresses, sign-ins or slide text.
-Tests: `node scripts/regent-gateway-tests.js` runs exactly the text that step 1 copies.
+The log (Executions, in the script editor) holds counts and account ids, never addresses, sign-ins, slide text, or the name or link of a resume.
+Tests: `node scripts/regent-gateway-tests.js` and `node scripts/regent-resume-tests.js` run exactly the text that step 1 copies.
 
 ---
 

@@ -305,7 +305,7 @@ voting pages, sign-in, the Event timer and Attendance are never taken over. If t
 refused, it says so and offers **Go on to the portal**, so nobody is ever locked out.
 
 Who sees what: every member, pledges included, sees a brother's profile (photo, bio, LinkedIn, societies, major,
-minor, graduation and a resume link he shared) on his Family Tree card. GPA, phone, emails and birthday are seen only
+minor, graduation and a resume he shared) on his Family Tree card. GPA, phone, emails and birthday are seen only
 by the brother, exec (the `members` capability, "Member records") and admins.
 
 Open **Chapter Ops → Brother updates**. It works on the newest window's semester. The tiles show who sent, who has
@@ -480,9 +480,10 @@ and the sections follow what your capability may read.
   The built-in Resume bank tile shows only until the chapter saves its own links: after the first save, add a Resume
   bank link (address `resume-bank`, audience Everyone) yourself.
 - **Delete** (User Management) removes the account, his directory entry, his private member record (GPA, phone,
-  emails, birthday), his profile and his photo. Everything else stays: his ledger, attendance, status history,
-  semester updates, officer marks (`updateMarks`), Early Alumnus decisions and sign-up autofill entries (`roster`,
-  `rosterByName`). There is no undo.
+  emails, birthday), his profile, his photo and the uploaded resume. If the resume file could not be removed, the page
+  says so: in the folder "Resume bank" in regent@'s Drive, stop sharing the file first, then delete it (a file in the trash still
+  opens for whoever has its link). Everything else stays: his ledger, attendance, status history, semester updates,
+  officer marks (`updateMarks`), Early Alumnus decisions and sign-up autofill entries (`roster`, `rosterByName`). There is no undo.
 - After changing what a position can do on Chapter Settings, press **Recompute permissions from positions** on User
   Management (or re-save each holder). Until then they keep their old permissions.
 - **Newsletters**: publish an issue (Drive link), **Send me a test**, then **Email subscribers** (at most 90 emails
@@ -522,9 +523,11 @@ and the sections follow what your capability may read.
 - **Semester update**: while the window is open the portal asks you once a semester (it opens the update page for
   you; voting is never blocked, and **Go to voting** sits at the top). Choose your status (brothers), ask for Early
   Alumnus if you need it, and check your info. You can come back and change it while the window is open. Your
-  profile shows on your Family Tree card; only you, exec and admins see your GPA, phone, emails and birthday. Tick
-  "OK for the resume bank" to share your resume link.
-- **Resume bank** (menu): the resumes members chose to share, with major, graduation and LinkedIn. Every member,
-  pledges included, can open it.
+  profile shows on your Family Tree card; only you, exec and admins see your GPA, phone, emails and birthday. Your
+  resume is a card of its own there: it saves right away, without Send.
+- **Resume bank** (menu): the resumes members chose to share, with major, graduation and LinkedIn. **Your resume** at the
+  top: **Upload a PDF** (5 MB at most) puts yours in, **Replace** swaps the file, and **Remove** takes it off and deletes
+  the file. Every member, pledges included, can open it, and so can anyone who has the link. You can do this at any time,
+  also when no update is open.
 - A number looks wrong? Demerits: Standards Chair. Money: Treasurer. Service hours: Service Chair. PD hours: Professional
   Development Chair. Site problems: Technology Chair.

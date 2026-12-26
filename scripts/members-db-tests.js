@@ -5,7 +5,7 @@
  * paths whose read is denied. Checks that send writes exactly the expected paths and shapes, that a brother's own
  * send never touches updateMarks, that an officer's adds the entered-by marks, that the photo is written only when
  * it changed, that a bad field refuses the whole send by name, that load survives denied reads, and that
- * openWindow closes the previous open window.
+ * openWindow closes the previous open window. saveResume (the resume card) writes the link and the OK together.
  * Never touches the live database. Every name is invented.
  * Usage: node scripts/members-db-tests.js
  */
@@ -96,10 +96,11 @@ function reset() { store = {}; denied = []; updates = []; reads = []; }
 function lastUpdate() { return updates.length ? updates[updates.length - 1] : null; }
 function sorted(o) { return Object.keys(o || {}).sort(); }
 function send(uid, parts, me) { return M.send(uid, 'F26', parts, me).then(function (r) { return r; }, function (e) { return { error: String(e && e.message || e) }; }); }
+function resume(uid, url, me) { return M.saveResume(uid, url, me).then(function () { return 'saved'; }, function (e) { return String(e && e.message || e); }); }
 function full() {
   return {
     record: { gpa: '3.5', phone: '(803) 555-0101', personalEmail: 'rowan@example.com', schoolEmail: 'rv@example.com', birthday: '2004-02-29' },
-    profile: { major: 'Mechanical Engineering', minor: '', gradTerm: 'Spring 2028', bio: 'Hello', linkedin: 'linkedin.com/in/rowan', societies: 'ASME', resumeBankOk: true, resumeUrl: 'drive.example.com/r1' },
+    profile: { major: 'Mechanical Engineering', minor: '', gradTerm: 'Spring 2028', bio: 'Hello', linkedin: 'linkedin.com/in/rowan', societies: 'ASME' },
     photo: PHOTO,
     update: { status: 'coop', away: { where: 'Greenville', org: 'Example Works', leaveDate: '2027-01-05', returnDate: '2027-05-01', distance: '100 miles' } }
   };
@@ -112,13 +113,13 @@ Promise.resolve()
     var u = lastUpdate();
     eq('brother send: writes the record leaves, the profile leaves, the photo and the update, and nothing else',
       sorted(u).filter(function (k) { return !/\/(updatedAt|updatedBy|source)$/.test(k); }),
-      ['memberPhotos/BR1', 'memberProfiles/BR1/bio', 'memberProfiles/BR1/gradTerm', 'memberProfiles/BR1/linkedin', 'memberProfiles/BR1/major', 'memberProfiles/BR1/resumeBankOk',
-       'memberProfiles/BR1/resumeUrl', 'memberProfiles/BR1/societies', 'memberRecords/BR1/birthday', 'memberRecords/BR1/gpa', 'memberRecords/BR1/personalEmail',
+      ['memberPhotos/BR1', 'memberProfiles/BR1/bio', 'memberProfiles/BR1/gradTerm', 'memberProfiles/BR1/linkedin', 'memberProfiles/BR1/major', 'memberProfiles/BR1/societies',
+       'memberRecords/BR1/birthday', 'memberRecords/BR1/gpa', 'memberRecords/BR1/personalEmail',
        'memberRecords/BR1/phone', 'memberRecords/BR1/schoolEmail', 'updates/F26/BR1']);
     eq('brother send: never touches updateMarks', sorted(u).filter(function (k) { return k.indexOf('updateMarks') === 0; }), []);
     eq('brother send: stored shapes (gpa a number, term code, https links, blank minor not stored)',
-      [read('memberRecords/BR1/gpa'), read('memberProfiles/BR1/gradTerm'), read('memberProfiles/BR1/linkedin'), read('memberProfiles/BR1/resumeUrl'), read('memberProfiles/BR1/resumeBankOk'), read('memberProfiles/BR1/minor')],
-      [3.5, 'S28', 'https://www.linkedin.com/in/rowan', 'https://drive.example.com/r1', true, null]);
+      [read('memberRecords/BR1/gpa'), read('memberProfiles/BR1/gradTerm'), read('memberProfiles/BR1/linkedin'), read('memberProfiles/BR1/minor')],
+      [3.5, 'S28', 'https://www.linkedin.com/in/rowan', null]);
     eq('brother send: author stamps are the writer uid', [read('memberRecords/BR1/updatedBy'), read('memberProfiles/BR1/updatedBy'), read('memberPhotos/BR1/by')], ['BR1', 'BR1', 'BR1']);
     eq('brother send: the photo shape', sorted(read('memberPhotos/BR1')), ['by', 'bytes', 'createdAt', 'data', 'h', 'w']);
     var up = read('updates/F26/BR1');
@@ -142,17 +143,27 @@ Promise.resolve()
     eq('blank: removes stored gpa, birthday and bio with null', [u['memberRecords/BR1/gpa'], u['memberRecords/BR1/birthday'], u['memberProfiles/BR1/bio']], [null, null, null]);
     eq('blank: a blank minor that is not stored is left out (no null leaf)', 'memberProfiles/BR1/minor' in u, false);
   })
-  // ── 5. Resume bank ──
-  .then(function () { return send('BR1', { profile: { resumeBankOk: false, resumeUrl: read('memberProfiles/BR1/resumeUrl') } }, BR); })
+  // ── 5. The resume link (saveResume, the resume card): the link and the OK for the bank in one update, nothing else ──
+  .then(function () { return resume('BR1', 'https://drive.example.com/r1', BR); })
   .then(function (r) {
-    eq('resume: unticking while sending the stored link back is accepted', r.error, undefined);
     var u = lastUpdate();
-    eq('resume: unticking the bank writes resumeUrl null in the same update', [u['memberProfiles/BR1/resumeBankOk'], u['memberProfiles/BR1/resumeUrl'], 'memberProfiles/BR1/resumeUrl' in u], [false, null, true]);
-    eq('resume: nothing of the link is stored after', [read('memberProfiles/BR1/resumeUrl'), read('memberProfiles/BR1/resumeBankOk')], [null, false]);
-    return send('BR1', { profile: { resumeBankOk: false, resumeUrl: 'https://drive.example.com/r9' } }, BR);
-  }).then(function (r) { eq('resume: a new link typed with the bank unticked is refused, not dropped', [/Tick OK for the resume bank/.test(r.error || ''), updates.length], [true, 6]); return send('BR1', { profile: { resumeBankOk: true, resumeUrl: 'http://drive.example.com/r9' } }, BR); })
-  .then(function () { eq('resume: ticking with a link stores https', [read('memberProfiles/BR1/resumeUrl'), read('memberProfiles/BR1/resumeBankOk')], ['https://drive.example.com/r9', true]); return send('BR1', { profile: { resumeBankOk: true, resumeUrl: '' } }, BR); })
-  .then(function () { eq('resume: ticked with the link cleared removes the link', [read('memberProfiles/BR1/resumeUrl'), read('memberProfiles/BR1/resumeBankOk')], [null, true]); })
+    eq('resume: the link, the OK for the bank and the stamps go in ONE update, and nothing else', [r, updates.length, sorted(u)],
+      ['saved', 6, ['memberProfiles/BR1/resumeBankOk', 'memberProfiles/BR1/resumeUrl', 'memberProfiles/BR1/source', 'memberProfiles/BR1/updatedAt', 'memberProfiles/BR1/updatedBy']]);
+    eq('resume: what is stored, with the rest of the profile as it was', [read('memberProfiles/BR1/resumeUrl'), read('memberProfiles/BR1/resumeBankOk'), read('memberProfiles/BR1/updatedBy'), read('memberProfiles/BR1/source'), read('memberProfiles/BR1/major')],
+      ['https://drive.example.com/r1', true, 'BR1', 'resume', 'Mechanical Engineering']);
+    return send('BR1', { profile: { bio: 'Hello again' } }, BR);
+  }).then(function () {
+    eq('resume: a send of the update leaves it alone', [read('memberProfiles/BR1/bio'), read('memberProfiles/BR1/resumeUrl'), read('memberProfiles/BR1/resumeBankOk')], ['Hello again', 'https://drive.example.com/r1', true]);
+    return resume('BR1', null, OFF);
+  }).then(function () {
+    var u = lastUpdate();
+    eq('resume: null takes the link and the OK away in the same update (the rules refuse one without the other); an officer is named', [u['memberProfiles/BR1/resumeUrl'], u['memberProfiles/BR1/resumeBankOk'], u['memberProfiles/BR1/updatedBy'], u['memberProfiles/BR1/source']], [null, false, 'OFF', 'officer-resume']);
+    var links = ['', undefined, 'http://drive.example.com/r', 'drive.example.com/r', 'javascript:alert(1)', 'https://portfolio.example.com:8443/cv.pdf', 'https://riley@portfolio.example.com/cv.pdf', 'https://my_portfolio.example.com/cv.pdf',
+      'https://résumé.example.com/cv.pdf', 'https://example.com./cv.pdf', 'https://example.com/a\\b.pdf', 'https://drive.example.com/' + new Array(500).join('a')], before = updates.length;
+    return Promise.all(links.map(function (l) { return resume('BR1', l, BR); }).concat([resume('a/b', null, BR), resume('BR1', null, { uid: '' })])).then(function (r) {
+      eq('resume: a link the pages would not show, one over 500 characters, no link at all, or a bad key is refused, and nothing is written', [r.filter(function (x) { return x === 'saved'; }).length, r.length, updates.length - before], [0, 14, 0]);
+    });
+  })
   // ── 6. An officer enters it for the brother ──
   .then(function () { reset(); return send('BR2', { record: { phone: '803-555-0102' }, update: { status: 'active', earlyAlum: true } }, OFF); })
   .then(function () {
@@ -168,14 +179,10 @@ Promise.resolve()
     var bad = [
       ['LinkedIn', { profile: { linkedin: 'https://example.com/in/x' } }, /LinkedIn/],
       ['LinkedIn scheme', { profile: { linkedin: 'javascript:alert(1)' } }, /LinkedIn/],
-      ['resume scheme', { profile: { resumeBankOk: true, resumeUrl: 'ftp://x.example.com/r' } }, /Resume/],
-      // Links the card and the Resume bank could not show (OpsCore.httpsUrl, linkedinUrl): refused here, not saved and dropped later.
-      ['resume port', { profile: { resumeBankOk: true, resumeUrl: 'https://portfolio.example.com:8443/cv.pdf' } }, /Resume link/],
-      ['resume user part', { profile: { resumeBankOk: true, resumeUrl: 'https://riley@portfolio.example.com/cv.pdf' } }, /Resume link/],
-      ['resume underscore host', { profile: { resumeBankOk: true, resumeUrl: 'https://my_portfolio.example.com/cv.pdf' } }, /Resume link/],
-      ['resume accented host', { profile: { resumeBankOk: true, resumeUrl: 'https://résumé.example.com/cv.pdf' } }, /Resume link/],
-      ['resume trailing dot', { profile: { resumeBankOk: true, resumeUrl: 'https://example.com./cv.pdf' } }, /Resume link/],
-      ['resume backslash', { profile: { resumeBankOk: true, resumeUrl: 'https://example.com/a\\b.pdf' } }, /Resume link/],
+      // The resume has its own way in (saveResume): a page that still sends it here is told, not dropped in silence.
+      ['resume link', { profile: { resumeUrl: 'https://drive.example.com/r' } }, /profile\.resumeUrl/],
+      ['resume OK', { profile: { resumeBankOk: true } }, /profile\.resumeBankOk/],
+      // A link the card could not show (OpsCore.linkedinUrl): refused here, not saved and dropped later.
       ['LinkedIn backslash', { profile: { linkedin: 'https://www.linkedin.com/in/riley\\sample' } }, /LinkedIn/],
       ['graduation', { profile: { gradTerm: 'someday' } }, /Graduation/],
       ['gpa high', { record: { gpa: '4.5' } }, /GPA/],
@@ -203,21 +210,6 @@ Promise.resolve()
       });
     }, Promise.resolve());
   })
-  .then(function () {
-    // A link stored before this check (the card never showed it): unticking with it still in the box removes it.
-    reset(); store.memberProfiles = { BR1: { resumeBankOk: true, resumeUrl: 'https://portfolio.example.com:8443/cv.pdf' } };
-    return send('BR1', { profile: { resumeBankOk: false, resumeUrl: 'https://portfolio.example.com:8443/cv.pdf' } }, BR);
-  })
-  .then(function (r) {
-    eq('resume: an old link the site cannot show is removed when he unticks the bank, not refused', [r.error, read('memberProfiles/BR1/resumeUrl'), read('memberProfiles/BR1/resumeBankOk')], [undefined, null, false]);
-    return send('BR1', { profile: { resumeBankOk: true, resumeUrl: 'https://portfolio.example.com:8443/cv.pdf' } }, BR);
-  })
-  .then(function (r) {
-    eq('resume: ticking the bank with that link again is refused and names the resume link', /Resume link/.test(r.error || ''), true);
-    store.memberProfiles = { BR1: { resumeBankOk: true, resumeUrl: 'https://portfolio.example.com:8443/cv.pdf' } };
-    return send('BR1', { profile: { resumeBankOk: false, resumeUrl: 'https://drive.example.com/new' } }, BR);
-  })
-  .then(function (r) { eq('resume: with such an old link stored, a new link typed with the bank unticked still says to tick OK', /Tick OK for the resume bank/.test(r.error || ''), true); })
   .then(function () { reset(); return send('BR1', { update: {} }, BR); })
   .then(function (r) { eq('an update without a status is accepted (pledges), writes submittedAt only', [r.error, Object.keys(read('updates/F26/BR1') || {})], [undefined, ['submittedAt']]); return send('BR1', { update: { status: 'pnm' } }, BR); })
   .then(function (r) { eq('a pnm status is still refused', /status/.test(r.error || ''), true); return send('../x', { record: {} }, BR); })
@@ -425,13 +417,13 @@ Promise.resolve()
     reset();
     var page = {
       record: { gpa: '3.2', phone: '803-555-0100', schoolEmail: 'rv@example.edu', personalEmail: 'rowan@example.com', birthday: '2004-03-09' },
-      profile: { major: 'Example Engineering', minor: 'Math', linkedin: 'https://www.linkedin.com/in/example', societies: 'ASME', bio: 'Hello there', resumeUrl: 'https://drive.example.com/r', gradTerm: 'Spring 2028', resumeBankOk: true },
+      profile: { major: 'Example Engineering', minor: 'Math', linkedin: 'https://www.linkedin.com/in/example', societies: 'ASME', bio: 'Hello there', gradTerm: 'Spring 2028' },
       update: { status: 'coop', earlyAlum: true, away: { where: 'Greenville, SC', org: 'Example Works', leaveDate: '2027-01-05', returnDate: '2027-05-01', distance: 'About 100 miles' } }
     };
     return send('BR1', page, BR).then(function (r) {
       eq('page shape: a brother\'s co-op update with every field is accepted', [r.error, read('updates/F26/BR1/status'), read('updates/F26/BR1/earlyAlum'), read('memberProfiles/BR1/gradTerm'), read('memberRecords/BR1/gpa')], [undefined, 'coop', true, 'S28', 3.2]);
       var blank = { record: { gpa: '', phone: '', schoolEmail: '', personalEmail: '', birthday: '' },
-        profile: { major: '', minor: '', linkedin: '', societies: '', bio: '', resumeUrl: '', gradTerm: '', resumeBankOk: false }, update: {} };
+        profile: { major: '', minor: '', linkedin: '', societies: '', bio: '', gradTerm: '' }, update: {} };
       return send('PN1', blank, { uid: 'PN1', name: 'Pat Example' });
     }).then(function (r) {
       eq('page shape: a pledge with every box blank sends only his update (no null to a record that does not exist)', [r.error, sorted(lastUpdate())], [undefined, ['updates/F26/PN1']]);
@@ -498,11 +490,11 @@ Promise.resolve()
     store = { memberProfiles: { BR1: { major: 'Old Major', resumeBankOk: true, resumeUrl: 'https://drive.example.com/r1' } }, updateWindows: { F26: { opensAt: '2026-12-01', opensAtMs: 1 } } };
     return M.load('BR1', 'F26', { strict: true });
   }).then(function (officerTab) {
-    // (c) He takes his resume out of the bank; an officer's page opened before (box still ticked) then sends a new major.
-    return send('BR1', { profile: { resumeBankOk: false } }, BR).then(function () {
+    // (c) The member takes the resume out of the bank; an officer's page opened before then sends a new major.
+    return resume('BR1', null, BR).then(function () {
       return M.send('BR1', 'F26', { profile: { major: 'New Major' } }, OFF, { update: officerTab.update });
     }).then(function () {
-      eq('(c) his opt-out stands after the stale officer page sends: no link, bank off, not in the Resume bank',
+      eq('(c) the opt-out stands after the stale officer page sends: no link, bank off, not in the Resume bank',
         [read('memberProfiles/BR1/major'), read('memberProfiles/BR1/resumeBankOk'), read('memberProfiles/BR1/resumeUrl'), sandbox.OpsCore.resumeBankRows(store.memberProfiles, { BR1: { name: 'Rowan Vale' } }).length],
         ['New Major', false, null, 0]);
     });
