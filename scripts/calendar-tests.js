@@ -171,7 +171,7 @@ p = plan(ics(one('a', '20270208T013000Z', "Chapter #3 - Ann's Birthday"), one('b
 eq('the event stays, unticked, and no name does', [show(p), p.rows.map(function (r) { return r.title; }), /Ann|Ben|Smith|irthday|bday/.test(JSON.stringify(p))], [['- chapter 2027-02-07 20:30', '- rush 2027-02-12 19:00', '- chapter 2027-02-21 20:30', '- chapter 2027-02-28 20:30', '- chapter 2027-03-07 20:30'], ['Chapter 3', 'Speed Dating', 'Chapter 5', 'Chapter 8', 'Chapter 9'], false]);
 
 // ── Never two of one kind on one evening ──
-function why(p, i) { return p.rows[i || 0].why; }
+function why(p, i) { return (p.rows[i || 0] || {}).why; }
 var on21 = { title: 'Chapter 5', type: 'chapter', date: '2027-02-21', time: '20:30', cal: { id: 'c5', was: '2027-02-21 20:30 Chapter #5' } }, to23 = one('c5', '20270224T013000Z', 'Chapter #5');
 function typed(title, type, date, time, more) { return Object.assign({ title: title, type: type, date: date, time: time }, more); }
 [['the same chapter typed by hand on the new day', typed('Chapter 5', 'chapter', '2027-02-23', '20:30')], ['another chapter', typed('Chapter 6', 'chapter', '2027-02-23', '20:30')], ['one with the roll taken', typed('Chapter 5', 'chapter', '2027-02-23', '20:30', { recorded: true })]].forEach(function (t) {
@@ -188,6 +188,17 @@ p = plan(ics(week, vote4), { a: typed('Chapter 1', 'chapter', '2027-02-07', '20:
 p = plan(ics(week, one('v', '20270214T203000', 'Chapter #5 (Pinning)')), { a: typed('Chapter 5', 'chapter', '2027-02-14', '20:30', { recorded: true }) }); eq('or its roll was taken', show(p), ['x chapter 2027-02-07 20:30', '- chapter 2027-02-14 20:30', 'x chapter 2027-02-21 20:30']);
 p = plan(ics(one('a', '20270201T013000Z', 'Chapter #3 (PNM Voting)'), one('b', '20270201T013000Z', 'PNM Voting'))); eq('a vote on the evening of a chapter is part of it: only the chapter is ticked', show(p), ['x chapter 2027-01-31 20:30', '- voting 2027-01-31 20:30']);
 p = plan(ics(one('b', '20270129T020000Z', 'Bid Voting')), { v: typed('Voting Chapter 1', 'voting', '2027-01-28', '21:00') }); eq('the calendar has that vote under another name: asked, and not said to be missing', [show(p), p.extra], [['- voting 2027-01-28 21:00'], []]);
+p = plan(ics(week), { a: typed('Chapter 1', 'chapter', '2027-02-08', '20:30', { recorded: true }), b: typed('Chapter 2', 'chapter', '2027-02-14', '20:30') }); eq('a chapter typed on the Monday instead of the Sunday is asked about, also with its roll taken', [show(p), why(p)], [['- chapter 2027-02-07 20:30', 'x chapter 2027-02-21 20:30'], 'The site already has Chapter 1 on Mon Feb 8 at 8:30 PM. Is it the same?']);
+p = plan(ics(one('a', '20270223T013000Z', 'Chapter #7')), { x: typed('Chapter 6', 'chapter', '2027-02-21', '20:30') }); eq('also under the next number', show(p), ['- chapter 2027-02-22 20:30']);
+p = plan(ics(one('a', '20270223T013000Z', 'Chapter #7')), { x: typed('Voting Chapter 1', 'voting', '2027-02-25', '21:00'), y: typed('Chapter 6', 'chapter', '2027-02-14', '20:30') }); eq('a voting session or a chapter of another week does not matter', show(p), ['x chapter 2027-02-22 20:30']);
+[['Philanthropy Event', 'philanthropy', 'Philanthropy Event'], ['Speed Dating', 'rush', 'Speed Dating (Rush)']].forEach(function (t) {
+  p = plan(ics(one('a', '20270417T140000Z', t[2])), { x: typed(t[0], t[1], '2027-02-20', '10:00', { recorded: true }) }); eq('a second event of a name whose first one was typed by hand and has its roll is listed: ' + t[0], [show(p), why(p), p.taken], [['- ' + t[1] + ' 2027-04-17 10:00'], 'The site already has ' + t[0] + ' on Sat Feb 20 at 10:00 AM. Is it the same?', 0]);
+});
+p = plan(ics(one('a', '20270220T150000Z', 'Philanthropy Event')), { x: typed('Philanthropy Event', 'philanthropy', '2027-02-20', '10:00', { recorded: true }) }); eq('the one of that day is not', [p.rows, p.taken], [[], 1]);
+site = save({}, plan(ics(week))); p = plan(ics(week, one('w', '20270214T203000', 'Initiation + Chapter #5', ['RECURRENCE-ID;TZID=America/New_York:20270214T203000'])), site); eq('an initiation put into one date of the weekly chapter is listed', [p.rows.map(function (r) { return [r.title, r.on, r.date]; }), p.none.indexOf('initiation')], [[['Initiation', false, '2027-02-14']], -1]);
+eq('after it is saved, nothing', plan(ics(week, one('w', '20270214T203000', 'Initiation + Chapter #5', ['RECURRENCE-ID;TZID=America/New_York:20270214T203000'])), save(site, (p.rows[0].on = true, p))).rows, []);
+p = plan(ics(one('c5', '20270222T013000Z', 'Initiation + Chapter #6')), { chapter_5: on21 }); eq('also when the number changed with it', p.rows.map(function (r) { return r.title; }), ['Initiation']);
+site = save({}, plan(ics(one('ph', '20270220T150000Z', 'Philanthropy Event')))); p = plan(ics(one('ph', '20270227', 'Philanthropy Event')), site); eq('a move to a day without a time: not ticked, the old time is only a suggestion', [show(p), /The calendar gives no time\.$/.test(why(p))], [['- =philanthropy_event 2027-02-27 10:00'], true]);
 // ── The calendar did not change, or does not say it ──
 p = plan(ics(week)); site = save({}, p); Object.keys(site).forEach(function (k) { if (site[k].date === '2027-02-14') site[k].time = '13:00'; });
 var halves = [one('w', '20270207T203000', 'Chapter', ['RRULE:FREQ=WEEKLY;COUNT=1']), one('w2', '20270214T203000', 'Chapter', ['RRULE:FREQ=WEEKLY;COUNT=2'])];
@@ -364,6 +375,17 @@ async function setup(db, uid, text, o) {
   db = makeDb(world({ events: { S27: { chapter_5: { title: 'Chapter 5', type: 'chapter', date: '2027-02-21', time: '20:30', cal: { id: 'c5', was: '2027-02-21 20:30 Chapter #5' } } } } })); p = await setup(db, 'AD', ics(one('c5', '20270224T013000Z', 'Chapter #5'))); await p.click('btn-cal'); eq('a move is listed with its tick', p.list(), ['x Chapter 5']);
   await p.ops.db.ref('events/S27/chapter_5_2').set({ title: 'Chapter 5', type: 'chapter', date: '2027-02-23', time: '20:30' }); await settle(); await p.click('btn-draft-create');
   eq('and is not written next to it', [db.get('events/S27/chapter_5/date'), /^Nothing was saved: the site has changed/.test(p.text('draft-status'))], ['2027-02-21', true]);
+  await p.click('btn-cal'); eq('the old answer goes when the list is made again', [p.text('draft-status'), p.list()], ['', ['- Chapter 5']]);
+  // Two chapters move on by a week. Before Save the second one is changed: it stays, so the first one cannot go to its day either
+  for (var how of [{ time: '20:00' }, { recorded: true }, null]) {
+    db = makeDb(world({ events: { S27: { chapter_4: { title: 'Chapter 4', type: 'chapter', date: '2027-02-14', time: '19:00', cal: { id: 'c4', was: '2027-02-14 19:00 Chapter #4' } }, chapter_5: { title: 'Chapter 5', type: 'chapter', date: '2027-02-21', time: '19:00', cal: { id: 'c5', was: '2027-02-21 19:00 Chapter #5' } } } } }));
+    p = await setup(db, 'AD', ics(one('c4', '20270222T000000Z', 'Chapter #4'), one('c5', '20270301T000000Z', 'Chapter #5'))); await p.click('btn-cal'); eq('both moves are ticked', p.list(), ['x Chapter 4', 'x Chapter 5']);
+    if (how) await p.ops.db.ref('events/S27/chapter_5').update(how); await settle(); await p.click('btn-draft-create');
+    eq('a chain of moves, ' + JSON.stringify(how), [db.get('events/S27/chapter_4/date'), db.get('events/S27/chapter_5/date'), p.text('draft-status').slice(0, 17)], how ? ['2027-02-14', '2027-02-21', 'Nothing was saved'] : ['2027-02-21', '2027-02-28', 'Moved 2 events.']);
+  }
+  // Weekly meetings by hand on days that are only in the list, without a tick
+  p = await setup(makeDb(world({})), 'AD', ics(one('a', '20270118T013000Z', 'Chapter #1 (optional)'))); await p.click('btn-cal');
+  p.$('wk-first').value = p.$('wk-last').value = '2027-01-17'; p.$('wk-day').value = '0'; p.$('wk-skip').value = ''; await p.click('btn-wk-fill'); eq('it does not say they are scheduled', [p.text('draft-status'), p.list()], ['Nothing was added: those days have a chapter already, on the site or in the list.', ['- Chapter 1 (optional)']]);
   // Weekly meetings after the calendar: the day a chapter is moving to counts
   db = makeDb(world({ events: { S27: { chapter_2: { title: 'Chapter 2', type: 'chapter', date: '2027-02-21', time: '20:30', cal: { id: 'c2', was: '2027-02-21 20:30 Chapter #2' } } } } })); p = await setup(db, 'AD', ics(one('c2', '20270301T013000Z', 'Chapter #2'))); await p.click('btn-cal');
   p.$('wk-first').value = '2027-02-28'; p.$('wk-last').value = '2027-03-14'; p.$('wk-day').value = '0'; p.$('wk-skip').value = ''; await p.click('btn-wk-fill');

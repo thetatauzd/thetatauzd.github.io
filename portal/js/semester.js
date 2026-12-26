@@ -106,12 +106,13 @@
   }
   /** New rows remember which events were on the site, and on which day, when they came into the list: Save sees what somebody else added or moved since. */
   function listed(rows) { var known = {}; Object.keys(events).forEach(function (k) { known[k] = events[k].date || ''; }); rows.forEach(function (d) { d.known = known; }); return rows; }
-  /** Somebody else has put this one on the site since, or moved it there: the same day and title, or for a chapter any chapter of that day. */
-  function twin(d) {
+  /** Somebody else has put this one on the site since, or moved it there: the same day and title, or for a chapter any chapter of that day.
+      stays: the events whose own move is left alone, so their old day does not become free. */
+  function twin(d, stays) {
     var type = (d.key ? events[d.key] : d).type;
     return Object.keys(events).some(function (k) {
       var ev = events[k];
-      return k !== d.key && (d.known || {})[k] !== (ev.date || '') && (ev.date || '') === (d.date || '') && (CalendarCore.sameKey(ev.title) === CalendarCore.sameKey(d.title) || (type === 'chapter' && ev.type === 'chapter'));
+      return k !== d.key && (stays[k] || (d.known || {})[k] !== (ev.date || '')) && (ev.date || '') === (d.date || '') && (CalendarCore.sameKey(ev.title) === CalendarCore.sameKey(d.title) || (type === 'chapter' && ev.type === 'chapter'));
     });
   }
   function sortDrafts() { drafts.sort(function (a, b) { return (String(a.date || '9999') + (a.time || '')).localeCompare(String(b.date || '9999') + (b.time || '')); }); }
@@ -142,7 +143,7 @@
         drafts = listed(p.rows).concat(drafts.filter(function (x) {
           return old.indexOf(x) === -1 && !(x.weekly && !x.open && p.rows.some(function (r) { return r.date === x.date && (r.key ? events[r.key] : r).type === 'chapter'; }));
         }));
-        sortDrafts(); renderDrafts(); showNotes(p, to); showOthers(p.others);
+        sortDrafts(); renderDrafts(); showNotes(p, to); showOthers(p.others); setStatus('draft-status', '');
         var on = p.rows.filter(function (x) { return x.on; }).length, look = p.rows.length - on, there = p.already + p.taken;
         setStatus('cal-status', C.termName(term) + ': ' + (p.rows.length ? on + ' ticked' + (look ? ', ' + look + ' to look at' : '') + '. Nothing is saved until you press Save.' : 'nothing new on the calendar.') +
           (there ? ' ' + there + (there === 1 ? ' is' : ' are') + ' on the site already.' : ''), 'success');
@@ -215,7 +216,7 @@
       rows.push({ title: pattern.replace('{n}', existing), date: d, time: $('wk-time').value || null, type: 'chapter', on: true, weekly: true });
     });
     drafts = drafts.concat(listed(rows)); sortDrafts();
-    setStatus('draft-status', added ? 'Added ' + added + (added === 1 ? ' meeting' : ' meetings') + ' to the list. Look it over, then press Save.' : 'Those meetings are already scheduled.', added ? '' : 'error');
+    setStatus('draft-status', added ? 'Added ' + added + (added === 1 ? ' meeting' : ' meetings') + ' to the list. Look it over, then press Save.' : 'Nothing was added: those days have a chapter already, on the site or in the list.', added ? '' : 'error');
     renderDrafts();
   }
 
@@ -231,18 +232,20 @@
     lock(picked); setStatus('draft-status', 'Saving…');
     PortalOps.requireSameTerm(term).then(function () {   // a page left open over Start
       // Now, not before the check: since the list was made a roll can have been taken, an event removed, or the same list saved by somebody else.
-      var at = 'events/' + term + '/', used = {}, there = {};
+      var at = 'events/' + term + '/', used = {}, there = {}, stays = {}, again = true;
       C.values(events).forEach(function (e) { if (e.cal) there[e.cal.id] = true; });
+      function changed(d) { return !events[d.key] || events[d.key].recorded || CalendarCore.stamp(events[d.key]) !== d.had || twin(d, stays); }
+      while (again) again = picked.filter(function (d) { return d.key && !stays[d.key] && changed(d) && (stays[d.key] = true); }).length > 0;   // one that stays can be in the way of another
       picked.forEach(function (d) {
         if (d.key) {
-          if (!events[d.key] || events[d.key].recorded || CalendarCore.stamp(events[d.key]) !== d.had || twin(d)) return;
+          if (stays[d.key]) return;
           moved.push(d.title.trim() + ' to ' + (d.date || 'no date')); days[d.key] = d.date || '';
           var p = at + d.key + '/';
           updates[p + 'date'] = d.date || null; updates[p + 'time'] = d.time || null; updates[p + 'cal'] = d.cal;
           updates[p + 'updatedBy'] = me.uid; updates[p + 'updatedAt'] = new Date().toISOString();
           return;
         }
-        if ((d.cal && there[d.cal.id]) || twin(d)) return;
+        if ((d.cal && there[d.cal.id]) || twin(d, stays)) return;
         var key = PortalOps.eventKey(d.title.trim(), function (k) { return !!events[k] || !!used[k]; }, flags);
         used[key] = true; made++; days[key] = d.date || '';
         updates[at + key] = Object.assign({ title: d.title.trim(), date: d.date || null, time: d.time || null, type: d.type, recorded: false, notes: '' }, d.cal ? { cal: d.cal } : {}, PortalOps.audit(me));

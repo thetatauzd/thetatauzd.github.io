@@ -259,6 +259,7 @@
       if (ev.cal && renamed(ev, e.title)) off(r, calls(e.title, ' now')); else if (DOUBT.test(e.title)) off(r, calls(e.title, ''));
       if (e.cut) off(r, MORE);
       if (e.odd) off(r, 'Look at it: ' + e.odd + '.');
+      if (!e.time) off(r, 'The calendar gives no time.');
       if (ev.cal && !follows(ev)) r.on = false;                                                        // changed by hand on the site: the officer decides
       if (e.day !== ev.date && (e.day < o.from || e.day > o.to)) off(r, 'The new day is outside the semester.');
       r.sure = r.on; out.rows.push(r); return r;
@@ -287,7 +288,9 @@
       var list = suggest(e.title), mine = linked[e.id];
       list.forEach(function (s, i) { s.later = i > 0; has[e.day + s.type] = true; });
       // 'Chapter #5' that became 'Initiation + Chapter #5': the entry's own id stays with the chapter on the site, the initiation is the new one.
-      if (mine) list.sort(function (a, b) { return (sameKey(b.title) === sameKey(mine.title)) - (sameKey(a.title) === sameKey(mine.title)); });
+      // The same when the number changed with it, or the series only says 'Chapter': then the one of the same type.
+      function fits(s) { return sameKey(s.title) === sameKey(mine.title) ? 2 : s.type === mine.type ? 1 : 0; }
+      if (mine) list.sort(function (a, b) { return fits(b) - fits(a); });
       if (!list.length && e.title && e.day >= o.from && !NEVER.test(e.title)) out.others.push({ title: e.title, date: e.day, time: e.time, cal: { id: e.id, was: was(e) } });
       list.forEach(function (s, i) {
         var id = e.id + (i ? '+' + (i + 1) : '');
@@ -303,7 +306,7 @@
         var ev = events[k], far = ev.date ? Math.abs(num(ev.date) - num(r.date)) : 0, named = sameKey(ev.title) === sameKey(r.title), fit = (r.on ? 4 : 0) + (named ? 2 : 0) + (r.time && ev.time === r.time ? 1 : 0);
         if (used[k]) return;
         if (r.type === 'chapter' && isChapter(ev) && ev.date === r.date) pairs.push({ r: r, k: k, far: 0, rank: -1 - fit });
-        else if (named && (sameKey(r.title) !== 'chapter' || !far)) pairs.push({ r: r, k: k, far: far, rank: far + 0.9 - fit / 10 });
+        else if (named && !(ev.recorded && far) && (sameKey(r.title) !== 'chapter' || !far)) pairs.push({ r: r, k: k, far: far, rank: far + 0.9 - fit / 10 });
       });
     });
     pairs.sort(function (a, b) { return a.rank - b.rank; }).forEach(function (p) {
@@ -336,7 +339,7 @@
       if (r.date < o.from) doubt('Before the first day of the semester.');
       var like = keys.filter(function (k) {   // the same title or a chapter of that day; or one that nothing on the calendar was matched with, under another name
         var ev = events[k], left = !used[k], there = ev.date === r.date && !leaves(k);
-        return (there && clash(r, ev)) || (sameKey(ev.title) === sameKey(r.title) && sameKey(r.title) !== 'chapter') || (left && r.type !== 'chapter' && ev.type === r.type) || (left && r.type === 'chapter' && ev.type === 'voting' && there);
+        return (there && clash(r, ev)) || (sameKey(ev.title) === sameKey(r.title) && sameKey(r.title) !== 'chapter') || (left && r.type !== 'chapter' && ev.type === r.type) || (left && r.type === 'chapter' && (ev.type === 'voting' ? there : ev.type === 'chapter' && ev.date && Math.abs(num(ev.date) - num(r.date)) < 4));   // a chapter of the same week, on another day
       }).map(function (k) { return events[k]; }).sort(function (a, b) {   // the likeliest one: the same title, then the same day
         function fit(ev) { return (sameKey(ev.title) === sameKey(r.title) ? 2 : 0) + (ev.date === r.date ? 1 : 0); }
         return fit(b) - fit(a);
