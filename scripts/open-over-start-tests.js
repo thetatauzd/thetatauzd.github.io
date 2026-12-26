@@ -134,10 +134,25 @@ async function form(f) {
   await choose(s.p, 'ma-meeting', 'm1'); eq('... the next meeting starts without it', marked(s.p, 'P'), 'Absent');
   await mark(s.p, 'P', '1'); await choose(s.p, 'ma-meeting', 'm0'); await mark(s.p, 'P', '0'); await tap(s.p, 'btn-ma-save'); eq('... corrected to Absent', [s.db.get('pledgeAttendance/f/m0/P/present'), s.db.get('pledgeAttendance/f/m1')], [false, null]);
   // Two classes picked one after the other, and the first answer comes last.
-  s = await open('marshal', 'AD', twoClasses()); s.db.stalled = function (kind, path) { return path === 'pledgeAttendance/f'; }; await choose(s.p, 'pc-select', 'f'); await choose(s.p, 'ma-meeting', 'm0'); await tap(s.p, 'btn-ma-save');
-  eq('Marshal: a class that is still loading cannot be saved, or everybody would be Absent', [s.db.get('pledgeAttendance/f'), s.p.text('ma-status')], [null, 'This class is still loading. Try again in a moment.']);
-  await choose(s.p, 'pc-select', 's'); s.db.resume(); await settle(); eq('... another one picked meanwhile keeps its own marks', [marked(s.p, 'N'), s.p.$('pc-select').value], ['Present', 's']);
+  s = await open('marshal', 'AD', twoClasses()); s.db.stalled = function (kind, path) { return path === 'pledgeAttendance/f'; }; await choose(s.p, 'pc-select', 'f'); await tap(s.p, 'btn-ma-save'); x = s.p.text('ma-status'); await choose(s.p, 'ma-meeting', 'm0'); await tap(s.p, 'btn-ma-save');
+  eq('Marshal: a class that is still loading cannot be saved, or everybody would be Absent', [s.db.get('pledgeAttendance/f'), x, s.p.text('ma-status')], [null, 'This class is still loading. Try again in a moment.', 'This class is still loading. Try again in a moment.']);
+  await choose(s.p, 'pc-select', 's'); s.db.resume(); await settle(); eq('... another one picked meanwhile keeps its own marks, and the message is gone', [marked(s.p, 'N'), s.p.$('pc-select').value, s.p.text('ma-status')], ['Present', 's', '']);
   await tap(s.p, 'btn-ma-save'); eq('... also after Save', s.db.get('pledgeAttendance/s/m0/N/present'), true);
+  s = await open('marshal', 'AD', twoClasses()); s.db.fails = function (kind, path) { return path === 'pledgeAttendance/f'; }; await choose(s.p, 'pc-select', 'f'); x = s.p.text('ma-status'); await tap(s.p, 'btn-ma-save');
+  eq('Marshal: a class that cannot be loaded: said, and nothing is saved', [x, s.p.text('ma-status'), s.db.get('pledgeAttendance/f')], ['This class could not be loaded, so nothing can be saved for it. Reload the page.', 'This class could not be loaded, so nothing can be saved for it. Reload the page.', null]);
+  await choose(s.p, 'pc-select', 's'); eq('... gone with the next class', [s.p.text('ma-status'), marked(s.p, 'N')], ['', 'Present']);
+  // A save that takes its time: the marks made and the meeting picked meanwhile stay.
+  function pair() { w = twoClasses(); w.users.Q = { name: 'Quinn Pledge', role: 'pnm', status: 'pnm' }; w.directory.Q = { name: 'Quinn Pledge', status: 'pnm' }; w.pledges.Q = { classId: 'f', startDate: '2026-09-17' }; return w; }
+  function writing(kind) { return kind !== 'once'; }
+  s = await open('marshal', 'AD', pair()); await choose(s.p, 'pc-select', 'f'); await mark(s.p, 'P', '1'); s.db.stalled = writing; await tap(s.p, 'btn-ma-save'); x = [s.p.text('ma-status'), s.p.$('btn-ma-save').disabled]; await mark(s.p, 'Q', '1'); s.db.resume(); await settle();
+  eq('Marshal: marked while a save is on its way: it says Saving, and the mark stays', [x, s.p.text('ma-status'), marked(s.p, 'P'), marked(s.p, 'Q'), s.db.get('pledgeAttendance/f/m0/Q/present'), !!s.p.$('btn-ma-save').disabled], [['Saving…', true], 'Saved.', 'Present', 'Present', false, false]);
+  await tap(s.p, 'btn-ma-save'); eq('... and the next Save stores it', s.db.get('pledgeAttendance/f/m0/Q/present'), true);
+  s = await open('marshal', 'AD', pair()); await choose(s.p, 'pc-select', 'f'); await mark(s.p, 'P', '1'); s.db.stalled = writing; await tap(s.p, 'btn-ma-save'); await choose(s.p, 'ma-meeting', 'm1'); await mark(s.p, 'Q', '1'); s.db.resume(); await settle();
+  eq('... another meeting picked meanwhile keeps its marks', [s.p.$('ma-meeting').value, marked(s.p, 'P'), marked(s.p, 'Q'), s.db.get('pledgeAttendance/f/m0/P/present'), s.db.get('pledgeAttendance/f/m1')], ['m1', 'Absent', 'Present', true, null]);
+  s = await open('marshal', 'AD', pair()); await choose(s.p, 'pc-select', 'f'); await mark(s.p, 'P', '1'); s.db.stalled = function (kind, path) { return kind === 'once' && path === 'pledgeAttendance/f'; }; await tap(s.p, 'btn-ma-save'); await choose(s.p, 'ma-meeting', 'm1'); await choose(s.p, 'ma-meeting', 'm0');
+  eq('Marshal: saved, and the page has not read it back yet: it shows what was saved', [s.p.text('ma-status'), marked(s.p, 'P')], ['Saved.', 'Present']);
+  s = await open('marshal', 'AD', pair()); await choose(s.p, 'pc-select', 'f'); await mark(s.p, 'P', '1'); s.db.fails = writing; await tap(s.p, 'btn-ma-save'); x = [/PERMISSION_DENIED/.test(s.p.text('ma-status')), marked(s.p, 'P'), !!s.p.$('btn-ma-save').disabled]; s.db.fails = null; await tap(s.p, 'btn-ma-save');
+  eq('Marshal: a save that is refused: the marks stay, and it can be pressed again', [x, s.db.get('pledgeAttendance/f/m0/P/present')], [[true, 'Present', false], true]);
 
   s = await open('tracker', 'P', late('pnm')); eq('Stats: the pledge sees the same', [/8\/8/.test(s.p.text('pledge-checks')), /4\/3/.test(s.p.text('pledge-checks')), /All requirements met/.test(s.p.text('pledge-checks'))], [true, true, true]);
   w = late('pnm'); w.pledges.P.startDate = '2027-01-20'; s = await open('tracker', 'P', w); eq('... who began this semester: only this one', /2\/8/.test(s.p.text('pledge-checks')), true);

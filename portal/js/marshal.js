@@ -11,6 +11,7 @@
   var classes = {}, pledges = {}, directory = {}, service = {}, before = {}, pledgeAtt = {}, beforeRead = null;
   var classId = null, meetingId = null, marks = {};
   var typed = {}, attOf = null;   // typed: marks not saved yet, kept when the page is drawn again; attOf: the class pledgeAtt was read for
+  var failed = null, NOT_LOADED = 'This class could not be loaded, so nothing can be saved for it. Reload the page.';
 
   function $(id) { return document.getElementById(id); }
 
@@ -33,6 +34,7 @@
       if (!asked) return renderAll();
       return PortalOps.db.ref('pledgeAttendance/' + asked).once('value').then(function (s) {
         if (asked !== classId) return;   // another class was picked meanwhile: its own reload draws the page, never with these marks
+        if (attOf !== asked) setStatus('ma-status', '');   // what was said while it was loading
         pledgeAtt = s.val() || {}; attOf = asked; renderAll();
       });
     });
@@ -131,11 +133,19 @@
     $('ma-list').querySelectorAll('.mk').forEach(function (b) { b.addEventListener('click', function () { var u = this.getAttribute('data-uid'); marks[u] = typed[u] = this.getAttribute('data-v') === '1'; renderMarks(); }); });
   }
   function saveMeeting() {
-    if (!meetingId) return;
-    if (attOf !== classId) return setStatus('ma-status', 'This class is still loading. Try again in a moment.', 'error');   // else everybody would be saved as Absent
-    var updates = {}, now = new Date().toISOString();
-    Object.keys(marks).forEach(function (u) { updates['pledgeAttendance/' + classId + '/' + meetingId + '/' + u] = { present: !!marks[u], markedBy: me.uid, markedAt: now }; });
-    PortalOps.db.ref().update(updates).then(function () { typed = {}; setStatus('ma-status', 'Saved.', 'success'); return reload(); }).catch(function (err) { setStatus('ma-status', err.message || 'Failed.', 'error'); });
+    // Before a class is loaded everybody in it would be saved as Absent.
+    if (attOf !== classId) return setStatus('ma-status', failed === classId ? NOT_LOADED : 'This class is still loading. Try again in a moment.', 'error');
+    var btn = $('btn-ma-save'), at = classId, meeting = meetingId, sent = Object.assign({}, marks), updates = {}, now = new Date().toISOString();
+    if (!meeting || btn.disabled) return;
+    Object.keys(sent).forEach(function (u) { updates['pledgeAttendance/' + at + '/' + meeting + '/' + u] = { present: !!sent[u], markedBy: me.uid, markedAt: now }; });
+    btn.disabled = true; setStatus('ma-status', 'Saving…');
+    PortalOps.db.ref().update(updates).then(function () {
+      // Without a signal this can come much later: what was marked, or picked, in the meantime stays. What was sent is what is stored now.
+      if (attOf === at) { pledgeAtt[meeting] = Object.assign({}, pledgeAtt[meeting]); Object.keys(sent).forEach(function (u) { pledgeAtt[meeting][u] = { present: !!sent[u] }; }); }
+      if (classId === at && meetingId === meeting) Object.keys(sent).forEach(function (u) { if (typed[u] === sent[u]) delete typed[u]; });
+      setStatus('ma-status', 'Saved.', 'success');
+      reload().catch(function () {});   // saved all the same: the page goes on with what it has
+    }, function (err) { setStatus('ma-status', err.message || 'Failed.', 'error'); }).then(function () { btn.disabled = false; });
   }
 
   function createClass() {
@@ -172,8 +182,8 @@
       me = profile; PortalAuth.initNav(profile);
       $('pc-start').value = C.ymd(new Date());
       $('pc-select').addEventListener('change', function () {
-        classId = this.value || null; meetingId = null; typed = {};
-        reload().catch(function (err) { setStatus('ma-status', err.message || 'Could not load this class. Reload the page.', 'error'); });
+        var picked = classId = this.value || null; meetingId = null; typed = {}; failed = null; setStatus('ma-status', '');
+        reload().catch(function () { if (picked === classId) { failed = picked; setStatus('ma-status', NOT_LOADED, 'error'); } });
       });
       $('ma-meeting').addEventListener('change', function () { meetingId = this.value; typed = {}; renderMeetings(); });
       $('btn-pc-create').addEventListener('click', createClass);
