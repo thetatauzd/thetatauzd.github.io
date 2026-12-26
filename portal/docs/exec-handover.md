@@ -74,8 +74,8 @@ only), so set a status by hand only when none of those gives it.
 | Voting | Enter the session code; only Active brothers vote |
 | Brothers | Everyone in the chapter now with photo, class, major, graduation and position; search, sort, and name practice (every approved member, pledges included) |
 | Family Tree | Search, families, PNG export, backup; each card shows the brother's profile from his update. Editing needs `tree`; standing and notes are for exec (admin or the `tree` capability) |
-| Semester update | While a window is open, every Active, Co-op, Abroad brother and pledge is taken here until he sends: status (brothers), away details, Early Alumnus request, profile, photo, GPA, phone, emails, birthday. Alumni are not asked. Menu entry only while he is asked |
-| Resume bank | The resumes members chose to share (every approved member, pledges included) |
+| Semester update | While a window is open, every Active, Co-op, Abroad brother and pledge is taken here until he sends: status (brothers), away details, Early Alumnus request, profile, photo, GPA, phone, emails, birthday; and the resume, which saves by itself. Alumni are not asked. Menu entry only while he is asked |
+| Resume bank | Your own resume (upload a PDF, replace it, remove it) and the ones members chose to share (every approved member, pledges included) |
 | Event Timer | Everyone views; admins and rush chairs control it |
 
 **Chapter Ops menu** (the capability that opens each page; admins pass every check). Its headings: Week to week
@@ -103,7 +103,7 @@ Site (Website, Newsletters, Portal links).
 
 | Page | What it does |
 |---|---|
-| User Management | Approve sign-ups; status, positions, rename, roll number, **Pledged in**; Make or Remove admin; Recompute permissions from positions; Delete (also removes his member record, profile and photo). Members are listed in sections by roll number |
+| User Management | Approve sign-ups; status, positions, rename, roll number, **Pledged in**; Make or Remove admin; Recompute permissions from positions; Delete (also removes his member record, profile, photo and uploaded resume). Members are listed in sections by roll number |
 | Standards, Regent View, Session History | Secret-ballot voting sessions, the projector board, past results and Excel export |
 | Website | The public rush page: open or close, titles, GroupMe and interest form, poster and event cards. The chapter numbers on the public pages: what they are now, and **Update now** (they recount by themselves once a day when exec opens the portal) |
 | Newsletters | Publish an issue (Drive link), **Send me a test**, **Email subscribers** (at most 90 emails in 24 hours) |
@@ -214,8 +214,12 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
   - **Done 2026-12-23. The regent@ script** (`portal/apps-script/README.md`, "Regent gateway"): Write minutes reads the slides
     from their link and emails the published minutes. It sends at most 400 emails in 24 hours, about four to the whole
     chapter. Keep the chapter slides in a folder regent@thetatauzd.org can open.
-  - **Pending (owner). The weekly emails** (demerits, dues, reminders, from regent@) are built and **not live**. They wait for the
-    owner's word: `portal/apps-script/README.md`, "Weekly emails".
+  - **Resume uploads.** Members pick a PDF on the Resume bank or the semester update, and the regent@ script
+    keeps it in regent@'s Drive, in the folder "Resume bank", open to anyone with the link. The script side (version 4) runs
+    since 2026-12-25: `portal/apps-script/README.md`, "Regent gateway". Without it the card says "Resume uploads are not set up yet."
+    The script's Drive permission reaches only files it made itself; never give it the whole Drive.
+  - **Pending (owner). The weekly emails** (demerits, dues, reminders, from regent@) run as a test since 2026-12-25: only regent@
+    gets them. Sending them to the brothers waits for the owner's word: `portal/apps-script/README.md`, "Weekly emails".
   - **Done 2026-12-22. PD hours and chapter minutes.** Rules published, pages live, **Recompute permissions from
     positions** pressed (the seven exec positions have PD hours), and the Spring 2027 chairs entered on User Management
     from the Vice-Regent's list. After any change to what a position may do: **reload** User Management before pressing
@@ -225,8 +229,8 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
      the Brother List ping must show `"version":2` and `"missing":[]`.
   4. **Done 2026-12-21:** the Fall 2026 form answers were imported (67 brothers; 29 resume files shared), and the
      import page was removed afterwards. **Keep the old chapter Gmail (thetatauusc@gmail.com):** the imported Resume
-     bank links are files in its Drive, so deleting that account breaks every one of them until brothers replace their
-     link or the resumes move to the Workspace. If another of those files ever has to be shared, share that one file
+     bank links are files in its Drive, so deleting that account breaks every one of them until their owners upload a PDF
+     on the Resume bank or the resumes move to the Workspace. An upload never touches the old file. If another of those files ever has to be shared, share that one file
      ("anyone with the link can view"), never the whole form-upload folder (it holds every upload, pictures and other
      resumes too) or the responses sheet.
   5. Open the Spring 2027 window on Semester Setup (the imported answers are in, so each form opens
@@ -293,6 +297,9 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 11. **Brother updates** (the semester update, Early Alumnus, the Brother List sync, the Resume bank) is
     built: `portal/docs/specs/2026-12-14-brother-updates-design.md`, `ops-schema.md` → Brother updates.
     Known gaps:
+    - A resume file that the script could not delete: **Remove** stays on the card only until the page is reloaded. After that,
+      upload and remove again, or go to the folder "Resume bank" in regent@'s Drive: stop sharing the file first, then delete it.
+      A file in the trash still opens for whoever has its link. Deleting the account asks the script for the file again.
     - No page changes a graduation term while no update window is open: open the window, then fill in his update.
     - Approved, then denied: the confirm reads oddly when his dues were reversed and charged again as a fee "Dues".
     - A Treasurer page that cannot read the Early Alumnus decisions (no Member records access, or a failed read) knows

@@ -6,6 +6,7 @@
  *   load(uid, term, opts)            -> { record, profile, photo, update, marks, windowRec }   ({} when missing, denied or a bad key;
  *                                      with opts.strict, a refused or failed read or a bad key rejects instead)
  *   send(uid, term, parts, me, loaded) -> one multi-path update (record, profile, photo, update, marks)
+ *   saveResume(uid, url, me)         -> the resume link of the Resume bank, or null to clear it (js/resume-card.js)
  *   openWindow(term, opensAt, me)    -> opens the update window and closes the previous open one
  *   loadTerm(term)                   -> { updates, marks, records, profiles, earlyAlum, windowRec, denied } for officers
  *
@@ -119,20 +120,6 @@
     return out;
   }
 
-  /**
-   * Resume link: https:// only. It must also pass OpsCore.httpsUrl, the check the Family Tree card and the Resume bank
-   * make before they show it (a plain host of letters, digits, dots and hyphens; no port, user name or backslash).
-   */
-  function resumeUrl(v) {
-    if (isBlank(v)) return null;
-    var u = splitUrl('Resume link', v);
-    if (u.host.indexOf('.') === -1) fail('Resume link must be a web address, like https://drive.google.com/...');
-    var out = 'https://' + u.host + u.rest;
-    if (out.length > 500) fail('Resume link is too long (500 characters at most).');
-    if (!C.httpsUrl(out)) fail('Resume link must be a plain web address, like https://drive.google.com/... (no port, user name or backslash).');
-    return out;
-  }
-
   /** Refuses any key the data layer does not know (a typo in a page would otherwise drop what the brother typed). */
   function onlyKeys(o, allowed, where) {
     Object.keys(o).forEach(function (k) {
@@ -161,7 +148,7 @@
     ['gradTerm', gradTerm], ['bio', function (v) { return text('Bio', v, 1000); }], ['linkedin', linkedin],
     ['societies', function (v) { return text('Societies', v, 1000); }]];
   function names(fields) { return fields.map(function (f) { return f[0]; }); }
-  var RECORD_KEYS = names(RECORD_FIELDS), PROFILE_KEYS = names(PROFILE_FIELDS).concat(['resumeBankOk', 'resumeUrl']);
+  var RECORD_KEYS = names(RECORD_FIELDS), PROFILE_KEYS = names(PROFILE_FIELDS);
   var PART_KEYS = ['record', 'profile', 'photo', 'update'], UPDATE_KEYS = ['status', 'away', 'earlyAlum'];
   var AWAY_KEYS = ['where', 'org', 'leaveDate', 'returnDate', 'distance'];
 
@@ -178,28 +165,6 @@
       if (clean === old) return;
       out[base + '/' + f[0]] = clean; n++;
     });
-    return n;
-  }
-
-  /** The profile's resume pair: the link only lives while the bank OK is ticked, and goes in the same update. */
-  function resumeLeaves(out, base, input, stored, checkOnly) {
-    var touched = (own(input, 'resumeBankOk') && input.resumeBankOk !== undefined) || (own(input, 'resumeUrl') && input.resumeUrl !== undefined);
-    if (!touched) return 0;
-    var bank = own(input, 'resumeBankOk') && input.resumeBankOk !== undefined ? input.resumeBankOk === true : stored.resumeBankOk === true;
-    var url = own(input, 'resumeUrl') && input.resumeUrl !== undefined ? input.resumeUrl : stored.resumeUrl;
-    var cleanUrl = bank ? resumeUrl(url) : null;
-    // Unticked with a link: refused unless it is the stored one. An old stored link this page would no longer take
-    // (saved before the link check) is compared as typed, so unticking still removes it and never fails on it.
-    var storedClean = null;
-    try { storedClean = isBlank(stored.resumeUrl) ? null : resumeUrl(stored.resumeUrl); } catch (e) { storedClean = null; }
-    if (!bank && !isBlank(url) && !checkOnly && String(url).trim() !== String(stored.resumeUrl || '').trim() && resumeUrl(url) !== storedClean) {
-      fail('Tick OK for the resume bank to save your resume link, or clear the link.');
-    }
-    var oldUrl = isBlank(stored.resumeUrl) ? null : stored.resumeUrl, n = 0;
-    if (cleanUrl !== oldUrl) { out[base + '/resumeUrl'] = cleanUrl; n++; }
-    var oldBank = stored.resumeBankOk === undefined ? null : stored.resumeBankOk;
-    if (bank && oldBank !== true) { out[base + '/resumeBankOk'] = true; n++; }
-    else if (!bank && oldBank !== null && oldBank !== false) { out[base + '/resumeBankOk'] = false; n++; }
     return n;
   }
 
@@ -270,10 +235,7 @@
       var recBase = 'memberRecords/' + uid, profBase = 'memberProfiles/' + uid, photoPath = 'memberPhotos/' + uid;
       // Clean the field values first (they throw by name), then compare with what is stored.
       if (clean.record) RECORD_FIELDS.forEach(function (f) { if (own(clean.record, f[0]) && clean.record[f[0]] !== undefined) f[1](clean.record[f[0]]); });
-      if (clean.profile) {
-        PROFILE_FIELDS.forEach(function (f) { if (own(clean.profile, f[0]) && clean.profile[f[0]] !== undefined) f[1](clean.profile[f[0]]); });
-        resumeLeaves({}, profBase, clean.profile, {}, true);
-      }
+      if (clean.profile) PROFILE_FIELDS.forEach(function (f) { if (own(clean.profile, f[0]) && clean.profile[f[0]] !== undefined) f[1](clean.profile[f[0]]); });
       var upPath = 'updates/' + term + '/' + uid;
       return Promise.all([
         clean.record ? readStrict(recBase, 'your saved contact details') : null,
@@ -286,9 +248,8 @@
         if (clean.record && leaves(paths, recBase, RECORD_FIELDS, clean.record, rec)) {
           paths[recBase + '/updatedAt'] = now; paths[recBase + '/updatedBy'] = me.uid; paths[recBase + '/source'] = source;
         }
-        if (clean.profile) {
-          var n = leaves(paths, profBase, PROFILE_FIELDS, clean.profile, prof) + resumeLeaves(paths, profBase, clean.profile, prof);
-          if (n) { paths[profBase + '/updatedAt'] = now; paths[profBase + '/updatedBy'] = me.uid; paths[profBase + '/source'] = source; }
+        if (clean.profile && leaves(paths, profBase, PROFILE_FIELDS, clean.profile, prof)) {
+          paths[profBase + '/updatedAt'] = now; paths[profBase + '/updatedBy'] = me.uid; paths[profBase + '/source'] = source;
         }
         if (clean.photo === null) { if (stored[2] !== null) paths[photoPath] = null; }
         else if (clean.photo && clean.photo.data !== ph.data) {
@@ -314,6 +275,27 @@
         if (!keys.length) return { paths: [], update: null };
         return db().ref().update(paths).then(function () { return { paths: keys, update: wrote }; });
       });
+    } catch (e) { return Promise.reject(e); }
+  }
+
+  /**
+   * Saves the resume link of one member, or clears it (url null). The link and the OK for the resume bank go in ONE update:
+   * the rules keep a link only while resumeBankOk is true. It must be a link the pages show (OpsCore.httpsUrl).
+   * me: { uid, name }, as in send.
+   */
+  function saveResume(uid, url, me) {
+    try {
+      if (!keyOk(uid)) bug('The member is missing.');
+      if (!me || !keyOk(me.uid)) bug('Sign in again to save.');
+      var link = url === null ? null : C.httpsUrl(url);
+      if (link === '' || (link && link.length > 500)) bug('That resume link cannot be kept.');
+      var u = {}, base = 'memberProfiles/' + uid;
+      u[base + '/resumeUrl'] = link;
+      u[base + '/resumeBankOk'] = link !== null;
+      u[base + '/updatedAt'] = new Date().toISOString();
+      u[base + '/updatedBy'] = me.uid;
+      u[base + '/source'] = me.uid === uid ? 'resume' : 'officer-resume';
+      return db().ref().update(u);
     } catch (e) { return Promise.reject(e); }
   }
 
@@ -398,5 +380,5 @@
     } catch (e) { return Promise.reject(e); }
   }
 
-  global.PortalMembers = { load: load, send: send, openWindow: openWindow, loadTerm: loadTerm };
+  global.PortalMembers = { load: load, send: send, saveResume: saveResume, openWindow: openWindow, loadTerm: loadTerm };
 })(typeof window !== 'undefined' ? window : this);

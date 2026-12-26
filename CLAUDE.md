@@ -69,8 +69,11 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
   draft only `attendance` holders and admins. The rules and `PortalAuth.canReadMinutes` must agree. Counts, never names
   of who was absent. Exec meeting notes stay in Google Docs. They are filled in from the chapter slides by
   `js/minutes-import.js`, which must keep leaving out closed chapter (oath, ritual, decoding, nominations, voting codes). The
-  regent@ script holds a copy of `ops-core.js`, `minutes-core.js`, `minutes-import.js` and `message-core.js`: after changing one, it has to be
-  pasted again (`scripts/regent-script.js`, see `portal/apps-script/README.md`).
+  regent@ script holds a copy of `ops-core.js`, `minutes-core.js`, `minutes-import.js` and `message-core.js`, and `RegentResumes.gs`: after
+  changing one, it has to be pasted again (`scripts/regent-script.js --weekly` prints it all, always with `--weekly`, see `portal/apps-script/README.md`).
+- Resumes: `js/resume-card.js` (Resume bank and update page) saves by itself, never through Send. Upload: first the regent@ script
+  (file), then the database (link). Remove: first the database, then the file. "Saved" only after both. The script's Drive permission
+  is `drive.file`, only files it made itself: never ask for more. A change to both sides: paste and deploy the script first, then merge.
 - Service hours: from S27 a brother's 12 hours are 4 internal and 8 external (`policy.service.kindsFrom`; owner's decision,
   December 2026), 1 demerit next term per hour short of either; F26 and pledges count the total only. Always pass `term` to
   `computeDemerits`, `demeritTimeline` and `serviceSummary`.

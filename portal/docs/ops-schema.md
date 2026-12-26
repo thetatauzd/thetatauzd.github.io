@@ -90,7 +90,7 @@ settings/sheetPolicy            { term, eventTypes, policy }   -- F26 only, kept
                                                                -- Never delete it (F26 totals change). Locked in Phase 7 (live 2026-12-16).
 settings/sheetAliases/{nameKey} { name, uid } | { name, ignore: true }   -- retired (names only); locked in Phase 7 (live 2026-12-16)
 settings/weeklyEmails           { mode: 'off' | 'test' | 'on', kinds?: { changes, dues, update, waiting: false switches one off } }
-                                                               -- the weekly emails of regent@: built, NOT live. Nothing in the portal writes it.
+                                                               -- the weekly emails of regent@: a test since 2026-12-25. Nothing in the portal writes it.
                                                                -- Missing or anything else is off. Set by hand in the Firebase console.
 terms/{termId}                  { label, startDate, endDate, duesDueDate, duesChargedAt, status: active|closed, closedAt (ISO, written at close), source?: 'sheet' (F26 only), ...audit }
                                                                -- OpsCore.isClosedTerm needs status 'closed' and a parseable closedAt;
@@ -255,7 +255,8 @@ memberRecords/{uid}       { gpa (number 0 to 4), phone, personalEmail, schoolEma
                             -- PRIVATE: only the brother, members holders and admins read it
 memberProfiles/{uid}      { major, minor, gradTerm 'S28', bio (<= 1000), linkedin 'https://www.linkedin.com/...',
                             societies (<= 1000), resumeUrl 'https://...' (<= 500, only while resumeBankOk is true),
-                            resumeBankOk (boolean), updatedAt, updatedBy (the writer's uid), source }
+                            resumeBankOk (boolean), updatedAt, updatedBy (the writer's uid),
+                            source (as above, or 'resume' and 'officer-resume' from the resume card) }
                             -- every approved member reads it (Family Tree card, Resume bank); .indexOn resumeBankOk
 memberPhotos/{uid}        { data: 'data:image/jpeg;base64,...' (<= 90000), w: 192, h: 192, bytes, createdAt, by (the writer's uid) }
                             -- the family tree photo's shape and limit, kept apart so listing profiles downloads no photo
@@ -322,6 +323,8 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
 - **Who writes these nodes** (nothing else in the code does):
   - `PortalMembers.send` (`portal/js/members-db.js`, the update page): `memberRecords`, `memberProfiles`,
     `memberPhotos`, `updates/{term}/{uid}` and, when an officer sends, the `enteredBy` marks;
+  - `PortalMembers.saveResume` (the resume card on the Resume bank and the update page): `resumeUrl` and `resumeBankOk` of
+    `memberProfiles`, always both in one update;
   - `PortalMembers.openWindow` (Semester Setup): `updateWindows`;
   - Delete on User Management (`OpsCore.accountDeleteWrites`): removes `memberRecords`, `memberProfiles` and
     `memberPhotos`;
@@ -352,20 +355,32 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   A **Go to voting** link sits at the top, outside the form. Alumni are not asked and have no menu entry; they reach
   the page only by its address. Reads that have not answered after 10 seconds (`LOAD_WAIT_MS`, a dropped connection)
   show the same cannot-load state and let him go on (for any term when the window was not read yet); a load that
-  answers later still shows the form. One exception to sending only changed boxes: ticking the resume bank again after
-  an untick was sent sends the link still in the box with the tick (the untick removed the stored link), so a link
-  saved meanwhile in another tab or by an officer is written over by the one on his screen.
+  answers later still shows the form. The resume card on it (below) is no part of the form or of Send. With no update
+  open the page shows its message and that card. While the card is saving, or after something went wrong in it, Send sends the
+  update but does not leave the page.
+- **The resume card** (`js/resume-card.js`, `ResumeCard.mount`): one member's resume, at the top of the Resume bank and on
+  the update page (with `?uid=` the card of that person). It reads `memberProfiles/{uid}` and saves by itself, at once.
+  Upload and Replace: the page checks the file (5 MB at most, and it starts with `%PDF-`; the type a phone gives is not
+  asked), the regent@ script keeps it (`RegentMail.saveResume`; `apps-script/RegentResumes.gs`) and answers its link, and
+  `PortalMembers.saveResume` writes the link with the OK. "Saved" is said only after both. When the database does not save,
+  the card says that the file is uploaded and not in the bank yet; pressing again puts it into the same file. Remove goes
+  the other way round: first `resumeUrl: null` and `resumeBankOk: false`, then the script ends the sharing and moves the
+  file to the trash. When the script fails, the card says that the file may still be in the chapter Drive and keeps
+  **Remove**, until the page is reloaded: nothing in the database remembers it, so leaving the page asks first. There is
+  no tick: uploading is the OK, and the card says who can open it before a file is picked. A script without these actions:
+  "Resume uploads are not set up yet." `scripts/resume-card-tests.js` pins all of this.
 - **Resume bank.** A resume link is kept only while `resumeBankOk` is true. The test sits on the whole profile
-  (`memberProfiles/{uid}` `.validate`), because a removed field runs no rule of its own: unticking (`false`) or
-  removing `resumeBankOk` (`null`) while a link is stored is refused, for officers too. The page removes `resumeUrl`
-  in the same update. The update refuses, with a message, a resume link that `OpsCore.httpsUrl` or a LinkedIn link
-  that `OpsCore.linkedinUrl` would not show (a port, a user name, a backslash, a host with an underscore, an accent
-  or a trailing dot), so a link he saves is a link the card and the bank show. Unticking still removes an older stored
-  link that would now be refused.
+  (`memberProfiles/{uid}` `.validate`), because a removed field runs no rule of its own: setting it to `false` or
+  removing `resumeBankOk` (`null`) while a link is stored is refused, for officers too, so both go in one update.
+  `PortalMembers.saveResume` refuses a resume link that `OpsCore.httpsUrl`, and the update a LinkedIn link
+  that `OpsCore.linkedinUrl`, would not show (a port, a user name, a backslash, a host with an underscore, an accent
+  or a trailing dot), so a saved link is a link the card and the bank show. A link pasted before uploads existed stays
+  and opens as before; an older one that would now be refused can still be replaced or removed.
   The Resume bank page (`resume-bank.html`, `js/resume-bank.js`; every approved member, pledges included, never a
   pending sign-up: `PortalAuth.isMember`; its menu entry and its default Portal Links tile are for everyone too; the
   default tile shows only until the chapter saves its own links, after which an admin adds it on Portal Links)
-  reads `memberProfiles` through the `resumeBankOk` index (`equalTo(true)`) and the directory, and lists
+  has the resume card at the top, whatever the list below it does, and reads the list again when the card has changed the
+  bank. It reads `memberProfiles` through the `resumeBankOk` index (`equalTo(true)`) and the directory, and lists
   `OpsCore.resumeBankRows`: only `resumeBankOk === true` with an https link (`OpsCore.httpsUrl`) and a name in the
   directory; name, major, graduation (`OpsCore.gradText`), LinkedIn (`OpsCore.linkedinUrl`: linkedin.com or a
   subdomain) and the resume link, opened in a new tab with `rel="noopener noreferrer"`. Never a phone, an email, a
@@ -450,7 +465,10 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
 - An approved member (not a pending sign-up) may write his own record and profile but never delete the whole node;
   he may remove his own photo. Delete on User Management (admin) removes `memberRecords/{uid}`, `memberProfiles/{uid}`
   and `memberPhotos/{uid}` with `users/{uid}` and `directory/{uid}` in one update (`OpsCore.accountDeleteWrites`); his
-  ledger, attendance, status history and semester updates stay, and the confirm says so.
+  ledger, attendance, status history and semester updates stay, and the confirm says so. For a member (not a
+  pending sign-up) the page then asks the regent@ script to remove the resume file (`RegentMail.removeResume`), also when the
+  profile holds no link: a file can be left in the Drive without one. The delete never waits for that, and the admin is told
+  when it fails.
 - **The Fall 2026 form import** ran once (2026-12-21: 67 brothers), and its page and code were removed after it; git
   history keeps them. The records and profiles it wrote still say `source: 'form-F26-import'`; no code reads that
   value. The resume links it stored are files in the old chapter Gmail's Drive, so that account must stay
@@ -570,8 +588,8 @@ Design and reasons: `specs/2026-12-22-minutes-design.md` (who reads, saving) and
 - QR codes are read in the browser (`js/minutes-qr.js`, jsQR 1.4.0 from jsdelivr with an integrity hash, loaded only when needed) from the slide pictures.
 - The address of the slides opens closed chapter too. It stays in the draft; `minutes` gets `slidesUrl` only with `shareSlides`, a tick that starts off, and the email never links to it.
 - The email: `js/regent-mail.js` asks the regent@ script (`apps-script/RegentGateway.gs`), which reads the published minutes and the addresses itself with the officer's sign-in. The page cannot send it text or addresses. Active, Co-op and Abroad (`MinutesCore.MAIL_TO`), never a pledge. The script remembers per version (`correctedAt` or `publishedAt`) who got it. While `REGENT_GATEWAY_URL` is empty the page has no Fill in from an address and no email, only pasting and Copy for email.
-- `ops-core.js`, `minutes-core.js`, `minutes-import.js` and `message-core.js` are part of that script: after a change to one of them, paste the script again (`node scripts/regent-script.js | pbcopy`; with `--weekly` once the weekly emails are switched on, or the paste takes them out).
-- **Weekly emails: built, not live.** `js/mail-core.js` (`MailCore.plan`, pure, loaded by no page) decides who hears what about his own record; `apps-script/RegentWeekly.gs` sends it. Only `node scripts/regent-script.js --weekly` prints them, so the script that runs today has neither. `settings/weeklyEmails` is the only thing they have in the database, covered by the rule for `settings` (admins and `settings` holders write, members read). They never write there: what each brother was told is in the script properties of regent@. They would read with the role Firebase Realtime Database Viewer, which the rules do not apply to, so what may be in an email is up to `mail-core.js`. Switching on and stopping: `apps-script/README.md`, "Weekly emails". Tests: `scripts/mail-core-tests.js`, `scripts/weekly-email-tests.js`.
+- `ops-core.js`, `minutes-core.js`, `minutes-import.js` and `message-core.js` are part of that script: after a change to one of them, paste the script again (`node scripts/regent-script.js --weekly | pbcopy`; without `--weekly` the paste takes the weekly emails out and their daily run fails).
+- **Weekly emails: a test since 2026-12-25, not on.** `js/mail-core.js` (`MailCore.plan`, pure, loaded by no page) decides who hears what about his own record; `apps-script/RegentWeekly.gs` sends it. Only `node scripts/regent-script.js --weekly` prints them. In the mode `test` every email goes to regent@ alone. `settings/weeklyEmails` is the only thing they have in the database, covered by the rule for `settings` (admins and `settings` holders write, members read). They never write there: what each brother was told is in the script properties of regent@. They read as regent@, an Owner of the project, which the rules do not apply to, so what may be in an email is up to `mail-core.js`. Switching on and stopping: `apps-script/README.md`, "Weekly emails". Tests: `scripts/mail-core-tests.js`, `scripts/weekly-email-tests.js`.
 - A draft saves itself two seconds after the last change, to `minutesDrafts`, which brothers cannot read. Publish writes `minutes`, then removes the draft.
 - Nobody's save goes over someone else's: before a save, a publish or a delete, the page compares the draft's `updatedAt` and the published `correctedAt` or `publishedAt` with what it last read, and every write is a transaction. Never a plain `set` or `update` here: Firebase sends those again by itself after a dropped connection, over whatever is there by then. If they differ, the text stays on screen and the only ways on are to copy it or open the newer version. A draft of this page that arrived without an answer is recognised by its time (`sent`) and is not a conflict; a Publish without an answer looks whether the minutes went out before it says anything. A draft someone published or deleted meanwhile does not come back.
 - What is not saved yet is also in this device's `localStorage` (`minutes:{uid}:{term}:{id}:{tab}`) until the database has it. The next visit marks it "Not saved yet" in the list; opening it saves it. No question is asked, because a browser may answer one by itself. The form is locked while minutes open, publish or are deleted.
@@ -711,13 +729,13 @@ Regent View and Standards are admin-only.
 | standards, regent, history | admin | voting sessions, projector board, session history |
 | timer | everyone views; `rush_chair` and admin control | synced countdown |
 | voting | everyone; only `active` votes | enter the session code |
-| update | brothers and pledges (own); admin and `members` with `?uid=` | the semester update: status (brothers), away details, Early Alumnus request, profile, private details, photo; strict load, sends only the boxes changed; Go to voting at the top; the takeover sends him here (`?return=`) |
+| update | brothers and pledges (own); admin and `members` with `?uid=` | the semester update: status (brothers), away details, Early Alumnus request, profile, private details, photo; the resume card, which saves by itself; strict load, sends only the boxes changed; Go to voting at the top; the takeover sends him here (`?return=`) |
 | brothers | every approved member, pledges included | everyone in the chapter now (Active, Co-op, Abroad, pledges): photo, class, major, graduation, positions, big, LinkedIn and shared resume; search, four ways to sort, and **Practice names** (stores nothing). Reads only what every member already may: `directory`, `memberProfiles`, `memberPhotos`, `familyTree/members`, its classes and photos; a photo is read when it comes into sight. A tree entry is matched to an account by roll number, and only when the last names agree (`FamilyTreeCore.profileUids`) and the first names start with the same letter or nobody else in the tree has that last name |
 | family-tree | every approved member (standing and notes: officers; edit: `tree`, exec by default) | big/little lineage: search, families, person cards (with his profile from the semester update), PNG export, editor, restore from a backup file (admin, empty tree) |
 | minutes | every approved member but a pledge | Chapter minutes: what is coming up, forms due soon, all forms and links by week, one card per meeting, a semester picker (F26 on). `minutes?term=S27#m-{id}` opens one |
 | minutes-edit (menu: Write minutes) | attendance | drafts and published minutes of the current term: filled in from the chapter slides, then a last look at the email before Publish; Copy for email |
 | email (menu: Email the chapter) | members | writes an email, shows it as it arrives, a test to oneself, then the regent@ script sends it to one group; the list of what was sent |
-| resume-bank | every approved member, pledges included | the resumes members shared on their semester update: name, major, graduation, LinkedIn, resume link |
+| resume-bank | every approved member, pledges included | the card for one's own resume (upload a PDF, replace, remove), and the resumes members share: name, major, graduation, LinkedIn, resume link |
 
 ## Term rollover (Semester Setup page)
 

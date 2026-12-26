@@ -832,6 +832,19 @@ refuses('Send: a brother\'s send that tries to set his own marks is refused as a
   allows('Send: a members holder enters a brother\'s update for him (with the entered-by mark), window closed', withWindow(WIN['closed (closed an hour ago)']), 'MB1', w);
 })();
 
+// 10g2. The resume card (PortalMembers.saveResume): the link and the OK in one update, at any time, also before there is a profile.
+function resumeSave(uid, by, url) {
+  var w = {}, base = 'memberProfiles/' + uid;
+  w[base + '/resumeUrl'] = url; w[base + '/resumeBankOk'] = url !== null; w[base + '/updatedAt'] = STAMP; w[base + '/updatedBy'] = by; w[base + '/source'] = uid === by ? 'resume' : 'officer-resume';
+  return w;
+}
+allows('Resume card: a pledge with no profile yet saves a link, with no update open', withWindow(null), 'PN1', resumeSave('PN1', 'PN1', 'https://drive.google.com/file/d/x/view'));
+allows('Resume card: a member takes the link off', withWindow(null), 'BR2', resumeSave('BR2', 'BR2', null));
+allows('Resume card: a members holder saves one for someone', BW, 'MB1', resumeSave('BR2', 'MB1', 'https://drive.google.com/file/d/x/view'));
+allows('Resume card: a members holder clears it for someone', BW, 'MB1', resumeSave('BR2', 'MB1', null));
+refuses('Resume card: not for someone else without members', BW, 'BR1', resumeSave('BR2', 'BR1', null), 'no .write grants /memberProfiles/BR2/resumeUrl');
+refuses('Resume card: not for a pending sign-up', BW, 'PD1', resumeSave('PD1', 'PD1', 'https://drive.google.com/file/d/x/view'), 'no .write grants /memberProfiles/PD1/resumeUrl');
+
 // 10h. updateWindows (Semester Setup: admin or settings).
 var WINREC = { opensAt: '2027-01-01', opensAtMs: Date.UTC(2027, 0, 1, 5), createdBy: 'AD1', createdByName: 'x', createdAt: STAMP };
 function win(extra, by) { var r = clone(WINREC); if (by) r.createdBy = by; Object.keys(extra || {}).forEach(function (k) { if (extra[k] === undefined) delete r[k]; else r[k] = extra[k]; }); return r; }

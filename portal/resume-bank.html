@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brother Portal – Resume bank</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=93"></script>
+  <script src="js/wall.js?v=94"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=93">
+  <link rel="stylesheet" href="css/portal.css?v=94">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -34,31 +34,36 @@
     </div>
   </header>
 
-  <!-- One reading column. js/resume-bank.js fills the list (as text, never markup) from the profiles members marked OK
-       for the resume bank on their semester update. Every approved member opens it, pledges included; never a pending
-       sign-up. -->
+  <!-- One reading column: the member's own resume (js/resume-card.js), then the list, which js/resume-bank.js fills (as
+       text, never markup) from the profiles with a resume. Every approved member opens it, pledges included; never a
+       pending sign-up. -->
   <main class="portal-container ops-section rb-page">
     <div class="page-head">
       <h1 class="page-title">Resume bank</h1>
       <p class="page-title-term">Resumes members chose to share</p>
       <span class="title-rule" aria-hidden="true"></span>
     </div>
+    <section class="portal-card" aria-labelledby="resume-h">
+      <div id="resume-card"></div>
+    </section>
+
     <p id="page-status" class="step-hint" role="status">Loading…</p>
 
     <section class="portal-card hidden" id="rb-card" aria-labelledby="rb-count">
       <h2 id="rb-count">Resumes</h2>
       <ul class="stack-list" id="rb-list"></ul>
     </section>
-
-    <p class="card-note">To add yours, put a resume link on your semester update and tick OK for the resume bank. Links open in a new tab.</p>
   </main>
 
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=93"></script>
-  <script src="js/auth.js?v=93"></script>
-  <script src="js/ops-core.js?v=93"></script>
-  <script src="js/resume-bank.js?v=93"></script>
+  <script src="js/firebase-config.js?v=94"></script>
+  <script src="js/auth.js?v=94"></script>
+  <script src="js/ops-core.js?v=94"></script>
+  <script src="js/members-db.js?v=94"></script>
+  <script src="js/regent-mail.js?v=94"></script>
+  <script src="js/resume-card.js?v=94"></script>
+  <script src="js/resume-bank.js?v=94"></script>
 </body>
 </html>

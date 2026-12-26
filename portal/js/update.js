@@ -12,6 +12,8 @@
  *   ?uid=<uid>      an admin or members holder fills it in for a brother ("Entering for <name>"; marked entered by)
  *   ?return=<path>  where Send goes next (set by the takeover in auth.js); only a portal page on this site is
  *                   followed (OpsCore.updateReturnPath)
+ * The resume card (js/resume-card.js) is no part of this form: it reads and saves by itself, for the same person, also
+ * when no update is open. Send only does not leave the page while the card is busy or says that something went wrong.
  * If the page cannot load or the send is refused, he can go on (PortalAuth.letThroughUpdate): the takeover never
  * holds him on a form that does not work.
  */
@@ -24,7 +26,7 @@
   var AWAY = [['up-where', 'where', 'where you will be'], ['up-org', 'org', 'the company or school'], ['up-leave', 'leaveDate', 'the leave date'],
     ['up-return', 'returnDate', 'the return date'], ['up-distance', 'distance', 'the distance from Columbia']];
   var RECORD = [['up-gpa', 'gpa'], ['up-phone', 'phone'], ['up-school-email', 'schoolEmail'], ['up-personal-email', 'personalEmail'], ['up-birthday', 'birthday']];
-  var PROFILE = [['up-major', 'major'], ['up-minor', 'minor'], ['up-linkedin', 'linkedin'], ['up-societies', 'societies'], ['up-bio', 'bio'], ['up-resume', 'resumeUrl']];
+  var PROFILE = [['up-major', 'major'], ['up-minor', 'minor'], ['up-linkedin', 'linkedin'], ['up-societies', 'societies'], ['up-bio', 'bio']];
 
   var me = null, target = null, open = null, stored = null, asked = false, brother = false, ownPage = true;
   // How long the page waits for its reads before it offers Go on (a dropped connection never answers or fails).
@@ -33,6 +35,7 @@
   var returnTo = '/portal/', goBack = false;
   var photo;                       // undefined: unchanged; null: remove the stored one; { data, w, h, bytes }: a new one
   var photoBusy = false, sending = false;
+  var resume = null;               // the resume card
   var fieldErr = null;             // the message shown by a field he must fix: { p, box } (box carries the aria marks)
 
   function $(id) { return document.getElementById(id); }
@@ -152,18 +155,16 @@
     RECORD.forEach(function (f) { setVal(f[0], rec[f[1]]); });
     PROFILE.forEach(function (f) { setVal(f[0], prof[f[1]]); });
     setVal('up-grad', C.gradText(prof.gradTerm) || prof.gradTerm);
-    $('up-resume-ok').checked = prof.resumeBankOk === true;
     photo = undefined;
     showPhoto(stored.photo.data);
   }
 
-  /** Every box as Send reads it: his info, the resume tick, and the status card (status, request, away details). */
+  /** Every box as Send reads it: the info and the status card (status, request, away details). */
   function formState() {
     var st = { record: {}, profile: {}, status: chosenStatus(), early: $('up-early').checked, away: {} };
     RECORD.forEach(function (f) { st.record[f[1]] = $(f[0]).value; });
     PROFILE.forEach(function (f) { st.profile[f[1]] = $(f[0]).value; });
     st.profile.gradTerm = $('up-grad').value;
-    st.profile.resumeBankOk = $('up-resume-ok').checked;
     AWAY.forEach(function (f) { st.away[f[1]] = $(f[0]).value; });
     return st;
   }
@@ -205,6 +206,13 @@
     return { part: part };
   }
 
+  /** On to where the member came from, unless the resume card is not done: leaving now would keep a resume out of the bank, or hide that it was not saved. */
+  function goOn(sent) {
+    if (!resume.busy() && !resume.failed()) { setStatus(sent, 'success'); global.location.replace(returnTo); return; }
+    setStatus((sent + (resume.busy() ? ' The resume card is still working. Stay on this page until it is done, then go on.' : ' There is a problem with the resume. See its card above, then go on.')).trim());
+    show('up-continue', true);
+  }
+
   function send() {
     if (sending) return;
     clearFieldError();
@@ -213,9 +221,6 @@
     if (half) return fieldError(half.el, half.msg);
     var now = formState(), parts = {};
     var rec = changed(snap.record, now.record), prof = changed(snap.profile, now.profile);
-    if (Object.prototype.hasOwnProperty.call(prof, 'resumeUrl')) prof.resumeBankOk = now.profile.resumeBankOk;   // a link is kept only with the tick he sees
-    // Ticked again after an untick removed the stored link: the link still in the box goes back with the tick.
-    else if (prof.resumeBankOk === true && now.profile.resumeUrl.trim()) prof.resumeUrl = now.profile.resumeUrl;
     if (Object.keys(rec).length) parts.record = rec;
     if (Object.keys(prof).length) parts.profile = prof;
     if (photo !== undefined) parts.photo = photo;
@@ -226,7 +231,7 @@
       parts.update = u.part;
     }
     if (!Object.keys(parts).length) {
-      if (goBack) { global.location.replace(returnTo); return; }
+      if (goBack) return goOn('');
       return setStatus('Nothing changed, so there was nothing to send.');
     }
     sending = true;
@@ -237,10 +242,10 @@
       snap = now;
       if (r && r.update) stored.update = r.update;
       if (photo !== undefined) stored.photo = photo ? { data: photo.data } : {};
-      if (goBack) { setStatus('Sent.', 'success'); global.location.replace(returnTo); return; }
-      setStatus('Sent. You can come back and change it until the next semester\'s update opens.', 'success');
       photo = undefined;
       showPhoto(stored.photo.data);
+      if (goBack) return goOn('Sent.');
+      setStatus('Sent. You can come back and change it until the next semester\'s update opens.', 'success');
     }).catch(function (err) {
       var msg = (err && err.message) || '';
       if (err && (err.field || err.stale)) { setStatus(msg, 'error'); return; }   // a field he can fix, or a page to reload: nothing was saved
@@ -293,10 +298,13 @@
       return Promise.all([findTarget(q.get('uid')), A.openUpdate().catch(function () { return null; }), earlyAlumFee()]).then(function (r) {
         target = r[0]; open = r[1];
         if (!open) return cannotLoad('The semester update could not be loaded right now. Try again later.');
+        resume = global.ResumeCard.mount($('resume-card'), { uid: target.uid, name: target.name, me: { uid: me.uid, name: me.name || '' } });
         if (!open.term) {
           loadSettled = true;
           $('page-status').textContent = 'There is no semester update to send right now.';
           show('up-continue-top', true);
+          ['up-intro', 'card-info'].forEach(function (id) { show(id, false); });
+          show('page-body', true);
           return null;
         }
         asked = C.mustSendUpdate(target, open.windowRec, null, open.nowMs);

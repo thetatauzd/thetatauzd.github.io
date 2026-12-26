@@ -11,7 +11,9 @@
  *   - a pending sign-up is left on his way to the pending page (the real requireAuth starts that redirect and still
  *     resolves his profile): no menus, nothing read; an account whose status is pending is sent to the portal home;
  *   - the wording says members (pledges included), not brothers;
- *   - a refused read (the rules not yet published) and an empty bank each say so.
+ *   - a refused read (the rules not yet published) and an empty bank each say so;
+ *   - the card for the member's own resume (a stub here, the real one is in resume-card-tests.js) sits above the list for
+ *     every approved member, whatever the list does, and the list is read again when the card has changed the bank.
  * Every name is invented. Never touches the live database.
  * Usage: node scripts/resume-bank-tests.js
  */
@@ -108,7 +110,7 @@ function stubDb(world, reads) {
 
 /** Runs the page for one profile against one world; resolves with what it did. */
 function run(profile, world) {
-  var doc = pageDoc(), reads = [], navs = [], loc = { href: '/portal/resume-bank' };
+  var doc = pageDoc(), reads = [], navs = [], cards = [], loc = { href: '/portal/resume-bank' };
   doc.getElementById('page-status').textContent = 'Loading…';   // as in the page
   var ctx = { console: console, Promise: Promise, Object: Object, Array: Array, String: String, JSON: JSON, Math: Math, Date: Date, RegExp: RegExp };
   ctx.window = ctx; ctx.document = doc; ctx.location = loc;
@@ -120,9 +122,11 @@ function run(profile, world) {
   // As the real one: a pending sign-up is sent to the pending page (redirectByRole), and the profile still comes back.
   ctx.PortalAuth.requireAuth = function () { if (profile && profile.role === 'pending') loc.href = 'pending'; return Promise.resolve(profile); };
   ctx.PortalAuth.initNav = function (p) { navs.push(p); };
+  ctx.ResumeCard = { mount: function (host, o) { cards.push({ host: host && host.id, uid: o.uid, me: o.me.uid, changed: o.changed }); return { busy: function () { return false; } }; } };
   if (PAGE) vm.runInContext(PAGE, ctx, { filename: 'resume-bank.js' });
-  return new Promise(function (r) { setTimeout(r, 20); }).then(function () {
-    return { doc: doc, reads: reads, navs: navs, loc: loc };
+  function settled() { return new Promise(function (r) { setTimeout(r, 20); }); }
+  return settled().then(function () {
+    return { doc: doc, reads: reads, navs: navs, loc: loc, cards: cards, changed: function () { cards[0].changed(); return settled(); } };
   });
 }
 
@@ -172,17 +176,19 @@ run(brother, { memberProfiles: profiles, directory: directory }).then(function (
   ok('brother: the javascript: resume and the unticked one are not listed', text.indexOf('Cam Third') === -1 && text.indexOf('Dee Fourth') === -1);
   eq('brother: the card shows and says how many', [r.doc.getElementById('rb-card').classList.contains('hidden'), r.doc.getElementById('rb-count').textContent], [false, '2 resumes']);
   eq('brother: the loading line is cleared', r.doc.getElementById('page-status').textContent, '');
+  eq('brother: one card, for their own resume', r.cards.map(function (c) { return [c.host, c.uid, c.me]; }), [['resume-card', 'uB', 'uB']]);
   return run({ uid: 'uP', role: 'member', status: 'pnm', name: 'Parker Pledge' }, { memberProfiles: profiles, directory: directory });
 }).then(function (r) {
   eq('pledge: sees the bank like a brother (menus built, the same rows, stays on the page)',
     [r.loc.href, r.navs.length, rows(r.doc).map(function (x) { return x.name; })], ['/portal/resume-bank', 1, ['<img src=x onerror=alert(1)> Avery', 'Riley Sample']]);
+  eq('pledge: has the card too', r.cards.map(function (c) { return c.uid; }), ['uP']);
   return run({ uid: 'uS', role: 'member', status: 'pending', name: 'Sky Status' }, { memberProfiles: profiles, directory: directory });
 }).then(function (r) {
-  eq('an account whose status is pending: sent to the portal home, nothing read, no list', [r.loc.href, r.reads.length, r.doc.getElementById('rb-list').children.length], ['/portal', 0, 0]);
+  eq('an account whose status is pending: sent to the portal home, nothing read, no list, no card', [r.loc.href, r.reads.length, r.doc.getElementById('rb-list').children.length, r.cards.length], ['/portal', 0, 0, 0]);
   return run({ uid: 'uPend', role: 'pending', status: 'pending', name: 'Penny Pending' }, { memberProfiles: profiles, directory: directory });
 }).then(function (r) {
-  eq('pending sign-up: left on his way to the pending page, no menus, nothing read, no list',
-    [r.loc.href, r.navs.length, r.reads.length, r.doc.getElementById('rb-list').children.length], ['pending', 0, 0, 0]);
+  eq('pending sign-up: left on his way to the pending page, no menus, nothing read, no list, no card',
+    [r.loc.href, r.navs.length, r.reads.length, r.doc.getElementById('rb-list').children.length, r.cards.length], ['pending', 0, 0, 0, 0]);
   return run({ uid: 'uA', role: 'admin', status: 'alumnus', name: 'Ada Admin' }, { memberProfiles: { u1: profiles.u1 }, directory: directory });
 }).then(function (r) {
   eq('alumnus admin: sees the bank; one resume reads 1 resume', [rows(r.doc).length, r.doc.getElementById('rb-count').textContent], [1, '1 resume']);
@@ -193,19 +199,43 @@ run(brother, { memberProfiles: profiles, directory: directory }).then(function (
 }).then(function (r) {
   eq('refused read (rules not yet published): says the bank cannot be read yet, no card',
     [r.doc.getElementById('page-status').textContent, r.doc.getElementById('rb-card').classList.contains('hidden')], ['The resume bank cannot be read yet.', true]);
+  eq('refused read: the card is there all the same', r.cards.length, 1);
   return run(brother, { memberProfiles: null, directory: directory });
 }).then(function (r) {
   eq('empty bank: says nobody has shared one yet, no card',
     [r.doc.getElementById('page-status').textContent, r.doc.getElementById('rb-card').classList.contains('hidden')], ['No member has shared a resume yet.', true]);
+  eq('empty bank: the card is there all the same', r.cards.length, 1);
+  ok('the card sits above the list and its message, and no text sends anyone to the update page for a link', HTML.indexOf('id="resume-card"') > 0 && HTML.indexOf('id="resume-card"') < HTML.indexOf('id="page-status"') &&
+    HTML.indexOf('id="page-status"') < HTML.indexOf('id="rb-card"') && !/semester update/.test(HTML));
   ok('the subtitle says members, pledges included, can share (not brothers)', /<p class="page-title-term">Resumes members chose to share<\/p>/.test(HTML));
+  var world = { memberProfiles: { u1: profiles.u1 }, directory: directory };
+  return run(brother, world).then(function (p) {
+    function shown() { return [rows(p.doc).map(function (x) { return x.name; }), p.doc.getElementById('rb-count').textContent, p.doc.getElementById('rb-card').classList.contains('hidden'), p.doc.getElementById('page-status').textContent]; }
+    world.memberProfiles = { u1: profiles.u1, u2: profiles.u2 };
+    return p.changed().then(function () {
+      eq('the card changed the bank: the list is read again', shown(), [['<img src=x onerror=alert(1)> Avery', 'Riley Sample'], '2 resumes', false, '']);
+      world.memberProfiles = null;
+      return p.changed();
+    }).then(function () {
+      eq('the last resume taken off: the list goes and the page says so', [shown()[2], shown()[3]], [true, 'No member has shared a resume yet.']);
+      world.memberProfiles = { u1: profiles.u1 };
+      return p.changed();
+    }).then(function () {
+      eq('and it comes back with the next one', shown(), [['Riley Sample'], '1 resume', false, '']);
+      world.refuse = ['directory'];
+      return p.changed();
+    }).then(function () { eq('a list that cannot be read again is not left there as if it were current', [shown()[2], shown()[3]], [true, 'The resume bank cannot be read yet.']); });
+  });
+}).then(function () {
   return run(brother, { memberProfiles: profiles, directory: directory, refuse: ['directory'] });
 }).then(function (r) {
   eq('directory refused: the same "cannot be read yet" line (no names, no rows)',
     [r.doc.getElementById('page-status').textContent, r.doc.getElementById('rb-list').children.length], ['The resume bank cannot be read yet.', 0]);
   ok('the page script is plain ES5 (no arrow functions, let, const, classes or template strings)',
     PAGE && !/=>|\blet\s|\bconst\s|\bclass\s|`/.test(PAGE.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')));
-  ok('the page loads auth.js, ops-core.js and resume-bank.js at the cache number every portal page uses',
-    ['js/auth.js?v=' + PAGE_V, 'js/ops-core.js?v=' + PAGE_V, 'js/resume-bank.js?v=' + PAGE_V].every(function (s) { return HTML.indexOf(s) !== -1; }));
+  ok('the page loads its scripts at the cache number every portal page uses, the card and what it needs before the page',
+    ['auth', 'ops-core', 'members-db', 'regent-mail', 'resume-card', 'resume-bank'].map(function (f) { return HTML.indexOf('js/' + f + '.js?v=' + PAGE_V + '"'); })
+      .every(function (at, i, all) { return at > 0 && (i === 0 || at > all[i - 1]); }));
 }).catch(function (e) { fail++; console.log('FAIL: the page threw: ' + (e && e.stack || e)); }).then(function () {
   console.log('');
   console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');

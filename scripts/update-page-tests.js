@@ -11,8 +11,10 @@
  *   - photo messages show right under the photo, where he picked it;
  *   - errors from the data layer (he tapped Send, nothing moved) stay in the line under Send;
  *   - the page loads strictly (a read that fails shows that it cannot load, never a blank form), sends only the boxes
- *     changed since it loaded (a link with the bank tick he sees), the update only when it changed or none is stored,
+ *     changed since it loaded, the update only when it changed or none is stored,
  *     and passes what it loaded of his update, so a newer save is never undone; a stale update is said, not let through;
+ *   - the resume card (a stub here, the real one is in resume-card-tests.js) is mounted for the right person, also when no
+ *     update is open, and is no part of Send; Send does not leave the page while the card is saving or after something went wrong in it;
  *   - a Go to voting link sits at the top, whether or not the form loads.
  * Every name is invented. Never touches the live database.
  * Usage: node scripts/update-page-tests.js
@@ -154,7 +156,7 @@ function parse(doc, html) {
 /**
  * A fresh update page. opts.me: the signed-in account (default an active brother). opts.stored: what
  * PortalMembers.load gives. opts.sendResult(): the promise PortalMembers.send gives. opts.square(): the promise
- * PortalPhotos.square gives. Resolves once the page has loaded.
+ * PortalPhotos.square gives. opts.cardBusy: the resume card is saving; opts.cardFailed: it shows an error. Resolves once the page has loaded.
  */
 function page(opts) {
   opts = opts || {};
@@ -166,7 +168,7 @@ function page(opts) {
   doc.querySelectorAll = function (sel) { return queryAll(root, sel); };
   doc.createElement = function (tag) { return new El(doc, tag, {}); };
   doc.addEventListener = function () {};
-  var log = { send: [], sendLoaded: [], loads: [], letThrough: [], replace: [], timers: [] };
+  var log = { send: [], sendLoaded: [], loads: [], letThrough: [], replace: [], timers: [], cards: [] };
   var me = opts.me || { uid: 'U1', name: 'Rowan Vale', rollNumber: '501', role: 'member', status: 'active' };
   var stored = opts.stored || { record: { phone: '555-0100' }, profile: { major: 'Example Engineering' }, photo: {}, update: {}, marks: {}, windowRec: {} };
   var ctx = {
@@ -195,11 +197,12 @@ function page(opts) {
         return Promise.resolve({ paths: ['x'], update: parts.update ? Object.assign({ submittedAt: 'T' + n }, parts.update) : null });
       }
     },
+    ResumeCard: { mount: function (host, o) { log.cards.push([host.id, JSON.parse(JSON.stringify(o))]); return { busy: function () { return !!opts.cardBusy; }, failed: function () { return !!opts.cardFailed; } }; } },
     PortalPhotos: {
       isPhotoData: function (d) { return typeof d === 'string' && d.indexOf('data:image/jpeg;base64,') === 0; },
       square: function () { return opts.square ? opts.square() : new Promise(function () {}); }
     },
-    firebase: { database: function () { return { ref: function () { return { once: function () { return Promise.resolve({ val: function () { return { earlyAlumAmount: 90 }; } }); } }; } }; } }
+    firebase: { database: function () { return { ref: function () { return { once: function () { return Promise.resolve({ val: function () { return { earlyAlumAmount: 90, name: 'Bo Example', status: 'active' }; } }); } }; } }; } }
   };
   ctx.window = ctx;
   vm.createContext(ctx);
@@ -356,7 +359,7 @@ t(function () {
 });
 
 // ── The form as it loaded is what Send compares against: only boxes he changed are sent (PROFILE-1) ──
-var FULL = { record: { phone: '803-555-0100', gpa: 3.5, personalEmail: 'rowan@example.com' }, profile: { major: 'Example Engineering', gradTerm: 'S28', resumeBankOk: true, resumeUrl: 'https://drive.example.com/r1' },
+var FULL = { record: { phone: '803-555-0100', gpa: 3.5, personalEmail: 'rowan@example.com' }, profile: { major: 'Example Engineering', gradTerm: 'S28', resumeBankOk: true, resumeUrl: 'https://drive.example.com/r1' },   // the link is the card's
   photo: {}, update: { status: 'coop', away: { where: 'Greenville', org: 'Example Works', leaveDate: '2027-01-05', returnDate: '2027-05-01', distance: '100 miles' }, submittedAt: 'T0', statusAt: 'T0' }, marks: {}, windowRec: {} };
 t(function () { return page({ loadFails: true }).then(function (p) {
   eq('the saved update cannot be read: the calm cannot-load state, never a blank form; he may go on',
@@ -379,30 +382,17 @@ t(function () { return page({ stored: FULL }).then(function (p) {
   }).then(function () {
     eq('only the phone changed: only the phone is sent (no update: his answer is stored and the same), with what it loaded of his update',
       [p.log.send[0], p.log.sendLoaded[0]], [{ record: { phone: '803-555-0199' } }, { update: FULL.update }]);
-    p.$('up-resume-ok').checked = false; p.$('up-resume-ok').fire('change');
-    return p.send();
-  }).then(function () {
-    eq('then he unticks the resume bank: only the tick goes (the link is removed by the data layer); the phone sent before is not sent again',
-      p.log.send[1], { profile: { resumeBankOk: false } });
-    p.$('up-resume-ok').checked = true; p.type('up-resume', 'https://drive.example.com/r2');
-    return p.send();
-  }).then(function () {
-    eq('a new resume link goes with the bank tick he sees', p.log.send[2], { profile: { resumeUrl: 'https://drive.example.com/r2', resumeBankOk: true } });
     p.type('up-org', 'Example Works LLC');
     return p.send();
   }).then(function () {
     eq('a changed away detail sends his whole answer for the semester, with what it loaded of it',
-      [p.log.send[3], p.log.sendLoaded[3]], [{ update: { status: 'coop', earlyAlum: false, away: { where: 'Greenville', org: 'Example Works LLC', leaveDate: '2027-01-05', returnDate: '2027-05-01', distance: '100 miles' } } }, { update: FULL.update }]);
+      [p.log.send[1], p.log.sendLoaded[1]], [{ update: { status: 'coop', earlyAlum: false, away: { where: 'Greenville', org: 'Example Works LLC', leaveDate: '2027-01-05', returnDate: '2027-05-01', distance: '100 miles' } } }, { update: FULL.update }]);
     p.pick('active');
     return p.send();
   }).then(function () {
     eq('his next send passes the update his last send wrote (no reload needed, never refused as his own change)',
-      [p.log.send[4], p.log.sendLoaded[4].update.submittedAt, p.log.sendLoaded[4].update.away.org], [{ update: { status: 'active', earlyAlum: false } }, 'T4', 'Example Works LLC']);
+      [p.log.send[2], p.log.sendLoaded[2].update.submittedAt, p.log.sendLoaded[2].update.away.org], [{ update: { status: 'active', earlyAlum: false } }, 'T2', 'Example Works LLC']);
   });
-}); });
-t(function () { return page({ stored: FULL }).then(function (p) {
-  p.type('up-resume', 'https://drive.example.com/r3');
-  return p.send().then(function () { eq('only the resume link changed (tick untouched): the link goes with the tick he sees', p.log.send[0], { profile: { resumeUrl: 'https://drive.example.com/r3', resumeBankOk: true } }); });
 }); });
 t(function () { return page({ stored: FULL, sendResult: function () { var e = new Error('Your update was saved again since this page opened (in another tab, or by an officer). Reload the page to see it. Nothing was saved.'); e.stale = true; return Promise.reject(e); } }).then(function (p) {
   p.pick('active');
@@ -417,11 +407,9 @@ t(function () { return page({ me: { uid: 'U2', name: 'Pat Example', role: 'membe
   return p.send().then(function () { eq('a pledge who already sent: only the changed box, no update part', p.log.send[0], { profile: { major: 'Example Engineering' } }); });
 }); });
 
-// ── Who sees what he shares: members, pledges included (the Resume bank and his tree card) ──
+// ── Who sees the profile ──
 t(function () { return page().then(function (p) {
-  eq('the consent lines say members, pledges included, see his profile and can open the resume bank',
-    [p.doc.querySelector('#card-info .card-sub').textContent, p.$('up-resume-ok').parentNode.textContent.trim()],
-    ['Members see your profile. Only you, exec and admins see your GPA, phone, emails and birthday.', 'OK for the resume bank (members, pledges included, can open it)']);
+  eq('the consent line says members see the profile', p.doc.querySelector('#card-info .card-sub').textContent, 'Members see your profile. Only you, exec and admins see your GPA, phone, emails and birthday.');
 }); });
 
 // ── Go to voting, at the top (a vote may be live when the window opens) ──
@@ -432,23 +420,41 @@ t(function () { return page({ loadFails: true }).then(function (p) {
     ['Go to voting', '/portal/voting', false, false, false]);
 }); });
 
-// ── The resume pair after an untick: ticking again sends the link he sees, so it is not lost while the page says Sent ──
+// ── The resume card: on the page in place of the old link box, for the right person, and no part of Send ──
 t(function () { return page({ stored: FULL }).then(function (p) {
-  p.$('up-resume-ok').checked = false; p.$('up-resume-ok').fire('change');
+  var host = p.$('resume-card'), box = host && host.closest('section');
+  eq('resume: the card is mounted once, for the member, before Your info', [p.log.cards, box && box.nextElementSibling && box.nextElementSibling.id], [[['resume-card', { uid: 'U1', name: 'Rowan Vale', me: { uid: 'U1', name: 'Rowan Vale' } }]], 'card-info']);
+  eq('resume: the page says that it saves right away, and the old link box and tick are gone', [/The resume saves right away, by itself\./.test(box.textContent), p.$('up-resume'), p.$('up-resume-ok')], [true, null, null]);
+  // A change inside the card (a picked file) is no change of the form.
+  host.appendChild(p.doc.createElement('input')); host.children[0].value = 'C:\\fakepath\\cv.pdf'; host.children[0].fire('change');
+  return p.send().then(function () { eq('resume: a file picked in the card is nothing for Send', [p.log.send.length, p.under()], [0, 'Nothing changed, so there was nothing to send.']); });
+}); });
+t(function () { return page({ search: '?uid=U9', me: { uid: 'U1', name: 'Rowan Vale', role: 'member', status: 'active', perms: { members: true } } }).then(function (p) {
+  eq('resume: an officer who fills in for someone gets the card of that person', p.log.cards, [['resume-card', { uid: 'U9', name: 'Bo Example', me: { uid: 'U1', name: 'Rowan Vale' } }]]);
+}); });
+t(function () { return page({ openUpdate: function () { return Promise.resolve({ term: null, windowRec: null, nowMs: 2 }); } }).then(function (p) {
+  function hidden(id) { return p.$(id).classList.contains('hidden'); }
+  eq('resume: with no update open the card is there, and nothing of the form', [p.log.cards.length, hidden('page-body'), hidden('card-info'), hidden('card-status'), hidden('up-intro'), hidden('up-entering'), p.$('page-status').textContent],
+    [1, false, true, true, true, true, 'There is no semester update to send right now.']);
+}); });
+t(function () { return page({ stored: FULL, search: '?return=/portal/tracker' }).then(function (p) {
+  return p.send().then(function () { eq('resume: nothing on its way, so Send goes back as before', p.log.replace, ['/portal/tracker']); });
+}); });
+t(function () { return page({ stored: FULL, search: '?return=/portal/tracker', cardBusy: true }).then(function (p) {
+  var wait = 'The resume card is still working. Stay on this page until it is done, then go on.';
   return p.send().then(function () {
-    eq('resume: the untick sends only the tick (the data layer removes the link)', p.log.send[0], { profile: { resumeBankOk: false } });
-    p.$('up-resume-ok').checked = true; p.$('up-resume-ok').fire('change');
+    eq('resume: still saving and nothing changed in the form: the page stays, says why, and shows Go on', [p.log.replace, p.under(), p.$('up-continue').classList.contains('hidden'), p.$('up-continue-link').href], [[], wait, false, '/portal/tracker']);
+    p.type('up-phone', '803-555-0199');
     return p.send();
   }).then(function () {
-    eq('resume: ticking again on the same page sends the link still in the box with the tick, so the bank gets it back',
-      p.log.send[1], { profile: { resumeBankOk: true, resumeUrl: 'https://drive.example.com/r1' } });
+    eq('resume: still saving: the update is sent all the same, and the page stays', [p.log.send, p.log.replace, p.under()], [[{ record: { phone: '803-555-0199' } }], [], 'Sent. ' + wait]);
   });
 }); });
-t(function () { return page({ stored: { record: {}, profile: { resumeBankOk: false }, photo: {}, update: {}, marks: {}, windowRec: {} } }).then(function (p) {
-  p.pick('active');
-  p.$('up-resume-ok').checked = true; p.$('up-resume-ok').fire('change');
+t(function () { return page({ stored: FULL, search: '?return=/portal/tracker', cardFailed: true }).then(function (p) {
+  p.type('up-phone', '803-555-0199');
   return p.send().then(function () {
-    eq('resume: ticking with an empty link box sends only the tick', p.log.send[0] && p.log.send[0].profile, { resumeBankOk: true });
+    eq('resume: the card shows an error: the update is sent, and the page stays so that it can be read, with Go on',
+      [p.log.send.length, p.log.replace, p.under(), p.$('up-continue').classList.contains('hidden')], [1, [], 'Sent. There is a problem with the resume. See its card above, then go on.', false]);
   });
 }); });
 
