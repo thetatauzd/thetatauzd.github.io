@@ -496,7 +496,7 @@ Admins are checked by reading the caller's own record: the script reads
 # Regent gateway
 
 `RegentGateway.gs`, for **Write minutes**, **Email the chapter** and the calendar on **Semester Setup**, and `RegentResumes.gs`, for the **Resume bank**. The first three
-actions are for admins and officers with the attendance capability (the Scribe and exec), the next two for admins and the members
+actions are for admins and officers with the attendance capability (the Scribe and exec; `readCalendar` also with standards), the next two for admins and the members
 capability (exec), the last two for every approved member. Each is checked against the database with the caller's own sign-in:
 
 - `readSlides`: the text of a chapter deck, without closed chapter. The oath, ritual review, decoding, nominations and voting
@@ -612,7 +612,7 @@ Until then the script keeps sorting and writing the old way. Nothing breaks, exc
 | regent@ has no emails left today | 400 went out in 24 hours (`setup` logs what is left), or Gmail itself said that it is enough. Press **Email brothers** the next day: whoever got it is skipped |
 | The chapter calendar is not public | Google Calendar, signed in as regent@: the settings of the calendar, **Make available to public** |
 | Google refused to send | The log says why. "Gmail API has not been used", "is disabled" or "insufficient authentication scopes": step 3, 4 or 5 of the setup is missing |
-| The regent@ script has to be updated (Email the chapter) | The script in the regent@ account is older than the page: "After a change" above |
+| The regent@ script has to be updated (Email the chapter, Semester Setup) | The script in the regent@ account is older than the page: "After a change" above |
 | This same email already went out | The same words went to the same group within a week. Change something in it if it is meant |
 | The script may not save resumes yet | The Drive service (step 4 of the setup) or its permission (step 5) is missing. Paste the manifest again and run `setup` |
 | Google did not let regent@ share the file | The Workspace does not allow links for anyone: Admin console → Apps → Google Workspace → Drive and Docs → Sharing settings. Otherwise Google had a bad moment: try again |

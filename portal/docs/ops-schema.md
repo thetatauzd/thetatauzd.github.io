@@ -172,14 +172,15 @@ Excuse flow: `excuse.html` → `PortalOps.submitExcuses` (one request per ticked
 Semester Setup step 2 (`js/calendar-core.js`, pure; tests in `scripts/calendar-tests.js`). Google sends the calendar file only to servers, so
 the regent@ script fetches it (`readCalendar`; attendance, standards or admin) and passes on nothing but titles, days, repeats and ids.
 - **The officer decides.** `suggest(title)` gives the type and whether the title is clear (`sure`); only those are ticked, and every other one says why
-  not. Nothing is written before Save. Titles that never take demerits (birthdays, workshops, pledge meetings) are not suggested; birthdays are
-  dropped before anything is drawn.
+  not. Nothing is written before Save. Titles that take no demerits (pledge meetings, social events, days without) are not suggested; birthdays are
+  taken out while the file is read (`withoutBirthdays`), so no name is drawn or stored.
 - **`cal`** ties an event to its entry: `id` is the entry's own id (with its date for one of a weekly series, `+2` for the second event of one entry), `was`
   the day, time and title it had when it was read in. That is how a second press knows it: the same = nothing to do; the entry moved = a move of
-  the same event, which keeps its key and so its excuse requests. An event without `cal`, typed by hand, is matched by type and day, or by title.
+  the same event, which keeps its key and so its excuse requests (not ticked when its title now says something else, or "cancelled"). An event without `cal`, typed by hand, is matched by type and day, or by title.
 - Never changed: an event with the roll taken (`recorded`). Never undone: a day an officer changed by hand on the site (the calendar has to move
   too, and then it is asked, not ticked). Never removed: an event missing from the calendar is only named.
-- Save asks `requireSameTerm`, then compares with the site once more: what has been taken or added meanwhile is left alone, and it says so.
+- Save asks `requireSameTerm`, then compares with the site once more: a roll taken, a day changed (`stamp`) or the same event added by somebody
+  since the list was made is left alone, and it says so.
 - A new event gets its key from `PortalOps.eventKey`: when requests are still filed under the key of a removed event of that name, it asks if it is the same one.
 - A weekly chapter with a vote in it is a Chapter, not a Voting Chapter (February 2026 motion).
 

@@ -432,8 +432,8 @@ Open it with the settings capability (step 1) or the attendance capability (step
 - **Press it again** whenever the calendar changed. Events already saved are not doubled: only what is new or moved is listed. A move keeps the event and
   the excuse requests filed for it. An event with attendance taken is never changed, and nothing is ever removed for you.
 - **Titles the site understands**: "Chapter #5", "Chapter #5 (Pinning)", "Info Night #1 (Rush)", "Speed Dating (Rush) + Voting", "Bid Voting",
-  "Initiation", "Philanthropy ...", "Lock In". Put (Rush) behind every rush event brothers have to come to. "Reservation", "setup", "optional" or
-  "cancelled" in a title takes the tick off.
+  "Initiation", "Philanthropy Event", "Lock In". Put (Rush) behind every rush event brothers have to come to. A longer name such as "Philanthropy Car
+  Smash" is listed without a tick. So is every title with "reservation", "setup", "optional", "not", "moved", "cancelled" or a question mark in it.
 - Step 3 (zip and clear old photos) is admin only. Save the zip to the exec-only Drive folder (it holds every excuse
   reason and photo, and every brother's demerits and balances), never a folder brothers can open.
 
