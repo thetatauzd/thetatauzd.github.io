@@ -78,15 +78,16 @@
       var problem = C.serviceDateProblem(date, today, facts.termRecord);
       if (!date || problem === 'missing') return setStatus('Pick the date it happened.', 'error');
       if (problem === 'future') return setStatus('That date is in the future. Log it after it has happened.', 'error');
-      if (problem === 'before-term') return setStatus('That date is before ' + C.termLabel(facts.termRecord, term) + ' started. Talk to the PD chair about hours from an earlier term.', 'error');
+      if (problem === 'before-term') return setStatus('That date is before ' + C.termLabel(facts.termRecord, term) + ' started. Hours from before that cannot be logged any more: talk to the Standards Chair about your roll-over.', 'error');
     }
     if (photoPicker.busy()) return setStatus('Hang on, your photo is still being prepared.', 'error');
     if (!photos.length && !vouch) return setStatus('Add a photo, or name who can vouch for you.', 'error');
-    var hours = parseFloat(raw), btn = $('btn-send'); btn.disabled = true; setStatus('Submitting…');
-    PortalPhotos.save('pd', term, me.uid, photos).then(function (ids) {
+    var hours = parseFloat(raw), notes = $('pd-notes').value.trim(), btn = $('btn-send'); if (btn.disabled) return;
+    btn.disabled = true; setStatus('Submitting…');
+    PortalOps.requireSameTerm(term).then(function () { return PortalPhotos.save('pd', term, me.uid, photos); }).then(function (ids) {
       return PortalOps.db.ref('pdHours/' + term + '/' + me.uid).push({
         kind: k.key, kindLabel: k.label || k.key, title: title, hours: hours, requestedHours: hours, date: date, photoIds: ids.length ? ids : null,
-        vouchedBy: vouch, description: $('pd-notes').value.trim(), name: me.name || '',
+        vouchedBy: vouch, description: notes, name: me.name || '',
         status: 'pending', submittedAt: firebase.database.ServerValue.TIMESTAMP
       });
     }).then(function () {
@@ -94,7 +95,10 @@
       ['pd-kind', 'pd-title', 'pd-hours', 'pd-vouch', 'pd-notes'].forEach(function (id) { $(id).value = ''; });
       photoPicker.clear(); showKind();
       return reload();
-    }).catch(function (err) { setStatus(err.message || 'Could not submit. Try again.', 'error'); })
+    }).catch(function (err) {
+      // A page left open over Start: after a reload these hours are refused for their date, so nobody is told to send them again.
+      return Promise.resolve(err.started && k.dated !== false && PortalOps.datedBefore(err.started, date)).then(function (gone) { setStatus(gone ? C.termName(err.started) + ' has started. Hours from before that cannot be logged any more: talk to the Standards Chair about your roll-over.' : err.message || 'Could not submit. Try again.', 'error'); });
+    })
       .then(function () { btn.disabled = false; });
   }
 

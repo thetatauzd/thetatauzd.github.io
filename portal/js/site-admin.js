@@ -5,8 +5,7 @@
  * the database because the project stays on the free Spark plan (no Cloud Storage). The rush
  * page downloads the pictures only while rush is open; a closed page reads about 1 KB.
  *
- * If nothing has ever been saved here, the public page keeps using js/rush-config.js and
- * the pictures checked into Images/rush/.
+ * If nothing has ever been saved here, the public page keeps using js/rush-config.js.
  *
  * Chapter numbers (site/stats) are not typed here: the card shows what is public and Update now recounts them
  * (PortalOps.updateSiteNumbers).
@@ -24,24 +23,13 @@
   var JPEG_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+\/]+=*$/;
   // Links: https only, nothing that could break out of an attribute.
   var HTTPS_RE = /^https:\/\/[^\s"'<>]+$/;
-  // The poster and cards checked into rush.html belong to this semester.
-  var STATIC_SEMESTER = (global.RUSH_CONFIG && global.RUSH_CONFIG.staticCardsSemester) || 'Fall 2026';
-
-  // The Fall 2026 cards that ship with the site, so the first save can start
-  // from them instead of from nothing.
-  var STATIC_CARDS = {
-    hero: { image: '../Images/rush/f26/rush-hero.jpg', alt: 'Theta Tau Fall 2026 Rush' },
-    events: [
-      { title: 'Full Rush Schedule', detail: 'Every event, date and dress code in one place.', image: '../Images/rush/f26/rush-schedule.jpg', inviteOnly: false },
-      { title: 'Info Nights #1 & #2', detail: 'Sept 1 & 2 · Amoco Hall · 7:30 PM', image: '../Images/rush/f26/info-night.jpg', inviteOnly: false },
-      { title: 'PD Workshop', detail: 'Sept 8 · 300 Main · 7:30 PM · Business casual', image: '../Images/rush/f26/pd-workshop.jpg', inviteOnly: false },
-      { title: 'Speed Dating', detail: 'Sept 10 · Swearingen Lobby · 7:00 PM', image: '../Images/rush/f26/speed-dating.jpg', inviteOnly: false },
-      { title: 'Passion Pitch & PD Dinner', detail: 'Sept 14 & 15', image: '../Images/rush/f26/passion-pitch-pd-dinner.jpg', inviteOnly: true }
-    ]
-  };
+  // The semester of the next rush, worked out from the date. The public pages use the same (js/rush-config.js).
+  var NEXT = global.RUSH_DATES.next();
 
   var state = blank();
   var dirty = false;
+  var openTitle = '';   // the title of the rush that is saved as open, else ''
+  var moved = null;     // { from, to }: what onClosed did to the next semester, until it is saved
 
   function blank() {
     var cfg = global.RUSH_CONFIG || {};
@@ -123,13 +111,6 @@
     });
   }
 
-  function fetchAsFile(path) {
-    return fetch(path).then(function (r) {
-      if (!r.ok) throw new Error('Could not load ' + path);
-      return r.blob();
-    });
-  }
-
   // ------------------------------------------------------------ render
 
   function render() {
@@ -148,14 +129,14 @@
     if (showPicture(hero, state.heroImage)) {
       $('btn-hero-remove').classList.remove('hidden');
     } else {
-      hero.appendChild(noImg('No poster saved. The page shows the ' + STATIC_SEMESTER + ' poster from the site files only while the title says ' + STATIC_SEMESTER + '.'));
+      hero.appendChild(noImg('No poster saved.'));
       $('btn-hero-remove').classList.add('hidden');
     }
 
     var list = $('event-list');
     if (!state.events.length) {
       list.textContent = '';
-      list.appendChild(noImg('No event cards saved. The page shows the ' + STATIC_SEMESTER + ' cards from the site files only while the title says ' + STATIC_SEMESTER + '. Press "Start from the Fall 2026 cards" to load them here, or add your own.', 'p'));
+      list.appendChild(noImg('No event cards saved. While rush is open without a poster and cards, the page says that the full schedule is coming soon.', 'p'));
     } else {
       list.innerHTML = state.events.map(function (ev, i) {
         return '' +
@@ -272,30 +253,33 @@
     if (inputs.length) inputs[inputs.length - 1].focus();
   }
 
-  function loadStaticCards() {
-    readForm();
-    if (state.events.length && !confirm('Replace the ' + state.events.length + ' cards here with the Fall 2026 cards from the site files?')) return;
-    say('Loading the Fall 2026 pictures…');
-    var jobs = STATIC_CARDS.events.map(function (ev) {
-      return fetchAsFile(ev.image).then(compress).then(function (dataUrl) {
-        return { title: ev.title, detail: ev.detail, inviteOnly: ev.inviteOnly, image: dataUrl };
-      });
-    });
-    var heroJob = fetchAsFile(STATIC_CARDS.hero.image).then(compress);
-    Promise.all([heroJob, Promise.all(jobs)]).then(function (res) {
-      if (!state.heroImage) { state.heroImage = res[0]; state.heroAlt = STATIC_CARDS.hero.alt; }
-      state.events = res[1];
-      markDirty();
-      render();
-      say('Loaded. Edit anything you like, then press Save changes.', 'ok');
-    }).catch(function (err) { say(err.message, 'error'); });
+  /**
+   * The open rush is switched to closed in the month it is held in (January, September), which is when every rush ends: the
+   * semester in the box has had its rush, though by the date it is over only next month. The one after it goes into the box, and
+   * the page says so, since a rush opened by mistake is closed the same way. A title without a semester says nothing: then
+   * the box decides alone. Switched back to open before saving: the box goes back too.
+   */
+  function onClosed() {
+    var d = new Date(), later = new Date(d.getFullYear(), d.getMonth() + 1, 1), R = global.RUSH_DATES, box = $('f-next');
+    if (!openTitle || (/\b(spring|fall)\s+20\d\d\b/i.test(openTitle) && !R.over(openTitle, later)) || !R.over(box.value, later)) return;
+    var was = box.value.trim();
+    box.value = R.next(later);
+    moved = { from: was, to: box.value };
+    say('Next semester is now ' + box.value + ', because the ' + was + ' rush was open. Is that rush still to come? Then change it back. Press Save changes when it is right.');
+  }
+
+  function onOpened() {
+    if (moved && $('f-next').value === moved.to) { $('f-next').value = moved.from; say(''); }
+    moved = null;
   }
 
   // ------------------------------------------------------------ save / load
 
   function validate() {
-    if (state.isOpen && !state.rushTitle) return 'Give the open rush a title (for example "Spring 2027 Rush").';
-    if (!state.isOpen && !state.nextSemester) return 'Say which semester rush comes back (for example "Spring 2027").';
+    if (state.isOpen && !state.rushTitle) return 'Give the open rush a title (for example "' + NEXT + ' Rush").';
+    // The public pages would not show either of these: a rush that is over is never announced.
+    if (state.isOpen && global.RUSH_DATES.over(state.rushTitle, null, true)) return 'The rush in the title is over. Change the title (for example "' + NEXT + ' Rush").';
+    if (!state.isOpen && global.RUSH_DATES.over(state.nextSemester)) return 'The next semester you typed has had its rush already. Change it to ' + NEXT + ', or leave it empty.';
     var urls = [state.rushLinkUrl, state.interestFormUrl];
     for (var k = 0; k < urls.length; k++) {
       if (urls[k] && !HTTPS_RE.test(urls[k])) return 'Links must start with https:// and contain no spaces, quotes or < >.';
@@ -346,6 +330,7 @@
     both[PICS_KEY] = Object.keys(pics).length ? pics : null;
     db.ref('site').update(both).then(function () {
       dirty = false;
+      openTitle = text.isOpen ? text.rushTitle : ''; moved = null;
       btn.textContent = 'Saved';
       say('Saved. The public rush page shows this now (phones may need a refresh).', 'ok');
       $('link-preview').href = '/rush?cb=' + Date.now();
@@ -363,10 +348,13 @@
       var p = snaps[1].val() || {};
       if (!v) { state = blank(); $('site-source').textContent = 'Nothing saved yet: the public page is using the files in the repository.'; return; }
       var cardPics = p.events || {};
+      // The boxes show what the public pages show: a semester that is over has made way for the next one.
+      var now = global.RUSH_DATES.asOf(v), over = v.isOpen === true && now.isOpen !== true;
+      openTitle = now.isOpen === true ? String(now.rushTitle || '') : '';
       state = {
-        isOpen: v.isOpen === true,
-        nextSemester: v.nextSemester || '',
-        rushTitle: v.rushTitle || '',
+        isOpen: now.isOpen === true,
+        nextSemester: now.nextSemester || '',
+        rushTitle: now.rushTitle || '',
         subtitle: v.subtitle || '',
         ctaLine: v.ctaLine || '',
         rushLinkUrl: v.rushLinkUrl || '',
@@ -380,7 +368,7 @@
         })
       };
       var when = v.updatedAt ? new Date(v.updatedAt).toLocaleString() : '';
-      $('site-source').textContent = 'Last saved ' + when + '.';
+      $('site-source').textContent = 'Last saved ' + when + '.' + (over ? ' That rush is over, so the public pages show rush as closed.' : '');
     });
   }
 
@@ -398,7 +386,7 @@
     both[TEXT_KEY] = null;
     both[PICS_KEY] = null;
     db.ref('site').update(both).then(function () {
-      state = blank(); dirty = false;
+      state = blank(); dirty = false; openTitle = ''; moved = null;
       render();
       say('Cleared. The public page is using the repository files again.', 'ok');
       $('site-source').textContent = 'Nothing saved yet: the public page is using the files in the repository.';
@@ -453,11 +441,16 @@
       if (!profile) return;
       PortalAuth.initNav(profile);
       initNumbers(profile);
+      $('f-title').setAttribute('placeholder', NEXT + ' Rush');
+      $('f-next').setAttribute('placeholder', NEXT);
+      $('f-hero-alt').setAttribute('placeholder', 'Theta Tau ' + NEXT + ' Rush poster');
 
       ['f-open', 'f-closed', 'f-title', 'f-next', 'f-subtitle', 'f-cta', 'f-groupme', 'f-interest', 'f-hero-alt'].forEach(function (id) {
         $(id).addEventListener('input', markDirty);
         $(id).addEventListener('change', markDirty);
       });
+      $('f-closed').addEventListener('change', onClosed);
+      $('f-open').addEventListener('change', onOpened);
       $('f-hero').addEventListener('change', function () {
         var file = this.files && this.files[0];
         if (!file) return;
@@ -474,7 +467,6 @@
       $('event-list').addEventListener('click', onListClick);
       $('event-list').addEventListener('change', onListChange);
       $('btn-add-event').addEventListener('click', addEvent);
-      $('btn-load-static').addEventListener('click', loadStaticCards);
       $('btn-save').addEventListener('click', save);
       $('btn-clear').addEventListener('click', clearSaved);
       window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });

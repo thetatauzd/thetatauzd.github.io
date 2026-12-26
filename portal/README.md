@@ -419,9 +419,11 @@ link, upload the poster and one picture per event card, and reorder or remove ca
   (holding both states hidden for at most 1.5 s), and then applies whatever `site/rush` says. It downloads
   `site/rushPictures` only while rush is open, so a closed rush page costs visitors about 1 KB of the free plan's
   10 GB/month download allowance. The page reads the database with plain HTTPS requests, not the Firebase SDK.
-- New semester: press "Start from the Fall 2026 cards" once if the list is empty, swap the pictures, fix the dates,
-  switch rush to open, save.
-- When rush closes: switch to closed, set the next semester and save. Visitors download no pictures while rush is
+- "Title while open" and "Next semester, shown while closed" are filled in from the date (`RUSH_DATES` in `js/rush-config.js`). A saved semester
+  whose rush is over counts as empty on the public pages, and a rush left open closes itself there a month after its season (March 1 or
+  November 1).
+- New semester: swap the pictures, fix the dates, switch rush to open, save.
+- When rush closes: switch to closed, check the next semester and save. Visitors download no pictures while rush is
   closed, so the pictures can stay for next semester. Do not use "Clear everything saved here" for this: it also wipes
   the interest-form link and the next semester, and the page falls back to `js/rush-config.js`.
 - The poster and cards checked into `rush.html` belong to `staticCardsSemester` in `js/rush-config.js` (Fall 2026).

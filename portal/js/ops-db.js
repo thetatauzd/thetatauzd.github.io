@@ -61,6 +61,40 @@
   }
   function currentTerm() { return termCache || (settingsCache && settingsCache.currentTerm) || guessTerm(); }
 
+  var SAME_TERM_MS = 12000;   // how long requireSameTerm waits for an answer (a weak line can need 9 s to connect again)
+  /**
+   * Right before a save that is meant for the current semester. term: the one the page was loaded with. Reads
+   * settings/currentTerm and resolves when it still is that one, so a page left open over Semester Setup's Start files
+   * nothing under the semester that is over. Rejects, with a sentence for the page, when another semester has started
+   * (err.started is its code), when the read is refused, and when no answer has come after SAME_TERM_MS: without a
+   * connection a read waits for good. Nothing is written then, and a late answer is ignored. The page keeps its button locked
+   * until this has settled, and what was typed. A save meant for a closed semester (a late entry being approved) does not ask.
+   */
+  function requireSameTerm(term) {
+    return new Promise(function (resolve, reject) {
+      function no(text, started) { var e = new Error(text); if (started) e.started = started; reject(e); }
+      var timer = setTimeout(function () { no('No answer from the site, so nothing was saved. Check your connection and try again.'); }, SAME_TERM_MS);
+      db.ref('settings/currentTerm').once('value').then(function (s) {
+        var now = s.val() || guessTerm();   // none stored: the page went by the date too (loadSettings)
+        clearTimeout(timer);
+        if (now === term) resolve(); else no(C.termName(now) + ' has started. Reload this page, then send it again.', now);
+      }).catch(function () { clearTimeout(timer); no('The semester could not be checked, so nothing was saved. Try again.'); });
+    });
+  }
+
+  /**
+   * Hours sent from a page left open while the semester `started` began (requireSameTerm: err.started): true when they are
+   * dated before its first day, so that a reloaded page refuses them too (OpsCore.serviceDateProblem). Never rejects: when the
+   * first day cannot be read, or not in SAME_TERM_MS, the first day it can have counts.
+   */
+  function datedBefore(started, date) {
+    return new Promise(function (resolve) {
+      function by(rec) { clearTimeout(timer); resolve(date < ((rec && rec.startDate) || C.termStartDay(started))); }
+      var timer = setTimeout(by, SAME_TERM_MS);
+      db.ref('terms/' + started).once('value').then(function (s) { by(s.val()); }).catch(function () { by(null); });
+    });
+  }
+
   /** Write one settings group (positions|statuses|eventTypes|policy|pdKinds) with a history row. */
   function saveSettings(group, value, profile, note) {
     return db.ref('settings/' + group).once('value').then(function (s) {
@@ -122,7 +156,7 @@
     delete next.setAdmin;
     if (!next.positions) next.positions = {};
     if (!next.status) next.status = cur.role === 'pending' ? 'pending' : 'active';
-    // pnm -> active gets the current term; only the current term can be set; a pending sign-up keeps none (OpsCore.pledgedInAfter).
+    // pnm -> active gets the current term; only the current or the last term can be set; a pending sign-up keeps none (OpsCore.pledgedInAfter).
     next.pledgedIn = C.pledgedInAfter(cur, patch, currentTerm());
     if (!next.pledgedIn) delete next.pledgedIn;
     if (next.status !== 'pending') delete next.requestedStatus;   // a sign-up's request, gone once approved
@@ -151,10 +185,12 @@
    * Save membership fields for one user. Recomputes perms and the legacy role
    * and mirrors the public part into directory/ in the same write.
    * patch may contain: name, rollNumber, status, positions, sortOrder, inactiveSince, notes, pledgedIn (the current
-   * term, or null to clear it), and statusEffective ('YYYY-MM-DD', not stored on the user) for the
+   * term, the one before it, or null to clear it), and statusEffective ('YYYY-MM-DD', not stored on the user) for the
    * status history row. A pledge made active (pnm -> active) without pledgedIn in the patch gets
    * pledgedIn = the current term, so he keeps pledge rules for the term he pledged (OpsCore.pledgeRules);
-   * OpsCore.pledgedInAfter decides the stored value and refuses any other term.
+   * OpsCore.pledgedInAfter decides the stored value and refuses any other term. With the last term, send
+   * OpsCore.pledgedLastTerm's writes as extra: what that term's end wrote for them is put right in the same update.
+   * A save that takes admin from the last admin is refused (OpsCore.lastAdminRefusal, on the users read now).
    * A status change is also appended to statusHistory/{uid}. It takes effect at the next
    * roll call: attendance only counts events where the person was marked.
    * A pending record was written by the person signing up, so only its name, email, roll, created time
@@ -170,11 +206,14 @@
     return Promise.all([loadSettings(), db.ref('users/' + uid).once('value')]).then(function (r) {
       var cur = r[1].val() || {};
       var updates = userWrites(uid, cur, patch, profile, r[0]);
-      var next = updates['users/' + uid];
+      var next = updates['users/' + uid], losesAdmin = cur.role === 'admin' && next.role !== 'admin';
       // Roster lookup for sign-up autofill: read the entries this save would touch, then write only his own.
       var reads = C.rosterReads(cur, next);
-      return Promise.all(reads.map(function (p) { return db.ref(p).once('value').then(function (s) { return s.val(); }); })).then(function (vals) {
-        var found = {};
+      return Promise.all([losesAdmin ? loadUsers() : null].concat(reads.map(function (p) { return db.ref(p).once('value').then(function (s) { return s.val(); }); }))).then(function (vals) {
+        var everyone = vals.shift(), found = {}, mine = {};
+        mine[uid] = next;
+        var refused = losesAdmin ? C.lastAdminRefusal(everyone, mine) : null;
+        if (refused) throw new Error(refused);
         reads.forEach(function (p, i) { found[p] = vals[i]; });
         Object.assign(updates, C.rosterUpdates(cur, next, found));
         Object.keys(extra || {}).forEach(function (k) {
@@ -436,7 +475,7 @@
 
   global.PortalOps = {
     db: db,
-    loadSettings: loadSettings, saveSettings: saveSettings, currentTerm: currentTerm, termSettings: termSettings,
+    loadSettings: loadSettings, saveSettings: saveSettings, currentTerm: currentTerm, requireSameTerm: requireSameTerm, datedBefore: datedBefore, termSettings: termSettings,
     audit: audit, logChange: logChange,
     loadUsers: loadUsers, loadDirectory: loadDirectory, userWrites: userWrites, saveUser: saveUser, migrateUsers: migrateUsers, needsUpgrade: needsUpgrade, hasPerm: hasPerm,
     loadMyFacts: loadMyFacts, loadTermFacts: loadTermFacts, DEMERIT_NODES: DEMERIT_NODES, requireReadable: requireReadable, factsFor: factsFor,

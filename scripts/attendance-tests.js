@@ -3,7 +3,8 @@
  * The Attendance page on a slow connection (portal/attendance.html, js/attendance.js): nothing can be opened or added
  * before the events and the marks are in. Before that an event would open with an empty roll, which Save would write over
  * the real one, and a new event could take the place of one with the same title. Semester Setup's list of new events
- * waits the same way. Real pages and scripts on the small test DOM and an in-memory database; invented names. Never touches
+ * waits the same way. And a roll that is saved from a page left open while Semester Setup starts the next semester: nothing is
+ * written, no mark is lost, and the page says what to do. Real pages and scripts on the small test DOM and an in-memory database; invented names. Never touches
  * the live database.
  * Usage: node scripts/attendance-tests.js
  */
@@ -74,6 +75,60 @@ function late(what) { return function (kind, path) { return kind === 'once' && p
   await p.click('btn-save-att'); await mark('A', '1'); db.resume(); await settle();
   eq('someone marked while it was saving: said that he is not saved yet', p.text('take-status'), 'Saved, but not what you marked since. Press Save again.');
   await p.click('btn-save-att'); eq('and Save again saves him', [p.text('take-status'), db.get('attendance/S27/chapter_1/A/present')], ['Saved.', true]);
+
+  // ── The page stays open while the next semester is started, or loses its connection ──
+  var phone, timers;
+  function open2(w, term) {   // a phone with its own storage, which a reload leaves alone
+    timers = []; db = makeDb(w); if (term) next(term);
+    return open('attendance', db, 'AD', { globals: { localStorage: { getItem: function (k) { return k in phone ? phone[k] : null; }, setItem: function (k, v) { phone[k] = String(v); }, removeItem: function (k) { delete phone[k]; } },
+      setTimeout: function (f) { return timers.push(f); }, clearTimeout: function (n) { timers[n - 1] = null; } } });
+  }
+  function next(term) { db.put('settings/currentTerm', term); db.put('terms/' + term, { startDate: '2027-08-15' }); }
+  function asks(kind, path) { return kind === 'once' && path === 'settings/currentTerm'; }
+  function silence() { timers.splice(0).forEach(function (f) { if (f) f(); }); return settle(); }
+  function on(uid) { return p.all('.mark-btn').filter(function (b) { return b.getAttribute('data-uid') === uid && b.classList.contains('selected'); }).map(function (b) { return b.textContent; }).join(); }
+  function roll() { var w = two(); w.directory.B = { name: 'Ben Sample', status: 'active', rollNumber: '3' }; w.attendance = { S27: { rush_1: { AD: { present: true } } } }; w.events.S27.rush_1.recorded = true; return w; }
+  var KEY = 'ops-roll:S27:chapter_1', all;
+
+  phone = {}; p = await open2(roll()); await p.click(row('chapter_1')); await mark('AD', '1'); await mark('B', '0'); next('F27'); was = db.get(''); await p.click('btn-save-att');
+  eq('a roll saved from a page left open over Start: nothing is written, also not in the change log', db.get(''), was);
+  eq('it says why, and what to do before the reload, with the names', p.text('take-status'), 'Fall 2027 has started, so the roll of "Chapter 1" was not saved. It stays on this phone, under Spring 2027. If the event counts for Fall 2027: write down who was absent, reload this page, add the event and mark it again. Absent: Ann Example, Ben Sample.');
+  eq('the marks are still on the screen and on the phone, and the button works again', [on('AD'), on('B'), JSON.parse(phone[KEY]), !!p.$('btn-save-att').disabled], ['Present', 'Absent', { AD: true, A: null, B: false }, false]);
+  p.asked.length = 0; await p.click(row('rush_1')); await p.click(row('chapter_1'));
+  eq('it can be opened again on the old page', [p.asked, on('AD'), on('B')], [['This phone has an unsaved roll for "Chapter 1". Restore it?'], 'Present', 'Absent']);
+  was = roll(); was.events.F27 = { chapter_1: { title: 'Chapter 1', type: 'chapter', date: '2027-08-22', recorded: false } }; p = await open2(was, 'F27'); await p.click(row('chapter_1'));
+  eq('after the reload an event with the same name in the new semester does not get those marks, and they stay under the old one', [p.text('ev-term'), p.asked, p.text('take-count'), Object.keys(phone)], ['Fall 2027', [], '0 present · 3 not marked · 3 on roll', [KEY]]);
+  await mark('A', '1'); await p.click('btn-save-att');
+  eq('and saving the new roll leaves them alone', [p.text('take-status'), Object.keys(db.get('attendance/F27/chapter_1')).length, Object.keys(phone)], ['Saved.', 3, [KEY]]);
+
+  phone = {}; p = await open2(roll()); await p.click(row('chapter_1')); next('F27'); await p.click('btn-save-att');
+  eq('nobody marked: no list of everyone, and nothing is said to be on the phone', p.text('take-status'), 'Fall 2027 has started, so the roll of "Chapter 1" was not saved. If the event counts for Fall 2027: write down who was absent, reload this page, add the event and mark it again.');
+  await p.click('btn-all-present'); await p.click('btn-save-att'); eq('everyone present', / Absent: nobody\.$/.test(p.text('take-status')), true);
+
+  phone = {}; p = await open2(roll()); await p.click(row('chapter_1')); await mark('AD', '1'); db.stalled = asks; await p.click('btn-save-att');
+  eq('the semester is being checked: locked', [p.text('take-status'), p.$('btn-save-att').disabled], ['Saving…', true]);
+  await silence();
+  eq('no connection: it says so, and the roll is still there', [p.text('take-status'), !!p.$('btn-save-att').disabled, on('AD'), KEY in phone, db.get('attendance/S27/chapter_1')], ['No answer from the site, so nothing was saved. Check your connection and try again. The roll is still on this phone.', false, 'Present', true, null]);
+  db.resume(); await settle(); eq('the connection comes back: nothing is saved behind their back', db.get('attendance/S27/chapter_1'), null);
+  await p.click('btn-save-att'); eq('pressed again: saved, and gone from the phone', [p.text('take-status'), Object.keys(db.get('attendance/S27/chapter_1')).length, phone], ['Saved.', 3, {}]);
+  phone = {}; p = await open2(roll()); await p.click(row('chapter_1')); await mark('AD', '1'); db.stalled = asks; await p.click('btn-save-att'); await p.click('btn-save-att'); await mark('A', '1'); db.resume(); await settle();
+  eq('two taps while it is checked: one save, one line in the log, and a mark made meanwhile is not lost', [p.asked.length, Object.keys(db.get('changeLog/S27')).length, p.text('take-status'), JSON.parse(phone[KEY]).A], [1, 1, 'Saved, but not what you marked since. Press Save again.', true]);
+  phone = {}; p = await open2(roll()); await p.click(row('chapter_1')); await mark('AD', '1'); db.fails = function (kind) { return kind === 'update'; }; await p.click('btn-save-att');
+  eq('the save itself is refused: the same', [p.text('take-status'), KEY in phone], ['PERMISSION_DENIED: Permission denied. The roll is still on this phone.', true]);
+  phone = {}; p = await open2(roll()); await p.click(row('chapter_1')); await mark('AD', '1'); db.stalled = asks; await p.click('btn-save-att'); await p.click(row('rush_1')); await silence();
+  eq('another event is open by then: it names the one that was not saved', p.text('take-status').indexOf('The roll of "Chapter 1": No answer from the site'), 0);
+
+  // An event: added, changed and removed only in the semester that is running, and only the one it was pressed for
+  phone = {}; p = await open2(two()); await p.click(row('chapter_1')); db.stalled = asks; p.$('ed-title').value = 'Chapter One'; await p.click('btn-ed-save');
+  all = [p.$('btn-ed-save').disabled, p.$('btn-ed-delete').disabled]; await p.click(row('rush_1')); await mark('A', '1'); await p.click('btn-ed-save'); await p.click('btn-ed-delete'); db.resume(); await settle();
+  eq('an event changed, another one opened and marked meanwhile: only the first is changed, and the marks stay', [all, db.get('events/S27/chapter_1/title'), db.get('events/S27/rush_1/title'), p.text('take-title'), p.text('ed-status'), JSON.parse(phone['ops-roll:S27:rush_1']).A, p.asked], [[true, true], 'Chapter One', 'Rush 1', 'Rush 1', 'Saved "Chapter One".', true, []]);
+  phone = {}; p = await open2(two()); await p.click(row('chapter_1')); db.stalled = asks; await p.click('btn-ed-delete'); await p.click(row('rush_1')); await mark('A', '1'); db.resume(); await settle();
+  eq('an event removed, another one opened meanwhile: that one stays open with its marks', [Object.keys(db.get('events/S27')), p.text('take-title'), p.hidden('take-tools'), on('A')], [['rush_1'], 'Rush 1', false, 'Present']);
+  for (all of [['btn-ed-save', 'ed-status'], ['btn-ed-delete', 'ed-status']]) {
+    p = await open2(roll()); await p.click(row('rush_1')); p.$('ed-title').value = 'Rush One'; next('F27'); was = db.get(''); await p.click(all[0]);
+    eq(all[0] + ', open over Start', [JSON.stringify(db.get('')) === JSON.stringify(was), p.text(all[1]), p.$('ed-title').value, !!p.$(all[0]).disabled], [true, 'Fall 2027 has started. Reload this page, then send it again.', 'Rush One', false]);
+    p = await open2(roll()); await p.click(row('rush_1')); db.stalled = asks; await p.click(all[0]); await silence(); eq(all[0] + ', no connection', [p.text(all[1]), !!p.$(all[0]).disabled], ['No answer from the site, so nothing was saved. Check your connection and try again.', false]);
+  }
 
   console.log(fail ? fail + ' FAILED, ' + pass + ' passed.' : 'All ' + pass + ' checks passed.');
   process.exit(fail ? 1 : 0);

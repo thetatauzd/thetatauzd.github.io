@@ -74,7 +74,7 @@
     },
     eventTypes: {
       chapter:      { label: 'Chapter Meeting',   order: 1, unexcused: 2, excused: 0, freePerTerm: 2, source: 'Bylaws Art. II Sec. 11: two absences from weekly meetings per semester' },
-      voting:       { label: 'Voting Chapter',    order: 2, unexcused: 5, excused: 0, freePerTerm: 0, source: 'Standards procedures: chapter session where candidates are voted on' },
+      voting:       { label: 'Voting Chapter',    order: 2, unexcused: 5, excused: 0, freePerTerm: 0, source: 'Standards procedures: the voting sessions after rush events; a weekly chapter with a vote in it is a Chapter Meeting' },
       rush:         { label: 'Rush Event',        order: 3, unexcused: 2, excused: 0, freePerTerm: 0, source: 'Standards procedures: attendance required at every Recruitment event' },
       initiation:   { label: 'Initiation',        order: 4, unexcused: 7, excused: 2, freePerTerm: 0, source: 'Standards procedures: excused still costs 2' },
       philanthropy: { label: 'Philanthropy Event',order: 5, unexcused: 7, excused: 2, freePerTerm: 0, source: 'Standards procedures: excused still costs 2' },
@@ -494,10 +494,12 @@
    * The pledgedIn to store when an admin saves a user (PortalOps.saveUser): a term code, or null for none. Throws to
    * refuse the save. cur: the stored users/{uid} record; patch: the admin's patch; current: the current term id.
    *  - The patch sets it: null or '' clears it; the stored value sent back unchanged is kept; otherwise only the current
-   *    term is taken. A closed term saved its pledges in terms/{t}/pnm when it closed (closingWrites), so a value for
-   *    it would change nothing, and a later term has not started. A value that is not a term code is refused.
+   *    term or the one before it is taken. The one before is for a pledge initiated late and for a new brother nobody
+   *    marked in time: they are on brother rules now, and what the switch already wrote for them is put right by
+   *    pledgedLastTerm. An older term changes nothing any more and a later one has not started: refused, as is a value
+   *    that is not a term code.
    *  - A pending sign-up keeps none: the rules let a pending user write his own record, so a value there is his own.
-   *  - A pledge made active (pnm -> active) gets the current term.
+   *  - A pledge made a brother (pnm -> active, also Co-op or Abroad: they may come back in the same term) gets the current term.
    *  - Otherwise the stored value, dropped when it is not a term code (so it never blocks an approval or a rename).
    */
   function pledgedInAfter(cur, patch, current) {
@@ -506,12 +508,64 @@
       var v = patch.pledgedIn;
       if (v === null || v === undefined || v === '') return null;
       if (!TERM_RE.test(String(v))) throw new Error('Pledged in must be a term code like F26.');
-      if (v === cur.pledgedIn || v === current) return v;
-      throw new Error('Pledged in can only be the current term, ' + current + ': a closed term already saved its list of pledges.');
+      var last = prevTerm(current);
+      if (v === cur.pledgedIn || v === current || (last && v === last)) return v;
+      throw new Error('Pledged in can only be ' + termName(current) + (last ? ' or ' + termName(last) : '') + '.');
     }
     if (cur.status === 'pending' || (!cur.status && cur.role === 'pending')) return null;
-    if (cur.status === 'pnm' && (patch.status || cur.status) === 'active') return current;
+    var to = patch.status || cur.status;
+    if (cur.status === 'pnm' && to !== 'pnm' && to !== 'pending' && MEMBER_GROUP_OF[to] !== 'alumni') return current;
     return cur.pledgedIn && TERM_RE.test(String(cur.pledgedIn)) ? cur.pledgedIn : null;
+  }
+
+  /**
+   * What else must be saved when somebody is put down as having pledged in the LAST term after that term was closed
+   * (whoever pledged in the last term starts this one at 0): { writes ({ path: value } for saveUser's extra), carried
+   * (the points taken off them, 0 for none), credited (minus points Standards entered this term, looked up only when
+   * something was carried: they may have been meant for the same demerits, so the page says to check), listed (true when
+   * they are added to the closed term's pledges) }.
+   *  - A roll-over they were given (rollover/{current}/{uid}, not 0, from the last term) becomes 0, with a note that says why.
+   *  - The closed term goes by its own list of pledges (pnmInTerm), so they are added to it: terms/{last}/pnm/{uid}. Not
+   *    when that term saved no list: everybody else there is judged by their status, and a list of one would end that.
+   * input: { uid, current, termRec (terms/{last} as stored), rollover (rollover/{current}/{uid} as stored), adjustments
+   * (adjustments/{current}/{uid}), me { uid }, now (ISO time) }. Nothing to write while the last term is not closed on
+   * the site.
+   */
+  function pledgedLastTerm(input) {
+    input = input || {};
+    var out = { writes: {}, carried: 0, credited: 0, listed: false }, uid = input.uid, last = prevTerm(input.current), rec = input.termRec, ro = input.rollover;
+    if (!last || !isClosedTerm(rec) || typeof uid !== 'string' || uid === '' || /[.#$\[\]\/]/.test(uid)) return out;
+    var points = isObj(ro) && (!ro.from || ro.from === last) ? round2(Number(ro.points) || 0) : 0;
+    if (points) {
+      var at = 'rollover/' + input.current + '/' + uid + '/';
+      out.writes[at + 'points'] = 0;
+      out.writes[at + 'note'] = 'Set to 0: pledged in ' + termName(last) + ' (was ' + points + ')';
+      out.writes[at + 'updatedBy'] = String((input.me || {}).uid || '');
+      out.writes[at + 'updatedAt'] = input.now;
+      out.carried = points;
+      values(input.adjustments).forEach(function (a) { out.credited += Math.min(0, Number(a.points) || 0); });
+      out.credited = round2(out.credited);
+    }
+    if ((rec.pnmSaved === true || isObj(rec.pnm)) && !pnmInTerm(rec, uid, null)) {
+      out.writes['terms/' + last + '/pnm/' + uid] = true;
+      out.listed = true;
+    }
+    return out;
+  }
+
+  /**
+   * The way back: somebody was put down as having pledged in the last term by mistake, and it is taken away again. The
+   * closed term must not go on counting them as a pledge: { writes (for saveUser's extra), was (what their roll-over was
+   * before pledgedLastTerm set it to 0, else null: it is not put back, the page says so) }.
+   * input: { uid, current, termRec (terms/{last}), rollover (rollover/{current}/{uid}) }, both as stored.
+   */
+  function pledgedLastTermBack(input) {
+    input = input || {};
+    var out = { writes: {}, was: null }, last = prevTerm(input.current), ro = input.rollover;
+    if (last && isClosedTerm(input.termRec) && isObj(input.termRec.pnm) && own(input.termRec.pnm, input.uid)) out.writes['terms/' + last + '/pnm/' + input.uid] = null;
+    var m = isObj(ro) && Number(ro.points) === 0 ? /^Set to 0: pledged in .* \(was (-?[\d.]+)\)$/.exec(String(ro.note || '')) : null;
+    if (m) out.was = Number(m[1]);
+    return out;
   }
 
   /**
@@ -664,9 +718,10 @@
     opts = opts || {};
     var asOf = toDate(opts.asOf) || new Date();
     var termLabels = opts.termLabels || {};
+    function named(t) { return termLabels[t] || termName(t); }
     var lines = [];
     var ro = facts.rollover ? (Number(facts.rollover.points) || 0) : 0;
-    if (ro || facts.rollover) lines.push({ key: 'carried', date: null, order: 0, kind: 'rollover', label: 'Carried in from ' + ((facts.rollover && facts.rollover.from) || 'last term'), detail: (facts.rollover && facts.rollover.note) || '', points: ro });
+    if (ro || facts.rollover) lines.push({ key: 'carried', date: null, order: 0, kind: 'rollover', label: 'Carried in from ' + (facts.rollover && facts.rollover.from ? named(facts.rollover.from) : 'last term'), detail: (facts.rollover && facts.rollover.note) || '', points: ro });
 
     var excused = excusedMap(facts);
     var events = facts.events || {};
@@ -710,7 +765,7 @@
     led.charges.forEach(function (c) {
       if (c.amount - c.paid - c.waived <= 0.005 || c.waived || !c.demeritsIfLate || c.onPlan || c.planHeld) return;
       if (c.dueDate && daysBetween(c.dueDate, asOf) > (s.policy.dues.graceDays || 0)) {
-        lines.push({ key: 'late:' + c.key, date: c.dueDate, order: 3, kind: 'payment', label: 'Unpaid past due: ' + c.item, detail: c.status === 'carried' ? 'Balance carried to ' + ((c.carriedTo && termLabels[c.carriedTo]) || c.carriedTo || 'the next term') + '; these points stay on this term.' : 'Removed once it is paid', points: c.demeritsIfLate });
+        lines.push({ key: 'late:' + c.key, date: c.dueDate, order: 3, kind: 'payment', label: 'Unpaid past due: ' + c.item, detail: c.status === 'carried' ? 'Balance carried to ' + (c.carriedTo ? named(c.carriedTo) : 'the next term') + '; these points stay on this term.' : 'Removed once it is paid', points: c.demeritsIfLate });
       }
     });
 
@@ -768,6 +823,23 @@
     var d = new Date(a.getTime());
     while (d.getDay() !== Number(weekday)) d.setDate(d.getDate() + 1);
     for (; d <= b; d.setDate(d.getDate() + 7)) { var k = ymd(d); if (!skipSet[k]) out.push(k); }
+    return out;
+  }
+
+  /**
+   * The days typed into one box, separated by commas: { days: ['YYYY-MM-DD'], bad: [the parts that are not a date] }.
+   * Taken: 2027-03-14 and 3/14/2027. Not 'March 14': a browser reads that as a day in 2001, and the week stays in.
+   */
+  function dayList(text) {
+    var out = { days: [], bad: [] };
+    String(text == null ? '' : text).split(',').forEach(function (part) {
+      var t = part.trim(), m;
+      if (!t) return;
+      if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t))) m = [m[1], m[2], m[3]];
+      else if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t))) m = [m[3], m[1], m[2]];
+      var day = m ? m[0] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0') : '';
+      if (isDay(day)) out.days.push(day); else out.bad.push(t);
+    });
     return out;
   }
 
@@ -1040,8 +1112,8 @@
   /** The note on a roll-over: what a brother fell short of in the term that closes. r: { service, pd } from computeDemerits. */
   function shortfallNote(r, term) {
     var parts = [], svc = r.service || {}, pd = r.pd || {};
-    if (svc.shortfallDemerits > 0) parts.push('Service shortfall: ' + svc.approvedHours + 'h' + (svc.kinds ? ' (' + svc.internalHours + ' internal, ' + svc.externalHours + ' external)' : '') + ' / ' + svc.distinctEvents + ' events in ' + term);
-    if (pd.shortfallDemerits > 0) parts.push('PD hours: ' + pd.approvedHours + ' of ' + pd.hoursRequired + ' in ' + term);
+    if (svc.shortfallDemerits > 0) parts.push('Service shortfall: ' + svc.approvedHours + 'h' + (svc.kinds ? ' (' + svc.internalHours + ' internal, ' + svc.externalHours + ' external)' : '') + ' / ' + svc.distinctEvents + ' events in ' + termName(term));
+    if (pd.shortfallDemerits > 0) parts.push('PD hours: ' + pd.approvedHours + ' of ' + pd.hoursRequired + ' in ' + termName(term));
     return parts.join('; ');
   }
 
@@ -1208,6 +1280,54 @@
   }
 
   /**
+   * The term that should have been started by today: the one after currentTerm, from its first day on (termStartDay:
+   * January 1 or August 1). '' while the current term is the right one, and for a code or a day that is not one.
+   */
+  function termDue(currentTerm, today) {
+    var next = nextTerm(currentTerm), day = ymd(today);
+    return next && day >= termStartDay(next) ? next : '';
+  }
+
+  /**
+   * The first and last day Semester Setup fills in for a term, a suggestion to check: { start, end }. Spring: the second
+   * Monday of January to the first Friday of May. Fall: the third Monday of August to the second Friday of December. No day
+   * for the dues: late fees count from it, so it is only ever the real one, from the national invoice.
+   */
+  function termDateDefaults(id) {
+    var m = TERM_RE.exec(String(id));
+    if (!m) return { start: '', end: '' };
+    var y = '20' + m[2], spring = m[1] === 'S';
+    function nth(month, weekday, n) { return ymd(new Date(+y, month, 1 + (weekday - new Date(+y, month, 1).getDay() + 7) % 7 + (n - 1) * 7)); }
+    return { start: spring ? nth(0, 1, 2) : nth(7, 1, 3), end: spring ? nth(4, 5, 1) : nth(11, 5, 2) };
+  }
+
+  /**
+   * null when these are possible days for a term, else the message that names the wrong one and why. x: { id, start, end,
+   * due (may be ''), today }. The start lies in the semester (January to May, August to December), the end after it in the
+   * same half year; the dues date after today, not before the month the semester starts in, and not after its end.
+   */
+  function termDatesProblem(x) {
+    var m = TERM_RE.exec(String(x.id)), name = termName(x.id);
+    if (!m) return 'There is no semester to set dates for.';
+    var y = '20' + m[2], spring = m[1] === 'S';
+    if (!x.start) return 'Set the day ' + name + ' starts.';
+    if (!isDay(x.start)) return 'Starts is not a date.';
+    if (x.start < y + (spring ? '-01-01' : '-08-01') || x.start > y + (spring ? '-05-31' : '-12-31')) {
+      return 'Starts: ' + fmtDate(x.start) + ' is not in ' + name + '. Pick a day from ' + (spring ? 'January to May ' : 'August to December ') + y + '.';
+    }
+    if (!x.end) return 'Set the day ' + name + ' ends.';
+    if (!isDay(x.end)) return 'Ends is not a date.';
+    if (x.end <= x.start) return 'Ends: ' + fmtDate(x.end) + ' is not after the first day, ' + fmtDate(x.start) + '.';
+    if (x.end > y + (spring ? '-06-30' : '-12-31')) return 'Ends: ' + fmtDate(x.end) + ' is too late for ' + name + '. Pick a day up to ' + (spring ? 'June 30, ' : 'December 31, ') + y + '.';
+    if (!x.due) return null;
+    if (!isDay(x.due)) return 'Dues due is not a date.';
+    if (x.due <= x.today) return 'Dues due: ' + fmtDate(x.due) + ' is not after today. Pick a later day, so that nobody owes late fees at once.';
+    if (x.due < x.start.slice(0, 8) + '01') return 'Dues due: ' + fmtDate(x.due) + ' is before the month ' + name + ' starts in.';
+    if (x.due > x.end) return 'Dues due: ' + fmtDate(x.due) + ' is after the last day of ' + name + ', ' + fmtDate(x.end) + '.';
+    return null;
+  }
+
+  /**
    * The settings to compute a term with. A saved term policy ({ eventTypes, policy }) is laid over a deep copy;
    * else settings.sheetPolicy when it is for this term; else settings itself.
    */
@@ -1354,7 +1474,10 @@
     return null;
   }
 
-  /** What is still open in a term: who owes money, who holds a credit (paid more than owed; never carried), excuses, service entries and PD entries waiting for a decision. */
+  /**
+   * What is still open in a term: who owes money, who holds a credit (paid more than owed; never carried), excuses, service
+   * entries and PD entries waiting for a decision, and noRoll: the events up to and on the day opts.asOf with no saved roll, by date.
+   */
   function openItems(all, settings, opts) {
     all = all || {};
     var unpaidPeople = 0, unpaidAmount = 0, creditPeople = 0, creditAmount = 0, pendingExcuses = 0;
@@ -1370,7 +1493,10 @@
     function waiting(node) {
       return Object.keys(node || {}).reduce(function (n, uid) { return n + values(node[uid]).filter(function (e) { return e && e.status === 'pending'; }).length; }, 0);
     }
-    return { unpaidPeople: unpaidPeople, unpaidAmount: Math.round(unpaidAmount * 100) / 100, creditPeople: creditPeople, creditAmount: Math.round(creditAmount * 100) / 100, pendingExcuses: pendingExcuses, pendingService: waiting(all.service), pendingPd: waiting(all.pdHours) };
+    var today = ymd((opts || {}).asOf || new Date());
+    var noRoll = values(all.events).filter(function (e) { return isObj(e) && !e.recorded && isDay(e.date) && e.date <= today; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).map(function (e) { return { title: e.title || '', date: e.date }; });
+    return { unpaidPeople: unpaidPeople, unpaidAmount: Math.round(unpaidAmount * 100) / 100, creditPeople: creditPeople, creditAmount: Math.round(creditAmount * 100) / 100, pendingExcuses: pendingExcuses, pendingService: waiting(all.service), pendingPd: waiting(all.pdHours), noRoll: noRoll };
   }
 
   /**
@@ -1398,13 +1524,15 @@
 
   /**
    * Start's check against the LIVE database (a preview can be stale): input { id, old, terms, currentTerm }.
-   * Returns an error message, or null when it is safe to close `old` and start `id`.
+   * Returns an error message, or null when it is safe to close `old` and start `id`. Last, only the very next semester may
+   * start: one that is skipped can never be started afterwards.
    */
   function startConflict(input) {
     var terms = input.terms || {}, id = input.id, old = input.old;
-    if (terms[id] !== undefined && terms[id] !== null) return id + ' already exists. Pick the next semester\'s code.';
-    if (input.currentTerm && input.currentTerm !== old) return 'The current term is now ' + input.currentTerm + '. Reload the page.';
-    if (terms[old] && terms[old].status === 'closed') return old + ' is already closed. Reload the page.';
+    if (terms[id] !== undefined && terms[id] !== null) return termName(id) + ' has already been started. Reload the page.';
+    if (input.currentTerm && input.currentTerm !== old) return 'The current semester is now ' + termName(input.currentTerm) + '. Reload the page.';
+    if (terms[old] && terms[old].status === 'closed') return termName(old) + ' is already closed. Reload the page.';
+    if (!id || nextTerm(old) !== id) return 'Only the semester right after ' + termName(old) + ' can be started. Reload the page.';
     return null;
   }
 
@@ -1850,7 +1978,7 @@
     amount = Math.round(amount * 100) / 100;
     var entries = ledgerEntries || {};
     var sum = ledgerSummary(entries, settings, { asOf: date });
-    if (sum.charges.some(function (c) { return c.item === EARLY_ALUM_ITEM; })) throw new Error('He already has an Early Alumnus fee in ' + term + '.');
+    if (sum.charges.some(function (c) { return c.item === EARLY_ALUM_ITEM; })) throw new Error('He already has an Early Alumnus fee in ' + termName(term) + '.');
     var c = termDuesCharge(sum, term);
     var reversal = c && canReverseCharge(c) ? { type: 'reversal', reverses: c.key, date: date, note: 'Early Alumnus approved ' + fmtDate(opts.meetingDate) } : null;
     var otherDues = sum.charges.filter(function (x) { return x !== c && isDuesItem(x.item, 'brother'); })
@@ -2005,6 +2133,89 @@
     });
   }
 
+  /** The day a statusHistory row counts from (its effective day, else the local day it was saved), '' when it has neither. */
+  function historyDay(h) { return isDay(h.effective) ? h.effective : (timeMs(h.at) === null ? '' : ymd(new Date(h.at))); }
+
+  /**
+   * When someone was not Active after the first day (start) of a semester, from their statusHistory rows: [{ status, from,
+   * to }], from null when it was so on that day already. A returner set to Active by hand owed no hours while away, but
+   * the status now cannot tell. A pledge and a sign-up are left out: who is initiated late owes the hours of a brother. So
+   * is who came back within two weeks of the first day: that is a Start pressed late, not a part of the semester.
+   */
+  function awaySpells(history, start, settings) {
+    var rows = Object.keys(isObj(history) ? history : {}).map(function (k) {
+      var h = isObj(history[k]) ? history[k] : {};
+      return { from: h.from, day: historyDay(h), at: String(h.at || '') };
+    }).filter(function (h) { return h.day; }).sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
+    var since = null, out = [], begun = isDay(start) ? addDays(start, 14) : start;
+    rows.forEach(function (h) {
+      var left = since && since > start ? since : null;
+      if (h.from && h.from !== 'pending' && h.from !== 'pnm' && !isActiveStatus(h.from, settings) && h.day > (left ? start : begun) && h.day !== since) {
+        out.push({ status: h.from, from: left, to: h.day });
+      }
+      since = h.day;
+    });
+    return out;
+  }
+
+  /** The day a sign-up was approved, when that is at most 30 days before asOf, else null: until then they could send no hours here. */
+  function approvedLately(history, asOf) {
+    var day = null;
+    values(history).forEach(function (h) {
+      var d = isObj(h) && h.from === 'pending' ? historyDay(h) : '';
+      if (d && d >= addDays(asOf, -30) && (!day || d > day)) day = d;
+    });
+    return day;
+  }
+
+  /**
+   * Everyone who carries a shortfall into the new term, worked out here for both Preview and Start, so that they can never
+   * differ in how. x: { old, asOf, directory, changes (startStatusChanges, or null), earlyAlum, factsOf (uid ->
+   * computeDemerits' facts in old), settings (old's), history (statusHistory by uid), start (old's first day) }.
+   * Returns [{ uid, name, points, note, ... }], points and note being what Start writes; the rest is for the list: approved
+   * and waiting hours (waiting only where the person is short), events, pd (null when no PD hour is missing), away (awaySpells),
+   * approved (approvedLately, only for somebody with no hours at all on record).
+   * People with hours waiting first, then by points and name. Someone on pledge rules in old carries nothing (computeDemerits).
+   */
+  function startRollovers(x) {
+    var dir = x.directory, rows = [];
+    startCarryUids(dir, x.changes, x.earlyAlum, x.settings).forEach(function (uid) {
+      var r = computeDemerits(uid, x.factsOf(uid), x.settings, { pnm: pledgeRules(dir[uid], x.old), asOf: x.asOf, term: x.old });
+      if (!(r.shortfallNext > 0)) return;
+      var s = r.service, pd = r.pd.shortfallDemerits > 0 ? r.pd : null;
+      rows.push({ uid: uid, name: dir[uid].name || '', points: r.shortfallNext, note: shortfallNote(r, x.old),
+        hours: round2(s.approvedHours), waiting: s.shortfallDemerits > 0 ? round2(s.pendingHours) : 0, kinds: s.kinds, internal: s.internalHours, external: s.externalHours, events: s.distinctEvents,
+        pd: pd && pd.approvedHours, pdWaiting: pd ? pd.pendingHours : 0, away: awaySpells((x.history || {})[uid], x.start, x.settings),
+        approved: s.approvedHours > 0 || s.pendingHours > 0 ? null : approvedLately((x.history || {})[uid], x.asOf) });
+    });
+    function late(r) { return r.waiting > 0 || r.pdWaiting > 0 ? 0 : 1; }
+    return rows.sort(function (a, b) { return late(a) - late(b) || b.points - a.points || a.name.localeCompare(b.name); });
+  }
+
+  /**
+   * The people the preview names besides those who carry demerits, by name: { zero: uids of the brothers on pledge rules in
+   * the closing term old (they start at 0), pledges: uids still pledges after Start, alumni: [{ uid, positions (keys),
+   * admin }] who become Alumni at Start and keep a position, or admin given by hand (users: null when it cannot be read),
+   * away: uids still Co-op or Abroad after Start who sent no update (updates: updates/{new term}, null when it cannot be
+   * read), so nobody knows whether they are back }.
+   */
+  function startPeople(directory, changes, users, old, updates) {
+    var dir = isObj(directory) ? directory : {}, to = {};
+    (changes || []).forEach(function (c) { to[c.uid] = c.to; });
+    function pick(test) { return byDirectoryName(dir, Object.keys(dir).filter(function (uid) { return isObj(dir[uid]) && test(dir[uid], uid); })); }
+    var alumni = pick(function (d, uid) { return to[uid] === 'alumnus'; }).map(function (uid) {
+      var held = dir[uid].positions || {}, u = isObj(users) && isObj(users[uid]) ? users[uid] : {};
+      return { uid: uid, positions: Object.keys(held).filter(function (p) { return held[p]; }),
+        admin: roleFor(u, { status: 'alumnus', positions: held }).role === 'admin' };   // a Regent loses it with the status, one made by hand keeps it
+    });
+    return {
+      zero: pick(function (d) { return pledgeRules(d, old) && d.status !== 'pnm' && MEMBER_GROUP_OF[d.status || 'active'] !== 'alumni'; }),
+      pledges: pick(function (d, uid) { return (to[uid] || d.status) === 'pnm'; }),
+      away: isObj(updates) ? pick(function (d, uid) { return MEMBER_GROUP_OF[to[uid] || d.status] === 'coop' && !hasUpdate(updates[uid]); }) : [],
+      alumni: alumni.filter(function (a) { return a.positions.length || a.admin; })
+    };
+  }
+
   /**
    * The one rule for "an approved Early Alumnus in this term, so he pays the Early Alumnus fee and never brother dues",
    * shared by Start (startDuesPayers) and the Treasurer's Charge dues: his decision (earlyAlum/{term}/{uid}, when it can
@@ -2026,6 +2237,11 @@
     var all = {};
     [users, next].forEach(function (m) { Object.keys(isObj(m) ? m : {}).forEach(function (uid) { all[uid] = m[uid]; }); });
     return Object.keys(all).filter(function (uid) { return isObj(all[uid]) && all[uid].role === 'admin'; }).sort();
+  }
+
+  /** Why a save of these records (next, as in adminsAfter; null for a deleted account) is refused, or null when an admin is left: with none, nobody could approve sign-ups or give positions again. */
+  function lastAdminRefusal(users, next) {
+    return adminsAfter(users, next).length ? null : 'That would leave the portal without an admin, so nothing was changed. Make another person an admin first.';
   }
 
   /**
@@ -2113,7 +2329,7 @@
     // A denial. After an approval (only an admin may change a recorded decision) the fee is undone in the same update.
     if (prior && prior.decision === 'approved') {
       var fees = ledgerSummary(ledger, input.settings, { asOf: today }).charges.filter(function (c) { return c.item === EARLY_ALUM_ITEM; });
-      if (fees.length > 1) throw new Error('He has more than one Early Alumnus fee in ' + term + '. Fix it on the Treasurer page first, then change the decision.');
+      if (fees.length > 1) throw new Error('He has more than one Early Alumnus fee in ' + termName(term) + '. Fix it on the Treasurer page first, then change the decision.');
       if (fees.length) {
         if (!canReverseCharge(fees[0])) throw new Error('Something was paid or carried on his Early Alumnus fee. Fix it on the Treasurer page first, then change the decision.');
         out.feeReversal = { type: 'reversal', reverses: fees[0].key, date: today, note: 'Early Alumnus denied ' + fmtDate(input.meetingDate) };
@@ -2164,6 +2380,23 @@
   }
 
   // ── Pledges ──
+
+  /**
+   * The service entries that count for a pledge's initiation, as one map for pledgeReadiness. Start can come between the hours
+   * and the initiation: besides this semester's entries (now) those of the semester before (last) count, from the day he began
+   * pledging. What he did after he was marked as initiated does not. pledge: pledges/{uid}.
+   */
+  function pledgeEntries(pledge, last, now) {
+    var out = {}, from = (pledge || {}).startDate, until = (pledge || {}).initiatedAt;
+    function take(map, name, since) {
+      Object.keys(map || {}).forEach(function (k) {
+        var date = String((map[k] || {}).date || '');
+        if ((!since || (from && date >= from)) && !(until && date > until)) out[name + '_' + k] = map[k];
+      });
+    }
+    take(last, 'last', true); take(now, 'now', false);
+    return out;
+  }
 
   function pledgeReadiness(pledge, serviceEntries, settings, opts) {
     var p = withDefaults(settings).policy.pledge;
@@ -2265,7 +2498,7 @@
     isActiveStatus: isActiveStatus,
     isChargedStatus: isChargedStatus,
     pledgeRules: pledgeRules,
-    pledgedInAfter: pledgedInAfter,
+    pledgedInAfter: pledgedInAfter, pledgedLastTerm: pledgedLastTerm, pledgedLastTermBack: pledgedLastTermBack,
     upgradeUser: upgradeUser,
     computeDemerits: computeDemerits,
     demeritTimeline: demeritTimeline,
@@ -2273,7 +2506,7 @@
     excusedMap: excusedMap,
     eventStart: eventStart,
     excuseTiming: excuseTiming,
-    weeklyDates: weeklyDates,
+    weeklyDates: weeklyDates, dayList: dayList,
     weekOf: weekOf,
     computeStanding: computeStanding,
     buyoutFor: buyoutFor,
@@ -2289,9 +2522,10 @@
     firstLateDay: firstLateDay,
     ledgerSummary: ledgerSummary,
     termOrder: termOrder,
-    prevTerm: prevTerm,
+    prevTerm: prevTerm, pledgeEntries: pledgeEntries,
     nextTerm: nextTerm,
-    termStartDay: termStartDay,
+    termStartDay: termStartDay, termDateDefaults: termDateDefaults, termDatesProblem: termDatesProblem,
+    termDue: termDue,
     updateCounts: updateCounts,
     termSettings: termSettings,
     hasTermRecords: hasTermRecords,
@@ -2334,9 +2568,9 @@
     statusesToApply: statusesToApply,
     startStatusChanges: startStatusChanges,
     startDuesPayers: startDuesPayers,
-    startCarryUids: startCarryUids,
+    startCarryUids: startCarryUids, startRollovers: startRollovers, startPeople: startPeople, awaySpells: awaySpells,
     earlyAlumApproved: earlyAlumApproved,
-    adminsAfter: adminsAfter,
+    adminsAfter: adminsAfter, lastAdminRefusal: lastAdminRefusal,
     alumniBeforeGrad: alumniBeforeGrad,
     earlyAlumDecision: earlyAlumDecision,
     sheetCell: sheetCell,

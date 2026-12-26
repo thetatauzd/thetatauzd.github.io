@@ -251,7 +251,11 @@
     $('card-pledge').classList.toggle('hidden', !showPledge);
     if (showPledge) {
       PortalOps.db.ref('pledges/' + me.uid).once('value').then(function (s) {
-        var pr = C.pledgeReadiness(s.val() || {}, facts.service, S);
+        var pl = s.val() || {}, last = C.prevTerm(term);
+        // Hours from before Start still count for his initiation (OpsCore.pledgeEntries), as on the Marshal page.
+        var before = last ? PortalOps.db.ref('service/' + last + '/' + me.uid).once('value').then(function (x) { return x.val(); }).catch(function () { return null; }) : null;
+        return Promise.resolve(before).then(function (b) { return C.pledgeReadiness(pl, C.pledgeEntries(pl, b, facts.service), S); });
+      }).then(function (pr) {
         $('pledge-checks').innerHTML = pr.checks.map(function (c) {
           return '<li class="ledger-row"><span class="ledger-label">' + esc(c.label) + '</span><span class="ledger-leader"></span><span class="ledger-value">' + (c.value ? esc(c.value) + ' ' : '') + pill(c.ok ? 'Done' : 'Not yet', c.ok ? 'good' : 'warn') + '</span></li>';
         }).join('') + '<li class="pledge-verdict standing-' + (pr.ready ? 'good' : 'warning') + '">' + (pr.ready ? 'All requirements met.' : 'Not yet ready for initiation.') + '</li>';

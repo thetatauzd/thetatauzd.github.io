@@ -187,7 +187,7 @@
       if (!person) { $('page-status').textContent = 'That person is not in the directory.'; return; }
       term = PortalOps.currentTerm();
       terms = r[2]; terms[term] = terms[term] || true;
-      $('m-term').innerHTML = Object.keys(terms).sort(C.termOrder).reverse().map(function (t) { return '<option' + (t === term ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('');
+      $('m-term').innerHTML = Object.keys(terms).sort(C.termOrder).reverse().map(function (t) { return '<option value="' + esc(t) + '"' + (t === term ? ' selected' : '') + '>' + esc(C.termLabel(terms[t], t)) + '</option>'; }).join('');
       $('m-term').addEventListener('change', function () { term = this.value; load(); });
       $('m-name').textContent = person.name || uid;
       var positions = Object.keys(person.positions || {}).map(function (p) { return (siteS.positions[p] || {}).label || p; });

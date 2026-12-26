@@ -41,7 +41,6 @@
   var TREASURER = 'Dues already paid: reverse the payment and the charge on the Treasurer page, then refund or record it.';
   var STALE_STATUS = 'His status changed since this page loaded. Reload the page.';
   var STALE_EA = 'His Early Alumnus request or decision changed since this page loaded. Reload the page.';
-  var STALE_TERM = 'The semester changed since this page loaded. Reload the page.';
   var WHY = { update: 'his update', graduated: 'graduation passed', 'early alumnus': 'Early Alumnus approved' };
   var TABS = ['status', 'notsent', 'list'];
 
@@ -100,12 +99,11 @@
   }
 
   /**
-   * settings/currentTerm read now; rejects (STALE_TERM) when it is not the term this page loaded with, so a tab left
-   * open across Start (or a later term's Start) never decides or applies by the old phase.
+   * Rejects when another semester has started since this page loaded, or when nothing answers (PortalOps.requireSameTerm), so a
+   * tab left open across Start (or a later term's Start) never decides or applies by the old phase. Asked before anything
+   * else, because it alone gives up without a connection.
    */
-  function sameTermNow() {
-    return readNow(['settings/currentTerm']).then(function (v) { if (v[0] !== current) throw new Error(STALE_TERM); });
-  }
+  function sameTermNow() { return P.requireSameTerm(current); }
 
   /** A value as text with its keys sorted, so two reads of the same ledger compare equal whatever the key order. */
   function canon(v) {
@@ -326,7 +324,7 @@
   /**
    * His status change as the database holds it now: users/{uid}/status, statusHistory/{uid}, updateMarks/{T}/{uid},
    * updates/{T}/{uid} and earlyAlum/{T}/{uid} read again, through the same OpsCore rules as the list. null when
-   * nothing is to apply. A refused or failed read rejects, and so does a current term that moved (STALE_TERM).
+   * nothing is to apply. A refused or failed read rejects, and so does a current term that moved (sameTermNow).
    */
   function freshChange(uid) {
     return sameTermNow().then(function () {
@@ -406,10 +404,8 @@
     // read again both times too (the phase decides his status and the confirm's words), and his ledger again after the
     // confirm: a payment recorded while it was open would otherwise have his now paid dues reversed.
     var seenLedger = null;
-    freshEa(uid).then(function (f) {
+    sameTermNow().then(function () { return freshEa(uid); }).then(function (f) {
       if (!sameEa(f, row)) throw new Error(STALE_EA);
-      return sameTermNow();
-    }).then(function () {
       return needLedger ? P.loadTermFacts(T, ['ledger']).then(function (all) {
         P.requireReadable(all, ['ledger']);
         seenLedger = canon((all.ledger || {})[uid] || null);   // before earlyAlumDecision reads (and may stamp) it
@@ -436,7 +432,7 @@
         if (needLedger && canon(r[2][0] || null) !== seenLedger) throw new Error('His ' + C.termName(T) + ' charges or payments changed since this page read them. Reload the page.');
         var write = statusNow ? P.saveUser(uid, { status: 'alumnus' }, me, out.writes) : P.db.ref().update(out.writes);
         return write.then(function () {
-          P.logChange(current, 'earlyAlum', uid, name(uid) + ': Early Alumnus ' + decision + ' (' + T + ', meeting ' + meeting + ')', me);
+          P.logChange(current, 'earlyAlum', uid, name(uid) + ': Early Alumnus ' + decision + ' (' + C.termName(T) + ', meeting ' + meeting + ')', me);
           return reloadAfterSave('ea-status', doneLine(uid, decision, out, statusNow)).then(function () {
             // His row carries the Treasurer instruction once the ledger shows the dues still charged; if the row cannot
             // show it (the ledger could not be read again), say it here so it is never lost.

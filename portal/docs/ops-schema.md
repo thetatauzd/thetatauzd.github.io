@@ -40,28 +40,39 @@ meta/schemaVersion   2
 ```
 Statuses (`settings/statuses`): `pending, active, coop, abroad, pnm, alumnus` (labels Pending approval, Active, Co-op, Abroad, Pledge, Alumni; `inactive` and `graduated` were removed in December 2026, when nobody held them). Each has `countsAsActive` (on roll call, quorum, "active brothers"), `chargedDues`, `votes`. Every non-pending status can sign in. Only `active` votes. A status change takes effect at the next roll call: attendance only counts events where the person has a mark, and roll call only writes marks for people whose status `countsAsActive` that night.
 
-Write path: `PortalOps.saveUser(uid, patch, profile, extra)`, which recomputes perms and role, mirrors `directory/`, `roster/`, `rosterByName/` in one multi-path update. The users, directory and statusHistory paths come from `PortalOps.userWrites(uid, cur, patch, profile, settings)` (no reads, no write; the effective day is `patch.statusEffective`), which Semester Setup's Start also uses for the new term's statuses. `PortalOps.migrateUsers` upgrades old role-only records (idempotent).
+Write path: `PortalOps.saveUser(uid, patch, profile, extra)`, which recomputes perms and role, mirrors `directory/`, `roster/`, `rosterByName/` in one multi-path update. The users, directory and statusHistory paths come from `PortalOps.userWrites(uid, cur, patch, profile, settings)` (no reads, no write; the effective day is `patch.statusEffective`), which Semester Setup's Start also uses for the new term's statuses. A save that takes admin from the last admin (a position, a status, admin by hand) is refused
+(`OpsCore.lastAdminRefusal(users, next)`); Delete on User Management asks it too. `PortalOps.migrateUsers` upgrades old role-only records (idempotent).
 
 **Pledge rules** (owner's decision, December 2026). New initiates are full brothers from the day they are made
 active (they vote, are on roll call and the Demerits roster, and see brother links), but for the ONE term they
 pledged they keep the pledge rules: the pledge service requirement (`policy.service.pnmHours` / `pnmEvents`), no
-brother dues and no service roll-over into the next term. The next term they are regular actives, with no status
-change. `OpsCore.pledgeRules(entry, term)` is the one rule: true when `entry.status === 'pnm'` or
+brother dues, no PD hours and no roll-over: whoever pledged in the last term starts the next one at 0 demerits (owner's
+decision, December 2026). The next term they are regular actives, with no status change. A pledge who is initiated after
+Start ("initiated late") pledged in the last term, so they are on brother rules from the day they are made active. `OpsCore.pledgeRules(entry, term)` is the one rule: true when `entry.status === 'pnm'` or
 `entry.pledgedIn === term`. It decides requirements, dues and roll-over only; voting, links, roster membership and
 the Marshal's pledge list still go by status.
-- A pending sign-up carries `requestedStatus` (`active`, `pnm` or `alumnus`; the sign-up page makes the person choose). It is a request, not a status: the rules only let a self-written record carry `status: 'pending'`, and they accept the extra field. `OpsCore.signupRequest(record)` maps it (missing or unknown means `active`; a pledge may leave the roll number blank). Approve preselects it and saves `requestedStatus: null`, so it is gone once approved.
+- A pending sign-up carries `requestedStatus` (`active`, `pnm` or `alumnus`; the sign-up page makes the person choose). It is a request, not a status: the rules only let a self-written record carry `status: 'pending'`, and they accept the extra field. `OpsCore.signupRequest(record)` maps it (missing or unknown means `active`; a pledge may leave the roll number blank). **Approve as** starts on it for a pledge or an alumnus; for a brother it starts on
+  "Choose…", because only an officer knows when they pledged, and Approve saves nothing without an answer. Approve saves
+  `requestedStatus: null`, so it is gone once approved.
 - `pledgedIn` lives on `users/{uid}` and is copied to `directory/{uid}` (the officer pages read the directory; the
   Marshal's `pledges` capability cannot write users, and the Treasurer and Service Chair cannot read `pledges/`).
 - `saveUser` stores what `OpsCore.pledgedInAfter(cur, patch, currentTerm)` gives: the current term when the status
-  goes from `pnm` to `active` and the patch does not set it; none for a pending sign-up (the rules let a pending user
+  goes from `pnm` to `active` (or to Co-op or Abroad, so that who comes back in the same term is still a new brother) and the patch does not set it; none for a pending sign-up (the rules let a pending user
   write his own record, so a `pledgedIn` there is his own, and Approve drops it); the stored value otherwise, dropped
-  when it is not a term code (so it never blocks an approval or a rename). An admin can set or clear it on User
-  Management ("Pledged in": none or the current term; a stored other term still shows). A patch may set only the
-  current term (or send the stored value back unchanged): a closed term goes by the `terms/{t}/pnm` list it saved
-  when it closed, so a value for it would change nothing. Set it before Semester Setup's Start closes the term. A
-  value that is not a term code is refused.
+  when it is not a term code (so it never blocks an approval or a rename). A patch may set the current term or the one
+  before it (or send the stored value back unchanged); any other value is refused.
+- User Management asks for it: a pledge's status list has "Active, pledged {current}" and "Active, pledged {last}
+  (initiated late)" in place of "Active", **Approve as** has the same two for a new brother, and **Pledged in** offers none, the
+  current and the last term (a stored older one still shows).
+- **The last term, said after it was closed.** `OpsCore.pledgedLastTerm({ uid, current, termRec, rollover, adjustments, me, now })`
+  returns what goes into the same update (`saveUser`'s `extra`): `rollover/{current}/{uid}` `points` 0 with a `note` that says why ("Set to 0:
+  pledged in Fall 2026 (was 18)"), `updatedBy` and `updatedAt`, only when points were carried from that term; and `terms/{last}/pnm/{uid}: true`, because
+  a closed term goes by its own list, only when that term saved one and they are not on it. The confirm says what is set to 0, and
+  names adjustments Standards may have entered for the same demerits (`credited`). A `rollover` line goes in the change log.
+  Taken away again ("none"), `OpsCore.pledgedLastTermBack({ uid, current, termRec, rollover })` gives `terms/{last}/pnm/{uid}: null` for the same update; the
+  roll-over stays 0, and the confirm says what it was (`was`, from the note). User Management asks `requireSameTerm` before and after its question.
 - Where it is used: every `computeDemerits` / `serviceSummary` call for the current term passes
-  `pnm: pledgeRules(entry, term)` (Stats, Home, member page, Demerits, Treasurer, Semester Setup preview,
+  `pnm: pledgeRules(entry, term)` (Stats, Home, member page, Demerits, Treasurer, Semester Setup,
   excuse and service pages); past terms keep `pnmInTerm`. Under pledge rules `serviceSummary` gives
   `shortfallDemerits` 0 and so `computeDemerits` gives `serviceShortfallNext` 0: nothing rolls over, and Semester
   Setup's preview and Start leave them out. The Treasurer's "brothers who pay dues" and "Charge dues to all active"
@@ -92,16 +103,18 @@ settings/sheetAliases/{nameKey} { name, uid } | { name, ignore: true }   -- reti
 settings/weeklyEmails           { mode: 'off' | 'test' | 'on', kinds?: { changes, dues, update, waiting: false switches one off } }
                                                                -- the weekly emails of regent@: a test since 2026-12-25. Nothing in the portal writes it.
                                                                -- Missing or anything else is off. Set by hand in the Firebase console.
-terms/{termId}                  { label, startDate, endDate, duesDueDate, duesChargedAt, status: active|closed, closedAt (ISO, written at close), source?: 'sheet' (F26 only), ...audit }
+terms/{termId}                  { label ('Spring 2027', always OpsCore.termName; F26's is its code), startDate, endDate, duesDueDate, duesChargedAt, status: active|closed, closedAt (ISO, written at close), source?: 'sheet' (F26 only), ...audit }
                                                                -- OpsCore.isClosedTerm needs status 'closed' and a parseable closedAt;
                                                                -- OpsCore.closeDay gives the local close day for past views.
+                                                               -- Pages show OpsCore.termLabel(rec, id), a name, never a code.
 terms/{termId}/policy           { eventTypes, policy, savedAt }   -- the numbers the term was run with, written when the term
                                                                -- closes; OpsCore.termSettings lays it over current settings.
                                                                -- Since Phase 7 (live 2026-12-16) a non-admin can write it only once, in the update
                                                                -- that closes the term (Semester Start); only an admin can change it.
 terms/{termId}/pnm              { <uid>: true }                  -- who was on pledge rules that term (pledges, and new
                                                                -- brothers who pledged in it). Written when Semester Setup
-                                                               -- closes the term; readable by members like the rest of `terms`.
+                                                               -- closes the term, and by User Management when it is said later that
+                                                               -- somebody pledged in it; readable by members like the rest of `terms`.
                                                                -- Past views (Stats, member page) use it for "was a PNM in
                                                                -- that term"; a term closed before this existed has none, so they
                                                                -- fall back to the brother's current status.
@@ -172,6 +185,8 @@ The dues charge for a term uses the fixed key `dues_{term}` so "Charge dues to a
   the copy), so the page never says "nobody was charged" when they were.
 - A charge is reversed with a `reversal` whose `reverses` is the charge key, only when `OpsCore.canReverseCharge`: nothing paid or carried on it, not already reversed, and the key is not `buyout_` or `balance_`. Every reversal needs a reason (`note`).
 - `OpsCore.duesCharge` is the one "has a dues charge" rule (home tile, "Already charged" note, Charge dues). The charge under the fixed key (`dues_{term}`, `pnmdues_{term}`) comes first, so a fee whose free-text name holds "dues" ("National dues") is never taken for the chapter dues; with no such key, the first charge whose item reads as dues (the Fall 2026 sheet copy, a fee charged after a reversal). `OpsCore.termDuesCharge(summary, term)` is that term's `dues_{term}` charge only (the Early Alumnus reversal uses it). A reversed `dues_{term}` key can never be written again (`keyReversed`): charge them again with *Charge people you pick*.
+- **Charge PNM dues** leaves out, by name, a pledge who is in `terms/{the term before}/pnm` (read when the page loads; when it cannot be read nobody
+  is left out). Both buttons for everyone refuse a due date before today, and the box starts on `duesDueDate` only while that is still to come.
 - An approved Early Alumnus pays his fee, never brother dues (`OpsCore.earlyAlumApproved`, the rule Start uses): the
   Treasurer page reads `earlyAlum/{term}` (a refused read, `finance` alone, is fine) and leaves out of "Already charged",
   the Dues paid tile and Charge dues anyone whose decision is approved or whose ledger holds an unreversed Early
@@ -238,7 +253,8 @@ pledgeClasses/{id}                          { label, termId, startDate, targetIn
 pledges/{uid}                               { classId, startDate, nationalExam: { passed, date, enteredBy }, chapterExam, pinnedAt, initiatedAt, depledgedAt, notes, updatedBy, updatedAt }
 pledgeAttendance/{classId}/{meetingId}/{uid} { present, markedBy, markedAt }
 ```
-`OpsCore.pledgeReadiness` checks hours, events, weeks and exams against `policy.pledge`. `createClass` refuses a label whose key already exists.
+`OpsCore.pledgeReadiness` checks hours, events, weeks and exams against `policy.pledge`. A pledge initiated after Start did his hours in the semester
+before: the Marshal page and Stats count last term's entries too, from the pledge's `startDate` on, and none dated after `initiatedAt` (`OpsCore.pledgeEntries`). `createClass` refuses a label whose key already exists.
 
 ## Brother updates (member records)
 
@@ -412,13 +428,12 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
     appliedByName, appliedStatus`, all in saveUser's one update.
   - A tab can stay open for days. Before the confirm and again before the write, Apply reads his
     `users/{uid}/status`, `statusHistory/{uid}`, `updateMarks`, update and Early Alumnus decision again and recomputes
-    the change; a decision reads `earlyAlum/{term}/{uid}` and his update again. Both also read `settings/currentTerm`
-    again (a tab opened before Start and used after it would decide by the old phase), and a decision that writes money
+    the change; a decision reads `earlyAlum/{term}/{uid}` and his update again. Both also call `PortalOps.requireSameTerm`
+    (a tab opened before Start and used after it would decide by the old phase), and a decision that writes money
     reads his `ledger/{term}/{uid}` again after the confirm (a payment recorded while the confirm was open would
     otherwise have his now paid dues reversed). When any of it differs from what the page showed, nothing is written:
     "His status changed since this page loaded. Reload the page." (or "His Early Alumnus request or decision changed
-    ...", "The semester changed since this page loaded. Reload the page.", "His {term} charges or payments changed since
-    this page read them. Reload the page."). After a good write a failed reload says it was saved.
+    ...", "His {term} charges or payments changed since this page read them. Reload the page."). After a good write a failed reload says it was saved.
   - Early Alumnus decision: `OpsCore.earlyAlumDecision` builds `earlyAlum/{term}/{uid}` and the ledger entries of that
     term only (the reversal of his unpaid chapter dues `dues_{term}`, never a fee named "... dues", which the confirm
     names as staying; the fee under `chargeKey`, none for a $0 fee, due 30 days after the later of the decision and
@@ -524,7 +539,7 @@ imports/...                retired Refresh-from-sheet reports (F26): old mismatc
 | updateMarks/{term}/{uid} | the brother, `members`, admin | `members`, admin |
 | updateWindows | every approved member | admin, `settings` |
 | earlyAlum/{term}/{uid} | the brother, `members`, admin | a denial: `members`, admin; an approval: `members` and `finance`, or admin; once a decision is recorded, admin only |
-| site/rush | **anyone, signed in or not** (the public rush page reads `/site/rush.json` over plain HTTPS, about 1 KB) | admin only (Admin → Website, `portal/site-admin.html`). Text only. Validated children: isOpen (required), nextSemester ≤ 60, rushTitle ≤ 80, subtitle/ctaLine ≤ 200, rushLinkUrl/interestFormUrl `https://` ≤ 500, heroAlt ≤ 200, updatedAt, events/0-9 {title (required) ≤ 80, detail ≤ 160, inviteOnly}. Never personal data: no names or emails. |
+| site/rush | **anyone, signed in or not** (the public rush page reads `/site/rush.json` over plain HTTPS, about 1 KB) | admin only (Admin → Website, `portal/site-admin.html`). Text only. Validated children: isOpen (required), nextSemester ≤ 60, rushTitle ≤ 80, subtitle/ctaLine ≤ 200, rushLinkUrl/interestFormUrl `https://` ≤ 500, heroAlt ≤ 200, updatedAt, events/0-9 {title (required) ≤ 80, detail ≤ 160, inviteOnly}. Never personal data: no names or emails. `RUSH_DATES.asOf` (`js/rush-config.js`) reads it: `nextSemester` may be empty, and a semester whose rush is over counts as empty, so the next one, worked out from the date, takes its place. |
 | site/rushPictures | **anyone, signed in or not** (the rush page fetches `/site/rushPictures.json` only while rush is open) | admin only, written in the same update as site/rush. hero and events/0-9 (same index as site/rush/events), each a full JPEG data URL ≤ 100k chars. Closing rush needs no cleanup: a closed page never downloads them. |
 | site/stats | **anyone, signed in or not** (the public pages read `/site/stats.json`, under 1 KB) | admin, `members`. Totals only, each a number in a sane range (activeMembers 20 to 1000, brothersAllTime 500 to 5000, serviceHoursSince2026, serviceHoursLatest, averageGpa 2 to 4), `serviceHoursLatestTerm` a term name, `updatedAt`; any other child is refused. |
 | ledger entries | | never overwritten (`!data.exists()`), must carry createdBy = auth.uid. The whole-term `.write` (`ledger/$termId`) was removed in Phase 7 (live 2026-12-16), so an admin cannot delete a whole term |
@@ -723,7 +738,7 @@ Regent View and Standards are admin-only.
 | treasurer / service / pd-hours / marshal | finance / service, standards / pd / pledges, standards | their domains (the Treasurer and Demerits show the current term only) |
 | member?uid= | any officer capability | Member Record: one person's record, sections limited by rules, a term picker |
 | brother-updates (menu: Brother updates) | members (admin always) | the newest window's updates: counts, status changes (Apply: admin), Early Alumnus approve (admin, or `finance`) and deny, everyone's status, Not sent yet with Fill in for him, the Brother List sync, Export to Excel |
-| semester | settings, attendance | the update window card (settings: open the next term's window, how many sent), new term (Start needs settings; dues and carry need finance; an admin when statuses change at Start, and nobody while they cannot be read; photos need admin), bulk event schedule (creating events needs attendance or standards) |
+| semester | settings, attendance | the update window card (settings: open the next term's window, how many sent), new term (Start needs settings; dues and carry need finance; an admin when statuses change at Start, and nobody while they cannot be read; photos need admin), the current term's dates (admin, settings, finance), bulk event schedule (creating events needs attendance or standards) |
 | settings | settings | every bylaw number, event types, positions (only admins grant settings, standards, tree, members), statuses, history |
 | admin, portal-links, newsletters-admin, site-admin | admin | people, home page links, newsletters, public rush page settings |
 | standards, regent, history | admin | voting sessions, projector board, session history |
@@ -746,36 +761,48 @@ Treasurer can charge dues after you start."
 
 **Only Start carries balances.** Nothing carries them later, and the Treasurer page shows only the current term, so a
 balance left behind stays owed in the closed term (the brother still sees it under Past terms on Stats). When
-the carry box is off (unticked, or no `finance`) and the preview found brothers who owe, Start's confirm adds "N
-brothers still owe $X in {old}. They will not be carried into {new}, and the Treasurer page will not show them."
+the carry box is off (unticked, or no `finance`) and the preview found brothers who owe, Start's confirm says that they are not carried.
 
-**The new term needs a start date.** Preview and Start refuse without one ("Set the date {new} starts."), so the
-service date checks (`OpsCore.serviceDateProblem`) always have a lower bound in the new term.
+**The next term is not typed.** It is `OpsCore.nextTerm(currentTerm)`, shown as "Spring 2027 (S27)", and its label is
+`OpsCore.termName`. From its first day (`OpsCore.termDue(currentTerm, today)`: January 1 or August 1) until Start this page and portal
+Home (for `settings` holders and admins) say "Spring 2027 has not been started yet." Starts and Ends start on a suggestion
+(`OpsCore.termDateDefaults(id)`), Dues due empty: late fees count from it, so it is only ever the day of the national invoice. Preview and Start refuse with the sentence of `OpsCore.termDatesProblem({ id, start, end, due, today })`,
+which names the day that is wrong: Starts in January to May or August to December of that term, Ends after it in the same half year,
+Dues due after today, not before the month of the first day and not after the last (empty: no dues are charged). So the
+service date checks (`OpsCore.serviceDateProblem`) always have a lower bound in the new term. **Change the dates** saves `terms/{current}/startDate`
+and `endDate` with the same checks (admin, `settings` or `finance`) and a `term` line in the change log.
 
-**Preview** (writes nothing) loads the closing term with `PortalOps.loadTermFacts` and computes with its settings
+**Preview** (writes nothing) and **Start** read everything with one function (`readAll` in `semester.js`) and work it out with one other
+(`figures`), so they cannot differ: a new number goes in there, never in one of the two. They load the closing term with `PortalOps.loadTermFacts` and compute with its settings
 (`PortalOps.termSettings(settings, term, termRecord)`: the term's saved `terms/{term}/policy`, else
-`settings/sheetPolicy` when it is for that term (Fall 2026), else the current settings). It shows:
-- what is still open, from `OpsCore.openItems` as of today: brothers who owe and the total (Treasurer), excuses
-  waiting (Demerits), service entries waiting (Service Hours), PD entries waiting (PD hours), each linked to its page; zero counts are left
-  out, and nothing open reads "Nothing is still open in {term}."
-- the roll-overs, for every brother whose status now (the closing term's) AND whose status in the NEW term both count
+`settings/sheetPolicy` when it is for that term (Fall 2026), else the current settings). The preview shows:
+- what is still open, from `OpsCore.openItems` as of today: events up to and including today without a saved roll (`noRoll`: after Start the roll can never be
+  saved), excuses, service entries and PD entries waiting, brothers who owe or hold a credit, each linked to its page; drafts of the minutes; and an update window for the new
+  term that was never opened, is not open yet or that nobody answered. Zero counts are left out;
+- the people (`OpsCore.startPeople(directory, changes, users, old, updates)`, each group only when it has someone): "Start at 0: pledged {old}"
+  (on pledge rules in the closing term, a brother now), "Still pledges", and further down "Still Co-op or Abroad: no update sent" (`away`; none when the
+  updates cannot be read) and "Alumni who still have access" (they become Alumni at Start and
+  hold a position, or admin given by hand; Start takes nothing away);
+- "Carry demerits in", the roll-overs, from `OpsCore.startRollovers({ old, asOf, directory, changes, earlyAlum, factsOf, settings, history, start })`: those with hours still waiting
+  first, each with a tick. Tick off: that person gets no roll-over, and the confirm and the change log count them. A brother who was not
+  Active for part of the closing term is marked ("Co-op until Dec 20", `OpsCore.awaySpells`, from `statusHistory`; not when they were back within two
+  weeks of the first day, which is a Start pressed late): they may not have owed the hours, and the officer decides. So is a sign-up approved in the last 30 days with
+  no hours on record (`approved`): they could not send any here before. An admin's button "Pledged {old}: start at 0" saves `pledgedIn` at once. They are worked out for every brother whose status now (the closing term's) AND whose status in the NEW term both count
   as active (`OpsCore.startCarryUids`: the new status is the one Start gives him, else his status now, and never a
   brother whose Early Alumnus request for the new term is approved). So a brother Start makes Co-op, Abroad or Alumni
   carries none, as when his status was set by hand before Start, and neither does one Start brings back to Active
   from Co-op or Abroad: he owed no service in the closing term, though `computeDemerits`, which ignores status, would
   count him short. Each roll-over is `shortfallNext` from `OpsCore.computeDemerits` as of today with
   `pnm: OpsCore.pledgeRules(entry, closing term)`. A new brother in the term he pledged is on pledge rules, which
-  carry nothing, so he is left out (before December 2026 a pledge was measured against the brother requirement);
+  carry nothing, so he is left out;
 - the new term's status changes, `OpsCore.startStatusChanges` on `updates/{new}`, `memberProfiles`, `earlyAlum/{new}`,
   `updateMarks/{new}` and `statusHistory`: an update (his status answer) or an approved Early Alumnus, less one already
   applied (`appliedAt`) or older than a later `statusHistory` entry (a change by hand stays), and every passed
   graduation (`gradTerm` before the new term, no status sent). Each row: his name, the new status, his status now and
   why; an update that makes him Alumni in or before the graduation term on his profile (`alumniBeforeGrad`) gets a
-  warning chip and the note "His profile says he graduates in {term}. Leaving before graduation is an Early Alumnus
-  vote with its fee: check with him before Start." With a graduation listed the line adds how to keep a graduate's
-  status: while the new term's update window is open, fill in his update on Brother updates before Start (his own
-  answer wins); otherwise (not open, or `updateWindows` cannot be read), correct the graduation term on his profile
-  before Start. An admin's Start changes them. Anyone else cannot
+  warning chip and a note to check with him: leaving before graduation is an Early Alumnus vote with its fee. With a
+  graduation listed the line adds how to keep a graduate's status: fill in his update on Brother updates before Start (his own
+  answer wins), after opening the new term's window on this page when it is not open. An admin's Start changes them. Anyone else cannot
   start while statuses change: "Only an admin can change statuses, so only an admin can start {term}: Start changes
   them and charges dues by them in one step. Ask the Regent, the Vice-Regent or the Standards Chair to start it.", and
   no Start button (the rules let only an admin write `users`; a Start that charged dues by statuses it could not store
@@ -792,28 +819,19 @@ service date checks (`OpsCore.serviceDateProblem`) always have a lower bound in 
 - how many brothers would be charged dues in the new term, by each brother's NEW status (`OpsCore.startDuesPayers`:
   statuses with `chargedDues`, less anyone on pledge rules in the new term, and never a brother whose Early Alumnus
   request for the new term is approved, even when his status change was left out); "..., going by the {new}
-  statuses." when any status changes (with no Dues due date: "Set a Dues due date to charge dues to the N brothers who
-  pay them.");
-- what happens to the balances owed: "N brothers owe $X in {old}; ticked, their balances move to {new} as one charge
-  each." or, with the carry box off, "... their balances will stay in {old}." This line follows the boxes.
+  statuses." when any status changes (with no Dues due date: "Dues due is empty, so no
+  dues are charged at Start. The Treasurer can charge them later.");
+- what happens to the balances owed, following the boxes.
 
-**The new term must be new and later.** Preview refuses a code that already exists in `terms/` ("{id} already
-exists. Pick the next semester's code.") or that is not after the current term ("{id} is before {current}."), and
-`OpsCore.closingWrites` throws "The new term must come after {old}." (`termOrder(id, old) <= 0`), so Start can never
-reopen a closed term or move `currentTerm` backwards.
-Start also reads `terms` and `settings/currentTerm` again and refuses (`OpsCore.startConflict`) when `terms/{id}`
-now exists ("{id} already exists. Pick the next semester's code.") or `currentTerm` is no longer the term the page
-loaded ("The current term is now {X}. Reload the page."; "{old} is already closed. Reload the page." if it was
-closed), so a stale preview cannot overwrite a started term or close a term twice. Preview runs the same check.
+**Only the very next term can be started, once.** `readAll` reads `terms` and `settings/currentTerm` and refuses
+(`OpsCore.startConflict`) when the new term already exists, `currentTerm` is no longer the term the page loaded, the
+old one is closed, or the new one is not `nextTerm` of the old. `OpsCore.closingWrites` throws when the new term does not come after the old. So a
+page left open can never start a term twice, skip one or move `currentTerm` backwards.
 
-**Start the semester** reads the directory, the closing term's ledger and the new term's status facts again (a payment
-recorded after the preview is not carried; a status read that fails now stops Start with "The {new} status changes
-could not be read again, so nothing was started. Try again."). When the status changes it would apply, or (dues ticked)
-who it would charge dues, differ from the preview, or (roll-overs ticked) a brother the preview lists for a roll-over
-would no longer take one (`OpsCore.startCarryUids` on what it reads now), because of a change by hand, an update or a
-decision since, it stops with nothing written: "What Start changes in {new} is different now from the preview, so
-nothing was started. Press Preview again." So Start never changes a status, charges dues or writes a roll-over the
-officer was not shown. Then it writes ONE multi-path update:
+**Start the semester** reads everything again after its question (a payment recorded after the preview is not carried; a status read that
+fails stops it). When the status changes, the people or points of the roll-overs (when ticked), who is charged dues (when ticked) or the
+chapter's numbers differ from the preview, it stops with nothing written: "What Start changes in {new} is different now from the preview, so
+nothing was started. Press Preview again." So Start never writes a number the officer was not shown, and never an old one. Then it writes ONE multi-path update:
 1. `terms/{old}/status = 'closed'`, `terms/{old}/closedAt = now` (ISO time).
 2. From `OpsCore.closingWrites` (pure, tested in `ops-tests.html`), for the closing term:
    - `terms/{old}/policy = { eventTypes, policy, savedAt }`: the numbers the term was run with, so a later settings
@@ -821,7 +839,7 @@ officer was not shown. Then it writes ONE multi-path update:
    - `terms/{old}/pnm = { uid: true }` for every brother on pledge rules in the closing term at the close
      (`OpsCore.pledgeRules`: status `pnm`, or `pledgedIn === old`; null when none) and
      `terms/{old}/pnmSaved = true`;
-   - when "Carry unpaid balances into the new term" is ticked, for each brother who owes on the close day (`today`,
+   - when "Carry unpaid balances into the new semester" is ticked, for each brother who owes on the close day (`today`,
      the local day): `ledger/{old}/{uid}/carry_{chargeKey}` `carried` entries (the fixed amount each charge owes that
      day, late fee included; a key already in the ledger, a reversed carry, gets `_2`, `_3`, skipping any key the
      brother's other carried entries use) and one charge
@@ -835,7 +853,8 @@ officer was not shown. Then it writes ONE multi-path update:
      Treasurer decides: refund it, or reverse the payment and record it again on what they owe, before the start.
 3. `terms/{next}` (`label`, dates, `duesDueDate`, `status: 'active'`, `duesChargedAt` when dues are charged) and
    `settings/currentTerm = next`.
-4. `rollover/{next}/{uid} = { points, from, note }` for each roll-over in the preview (when ticked).
+4. `rollover/{next}/{uid} = { points, from, note }` for each roll-over in the preview (when the box and that person's tick are on). The note
+   names the terms ("... events in Fall 2026").
 5. `ledger/{next}/{uid}/dues_{next}` for every brother `OpsCore.startDuesPayers` gives: his status in the new term has
    `chargedDues`, he is not on pledge rules there, and his Early Alumnus request for it is not approved (when ticked, a
    dues date is set). An `earlyalum_*` fee already in `ledger/{next}` (a decision
@@ -850,10 +869,20 @@ officer was not shown. Then it writes ONE multi-path update:
    no admin ({name} would no longer be one), so nothing was started. Make another brother an admin on User Management
    first." Anyone else's Start (only possible with no status change) writes none of these paths.
 
+Then one line in the change log: "Started Spring 2027 from Fall 2026: 6 roll-overs, 1 left out, dues charged, 1 balance carried, 4 statuses changed".
+
 No path is inside another (`terms/{old}/…` children sit beside `status` and `closedAt`; `duesChargedAt` goes inside
 the new term object; the status writes are added through a check that throws, writing nothing, on a path that is
 already there or sits above or below another). The ledger never overwrites, so `dues_{next}`, `balance_{old}` and the `carry_` keys are new
 keys.
+
+**Pages left open over a Start.** A page keeps the term it was loaded with. `PortalOps.requireSameTerm(term)` reads
+`settings/currentTerm` right before a save and rejects, with a sentence for the page, when another term has started ("Spring 2027 has
+started. Reload this page, then send it again.", `err.started`), when the read is refused, or after 12 seconds without an answer. **Every save meant
+for the current term calls it right before the write, with its button locked and what was typed left on the screen.** A save for a
+record's own term (approving a late entry, ruling on an excuse, taking something back) does not; after an approval Service Hours and PD hours read the current term again, and
+say that the roll-over does not follow when the entry's term is over. The hours forms do not say "send it again" when the date typed lies before the first day of the
+term that started (`PortalOps.datedBefore`), since it is refused after a reload. Write minutes goes on saving under the term it was opened in.
 
 ## Decisions (owner, 2026)
 
@@ -874,7 +903,7 @@ Why the module looks the way it does. Change these only on purpose.
   (pledge rules). No attendance mark on a recorded event = not on roll call.
 - A late fee is money owed, not a demerit trigger: once the principal is paid the fee stops growing and is still owed;
   payment demerits follow the principal only.
-- "Reset at the start of a semester" = Semester Setup: start a new term code, then bulk-schedule events.
+- "Reset at the start of a semester" = Semester Setup: start the next semester, then bulk-schedule events.
 - The budget stays in Google Sheets.
 - Fall 2026 ran on the Tracker sheet, with a read-only copy on the site. In December 2026 the chapter switched to the
   site (one-way). The sheet code, the import page, Gateway.gs and the sync tests were removed (see git history before

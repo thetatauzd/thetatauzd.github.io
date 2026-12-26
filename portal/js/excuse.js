@@ -36,7 +36,7 @@
 
   function render() {
     var p = S.policy.attendance;
-    $('x-term').textContent = term;
+    $('x-term').textContent = C.termName(term);
     $('x-rule').textContent = 'Send it at least ' + p.excuseHoursBefore + ' hours before the event. Standards decides every request and you will see the answer here.' +
       ((S.eventTypes.chapter || {}).freePerTerm ? ' ' + S.eventTypes.chapter.freePerTerm + ' chapter meetings a term can be missed without an excuse; they still show on Stats.' : '');
 
@@ -111,10 +111,12 @@
     if (!t.length) return setStatus('Tick at least one event, or name the one that is not listed.', 'error');
     if (!reason) return setStatus('Say what is keeping you from it.', 'error');
     if (photoPicker.busy()) return setStatus('Hang on, your photo is still being prepared.', 'error');
-    var btn = $('btn-send'); btn.disabled = true; setStatus('Sending…');
-    PortalPhotos.save('excuse', term, me.uid, photoPicker.photos()).then(function (ids) {
-      var base = { kind: kind, time: kind === 'absent' ? null : ($('x-time').value || null), category: $('x-category').value, reason: reason,
-        photoIds: ids.length ? ids : null, name: me.name || '' };
+    var btn = $('btn-send'); if (btn.disabled) return;
+    btn.disabled = true; setStatus('Sending…');
+    var photos = photoPicker.photos(), base = { kind: kind, time: kind === 'absent' ? null : ($('x-time').value || null), category: $('x-category').value, reason: reason, name: me.name || '' };
+    // Standards sees the current semester only: a request sent from a page left open over Start would reach nobody.
+    PortalOps.requireSameTerm(term).then(function () { return PortalPhotos.save('excuse', term, me.uid, photos); }).then(function (ids) {
+      base.photoIds = ids.length ? ids : null;
       return PortalOps.submitExcuses(term, me.uid, base, t, S, facts.events);
     }).then(function () {
       setStatus(t.length === 1 ? 'Sent to Standards.' : 'Sent ' + t.length + ' requests to Standards.', 'success');

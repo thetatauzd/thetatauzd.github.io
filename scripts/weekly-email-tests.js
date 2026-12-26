@@ -144,7 +144,7 @@ eq('a run that dies halfway: what went out is remembered, the others hear it the
 g = started(); g.db.users.uidAnn.status = 'alumnus'; delete g.db.users.uidBen; g.db.users.uidNew = brother('Nia New'); g.db.adjustments.S27.uidNew = { x: { points: 2, reason: 'Before', date: '2027-01-18' } };
 eq('gone and alumni are forgotten, someone new gets a starting point', [g.on(20), Object.keys(g.props).sort()], [[], ['weekly:on:uidCam', 'weekly:on:uidNew', 'weekly:on:uidPat', 'weeklyState:on']]);
 g = started(); g.on(20); g.db.settings.currentTerm = 'F27'; g.db.rollover = { F27: { uidAnn: { points: 2, from: 'S27' } } }; r = g.on('2027-08-18');
-eq('a new semester: what was carried in, and nothing about the old entries', [r, /Carried in from S27\. \+2 demerits/.test(g.mail[1].body), /no longer counted/.test(g.mail[1].body), g.told('uidAnn').term, g.on('2027-08-25')], [[ANN], true, false, 'F27', []]);
+eq('a new semester: what was carried in, and nothing about the old entries', [r, /Carried in from Spring 2027\. \+2 demerits/.test(g.mail[1].body), /no longer counted/.test(g.mail[1].body), g.told('uidAnn').term, g.on('2027-08-25')], [[ANN], true, false, 'F27', []]);
 g = started(); g.db.settings.currentTerm = 'Spring'; g.on(20); eq('a semester that is none: it stops', [g.mail.length, g.threw !== ''], [0, true]);
 
 // ── The memory fits ──

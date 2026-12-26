@@ -96,9 +96,10 @@
     var tlK = C.carryEntries(tlCarry, S, { asOf: '2026-12-14', date: '2026-12-14', fromTerm: 'F26', fromLabel: 'Fall 2026', toTerm: 'S27' });
     Object.keys(tlK.carried).forEach(function (k) { tlCarry[k] = tlK.carried[k]; });
     function carriedDetail(o) { return C.demeritTimeline('u', { ledger: tlCarry }, S, o).lines.filter(function (l) { return l.kind === 'payment'; }).map(function (l) { return l.detail; })[0]; }
-    eq('timeline: carried detail uses the term label when given',
-      [carriedDetail({ asOf: '2026-12-14', termLabels: { S27: 'Spring 2027' } }), carriedDetail({ asOf: '2026-12-14' })],
-      ['Balance carried to Spring 2027; these points stay on this term.', 'Balance carried to S27; these points stay on this term.']);
+    eq('timeline: carried detail names the term, with its own label when one is given',
+      [carriedDetail({ asOf: '2026-12-14', termLabels: { S27: 'The new term' } }), carriedDetail({ asOf: '2026-12-14' })],
+      ['Balance carried to The new term; these points stay on this term.', 'Balance carried to Spring 2027; these points stay on this term.']);
+    eq('timeline: the roll-over names the term it comes from, never its code', [tl.lines[0].label, C.demeritTimeline('u', { rollover: { points: 1 } }, S).lines[0].label], ['Carried in from Spring 2026', 'Carried in from last term']);
     eq('free chapter absences left', C.freeAbsences(C.computeDemerits('u', { events: events, attendance: att(['ch1']) }, S), S), { allowed: 2, used: 1, left: 1 });
 
     // 24-hour excuse rule and the semester scheduler.
@@ -106,6 +107,9 @@
     eq('excuse 7 h ahead is late', C.excuseTiming({ date: '2026-09-20', time: '19:00' }, new Date(2026, 8, 20, 12, 0), S).onTime, false);
     eq('excuse after the event is flagged', C.excuseTiming({ date: '2026-09-20' }, new Date(2026, 8, 21, 9, 0), S).after, true);
     eq('weekly Sundays minus a skipped date', C.weeklyDates('2026-08-23', '2026-09-20', 0, ['2026-09-06']), ['2026-08-23', '2026-08-30', '2026-09-13', '2026-09-20']);
+    eq('dayList: two ways of writing a day, blanks ignored', C.dayList(' 2027-03-14, 3/21/2027 ,, 2027-4-4'), { days: ['2027-03-14', '2027-03-21', '2027-04-04'], bad: [] });
+    eq('dayList: what is not a whole real day is named, never guessed', C.dayList('March 14, 2027-02-30, 3/14, 2027-03-07'), { days: ['2027-03-07'], bad: ['March 14', '2027-02-30', '3/14'] });
+    eq('dayList: nothing typed', [C.dayList(''), C.dayList(null)], [{ days: [], bad: [] }, { days: [], bad: [] }]);
     eq('service week starts on Sunday', C.weekOf('2026-09-17'), '2026-09-13');
 
     eq('empty stored settings keep the defaults', C.withDefaults({ policy: undefined, statuses: null }).policy.warningThreshold, 7);
@@ -180,7 +184,7 @@
     eq('review card: for the page', C.approvalHtml({ now: { hours: '1 h', more: [] }, then: { hours: '2 h', more: ['a', 'b'] } }, 'x < y'), '<span class="rv-l">Now</span><span class="rv-h">1 h</span><span class="rv-l">If approved</span><span class="rv-h rv-then">2 h <span class="rv-more"><span>a,</span> <span>b</span></span></span><span class="rv-total-note">x &lt; y</span>');
     var kf = { events: {}, service: { e: { hours: 16, kind: 'external', status: 'approved', eventName: 'x', date: '2027-02-01' } }, adjustments: { a: { points: 5, date: '2027-02-01' } } };
     eq('service kinds: the total and its lines agree in both terms (16 external hours erase 4 in F26, none in S27)', ['F26', 'S27'].map(function (t) { var tl = C.demeritTimeline('u', kf, S, { term: t }); return [C.computeDemerits('u', kf, S, { term: t }).total, (tl.lines || tl).reduce(function (n, l) { return n + l.points; }, 0)]; }), [[1, 1], [5, 5]]);
-    eq('service kinds: the roll-over note says which hours he had', C.shortfallNote({ service: kindsOf(1, 11) }, 'S27'), 'Service shortfall: 12h (1 internal, 11 external) / 3 events in S27');
+    eq('service kinds: the roll-over note says which hours he had', C.shortfallNote({ service: kindsOf(1, 11) }, 'S27'), 'Service shortfall: 12h (1 internal, 11 external) / 3 events in Spring 2027');
     // The leaderboard every member may read: the first ten, class averages, never who has few hours.
     var bd = { service: {}, directory: {}, classes: {}, settings: S, term: 'S27' };
     function person(uid, hours, o) { bd.directory[uid] = Object.assign({ name: uid, status: 'active' }, o); if (hours) bd.service[uid] = { x: { hours: hours, status: 'approved', kind: (o || {}).kind, eventName: 'e', date: '2027-02-01', countsAsEvent: true } }; }
@@ -256,7 +260,7 @@
         [C.shortfallNote({ service: C.serviceSummary({ a: { hours: 9, status: 'approved' } }, S), pd: C.pdSummary({}, Z, { term: 'S27' }) }, 'S27'),
           C.shortfallNote({ service: C.serviceSummary({ a: { hours: 9, status: 'approved' } }, S), pd: C.pdSummary(E, P, { term: 'S27' }) }, 'S27'),
           C.shortfallNote({ service: C.serviceSummary({}, S, { pnm: true }), pd: C.pdSummary(E, P, { term: 'S27' }) }, 'S27')],
-        ['Service shortfall: 9h / 0 events in S27', 'Service shortfall: 9h / 0 events in S27; PD hours: 3.5 of 5 in S27', 'PD hours: 3.5 of 5 in S27']);
+        ['Service shortfall: 9h / 0 events in Spring 2027', 'Service shortfall: 9h / 0 events in Spring 2027; PD hours: 3.5 of 5 in Spring 2027', 'PD hours: 3.5 of 5 in Spring 2027']);
       eq('openItems: PD entries waiting are counted, and none in a term before PD hours', [C.openItems({ pdHours: { u: E, v: E } }, S, {}).pendingPd, C.openItems({}, S, {}).pendingPd], [2, 0]);
       eq('hasTermRecords: PD entries alone count', [C.hasTermRecords({ pdHours: E }), C.hasTermRecords({ pdHours: {} })], [true, false]);
       // The kinds: Chapter Settings edits them; one switched off is not offered.
@@ -322,6 +326,10 @@
     eq('pledge: 8 weeks + 9 h + 3 events + exams → ready', pr.ready, true);
     var pr2 = C.pledgeReadiness({ startDate: '2026-09-17' }, {}, S, { asOf: '2026-10-01' });
     eq('pledge: fresh PNM not ready', pr2.ready, false);
+    var peLast = { a: { date: '2026-09-16' }, b: { date: '2026-09-17' }, c: {} }, peNow = { a: { date: '2027-01-08' }, b: { date: '2027-01-12' }, c: {} };
+    eq('pledge entries: last semester from his first day on, this semester all of it, one key in both kept twice', Object.keys(C.pledgeEntries({ startDate: '2026-09-17' }, peLast, peNow)), ['last_b', 'now_a', 'now_b', 'now_c']);
+    eq('pledge entries: none dated after his initiation', Object.keys(C.pledgeEntries({ startDate: '2026-09-17', initiatedAt: '2027-01-10' }, peLast, peNow)), ['last_b', 'now_a', 'now_c']);
+    eq('pledge entries: without a first day nothing of last semester; nothing at all is nothing', [Object.keys(C.pledgeEntries({}, peLast, peNow)), C.pledgeEntries(null, null, null)], [['now_a', 'now_b', 'now_c'], {}]);
 
     // People.
     eq('perms: treasurer → every capability but admin (every exec position holds all of them)', C.permsFor({ treasurer: true }, S),
@@ -490,15 +498,22 @@
     eq('pledgedInAfter: a pledge made active gets the current term, unless the patch says none or a status other than Active',
       [pia({ status: 'pnm' }, { status: 'active' }, 'F26'), pia({ status: 'pnm' }, { status: 'active', pledgedIn: null }, 'F26'), pia({ status: 'pnm' }, { status: 'alumnus' }, 'F26'), pia({ status: 'pnm' }, { name: 'Quinn Ashby' }, 'F26')],
       ['F26', null, null, null]);
+    eq('pledgedInAfter: a pledge made Co-op or Abroad gets it too, and keeps it when they are back; back to pending or Alumni, none',
+      [pia({ status: 'pnm' }, { status: 'coop' }, 'S27'), pia({ status: 'pnm' }, { status: 'abroad' }, 'S27'), pia({ status: 'coop', pledgedIn: 'S27' }, { status: 'active' }, 'S27'), pia({ status: 'pnm' }, { status: 'pending' }, 'S27'), pia({ status: 'pnm' }, { status: 'graduated' }, 'S27')],
+      ['S27', 'S27', 'S27', null, null]);
     eq('pledgedInAfter: a save that does not set it keeps the stored term, an earlier one too; none stays none',
       [pia({ status: 'active', pledgedIn: 'F26' }, { name: 'Riley Quinn' }, 'F26'), pia({ status: 'active', pledgedIn: 'F26' }, { rollNumber: '601' }, 'S27'), pia({ status: 'active' }, { status: 'active' }, 'F26'), pia({ status: 'active' }, undefined, 'F26')],
       ['F26', 'F26', null, null]);
     eq('pledgedInAfter: the admin sets the current term or clears it (null or empty); the stored term sent back unchanged is kept',
       [pia({ status: 'active' }, { pledgedIn: 'F26' }, 'F26'), pia({ status: 'active', pledgedIn: 'F26' }, { pledgedIn: null }, 'F26'), pia({ status: 'active', pledgedIn: 'F26' }, { pledgedIn: '' }, 'F26'), pia({ status: 'active', pledgedIn: 'S26' }, { pledgedIn: 'S26' }, 'F26')],
       ['F26', null, null, 'S26']);
-    eq('pledgedInAfter: any other term is refused: a closed term already saved its pledges, a later one has not started',
-      [pia({ status: 'active' }, { pledgedIn: 'S26' }, 'F26'), pia({ status: 'active', pledgedIn: 'F26' }, { pledgedIn: 'S27' }, 'F26')],
-      ['refused: Pledged in can only be the current term, F26: a closed term already saved its list of pledges.', 'refused: Pledged in can only be the current term, F26: a closed term already saved its list of pledges.']);
+    eq('pledgedInAfter: the last term is taken too: a pledge initiated late, a brother nobody marked in time or marked with the wrong term, a sign-up',
+      [pia({ status: 'pnm' }, { status: 'active', pledgedIn: 'F26' }, 'S27'), pia({ status: 'active' }, { pledgedIn: 'F26' }, 'S27'), pia({ status: 'active', pledgedIn: 'S27' }, { pledgedIn: 'F26' }, 'S27'),
+       pia({ role: 'pending', status: 'pending', pledgedIn: 'S20' }, { status: 'active', pledgedIn: 'F26' }, 'S27'), pia({ status: 'active' }, { pledgedIn: 'S26' }, 'F26')],
+      ['F26', 'F26', 'F26', 'F26', 'S26']);
+    eq('pledgedInAfter: any other term is refused by name: an older one, a later one, and no "last term" is made up where there is none',
+      [pia({ status: 'active' }, { pledgedIn: 'S26' }, 'S27'), pia({ status: 'active', pledgedIn: 'F26' }, { pledgedIn: 'F27' }, 'S27'), pia({ status: 'pnm' }, { status: 'active', pledgedIn: 'F25' }, 'F26'), pia({ status: 'active' }, { pledgedIn: 'F99' }, 'S00')],
+      ['refused: Pledged in can only be Spring 2027 or Fall 2026.', 'refused: Pledged in can only be Spring 2027 or Fall 2026.', 'refused: Pledged in can only be Fall 2026 or Spring 2026.', 'refused: Pledged in can only be Spring 2000.']);
     eq('pledgedInAfter: a value that is not a term code is refused',
       [pia({ status: 'active' }, { pledgedIn: 'fall' }, 'F26'), pia({ status: 'active' }, { pledgedIn: 'f26' }, 'F26')],
       ['refused: Pledged in must be a term code like F26.', 'refused: Pledged in must be a term code like F26.']);
@@ -509,6 +524,45 @@
     eq('pledgedInAfter: a stored value that is not a term code is dropped, so Approve and a rename still work',
       [pia({ role: 'pending', status: 'pending', pledgedIn: 'fall' }, { status: 'active' }, 'F26'), pia({ status: 'active', pledgedIn: 'f26' }, { name: 'Emery Lane' }, 'F26'), pia({ status: 'active', pledgedIn: 26 }, { rollNumber: '602' }, 'F26')],
       [null, null, null]);
+    // Pledged in = the last term, said after that term was closed: what its end wrote for them is put right (they start at 0).
+    (function () {
+      var F26 = { status: 'closed', closedAt: '2027-01-08T17:00:00.000Z', pnmSaved: true, pnm: { other: true } }, NOW = '2027-01-20T15:00:00.000Z';
+      function late(o) { return C.pledgedLastTerm(Object.assign({ uid: 'u1', current: 'S27', termRec: F26, rollover: null, me: { uid: 'ADM' }, now: NOW }, o)); }
+      var none = { writes: {}, carried: 0, credited: 0, listed: false };
+      eq('pledgedLastTerm: 18 carried in become 0 with a note that says why, and the closed term gets them as a pledge', late({ rollover: { points: 18, from: 'F26', note: '4 of 12 service hours' } }),
+        { writes: { 'rollover/S27/u1/points': 0, 'rollover/S27/u1/note': 'Set to 0: pledged in Fall 2026 (was 18)', 'rollover/S27/u1/updatedBy': 'ADM', 'rollover/S27/u1/updatedAt': NOW, 'terms/F26/pnm/u1': true }, carried: 18, credited: 0, listed: true });
+      eq('pledgedLastTerm: minus points Standards entered this term are counted when something was carried (they may be for the same demerits)',
+        [{ points: 18, from: 'F26' }, null].map(function (ro) { return late({ rollover: ro, adjustments: { a: { points: -16 }, b: { points: 3 }, c: { points: -1.5 } } }).credited; }), [-17.5, 0]);
+      eq('pledgedLastTerm: half demerits are named as they were', [late({ rollover: { points: 4.5, from: 'F26' } }).carried, late({ rollover: { points: 4.5, from: 'F26' } }).writes['rollover/S27/u1/note']], [4.5, 'Set to 0: pledged in Fall 2026 (was 4.5)']);
+      eq('pledgedLastTerm: no roll-over, or one that is 0 already, is not written; the list still is', [late({}), late({ rollover: { points: 0, from: 'F26' } })],
+        [{ writes: { 'terms/F26/pnm/u1': true }, carried: 0, credited: 0, listed: true }, { writes: { 'terms/F26/pnm/u1': true }, carried: 0, credited: 0, listed: true }]);
+      eq('pledgedLastTerm: a roll-over that came from another term stays', late({ rollover: { points: 6, from: 'S26' } }).carried, 0);
+      eq('pledgedLastTerm: somebody the closed term already has as a pledge is not written again', late({ uid: 'other' }), none);
+      eq('pledgedLastTerm: a term that closed with no pledges at all (marker, no list) gets its first', late({ termRec: { status: 'closed', closedAt: NOW, pnmSaved: true } }).writes, { 'terms/F26/pnm/u1': true });
+      eq('pledgedLastTerm: a closed term that saved no list gets none, or everybody else there would stop being judged by their status', late({ termRec: { status: 'closed', closedAt: NOW } }), none);
+      eq('pledgedLastTerm: nothing at all while the last term is not closed on the site (no record, still open), nor without a last term',
+        [late({ termRec: null, rollover: { points: 18, from: 'F26' } }), late({ termRec: { status: 'active' }, rollover: { points: 18, from: 'F26' } }), late({ current: 'S00' }), C.pledgedLastTerm(null)], [none, none, none, none]);
+      eq('pledgedLastTerm: a uid that is not a database key writes nothing', [late({ uid: 'a/b' }), late({ uid: '' })], [none, none]);
+    })();
+    // The last term was a mistake: the closed term stops counting them as a pledge.
+    (function () {
+      var F26 = { status: 'closed', closedAt: '2027-01-08T17:00:00.000Z', pnmSaved: true, pnm: { u1: true, other: true } };
+      function back(o) { return C.pledgedLastTermBack(Object.assign({ uid: 'u1', current: 'S27', termRec: F26, rollover: null }, o)); }
+      eq('pledgedLastTermBack: off the closed term\'s list, and what the roll-over was', back({ rollover: { points: 0, from: 'F26', note: 'Set to 0: pledged in Fall 2026 (was 4.5)' } }), { writes: { 'terms/F26/pnm/u1': null }, was: 4.5 });
+      eq('pledgedLastTermBack: it reads the note pledgedLastTerm writes', back({ rollover: { points: 0, note: C.pledgedLastTerm({ uid: 'u1', current: 'S27', termRec: F26, rollover: { points: 18, from: 'F26' } }).writes['rollover/S27/u1/note'] } }).was, 18);
+      eq('pledgedLastTermBack: a roll-over somebody typed since, or one that was 0 for another reason, is not named', [back({ rollover: { points: 3, note: 'Set to 0: pledged in Fall 2026 (was 4.5)' } }).was, back({ rollover: { points: 0, note: 'Start at 0, chosen in the preview' } }).was], [null, null]);
+      eq('pledgedLastTermBack: nothing to write when they are not on the list, the term is still open, or there is none', [back({ uid: 'u2' }).writes, back({ termRec: { status: 'active', pnm: { u1: true } } }).writes, back({ termRec: null }).writes, C.pledgedLastTermBack(null).writes], [{}, {}, {}, {}]);
+    })();
+    // The term after the one they pledged: plain brothers, and never a demerit out of the term they pledged.
+    (function () {
+      var few = { a: { hours: 2, status: 'approved', kind: 'internal', eventName: 'Food Bank', date: '2026-10-01' } };
+      function carries(entry, t) { return C.computeDemerits('u', { service: few }, S, { pnm: C.pledgeRules(entry, t), term: t }).shortfallNext; }
+      function year(entry) { return ['F26', 'S27', 'F27'].map(function (t) { return [carries(entry, t) > 0, C.paysDues(entry, t, S), C.owesPd(entry, t, S)]; }); }
+      eq('pledged in F26 (made active then or late, marked afterwards): nothing out of F26; brother dues, PD hours and roll-over from S27 on',
+        year({ status: 'active', pledgedIn: 'F26' }), [[false, false, false], [true, true, true], [true, true, true]]);
+      eq('pledged in S27: nothing out of S27, a plain brother in F27', year({ status: 'active', pledgedIn: 'S27' }).slice(1), [[false, false, false], [true, true, true]]);
+      eq('Co-op and Alumni with a pledge semester behind them owe neither dues nor hours', ['coop', 'alumnus'].map(function (st) { var e = { status: st, pledgedIn: 'F26' }; return [C.paysDues(e, 'S27', S), C.owesHours(e, 'S27', S), C.owesPd(e, 'S27', S)]; }), [[false, false, false], [false, false, false]]);
+    })();
     eq('rollKey: 415X! → 415', C.rollKey('415X!'), '415');
     (function () {
       var us = {
@@ -562,6 +616,26 @@
     eq('nextTerm: S27 -> F27, F26 -> S27, F99 -> S100 is refused, junk -> null', [C.nextTerm('S27'), C.nextTerm('F26'), C.nextTerm('F99'), C.nextTerm('junk')], ['F27', 'S27', null, null]);
     eq('nextTerm is the inverse of prevTerm', [C.prevTerm(C.nextTerm('F26')), C.prevTerm(C.nextTerm('S27'))], ['F26', 'S27']);
     eq('termStartDay: a Spring term opens Jan 1, a Fall term Aug 1, of its year; junk is empty', [C.termStartDay('S27'), C.termStartDay('F27'), C.termStartDay('F05'), C.termStartDay('x')], ['2027-01-01', '2027-08-01', '2005-08-01', '']);
+    eq('termDue: from the first day of the next term on, never sooner', [C.termDue('F26', '2026-12-31'), C.termDue('F26', '2027-01-01'), C.termDue('F26', '2027-06-15'), C.termDue('S27', '2027-07-31'), C.termDue('S27', '2027-08-01')], ['', 'S27', 'S27', '', 'F27']);
+    eq('termDue: a whole term late still names the next one, since no term can be skipped', C.termDue('F26', '2027-09-01'), 'S27');
+    eq('termDue: a Date works too, and junk is nothing', [C.termDue('F26', new Date(2027, 0, 1)), C.termDue('junk', '2027-01-01'), C.termDue(null, '2027-01-01'), C.termDue('F26', ''), C.termDue('F26', 'soon')], ['S27', '', '', '', '']);
+    eq('termDateDefaults: the first and last day for spring and fall, and never a day for the dues (late fees would count from a guess)', [C.termDateDefaults('S27'), C.termDateDefaults('F27'), C.termDateDefaults('junk')],
+      [{ start: '2027-01-11', end: '2027-05-07' }, { start: '2027-08-16', end: '2027-12-10' }, { start: '', end: '' }]);
+    eq('termDateDefaults: every suggestion passes the checks, for forty semesters on its first day of the half year', (function () {
+      var id = 'F26', bad = [];
+      for (var n = 0; n < 40; n++) { id = C.nextTerm(id); var day = C.termStartDay(id), d = C.termDateDefaults(id), why = C.termDatesProblem({ id: id, start: d.start, end: d.end, due: '', today: day }); if (why) bad.push(id + ' ' + why); }
+      return bad;
+    })(), []);
+    function tdp(over) { var x = { id: 'S27', start: '2027-01-11', end: '2027-05-07', due: '2027-02-01', today: '2026-12-28' }; Object.keys(over || {}).forEach(function (k) { x[k] = over[k]; }); return C.termDatesProblem(x); }
+    eq('termDatesProblem: good days, and no dues date at all', [tdp(), tdp({ due: '' })], [null, null]);
+    eq('termDatesProblem: the first and last days that are allowed', [tdp({ start: '2027-01-01' }), tdp({ start: '2027-05-31', end: '2027-06-30', due: '' }), tdp({ id: 'F27', start: '2027-08-01', end: '2027-12-31', due: '' }), tdp({ id: 'F27', start: '2027-12-30', end: '2027-12-31', due: '' }), tdp({ due: '2027-01-01' }), tdp({ due: '2027-05-07' })], [null, null, null, null, null, null]);
+    eq('termDatesProblem: the first day is missing, not a day, in another year or in the wrong half', [tdp({ start: '' }), tdp({ start: '2027-02-30' }), tdp({ start: '2026-01-11' }), tdp({ start: '2027-06-01' }), tdp({ id: 'F27', start: '2027-07-31' })],
+      ['Set the day Spring 2027 starts.', 'Starts is not a date.', 'Starts: Jan 11, 2026 is not in Spring 2027. Pick a day from January to May 2027.', 'Starts: Jun 1, 2027 is not in Spring 2027. Pick a day from January to May 2027.', 'Starts: Jul 31, 2027 is not in Fall 2027. Pick a day from August to December 2027.']);
+    eq('termDatesProblem: the last day is missing, not after the first, or in the next half year', [tdp({ end: '' }), tdp({ end: 'soon' }), tdp({ end: '2027-01-11' }), tdp({ end: '2027-07-01' }), tdp({ id: 'F27', start: '2027-08-19', end: '2028-01-05' })],
+      ['Set the day Spring 2027 ends.', 'Ends is not a date.', 'Ends: Jan 11, 2027 is not after the first day, Jan 11, 2027.', 'Ends: Jul 1, 2027 is too late for Spring 2027. Pick a day up to June 30, 2027.', 'Ends: Jan 5, 2028 is too late for Fall 2027. Pick a day up to December 31, 2027.']);
+    eq('termDatesProblem: the dues date has passed, is today, or is outside the semester', [tdp({ due: '2026-02-01' }), tdp({ due: '2026-12-28' }), tdp({ due: '2026-12-31' }), tdp({ due: '2027-05-08' }), tdp({ due: 'x' })],
+      ['Dues due: Feb 1, 2026 is not after today. Pick a later day, so that nobody owes late fees at once.', 'Dues due: Dec 28, 2026 is not after today. Pick a later day, so that nobody owes late fees at once.', 'Dues due: Dec 31, 2026 is before the month Spring 2027 starts in.', 'Dues due: May 8, 2027 is after the last day of Spring 2027, May 7, 2027.', 'Dues due is not a date.']);
+    eq('termDatesProblem: no semester', C.termDatesProblem({ id: null, start: '2027-01-11', end: '2027-05-07', today: '2026-12-28' }), 'There is no semester to set dates for.');
     var ucDir = { a: { status: 'active' }, b: { status: 'coop' }, c: { status: 'abroad' }, d: { status: 'pnm' }, e: { status: 'alumnus' }, f: { status: 'pending' }, g: { status: 'active' } };
     eq('updateCounts: counts the asked statuses (active, co-op, abroad, pledge) and those with an update; alumni and pending are left out',
       [C.updateCounts(ucDir, { a: { status: 'active' }, d: { submittedAt: 'x' }, e: { status: 'alumnus' }, zz: { status: 'active' } })], [{ asked: 5, sent: 2 }]);
@@ -635,6 +709,10 @@
     };
     var oi = C.openItems(openAll, S, { asOf: '2026-12-14' });
     eq('openItems: counts unpaid people, pending excuses and pending service', [oi.unpaidPeople, oi.unpaidAmount, oi.pendingExcuses, oi.pendingService], [1, 50, 2, 1]);
+    eq('openItems: past events with no saved roll, by date; one today too; not a recorded one, a later one, or one with no day', C.openItems({ events: {
+      a: { title: 'Chapter 2', date: '2026-12-13' }, b: { title: 'Chapter 1', date: '2026-12-06' }, c: { title: 'Taken', date: '2026-12-06', recorded: true }, d: { title: 'Today', date: '2026-12-14' }, e: { title: 'No day' }, f: { title: 'Later', date: '2026-12-15' }
+    } }, S, { asOf: '2026-12-14' }).noRoll, [{ title: 'Chapter 1', date: '2026-12-06' }, { title: 'Chapter 2', date: '2026-12-13' }, { title: 'Today', date: '2026-12-14' }]);
+    eq('openItems: no events given, no such line', oi.noRoll, []);
     eq('service date: future, before term, missing, ok',
       [C.serviceDateProblem('2027-01-10', '2026-12-14', { startDate: '2026-08-20' }), C.serviceDateProblem('2026-07-01', '2026-12-14', { startDate: '2026-08-20' }),
        C.serviceDateProblem('', '2026-12-14', null), C.serviceDateProblem('2026-10-01', '2026-12-14', { startDate: '2026-08-20' })],
@@ -683,7 +761,7 @@
     var wvSum = C.ledgerSummary({ w: { type: 'charge', item: 'Fine', amount: 30, date: '2026-09-01' }, wv: { type: 'waiver', chargeId: 'w', amount: 50, date: '2026-09-02' } }, S, { asOf: '2026-12-14' });
     eq('ledger: a waiver bigger than the charge is not overpaid', wvSum.overpaid, 0);
     var cdTlDetail = C.demeritTimeline('u', cdFactsAfter, S, { asOf: '2026-12-14' }).lines.filter(function (l) { return l.kind === 'payment'; })[0].detail;
-    eq('carried timeline detail says the balance was carried', cdTlDetail, 'Balance carried to S27; these points stay on this term.');
+    eq('carried timeline detail says the balance was carried', cdTlDetail, 'Balance carried to Spring 2027; these points stay on this term.');
     // Task 3c: the closed-term rule, who was a pledge in a closed term, and the close day.
     eq('isClosedTerm: closed with a real closedAt', C.isClosedTerm({ status: 'closed', closedAt: '2026-12-14T17:00:00.000Z' }), true);
     eq('isClosedTerm: an active term is not closed', C.isClosedTerm({ status: 'active', closedAt: '2026-12-14T17:00:00.000Z' }), false);
@@ -746,11 +824,14 @@
     eq('startConflict: clear when the new term is absent and the current term is unchanged',
       C.startConflict({ id: 'S27', old: 'F26', terms: { F26: { status: 'active' } }, currentTerm: 'F26' }), null);
     eq('startConflict: refuses a new term that now exists',
-      C.startConflict({ id: 'S27', old: 'F26', terms: { F26: { status: 'closed' }, S27: { status: 'active' } }, currentTerm: 'S27' }), 'S27 already exists. Pick the next semester\'s code.');
+      C.startConflict({ id: 'S27', old: 'F26', terms: { F26: { status: 'closed' }, S27: { status: 'active' } }, currentTerm: 'S27' }), 'Spring 2027 has already been started. Reload the page.');
     eq('startConflict: refuses when the current term moved on',
-      C.startConflict({ id: 'S28', old: 'F26', terms: { F26: { status: 'closed' }, S27: { status: 'active' } }, currentTerm: 'S27' }), 'The current term is now S27. Reload the page.');
+      C.startConflict({ id: 'S28', old: 'F26', terms: { F26: { status: 'closed' }, S27: { status: 'active' } }, currentTerm: 'S27' }), 'The current semester is now Spring 2027. Reload the page.');
     eq('startConflict: refuses when the old term is already closed',
-      C.startConflict({ id: 'S28', old: 'F26', terms: { F26: { status: 'closed' } }, currentTerm: 'F26' }), 'F26 is already closed. Reload the page.');
+      C.startConflict({ id: 'S28', old: 'F26', terms: { F26: { status: 'closed' } }, currentTerm: 'F26' }), 'Fall 2026 is already closed. Reload the page.');
+    eq('startConflict: only the very next semester, so none can be skipped, repeated or started backwards',
+      ['F27', 'F26', 'S26', '', null].map(function (id) { return C.startConflict({ id: id, old: 'F26', terms: { X: 1 }, currentTerm: 'F26' }); }),
+      ['F27', 'F26', 'S26', '', null].map(function () { return 'Only the semester right after Fall 2026 can be started. Reload the page.'; }));
     eq('startConflict: a missing terms node and currentTerm is fine for the first term',
       C.startConflict({ id: 'F26', old: 'S26', terms: null, currentTerm: null }), null);
     var cwNoName = C.closingWrites(cwInput({ me: { uid: 'casey' } }));
@@ -1076,7 +1157,7 @@
     eq('earlyAlumEntries: refuses a second fee, a bad term, a bad day and a fee setting that is not an amount of 0 or more, each with its own message',
       [eaThrows({ earlyalum_S27: eaFee() }, eaOpts), eaThrows({ fee_ea: eaFee() }, eaOpts), eaThrows({}, { term: 'S2.7', date: '2027-01-20', meetingDate: '2027-01-18' }), eaThrows({}, { term: 'S27', date: '2027-02-30', meetingDate: '2027-01-18' }),
         eaThrows({}, { term: 'S27', date: '2027-01-20', meetingDate: '' }), eaThrows({}, { term: 'S27', date: '2027-01-20', meetingDate: '2027-01-18', dueDate: 'soon' }), eaThrows({}, eaOpts, eaFeeSetting('ninety')), eaThrows({}, eaOpts, eaFeeSetting(-5)), eaThrows({}, eaOpts)],
-      ['He already has an Early Alumnus fee in S27.', 'He already has an Early Alumnus fee in S27.', 'Early Alumnus entries need the term code, like S27.', 'Early Alumnus entries need the decision day as YYYY-MM-DD.',
+      ['He already has an Early Alumnus fee in Spring 2027.', 'He already has an Early Alumnus fee in Spring 2027.', 'Early Alumnus entries need the term code, like S27.', 'Early Alumnus entries need the decision day as YYYY-MM-DD.',
         'Early Alumnus entries need the meeting date as YYYY-MM-DD.', 'Early Alumnus entries need the due date as YYYY-MM-DD.', 'The Early Alumnus fee in Chapter Settings is not a number.', 'The Early Alumnus fee in Chapter Settings must be 0 or more.', '']);
     // A $0 fee (Chapter Settings allows 0): a $0 charge is never paid, so it never settles and the late ladder would run on it.
     var eaZero = C.earlyAlumEntries({ dues_S27: eaDues() }, eaFeeSetting(0), eaOpts);
@@ -1244,6 +1325,48 @@
         [{ uid: 'ab', from: 'abroad', to: 'active', why: 'update' }, { uid: 'cq', from: 'coop', to: 'active', why: 'update' }], null, C.withDefaults({})),
         C.startCarryUids({ cq: { status: 'coop' } }, [{ uid: 'cq', from: 'coop', to: 'active', why: 'update' }], null, C.withDefaults({ statuses: { coop: { label: 'Co-op', countsAsActive: true } } }))],
       [['aa'], ['cq']]);
+
+    // The roll-over list both Preview and Start use, and the people the preview names.
+    var aw = C.withDefaults({});
+    function hist() { var o = {}; Array.prototype.slice.call(arguments).forEach(function (r, i) { o['h' + i] = { from: r[0], to: r[1], at: r[2] + 'T17:00:00.000Z', effective: r[3] }; }); return o; }
+    eq('awaySpells: away from before the first day until a day in the semester', C.awaySpells(hist(['active', 'coop', '2026-05-10'], ['coop', 'active', '2026-12-20']), '2026-08-20', aw), [{ status: 'coop', from: null, to: '2026-12-20' }]);
+    eq('awaySpells: away for a part of it, and twice', C.awaySpells(hist(['active', 'coop', '2026-09-10'], ['coop', 'active', '2026-10-02'], ['active', 'abroad', '2026-11-01'], ['abroad', 'active', '2026-11-20']), '2026-08-20', aw),
+      [{ status: 'coop', from: '2026-09-10', to: '2026-10-02' }, { status: 'abroad', from: '2026-11-01', to: '2026-11-20' }]);
+    eq('awaySpells: the day it counts from, not the day it was typed in; rows in any order', C.awaySpells(hist(['coop', 'active', '2026-12-28', '2026-12-20'], ['active', 'coop', '2026-08-01']), '2026-08-20', aw), [{ status: 'coop', from: null, to: '2026-12-20' }]);
+    eq('awaySpells: brought back by a Start pressed up to two weeks late is not away for a part; one day later, or gone again and back, is', [
+      C.awaySpells(hist(['active', 'coop', '2026-05-10'], ['coop', 'active', '2026-09-03']), '2026-08-20', aw), C.awaySpells(hist(['active', 'coop', '2026-05-10'], ['coop', 'active', '2026-09-04']), '2026-08-20', aw), C.awaySpells(hist(['active', 'coop', '2026-08-22'], ['coop', 'active', '2026-08-30']), '2026-08-20', aw)],
+      [[], [{ status: 'coop', from: null, to: '2026-09-04' }], [{ status: 'coop', from: '2026-08-22', to: '2026-08-30' }]]);
+    eq('awaySpells: back before the first day, a pledge, a sign-up, undone the same day, still away, or no history: nothing', [
+      C.awaySpells(hist(['coop', 'active', '2026-08-10']), '2026-08-20', aw), C.awaySpells(hist(['pnm', 'active', '2026-11-20']), '2026-08-20', aw), C.awaySpells(hist(['pending', 'active', '2026-09-20']), '2026-08-20', aw),
+      C.awaySpells(hist(['active', 'abroad', '2026-12-07'], ['abroad', 'active', '2026-12-07']), '2026-08-20', aw), C.awaySpells(hist(['active', 'coop', '2026-09-10']), '2026-08-20', aw), C.awaySpells(null, '2026-08-20', aw)], [[], [], [], [], [], []]);
+    var srDir = { a: { name: 'Avery Quill', status: 'active' }, b: { name: 'Blake Fenn', status: 'active' }, c: { name: 'Casey Dune', status: 'active' }, n: { name: 'Nico Reed', status: 'active', pledgedIn: 'F26' }, p: { name: 'Pat Lee', status: 'pnm' }, q: { name: 'Quin Oak', status: 'coop' }, z: { name: 'Zoe Ash', status: 'active' } };
+    function srHours(h, status, name) { return { hours: h, status: status, eventName: name, date: '2026-10-01', countsAsEvent: true }; }
+    var srFacts = {
+      a: { service: { x: srHours(12, 'approved', 'A'), y: srHours(1, 'approved', 'B'), z: srHours(1, 'approved', 'C') } },
+      b: { service: { x: srHours(9.5, 'approved', 'A'), y: srHours(2, 'pending', 'B') } }
+    };
+    function sr(over) {
+      var x = { old: 'F26', asOf: '2026-12-28', directory: srDir, changes: [], earlyAlum: null, factsOf: function (uid) { return srFacts[uid] || {}; }, settings: C.withDefaults({}), history: { c: hist(['coop', 'active', '2026-10-05']) }, start: '2026-08-20' };
+      Object.keys(over || {}).forEach(function (k) { x[k] = over[k]; });
+      return C.startRollovers(x);
+    }
+    eq('startRollovers: the points and note are computeDemerits\' own; who has hours waiting is first; a pledge, a new brother, one away and one with every hour are not in it', sr().map(function (r) { return [r.name, r.points, r.points === C.computeDemerits(r.uid, srFacts[r.uid] || {}, C.withDefaults({}), { pnm: false, asOf: '2026-12-28', term: 'F26' }).shortfallNext, r.note]; }),
+      [['Blake Fenn', 6.5, true, 'Service shortfall: 9.5h / 1 events in Fall 2026'], ['Casey Dune', 18, true, 'Service shortfall: 0h / 0 events in Fall 2026'], ['Zoe Ash', 18, true, 'Service shortfall: 0h / 0 events in Fall 2026']]);
+    eq('startRollovers: what the list shows beside a name', sr()[0], { uid: 'b', name: 'Blake Fenn', points: 6.5, note: 'Service shortfall: 9.5h / 1 events in Fall 2026', hours: 9.5, waiting: 2, kinds: false, internal: 0, external: 0, events: 1, pd: null, pdWaiting: 0, away: [], approved: null });
+    eq('startRollovers: a sign-up approved in the last 30 days, with no hours on record: they could not send any here before', sr({ history: { z: hist(['pending', 'active', '2026-12-20']), b: hist(['pending', 'active', '2026-12-20']), c: hist(['pending', 'active', '2026-11-27']) } }).map(function (r) { return [r.uid, r.approved]; }), [['b', null], ['c', null], ['z', '2026-12-20']]);
+    eq('startRollovers: 30 days is the last one named', sr({ history: { c: hist(['pending', 'active', '2026-11-28']), z: hist(['pnm', 'active', '2026-12-20']) } }).map(function (r) { return r.approved; }), [null, '2026-11-28', null]);
+    eq('startRollovers: when somebody was away', sr()[1].away, [{ status: 'coop', from: null, to: '2026-10-05' }]);
+    eq('startRollovers: who leaves at Start is not in it', sr({ changes: [{ uid: 'c', from: 'active', to: 'coop' }] }).map(function (r) { return r.uid; }), ['b', 'z']);
+    var spDir = { a: { name: 'Avery Quill', status: 'active', pledgedIn: 'F26' }, b: { name: 'Blake Fenn', status: 'coop', pledgedIn: 'F26' }, c: { name: 'Casey Dune', status: 'pnm' }, d: { name: 'Drew Elm', status: 'active', pledgedIn: 'S26', positions: { scribe: true, treasurer: false } },
+      e: { name: 'Emery Gale', status: 'active' }, f: { name: 'Finley Hart', status: 'active', positions: { regent: true } }, g: { name: 'Gray Isles', status: 'alumnus', positions: { historian: true } }, h: { name: 'Harper Jun', status: 'active', positions: { marshal: true } }, i: { name: 'Indigo Kade', status: 'pending' }, j: { name: 'Jules Lark', status: 'alumnus', pledgedIn: 'F26' } };
+    var spCh = [{ uid: 'd', to: 'alumnus' }, { uid: 'e', to: 'alumnus' }, { uid: 'f', to: 'alumnus' }, { uid: 'h', to: 'coop' }];
+    var spUsers = { d: { role: 'brother' }, e: { role: 'admin' }, f: { role: 'admin', adminVia: 'position' }, h: { role: 'admin' } };
+    eq('startPeople: who starts at 0 (pledged in the closing semester and a brother now, not Alumni already), who stays a pledge, and the new Alumni who keep a position or are an admin by hand', C.startPeople(spDir, spCh, spUsers, 'F26'),
+      { zero: ['a', 'b'], pledges: ['c'], away: [], alumni: [{ uid: 'd', positions: ['scribe'], admin: false }, { uid: 'e', positions: [], admin: true }, { uid: 'f', positions: ['regent'], admin: false }] });
+    eq('startPeople: without the accounts the positions are still there', C.startPeople(spDir, spCh, null, 'F26').alumni.map(function (x) { return x.uid; }), ['d', 'f']);
+    eq('startPeople: nothing given', C.startPeople(null, null, null, 'F26'), { zero: [], pledges: [], away: [], alumni: [] });
+    eq('startPeople: Co-op or Abroad after Start with no update sent, also who goes away at Start; not who sent one, comes back, or when the updates cannot be read',
+      [C.startPeople(spDir, spCh, null, 'F26', {}).away, C.startPeople(spDir, spCh, null, 'F26', { b: { status: 'coop' } }).away, C.startPeople(spDir, [{ uid: 'b', to: 'active' }], null, 'F26', {}).away, C.startPeople(spDir, spCh, null, 'F26', null).away], [['b', 'h'], ['h'], [], []]);
     // An account that is never asked for an update (Alumni, or an old status) can still write one from the console while
     // the window is open: the status in it never changes him, so Start, the list to apply and the dues all leave it out.
     var naSent = { status: 'active', statusAt: '2026-12-10T10:00:00.000Z', submittedAt: '2026-12-10T10:00:00.000Z' };
@@ -1274,6 +1397,10 @@
       [C.adminsAfter(adUsers, { a: { role: 'brother', status: 'alumnus' } }), C.adminsAfter(adUsers, { a: { role: 'brother' }, c: { role: 'brother' } }),
         C.adminsAfter({ a: adUsers.a }, { b: { role: 'admin' } }), C.adminsAfter(adUsers, null), C.adminsAfter(null, null)],
       [['c'], [], ['a', 'b'], ['a', 'c'], []]);
+    var noAdmin = 'That would leave the portal without an admin, so nothing was changed. Make another person an admin first.';
+    eq('lastAdminRefusal: refused only when nobody is admin afterwards (a changed record, a deleted account)',
+      [C.lastAdminRefusal(adUsers, { a: { role: 'brother' } }), C.lastAdminRefusal(adUsers, { a: { role: 'brother' }, c: { role: 'brother' } }), C.lastAdminRefusal({ a: adUsers.a }, { a: null }), C.lastAdminRefusal(adUsers, { a: null })],
+      [null, noAdmin, noAdmin, null]);
     // "Graduating, becoming Alumni" from a brother whose profile says he graduates later: the preview flags it.
     function abg(to, why, grad) { return C.alumniBeforeGrad({ uid: 'a', from: 'active', to: to, why: why }, grad === undefined ? null : { gradTerm: grad }, 'S27'); }
     eq('alumniBeforeGrad: his own update makes him Alumni in or before the term his profile says he graduates: that term; else null',
@@ -1379,7 +1506,7 @@
         edThrows({ decision: 'denied', prior: edPrior, ledger: { dues_S27: eaDues(), earlyalum_S27: eaFee(), p1: { type: 'payment', chargeId: 'earlyalum_S27', amount: 20, date: '2027-01-19' } } }),
         edThrows({ decision: 'denied', prior: edPrior, ledger: edLedApproved, reversalKey: '' })],
       ['The meeting date cannot be after today.', 'Enter the meeting date.', 'Enter the meeting date.', 'He is already approved.',
-        'He already has an Early Alumnus fee in S27.', 'The decision must be approved or denied.', 'Sign in again to record the decision.', 'That brother was not found.', 'Early Alumnus entries need the term code, like S27.',
+        'He already has an Early Alumnus fee in Spring 2027.', 'The decision must be approved or denied.', 'Sign in again to record the decision.', 'That brother was not found.', 'Early Alumnus entries need the term code, like S27.',
         'The ledger key for the reversal is missing.', 'Early Alumnus entries need the decision day as YYYY-MM-DD.', 'Early Alumnus entries need the time (now).', 'The Early Alumnus fee in Chapter Settings is not a number.',
         'Something was paid or carried on his Early Alumnus fee. Fix it on the Treasurer page first, then change the decision.', 'The ledger key for the reversal is missing.']);
     eq('sheetCell: text a spreadsheet could run (= + - @, a tab or a return first) gets a leading apostrophe; other values pass, blanks are empty',

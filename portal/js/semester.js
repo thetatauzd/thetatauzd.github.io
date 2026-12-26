@@ -1,10 +1,11 @@
 /**
  * Semester Setup — the start-of-semester checklist in one place:
- *   1. start a new term (clean slate; carries service shortfalls and unpaid balances, charges dues, saves the
- *      closing term's numbers and who was a pledge; Start also applies the new term's statuses from the brothers'
- *      updates, Early Alumnus approvals and passed graduations, and dues follow those statuses; a roll-over needs his
- *      status before and after Start to count as active; only an admin can start a term whose statuses change, and
- *      nobody can while they cannot be read)
+ *   1. start the next semester, always the one after the current one (clean slate; carries service and PD shortfalls and
+ *      unpaid balances, charges dues, saves the closing term's numbers and who was a pledge; Start also applies the new
+ *      term's statuses from the brothers' updates, Early Alumnus approvals and passed graduations, and dues follow those
+ *      statuses; only an admin can start a term whose statuses change, and nobody can while they cannot be read). The
+ *      preview names the people; Start works everything out again and stops when it no longer matches the preview.
+ *      Also: the dates of the current semester can be changed.
  *   2. schedule every event that can give or take demerits, in bulk
  *   3. download and clear photos from closed semesters
  * Everything operational is filed under settings/currentTerm, so "resetting"
@@ -15,7 +16,7 @@
 
   var C = global.OpsCore;
   var esc = C.esc, fmtDate = C.shortDate;   // 'Sep 10'; the year only when it is not this year
-  var me = null, S = null, term = null, events = {}, attendance = {}, drafts = [], preview = null;
+  var me = null, S = null, term = null, events = {}, attendance = {}, drafts = [], sending = [], preview = null;   // sending: the drafts Create is saving
   var haveEvents = false;   // the term's events are in: a list made before that could take the place of events with the same titles
 
   function $(id) { return document.getElementById(id); }
@@ -25,13 +26,17 @@
 
   // ── Summary + existing events ──
 
+  function read(path) { return PortalOps.db.ref(path).once('value').then(function (s) { return s.val(); }); }
+  var termRec = null;   // terms/{term} as read last; null until then
+
   function renderSummary() {
-    $('sm-term').textContent = term; $('sm-term2').textContent = term;
-    PortalOps.db.ref('terms/' + term).once('value').then(function (s) {
-      var t = s.val() || {};
+    $('sm-term').textContent = $('sm-term2').textContent = C.termName(term);
+    read('terms/' + term).then(function (v) {
+      var t = termRec = v && typeof v === 'object' ? v : {};
       var list = C.values(events), recorded = list.filter(function (e) { return e.recorded; }).length;
-      $('sm-summary').textContent = (t.label || term) + (t.startDate ? ' · ' + fmtDate(t.startDate) + ' to ' + fmtDate(t.endDate) : '') + (t.duesDueDate ? ' · dues due ' + fmtDate(t.duesDueDate) : '') +
-        ' · ' + list.length + ' events scheduled, attendance taken for ' + recorded + '.';
+      $('sm-summary').textContent = [t.startDate ? 'From ' + fmtDate(t.startDate) + (t.endDate ? ' to ' + fmtDate(t.endDate) : ', no last day set') : 'No dates set', t.duesDueDate ? 'dues due ' + fmtDate(t.duesDueDate) : '',
+        list.length + ' events scheduled, attendance taken for ' + recorded].filter(Boolean).join(' · ') + '.';
+      if ($('sm-dates').classList.contains('hidden')) showDates(false);   // the button, now that the days are in
     }).catch(function () {});
   }
 
@@ -47,7 +52,8 @@
       b.addEventListener('click', function () {
         var id = this.getAttribute('data-id'), ev = events[id] || {};
         if (!confirm('Remove "' + ev.title + '" from the calendar?')) return;
-        PortalOps.db.ref('events/' + term + '/' + id).remove().then(function () { PortalOps.logChange(term, 'event', id, 'Removed event "' + ev.title + '"', me); })
+        PortalOps.requireSameTerm(term).then(function () { return PortalOps.db.ref('events/' + term + '/' + id).remove(); })
+          .then(function () { PortalOps.logChange(term, 'event', id, 'Removed event "' + ev.title + '"', me); })
           .catch(function (err) { alert(err.message || 'Failed.'); });
       });
     });
@@ -59,13 +65,14 @@
   function renderDrafts() {
     var opts = types();
     $('draft-tbody').innerHTML = drafts.length ? drafts.map(function (d, i) {
+      var off = sending.indexOf(d) === -1 ? '' : ' disabled';   // a change to a row on its way would be lost
       // data-label and aria-label: on a phone the row stacks into a small form with each box labelled (portal.css #draft-table)
-      return '<tr data-i="' + i + '"><td data-label="Title"><input class="field d-title" aria-label="Title" value="' + esc(d.title) + '" style="min-width:150px; margin:0;"></td>' +
-        '<td data-label="Date"><input class="field d-date" aria-label="Date" type="date" value="' + esc(d.date || '') + '" style="margin:0;"></td>' +
-        '<td data-label="Starts"><input class="field d-time" aria-label="Starts" type="time" value="' + esc(d.time || '') + '" style="margin:0;"></td>' +
-        '<td data-label="Type"><select class="field d-type" aria-label="Type" style="margin:0;">' + opts.map(function (t) { return '<option value="' + esc(t.key) + '"' + (t.key === d.type ? ' selected' : '') + '>' + esc(t.label) + '</option>'; }).join('') + '</select></td>' +
+      return '<tr data-i="' + i + '"><td data-label="Title"><input class="field d-title" aria-label="Title" value="' + esc(d.title) + '"' + off + ' style="min-width:150px; margin:0;"></td>' +
+        '<td data-label="Date"><input class="field d-date" aria-label="Date" type="date" value="' + esc(d.date || '') + '"' + off + ' style="margin:0;"></td>' +
+        '<td data-label="Starts"><input class="field d-time" aria-label="Starts" type="time" value="' + esc(d.time || '') + '"' + off + ' style="margin:0;"></td>' +
+        '<td data-label="Type"><select class="field d-type" aria-label="Type"' + off + ' style="margin:0;">' + opts.map(function (t) { return '<option value="' + esc(t.key) + '"' + (t.key === d.type ? ' selected' : '') + '>' + esc(t.label) + '</option>'; }).join('') + '</select></td>' +
         '<td class="d-worth" style="white-space:nowrap; color:var(--muted); font-size:0.9375rem;">' + esc(worth(d.type)) + '</td>' +
-        '<td><button type="button" class="btn-text d-del">remove</button></td></tr>';
+        '<td><button type="button" class="btn-text d-del"' + off + '>remove</button></td></tr>';
     }).join('') : '<tr><td colspan="6" class="section-empty">Nothing in the list. Fill in the weekly meetings above or add a row.</td></tr>';
     $('draft-tbody').querySelectorAll('tr[data-i]').forEach(function (tr) {
       var i = +tr.getAttribute('data-i');
@@ -81,8 +88,12 @@
     if (!haveEvents) return setStatus('draft-status', 'The events are still loading. Try again in a few seconds.', 'error');
     var first = $('wk-first').value, last = $('wk-last').value;
     if (!first || !last) return setStatus('draft-status', 'Pick the first and last meeting dates.', 'error');
-    var skip = $('wk-skip').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
-    var dates = C.weeklyDates(first, last, $('wk-day').value, skip);
+    var skip = C.dayList($('wk-skip').value);
+    if (skip.bad.length) return setStatus('draft-status', 'Weeks with no meeting: "' + skip.bad.join('", "') + '" cannot be read as a date. Type it like ' + first + '. Nothing was added.', 'error');
+    var every = C.weeklyDates(first, last, $('wk-day').value, []), off = every.length ? skip.days.filter(function (d) { return every.indexOf(d) === -1; }) : [];
+    // The Monday of a week off, typed for a Sunday meeting, would skip nothing and nobody would notice.
+    if (off.length) return setStatus('draft-status', 'Weeks with no meeting: there is no meeting on ' + off.map(function (d) { return C.fmtDate(d); }).join(' or ') + '. Type the day the meeting would be. Nothing was added.', 'error');
+    var dates = every.filter(function (d) { return skip.days.indexOf(d) === -1; });
     if (!dates.length) return setStatus('draft-status', 'No dates fall on that day in that range.', 'error');
     var pattern = $('wk-title').value.trim() || 'Chapter {n}';
     var existing = C.values(events).filter(function (e) { return e.type === 'chapter'; }).length + drafts.filter(function (d) { return d.type === 'chapter'; }).length;
@@ -95,7 +106,7 @@
       drafts.push({ title: pattern.replace('{n}', existing), date: d, time: $('wk-time').value || null, type: 'chapter' });
     });
     drafts.sort(function (a, b) { return String(a.date || '9999').localeCompare(String(b.date || '9999')); });
-    setStatus('draft-status', added ? 'Added ' + added + ' meetings to the list. Review, then press Create.' : 'Those meetings are already scheduled.', added ? '' : 'error');
+    setStatus('draft-status', added ? 'Added ' + added + (added === 1 ? ' meeting' : ' meetings') + ' to the list. Review, then press Create.' : 'Those meetings are already scheduled.', added ? '' : 'error');
     renderDrafts();
   }
 
@@ -113,16 +124,53 @@
       used[key] = true;
       updates['events/' + term + '/' + key] = Object.assign({ title: d.title.trim(), date: d.date || null, time: d.time || null, type: d.type || 'other', recorded: false, notes: '' }, PortalOps.audit(me));
     });
-    var btn = $('btn-draft-create'); btn.disabled = true; setStatus('draft-status', 'Creating…');
-    PortalOps.db.ref().update(updates).then(function () {
-      PortalOps.logChange(term, 'event', 'schedule', 'Scheduled ' + rows.length + ' events from Semester Setup', me);
-      drafts = []; renderDrafts(); setStatus('draft-status', 'Created ' + rows.length + ' events.', 'success');
-    }).catch(function (err) { setStatus('draft-status', err.message || 'Failed.', 'error'); }).then(function () { btn.disabled = false; });
+    var btns = [$('btn-draft-create'), $('btn-draft-clear')], many = rows.length + (rows.length === 1 ? ' event' : ' events');
+    function lockCreate(list) { sending = list; btns.forEach(function (b) { b.disabled = list.length > 0; }); renderDrafts(); }
+    lockCreate(rows); setStatus('draft-status', 'Creating…');
+    PortalOps.requireSameTerm(term).then(function () { return PortalOps.db.ref().update(updates); }).then(function () {   // a page left open over Start
+      PortalOps.logChange(term, 'event', 'schedule', 'Scheduled ' + many + ' from Semester Setup', me);
+      drafts = drafts.filter(function (d) { return rows.indexOf(d) === -1; });   // a row typed meanwhile stays
+      setStatus('draft-status', 'Created ' + many + '.', 'success');
+    }).catch(function (err) { setStatus('draft-status', err.message || 'Failed.', 'error'); }).then(function () { lockCreate([]); });
+  }
+
+  // ── The current semester's dates ──
+
+  /** Who may write terms/ under the rules: admin, settings, finance. */
+  function canSetDates() { return PortalOps.hasPerm(me, 'settings') || PortalOps.hasPerm(me, 'finance'); }
+
+  /** The button "Change the dates", Save and Cancel each disappear when they are pressed: the keyboard goes on from the form or the button. */
+  function openDates(on) { showDates(on); $(on ? 'sd-start' : 'btn-dates').focus(); }
+  /** Opens or closes the form. It opens with the stored days (termRec), so nobody saves over days they did not see. */
+  function showDates(on) {
+    $('sm-dates').classList.toggle('hidden', !on);
+    $('btn-dates').classList.toggle('hidden', on || !termRec || !canSetDates());
+    if (on) { $('sd-start').value = termRec.startDate || ''; $('sd-end').value = termRec.endDate || ''; setStatus('sd-status', ''); }
+  }
+
+  function saveDates() {
+    var start = $('sd-start').value, end = $('sd-end').value, name = C.termName(term), was = termRec;
+    var bad = C.termDatesProblem({ id: term, start: start, end: end, today: C.ymd(new Date()) });
+    if (bad) return setStatus('sd-status', bad, 'error');
+    if (start === was.startDate && end === was.endDate) return setStatus('sd-status', 'These are the dates it has already.');
+    if (!confirm('Set ' + name + ' to ' + C.fmtDate(start) + ' to ' + C.fmtDate(end) + '?' + (start === was.startDate ? '' : '\n\nHours dated before ' + C.fmtDate(start) + ' are then refused.'))) return;
+    var btn = $('btn-dates-save'), updates = {}, said = [];
+    updates['terms/' + term + '/startDate'] = start; updates['terms/' + term + '/endDate'] = end;
+    [['starts', start, was.startDate], ['ends', end, was.endDate]].forEach(function (d) { if (d[1] !== d[2]) said.push(d[0] + ' ' + C.fmtDate(d[1]) + ' (was ' + (d[2] ? C.fmtDate(d[2]) : 'not set') + ')'); });
+    btn.disabled = true; setStatus('sd-status', 'Saving…');
+    PortalOps.requireSameTerm(term).then(function () { return PortalOps.db.ref().update(updates); }).then(function () {
+      PortalOps.logChange(term, 'term', term, 'Changed the dates of ' + name + ': ' + said.join(', '), me);
+      termRec.startDate = start; termRec.endDate = end;
+      openDates(false); renderSummary(); setStatus('sd-status', 'Saved.', 'success');
+    }).catch(function (err) { setStatus('sd-status', err.message || 'Failed.', 'error'); }).then(function () { btn.disabled = false; });
   }
 
   // ── New term ──
 
-  var WHY = { update: 'His update', graduated: 'Graduation passed', 'early alumnus': 'Early Alumnus approved' };
+  var WHY = { update: 'Their update', graduated: 'Graduation passed', 'early alumnus': 'Early Alumnus approved' };
+  var nextId = null;     // the semester Start opens: always the one right after the current one, never typed
+  var busy = false;      // Preview, Start or a save is on its way
+  var leftOut = {};      // uid -> true: the tick is off under "Carry demerits in". Kept when the preview is made again.
 
   function brothers(n) { return n === 1 ? '1 brother' : n + ' brothers'; }
   function statusCount(n) { return n === 1 ? '1 status' : n + ' statuses'; }
@@ -137,10 +185,45 @@
    */
   function loadStatusFacts(t) {
     var paths = ['updates/' + t, 'memberProfiles', 'earlyAlum/' + t, 'updateMarks/' + t, 'statusHistory'];
-    return Promise.all(paths.map(function (p) { return PortalOps.db.ref(p).once('value').then(function (s) { return s.val() || {}; }); }))
+    return Promise.all(paths.map(function (p) { return read(p).then(function (v) { return v || {}; }); }))
       .then(function (r) { return { updates: r[0], profiles: r[1], earlyAlum: r[2], marks: r[3], history: r[4] }; });
   }
-  function startChanges(dir, f, t) { return C.startStatusChanges(dir, f.updates, f.profiles, f.earlyAlum, f.marks, f.history, t); }
+
+  /**
+   * Everything the numbers depend on, read in one go. Preview and Start both read it here and work it out in figures, so
+   * they cannot differ in how. S: Chapter Settings as they are now, not as this page found them; facts: null when the new
+   * term's statuses cannot be read; users: null when they cannot be read (only an admin needs them).
+   */
+  function readAll(old, id) {
+    return Promise.all([
+      PortalOps.loadSettings(true), PortalOps.loadTermFacts(old), read('terms'), read('settings/currentTerm'),
+      loadStatusFacts(id).catch(function () { return null; }),
+      isAdmin() ? read('users').catch(function () { return null; }) : null
+    ]).then(function (r) {
+      var all = r[1], terms = r[2] || {}, conflict = C.startConflict({ id: id, old: old, terms: terms, currentTerm: r[3] });
+      if (conflict) throw new Error(conflict);
+      all.termRecord = terms[old] && typeof terms[old] === 'object' ? terms[old] : {};
+      all.settings = PortalOps.termSettings(r[0], old, all.termRecord);
+      return { S: r[0], all: all, facts: r[4], users: r[5] };
+    });
+  }
+
+  /**
+   * Works out who changes status, who pays dues and who carries what (statuses and payers null when the statuses cannot
+   * be read). Dues go by each brother's status in the new term, roll-overs by the status now AND in the new term, neither
+   * for an approved Early Alumnus. Stops when a record behind a total cannot be read (requireReadable).
+   */
+  function figures(x, old, id) {
+    var all = x.all, TS = all.settings, f = x.facts;
+    PortalOps.requireReadable(all);
+    // PD hours reach the roll-over only when falling short costs demerits (Chapter settings): then they must be readable.
+    if (C.pdApplies(TS, old) && Number(TS.policy.pd.perHourShort) > 0) PortalOps.requireReadable(all, ['pdHours']);
+    x.statuses = f ? C.startStatusChanges(all.directory, f.updates, f.profiles, f.earlyAlum, f.marks, f.history, id) : null;
+    x.payers = f ? C.startDuesPayers(all.directory, x.statuses, f.earlyAlum, id, x.S) : null;
+    x.carry = C.startRollovers({ old: old, asOf: C.ymd(new Date()), directory: all.directory, changes: x.statuses, earlyAlum: f ? f.earlyAlum : null,
+      factsOf: function (uid) { return PortalOps.factsFor(old, uid, all); }, settings: TS, history: f ? f.history : null, start: all.termRecord.startDate || C.termStartDay(old) });
+    return x;
+  }
 
   /**
    * Only an admin may write users (the rules). Start changes the statuses and charges dues by them in one step, so a
@@ -161,13 +244,20 @@
       : 'The database rules for brother updates may not be published yet, or the read failed.';
     return 'The ' + C.termName(id) + ' status changes cannot be read, so Start is held: without them it cannot tell who graduates or who pays dues. ' + cause + ' Press Preview again once that is fixed.';
   }
-  function staleText(id) { return 'What Start changes in ' + id + ' is different now from the preview, so nothing was started. Press Preview again.'; }
+  function staleText(id) { return 'What Start changes in ' + C.termName(id) + ' is different now from the preview, so nothing was started. Press Preview again.'; }
   /** True when two status change lists say the same: the same brothers, from, to, why and since, in order. */
   function sameChanges(a, b) {
     function sig(list) { return JSON.stringify((list || []).map(function (c) { return [c.uid, c.from, c.to, c.why, c.since || null]; })); }
     return !!a && !!b && sig(a) === sig(b);
   }
   function sameUids(a, b) { return !!a && !!b && JSON.stringify(a.slice().sort()) === JSON.stringify(b.slice().sort()); }
+  /** True when two roll-over lists hold the same people with the same points. */
+  function sameCarry(a, b) {
+    function sig(rows) { return JSON.stringify(rows.map(function (r) { return [r.uid, r.points]; }).sort(function (x, y) { return x[0] < y[0] ? -1 : 1; })); }
+    return sig(a) === sig(b);
+  }
+  /** The chapter's numbers (Chapter Settings) as text, to compare. Kept as text from Preview on: C.values adds a key to what S holds. */
+  function numbersOf(s) { return JSON.stringify([s.policy, s.eventTypes, s.statuses]); }
 
   /**
    * Adds more { path: value } writes to Start's one update. Firebase refuses a whole update that holds a path and its
@@ -185,125 +275,226 @@
     });
   }
 
-  /** "Still open in F26: …", each count linked to the page that settles it. Zero counts are left out. */
-  function openItemsHtml(o) {
-    var parts = [];
-    if (o.unpaidPeople) parts.push('<a href="treasurer">' + brothers(o.unpaidPeople) + (o.unpaidPeople === 1 ? ' owes ' : ' owe ') + esc(C.money(o.unpaidAmount)) + '</a> (Treasurer)');
-    if (o.creditPeople) parts.push('<a href="treasurer">' + brothers(o.creditPeople) + (o.creditPeople === 1 ? ' has a credit of ' : ' have a credit of ') + esc(C.money(o.creditAmount)) + '</a> (Treasurer): refund it, or reverse the payment and record it again on what they owe');
-    if (o.pendingExcuses) parts.push('<a href="standards-board">' + o.pendingExcuses + (o.pendingExcuses === 1 ? ' excuse' : ' excuses') + ' waiting</a> (Demerits)');
-    if (o.pendingService) parts.push('<a href="service">' + o.pendingService + (o.pendingService === 1 ? ' service entry' : ' service entries') + ' waiting</a> (Service Hours)');
-    if (o.pendingPd) parts.push('<a href="pd-hours">' + o.pendingPd + (o.pendingPd === 1 ? ' PD entry' : ' PD entries') + ' waiting</a> (PD hours)');
-    if (o.minutesDrafts) parts.push('<a href="minutes-edit">' + o.minutesDrafts + (o.minutesDrafts === 1 ? ' draft' : ' drafts') + ' of chapter minutes</a> (Write minutes): after Start it is too late to publish');
-    if (o.minutesDrafts === null) parts.push('ask the Scribe whether every chapter\'s minutes are published (you cannot see the drafts)');
-    // Semicolons between the items: the credit item has commas of its own.
-    return '<div id="nt-open" style="margin-bottom:0.4rem;">' + (parts.length ? 'Still open in ' + esc(term) + ': ' + parts.join('; ') + '. Settle them before you start if you can.' : 'Nothing is still open in ' + esc(term) + '.') + '</div>';
+  /** 'Chapter 14 (Dec 6), Chapter 15 (Dec 13) and 3 more' */
+  function eventNames(list) {
+    var names = list.slice(0, 5).map(function (e) { return esc(e.title) + ' (' + esc(fmtDate(e.date)) + ')'; }), more = list.length - names.length;
+    return names.join(', ') + (more ? ' and ' + more + ' more' : '');
   }
 
   /**
-   * The preview's status changes for the new term id (OpsCore.startStatusChanges), each with his name, the new status,
-   * his status now and why. list null: they cannot be read, so Start is held for everyone (blindText). An admin's Start
-   * changes them; for anyone else the line says only an admin can start (heldText). An update that makes him Alumni
-   * before the graduation term on his profile (OpsCore.alumniBeforeGrad; profiles: memberProfiles) gets a warning chip
-   * and a note. With a graduation listed, how to keep his status: fill in his update while the id window is open
-   * (windowOpen), else open that window on this page first and then fill it in, or set him back after Start (no page
+   * The new semester's update window, when nobody was asked or nobody has answered; '' otherwise. windows: updateWindows,
+   * or undefined when they cannot be read (the card above says so then); sent: how many have answered.
+   */
+  function windowOpenItem(windows, id, sent) {
+    if (windows === undefined) return '';
+    var w = (windows || {})[id], state = w ? C.windowState(w, Date.now()) : '', name = esc(C.termName(id));
+    if (!w) return 'the ' + name + ' update window was never opened, so nobody was asked about co-op, going abroad or graduating: open it in the Brother updates card above. After Start it is too late';
+    if (state === 'not open yet') return 'the ' + name + ' update window opens on ' + esc(fmtDate(w.opensAt)) + ', so nobody has been asked yet';
+    return sent ? '' : 'nobody has answered the ' + name + ' update';
+  }
+
+  /** "Still open in Fall 2026", each count linked to the page that settles it. Zero counts are left out. */
+  function openItemsHtml(o) {
+    var parts = [], old = esc(C.termName(term));
+    if (o.noRoll.length) parts.push('<a href="attendance">' + (o.noRoll.length === 1 ? '1 event has' : o.noRoll.length + ' events have') + ' no saved roll</a> (Attendance): ' + eventNames(o.noRoll) + '. After Start the roll can never be saved. Remove an event that did not take place');
+    if (o.pendingExcuses) parts.push('<a href="standards-board">' + o.pendingExcuses + (o.pendingExcuses === 1 ? ' excuse' : ' excuses') + ' waiting</a> (Demerits)');
+    if (o.pendingService) parts.push('<a href="service">' + o.pendingService + (o.pendingService === 1 ? ' service entry' : ' service entries') + ' waiting</a> (Service Hours)');
+    if (o.pendingPd) parts.push('<a href="pd-hours">' + o.pendingPd + (o.pendingPd === 1 ? ' PD entry' : ' PD entries') + ' waiting</a> (PD hours)');
+    if (o.window) parts.push(o.window);
+    if (o.unpaidPeople) parts.push('<a href="treasurer">' + brothers(o.unpaidPeople) + (o.unpaidPeople === 1 ? ' owes ' : ' owe ') + esc(C.money(o.unpaidAmount)) + '</a> (Treasurer)');
+    if (o.creditPeople) parts.push('<a href="treasurer">' + brothers(o.creditPeople) + (o.creditPeople === 1 ? ' has a credit of ' : ' have a credit of ') + esc(C.money(o.creditAmount)) + '</a> (Treasurer): refund it, or reverse the payment and record it again on what they owe');
+    if (o.minutesDrafts) parts.push('<a href="minutes-edit">' + o.minutesDrafts + (o.minutesDrafts === 1 ? ' draft' : ' drafts') + ' of chapter minutes</a> (Write minutes): after Start it is too late to publish');
+    if (o.minutesDrafts === null) parts.push('ask the Scribe whether every chapter\'s minutes are published (you cannot see the drafts)');
+    return '<div id="nt-open" style="margin-bottom:0.75rem;">' + (parts.length
+      ? '<strong>Still open in ' + old + '.</strong> Settle this first if you can, then press Preview again.<ul style="margin:0.25rem 0 0; padding-left:1.25rem;">' + parts.map(function (p) { return '<li>' + C.cap(p) + '.</li>'; }).join('') + '</ul>'
+      : 'Nothing is still open in ' + old + '.') + '</div>';
+  }
+
+  // ── The people in the preview ──
+
+  function groupHead(text, n) { return '<h3 class="form-step">' + esc(text) + ' <span class="count-pill">' + n + '</span></h3>'; }
+  function hint(html) { return '<p class="step-hint">' + html + '</p>'; }
+  function namesOf(uids, dir) { return '<p style="margin:0;">' + uids.map(function (uid) { return esc(dir[uid].name || 'Unknown account'); }).join(', ') + '</p>'; }
+
+  /** The brothers who pledged in the closing semester (they start at 0) and the pledges who stay pledges. */
+  function newPeopleHtml(who, dir, old) {
+    var name = C.termName(old);
+    return (who.zero.length ? '<div id="nt-zero">' + groupHead('Start at 0: pledged ' + name, who.zero.length) + namesOf(who.zero, dir) + '</div>' : '') +
+      (who.pledges.length ? '<div id="nt-pledges">' + groupHead('Still pledges', who.pledges.length) + namesOf(who.pledges, dir) +
+        hint('Initiated already? Make them Active on <a href="admin">User Management</a> first, then press Preview again. Initiated later? Make them Active then and choose "initiated late". Do not charge them PNM dues again.') + '</div>' : '');
+  }
+
+  /** Whoever is still Co-op or Abroad after Start and sent no update: Start goes by the updates, so it cannot know that they are back. */
+  function awayHtml(uids, dir) {
+    return !uids.length ? '' : '<div id="nt-away">' + groupHead('Still Co-op or Abroad: no update sent', uids.length) + namesOf(uids, dir) +
+      hint('Start leaves them as they are. Is somebody back? Fill in their update on <a href="/portal/brother-updates">Brother updates</a> (the update window has to be open), then press Preview again.') + '</div>';
+  }
+
+  /** 'Co-op until Dec 20', 'Abroad Sep 10 to Nov 2' (OpsCore.awaySpells). */
+  function awayText(list) {
+    return list.map(function (a) { return statusLabel(a.status) + (a.from ? ' ' + fmtDate(a.from) + ' to ' : ' until ') + fmtDate(a.to); }).join(', ');
+  }
+
+  /**
+   * Everyone who carries demerits in, each with a tick that is on. An admin can also say that someone nobody marked pledged this
+   * semester; not of someone marked with another one (initiated late, he was a regular brother in this one): that is changed on
+   * User Management, which knows both semesters.
+   */
+  function carryHtml(rows, old, dir) {
+    if (!rows.length) return '';
+    function marked(uid) { return (dir[uid] || {}).pledgedIn || ''; }
+    var name = C.termName(old), waiting = rows.some(function (r) { return r.waiting > 0 || r.pdWaiting > 0; });
+    return '<div id="nt-carriers">' + groupHead('Carry demerits in', rows.length) +
+      hint('They fell short of what ' + esc(name) + ' asks for. Take the tick off and that person carries nothing.' + (waiting ? ' First come those with hours still waiting: approve or deny them, then press Preview again.' : '')) +
+      '<ul class="stack-list">' + rows.map(function (r) {
+        var uid = esc(r.uid), who = esc(r.name || 'Unknown account');
+        var meta = [r.hours + ' h' + (r.waiting ? ', ' + r.waiting + ' h waiting' : '')];
+        if (r.kinds) meta.push(r.internal + ' internal, ' + r.external + ' external');
+        meta.push(r.events === 1 ? '1 event' : r.events + ' events');
+        if (r.pd !== null) meta.push(r.pd + ' h PD' + (r.pdWaiting ? ', ' + r.pdWaiting + ' h waiting' : ''));
+        return '<li class="stack-row"><div class="stack-row-head"><label class="check-line stack-row-title"><input type="checkbox" class="nt-tick" data-uid="' + uid + '"' + (leftOut[r.uid] ? '' : ' checked') + ' style="width:20px; height:20px; margin:0; flex:0 0 auto;"> <span>' + who + '</span></label>' +
+          '<span class="stack-row-key">+' + r.points + '</span></div>' +
+          '<div class="stack-row-meta">' + meta.map(function (m) { return '<span>' + esc(m) + '</span>'; }).join('') + '</div>' +
+          (r.away.length ? '<p class="stack-row-note">' + esc(awayText(r.away)) + '. They may not have owed these hours: you decide.</p>' : '') +
+          (r.approved ? '<p class="stack-row-note">Their sign-up was approved ' + esc(fmtDate(r.approved)) + ', so they could not send hours here before: you decide.</p>' : '') +
+          (marked(r.uid) ? '<p class="stack-row-note">Marked as pledged in ' + esc(C.termName(marked(r.uid))) + '.</p>' : '') +
+          (isAdmin() && !marked(r.uid) ? '<button type="button" class="btn-text nt-pledged" data-uid="' + uid + '" aria-label="Pledged ' + esc(name) + ': start at 0, ' + who + '">Pledged ' + esc(name) + ': start at 0</button>' : '') + '</li>';
+      }).join('') + '</ul></div>';
+  }
+
+  /** Whoever becomes Alumni at Start and could still open officer pages afterwards. Nothing is taken away automatically. */
+  function alumniHtml(list, dir) {
+    if (!list.length) return '';
+    return '<div id="nt-alumni">' + groupHead('Alumni who still have access', list.length) +
+      hint('They keep it after Start until an admin takes it away on <a href="admin">User Management</a>.') +
+      '<ul class="stack-list">' + list.map(function (a) {
+        var held = a.positions.map(function (p) { return (S.positions[p] && S.positions[p].label) || p; }).concat(a.admin ? ['Admin'] : []);
+        return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + esc(dir[a.uid].name || 'Unknown account') + '</span></div>' +
+          '<p class="stack-row-note">' + esc(held.join(', ')) + '</p></li>';
+      }).join('') + '</ul></div>';
+  }
+
+  /**
+   * The preview's status changes for the new term id (OpsCore.startStatusChanges), each with the name, the new status,
+   * the status now and why. list null: they cannot be read, so Start is held for everyone (blindText). An admin's Start
+   * changes them; for anyone else the line says only an admin can start (heldText). An update that makes somebody Alumni
+   * before the graduation term on their profile (OpsCore.alumniBeforeGrad; profiles: memberProfiles) gets a warning chip
+   * and a note. With a graduation listed, how to keep that status: fill in the update while the id window is open
+   * (windowOpen), else open that window on this page first and then fill it in, or set them back after Start (no page
    * edits a graduation term while no window is open).
    */
   function statusesHtml(list, dir, id, profiles, windowOpen) {
-    var t = esc(C.termName(id)), open = '<p id="nt-st-line" style="margin:0.6rem 0 0.4rem;">';
+    var t = esc(C.termName(id)), open = '<p id="nt-st-line" style="margin:1rem 0 0.4rem;">';
     if (!list) return open + esc(blindText(id)) + '</p>';
     if (!list.length) return open + 'No status changes at the start of ' + t + '.</p>';
     var n = list.length, grads = list.some(function (c) { return c.why === 'graduated'; });
     var lead = '<strong>' + n + '</strong> ' + (n === 1 ? 'status changes' : 'statuses change') + ' at the start of ' + t + ', from the brothers\' updates, Early Alumnus approvals and graduations. ' +
-      (isAdmin() ? (n === 1 ? 'Start changes it and logs it in his status history.' : 'Start changes them and logs each in his status history.') : esc(heldText(id))) +
-      // A passed graduation is applied whatever his status history says (the spec); his own answer is what keeps him,
+      (isAdmin() ? (n === 1 ? 'Start changes it and logs it in their status history.' : 'Start changes them and logs each in the status history.') : esc(heldText(id))) +
+      // A passed graduation is applied whatever the status history says (the spec); only an own answer keeps the status,
       // and an officer can fill it in only while the window is open.
       (!grads ? '' : windowOpen
-        ? ' A graduation comes from the graduation term on his profile: to keep his status, fill in his update on the <a href="/portal/brother-updates">Brother updates</a> page before Start.'
-        : ' A graduation comes from the graduation term on his profile. The ' + t + ' update window is not open, so his update cannot be filled in for him yet. To keep his status, open the ' + t + ' update window on this page first (the Brother updates card above), then fill in his update with the new graduation term on the Brother updates page before Start, or set him back on User Management after Start.');
+        ? ' A graduation comes from the graduation term on their profile: to keep the status, fill in their update on the <a href="/portal/brother-updates">Brother updates</a> page before Start.'
+        : ' A graduation comes from the graduation term on their profile. The ' + t + ' update window is not open, so nobody can fill in an update for them yet. To keep the status, open the ' + t + ' update window on this page first (the Brother updates card above), then fill in their update with the new graduation term on the Brother updates page before Start, or set them back on User Management after Start.');
     return open + lead + '</p><ul class="stack-list" id="nt-st-list">' + list.map(function (c) {
       var d = dir[c.uid] || {}, grad = C.alumniBeforeGrad(c, (profiles || {})[c.uid], id);
       return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + esc(d.name || 'Unknown account') + '</span>' +
         '<span class="stack-row-key"><span class="chip chip--' + (grad ? 'warn' : 'info') + '">' + esc(statusLabel(c.to)) + '</span></span></div>' +
         '<div class="stack-row-meta"><span>Now ' + esc(statusLabel(c.from)) + '</span><span>' + esc(WHY[c.why] || c.why) + (c.since ? ' ' + esc(fmtDate(c.since)) : '') + '</span></div>' +
-        (grad ? '<p class="stack-row-note">His profile says he graduates in ' + esc(C.termName(grad)) + '. Leaving before graduation is an Early Alumnus vote with its fee: check with him before Start.</p>' : '') + '</li>';
+        (grad ? '<p class="stack-row-note">Their profile says they graduate in ' + esc(C.termName(grad)) + '. Leaving before graduation is an Early Alumnus vote with its fee: check with them before Start.</p>' : '') + '</li>';
     }).join('') + '</ul>';
   }
 
+  /** Nothing else on this card can be pressed while Preview, Start or a save works. */
+  function lock(on) {
+    busy = on;
+    ['btn-preview-term', 'btn-start-term'].forEach(function (k) { $(k).disabled = on; });
+    $('nt-preview').querySelectorAll('.nt-pledged').forEach(function (b) { b.disabled = on; });
+    lockTicks();
+  }
+  function lockTicks() { $('nt-preview').querySelectorAll('.nt-tick').forEach(function (b) { b.disabled = busy || !$('nt-rollover').checked; }); }
+
+  /** What is wrong with the three days in the form, or null. A date typed halfway is '' to the page, so it is asked for here. */
+  function datesProblem() {
+    if (!nextId) return 'There is no next semester to start.';
+    var half = ['nt-start', 'nt-end', 'nt-due'].filter(function (k) { return $(k).validity && $(k).validity.badInput; })[0];
+    if (half) return { 'nt-start': 'Starts', 'nt-end': 'Ends', 'nt-due': 'Dues due' }[half] + ' is not a whole date.';
+    return C.termDatesProblem({ id: nextId, start: $('nt-start').value, end: $('nt-end').value, due: $('nt-due').value, today: C.ymd(new Date()) });
+  }
+
   function previewTerm() {
-    // A refused Preview must not leave an earlier term's preview, or a working Start button, on screen.
+    if (busy) return;
+    // A refused Preview must not leave an earlier preview, or a working Start button, on screen.
     preview = null; $('nt-preview').innerHTML = ''; $('btn-start-term').classList.add('hidden');
-    var id = ($('nt-id').value || '').trim().toUpperCase();
-    if (!/^[FS]\d{2}$/.test(id)) return setStatus('nt-status', 'Term code like F26 or S27.', 'error');
-    if (id === term) return setStatus('nt-status', 'That is the current term.', 'error');
-    // Service dates are checked against the term's start, so a new term always has one.
-    if (!$('nt-start').value) return setStatus('nt-status', 'Set the date ' + id + ' starts.', 'error');
-    setStatus('nt-status', 'Computing…');
-    PortalOps.db.ref('terms').once('value').then(function (snap) {
-      var known = snap.val() || {};
-      if (known[id] !== undefined && known[id] !== null) throw new Error(id + ' already exists. Pick the next semester\'s code.');
-      if (C.termOrder(id, term) <= 0) throw new Error(id + ' is before ' + term + '.');
-      return PortalOps.db.ref('settings/currentTerm').once('value').then(function (cs) {
-        var live = C.startConflict({ id: id, old: term, terms: known, currentTerm: cs.val() });
-        if (live) throw new Error(live);
-        // The new term's statuses: null when a part cannot be read (Start is then held for everyone). The update
-        // windows only choose the graduation hint: one that cannot be read counts as not open.
-        return Promise.all([PortalOps.loadTermFacts(term), loadStatusFacts(id).catch(function () { return null; }),
-          PortalOps.db.ref('updateWindows').once('value').then(function (s) { return s.val(); }, function () { return null; }),
-          // Minutes still in draft, for those who may read them (attendance): a line in the list, nothing depends on it.
-          PortalOps.db.ref('minutesDrafts/' + term).once('value').then(function (s) { return Object.keys(s.val() || {}).length; }, function () { return null; })]);
-      });
-    }).then(function (got) {
-      var all = got[0], facts = got[1], windowOpen = C.openUpdateTerm(got[2], Date.now()) === id;
-      PortalOps.requireReadable(all);
-      var TS = all.settings, today = C.ymd(new Date());   // loadTermFacts already gives the closing term's settings
-      // PD hours reach the roll-over only when falling short costs demerits (Chapter settings): then they must be readable.
-      if (C.pdApplies(TS, term) && Number(TS.policy.pd.perHourShort) > 0) PortalOps.requireReadable(all, ['pdHours']);
-      // Dues go by each brother's status in the new term, roll-overs by his status now AND in the new term (neither to
-      // an approved Early Alumnus); null: cannot be worked out, and Start is held.
-      var statuses = facts ? startChanges(all.directory, facts, id) : null;
-      var payers = statuses ? C.startDuesPayers(all.directory, statuses, facts.earlyAlum, id, S) : null;
-      var rolls = C.startCarryUids(all.directory, statuses, facts ? facts.earlyAlum : null, S);
-      var carry = [];
-      rolls.forEach(function (uid) {
-        var d = all.directory[uid];
-        // A new brother in the term he pledged is on pledge rules: computeDemerits carries nothing for him, so he is left out.
-        var r = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), TS, { pnm: C.pledgeRules(d, term), asOf: today, term: term });
-        if (r.shortfallNext > 0) carry.push({ uid: uid, name: d.name, points: r.shortfallNext, hours: r.service.approvedHours, kinds: r.service.kinds ? ', ' + r.service.internalHours + ' internal and ' + r.service.externalHours + ' external' : '', events: r.service.distinctEvents, pd: r.pd.shortfallDemerits > 0 ? r.pd.approvedHours : null, note: C.shortfallNote(r, term) });
-      });
+    var id = nextId, bad = datesProblem();
+    if (bad) return setStatus('nt-status', bad, 'error');
+    lock(true); setStatus('nt-status', 'Computing…');
+    Promise.all([
+      readAll(term, id),
+      // The windows choose the graduation hint and a line in the list of what is open: undefined when they cannot be read.
+      read('updateWindows').catch(function () { return undefined; }),
+      // Minutes still in draft, for those who may read them (attendance): a line in the list, nothing depends on it.
+      read('minutesDrafts/' + term).then(function (v) { return Object.keys(v || {}).length; }, function () { return null; })
+    ]).then(function (got) {
+      var x = figures(got[0], term, id), all = x.all, dir = all.directory, facts = x.facts, windows = got[1];
+      S = x.S;
       // Held: the statuses cannot be read (everyone), or they change and only an admin may write users (heldText).
-      var heldWhy = !statuses ? blindText(id) : (!isAdmin() && statuses.length > 0 ? heldText(id) : null);
-      var open = C.openItems({ ledger: all.ledger, excuseFlags: all.excuseFlags, service: all.service, pdHours: all.pdHours }, TS, { asOf: today });
-      open.minutesDrafts = got[3];
-      preview = { id: id, carry: carry, active: payers ? payers.length : null, payers: payers, open: open, all: all, TS: TS, statuses: statuses, held: !!heldWhy, heldWhy: heldWhy };
+      var heldWhy = !x.statuses ? blindText(id) : (!isAdmin() && x.statuses.length > 0 ? heldText(id) : null);
+      var open = C.openItems({ ledger: all.ledger, excuseFlags: all.excuseFlags, service: all.service, pdHours: all.pdHours, events: all.events }, all.settings, { asOf: C.ymd(new Date()) });
+      open.minutesDrafts = got[2];
+      open.window = facts ? windowOpenItem(windows, id, C.updateCounts(dir, facts.updates).sent) : '';
+      var who = C.startPeople(dir, x.statuses, x.users, term, facts ? facts.updates : null);
+      preview = { id: id, carry: x.carry, payers: x.payers, statuses: x.statuses, S: x.S, numbers: numbersOf(x.S), open: open, held: !!heldWhy, heldWhy: heldWhy };
       $('nt-preview').innerHTML = openItemsHtml(open) +
         '<span id="nt-lead"></span><span id="nt-duesline"></span><span id="nt-carryline"></span>' +
-        (carry.length ? '<div class="vgroups" style="margin-top:0.4rem;">' + carry.sort(function (a, b) { return b.points - a.points; }).slice(0, 80).map(function (c) { return '<div class="vgroup"><span class="vg-label">+' + c.points + '</span><span class="vg-names">' + esc(c.name) + ' (' + c.hours + 'h' + c.kinds + ', ' + c.events + ' ev' + (c.pd === null ? '' : ', ' + c.pd + 'h PD') + ')</span></div>'; }).join('') + '</div>' : '') +
-        statusesHtml(statuses, all.directory, id, facts ? facts.profiles : null, windowOpen);
+        newPeopleHtml(who, dir, term) + carryHtml(x.carry, term, dir) +
+        statusesHtml(x.statuses, dir, id, facts ? facts.profiles : null, C.openUpdateTerm(windows, Date.now()) === id) +
+        awayHtml(who.away, dir) + alumniHtml(who.alumni, dir);
+      $('nt-preview').querySelectorAll('.nt-tick').forEach(function (b) {
+        b.addEventListener('change', function () { if (this.checked) delete leftOut[this.getAttribute('data-uid')]; else leftOut[this.getAttribute('data-uid')] = true; renderPreviewLine(); });
+      });
+      $('nt-preview').querySelectorAll('.nt-pledged').forEach(function (b) { b.addEventListener('click', function () { startAtZero(this.getAttribute('data-uid')); }); });
       renderPreviewLine();
       if (!heldWhy) $('btn-start-term').classList.remove('hidden');
       setStatus('nt-status', '');
-    }).catch(function (err) { setStatus('nt-status', err.message || 'Failed.', 'error'); });
+    }).catch(function (err) { setStatus('nt-status', err.message || 'Failed.', 'error'); }).then(function () { lock(false); });
   }
 
-  /** The preview's sentences that follow the boxes; run again whenever a box or the Dues due date changes. */
+  /** "Pledged Fall 2026: start at 0": saves Pledged in for the closing semester, then makes the preview again. Admins only (users/ in the rules). */
+  function startAtZero(uid) {
+    var row = preview && preview.carry.filter(function (r) { return r.uid === uid; })[0], old = term;
+    if (busy || !row) return;
+    if (!confirm('Did ' + row.name + ' pledge in ' + C.termName(old) + '?\n\nThey then start ' + C.termName(preview.id) + ' at 0 demerits, and ' + C.termName(old) + ' asks them for the pledge hours. This is saved now.')) return;
+    lock(true); setStatus('nt-status', 'Saving…');
+    PortalOps.requireSameTerm(old).then(function () { return PortalOps.saveUser(uid, { pledgedIn: old }, me); })
+      .then(function () { lock(false); previewTerm(); }, function (err) { lock(false); setStatus('nt-status', err.message || 'Failed.', 'error'); });
+  }
+
+  /** The people of the preview who really carry demerits in: the box is ticked, and so is their own tick. */
+  function carriers(P) { return $('nt-rollover').checked ? P.carry.filter(function (r) { return !leftOut[r.uid]; }) : []; }
+  function pointsOf(rows) { return Math.round(rows.reduce(function (t, r) { return t + r.points; }, 0) * 100) / 100; }
+
+  /** The preview's sentences that follow the boxes; run again whenever a box, a tick or the Dues due date changes. */
   function renderPreviewLine() {
     if (!preview || !$('nt-lead')) return;
-    var id = esc(preview.id), n = preview.carry.length;
-    var points = Math.round(preview.carry.reduce(function (t, c) { return t + c.points; }, 0) * 100) / 100;
+    var id = esc(C.termName(preview.id)), all = preview.carry.length, rows = carriers(preview), n = rows.length, left = all - n, points = pointsOf(rows);
     var what = preview.carry.some(function (c) { return c.pd !== null; }) ? 'service and PD shortfall' : 'service shortfall';
-    $('nt-lead').innerHTML = n
-      ? '<strong>' + n + '</strong> ' + (n === 1 ? 'brother' : 'brothers') + ' would carry ' + what + ' demerits into ' + id + ' (' + points + (points === 1 ? ' point' : ' points') + ' total).'
-      : 'No brother would carry service shortfall demerits into ' + id + '.';
+    lockTicks();
+    $('nt-lead').innerHTML = !$('nt-rollover').checked
+      ? '<strong>The roll-over box is not ticked: nobody carries demerits into ' + id + '.</strong>' + (all ? ' ' + brothers(all) + ' fell short.' : '')
+      : (n
+        ? '<strong>' + n + '</strong> ' + (n === 1 ? 'brother' : 'brothers') + ' would carry ' + what + ' demerits into ' + id + ' (' + points + (points === 1 ? ' point' : ' points') + ' total).'
+        : 'No brother would carry ' + what + ' demerits into ' + id + '.') +
+        (left ? ' <strong>' + left + '</strong> ' + (left === 1 ? 'is left out and carries nothing.' : 'are left out and carry nothing.') : '');
     // Start charges dues only when the box is ticked AND a Dues due date is set, so the sentence says the same. Who
     // pays goes by the new term's statuses; when those cannot be read Start is held, so nobody is sent to charge them by hand.
-    var a = preview.active;
+    var a = preview.payers ? preview.payers.length : null, due = $('nt-due').value;
     $('nt-duesline').innerHTML = !$('nt-dues').checked ? '' : (a === null
       ? ' Dues go by the ' + id + ' statuses, which cannot be read, so who pays them is not known yet.'
-      : ($('nt-due').value
-        ? ' <strong>' + a + '</strong> ' + (a === 1 ? 'brother' : 'brothers') + ' would be charged dues of ' + esc(C.money(S.policy.dues.amount)) + (preview.statuses.length ? ', going by the ' + id + ' statuses.' : '.')
-        : ' Set a Dues due date to charge dues to the ' + (a === 1 ? '1 brother who pays them.' : a + ' brothers who pay them.')));
+      : (due
+        ? ' <strong>' + a + '</strong> ' + (a === 1 ? 'brother' : 'brothers') + ' would be charged dues of ' + esc(C.money(preview.S.policy.dues.amount)) + ', due ' + esc(fmtDate(due)) + (preview.statuses.length ? ', going by the ' + id + ' statuses.' : '.')
+        : ' Dues due is empty, so no dues are charged at Start. The Treasurer can charge them later.'));
     // What "Carry unpaid balances" does to the brothers who owe (unticked, or no finance: the balances stay behind).
-    var owe = preview.open.unpaidPeople, old = esc(term);
+    var owe = preview.open.unpaidPeople, old = esc(C.termName(term));
     $('nt-carryline').innerHTML = !owe ? '' : ' ' + brothers(owe) + (owe === 1 ? ' owes ' : ' owe ') + esc(C.money(preview.open.unpaidAmount)) + ' in ' + old + '; ' +
       ($('nt-carry').checked
         ? (owe === 1 ? 'ticked, the balance moves to ' + id + ' as one charge.' : 'ticked, their balances move to ' + id + ' as one charge each.')
@@ -311,108 +502,111 @@
   }
 
   /** The Start confirm's warning when balances are owed and will not be carried; '' otherwise. */
-  function notCarriedWarning(P, old, carryOn) {
-    var owe = P.open.unpaidPeople, amount = C.money(P.open.unpaidAmount);
+  function notCarriedWarning(P, carryOn) {
+    var owe = P.open.unpaidPeople, amount = C.money(P.open.unpaidAmount), old = C.termName(term), id = C.termName(P.id);
     if (carryOn || !owe) return '';
     return '\n\n' + (owe === 1
-      ? '1 brother still owes ' + amount + ' in ' + old + '. That balance will not be carried into ' + P.id + ', and the Treasurer page will not show it.'
-      : owe + ' brothers still owe ' + amount + ' in ' + old + '. They will not be carried into ' + P.id + ', and the Treasurer page will not show them.');
+      ? '1 brother still owes ' + amount + ' in ' + old + '. That balance will not be carried into ' + id + ', and the Treasurer page will not show it.'
+      : owe + ' brothers still owe ' + amount + ' in ' + old + '. They will not be carried into ' + id + ', and the Treasurer page will not show them.');
+  }
+
+  /** The question before Start: that it cannot be undone, and what it does with the boxes and ticks as they are now. o: what startTerm read from the form. */
+  function startQuestion(P, o) {
+    var id = C.termName(P.id), n = o.rows.length, left = P.carry.length - n;
+    return 'Close ' + C.termName(term) + ' and start ' + id + '? This cannot be undone.\n\n' +
+      id + ' runs from ' + C.fmtDate(o.start) + ' to ' + C.fmtDate(o.end) + '.\n' +
+      (o.rollOn
+        ? (n ? brothers(n) + (n === 1 ? ' carries ' : ' carry ') + 'demerits in, everyone else starts at 0.' : 'Everyone starts at 0 demerits.') +
+          (left ? ' You left out ' + (left === 1 ? '1 person, who carries nothing.' : left + ' people, who carry nothing.') : '')
+        : 'The roll-over box is not ticked: nobody carries demerits in, everyone starts at 0.') + '\n' +
+      (o.chargeDues ? brothers(P.payers.length) + (P.payers.length === 1 ? ' is' : ' are') + ' charged dues of ' + C.money(P.S.policy.dues.amount) + ', due ' + C.fmtDate(o.due) + '.' : 'No dues are charged.') +
+      (P.statuses.length ? '\n' + statusCount(P.statuses.length) + (P.statuses.length === 1 ? ' changes' : ' change') + ' as the preview lists.' : '') +
+      (o.carryOn && P.open.unpaidPeople ? '\nUnpaid balances move over from ' + C.termName(term) + '.' : '') + notCarriedWarning(P, o.carryOn);
   }
 
   /**
    * Start the semester: ONE multi-path update. Besides closing the old term and opening the new one, the new term's
-   * statuses (OpsCore.startStatusChanges):
-   *  - they are read again now; when they, or who pays dues, differ from the preview, Start stops with nothing written
-   *    and asks for a new Preview, so it never changes what the officer was not shown;
+   * statuses (OpsCore.startStatusChanges) and the roll-overs:
+   *  - everything is read and worked out again now (readAll, figures), the button locked meanwhile. When the statuses, who
+   *    pays dues, the people or points of the roll-overs, or the chapter's numbers differ from the preview, Start stops
+   *    with nothing written and asks for a new Preview: it never changes what the officer was not shown, and never uses
+   *    an old number. What it writes is what it has just worked out;
    *  - an admin's Start writes, for each change, PortalOps.userWrites (users, directory, a statusHistory row, built on
-   *    his record read now) and updateMarks/{id}/{uid} appliedAt, appliedBy (auth.uid), appliedByName, appliedStatus,
+   *    the record read now) and updateMarks/{id}/{uid} appliedAt, appliedBy (auth.uid), appliedByName, appliedStatus,
    *    so the Brother updates page does not offer it again; it stops when no admin would be left (OpsCore.adminsAfter);
-   *  - anyone else cannot start while statuses change (heldText); with none, his Start writes no status;
-   *  - dues go by the new statuses (OpsCore.startDuesPayers: never an approved Early Alumnus), roll-overs by his status
+   *  - anyone else cannot start while statuses change (heldText); with none, that Start writes no status;
+   *  - dues go by the new statuses (OpsCore.startDuesPayers: never an approved Early Alumnus), roll-overs by the status
    *    now and the new one (OpsCore.startCarryUids: both count as active, never an approved Early Alumnus), and an
-   *    earlyalum_* entry already in the new term's ledger is left alone; a roll-over in the preview whose brother would
-   *    no longer take one stops Start like a changed list;
-   *  - a preview that could not read them holds Start for everyone (blindText), admin included; a read that fails now
-   *    stops Start.
+   *    earlyalum_* entry already in the new term's ledger is left alone. Somebody whose tick is off gets no roll-over;
+   *  - a preview that could not read the statuses holds Start for everyone (blindText), admin included; a read that fails
+   *    now stops Start.
    */
   function startTerm() {
-    if (!preview) return;
-    var P = preview, id = P.id, old = term, carryOn = $('nt-carry').checked;   // P: a Preview pressed while this runs cannot swap the data
+    if (!preview || busy) return;
+    var P = preview, id = P.id, old = term, name = C.termName(id);
     if (P.held || !P.statuses) return setStatus('nt-status', P.heldWhy || blindText(id), 'error');
-    var startDay = $('nt-start').value;
-    if (!startDay) return setStatus('nt-status', 'Set the date ' + id + ' starts.', 'error');
-    var admin = isAdmin(), rollOn = $('nt-rollover').checked;
-    var chargeDues = !!($('nt-dues').checked && $('nt-due').value);
-    var statusNote = admin && P.statuses.length ? ' It also changes ' + statusCount(P.statuses.length) + ' as the preview lists.' : '';
-    if (!confirm('Close ' + old + ' and start ' + id + '? Everyone starts ' + id + ' at zero apart from the roll-overs in the preview' + (carryOn && P.open.unpaidPeople ? ' and the unpaid balances carried from ' + old : '') + '.' +
-      statusNote + notCarriedWarning(P, old, carryOn))) return;
-    var btn = $('btn-start-term'); btn.disabled = true; setStatus('nt-status', 'Starting ' + id + '…');
-    var updates = {}, now = new Date().toISOString(), today = C.ymd(new Date()), carried = 0, applied = 0, duesCharged = false;
-    updates['terms/' + old + '/status'] = 'closed'; updates['terms/' + old + '/closedAt'] = now;
-    updates['terms/' + id] = { label: $('nt-label').value.trim() || id, startDate: startDay, endDate: $('nt-end').value || null, duesDueDate: $('nt-due').value || null, status: 'active', createdBy: me.uid, createdAt: now };
-    updates['settings/currentTerm'] = id;
-    if (rollOn) P.carry.forEach(function (c) { updates['rollover/' + id + '/' + c.uid] = { points: c.points, from: old, note: c.note, createdBy: me.uid, createdAt: now }; });
-    // Who is a pledge and who owes are read again now, so a payment recorded since the preview is not carried; the
-    // statuses are read again too.
-    Promise.all([
-      PortalOps.loadDirectory(),
-      PortalOps.db.ref('terms').once('value').then(function (s) { return s.val() || {}; }),
-      PortalOps.db.ref('settings/currentTerm').once('value').then(function (s) { return s.val(); }),
-      carryOn ? PortalOps.db.ref('ledger/' + old).once('value').then(function (s) { return s.val() || {}; }) : {},
-      loadStatusFacts(id).catch(function () { throw new Error('The ' + id + ' status changes could not be read again, so nothing was started. Try again.'); })
-    ]).then(function (r) {
-      var dir = r[0], facts = r[4];
-      // The preview may be old: refuse if the new term exists now or the current term has moved.
-      var conflict = C.startConflict({ id: id, old: old, terms: r[1], currentTerm: r[2] });
-      if (conflict) throw new Error(conflict);
-      var changes = startChanges(dir, facts, id);
-      var payers = C.startDuesPayers(dir, changes, facts.earlyAlum, id, S);
-      var rolls = C.startCarryUids(dir, changes, facts.earlyAlum, S);
-      // Never a change, a dues charge or a roll-over the officer was not shown (a non-admin's preview had no change, so
-      // any change stops his Start here too).
-      if (!sameChanges(changes, P.statuses) || (chargeDues && !sameUids(payers, P.payers)) ||
-        (rollOn && P.carry.some(function (c) { return rolls.indexOf(c.uid) === -1; }))) throw new Error(staleText(id));
-      var mine = admin ? changes : [];   // only an admin may write users (the rules)
-      // Every record, read now: each change builds on his own, and Start must leave at least one admin.
-      return (mine.length ? PortalOps.db.ref('users').once('value').then(function (s) { return s.val() || {}; }) : Promise.resolve({})).then(function (users) {
-        if (chargeDues) {
-          payers.forEach(function (uid) {
-            updates['ledger/' + id + '/' + uid + '/dues_' + id] = { type: 'charge', item: 'Dues', amount: S.policy.dues.amount, dueDate: $('nt-due').value, date: today, accruesLate: true, demeritsIfLate: S.policy.dues.demeritsIfLate || 0, createdBy: me.uid, createdByName: me.name || '', createdAt: now };
-          });
-          updates['terms/' + id].duesChargedAt = now;   // inside the term object: a multi-path update may not hold a path and its child
-          duesCharged = true;
-        }
-        // The closing term's numbers, its pledges and the carried balances: OpsCore.closingWrites (tested in ops-tests).
-        var closing = C.closingWrites({ old: old, id: id, fromLabel: (P.all.termRecord || {}).label || old, today: today, now: now,
-          me: { uid: me.uid, name: me.name || '' }, settings: P.TS, directory: dir, ledger: r[3], carry: carryOn, dueDate: $('nt-due').value || '' });
-        Object.keys(closing).forEach(function (p) { updates[p] = closing[p]; if (/\/balance_/.test(p)) carried++; });
-        // Each status change on his record as stored now, with the mark that it was applied (leaf paths, so an
-        // officer's earlier marks stay).
-        var next = {};
-        mine.forEach(function (c) {
-          var rec = users[c.uid];
-          if (!rec || typeof rec !== 'object') throw new Error('The account of ' + ((dir[c.uid] || {}).name || 'a brother') + ' cannot be found, so nothing was started. Reload the page.');
-          var mark = {}, m = 'updateMarks/' + id + '/' + c.uid + '/';
-          mark[m + 'appliedAt'] = now; mark[m + 'appliedBy'] = me.uid; mark[m + 'appliedByName'] = myName(); mark[m + 'appliedStatus'] = c.to;
-          addWrites(updates, PortalOps.userWrites(c.uid, rec, { status: c.to, statusEffective: startDay }, me, S));
-          addWrites(updates, mark);
-          next[c.uid] = updates['users/' + c.uid];
-        });
-        if (mine.length && !C.adminsAfter(users, next).length) {
-          var lost = mine.filter(function (c) { return users[c.uid].role === 'admin'; }).map(function (c) { return (dir[c.uid] || {}).name || users[c.uid].name || 'a brother'; });
-          throw new Error('Start would leave the portal with no admin (' + lost.join(' and ') + ' would no longer be ' + (lost.length === 1 ? 'one' : 'admins') +
-            '), so nothing was started. Make another brother an admin on User Management first.');
-        }
-        applied = mine.length;
-        return PortalOps.db.ref().update(updates);
+    var bad = datesProblem();   // the days can have been changed since the preview
+    if (bad) return setStatus('nt-status', bad, 'error');
+    // The form as it is now: nothing below reads it again.
+    var o = { start: $('nt-start').value, end: $('nt-end').value, due: $('nt-due').value, rollOn: $('nt-rollover').checked, carryOn: $('nt-carry').checked, rows: carriers(P) };
+    o.chargeDues = !!($('nt-dues').checked && o.due);
+    var goes = {};
+    o.rows.forEach(function (r) { goes[r.uid] = true; });
+    if (!confirm(startQuestion(P, o))) return;
+    lock(true); setStatus('nt-status', 'Starting ' + name + '…');
+    var updates = {}, now = new Date().toISOString(), today = C.ymd(new Date()), carried = 0, applied = 0, rolled = 0;
+    readAll(old, id).then(function (x) {
+      if (!x.facts) throw new Error('The ' + name + ' status changes could not be read again, so nothing was started. Try again.');
+      figures(x, old, id);
+      if (!sameChanges(x.statuses, P.statuses) || numbersOf(x.S) !== P.numbers || (o.chargeDues && !sameUids(x.payers, P.payers)) ||
+        (o.rollOn && !sameCarry(x.carry, P.carry))) throw new Error(staleText(id));
+      var dir = x.all.directory, mine = isAdmin() ? x.statuses : [], users = x.users || {};   // only an admin may write users (the rules)
+      if (mine.length && !x.users) throw new Error('The accounts could not be read, so nothing was started. Try again.');
+      updates['terms/' + old + '/status'] = 'closed'; updates['terms/' + old + '/closedAt'] = now;
+      updates['terms/' + id] = { label: name, startDate: o.start, endDate: o.end, duesDueDate: o.due || null, status: 'active', createdBy: me.uid, createdAt: now };
+      updates['settings/currentTerm'] = id;
+      x.carry.forEach(function (c) {
+        if (!goes[c.uid]) return;
+        updates['rollover/' + id + '/' + c.uid] = { points: c.points, from: old, note: c.note, createdBy: me.uid, createdAt: now };
+        rolled++;
       });
+      if (o.chargeDues) {
+        x.payers.forEach(function (uid) {
+          updates['ledger/' + id + '/' + uid + '/dues_' + id] = { type: 'charge', item: 'Dues', amount: x.S.policy.dues.amount, dueDate: o.due, date: today, accruesLate: true, demeritsIfLate: x.S.policy.dues.demeritsIfLate || 0, createdBy: me.uid, createdByName: me.name || '', createdAt: now };
+        });
+        updates['terms/' + id].duesChargedAt = now;   // inside the term object: a multi-path update may not hold a path and its child
+      }
+      // The closing term's numbers, its pledges and the carried balances: OpsCore.closingWrites (tested in ops-tests).
+      var closing = C.closingWrites({ old: old, id: id, fromLabel: C.termLabel(x.all.termRecord, old), today: today, now: now,
+        me: { uid: me.uid, name: me.name || '' }, settings: x.all.settings, directory: dir, ledger: x.all.ledger, carry: o.carryOn, dueDate: o.due });
+      Object.keys(closing).forEach(function (p) { updates[p] = closing[p]; if (/\/balance_/.test(p)) carried++; });
+      // Each status change on the record as stored now, with the mark that it was applied (leaf paths, so an
+      // officer's earlier marks stay).
+      var next = {};
+      mine.forEach(function (c) {
+        var rec = users[c.uid];
+        if (!rec || typeof rec !== 'object') throw new Error('The account of ' + ((dir[c.uid] || {}).name || 'a brother') + ' cannot be found, so nothing was started. Reload the page.');
+        var mark = {}, m = 'updateMarks/' + id + '/' + c.uid + '/';
+        mark[m + 'appliedAt'] = now; mark[m + 'appliedBy'] = me.uid; mark[m + 'appliedByName'] = myName(); mark[m + 'appliedStatus'] = c.to;
+        addWrites(updates, PortalOps.userWrites(c.uid, rec, { status: c.to, statusEffective: o.start }, me, x.S));
+        addWrites(updates, mark);
+        next[c.uid] = updates['users/' + c.uid];
+      });
+      if (mine.length && !C.adminsAfter(users, next).length) {
+        var lost = mine.filter(function (c) { return users[c.uid].role === 'admin'; }).map(function (c) { return (dir[c.uid] || {}).name || users[c.uid].name || 'a brother'; });
+        throw new Error('Start would leave the portal with no admin (' + lost.join(' and ') + ' would no longer be ' + (lost.length === 1 ? 'one' : 'admins') +
+          '), so nothing was started. Make another brother an admin on User Management first.');
+      }
+      applied = mine.length;
+      return PortalOps.db.ref().update(updates);
     }).then(function () {
-      PortalOps.logChange(id, 'rollover', old, 'Started ' + id + ' from ' + old + ': ' + P.carry.length + ' roll-overs' + (duesCharged ? ', dues charged' : '') + (carryOn ? ', ' + carried + ' balances carried' : '') +
-        (applied ? ', ' + statusCount(applied) + ' changed' : ''), me);
-      setStatus('nt-status', 'Started ' + id + '.' + (applied ? ' ' + statusCount(applied) + ' changed.' : '') + ' Now schedule its events.', 'success');
+      var left = o.rollOn ? P.carry.length - rolled : 0;
+      PortalOps.logChange(id, 'rollover', old, 'Started ' + name + ' from ' + C.termName(old) + ': ' + (o.rollOn ? rolled + (rolled === 1 ? ' roll-over' : ' roll-overs') + (left ? ', ' + left + ' left out' : '') : 'nobody carried demerits in (box not ticked)') +
+        (o.chargeDues ? ', dues charged' : '') + (o.carryOn ? ', ' + carried + (carried === 1 ? ' balance' : ' balances') + ' carried' : '') + (applied ? ', ' + statusCount(applied) + ' changed' : ''), me);
+      setStatus('nt-status', 'Started ' + name + '.' + (applied ? ' ' + statusCount(applied) + ' changed.' : '') + ' Now schedule its events.', 'success');
       haveEvents = false;   // until the reload this page still holds the old term: nothing may be added to it
-      setTimeout(function () { window.location.reload(); }, 900);
-    }).catch(function (err) { setStatus('nt-status', err.message || 'Failed.', 'error'); btn.disabled = false; });
+      setTimeout(function () { window.location.reload(); }, 900);   // the buttons stay locked until then
+    }).catch(function (err) { setStatus('nt-status', err.message || 'Failed.', 'error'); lock(false); });
   }
 
   // ── Brother updates (the update window) ──
@@ -458,7 +652,6 @@
    */
   function renderWindow() {
     var el = $('bu-current'), now = Date.now();
-    var read = function (path) { return PortalOps.db.ref(path).once('value').then(function (s) { return s.val(); }); };
     read('updateWindows').then(function (all) {
       windowsUnread = null;
       $('btn-open-window').disabled = !buTerm;
@@ -509,9 +702,10 @@
     }
     if (!confirm(ask)) return;
     var btn = $('btn-open-window'), was = buWindow && buWindow.opensAt; btn.disabled = true; setStatus('bu-status', 'Opening…');
-    PortalMembers.openWindow(buTerm, day, { uid: me.uid, name: me.name || '' }).then(function () {
-      PortalOps.logChange(term, 'updates', buTerm, (was ? 'Moved the ' + buTerm + ' update window from ' + was + ' to ' : 'Opened the ' + buTerm + ' update window on ') + day, me);
-      setStatus('bu-status', 'The ' + buTerm + ' window is set to open on ' + fmtDate(day) + '.', 'success');
+    // From a page left open over Start this would be the window of the semester that is running now.
+    PortalOps.requireSameTerm(term).then(function () { return PortalMembers.openWindow(buTerm, day, { uid: me.uid, name: me.name || '' }); }).then(function () {
+      PortalOps.logChange(term, 'updates', buTerm, (was ? 'Moved the ' + name + ' update window from ' + was + ' to ' : 'Opened the ' + name + ' update window on ') + day, me);
+      setStatus('bu-status', 'The ' + name + ' window is set to open on ' + fmtDate(day) + '.', 'success');
       renderWindow();   // its read turns the button back on, with the window just written
     }).catch(function (err) {
       setStatus('bu-status', (err && err.message) || 'Could not open the window.', 'error');
@@ -522,8 +716,8 @@
   function initUpdates() {
     if (!PortalOps.hasPerm(me, 'settings')) return;   // hasPerm is true for an admin
     buTerm = C.nextTerm(term);
-    $('bu-term').textContent = buTerm || '';
-    $('bu-cur').textContent = term;
+    $('bu-term').textContent = C.termName(buTerm);
+    $('bu-cur').textContent = C.termName(term);
     shownDay = $('bu-opens').value = defaultOpensOn();   // until the windows are read (showOpensOn)
     $('btn-open-window').disabled = true;   // on once the windows are read, so a press never misses the stored window
     $('btn-open-window').addEventListener('click', openWindowNow);
@@ -541,7 +735,7 @@
       terms[term] = terms[term] || true;
       var list = Object.keys(terms).sort(function (a, b) { return (a.slice(1) + (a[0] === 'S' ? '0' : '1')).localeCompare(b.slice(1) + (b[0] === 'S' ? '0' : '1')); });
       $('ph-list').innerHTML = list.length ? list.map(function (t) {
-        return '<div class="req-card"><div class="req-head"><strong>' + esc(t) + '</strong>' + (t === term ? ' <span class="count-pill warn">current semester</span>' : '') + '</div>' +
+        return '<div class="req-card"><div class="req-head"><strong>' + esc(C.termName(t)) + '</strong>' + (t === term ? ' <span class="count-pill warn">current semester</span>' : '') + '</div>' +
           '<div class="req-actions"><button type="button" class="btn secondary btn-small ph-zip" data-t="' + esc(t) + '">Download zip</button>' +
           (t === term ? '' : '<button type="button" class="btn danger btn-small ph-clear" data-t="' + esc(t) + '">Clear photos</button>') + '</div></div>';
       }).join('') : '<p class="section-empty">No photos stored.</p>';
@@ -559,7 +753,7 @@
   }
 
   function zipTerm(t, btn) {
-    btn.disabled = true; setStatus('ph-status', 'Collecting photos for ' + t + '… this can take a minute.');
+    btn.disabled = true; setStatus('ph-status', 'Collecting photos for ' + C.termName(t) + '… this can take a minute.');
     Promise.all([
       loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'),
       PortalOps.loadDirectory(),
@@ -575,20 +769,20 @@
           });
         });
       });
-      if (!n) { setStatus('ph-status', 'No photos in ' + t + '.' + noPd, noPd ? 'error' : ''); return null; }
+      if (!n) { setStatus('ph-status', 'No photos in ' + C.termName(t) + '.' + noPd, noPd ? 'error' : ''); return null; }
       return zip.generateAsync({ type: 'blob' }).then(function (blob) {
         var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'theta-tau-photos-' + t + '.zip'; a.click();
-        setStatus('ph-status', 'Downloaded ' + n + ' photos from ' + t + '.' + noPd, noPd ? 'error' : 'success');
+        setStatus('ph-status', 'Downloaded ' + n + ' photos from ' + C.termName(t) + '.' + noPd, noPd ? 'error' : 'success');
       });
     }).catch(function (err) { setStatus('ph-status', err.message || 'Failed.', 'error'); }).then(function () { btn.disabled = false; });
   }
 
   function clearTerm(t) {
-    if (!confirm('Delete every excuse, service and PD photo from ' + t + '? The requests themselves stay; only the pictures go. Download the zip first if you want a copy.')) return;
+    if (!confirm('Delete every excuse, service and PD photo from ' + C.termName(t) + '? The requests themselves stay; only the pictures go. Download the zip first if you want a copy.')) return;
     var updates = {}; updates['proof/excuse/' + t] = null; updates['proof/service/' + t] = null; updates['proof/pd/' + t] = null;
     PortalOps.db.ref().update(updates).then(function () {
-      PortalOps.logChange(term, 'photos', t, 'Cleared stored photos from ' + t, me);
-      setStatus('ph-status', 'Cleared ' + t + '.', 'success'); renderPhotos();
+      PortalOps.logChange(term, 'photos', t, 'Cleared stored photos from ' + C.termName(t), me);
+      setStatus('ph-status', 'Cleared ' + C.termName(t) + '.', 'success'); renderPhotos();
     }).catch(function (err) { setStatus('ph-status', err.message || 'Failed.', 'error'); });
   }
 
@@ -603,18 +797,30 @@
       if (!s) return;
       S = s; term = PortalOps.currentTerm();
       if (!PortalOps.hasPerm(me, 'settings')) $('card-newterm').classList.add('hidden');
+      else {
+        nextId = C.nextTerm(term);
+        var days = C.termDateDefaults(nextId), late = C.termDue(term, new Date());
+        $('nt-next').textContent = nextId ? C.termName(nextId) + ' (' + nextId + ')' : 'No next semester';
+        $('nt-start').value = days.start; $('nt-end').value = days.end;   // Dues due stays empty: late fees count from it
+        if (late) { $('sm-due').textContent = C.termName(late) + ' has not been started yet. Until it is, everything counts for ' + C.termName(term) + '.'; $('sm-due').classList.remove('hidden'); }
+      }
       if (!PortalOps.hasPerm(me, 'finance')) {   // the ledger rules need finance: without it, the whole Start update would fail
         ['nt-dues', 'nt-carry'].forEach(function (k) { $(k).checked = false; $(k).disabled = true; });
-        $('nt-old-term').textContent = term;
+        $('nt-old-term').textContent = C.termName(term);
         $('nt-finance-hint').classList.remove('hidden');
       }
       $('wk-time').value = (S.policy.attendance.defaultEventTime || '19:00');
+      var first = C.termStartDay(term);
+      if (first) $('wk-skip').setAttribute('placeholder', 'e.g. ' + first.replace('-01-01', '-03-14').replace('-08-01', '-11-29'));
       $('btn-wk-fill').addEventListener('click', fillWeekly);
+      $('btn-dates').addEventListener('click', function () { openDates(true); });
+      $('btn-dates-cancel').addEventListener('click', function () { openDates(false); setStatus('sd-status', ''); });
+      $('btn-dates-save').addEventListener('click', saveDates);
       $('btn-draft-add').addEventListener('click', function () { drafts.push({ title: '', date: '', time: S.policy.attendance.defaultEventTime || '19:00', type: 'rush' }); renderDrafts(); });
       $('btn-draft-clear').addEventListener('click', function () { drafts = []; renderDrafts(); setStatus('draft-status', ''); });
       $('btn-draft-create').addEventListener('click', createDrafts);
       $('btn-preview-term').addEventListener('click', previewTerm);
-      ['nt-dues', 'nt-carry', 'nt-due'].forEach(function (k) { $(k).addEventListener('change', renderPreviewLine); });
+      ['nt-rollover', 'nt-dues', 'nt-carry', 'nt-due'].forEach(function (k) { $(k).addEventListener('change', renderPreviewLine); });
       $('nt-due').addEventListener('input', renderPreviewLine);
       $('btn-start-term').addEventListener('click', startTerm);
       renderDrafts(); renderPhotos(); initUpdates();

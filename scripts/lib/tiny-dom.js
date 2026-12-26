@@ -43,6 +43,8 @@ El.prototype = {
   remove: function () { if (this.parentNode) this.parentNode.removeChild(this); },
   get firstChild() { return this.childNodes[0] || null; },
   insertBefore: function (c, before) { c.parentNode = this; this.childNodes.splice(before ? this.childNodes.indexOf(before) : this.childNodes.length, 0, c); return c; },
+  get options() { return queryAll(this, 'option'); },
+  set options(v) { Object.defineProperty(this, 'options', { value: v, writable: true, configurable: true }); },   // a test may give its own
   get children() { return this.childNodes.filter(function (n) { return n.nodeType === 1; }); },
   contains: function (n) { for (; n; n = n.parentNode) if (n === this) return true; return false; },
   closest: function (sel) { for (var e = this; e && e.nodeType === 1; e = e.parentNode) if (matchSimple(e, sel)) return e; return null; },

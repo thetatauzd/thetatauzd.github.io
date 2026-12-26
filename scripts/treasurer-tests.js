@@ -138,6 +138,25 @@ var BEWE = { 'fee-item': ' BEWE ', 'fee-amount': '135' };
   await press(p, 'pnmdues', ['N']); await p.click('btn-charge-pnm');
   eq('and not once he is charged', p.text('tr-status'), 'Everyone eligible is already charged (1 has a dues charge already).');
 
+  // A due date that has passed: a week of late fees for everybody at once.
+  p = await open(null, { duesDueDate: '2027-01-25' });
+  eq('the semester\'s due date has passed: it is not filled in', p.$('tr-due').value, '');
+  for (x of ['dues', 'pnm']) { p.$('tr-due').value = '2027-02-19'; await p.click('btn-charge-' + x); eq('Charge ' + x + ' with a day that has passed: refused, nobody asked', [p.text('tr-status'), p.asked, charges(p)], ['Feb 19, 2027 has passed. Pick a later day, so that nobody owes late fees at once.', [], []]); }
+  p.$('tr-due').value = '2027-02-20'; await p.click('btn-charge-dues'); await P.settle(); eq('today is a day that can be meant', p.text('tr-status'), 'Charged 3.');
+  p = await open(); eq('a due date still to come is filled in', p.$('tr-due').value, '2027-03-01');
+
+  // Still a pledge from last semester: they paid PNM dues then (the checklist: "No PNM dues again").
+  x = data(); x.put('terms/F26', { label: 'Fall 2026', status: 'closed', closedAt: '2027-01-08T15:00:00.000Z', pnmSaved: true, pnm: { L: true, B: true } }); x.put('directory/K', { name: 'Kit Newest', status: 'pnm' }); p = await show(x);
+  await p.click('btn-charge-pnm'); await P.settle();
+  eq('Charge PNM dues leaves out a pledge of last semester, by name, in the question and afterwards', [charges(p).map(function (c) { return c[0] + c[1]; }), p.asked, p.text('tr-status')],
+    [['Kpnmdues_S27'], ['Charge $325 to 1 PNM, due Mar 1, 2027?\nSkipped, a pledge in Fall 2026 already: Lou Pledge.'], 'Charged 1. 1 new brother has no PNM dues. If they owe them, use Charge people you pick. Not charged, a pledge in Fall 2026 already: Lou Pledge. If they still owe PNM dues, use Charge people you pick.']);
+  await p.click('btn-charge-pnm'); eq('... pressed again: nobody left, and it still says who was left out', [p.asked.length, /^1 already has a dues charge\..* Not charged, a pledge in Fall 2026 already: Lou Pledge\./.test(p.text('tr-status'))], [1, true]);
+  eq('... who can still be charged one by one', [await press(p, 'pnmdues', ['L']), charges(p).length], [['Charged 1.', 1], 2]);
+  x = data(); x.put('terms/F26', { label: 'Fall 2026', status: 'closed', closedAt: '2027-01-08T15:00:00.000Z', pnmSaved: true, pnm: { B: true } }); p = await show(x); await p.click('btn-charge-dues'); await P.settle();
+  eq('Charge dues reaches a brother who was a pledge last semester (initiated late): brother dues now', [charges(p).some(function (c) { return c[0] + c[1] === 'Bdues_S27'; }), p.text('tr-status')], [true, 'Charged 3.']);
+  x = data(); x.fails = function (kind, path) { return kind === 'once' && path === 'terms/F26'; }; p = await show(x); await p.click('btn-charge-pnm'); await P.settle();
+  eq('last semester cannot be read: the page still opens and charges', p.text('tr-status').slice(0, 10), 'Charged 1.');
+
   p = await open(); pick(p, 'trip'); p.$('fee-item').value = 'BEWE'; p.$('fee-amount').value = '135'; tick(p, ['A']); p.world.fails = function (kind, path) { return kind === 'once' && path === 'directory'; };
   await p.click('btn-charge-fee'); await P.settle();
   eq('charged, but the page cannot load again: it says charged, and the button stays locked', [charges(p).length, p.text('fee-status'), p.$('btn-charge-fee').disabled], [1, 'Charged 1. Reload the page to see it.', true]);

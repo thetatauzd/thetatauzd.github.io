@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brother Portal – Marshal</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=94"></script>
+  <script src="js/wall.js?v=95"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=94">
+  <link rel="stylesheet" href="css/portal.css?v=95">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -46,13 +46,13 @@
         <h2>Pledge class</h2>
         <select id="pc-select" class="field"></select>
         <details class="panel-collapse"><summary>New pledge class</summary>
-          <label class="field-label" for="pc-label">Label</label><input id="pc-label" class="field" placeholder="Fall 2026 PC">
+          <label class="field-label" for="pc-label">Label</label><input id="pc-label" class="field">
           <div class="add-row">
             <div style="flex:0 0 170px;"><label class="field-label" for="pc-start">Pledging starts</label><input id="pc-start" class="field" type="date"></div>
             <div style="flex:0 0 170px;"><label class="field-label" for="pc-init">Initiation (target)</label><input id="pc-init" class="field" type="date"></div>
           </div>
           <label class="field-label" for="pc-meetings">Meetings (one per line: title, date)</label>
-          <textarea id="pc-meetings" class="field" rows="5" placeholder="Meeting 0, 2026-09-17&#10;Meeting 1, 2026-09-20"></textarea>
+          <textarea id="pc-meetings" class="field" rows="5"></textarea>
           <button type="button" class="btn btn-primary btn-small" id="btn-pc-create">Create class</button>
           <p class="status-line" id="pc-status"></p>
         </details>
@@ -84,10 +84,10 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=94"></script>
-  <script src="js/auth.js?v=94"></script>
-  <script src="js/ops-core.js?v=94"></script>
-  <script src="js/ops-db.js?v=94"></script>
-  <script src="js/marshal.js?v=94"></script>
+  <script src="js/firebase-config.js?v=95"></script>
+  <script src="js/auth.js?v=95"></script>
+  <script src="js/ops-core.js?v=95"></script>
+  <script src="js/ops-db.js?v=95"></script>
+  <script src="js/marshal.js?v=95"></script>
 </body>
 </html>

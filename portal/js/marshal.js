@@ -8,8 +8,10 @@
   var C = global.OpsCore;
   var esc = C.esc, fmtDate = C.shortDate;   // 'Sep 10'; the year only when it is not this year
   var me = null, S = null, term = null;
-  var classes = {}, pledges = {}, directory = {}, service = {}, pledgeAtt = {};
+  var classes = {}, pledges = {}, directory = {}, service = {}, before = {}, pledgeAtt = {}, beforeRead = null;
   var classId = null, meetingId = null, marks = {};
+  var typed = {}, attOf = null;   // typed: marks not saved yet, kept when the page is drawn again; attOf: the class pledgeAtt was read for
+  var failed = null, NOT_LOADED = 'This class could not be loaded, so nothing can be saved for it. Reload the page.';
 
   function $(id) { return document.getElementById(id); }
 
@@ -23,12 +25,26 @@
     return Promise.all([
       settings, PortalOps.loadDirectory(),
       PortalOps.db.ref('pledgeClasses').once('value'), PortalOps.db.ref('pledges').once('value'),
-      settings.then(function () { return PortalOps.db.ref('service/' + PortalOps.currentTerm()).once('value'); }).then(function (s) { return s.val() || {}; }).catch(function () { return {}; })
+      settings.then(function () { return PortalOps.db.ref('service/' + PortalOps.currentTerm()).once('value'); }).then(function (s) { return s.val() || {}; }).catch(function () { return {}; }),
+      settings.then(readBefore)
     ]).then(function (r) {
-      term = PortalOps.currentTerm(); S = PortalOps.termSettings(r[0], term); directory = r[1]; classes = r[2].val() || {}; pledges = r[3].val() || {}; service = r[4];
+      term = PortalOps.currentTerm(); S = PortalOps.termSettings(r[0], term); directory = r[1]; classes = r[2].val() || {}; pledges = r[3].val() || {}; service = r[4]; before = r[5];
       if (!classId || !classes[classId]) { var ids = Object.keys(classes).sort(); classId = ids[ids.length - 1] || null; }
-      return classId ? PortalOps.db.ref('pledgeAttendance/' + classId).once('value').then(function (s) { pledgeAtt = s.val() || {}; }) : null;
-    }).then(renderAll);
+      var asked = classId;
+      if (!asked) return renderAll();
+      return PortalOps.db.ref('pledgeAttendance/' + asked).once('value').then(function (s) {
+        if (asked !== classId) return;   // another class was picked meanwhile: its own reload draws the page, never with these marks
+        if (attOf !== asked) setStatus('ma-status', '');   // what was said while it was loading
+        pledgeAtt = s.val() || {}; attOf = asked; renderAll();
+      });
+    });
+  }
+
+  /** Last semester's hours, read once: a pledge who is initiated after Start did his then (OpsCore.pledgeEntries). */
+  function readBefore() {
+    var last = C.prevTerm(PortalOps.currentTerm());
+    if (!beforeRead) beforeRead = last ? PortalOps.db.ref('service/' + last).once('value').then(function (s) { return s.val() || {}; }).catch(function () { beforeRead = null; return {}; }) : Promise.resolve({});
+    return beforeRead;
   }
 
   function classMembers() { return Object.keys(pledges).filter(function (u) { return pledges[u].classId === classId && !pledges[u].depledgedAt; }); }
@@ -64,7 +80,7 @@
     var mts = meetings();
     $('rd-tbody').innerHTML = members.length ? members.map(function (uid) {
       var pl = pledges[uid] || {};
-      var r = C.pledgeReadiness(pl, service[uid], S);
+      var r = C.pledgeReadiness(pl, C.pledgeEntries(pl, before[uid], service[uid]), S);
       if (r.ready) ready++;
       var attended = mts.filter(function (m) { return pledgeAtt[m.key] && pledgeAtt[m.key][uid] && pledgeAtt[m.key][uid].present; }).length;
       var recorded = mts.filter(function (m) { return pledgeAtt[m.key]; }).length;
@@ -103,19 +119,33 @@
     if (!meetingId || !mts.some(function (m) { return m.key === meetingId; })) meetingId = mts.length ? mts[0].key : null;
     $('ma-meeting').value = meetingId || '';
     var existing = (pledgeAtt[meetingId] || {});
-    marks = {}; classMembers().forEach(function (u) { marks[u] = existing[u] ? !!existing[u].present : false; });
+    marks = {}; classMembers().forEach(function (u) { marks[u] = u in typed ? typed[u] : existing[u] ? !!existing[u].present : false; });
+    renderMarks();
+  }
+
+  /** The people of the picked meeting with what is marked now, saved or not. */
+  function renderMarks() {
     $('ma-list').innerHTML = Object.keys(marks).sort(function (a, b) { return name(a).localeCompare(name(b)); }).map(function (u) {
       return '<li><span class="bro-name">' + esc(name(u)) + '</span><span class="option-presets" style="margin:0; gap:0.3rem;">' +
         '<button type="button" class="option-preset-btn good mk mark-btn' + (marks[u] ? ' selected' : '') + '" data-uid="' + esc(u) + '" data-v="1" style="padding:0.3rem 0.7rem;">Present</button>' +
         '<button type="button" class="option-preset-btn bad mk mark-btn' + (!marks[u] ? ' selected' : '') + '" data-uid="' + esc(u) + '" data-v="0" style="padding:0.3rem 0.7rem;">Absent</button></span></li>';
     }).join('') || '<li class="section-empty">Add PNMs to the class first.</li>';
-    $('ma-list').querySelectorAll('.mk').forEach(function (b) { b.addEventListener('click', function () { marks[this.getAttribute('data-uid')] = this.getAttribute('data-v') === '1'; renderMeetings(); }); });
+    $('ma-list').querySelectorAll('.mk').forEach(function (b) { b.addEventListener('click', function () { var u = this.getAttribute('data-uid'); marks[u] = typed[u] = this.getAttribute('data-v') === '1'; renderMarks(); }); });
   }
   function saveMeeting() {
-    if (!meetingId) return;
-    var updates = {}, now = new Date().toISOString();
-    Object.keys(marks).forEach(function (u) { updates['pledgeAttendance/' + classId + '/' + meetingId + '/' + u] = { present: !!marks[u], markedBy: me.uid, markedAt: now }; });
-    PortalOps.db.ref().update(updates).then(function () { setStatus('ma-status', 'Saved.', 'success'); return reload(); }).catch(function (err) { setStatus('ma-status', err.message || 'Failed.', 'error'); });
+    // Before a class is loaded everybody in it would be saved as Absent.
+    if (attOf !== classId) return setStatus('ma-status', failed === classId ? NOT_LOADED : 'This class is still loading. Try again in a moment.', 'error');
+    var btn = $('btn-ma-save'), at = classId, meeting = meetingId, sent = Object.assign({}, marks), updates = {}, now = new Date().toISOString();
+    if (!meeting || btn.disabled) return;
+    Object.keys(sent).forEach(function (u) { updates['pledgeAttendance/' + at + '/' + meeting + '/' + u] = { present: !!sent[u], markedBy: me.uid, markedAt: now }; });
+    btn.disabled = true; setStatus('ma-status', 'Saving…');
+    PortalOps.db.ref().update(updates).then(function () {
+      // Without a signal this can come much later: what was marked, or picked, in the meantime stays. What was sent is what is stored now.
+      if (attOf === at) { pledgeAtt[meeting] = Object.assign({}, pledgeAtt[meeting]); Object.keys(sent).forEach(function (u) { pledgeAtt[meeting][u] = { present: !!sent[u] }; }); }
+      if (classId === at && meetingId === meeting) Object.keys(sent).forEach(function (u) { if (typed[u] === sent[u]) delete typed[u]; });
+      setStatus('ma-status', 'Saved.', 'success');
+      reload().catch(function () {});   // saved all the same: the page goes on with what it has
+    }, function (err) { setStatus('ma-status', err.message || 'Failed.', 'error'); }).then(function () { btn.disabled = false; });
   }
 
   function createClass() {
@@ -128,19 +158,34 @@
     });
     var id = C.nameKey(label) || 'pc_' + Date.now();
     if (classes && classes[id]) return setStatus('pc-status', 'A class with that name already exists. Pick another name.', 'error');
-    PortalOps.db.ref('pledgeClasses/' + id).set(Object.assign({ label: label, termId: term, startDate: start, targetInitiation: $('pc-init').value || null, meetings: meetingsObj }, PortalOps.audit(me)))
-      .then(function () { classId = id; setStatus('pc-status', 'Created.', 'success'); return reload(); }).catch(function (err) { setStatus('pc-status', err.message || 'Failed.', 'error'); });
+    var btn = $('btn-pc-create'), init = $('pc-init').value || null; if (btn.disabled) return;
+    btn.disabled = true; setStatus('pc-status', 'Creating…');
+    // The class is filed with the semester; the rest of this page goes by class, so it needs no check.
+    PortalOps.requireSameTerm(term).then(function () {
+      return PortalOps.db.ref('pledgeClasses/' + id).set(Object.assign({ label: label, termId: term, startDate: start, targetInitiation: init, meetings: meetingsObj }, PortalOps.audit(me)));
+    }).then(function () { classId = id; meetingId = null; typed = {}; setStatus('pc-status', 'Created.', 'success'); return reload(); })
+      .catch(function (err) { setStatus('pc-status', err.message || 'Failed.', 'error'); }).then(function () { btn.disabled = false; });
   }
 
-  function renderAll() { renderClassSelect(); renderPool(); renderReadiness(); renderMeetings(); }
+  /** The gray examples in the form for a new class, with the semester that is running. */
+  function renderExamples() {
+    var month = C.termStartDay(term).replace('-01-01', '-02-').replace('-08-01', '-09-');
+    $('pc-label').setAttribute('placeholder', C.termName(term) + ' PC');
+    $('pc-meetings').setAttribute('placeholder', month && 'Meeting 0, ' + month + '17\nMeeting 1, ' + month + '24');
+  }
+
+  function renderAll() { renderExamples(); renderClassSelect(); renderPool(); renderReadiness(); renderMeetings(); }
 
   function init() {
     PortalAuth.requirePerm(['pledges', 'standards']).then(function (profile) {
       if (!profile) return;
       me = profile; PortalAuth.initNav(profile);
       $('pc-start').value = C.ymd(new Date());
-      $('pc-select').addEventListener('change', function () { classId = this.value || null; meetingId = null; reload(); });
-      $('ma-meeting').addEventListener('change', function () { meetingId = this.value; renderMeetings(); });
+      $('pc-select').addEventListener('change', function () {
+        var picked = classId = this.value || null; meetingId = null; typed = {}; failed = null; setStatus('ma-status', '');
+        reload().catch(function () { if (picked === classId) { failed = picked; setStatus('ma-status', NOT_LOADED, 'error'); } });
+      });
+      $('ma-meeting').addEventListener('change', function () { meetingId = this.value; typed = {}; renderMeetings(); });
       $('btn-pc-create').addEventListener('click', createClass);
       $('btn-ma-save').addEventListener('click', saveMeeting);
       return reload();

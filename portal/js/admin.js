@@ -14,32 +14,52 @@
   var me = null;
   var treeMembers = null;   // familyTree/members, read once: each brother's pledge class comes from his tree member
   var classOf = {};         // uid -> pledge class (FamilyTreeCore.classByUid), rebuilt on every render
+  var approveAs = {};       // uid -> the "Approve as" answer picked so far: any save redraws the list, and it must not go back
 
   var esc = C.esc;
   function $(id) { return document.getElementById(id); }
+
+  /** The semester before the current one, '' when there is none. */
+  function lastTerm() { return C.prevTerm(PortalOps.currentTerm()) || ''; }
+
+  /**
+   * The two answers to "when did they pledge" for somebody who becomes an active brother, as [value, label]: this
+   * semester (still on pledge rules) or the last one (initiated late, on brother rules now). The value is
+   * 'active:{term}', read back by pick.
+   */
+  function pledgedChoices(label) {
+    var cur = PortalOps.currentTerm(), last = lastTerm();
+    var out = [['active:' + cur, label + ', pledged ' + C.termName(cur)]];
+    if (last) out.push(['active:' + last, label + ', pledged ' + C.termName(last) + ' (initiated late)']);
+    return out;
+  }
+  /** What a status or "Approve as" choice stands for: { status, pledgedIn ('' when it names no semester) }. */
+  function pick(value) { var v = String(value || '').split(':'); return { status: v[0], pledgedIn: v[1] || '' }; }
 
   function statusSelect(uid, status) {
     var list = C.sortByOrder(C.values(settings.statuses)).filter(function(s) { return s.key !== 'pending'; });
     // A stored status that is no longer defined stays visible (selected, labelled with its key) so saving does not change it by accident.
     var known = list.some(function(s) { return s.key === status; });
     return '<select class="status-select" data-uid="' + uid + '">' + (status && !known ? '<option value="' + esc(status) + '" selected>' + esc(status) + ' (not defined)</option>' : '') + list.map(function(s) {
+      // A pledge is never just made active: the semester they pledged decides their dues and hours.
+      if (status === 'pnm' && s.key === 'active') return pledgedChoices(s.label).map(function(c) { return '<option value="' + esc(c[0]) + '">' + esc(c[1]) + '</option>'; }).join('');
       return '<option value="' + esc(s.key) + '"' + (status === s.key ? ' selected' : '') + '>' + esc(s.label) + '</option>';
     }).join('') + '</select>';
   }
 
   /**
    * "Pledged in": the term a new brother pledged (OpsCore.pledgeRules: in that term he has the pledge service hours,
-   * no brother dues and no roll-over). Shown for active brothers and for anyone who has one, so it can be cleared.
-   * The choices are none and the current term, plus a stored other term so it still shows. An earlier term is not
-   * offered: it is closed, and closed terms go by the pledges they saved when they closed (OpsCore.pledgedInAfter).
+   * no brother dues and no roll-over). Shown for active, co-op and abroad brothers (each can carry demerits he should not
+   * have) and for anyone who has one, so it can be cleared.
+   * The choices are none, the current term and the last one (savePledged), plus a stored older term so it still shows.
    */
   function pledgedSelect(uid, u) {
-    if (u.status !== 'active' && !u.pledgedIn) return '';
-    var terms = [PortalOps.currentTerm()];
+    if (['active', 'coop', 'abroad'].indexOf(u.status) === -1 && !u.pledgedIn) return '';
+    var terms = [PortalOps.currentTerm(), lastTerm()].filter(Boolean);
     if (u.pledgedIn && terms.indexOf(u.pledgedIn) === -1) terms.push(u.pledgedIn);
     return '<label class="pledged-in">Pledged in <select class="pledged-select" data-uid="' + uid + '">' +
       '<option value="">none</option>' + terms.map(function(t) {
-        return '<option value="' + esc(t) + '"' + (u.pledgedIn === t ? ' selected' : '') + '>' + esc(t) + '</option>';
+        return '<option value="' + esc(t) + '"' + (u.pledgedIn === t ? ' selected' : '') + '>' + esc(C.termName(t)) + '</option>';
       }).join('') + '</select></label>';
   }
 
@@ -77,11 +97,14 @@
   function pendingRow(uid, u) {
     var tr = document.createElement('tr');
     var ask = C.signupRequest(u);
-    function opt(v, label) { return '<option value="' + v + '"' + (ask.status === v ? ' selected' : '') + '>' + label + '</option>'; }
+    // Somebody who asks to be a brother has no answer chosen: only an officer knows when they pledged.
+    var chosen = Object.prototype.hasOwnProperty.call(approveAs, uid) ? approveAs[uid] : (ask.status === 'active' ? '' : ask.status);
+    function opt(v, label) { return '<option value="' + esc(v) + '"' + (chosen === v ? ' selected' : '') + '>' + esc(label) + '</option>'; }
     tr.innerHTML =
       '<td class="wide"><strong>' + esc(u.name || '—') + '</strong><div class="asked-for">Asked for: ' + esc(ask.label) + '</div></td><td class="wide" data-label="Email">' + esc(u.email || '—') + '</td>' +
       '<td data-label="Roll #"><input type="text" class="roll-input" data-uid="' + uid + '" value="' + esc(u.rollNumber || '') + '" placeholder="—"><span class="roll-saved hidden" data-for="' + uid + '">saved</span></td>' +
-      '<td data-label="Approve as"><select class="approve-as" data-uid="' + uid + '">' + opt('active', 'Active brother') + opt('pnm', 'Pledge') + opt('alumnus', 'Alumnus') + '</select></td>' +
+      '<td class="wide" data-label="Approve as"><select class="approve-as" data-uid="' + uid + '">' + opt('', 'Choose…') + opt('active', 'Brother, pledged before ' + C.termName(PortalOps.currentTerm())) +
+        pledgedChoices('New brother').map(function(c) { return opt(c[0], c[1]); }).join('') + opt('pnm', 'Pledge') + opt('alumnus', 'Alumnus') + '</select></td>' +
       '<td class="wide"><button type="button" class="btn btn-primary btn-small btn-approve" data-uid="' + uid + '" style="margin:0 0.25rem 0 0;">Approve</button>' +
       '<button type="button" class="btn-delete-user" data-uid="' + uid + '" data-name="' + esc(u.name || u.email || uid) + '">Delete</button></td>';
     return tr;
@@ -162,6 +185,65 @@
     wire();
   }
 
+  // ── Who pledged when ──
+
+  /** What somebody owes this semester with this status and this "Pledged in", in one sentence (the rules are OpsCore's). */
+  function owesText(status, pledgedIn) {
+    var cur = PortalOps.currentTerm(), e = { status: status, pledgedIn: pledgedIn };
+    if (C.pledgeRules(e, cur)) return 'This semester they have the pledge service hours, no brother dues and no PD hours. They start ' + C.termName(C.nextTerm(cur)) + ' at 0 demerits.';
+    var owe = [C.paysDues(e, cur, settings) && 'brother dues', C.owesHours(e, cur, settings) && 'the full service hours', C.owesPd(e, cur, settings) && 'PD hours'].filter(Boolean);
+    return owe.length ? 'They are on brother rules this semester: ' + owe.join(', ').replace(/, ([^,]*)$/, ' and $1') + '.' : 'They owe no dues or hours while they are ' + C.statusLabel(status, settings) + '.';
+  }
+
+  /**
+   * Said when somebody owes brother dues from now on, in the middle of a semester: Start charged them none, and Charge dues
+   * on the Treasurer page would move everybody's due date. Off pledge rules they always owe them; back from Co-op it depends.
+   * Before this semester's dues are charged there is nothing to do: Charge dues to all active takes them along.
+   */
+  function duesText(u, status, pledgedIn) {
+    var cur = PortalOps.currentTerm();
+    if (!C.paysDues({ status: status, pledgedIn: pledgedIn }, cur, settings)) return '';
+    if (!C.pledgeRules(u, cur) && C.paysDues(u, cur, settings)) return '';
+    return '\nIf the dues of ' + C.termName(cur) + ' have been charged already' + (C.pledgeRules(u, cur) ? '' : ' and they owe them') + ', charge theirs on the Treasurer page, under Charge people you pick. If not, Charge dues to all active includes them.';
+  }
+
+  function valueOf(path) { return db.ref(path).once('value').then(function(s) { return s.val(); }); }
+
+  /**
+   * Saves a patch that says which semester somebody pledged in. The last semester: what its end wrote for them (a
+   * roll-over, the list of pledges) is put right in the same update (OpsCore.pledgedLastTerm), read now, so they start
+   * at 0 however late this is said. This semester for somebody the last one has as a pledge is the easy mistake, so it is
+   * said. The last semester taken away again: it stops counting them as a pledge, but a roll-over set to 0 stays 0, since
+   * nobody knows here whether it was right (OpsCore.pledgedLastTermBack). question(change): the text to confirm, given the
+   * sentences about all that ('' for none), or '' to ask nothing. A page left open since before the new semester names the
+   * wrong semesters: refused (PortalOps.requireSameTerm), asked again after the question, which can stay open as long.
+   * Resolves true, or false when the officer said no.
+   */
+  function savePledged(uid, patch, question) {
+    var cur = PortalOps.currentTerm(), last = lastTerm(), late = !!last && patch.pledgedIn === last, u0 = users[uid] || {};
+    var back = !!last && !late && u0.pledgedIn === last && u0.status !== 'pending';
+    return PortalOps.requireSameTerm(cur).then(function() {
+      return Promise.all([last && (patch.pledgedIn || back) ? valueOf('terms/' + last) : null, late || back ? valueOf('rollover/' + cur + '/' + uid) : null, late ? valueOf('adjustments/' + cur + '/' + uid) : null]);
+    }).then(function(r) {
+      var more = late ? C.pledgedLastTerm({ uid: uid, current: cur, termRec: r[0], rollover: r[1], adjustments: r[2], me: me, now: new Date().toISOString() }) : { writes: {}, carried: 0, listed: false };
+      var undo = back ? C.pledgedLastTermBack({ uid: uid, current: cur, termRec: r[0], rollover: r[1] }) : { writes: {}, was: null };
+      if (patch.pledgedIn) undo.writes = {};   // moved to this semester: they may have been a pledge in both
+      Object.assign(more.writes, undo.writes);
+      var change = (more.carried ? '\nThey carried ' + more.carried + (more.carried === 1 ? ' demerit' : ' demerits') + ' into ' + C.termName(cur) + '. That is set to 0.' : '') +
+        (more.credited ? '\nThey also have adjustments of ' + more.credited + ' this semester. Check their total on the Demerits page afterwards.' : '') +
+        (more.listed ? '\n' + C.termName(last) + ' then counts them as a pledge.' : '') +
+        (Object.keys(undo.writes).length ? '\n' + C.termName(last) + ' then no longer counts them as a pledge.' : '') +
+        (undo.was !== null ? '\nTheir roll-over was set to 0 for it (it was ' + undo.was + ') and stays 0. Change it on the Demerits page.' : '') +
+        (patch.pledgedIn === cur && C.pnmInTerm(r[0], uid, null) ? '\nThey were a pledge in ' + C.termName(last) + ' already. If they pledged then, press Cancel and choose ' + C.termName(last) + '.' : '');
+      var ask = question(change, more);
+      if (ask && !confirm(ask)) return false;
+      return PortalOps.requireSameTerm(cur).then(function() { return PortalOps.saveUser(uid, patch, me, more.writes); }).then(function() {
+        if (more.carried) PortalOps.logChange(cur, 'rollover', uid, 'Roll-over for ' + (u0.name || uid) + ' changed ' + more.carried + ' → 0: pledged in ' + C.termName(last), me);
+        return true;
+      });
+    });
+  }
+
   // ── Row actions ──
 
   function flash(uid) {
@@ -193,26 +275,37 @@
 
     document.querySelectorAll('.status-select').forEach(function(sel) {
       sel.addEventListener('change', function() {
-        var uid = this.getAttribute('data-uid');
-        var def = settings.statuses[this.value] || {};
-        var u0 = users[uid] || {}, label = def.label || this.value;
-        // A pledge made active keeps pledge rules for the term he pledged (PortalOps.saveUser sets pledgedIn).
-        var initiated = u0.status === 'pnm' && this.value === 'active' ? '\nThey keep the pledge rules for ' + PortalOps.currentTerm() + ': the pledge service hours, no brother dues and no roll-over. Change it under Pledged in.' : '';
-        if (!confirm('Change ' + (u0.name || 'this person') + ' to ' + label + '?\n' + (def.countsAsActive ? 'On roll call' : 'NOT on roll call') + ', ' + (def.chargedDues ? 'charged dues' : 'no dues') + ', ' + (def.votes ? 'votes' : 'cannot vote') + '. Takes effect at the next roll call.' + initiated)) { this.value = u0.status || 'active'; return; }
+        var uid = this.getAttribute('data-uid'), p = pick(this.value), st = p.status, el = this;
+        var def = settings.statuses[st] || {};
+        var u0 = users[uid] || {}, label = def.label || st, who = u0.name || 'this person';
         // Takes effect from the next roll call: earlier attendance stays as it was recorded.
-        var patch = { status: this.value, statusEffective: new Date().toISOString().slice(0, 10) };
-        if (['coop', 'abroad'].indexOf(this.value) !== -1) patch.inactiveSince = patch.statusEffective;
-        this.title = (def.label || this.value) + ': ' + (def.countsAsActive ? 'on roll call' : 'not on roll call') + ', ' + (def.chargedDues ? 'charged dues' : 'no dues') + ', ' + (def.votes ? 'votes' : 'does not vote');
-        PortalOps.saveUser(uid, patch, me).catch(function(err) { alert(err.message || 'Failed to update status.'); });
+        var patch = { status: st, statusEffective: C.ymd(new Date()) };
+        function back() { el.value = u0.status || 'active'; }
+        function failed(err) { back(); alert(err.message || 'Failed to update status.'); }
+        if (p.pledgedIn) {   // a pledge made active: with the semester they pledged, which decides their dues and hours
+          patch.pledgedIn = p.pledgedIn;
+          var chosen = pledgedChoices(label).filter(function(c) { return c[0] === el.value; })[0];
+          return savePledged(uid, patch, function(change) {
+            return 'Change ' + who + ' to ' + (chosen ? chosen[1] : label) + '?\n' + (def.countsAsActive ? 'On roll call' : 'NOT on roll call') + ', ' + (def.votes ? 'votes' : 'cannot vote') + '. Takes effect at the next roll call.\n' +
+              owesText(st, p.pledgedIn) + duesText(u0, st, p.pledgedIn) + change;
+          }).then(function(saved) { if (!saved) back(); }).catch(failed);
+        }
+        if (!confirm('Change ' + who + ' to ' + label + '?\n' + (def.countsAsActive ? 'On roll call' : 'NOT on roll call') + ', ' + (def.chargedDues ? 'charged dues' : 'no dues') + ', ' + (def.votes ? 'votes' : 'cannot vote') + '. Takes effect at the next roll call.' + duesText(u0, st, u0.pledgedIn) +
+          // OpsCore.pledgedInAfter: a pledge who becomes a brother away from the chapter has a pledge semester too.
+          (u0.status === 'pnm' && ['coop', 'abroad'].indexOf(st) !== -1 ? '\nThey are saved as pledged in ' + C.termName(PortalOps.currentTerm()) + '. If they pledged before that, change Pledged in afterwards.' : ''))) return back();
+        if (['coop', 'abroad'].indexOf(st) !== -1) patch.inactiveSince = patch.statusEffective;
+        this.title = label + ': ' + (def.countsAsActive ? 'on roll call' : 'not on roll call') + ', ' + (def.chargedDues ? 'charged dues' : 'no dues') + ', ' + (def.votes ? 'votes' : 'does not vote');
+        PortalOps.saveUser(uid, patch, me).catch(failed);
       });
     });
 
     document.querySelectorAll('.pledged-select').forEach(function(sel) {
       sel.addEventListener('change', function() {
-        var uid = this.getAttribute('data-uid'), u0 = users[uid] || {}, t = this.value, who = u0.name || 'this person';
-        if (!confirm(t ? 'Give ' + who + ' the pledge rules for ' + t + '?\nIn ' + t + ' they have the pledge service hours, no brother dues and no roll-over. They stay an active brother and vote.'
-          : 'Take the pledge rules away from ' + who + '?\nThey get the brother service hours and dues for every term.')) { this.value = u0.pledgedIn || ''; return; }
-        PortalOps.saveUser(uid, { pledgedIn: t || null }, me).catch(function(err) { sel.value = u0.pledgedIn || ''; alert(err.message || 'Failed to save the pledge term.'); });
+        var uid = this.getAttribute('data-uid'), u0 = users[uid] || {}, t = this.value, who = u0.name || 'this person', st = u0.status || 'active';
+        savePledged(uid, { pledgedIn: t || null }, function(change) {
+          return (t ? 'Save that ' + who + ' pledged in ' + C.termName(t) + '?\n' : 'Take the pledge semester away from ' + who + '?\n') + owesText(st, t) + duesText(u0, st, t) + change;
+        }).then(function(saved) { if (!saved) sel.value = u0.pledgedIn || ''; })
+          .catch(function(err) { sel.value = u0.pledgedIn || ''; alert(err.message || 'Failed to save the pledge semester.'); });
       });
     });
 
@@ -220,19 +313,30 @@
       btn.addEventListener('click', function(e) { e.stopPropagation(); openPositions(this.getAttribute('data-uid'), this); });
     });
 
+    document.querySelectorAll('.approve-as').forEach(function(sel) {
+      sel.addEventListener('change', function() { approveAs[this.getAttribute('data-uid')] = this.value; });
+    });
+
     document.querySelectorAll('.btn-approve').forEach(function(btn) {
       btn.addEventListener('click', function() {
-        var uid = this.getAttribute('data-uid');
-        var as = document.querySelector('.approve-as[data-uid="' + uid + '"]').value;
+        var uid = this.getAttribute('data-uid'), who = (users[uid] || {}).name || 'this person';
+        var sel = document.querySelector('.approve-as[data-uid="' + uid + '"]'), p = pick(sel.value);
+        if (!p.status) { alert('Choose an answer for ' + who + ' under Approve as first.'); sel.focus(); return; }
         btn.disabled = true;
-        PortalOps.saveUser(uid, { status: as, requestedStatus: null }, me).catch(function(err) { btn.disabled = false; alert(err.message || 'Failed to approve.'); });
+        // An account that was deleted and signs up again still has its roll-over: only then there is something to confirm.
+        savePledged(uid, { status: p.status, requestedStatus: null, pledgedIn: p.pledgedIn || null }, function(change, more) { return more.carried ? 'Approve ' + who + '?' + change : ''; })
+          .then(function(saved) { if (saved) delete approveAs[uid]; else btn.disabled = false; })
+          .catch(function(err) { btn.disabled = false; alert(err.message || 'Failed to approve.'); });
       });
     });
 
     document.querySelectorAll('.btn-delete-user').forEach(function(btn) {
       btn.addEventListener('click', function() {
         var uid = this.getAttribute('data-uid');
-        var name = this.getAttribute('data-name');
+        var name = this.getAttribute('data-name'), gone = {};
+        gone[uid] = null;
+        var refused = (users[uid] || {}).role === 'admin' ? C.lastAdminRefusal(users, gone) : null;   // saveUser checks every other save
+        if (refused) return alert(refused);
         if (!confirm('Delete "' + name + '"? Their account, private member record (GPA, phone, emails, birthday), profile, photo and uploaded resume are removed. Ledger, attendance, status history and semester updates stay. This cannot be undone.')) return;
         var pending = (users[uid] || {}).role === 'pending';   // a sign-up that waits for approval cannot have a resume
         // One update (OpsCore.accountDeleteWrites): the account with the member record, profile and photo, so none is
@@ -281,7 +385,7 @@
     if (removeBtn) removeBtn.addEventListener('click', function() { setAdmin(uid, false); });
     panel.querySelector('#pos-save').addEventListener('click', function() {
       var positions = {};
-      panel.querySelectorAll('input[type=checkbox]').forEach(function(cb) { if (cb.checked) positions[cb.value] = true; });
+      panel.querySelectorAll('input[type="checkbox"]').forEach(function(cb) { if (cb.checked) positions[cb.value] = true; });
       PortalOps.saveUser(uid, { positions: positions }, me).then(closePanel).catch(function(err) { alert(err.message || 'Failed to save positions.'); });
     });
   }
@@ -289,7 +393,8 @@
   // ── Admins ──
   // Any admin can make a current member admin, or take away admin that was given by hand. The Regent,
   // Vice-Regent and Standards Chair are admins through their positions (OpsCore.roleFor): that admin
-  // follows the position. Nobody can remove their own admin here, so the last admin cannot lock everyone out.
+  // follows the position. Nobody can remove their own admin here, and a save that would leave the portal without an
+  // admin (a position, a status, a deleted account) is refused (OpsCore.lastAdminRefusal, in PortalOps.saveUser).
 
   function adminControls(uid, u) {
     var name = esc(u.name || 'this person');

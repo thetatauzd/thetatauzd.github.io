@@ -38,7 +38,7 @@
   // ── Events ──
 
   function renderEvents() {
-    $('ev-term').textContent = term;
+    $('ev-term').textContent = C.termName(term);
     if (!have.events || !have.attendance) { $('ev-tbody').innerHTML = '<tr><td colspan="4" class="section-empty">Loading the events…</td></tr>'; return; }
     var list = C.values(events).sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')) || String(a.title).localeCompare(String(b.title)); });
     $('ev-tbody').innerHTML = list.length ? list.map(function (ev) {
@@ -74,14 +74,17 @@
     var title = $('ev-title').value.trim(), date = $('ev-date').value, type = $('ev-type').value, time = $('ev-time').value;
     if (!title) return setStatus('ev-status', 'Give the event a title.', 'error');
     if (!have.events) return setStatus('ev-status', 'The events are still loading. Try again in a few seconds.', 'error');
-    var key = C.nameKey(title) || 'event';
-    var base = key, n = 2;
-    while (events[key]) { key = base + '_' + (n++); }
-    var ev = Object.assign({ title: title, date: date || null, time: time || null, type: type, recorded: false, notes: '' }, PortalOps.audit(me));
-    PortalOps.db.ref('events/' + term + '/' + key).set(ev).then(function () {
-      setStatus('ev-status', 'Added.', 'success'); $('ev-title').value = '';
+    var btn = $('btn-add-event'), key = C.nameKey(title) || 'event', base = key, n = 2; if (btn.disabled) return;
+    btn.disabled = true; setStatus('ev-status', 'Adding…');
+    PortalOps.requireSameTerm(term).then(function () {
+      while (events[key]) { key = base + '_' + (n++); }   // now, not before the check: one with this title can have come in meanwhile
+      var ev = Object.assign({ title: title, date: date || null, time: time || null, type: type, recorded: false, notes: '' }, PortalOps.audit(me));
+      return PortalOps.db.ref('events/' + term + '/' + key).set(ev);
+    }).then(function () {
+      setStatus('ev-status', 'Added.', 'success'); if ($('ev-title').value.trim() === title) $('ev-title').value = '';
       PortalOps.logChange(term, 'event', key, 'Added event "' + title + '" (' + type + ')', me);
-    }).catch(function (err) { setStatus('ev-status', err.message || 'Failed.', 'error'); });
+    }).catch(function (err) { setStatus('ev-status', err.message || 'Failed.', 'error'); })
+      .then(function () { btn.disabled = false; });
   }
 
   // ── Taking attendance ──
@@ -153,8 +156,22 @@
     qEl.className = 'count-pill ' + (present >= q1 ? 'good' : 'warn');
   }
 
+  /**
+   * What to say when a roll was not saved. The phone keeps it under the semester this page was loaded with (draftKey), and that
+   * is never offered in another semester, where an event can have the same name. So after a switch the officer has to carry the
+   * marks over by hand, and is told so, with the names, before the reload. absent: their names, or '' when nobody was marked present.
+   */
+  function notSaved(err, title, key, open, absent) {
+    var kept = false;
+    try { kept = !!localStorage.getItem(key); } catch (e) {}
+    if (!err.started) return (open ? '' : 'The roll of "' + title + '": ') + (err.message || 'Failed.').replace(/([^.])$/, '$1.') + (kept ? ' The roll is still on this phone.' : '');
+    var now = C.termName(err.started);
+    return now + ' has started, so the roll of "' + title + '" was not saved.' + (kept ? ' It stays on this phone, under ' + C.termName(term) + '.' : '') +
+      ' If the event counts for ' + now + ': write down who was absent, reload this page, add the event and mark it again.' + (absent ? ' Absent: ' + absent + '.' : '');
+  }
+
   function saveAttendance() {
-    if (!selected) return;
+    if (!selected || $('btn-save-att').disabled) return;
     // The answer can come after another event was opened or more was marked: clear and log only what was saved.
     var toSave = {}, id = selected, key = draftKey(), title = (events[id] || {}).title;
     function same(m) { return !!m && Object.keys(toSave).every(function (u) { return (m[u] === true) === toSave[u]; }); }
@@ -163,41 +180,51 @@
     var names = absent.map(function (u) { return (directory[u] || {}).name || u; }).sort();
     if (!confirm('Save: ' + (Object.keys(marks).length - absent.length) + ' present, ' + absent.length + ' absent.\n\nAbsent: ' + (names.join(', ') || 'nobody'))) return;
     var btn = $('btn-save-att'); btn.disabled = true; setStatus('take-status', 'Saving…');
-    PortalOps.saveAttendance(term, id, toSave, me).then(function () {
+    PortalOps.requireSameTerm(term).then(function () { return PortalOps.saveAttendance(term, id, toSave, me); }).then(function () {
       if (selected === id && same(marks)) dirty = false;
       try { if (same(JSON.parse(localStorage.getItem(key) || 'null'))) localStorage.removeItem(key); } catch (e) {}
       if (selected === id && dirty) setStatus('take-status', 'Saved, but not what you marked since. Press Save again.', 'error');
       else setStatus('take-status', selected === id ? 'Saved.' : 'Saved "' + title + '".', 'success');
       var present = Object.keys(toSave).filter(function (u) { return toSave[u]; }).length;
       PortalOps.logChange(term, 'attendance', id, 'Recorded ' + present + ' present / ' + (Object.keys(toSave).length - present) + ' absent for "' + title + '"', me);
-    }).catch(function (err) { setStatus('take-status', err.message || 'Failed.', 'error'); }).finally(function () { btn.disabled = false; });
+    }).catch(function (err) { setStatus('take-status', notSaved(err, title, key, selected === id, names.length === Object.keys(toSave).length ? '' : names.join(', ') || 'nobody'), 'error'); }).finally(function () { btn.disabled = false; });
   }
 
+  // Both take a moment, and another event can be opened meanwhile: only the event it was pressed for is changed, and its roll shown again.
+  function lockEdit(on) { $('btn-ed-save').disabled = $('btn-ed-delete').disabled = on; }
   function saveEventEdit() {
-    if (!selected) return;
-    var title = $('ed-title').value.trim(); if (!title) return setStatus('ed-status', 'Give it a title.', 'error');
+    if (!selected || $('btn-ed-save').disabled) return;
+    var id = selected, title = $('ed-title').value.trim(); if (!title) return setStatus('ed-status', 'Give it a title.', 'error');
     var patch = { title: title, date: $('ed-date').value || null, time: $('ed-time').value || null, type: $('ed-type').value, updatedBy: me.uid, updatedAt: new Date().toISOString() };
-    PortalOps.db.ref('events/' + term + '/' + selected).update(patch).then(function () {
-      setStatus('ed-status', 'Saved.', 'success');
-      PortalOps.logChange(term, 'event', selected, 'Edited event "' + title + '" (' + patch.type + ', ' + (patch.date || 'no date') + ')', me);
-      select(selected);
-    }).catch(function (err) { setStatus('ed-status', err.message || 'Failed.', 'error'); });
+    lockEdit(true); setStatus('ed-status', 'Saving…');
+    PortalOps.requireSameTerm(term).then(function () { return PortalOps.db.ref('events/' + term + '/' + id).update(patch); }).then(function () {
+      setStatus('ed-status', selected === id ? 'Saved.' : 'Saved "' + title + '".', 'success');
+      PortalOps.logChange(term, 'event', id, 'Edited event "' + title + '" (' + patch.type + ', ' + (patch.date || 'no date') + ')', me);
+      if (selected === id) select(id);
+    }).catch(function (err) { setStatus('ed-status', (selected === id ? '' : '"' + title + '": ') + (err.message || 'Failed.'), 'error'); })
+      .then(function () { lockEdit(false); });
   }
   function deleteEvent() {
-    if (!selected) return;
+    if (!selected || $('btn-ed-delete').disabled) return;
     var ev = events[selected] || {};
     var msg = ev.recorded ? 'Remove "' + ev.title + '" AND the attendance taken for it? Demerits from it disappear.' : 'Remove "' + ev.title + '"?';
     var nFlags = Object.keys(flags[selected] || {}).length;
     if (nFlags > 0) msg += '\n\n' + nFlags + ' excuse request' + (nFlags === 1 ? ' is' : 's are') + ' filed for this event. They and their photos stay on file.';
     if (!confirm(msg)) return;
     var updates = {}, id = selected;
-    updates['events/' + term + '/' + id] = null;
-    updates['attendance/' + term + '/' + id] = null;
-    Object.keys(attendance[id] || {}).forEach(function (uid) { updates['myAttendance/' + term + '/' + uid + '/' + id] = null; });
-    PortalOps.db.ref().update(updates).then(function () {
+    lockEdit(true); setStatus('ed-status', 'Removing…');
+    PortalOps.requireSameTerm(term).then(function () {
+      updates['events/' + term + '/' + id] = null;
+      updates['attendance/' + term + '/' + id] = null;
+      Object.keys(attendance[id] || {}).forEach(function (uid) { updates['myAttendance/' + term + '/' + uid + '/' + id] = null; });
+      return PortalOps.db.ref().update(updates);
+    }).then(function () {
       PortalOps.logChange(term, 'event', id, 'Removed event "' + ev.title + '"' + (ev.recorded ? ' and its attendance' : ''), me);
+      setStatus('ed-status', '');
+      if (selected !== id) return;
       selected = null; marks = {}; $('take-tools').classList.add('hidden'); $('take-title').textContent = 'Take attendance'; $('take-sub').textContent = 'Pick an event.';
-    }).catch(function (err) { setStatus('ed-status', err.message || 'Failed.', 'error'); });
+    }).catch(function (err) { setStatus('ed-status', (selected === id ? '' : '"' + ev.title + '": ') + (err.message || 'Failed.'), 'error'); })
+      .then(function () { lockEdit(false); });
   }
 
   // ── Init ──

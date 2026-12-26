@@ -100,7 +100,7 @@ function top(db, t) { return Object.values(db.get('serviceBoard/' + (t || 'S27')
   db.put('settings/policy', { service: { hoursRequired: 5, internalRequired: 1, externalRequired: 4, eventsRequired: 1 } }); db.put('service/S27/B/t3', done(1, { status: 'pending', kind: 'external' })); await p.click('bk-none'); p.$('bk-event').value = 'Build day'; p.$('bk-hours').value = '1'; p.$('bk-date').value = '2027-02-14'; p.$('bk-kind').value = 'internal';
   p.all('.bk-cb').forEach(function (c) { if (c.getAttribute('data-uid') === 'SV') { c.checked = true; c.fire('change'); } }); await p.click('btn-bulk'); eq('a requirement changed meanwhile counts', db.get('serviceBoard/S27/met'), 1);
   db.put('settings/currentTerm', 'F27'); p.all('.bk-cb').forEach(function (c) { if (c.getAttribute('data-uid') === 'A') { c.checked = true; c.fire('change'); } }); await p.click('btn-bulk');
-  eq('no bulk credit into a semester that is over', [p.text('bk-status'), Object.keys(db.get('service/S27/A'))], ['A new semester has started. Reload the page, then credit the hours.', ['a1']]);
+  eq('no bulk credit into a semester that is over', [p.text('bk-status'), Object.keys(db.get('service/S27/A'))], ['Fall 2027 has started. Reload this page, then send it again.', ['a1']]);
 
   // ── A late entry of the term before ──
   w = world(); w.service.F26 = { A: { l1: done(4, { status: 'pending', kind: 'external', date: '2026-12-01' }) } }; db = makeDb(w); p = await open('service', db, 'SV');

@@ -5,7 +5,8 @@
  * pending), so approving him must grant only what the admin chose: a setAdmin, adminVia, positions or perms he
  * planted there never survives, nor does a requested category or a field that is not text. An admin's own Make
  * admin, hand-made admins and position admins work as before. The sign-up autofill (roster, rosterByName) never
- * loses or changes another brother's entry, whatever name or roll the sign-up wrote.
+ * loses or changes another brother's entry, whatever name or roll the sign-up wrote. "Pledged in" takes the current or
+ * the last semester, and a save that would leave the portal without an admin writes nothing.
  * Never touches the live database. Every name is invented.
  * Usage: node scripts/saveuser-tests.js
  */
@@ -370,6 +371,46 @@ Promise.resolve()
     eq('extra: a bad extra value refuses the whole update (the status is not changed either)', [r[1], read('users/BRO/status')], [0, 'alumnus']);
     return P.saveUser('BRO', { status: 'coop' }, ADMIN).then(function () { return read('users/BRO/status'); });
   }).then(function (st) { eq('extra: left out, saveUser works as before', st, 'coop'); })
+  // ── 18. "Pledged in": the last semester is stored on the record and in the directory; what the switch wrote for them is
+  // put right in the same update, all or nothing ──
+  .then(function () {
+    reset({ PLG: { name: 'Pat Pledge', role: 'pnm', status: 'pnm' }, BRO: { name: 'Milo Brandt', role: 'brother', status: 'active' }, NEW: signUp({ pledgedIn: 'S20' }) });
+    store.terms = { F26: { label: 'Fall 2026', status: 'closed', closedAt: '2027-01-08T17:00:00.000Z', pnmSaved: true, pnm: { PLG: true } } };
+    store.rollover = { S27: { BRO: { points: 18, from: 'F26', note: 'Service', createdBy: 'ADMIN' } } };
+    return save('PLG', { status: 'active', pledgedIn: 'F26' });
+  }).then(function (u) {
+    eq('Pledged in: a pledge initiated late is Active with the last semester, in the directory too', [u.status, u.role, u.pledgedIn, read('directory/PLG/pledgedIn')], ['active', 'brother', 'F26', 'F26']);
+    return save('NEW', { status: 'active', pledgedIn: 'F26', requestedStatus: null });
+  }).then(function (u) {
+    eq('Pledged in: a sign-up approved with the last semester gets that one, not what they wrote themselves', [u.status, u.pledgedIn, read('directory/NEW/pledgedIn')], ['active', 'F26', 'F26']);
+    var late = sandbox.OpsCore.pledgedLastTerm({ uid: 'BRO', current: 'S27', termRec: read('terms/F26'), rollover: read('rollover/S27/BRO'), me: ADMIN, now: '2027-01-20T15:00:00.000Z' }), before = updateCount;
+    return P.saveUser('BRO', { pledgedIn: 'F26' }, ADMIN, late.writes).then(function () { return updateCount - before; });
+  }).then(function (n) {
+    eq('Pledged in: the semester, the roll-over at 0 and the closed semester\'s list go in one update',
+      [n, read('users/BRO/pledgedIn'), read('rollover/S27/BRO/points'), read('rollover/S27/BRO/note'), read('rollover/S27/BRO/from'), read('rollover/S27/BRO/createdBy'), read('terms/F26/pnm'), read('terms/F26/status')],
+      [1, 'F26', 0, 'Set to 0: pledged in Fall 2026 (was 18)', 'F26', 'ADMIN', { PLG: true, BRO: true }, 'closed']);
+    return saves('BRO', [{ pledgedIn: 'S26' }]);
+  }).then(function (r) {
+    eq('Pledged in: an older semester is refused and nothing changes', [r, read('users/BRO/pledgedIn')], ['Pledged in can only be Spring 2027 or Fall 2026.', 'F26']);
+  })
+  // ── 19. The last admin stays, whoever saves and from whichever page ──
+  .then(function () {
+    reset({ REG: { name: 'Taylor Brooks', role: 'admin', adminVia: 'position', status: 'active', positions: { regent: true }, perms: { admin: true } } });
+    store.users.ADMIN.role = 'brother';
+    var before = updateCount;
+    return [{ positions: {} }, { status: 'alumnus' }, { positions: { treasurer: true } }].reduce(function (p, patch) {
+      return p.then(function (out) { return saves('REG', [patch]).then(function (r) { return out.concat([r]); }); });
+    }, Promise.resolve([])).then(function (out) { return [out, updateCount - before, read('users/REG/role')]; });
+  }).then(function (r) {
+    var no = 'That would leave the portal without an admin, so nothing was changed. Make another person an admin first.';
+    eq('last admin: taking the position away, making them Alumni or giving another position is refused, nothing is written', r, [[no, no, no], 0, 'admin']);
+    store.users.HAND = { name: 'Ezra Pike', role: 'admin', status: 'active', perms: { admin: true } };
+    store.users.REG.positions = {}; delete store.users.REG.adminVia;
+    return saves('HAND', [{ setAdmin: false }]).then(function (a) { return saves('REG', [{ setAdmin: false }]).then(function (b) { return [a, b, read('users/HAND/role'), read('users/REG/role')]; }); });
+  }).then(function (r) {
+    eq('last admin: with two, the first Remove admin works and the second is refused', [r[0], r[1].slice(0, 45), r[2], r[3]], ['ok', 'That would leave the portal without an admin,', 'brother', 'admin']);
+    return saves('REG', [{ name: 'Taylor B Brooks' }, { status: 'coop' }]);
+  }).then(function (r) { eq('last admin: every save that leaves them admin still works', [r, read('users/REG/status'), read('users/REG/role')], ['ok', 'coop', 'admin']); })
   .then(function () {
     console.log('');
     console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');

@@ -89,14 +89,15 @@ python3 dev-server.py 8080
 
 ### Rush Page Status (`js/rush-config.js`)
 
-This file is the fallback only: whatever an admin saves on Portal → Admin → **Website** wins over it.
+This file is the fallback only: whatever an admin saves on Portal → Admin → **Website** wins over it, except a semester whose rush is
+over. Nobody types the next semester: `RUSH_DATES` in this file works it out from the date (spring until the end of January, fall until the
+end of September, then spring). Tests: `node scripts/rush-dates-tests.js`.
 
 ```js
-var CURRENT_RUSH = "Spring 2027";
 window.RUSH_CONFIG = {
-  isOpen: false,                 // true shows the schedule, signup and GroupMe; false shows the "Rush has closed" banner
-  nextSemester: CURRENT_RUSH,    // closed banner: "Next rush: ..."
-  rushTitle: CURRENT_RUSH + " Rush",
+  isOpen: false,                       // true shows the schedule, signup and GroupMe; false shows the "Rush has closed" banner
+  nextSemester: RUSH_DATES.next(),     // closed banner: "Next rush: ..."
+  rushTitle: RUSH_DATES.next() + " Rush",
   ctaLine: "Join the Rush GroupMe to keep up with every event.",
   rushLinkUrl: "",               // the current GroupMe invite; "" hides the button
   interestFormUrl: "",           // interest-list Google Form, shown all year; "" hides it
@@ -104,7 +105,7 @@ window.RUSH_CONFIG = {
 };
 ```
 
-The comments at the top of `js/rush-config.js` say what to change when rush opens or closes.
+The comments at the top of `js/rush-config.js` say what to change to open rush from this file when the Website page cannot be used.
 
 ---
 

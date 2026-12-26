@@ -21,6 +21,8 @@
   /** "Nov 29": the term is in the page title, so dates drop the year. */
   var day = C.shortDate;
   function demerits(n) { return n === 1 ? '1 demerit' : n + ' demerits'; }
+  /** Demerits as typed: halves count (hours can be 7.5), to two decimals. NaN when it is not a number. */
+  function typedPoints(v) { return C.round2(parseFloat(v)); }
   function standingCls(s) { return s === 'bad' ? 'bad' : (s === 'warning' ? 'warn' : 'good'); }
   function standingLabel(s) { return s === 'bad' ? 'Bad' : (s === 'warning' ? 'Warning' : 'Good'); }
   function statusLabel(s) { return (S.statuses && S.statuses[s] && S.statuses[s].label) || cap(s); }
@@ -116,10 +118,11 @@
     if (v && ['good', 'warning', 'bad'].indexOf(v) === -1) return alert('Use good, warning or bad.');
     var reason = v ? (prompt('Reason (kept on record):', cur.reason || '') || '') : '';
     var rec = v ? { override: v, reason: reason, setBy: me.uid, setByName: me.name || '', setAt: new Date().toISOString() } : null;
-    PortalOps.db.ref('standing/' + term + '/' + uid).set(rec).then(function () {
+    PortalOps.requireSameTerm(term).then(function () { return PortalOps.db.ref('standing/' + term + '/' + uid).set(rec); }).then(function () {
       PortalOps.logChange(term, 'standing', uid, (v ? 'Standing override ' + v + ' for ' : 'Removed standing override for ') + name(uid) + (reason ? ': ' + reason : ''), me);
       return reload();
-    }).catch(function (err) { alert(err.message || 'Failed.'); });
+    }, function (err) { alert((err.message || 'Failed.') + (reason ? '\n\nYou typed: ' + reason : '')); })   // the prompt is gone, so the reason is shown once more
+      .catch(function (err) { alert(err.message || 'Failed.'); });
   }
 
   // ── Excuses ──
@@ -235,6 +238,7 @@
     $('exc-sel-count').textContent = n + ' selected';
   }
 
+  /** A request goes by its own semester: on a page left open over Start it can still be decided, and only there. */
   function decide(keys, decision) {
     if (!canEdit) return;
     var byKey = {};
@@ -274,17 +278,20 @@
   }
 
   function addAdjustment() {
-    if (!canEdit) return;
-    var uid = $('adj-uid').value, points = parseInt($('adj-points').value, 10), reason = $('adj-reason').value.trim(), date = $('adj-date').value || C.ymd(new Date());
+    var btn = $('btn-adj'); if (!canEdit || btn.disabled) return;
+    var uid = $('adj-uid').value, points = typedPoints($('adj-points').value), reason = $('adj-reason').value.trim(), date = $('adj-date').value || C.ymd(new Date());
     if (!uid) return setStatus('adj-status', 'Pick a brother.', 'error');
     if (isNaN(points) || points === 0) return setStatus('adj-status', 'Enter a non-zero change (negative = credit).', 'error');
     if (!reason) return setStatus('adj-status', 'Give a reason.', 'error');
-    var entry = Object.assign({ points: points, reason: reason, date: date, enteredBy: me.name || '' }, PortalOps.audit(me));
-    PortalOps.db.ref('adjustments/' + term + '/' + uid).push(entry).then(function () {
+    btn.disabled = true; setStatus('adj-status', 'Adding…');
+    PortalOps.requireSameTerm(term).then(function () {
+      return PortalOps.db.ref('adjustments/' + term + '/' + uid).push(Object.assign({ points: points, reason: reason, date: date, enteredBy: me.name || '' }, PortalOps.audit(me)));
+    }).then(function () {
       setStatus('adj-status', 'Added.', 'success'); $('adj-points').value = ''; $('adj-reason').value = '';
       PortalOps.logChange(term, 'adjustment', uid, (points > 0 ? '+' : '') + points + ' for ' + name(uid) + ': ' + reason, me);
       return reload();
-    }).catch(function (err) { setStatus('adj-status', err.message || 'Failed.', 'error'); });
+    }).catch(function (err) { setStatus('adj-status', err.message || 'Failed.', 'error'); })
+      .then(function () { btn.disabled = false; });
   }
 
   // ── Roll-over ──
@@ -294,16 +301,23 @@
     var uids = Object.keys(ro).sort(function (a, b) { return (ro[b].points || 0) - (ro[a].points || 0) || name(a).localeCompare(name(b)); });
     $('ro-list').innerHTML = uids.length ? uids.map(function (uid) {
       return '<li class="stack-row"><span class="ro-who"><span class="stack-row-title">' + esc(name(uid)) + '</span>' + (ro[uid].from ? '<span class="stack-row-meta"><span>From ' + esc(C.termName(ro[uid].from)) + '</span></span>' : '') + '</span>' +
-        (canEdit ? '<label class="ro-field"><span class="visually-hidden">Roll-over points for ' + esc(name(uid)) + '</span><input type="number" class="field ro-input" data-uid="' + esc(uid) + '" value="' + esc(ro[uid].points || 0) + '"></label>' : '<span class="stack-row-key">' + esc(ro[uid].points || 0) + '</span>') + '</li>';
+        (canEdit ? '<label class="ro-field"><span class="visually-hidden">Roll-over points for ' + esc(name(uid)) + '</span><input type="number" step="any" class="field ro-input" data-uid="' + esc(uid) + '" value="' + esc(ro[uid].points || 0) + '"></label>' : '<span class="stack-row-key">' + esc(ro[uid].points || 0) + '</span>') + '</li>';
     }).join('') : '<li class="section-empty">Nothing carried in.</li>';
     $('ro-list').querySelectorAll('.ro-input').forEach(function (inp) {
       var uid = inp.getAttribute('data-uid'), orig = inp.value;
       inp.addEventListener('change', function () {
         if (!canEdit) return;
-        var v = parseInt(inp.value, 10); if (isNaN(v) || String(v) === orig) return;
-        PortalOps.db.ref('rollover/' + term + '/' + uid).update({ points: v, updatedBy: me.uid, updatedAt: new Date().toISOString() }).then(function () {
+        var v = typedPoints(inp.value); if (inp.disabled || isNaN(v) || String(v) === orig) return;
+        inp.disabled = true;
+        PortalOps.requireSameTerm(term).then(function () {
+          var put = { points: v, updatedBy: me.uid, updatedAt: new Date().toISOString() };
+          // "Set to 0: pledged in Fall 2026 (was 9)" (OpsCore.pledgedLastTerm) is not true any more, and the brother reads it on Stats.
+          if (/^Set to 0: /.test(ro[uid].note || '')) put.note = 'Corrected by Standards';
+          return PortalOps.db.ref('rollover/' + term + '/' + uid).update(put);
+        }).then(function () {
           PortalOps.logChange(term, 'rollover', uid, 'Roll-over for ' + name(uid) + ' changed ' + orig + ' → ' + v, me); orig = String(v); return reload();
-        }).catch(function (err) { alert(err.message || 'Failed.'); inp.value = orig; });
+        }, function (err) { alert('Roll-over ' + v + ' for ' + name(uid) + ' was not saved. ' + (err.message || '')); inp.value = orig; })   // the box shows what is stored
+          .catch(function (err) { alert(err.message || 'Failed.'); }).then(function () { inp.disabled = false; });
       });
     });
   }

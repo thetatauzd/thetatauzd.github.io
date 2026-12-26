@@ -136,7 +136,7 @@ function page(opts) {
   var ctx = {
     console: { log: function () {}, error: function () {}, warn: function () {} }, Promise: Promise, JSON: JSON, Object: Object, Array: Array, String: String,
     Number: Number, RegExp: RegExp, Math: Math, Date: Date, Error: Error, isFinite: isFinite, isNaN: isNaN, parseFloat: parseFloat, parseInt: parseInt,
-    encodeURIComponent: encodeURIComponent, document: doc, firebase: db.firebase,
+    encodeURIComponent: encodeURIComponent, document: doc, firebase: db.firebase, setTimeout: setTimeout, clearTimeout: clearTimeout,
     fetch: function (url, o) {
       var body = null;
       try { body = JSON.parse(o && o.body); } catch (e) { body = null; }
@@ -354,7 +354,7 @@ t(function () {
   w.ledger.S27.U1.earlyalum_S27 = { type: 'charge', item: 'Early Alumnus fee', amount: 90, dueDate: DUE, date: '2027-01-10', accruesLate: true, createdBy: 'TR1', createdAt: SENT };
   return buPage(ADMIN, w).then(function (p) {
     return p.decide('U1', 'approved').then(function () {
-      eq('a second fee: the OpsCore message is shown and nothing is written', [p.db.log.updates.length, p.text('ea-status'), p.log.confirms.length], [0, 'He already has an Early Alumnus fee in S27.', 0]);
+      eq('a second fee: the OpsCore message is shown and nothing is written', [p.db.log.updates.length, p.text('ea-status'), p.log.confirms.length], [0, 'He already has an Early Alumnus fee in Spring 2027.', 0]);
       return p.decide('U2', 'approved', '2999-01-01');
     }).then(function () {
       eq('a meeting date after today: refused, nothing written', [p.db.log.updates.length, p.text('ea-status')], [0, 'The meeting date cannot be after today.']);
@@ -552,7 +552,7 @@ t(function () {
 
 // ── 5b2. The semester or his money changed since the page read them: a tab opened before Start and used after it, or a
 // payment recorded while the confirm is open, stops the decision with nothing written ──
-var STALE_TERM = 'The semester changed since this page loaded. Reload the page.';
+var STALE_TERM = 'Spring 2027 has started. Reload this page, then send it again.';
 var STALE_LEDGER = 'His Spring 2027 charges or payments changed since this page read them. Reload the page.';
 function startS27(db) { return db.firebase.database().ref().update({ 'settings/currentTerm': 'S27' }); }
 t(function () { return buPage(ADMIN, world('F26')).then(function (p) {
@@ -602,7 +602,7 @@ t(function () { return buPage(ADMIN, world('S27')).then(function (p) {
     p.q('#apply-list .apply-btn')[0].fire('click');
     return flush().then(function () {
       eq('Apply from a tab opened before a later term started: nothing written, reload',
-        [p.db.log.updates.length - n0, p.text('apply-status'), p.db.read('users/U5').status], [0, STALE_TERM, 'active']);
+        [p.db.log.updates.length - n0, p.text('apply-status'), p.db.read('users/U5').status], [0, STALE_TERM.replace('Spring', 'Fall'), 'active']);
     });
   });
 }); });

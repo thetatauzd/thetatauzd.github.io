@@ -3,24 +3,16 @@
 File locations (old tracker sheets, Budget, form responses, Apps Script projects): exec Drive →
 "Portal handoff: file locations". Ask the Technology Chair for access.
 
-## End of semester (do this first, before Start of semester)
-Do this BEFORE Start: the Treasurer and Demerits pages show the current term only, so anything left in the old term has
-no page to settle it (the Treasurer can only charge it again in the new term: officer guide, Treasurer, Mistakes).
-1. Treasurer: record every payment, refund or re-record any Overpaid credit, and decide on the carry. Balances not
-   carried stay owed in the closed term. Standards: rule on every pending excuse (they cannot carry). Scribe: publish the last
-   chapter's minutes (Write minutes works on the current semester only). Service Chair and
-   Professional Development Chair: approve or deny every pending entry.
-2. Demerits → **Download term backup (JSON)** → save to the exec-only Drive folder "Portal backups/<term>" (it holds
-   every excuse reason and photo, and every brother's demerits and balances), never a folder brothers can open.
-3. Treasurer → **Export to Excel** → the same exec-only folder.
-4. Family Tree → Export picture → **Download a backup file** (once a semester; officers-only Drive folder).
+Do the first three parts in this order. Semester Setup says by itself when a semester still has to be started (from January 1 and
+August 1), which one is next, and in its preview what is still open and what Start will change. The examples below are the start
+of Spring 2027; the pages name the right semesters themselves.
 
-## Brother updates (before the semester: December for spring, July for fall)
-1. **Semester Setup → Brother updates** card (settings capability): **Opens on** starts on today in the month before
-   the semester (else on its first day); press **Open the window** (or pick another day first). Once it is open the box shows its day and the button says **Change the
+## Brother updates (a month before: December for spring, July for fall)
+1. **Semester Setup → Brother updates** card (settings capability): press **Open the window**. Brothers are asked from
+   the day in **Opens on** (filled in with today in December and July; pick a later day if you want). Once it is open the box shows its day and the button says **Change the
    opening day**: never move an open window to a later day, it stops the window until then. Do it BEFORE Start: the card opens only the window of the semester after
    the current one, so once a semester has started its window can no longer be opened. Every Active, Co-op and Abroad
-   brother and every pledge is asked when he opens the portal; Alumni are not. The voting pages, sign-in, the Event
+   brother and every pledge is asked when they open the portal; Alumni are not. The voting pages, sign-in, the Event
    timer and Attendance are never taken over (the list is in `js/auth.js` and `OpsCore.UPDATE_EXEMPT`: add any new
    voting or live-event page to both).
 2. **Brother updates** (Chapter Ops): follow up on **Not sent yet** (Fill in for him if he asks), record the Early
@@ -29,48 +21,94 @@ no page to settle it (the Treasurer can only charge it again in the new term: of
 4. The window stays open all semester, until the next one opens. An update a brother sends after Start is not applied
    by Start: an admin applies its status change on Brother updates, one at a time.
 
-## Start of semester (Technology Chair + Standards Chair, the week before the first chapter)
-0. **Treasurer → Balances → Dues to fix**, BEFORE Start: reverse or refund the dues of every brother who is Co-op,
-   Abroad or Alumni for the closing term. After Start the Treasurer page works on the new term only, and unpaid flagged dues are carried into a
-   "<term> balance" charge that cannot be reversed (only waived whole). A brother who owed the closing term's dues as a
-   brother and became Alumni at its end (he graduated) needs nothing: his row goes away at Start.
-1. **User Management**: approve pending sign-ups. Start (step 3) applies the new statuses from the brothers' updates,
-   Early Alumnus approvals and passed graduations, so set by hand only a status none of those gives. Brothers
-   initiated in the closing term show **Pledged in** = that term (set when a pledge is made Active). Check it before
-   Start in step 3, including for anyone initiated this term who signed up and was approved after initiation
-   (approving does not set it): once the term is closed it cannot be set for it.
-2. **User Management**: positions for the new exec board, chairs and directors. Remove positions from people who left them.
-3. **Semester Setup → 1**, signed in as an admin (the Regent, Vice-Regent or Standards Chair by position, or the
-   Technology Chair once made admin by hand: see Admin succession): Start needs an admin whenever statuses change at
-   Start, and they nearly always do. Start needs the settings capability;
-   carrying balances and charging dues need finance, which every exec position holds. Enter the new term code (F27 /
-   S27: it must be new and later than the current one), label, dates (the **start date is required**) and the dues
-   due date → **Preview**. The preview lists what is still open in the closing term, each linked to its page. Settle
-   it, then Preview again.
-   CHECK: the preview lists last term's real service shortfalls, normally a handful of brothers, not everyone. A
-   roll-over needs the brother active both before and after Start (back from Co-op or Abroad: none).
-   CHECK: the status changes. A brother whose graduation term has passed and who did not answer becomes Alumni. To
-   keep his status, fill in his update on Brother updates before Start (open the window first if it is not open), or
-   set him back on User Management after Start. Dues follow the new statuses and never go to an approved Early
-   Alumnus. If the preview says the status changes cannot be read, Start is held for everyone: the database rules may
-   not be published, or the account lacks Member records.
-   Once the weekly emails are on (a test at regent@ since 2026-12-25), and also during the test: finish the End of semester steps, let the Wednesday evening run pass and start
-   on the Thursday. What changes between that run and the start is emailed to nobody.
-   Then **Start the semester**. There is no undo, so check the preview carefully. Closing saves the term's numbers
-   and its pledge list.
-4. **Semester Setup → 2** (creating events needs the attendance or standards capability, or admin): weekly chapters (first and last date, day, time, skipped weeks) → **Add these to the list
-   below** → fix titles and types (voting chapters!) → add rush events, initiation, philanthropy, committee meetings →
+## End of semester (before Start)
+After Start the Treasurer, Demerits and Attendance pages show the new semester only, so what is left open there has no page to settle it
+(the Treasurer can only charge the money again: officer guide, Treasurer, Mistakes). Service and PD hours that were already sent can still be
+approved, but the roll-over does not follow: Standards corrects it on Demerits. **Preview** on Semester Setup lists most of what is open. It
+changes nothing, so press it as often as you like.
+1. Everybody: tell the chapter a last day to send service and PD hours. After Start nobody can send hours from the old semester.
+2. Scribe: **Save attendance** for every event that has passed, and remove an event that did not take place. After Start its roll can never
+   be saved. Publish the last chapter's minutes.
+3. Standards: rule on every pending excuse (they cannot carry).
+4. Service Chair and Professional Development Chair: approve or deny every pending entry.
+5. Treasurer: record every payment, refund or re-record any Overpaid credit. **Balances → Dues to fix**: reverse or refund the dues of
+   every brother who is Co-op, Abroad or Alumni for the closing semester; carried along they become a "Fall 2026 balance" that cannot
+   be reversed, only waived whole. A brother who owed the dues as a brother and became Alumni at the end (he graduated) needs nothing:
+   his row goes away at Start.
+6. Backups, to the exec-only Drive folder "Portal backups/<term>", never a folder brothers can open: Demerits → **Download term
+   backup (JSON)** (every excuse reason, demerit and balance; not the photos, those are only in the zip of Semester Setup, step 3) and Treasurer →
+   **Export to Excel**. Family Tree → Export picture → **Download a backup file** (officers-only Drive folder).
+
+## Start of semester (the week before the first chapter)
+Who: an admin, so the Regent, the Vice-Regent or the Standards Chair (or the Technology Chair, once made admin by hand). Start needs
+one whenever a status changes, and that is nearly always. Everything else it needs, every exec position has.
+
+1. **User Management**:
+   - **New officers** first: give them their positions (Edit). Then take the old positions away, also from everyone who graduates: an
+     Alumnus keeps what a position lets them open until somebody takes it away.
+   - **Sign-ups**: check the name and roll, choose the answer under **Approve as**, then **Approve**. For a brother the answer says when
+     they pledged ("New brother, pledged Fall 2026"), which decides their hours and dues.
+   - **Pledges who have been initiated**: change their status from Pledge to **Active, pledged Fall 2026** (the semester that is ending). They
+     then start the next one at 0 demerits. A pledge who is initiated only after Start stays Pledge: step 6.
+   - Leave a brother on Co-op or Abroad as they are: Start brings back whoever says so in their update. The preview names those who sent
+     none ("Still Co-op or Abroad: no update sent"). Set Active by hand before Start, they
+     would carry demerits for hours they did not owe. Set by hand only a status that no update, Early Alumnus approval or passed
+     graduation gives.
+2. **Semester Setup → 1 Start a new semester**. The page shows the next semester ("Spring 2027 (S27)"); nobody types it.
+   - Check **Starts** and **Ends**, and the year of each, against the university calendar: the days filled in are only a suggestion. Hours
+     dated before Starts are refused.
+   - **Dues due** is empty. Fill it in only when the Treasurer has the day from the national invoice. Left empty, Start charges no dues and
+     the Treasurer charges them when the invoice arrives. Dues charged with a wrong day have to be reversed one person at a time.
+   - Leave the three boxes ticked. Without the first one nobody carries demerits in.
+   - Press **Preview** and read it from top to bottom:
+     - **Still open in Fall 2026**: settle it on the page each line links to, then press Preview again.
+     - **Start at 0: pledged Fall 2026**: everybody who was initiated in the semester that is ending has to be here.
+     - **Still pledges**: only those whose initiation is still to come. Anyone initiated already: step 1, then Preview again.
+     - **Carry demerits in**: the brothers who fell short of their service or PD hours. This can be a long list. Those with hours
+       still waiting come first: approve or deny them, then press Preview again. Somebody who pledged this semester does not belong here: press
+       **Pledged Fall 2026: start at 0** next to the name (saved at once). "Marked as pledged in Spring 2026" stands there instead of the button for
+       somebody marked with another semester: if that is wrong, correct **Pledged in** on User Management, then press Preview again. A line such as "Co-op until Dec 20" means they may not have owed the hours, and
+       "Their sign-up was approved Jan 5" that they could not send any here before: ask them, then you decide. Take the tick off and that person
+       carries nothing.
+     - The **status changes**. A brother whose graduation term has passed and who did not answer becomes Alumni. To keep their status, fill
+       in their update on Brother updates before Start (open the window first if it is not open), or set them back on User Management
+       after Start. Dues follow the new statuses and never go to an approved Early Alumnus.
+     - **Still Co-op or Abroad: no update sent**: Start leaves them as they are. If somebody is back, fill in their update on Brother
+       updates first (open the window first if it is not open), then press Preview again.
+     - **Alumni who still have access**: take their positions away on User Management. Start does not do it.
+   - No Start button? The preview says why: only an admin can start when a status changes, or the status changes cannot be read (the
+     database rules may not be published, or the account lacks Member records).
+   - Once the weekly emails are on (a test at regent@ since 2026-12-25), and also during the test: let the Wednesday evening run pass and
+     start on the Thursday. What changes between that run and the start is emailed to nobody.
+   - Press **Start the semester** right after a Preview you have read, read the question, press OK. There is no undo. If anything
+     changed since the preview it starts nothing and asks for a new Preview. Nobody else saves anything while you press it, above all the
+     Treasurer: a payment recorded in that very second can be missing from the balance that moves over.
+   - Ask the officers to reload the portal pages they have open. A page left open refuses whatever is meant for the current semester (new
+     hours, excuses, charges, payments, rolls, demerits): it says "Spring 2027 has started. Reload this page, then send it again." Only a decision on
+     something already sent (hours, an excuse) is still saved, under the semester it was sent for. It does not change a roll-over any more: if
+     hours are approved late, Standards corrects the roll-over on Demerits.
+   - A wrong first or last day can be corrected afterwards: **Change the dates** at the top of Semester Setup.
+3. **Semester Setup → 2** (creating events needs the attendance or standards capability, or admin): weekly chapters (first and last date, day, time, weeks with no meeting typed like 2027-03-14) → **Add these to the list
+   below** → fix titles and types (**Voting Chapter** is only for the voting sessions after rush events; a weekly chapter with a vote in it stays a Chapter Meeting) → add rush events, initiation, philanthropy, committee meetings →
    **Create these events**.
-5. **Treasurer**: confirm dues were charged, or charge them when the national invoice arrives.
-6. **Marshal**: create the pledge class after bid day.
-7. **Semester Setup → 3** (admin): download the zip of the closed semester's photos to the exec-only Drive folder
-   "Portal backups/<term>" (it holds every excuse reason and photo, and every brother's demerits and balances), never a
-   folder brothers can open, then **Clear photos**.
+4. **Treasurer**: confirm dues were charged, or charge them when the national invoice arrives. Whoever is approved or made Active after
+   the dues were charged has not been charged yet: **Charge people you pick**. **Charge PNM dues** leaves out a pledge of last semester, who paid them then.
+5. **Marshal**: create the pledge class after bid day.
+6. **Pledges of last semester who are initiated only now**: once they are initiated, User Management → status → **Active, pledged Fall
+   2026 (initiated late)**. They start at 0 demerits and are regular brothers from now on: all service hours, PD hours, brother dues. If this
+   semester's dues have been charged already: Treasurer → **Charge people you pick** → Brother dues. If not, there is nothing to do: **Charge
+   dues to all active** includes them. No PNM dues again.
+7. **Semester Setup → 3** (admin): **Download zip** of the closed semester's photos to the exec-only Drive folder
+   "Portal backups/<term>" (the zip is the only copy of the photos), never a folder brothers can open, then **Clear photos**.
 8. **Chapter Settings**: change numbers only if the bylaws changed. Write the bylaw section in the note.
 
+Found out later that somebody pledged last semester, after they started with demerits? User Management → **Pledged in** → last
+semester. That sets what they carried to 0, and last semester then asks them for the pledge hours only. Picked the wrong person? Set it back to
+**none**: last semester no longer counts them as a pledge, but their roll-over stays 0. The question says what it was: Standards types it in again on Demerits.
+
 ## Officer change (elections)
-- User Management → edit positions on the old and the new holder. Permissions update the next time each person loads
-  a page.
+- User Management → **Edit**: give the new officers their positions first, then take the old ones away. A change that would
+  leave the portal without an admin is refused. Permissions update the next time each person loads a page.
 - Only an admin can give a position `settings`, `standards`, `tree` or `members` (Chapter Settings → Positions). If the chapter
   changed what a position may do, press **Recompute permissions from positions** on User Management afterwards. Until then their stored permissions are the old ones.
 - After initiation: the Marshal or any exec officer adds the new class to the Family Tree (menu → Family tree →
@@ -92,11 +130,13 @@ no page to settle it (the Treasurer can only charge it again in the new term: of
   entered on User Management (2026-12-22).
 - Still to do, in order: open the Spring 2027 window (Opens on today) and do the Brother List first-send check on your
   own row (it starts with your own update sent with your phone written with `+1`, then you clear your own Phone cell in
-  the Brother List by hand, because a phone that differs only in format is never listed); settle **Dues to fix**; then
-  Start. The details are in `exec-handover.md` → Owner-only
-  steps.
-- Set **Pledged in** to F26 on User Management for the brothers initiated this fall, including any approved after
-  initiation, BEFORE pressing Start for S27.
+  the Brother List by hand, because a phone that differs only in format is never listed). The details are in
+  `exec-handover.md` → Owner-only steps. Then the parts above, in order.
+- Right after this version of the site is live: `ops-core.js` changed, so paste the script at regent@ again
+  (`node scripts/regent-script.js --weekly | pbcopy`, steps in `portal/apps-script/README.md`). Until then the script there works with its old copy.
+- Every brother initiated this fall has to show **Pledged in** Fall 2026 on User Management, also anyone approved after
+  initiation. The preview lists them under "Start at 0: pledged Fall 2026". Fall pledges whose initiation is in January stay
+  Pledge until then (Start of semester, step 6).
 
 ## Admin succession (do this BEFORE the Technology Chair graduates)
 1. The incoming Technology Chair signs in to the portal once (creates their account) and is approved.
