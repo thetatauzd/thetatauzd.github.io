@@ -80,7 +80,8 @@ p = plan(ics(one('c1', '20270119T010000Z', 'Chapter #1'), c2, sp), taken); eq('t
 p = plan(ics(c2, sp), taken); eq('nor when it is gone from the calendar', [p.rows, p.gone], [[], []]);
 p = plan(ics(c1, sp), site); eq('deleted on the calendar: said, never removed', [p.rows, p.gone], [[], [{ key: 'chapter_2', title: 'Chapter 2', date: '2027-01-31' }]]);
 var hand = JSON.parse(JSON.stringify(site)); hand.chapter_1.date = '2027-01-19'; eq('a day changed by hand on the site is not undone', plan(base, hand).rows, []);
-p = plan(ics(one('c1', '20270120T010000Z', 'Chapter #1'), c2, sp), hand); eq('and when the calendar moves too, the officer decides', [show(p), p.rows[0].why], [['- =chapter_1 2027-01-19 20:00'], 'Moved on the calendar. The site has it on Tue Jan 19 at 8:00 PM.']);
+p = plan(ics(one('c1', '20270120T010000Z', 'Chapter #1'), c2, sp), hand); eq('and when the calendar gets the same day there is nothing to do', [p.rows, p.names, p.gone], [[], [], []]);
+p = plan(ics(one('c1', '20270121T010000Z', 'Chapter #1'), c2, sp), hand); eq('and when the calendar moves to another day, the officer decides', [show(p), p.rows[0].why], [['- =chapter_1 2027-01-20 20:00'], 'Moved on the calendar. The site has it on Tue Jan 19 at 8:00 PM.']);
 p = plan(ics(one('c1', '20270118T010000Z', 'Canceled: Chapter #1'), c2, sp), site); eq('a new title is said, nothing is changed', [p.rows, p.names], [[], [{ key: 'chapter_1', title: 'Chapter 1', date: '2027-01-17', calendar: 'Canceled: Chapter #1' }]]);
 eq('only a word added: nothing to say', plan(ics(one('c1', '20270118T010000Z', 'Chapter #1 (Pinning)'), c2, sp), site).names, []);
 p = plan(ics(one('c1', '20270619T010000Z', 'Chapter #1'), c2, sp), site); eq('moved out of the semester: said, not ticked', [show(p), /outside the semester/.test(p.rows[0].why)], [['- =chapter_1 2027-06-18 21:00'], true]);
@@ -141,6 +142,33 @@ p = plan(ics(one('w', '20270117T203000', 'Chapter Meeting', ['RRULE:FREQ=WEEKLY;
 p = plan(ics(one('w', '20270117T203000', 'Chapter Meeting', ['RRULE:FREQ=WEEKLY;COUNT=5;BYDAY=SU', 'EXDATE:20270131T203000'])), site); eq('... one evening off and one more at the end is not a move', [show(p), p.gone.length], [['- chapter 2027-02-14 20:30'], 1]);
 eq('a monthly entry says so, also when the title is not clear', /^Not sure what this is\. Look at it: it repeats/.test(plan(ics(one('m', '20270113T190000', 'Philanthropy Committee', ['RRULE:FREQ=MONTHLY']))).rows[0].why), true);
 eq('one that began last semester and still runs is named; one that ended, a birthday and a readable one are not', plan(ics(one('m', '20260909T190000', 'Philanthropy Committee', ['RRULE:FREQ=MONTHLY']), one('n', '20260909T190000', 'Rush Committee', ['RRULE:FREQ=MONTHLY;UNTIL=20261130T000000Z']), one('o', '20260909T190000', 'Social Committee', ['RRULE:FREQ=MONTHLY;COUNT=3']), one('b', '20200909', "Ann's Birthday", ['RRULE:FREQ=YEARLY']), one('w', '20260909T190000', 'Chapter', ['RRULE:FREQ=WEEKLY']))).unread, ['Philanthropy Committee']);
+
+eq('a word like that behind the "+" counts for the whole title', ['Chapter #3 + Pinning (CANCELLED)', 'Chapter #3 + Pinning - cancelled', 'Speed Dating (Rush) + Voting - CANCELLED', 'Info Night #1 (Rush) + Dinner (optional)', 'Chapter #3 + Voting (if needed)'].filter(function (t) { return C.suggest(t).some(function (x) { return x.sure || !x.why; }); }), []);
+eq('and "Chapter #3 + Pinning" stays ticked', C.suggest('Chapter #3 + Pinning')[0].sure, true);
+// Its entry was deleted: another one of that name is the same event only when nothing speaks against it
+var april = one('i', '20270410T220000Z', 'Initiation'), jan = one('d', '20270110T220000Z', 'Initiation (deferred PNMs) + Chapter #1');
+site = save({}, plan(ics(april))); p = plan(ics(jan), site);
+eq('the initiation is not moved to the deferred one in January', [show(p)[0], p.rows[0].why], ['- =initiation 2027-01-10 17:00', 'The site has it on Sat Apr 10 at 6:00 PM, which is not on the calendar any more. Tick it to move it to this day. The calendar calls it "Initiation (deferred PNMs) + Chapter #1".']);
+p = plan(ics(one('j', '20270409T220000Z', 'Initiation (setup)')), site); eq('nor to its setup', show(p), ['- =initiation 2027-04-09 18:00']);
+p = plan(ics(one('j', '20261229T220000Z', 'Initiation')), site); eq('nor to a day before the semester', show(p), ['- =initiation 2026-12-29 17:00']);
+p = plan(ics(one('j', '20270411T220000Z', 'Initiation')), site); eq('made again with a clear title: ticked, and it does not ask to tick it', [show(p), p.rows[0].why], [['x =initiation 2027-04-11 18:00'], 'The site has it on Sat Apr 10 at 6:00 PM, which is not on the calendar any more.']);
+site = save({}, plan(ics(c5))); p = plan(ics(one('x5', '20270224T013000Z', 'Chapter #5 (CANCELLED)')), site); eq('a chapter made again as cancelled is not ticked', show(p), ['- =chapter_5 2027-02-23 20:30']);
+site = save({}, plan(ics(one('sp', '20270129T000000Z', 'Speed Dating (Rush) + Voting')))); p = plan(ics(one('s2', '20270130T000000Z', 'Speed Dating (Rush) (CANCELLED) + Voting')), site); eq('nor is its vote', show(p).filter(function (r) { return r[0] === 'x'; }), []);
+// One entry that becomes two events
+site = save({}, plan(ics(c5))); var both = ics(one('c5', '20270222T013000Z', 'Initiation + Chapter #5')); p = plan(both, site);
+eq('a chapter that got an initiation: only the initiation is new', [p.rows.map(function (r) { return (r.on ? 'x ' : '- ') + r.type + ' ' + r.title + ' ' + r.cal.id; }), p.already, p.none.indexOf('initiation')], [['- initiation Initiation c5+2'], 1, -1]);
+p.rows[0].on = true; site = save(site, p); p = plan(both, site); eq('and after Save both are known', [p.rows, p.already, p.names, p.gone], [[], 2, [], []]);
+site = save({}, plan(ics(c5))); site.chapter_5.recorded = true; p = plan(ics(one('n5', '20270222T013000Z', 'Initiation + Chapter #5')), site);
+eq('made again after the roll was taken: the chapter says it is on the site', [show(p), /The site already has Chapter 5 on Sun Feb 21 at 8:30 PM\. Is it the same\?$/.test(p.rows.filter(function (r) { return r.type === 'chapter'; })[0].why)], [['- initiation 2027-02-21 20:30', '- chapter 2027-02-21 20:30'], true]);
+site = save({}, plan(ics(april))); p = plan(ics(april, one('d', '20270117T220000Z', 'Initiation (deferred PNMs)')), site); eq('a second one of a name says what the site has, behind its own reason', p.rows[0].why, 'Read the title: does everyone have to be there? The site already has Initiation on Sat Apr 10 at 6:00 PM. Is it the same?');
+// The calendar has come to where the site is
+ev = { p: { title: 'Philanthropy Event', type: 'philanthropy', date: '2027-02-20', time: '10:00', cal: { id: 'p', was: '2027-02-20  Philanthropy Event' } } };
+p = plan(ics(one('p', '20270220T150000Z', 'Philanthropy Event')), ev); eq('an entry that gets the time typed on the site: nothing to do', [p.rows, p.already], [[], 1]);
+p = plan(ics(sp)); p.rows.forEach(function (r) { r.on = true; }); site = save({}, p); site[Object.keys(site).filter(function (k) { return site[k].type === 'voting'; })[0]].time = '22:30';
+p = plan(ics(one('sp', '20270128T233000Z', 'Speed Dating (Rush) + Voting')), site); eq('an evening that starts earlier moves the event, not its vote', [show(p), p.already], [['x =speed_dating 2027-01-28 18:30'], 1]);
+// Birthdays behind other signs
+p = plan(ics(one('a', '20270208T013000Z', "Chapter #3 - Ann's Birthday"), one('b', '20270213T000000Z', "Speed Dating (Rush) - Ann's bday"), one('c', '20270222T013000Z', "Chapter #5, Ann and Ben's birthday"), one('d', '20270301T013000Z', "Chapter #8 \u2013 Ann Smith (birthday)"), one('e', '20270308T013000Z', "Ann & Ben's birthday: Chapter #9")));
+eq('the event stays, unticked, and no name does', [show(p), p.rows.map(function (r) { return r.title; }), /Ann|Ben|Smith|irthday|bday/.test(JSON.stringify(p))], [['- chapter 2027-02-07 20:30', '- rush 2027-02-12 19:00', '- chapter 2027-02-21 20:30', '- chapter 2027-02-28 20:30', '- chapter 2027-03-07 20:30'], ['Chapter 3', 'Speed Dating', 'Chapter 5', 'Chapter 8', 'Chapter 9'], false]);
 
 // ── A whole spring: every kind of entry the chapter writes ──
 var SPRING = ics(one('i', '20270110T220000Z', 'Initiation (deferred PNMs) + Chapter #1'), one('l', '20270113T000000Z', 'Chapter Lock-In'), one('s1', '20270118T010000Z', 'Chapter #1'), one('b', '20270120', "Ann's Birthday"),
@@ -241,6 +269,18 @@ async function setup(db, uid, text, o) {
   db = makeDb(world()); p = await setup(db, 'AD', ics(one('a', '20270201T170000Z', 'Rush Event'), one('b', '20270201T230000Z', 'Rush Event'))); await p.click('btn-cal'); eq('two of one name on one day: asked', p.list(), ['- Rush Event', '- Rush Event']);
   p.rows()[0].querySelector('.d-on').checked = true; p.rows()[0].querySelector('.d-on').fire('change'); await p.click('btn-draft-create'); p.tick('Rush Event', true); await p.click('btn-draft-create');
   eq('ticked one after the other, both are saved', Object.keys(db.get('events/S27')).map(function (k) { return db.get('events/S27/' + k + '/time'); }), ['12:00', '18:00']);
+
+  // A chapter that was on the site already is moved by hand to the day of a new row
+  db = makeDb(world({ events: { S27: { chapter_4: { title: 'Chapter 4', type: 'chapter', date: '2027-02-14', time: '19:00' } } } })); p = await setup(db, 'AD', ics(one('c5', '20270217T003000Z', 'Chapter #5'))); await p.click('btn-cal'); p.tick('Chapter 5', true);
+  await p.ops.db.ref('events/S27/chapter_4').update({ date: '2027-02-16', time: '19:30' }); await settle(); await p.click('btn-draft-create');
+  eq('no second chapter that evening', [Object.keys(db.get('events/S27')), /^Nothing was saved: the site has changed/.test(p.text('draft-status'))], [['chapter_4'], true]);
+  // Weekly meetings after the calendar: the day a chapter is moving to counts
+  db = makeDb(world({ events: { S27: { chapter_2: { title: 'Chapter 2', type: 'chapter', date: '2027-02-21', time: '20:30', cal: { id: 'c2', was: '2027-02-21 20:30 Chapter #2' } } } } })); p = await setup(db, 'AD', ics(one('c2', '20270301T013000Z', 'Chapter #2'))); await p.click('btn-cal');
+  p.$('wk-first').value = '2027-02-28'; p.$('wk-last').value = '2027-03-14'; p.$('wk-day').value = '0'; p.$('wk-skip').value = ''; await p.click('btn-wk-fill');
+  eq('no weekly meeting is added on it', p.rows().map(function (r) { return r.querySelectorAll('.d-meta')[0].textContent; }), ['Sun Feb 28', 'Sun Mar 7', 'Sun Mar 14']);
+  // An other entry that somebody typed by hand
+  db = makeDb(world({ events: { S27: { gala: { title: 'Gala', type: 'other', date: '2027-04-17', time: '19:00' } } } })); p = await setup(db, 'AD', ics(one('g', '20270417T230000Z', 'Gala'), one('h', '20270418T230000Z', 'Picnic'))); await p.click('btn-cal');
+  eq('is on the site, and cannot be added again', p.all('.cal-add-one').map(function (b) { return b.textContent + ' ' + b.disabled; }), ['on the site true', 'add to the list false']);
 
   // An entry without demerits that has some after all
   db = makeDb(world()); p = await setup(db, 'AD', ics(one('g', '20270417T230000Z', 'Gala'))); await p.click('btn-cal');

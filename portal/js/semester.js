@@ -104,13 +104,13 @@
       on('.d-edit', 'click', function () { d.open = true; renderDrafts(); $('draft-tbody').querySelectorAll('tr[data-i]')[drafts.indexOf(d)].querySelector('.d-title').focus(); });
     });
   }
-  /** New rows remember what was on the site when they came into the list, so that Save sees what somebody else added since. */
-  function listed(rows) { var known = {}; Object.keys(events).forEach(function (k) { known[k] = true; }); rows.forEach(function (d) { d.known = known; }); return rows; }
-  /** Somebody else has put this one on the site since: the same day and title, or for a chapter any chapter of that day. */
+  /** New rows remember which events were on the site, and on which day, when they came into the list: Save sees what somebody else added or moved since. */
+  function listed(rows) { var known = {}; Object.keys(events).forEach(function (k) { known[k] = events[k].date || ''; }); rows.forEach(function (d) { d.known = known; }); return rows; }
+  /** Somebody else has put this one on the site since, or moved it there: the same day and title, or for a chapter any chapter of that day. */
   function twin(d) {
     return Object.keys(events).some(function (k) {
       var ev = events[k];
-      return !(d.known || {})[k] && (ev.date || '') === (d.date || '') && (CalendarCore.sameKey(ev.title) === CalendarCore.sameKey(d.title) || (d.type === 'chapter' && ev.type === 'chapter'));
+      return (d.known || {})[k] !== (ev.date || '') && (ev.date || '') === (d.date || '') && (CalendarCore.sameKey(ev.title) === CalendarCore.sameKey(d.title) || (d.type === 'chapter' && ev.type === 'chapter'));
     });
   }
   function sortDrafts() { drafts.sort(function (a, b) { return (String(a.date || '9999') + (a.time || '')).localeCompare(String(b.date || '9999') + (b.time || '')); }); }
@@ -185,9 +185,9 @@
   /** Each button is off only while its entry is in the list or on the site. */
   function markOthers() {
     $('cal-others-list').querySelectorAll('.cal-add-one').forEach(function (b) {
-      var id = others[+b.getAttribute('data-i')].cal.id;
-      function has(x) { return !!x.cal && x.cal.id === id; }
-      var here = drafts.some(has), there = C.values(events).some(has);
+      var o = others[+b.getAttribute('data-i')];
+      function has(x) { return !!x.cal && x.cal.id === o.cal.id; }
+      var here = drafts.some(has), there = C.values(events).some(function (e) { return has(e) || (e.date === o.date && CalendarCore.sameKey(e.title) === CalendarCore.sameKey(o.title)); });   // or typed by hand
       b.disabled = here || there; b.textContent = there ? 'on the site' : here ? 'in the list' : 'add to the list';
     });
   }
@@ -209,7 +209,7 @@
     C.values(events).forEach(function (e) { if (e.type === 'chapter' && e.date) taken[e.date] = true; });
     var added = 0, rows = [];
     dates.forEach(function (d) {
-      if (taken[d] || drafts.some(function (x) { return x.date === d && x.type === 'chapter'; })) return;
+      if (taken[d] || drafts.some(function (x) { return x.date === d && (x.key ? events[x.key] || {} : x).type === 'chapter'; })) return;
       existing++; added++;
       rows.push({ title: pattern.replace('{n}', existing), date: d, time: $('wk-time').value || null, type: 'chapter', on: true, weekly: true });
     });
@@ -223,7 +223,7 @@
     var named = drafts.filter(function (d) { return (d.title || '').trim(); }), picked = named.filter(function (d) { return d.on; });
     if (!picked.length) return setStatus('draft-status', named.length ? 'Nothing is ticked.' : 'The list is empty.', 'error');
     if (picked.some(function (d) { return !d.key && !d.type; })) return setStatus('draft-status', 'Pick a type for every event that is ticked.', 'error');
-    var missing = picked.filter(function (d) { return !d.date; }), made = [], moved = [], updates = {};
+    var missing = picked.filter(function (d) { return !d.date; }), made = 0, moved = [], days = {}, updates = {};
     if (missing.length && !confirm(missing.length + (missing.length === 1 ? ' event has' : ' events have') + ' no date yet. Save anyway?')) return;
     function lock(list) { sending = list; lockList(); renderDrafts(); }
     function count(n) { return n + (n === 1 ? ' event' : ' events'); }
@@ -235,7 +235,7 @@
       picked.forEach(function (d) {
         if (d.key) {
           if (!events[d.key] || events[d.key].recorded || CalendarCore.stamp(events[d.key]) !== d.had) return;
-          moved.push(d.title.trim() + ' to ' + (d.date || 'no date'));
+          moved.push(d.title.trim() + ' to ' + (d.date || 'no date')); days[d.key] = d.date || '';
           var p = at + d.key + '/';
           updates[p + 'date'] = d.date || null; updates[p + 'time'] = d.time || null; updates[p + 'cal'] = d.cal;
           updates[p + 'updatedBy'] = me.uid; updates[p + 'updatedAt'] = new Date().toISOString();
@@ -243,16 +243,16 @@
         }
         if ((d.cal && there[d.cal.id]) || twin(d)) return;
         var key = PortalOps.eventKey(d.title.trim(), function (k) { return !!events[k] || !!used[k]; }, flags);
-        used[key] = true; made.push(key);
+        used[key] = true; made++; days[key] = d.date || '';
         updates[at + key] = Object.assign({ title: d.title.trim(), date: d.date || null, time: d.time || null, type: d.type, recorded: false, notes: '' }, d.cal ? { cal: d.cal } : {}, PortalOps.audit(me));
       });
-      if (!made.length && !moved.length) throw new Error('Nothing was saved: the site has changed since this list was made. Get the events from the calendar again.');
+      if (!made && !moved.length) throw new Error('Nothing was saved: the site has changed since this list was made. Get the events from the calendar again.');
       return PortalOps.db.ref().update(updates);
     }).then(function () {
-      var n = made.length, skipped = picked.length - n - moved.length, did = [n ? 'Created ' + count(n) : '', moved.length ? (n ? 'moved ' : 'Moved ') + (n ? moved.length : count(moved.length)) : ''].filter(Boolean).join(', ');
+      var n = made, skipped = picked.length - n - moved.length, did = [n ? 'Created ' + count(n) : '', moved.length ? (n ? 'moved ' : 'Moved ') + (n ? moved.length : count(moved.length)) : ''].filter(Boolean).join(', ');
       PortalOps.logChange(term, 'event', 'schedule', [n ? 'Scheduled ' + count(n) : '', moved.length ? (n ? 'moved ' : 'Moved ') + moved.join(', ').slice(0, 400) : ''].filter(Boolean).join(' and ') + ' from Semester Setup', me);
       drafts = drafts.filter(function (d) { return picked.indexOf(d) === -1; });   // what is not ticked stays, and a row typed meanwhile
-      drafts.forEach(function (d) { made.forEach(function (k) { d.known[k] = true; }); });   // two rush events of one name on one day: the second is ticked on purpose
+      drafts.forEach(function (d) { Object.keys(days).forEach(function (k) { d.known[k] = days[k]; }); });   // two rush events of one name on one day: the second is ticked on purpose
       setStatus('cal-status', '');
       setStatus('draft-status', did + '.' + (skipped ? ' ' + skipped + ' left alone: the site has changed since the list was made.' : ''), 'success');
     }).catch(function (err) { setStatus('draft-status', err.message || 'Failed.', 'error'); }).then(function () { lock([]); });
