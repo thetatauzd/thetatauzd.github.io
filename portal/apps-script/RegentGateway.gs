@@ -17,10 +17,13 @@
  *                nobody else. With the id alone: goes on with an email that did not reach everyone yet.
  *   messages     What was sent that way, newest first, and how many emails regent@ may still send today.
  *   saveResume, removeResume           A member's PDF for the Resume bank, in regent@'s Drive: RegentResumes.gs.
+ *   readCalendar { calendar: id }      The chapter's public Google calendar, for Semester Setup: a page cannot read it itself,
+ *                because Google gives that file to no other site. Only the lines the page needs: no descriptions, places or
+ *                guests.
  *   ping         The version. No sign-in.
  *
  * WHO MAY
- *   An admin or a holder of the capability in NEEDS: attendance (the Scribe and exec) for slides and minutes, members
+ *   An admin or a holder of the capability in NEEDS: attendance (the Scribe and exec) for slides, minutes and the calendar, members
  *   (exec) for emails. Resumes: every approved member for their own. The page sends the caller's Firebase sign-in; the
  *   script checks it with Google and reads the caller's own record, the minutes and the addresses from the database WITH
  *   THAT SIGN-IN, so the database rules decide. It has no key to the database of its own and never writes there.
@@ -40,7 +43,7 @@
  * SETUP: portal/apps-script/README.md, "Regent gateway". Tests: scripts/regent-gateway-tests.js and regent-resume-tests.js.
  */
 
-var REGENT_GATEWAY_VERSION = 4;
+var REGENT_GATEWAY_VERSION = 5;
 
 /** Both are public by design: they are in portal/js/firebase-config.js too. The database rules are the lock. */
 var FIREBASE_API_KEY = 'AIzaSyB7hAKBXbY79fd4UDDpV6cWLk_xvflCq8E';
@@ -59,7 +62,7 @@ var MAX_A_DAY = 400;               // in 24 hours. The other 100 are for the new
 var SEND_GAP_MS = 1100;            // Gmail takes 60 a minute
 var KEEP_MESSAGES = 15;            // all properties together hold 500 KB
 var SAME_AGAIN_DAYS = 7;           // the same words to the same group within a week: a second tab, not a new email
-var NEEDS = { readSlides: 'attendance', sendMinutes: 'attendance', sendMessage: 'members', messages: 'members' };
+var NEEDS = { readSlides: 'attendance', readCalendar: 'attendance standards', sendMinutes: 'attendance', sendMessage: 'members', messages: 'members' };
 var UID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 var SERVICE_OFF = /SERVICE_DISABLED|has not been used in project|insufficient authentication scopes|ACCESS_TOKEN_SCOPE_INSUFFICIENT/i;   // what Google says when a service or a permission is missing
 var GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
@@ -81,7 +84,7 @@ function doPost(e) {
     if (req.action === 'removeResume') return json(removeResume(req, token));
     if (typeof req.action !== 'string' || !Object.prototype.hasOwnProperty.call(NEEDS, req.action)) throw codedError('bad-request', 'Unknown action.');
     var officer = requireOfficer(token, NEEDS[req.action]);
-    return json(req.action === 'readSlides' ? readSlides(req.slides) : req.action === 'sendMinutes' ? sendMinutes(req.term, req.id, req.test === true, token, officer) :
+    return json(req.action === 'readSlides' ? readSlides(req.slides) : req.action === 'readCalendar' ? readCalendar(req.calendar) : req.action === 'sendMinutes' ? sendMinutes(req.term, req.id, req.test === true, token, officer) :
       req.action === 'sendMessage' ? sendMessage(req, req.test === true, token, officer) : messages());
   } catch (err) {
     return json(errorReply(err));
@@ -117,10 +120,10 @@ function signedIn(token) {
 function isApproved(rec) { return !!rec && typeof rec === 'object' && rec.role !== 'pending' && rec.status !== 'pending'; }
 function mayUse(rec, perm) { return rec.role === 'admin' || (!!rec.perms && typeof rec.perms === 'object' && rec.perms[perm] === true); }
 
-/** The same for an admin or a holder of that capability. Throws a coded error for anyone else. */
+/** The same for an admin or a holder of that capability. Throws a coded error for anyone else. Several with a space between them: any of them will do. */
 function requireOfficer(token, perm) {
   var me = signedIn(token);
-  if (!isApproved(me.rec) || !mayUse(me.rec, perm)) throw codedError('not-allowed', perm === 'members' ? 'Only exec can do this.' : 'Only the Scribe and exec can do this.');
+  if (!isApproved(me.rec) || !perm.split(' ').some(function (p) { return mayUse(me.rec, p); })) throw codedError('not-allowed', perm === 'members' ? 'Only exec can do this.' : 'Only the Scribe and exec can do this.');
   return me;
 }
 
@@ -173,6 +176,17 @@ function slidesError(code, body) {
   if (code === 429) return codedError('busy', 'Google wants a short break from reading slides. Try again in a minute.');
   console.error('Regent gateway: Slides answered ' + code);
   return codedError('server-error', 'Google Slides did not answer (' + code + '). Try again.');
+}
+
+// -- The calendar -------------------------------------------------------------
+
+/** { ics } of a public Google calendar. The page sends its id, never an address, so nothing but a Google calendar is read. */
+function readCalendar(id) {
+  if (typeof id !== 'string' || !/^[A-Za-z0-9._%+-]{1,120}@[A-Za-z0-9.-]{1,80}\.[A-Za-z]{2,10}$/.test(id)) throw codedError('bad-request', 'That is not a Google calendar.');
+  var res = UrlFetchApp.fetch('https://calendar.google.com/calendar/ical/' + encodeURIComponent(id) + '/public/basic.ics', { muteHttpExceptions: true }), code = res.getResponseCode(), ics = res.getContentText();
+  if (code === 404 || code === 403) throw codedError('no-access', 'The chapter calendar is not public, so the site cannot read it. In Google Calendar, signed in as regent@: the settings of the calendar, "Make available to public".');
+  if (code !== 200 || !/^\s*BEGIN:VCALENDAR/.test(ics) || !/END:VCALENDAR\s*$/.test(ics)) throw codedError('server-error', 'Google Calendar did not answer (' + code + '). Try again in a minute.');
+  return { ok: true, ics: ics.replace(/\r?\n[ \t]/g, '').split(/\r?\n/).filter(function (l) { return /^(?:BEGIN|END|UID|SUMMARY|DTSTART|RRULE|EXDATE|RECURRENCE-ID|STATUS)[:;]/.test(l); }).join('\n') };
 }
 
 // -- Email --------------------------------------------------------------------

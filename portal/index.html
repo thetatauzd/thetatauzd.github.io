@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brother Portal | Home</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=95"></script>
+  <script src="js/wall.js?v=96"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=95">
+  <link rel="stylesheet" href="css/portal.css?v=96">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -113,7 +113,6 @@
       <div class="calendar-embed">
         <iframe
             id="chapter-calendar"
-            data-calendar-src="https://calendar.google.com/calendar/embed?height=600&wkst=1&ctz=America%2FNew_York&showPrint=0&title=Theta%20Tau%20Zeta%20Delta%20Calendar&src=c_e3cd2f2a09d31783e746aed225811361d871d8527283c4056172c572e4cf7fc3%40group.calendar.google.com&src=ZW4udXNhI2hvbGlkYXlAZ3JvdXAudi5jYWxlbmRhci5nb29nbGUuY29t&color=%238B0000&color=%230b8043"
             frameborder="0"
             scrolling="no"
             loading="lazy">
@@ -127,16 +126,16 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=95"></script>
-  <script src="js/auth.js?v=95"></script>
-  <script src="js/ops-core.js?v=95"></script>
-  <script src="js/ops-db.js?v=95"></script>
-  <script src="js/portal-links-core.js?v=95"></script>
-  <script src="js/ops-tracker.js?v=95"></script>
-  <script src="js/home-officer.js?v=95"></script>
-  <script src="js/minutes-core.js?v=95"></script>
-  <script src="js/ops-photos.js?v=95"></script>
-  <script src="js/home-next.js?v=95"></script>
+  <script src="js/firebase-config.js?v=96"></script>
+  <script src="js/auth.js?v=96"></script>
+  <script src="js/ops-core.js?v=96"></script>
+  <script src="js/ops-db.js?v=96"></script>
+  <script src="js/portal-links-core.js?v=96"></script>
+  <script src="js/ops-tracker.js?v=96"></script>
+  <script src="js/home-officer.js?v=96"></script>
+  <script src="js/minutes-core.js?v=96"></script>
+  <script src="js/ops-photos.js?v=96"></script>
+  <script src="js/home-next.js?v=96"></script>
   <script>
     (function() {
       'use strict';
@@ -152,10 +151,9 @@
         ['qa-excuse', 'qa-service'].forEach(function(id) { document.getElementById(id).classList.toggle('hidden', !PortalAuth.canSubmit(profile)); });
         document.getElementById('qa-pd').classList.toggle('hidden', !PortalAuth.canLogPd(profile));
 
-        var cal = document.getElementById('chapter-calendar');
         PortalLinks.load().then(function(cfg) {
           PortalLinks.render(document.getElementById('link-sections'), cfg.sections, profile);
-          setCalendar(cfg.calendarUrl && /^https:\/\/calendar\.google\.com\//.test(cfg.calendarUrl) ? cfg.calendarUrl : cal.getAttribute('data-calendar-src'));
+          setCalendar(PortalLinks.calendarUrl(cfg));
         });
 
         // Balance, service hours, demerits and standing come from the site (js/ops-tracker.js).

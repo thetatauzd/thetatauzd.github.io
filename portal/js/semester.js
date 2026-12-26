@@ -6,7 +6,8 @@
  *      statuses; only an admin can start a term whose statuses change, and nobody can while they cannot be read). The
  *      preview names the people; Start works everything out again and stops when it no longer matches the preview.
  *      Also: the dates of the current semester can be changed.
- *   2. schedule every event that can give or take demerits, in bulk
+ *   2. schedule every event that can give or take demerits, in bulk: from the chapter's Google calendar (CalendarCore decides
+ *      what is ticked), from a first and last weekly meeting, or typed. Only what is ticked is saved
  *   3. download and clear photos from closed semesters
  * Everything operational is filed under settings/currentTerm, so "resetting"
  * the chapter is just pointing that at a new term id.
@@ -16,13 +17,18 @@
 
   var C = global.OpsCore;
   var esc = C.esc, fmtDate = C.shortDate;   // 'Sep 10'; the year only when it is not this year
-  var me = null, S = null, term = null, events = {}, attendance = {}, drafts = [], sending = [], preview = null;   // sending: the drafts Create is saving
+  var me = null, S = null, term = null, events = {}, flags = {}, drafts = [], sending = [], preview = null;   // flags: the excuse requests filed for each event; sending: the drafts Save is saving
   var haveEvents = false;   // the term's events are in: a list made before that could take the place of events with the same titles
 
   function $(id) { return document.getElementById(id); }
   function setStatus(id, msg, kind) { var el = $(id); el.textContent = msg || ''; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
   function types() { return C.sortByOrder(C.values(S.eventTypes)).filter(function (t) { return t.key !== 'pledge'; }); }
   function worth(typeKey) { var t = S.eventTypes[typeKey] || S.eventTypes.other; return t.unexcused + ' / ' + t.excused + (t.freePerTerm ? ' · ' + t.freePerTerm + ' free' : '') + (t.attended ? ' · ' + t.attended + ' attending' : ''); }
+
+  /** Who may write events/ under the rules: admin, attendance, standards. */
+  function canSchedule() { return PortalOps.hasPerm(me, 'attendance') || PortalOps.hasPerm(me, 'standards'); }
+  /** 'One excuse request is', 'n excuse requests are'; '' without any. */
+  function filed(id) { var n = Object.keys(flags[id] || {}).length; return n ? (n === 1 ? 'One excuse request is' : n + ' excuse requests are') : ''; }
 
   // ── Summary + existing events ──
 
@@ -45,13 +51,13 @@
     $('ev-count').textContent = list.length + ' events';
     $('ev-tbody').innerHTML = list.length ? list.map(function (ev) {
       var def = S.eventTypes[ev.type] || S.eventTypes.other;
-      return '<tr><td><strong>' + esc(ev.title) + '</strong></td><td class="stack-meta' + (ev.date ? '' : ' stack-skip') + '">' + esc(fmtDate(ev.date)) + '</td><td class="stack-meta">' + esc(ev.time || '') + '</td><td class="stack-meta">' + esc(def.label) + '</td><td class="stack-key">' + (ev.recorded ? 'taken' : '<span style="color:var(--muted);">not yet</span>') + '</td>' +
-        '<td>' + (ev.recorded ? '' : '<button type="button" class="btn-text ev-del" data-id="' + esc(ev.key) + '">remove</button>') + '</td></tr>';
+      return '<tr><td><strong>' + esc(ev.title) + '</strong></td><td class="stack-meta' + (ev.date ? '' : ' stack-skip') + '">' + esc(fmtDate(ev.date)) + '</td><td class="stack-meta">' + esc(ev.time ? CalendarCore.clock(ev.time) : '') + '</td><td class="stack-meta">' + esc(def.label) + '</td><td class="stack-key">' + (ev.recorded ? 'taken' : '<span style="color:var(--muted);">not yet</span>') + '</td>' +
+        '<td>' + (ev.recorded || !canSchedule() ? '' : '<button type="button" class="btn-text ev-del" data-id="' + esc(ev.key) + '">remove</button>') + '</td></tr>';
     }).join('') : '<tr><td colspan="6" class="section-empty">Nothing scheduled yet.</td></tr>';
     $('ev-tbody').querySelectorAll('.ev-del').forEach(function (b) {
       b.addEventListener('click', function () {
         var id = this.getAttribute('data-id'), ev = events[id] || {};
-        if (!confirm('Remove "' + ev.title + '" from the calendar?')) return;
+        if (!confirm('Remove "' + ev.title + '" from the site?' + (filed(id) ? '\n\n' + filed(id) + ' filed for it. If the event only moves to another day, press Cancel and change its day on the Attendance page: the requests then stay with it.' : ''))) return;
         PortalOps.requireSameTerm(term).then(function () { return PortalOps.db.ref('events/' + term + '/' + id).remove(); })
           .then(function () { PortalOps.logChange(term, 'event', id, 'Removed event "' + ev.title + '"', me); })
           .catch(function (err) { alert(err.message || 'Failed.'); });
@@ -60,27 +66,101 @@
     renderSummary();
   }
 
-  // ── Draft list (bulk scheduler) ──
+  // ── The list of events to save ──
+  // A draft: { title, date, time, type, on (ticked), why (the reason it is not, or what moved), open (shown as boxes to fill in),
+  // cal (events/{term}/{id}/cal) }, or with key: a move of the event that is on the site under that key.
+
+  function draftRow(d, i) {
+    var off = sending.indexOf(d) === -1 ? '' : ' disabled';   // a change to a row on its way would be lost
+    var ev = d.key ? events[d.key] || {} : null, def = S.eventTypes[ev ? ev.type : d.type];
+    var why = (d.why || '') + (ev && filed(d.key) ? ' ' + filed(d.key) + ' filed for it. They stay with it: tell Standards when the new day changes something.' : '');
+    var tick = '<td class="d-pick"><label class="check-line"><input type="checkbox" class="d-on" aria-label="' + esc((ev ? 'Move ' : 'Save ') + (d.title || 'this event')) + '"' + (d.on ? ' checked' : '') + off + '> <span class="d-pick-text">Save this event</span></label></td>';
+    var note = why ? '<span class="d-why">' + esc(why.trim()) + '</span>' : '';
+    if (!d.open) {
+      return '<tr data-i="' + i + '" class="d-line">' + tick + '<td class="d-name"><strong>' + esc(d.title) + '</strong>' + note + '</td><td class="d-meta">' + esc(d.date ? CalendarCore.say(d.date) : 'no date') + '</td><td class="d-meta">' + esc(d.time ? CalendarCore.clock(d.time) : 'no time') + '</td>' +
+        '<td class="d-meta">' + esc(def ? def.label : '') + '</td><td class="d-worth">' + esc(ev ? '' : worth(d.type)) + '</td><td class="d-act">' + (ev ? '' : '<button type="button" class="btn-text d-edit"' + off + ' aria-label="' + esc('Edit ' + d.title) + '">edit</button>') + '</td></tr>';
+    }
+    // data-label and aria-label: on a phone the row stacks into a small form with each box labelled (portal.css #draft-table)
+    return '<tr data-i="' + i + '">' + tick + '<td class="d-name" data-label="Title"><input class="field d-title" aria-label="Title" value="' + esc(d.title) + '"' + off + ' style="min-width:150px; margin:0;">' + note + '</td>' +
+      '<td data-label="Date"><input class="field d-date" aria-label="Date" type="date" value="' + esc(d.date || '') + '"' + off + ' style="margin:0;"></td>' +
+      '<td data-label="Starts"><input class="field d-time" aria-label="Starts" type="time" value="' + esc(d.time || '') + '"' + off + ' style="margin:0;"></td>' +
+      '<td data-label="Type"><select class="field d-type" aria-label="Type"' + off + ' style="margin:0;">' + (d.type ? '' : '<option value="" selected>Pick a type</option>') + types().map(function (t) { return '<option value="' + esc(t.key) + '"' + (t.key === d.type ? ' selected' : '') + '>' + esc(t.label) + '</option>'; }).join('') + '</select></td>' +
+      '<td class="d-worth">' + esc(d.type ? worth(d.type) : '') + '</td>' +
+      '<td class="d-act"><button type="button" class="btn-text d-del"' + off + '>remove</button></td></tr>';
+  }
 
   function renderDrafts() {
-    var opts = types();
-    $('draft-tbody').innerHTML = drafts.length ? drafts.map(function (d, i) {
-      var off = sending.indexOf(d) === -1 ? '' : ' disabled';   // a change to a row on its way would be lost
-      // data-label and aria-label: on a phone the row stacks into a small form with each box labelled (portal.css #draft-table)
-      return '<tr data-i="' + i + '"><td data-label="Title"><input class="field d-title" aria-label="Title" value="' + esc(d.title) + '"' + off + ' style="min-width:150px; margin:0;"></td>' +
-        '<td data-label="Date"><input class="field d-date" aria-label="Date" type="date" value="' + esc(d.date || '') + '"' + off + ' style="margin:0;"></td>' +
-        '<td data-label="Starts"><input class="field d-time" aria-label="Starts" type="time" value="' + esc(d.time || '') + '"' + off + ' style="margin:0;"></td>' +
-        '<td data-label="Type"><select class="field d-type" aria-label="Type"' + off + ' style="margin:0;">' + opts.map(function (t) { return '<option value="' + esc(t.key) + '"' + (t.key === d.type ? ' selected' : '') + '>' + esc(t.label) + '</option>'; }).join('') + '</select></td>' +
-        '<td class="d-worth" style="white-space:nowrap; color:var(--muted); font-size:0.9375rem;">' + esc(worth(d.type)) + '</td>' +
-        '<td><button type="button" class="btn-text d-del"' + off + '>remove</button></td></tr>';
-    }).join('') : '<tr><td colspan="6" class="section-empty">Nothing in the list. Fill in the weekly meetings above or add a row.</td></tr>';
+    $('draft-tbody').innerHTML = drafts.length ? drafts.map(draftRow).join('') : '<tr><td colspan="7" class="section-empty">Nothing in the list. Get the events from the calendar, or add a row.</td></tr>';
     $('draft-tbody').querySelectorAll('tr[data-i]').forEach(function (tr) {
-      var i = +tr.getAttribute('data-i');
-      tr.querySelector('.d-title').addEventListener('input', function () { drafts[i].title = this.value; });
-      tr.querySelector('.d-date').addEventListener('change', function () { drafts[i].date = this.value; });
-      tr.querySelector('.d-time').addEventListener('change', function () { drafts[i].time = this.value; });
-      tr.querySelector('.d-type').addEventListener('change', function () { drafts[i].type = this.value; tr.querySelector('.d-worth').textContent = worth(this.value); });
-      tr.querySelector('.d-del').addEventListener('click', function () { drafts.splice(i, 1); renderDrafts(); });
+      var d = drafts[+tr.getAttribute('data-i')];
+      function on(cls, type, fn) { var el = tr.querySelector(cls); if (el) el.addEventListener(type, fn); }
+      on('.d-on', 'change', function () { d.on = this.checked; });
+      on('.d-title', 'input', function () { d.title = this.value; });
+      on('.d-date', 'change', function () { d.date = this.value; });
+      on('.d-time', 'change', function () { d.time = this.value; });
+      on('.d-type', 'change', function () { d.type = this.value; tr.querySelector('.d-worth').textContent = d.type ? worth(d.type) : ''; });
+      on('.d-del', 'click', function () { drafts.splice(drafts.indexOf(d), 1); renderDrafts(); });
+      on('.d-edit', 'click', function () { d.open = true; renderDrafts(); $('draft-tbody').querySelectorAll('tr[data-i]')[drafts.indexOf(d)].querySelector('.d-title').focus(); });
+    });
+  }
+  function sortDrafts() { drafts.sort(function (a, b) { return (String(a.date || '9999') + (a.time || '')).localeCompare(String(b.date || '9999') + (b.time || '')); }); }
+
+  /** Save, Clear and Get events, off while one of them is at work. */
+  var reading = false;
+  function lockList() { ['btn-draft-create', 'btn-draft-clear', 'btn-cal'].forEach(function (k) { $(k).disabled = reading || sending.length > 0; }); }
+
+  // ── From the chapter's Google calendar ──
+
+  function fromCalendar() {
+    if (!haveEvents) return setStatus('cal-status', 'The events are still loading. Try again in a few seconds.', 'error');
+    var due = C.termDue(term, new Date()), old = drafts.slice();
+    if (due) return setStatus('cal-status', C.termName(due) + ' has not been started yet. Get its events once it is.', 'error');
+    if (old.length && !confirm('This replaces the list below, with what you changed in it. Events that are saved already stay. Go on?')) return;
+    reading = true; lockList(); setStatus('cal-status', 'Reading the calendar…');
+    Promise.all([PortalLinks.load(), read('terms/' + term)]).then(function (r) {
+      var link = PortalLinks.calendarLinks(PortalLinks.calendarUrl(r[0])), days = C.termDateDefaults(term), rec = r[1] || {};
+      if (!link) throw new Error('The calendar address on the Portal Links page names no calendar. An admin can correct it there.');
+      return RegentMail.readCalendar(link.id).then(function (d) {
+        var entries = CalendarCore.parse(d.ics), to = rec.endDate || days.end;
+        if (!entries.length) throw new Error('The calendar is empty, so nothing was changed here.');
+        var p = CalendarCore.plan({ entries: entries, from: rec.startDate || days.start, to: to, events: events });
+        drafts = p.rows.concat(drafts.filter(function (x) { return old.indexOf(x) === -1; }));   // a row typed meanwhile stays
+        sortDrafts(); renderDrafts(); showNotes(p, to); showOthers(p.others);
+        var on = p.rows.filter(function (x) { return x.on; }).length, look = p.rows.length - on, there = p.already + p.taken;
+        setStatus('cal-status', C.termName(term) + ': ' + (p.rows.length ? on + ' ticked' + (look ? ', ' + look + ' to look at' : '') + '. Nothing is saved until you press Save.' : 'nothing new on the calendar.') +
+          (there ? ' ' + there + (there === 1 ? ' is' : ' are') + ' on the site already.' : ''), 'success');
+      });
+    }).catch(function (err) { setStatus('cal-status', (err && err.message) || 'The calendar could not be read.', 'error'); }).then(function () { reading = false; lockList(); });
+  }
+
+  /** What the officer should know besides the list: what is missing, gone, or called something else. */
+  function showNotes(p, to) {
+    function named(x) { return '"' + x.title + '"' + (x.date ? ' (' + CalendarCore.say(x.date) + ')' : ''); }
+    function list(a) { return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0]; }
+    var said = [];
+    if (p.none.length) said.push('Not found on the calendar: ' + list(p.none.map(function (k) { return (S.eventTypes[k] || {}).label || k; })) + '. If there is one, add a row.');
+    if (p.gaps.length) said.push('No chapter in the ' + (p.gaps.length === 1 ? 'week' : 'weeks') + ' of ' + list(p.gaps.map(function (d) { return CalendarCore.say(d); })) + '.');
+    p.gone.forEach(function (x) { said.push(named(x) + ' is not on the calendar any more. If it is off, remove it under "On the site".'); });
+    p.extra.forEach(function (x) { said.push(named(x) + ' is on the site, but the calendar has no chapter that day.'); });
+    p.names.slice(0, 5).forEach(function (x) { said.push(named(x) + ' is called "' + x.calendar + '" on the calendar.'); });
+    if (p.names.length > 5) said.push((p.names.length - 5) + ' more have another name on the calendar.');
+    if (p.after.length) said.push('After the last day of the semester, ' + CalendarCore.say(to) + ', the calendar still has ' + list(p.after.map(named)) + '. Check that the last day is right.');
+    $('cal-notes').innerHTML = said.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
+    $('cal-notes').classList.toggle('hidden', !said.length);
+  }
+
+  /** The entries that carry no demerits, each with a button in case one does. */
+  function showOthers(others) {
+    var box = $('cal-others');
+    box.classList.toggle('hidden', !others.length);
+    box.querySelector('summary').textContent = others.length + (others.length === 1 ? ' other entry' : ' other entries') + ' on the calendar, without demerits';
+    $('cal-others-list').innerHTML = others.map(function (o, i) { return '<li>' + esc(CalendarCore.say(o.date) + ': ' + o.title) + ' <button type="button" class="btn-text cal-add-one" data-i="' + i + '" aria-label="' + esc('Add ' + o.title + ' to the list') + '">add to the list</button></li>'; }).join('');
+    $('cal-others-list').querySelectorAll('.cal-add-one').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var o = others[+this.getAttribute('data-i')];
+        this.disabled = true; this.textContent = 'added';
+        drafts.push({ title: o.title, date: o.date, time: o.time, type: '', on: true, open: true, cal: o.cal }); sortDrafts(); renderDrafts();
+      });
     });
   }
 
@@ -103,35 +183,49 @@
     dates.forEach(function (d) {
       if (taken[d] || drafts.some(function (x) { return x.date === d && x.type === 'chapter'; })) return;
       existing++; added++;
-      drafts.push({ title: pattern.replace('{n}', existing), date: d, time: $('wk-time').value || null, type: 'chapter' });
+      drafts.push({ title: pattern.replace('{n}', existing), date: d, time: $('wk-time').value || null, type: 'chapter', on: true });
     });
-    drafts.sort(function (a, b) { return String(a.date || '9999').localeCompare(String(b.date || '9999')); });
-    setStatus('draft-status', added ? 'Added ' + added + (added === 1 ? ' meeting' : ' meetings') + ' to the list. Review, then press Create.' : 'Those meetings are already scheduled.', added ? '' : 'error');
+    sortDrafts();
+    setStatus('draft-status', added ? 'Added ' + added + (added === 1 ? ' meeting' : ' meetings') + ' to the list. Look it over, then press Save.' : 'Those meetings are already scheduled.', added ? '' : 'error');
     renderDrafts();
   }
 
-  function createDrafts() {
+  function saveDrafts() {
     if (!haveEvents) return setStatus('draft-status', 'The events are still loading. Try again in a few seconds.', 'error');
-    var rows = drafts.filter(function (d) { return (d.title || '').trim(); });
-    if (!rows.length) return setStatus('draft-status', 'The list is empty.', 'error');
-    var missing = rows.filter(function (d) { return !d.date; });
-    if (missing.length && !confirm(missing.length + ' events have no date yet. Create them anyway?')) return;
-    var updates = {}, used = {};
-    Object.keys(events).forEach(function (k) { used[k] = true; });
-    rows.forEach(function (d) {
-      var base = C.nameKey(d.title) || 'event', key = base, n = 2;
-      while (used[key]) key = base + '_' + (n++);
-      used[key] = true;
-      updates['events/' + term + '/' + key] = Object.assign({ title: d.title.trim(), date: d.date || null, time: d.time || null, type: d.type || 'other', recorded: false, notes: '' }, PortalOps.audit(me));
-    });
-    var btns = [$('btn-draft-create'), $('btn-draft-clear')], many = rows.length + (rows.length === 1 ? ' event' : ' events');
-    function lockCreate(list) { sending = list; btns.forEach(function (b) { b.disabled = list.length > 0; }); renderDrafts(); }
-    lockCreate(rows); setStatus('draft-status', 'Creating…');
-    PortalOps.requireSameTerm(term).then(function () { return PortalOps.db.ref().update(updates); }).then(function () {   // a page left open over Start
-      PortalOps.logChange(term, 'event', 'schedule', 'Scheduled ' + many + ' from Semester Setup', me);
-      drafts = drafts.filter(function (d) { return rows.indexOf(d) === -1; });   // a row typed meanwhile stays
-      setStatus('draft-status', 'Created ' + many + '.', 'success');
-    }).catch(function (err) { setStatus('draft-status', err.message || 'Failed.', 'error'); }).then(function () { lockCreate([]); });
+    var named = drafts.filter(function (d) { return (d.title || '').trim(); }), picked = named.filter(function (d) { return d.on; });
+    if (!picked.length) return setStatus('draft-status', named.length ? 'Nothing is ticked.' : 'The list is empty.', 'error');
+    if (picked.some(function (d) { return !d.key && !d.type; })) return setStatus('draft-status', 'Pick a type for every event that is ticked.', 'error');
+    var missing = picked.filter(function (d) { return !d.date; }), made = 0, moved = [], updates = {};
+    if (missing.length && !confirm(missing.length + (missing.length === 1 ? ' event has' : ' events have') + ' no date yet. Save anyway?')) return;
+    function lock(list) { sending = list; lockList(); renderDrafts(); }
+    function count(n) { return n + (n === 1 ? ' event' : ' events'); }
+    lock(picked); setStatus('draft-status', 'Saving…');
+    PortalOps.requireSameTerm(term).then(function () {   // a page left open over Start
+      // Now, not before the check: since the list was made a roll can have been taken, an event removed, or the same list saved by somebody else.
+      var at = 'events/' + term + '/', used = {}, there = {};
+      C.values(events).forEach(function (e) { if (e.cal) there[e.cal.id] = true; });
+      picked.forEach(function (d) {
+        if (d.key) {
+          if (!events[d.key] || events[d.key].recorded) return;
+          moved.push(d.title.trim() + ' to ' + (d.date || 'no date'));
+          var p = at + d.key + '/';
+          updates[p + 'date'] = d.date || null; updates[p + 'time'] = d.time || null; updates[p + 'cal'] = d.cal;
+          updates[p + 'updatedBy'] = me.uid; updates[p + 'updatedAt'] = new Date().toISOString();
+          return;
+        }
+        if (d.cal && there[d.cal.id]) return;
+        var key = PortalOps.eventKey(d.title.trim(), function (k) { return !!events[k] || !!used[k]; }, flags);
+        used[key] = true; made++;
+        updates[at + key] = Object.assign({ title: d.title.trim(), date: d.date || null, time: d.time || null, type: d.type, recorded: false, notes: '' }, d.cal ? { cal: d.cal } : {}, PortalOps.audit(me));
+      });
+      if (!made && !moved.length) throw new Error('Nothing was saved: the site has changed since this list was made. Get the events from the calendar again.');
+      return PortalOps.db.ref().update(updates);
+    }).then(function () {
+      var skipped = picked.length - made - moved.length, did = [made ? 'Created ' + count(made) : '', moved.length ? (made ? 'moved ' : 'Moved ') + (made ? moved.length : count(moved.length)) : ''].filter(Boolean).join(', ');
+      PortalOps.logChange(term, 'event', 'schedule', [made ? 'Scheduled ' + count(made) : '', moved.length ? (made ? 'moved ' : 'Moved ') + moved.join(', ').slice(0, 400) : ''].filter(Boolean).join(' and ') + ' from Semester Setup', me);
+      drafts = drafts.filter(function (d) { return picked.indexOf(d) === -1; });   // what is not ticked stays, and a row typed meanwhile
+      setStatus('draft-status', did + '.' + (skipped ? ' ' + skipped + ' left alone: the site has changed since the list was made.' : ''), 'success');
+    }).catch(function (err) { setStatus('draft-status', err.message || 'Failed.', 'error'); }).then(function () { lock([]); });
   }
 
   // ── The current semester's dates ──
@@ -816,14 +910,18 @@
       $('btn-dates').addEventListener('click', function () { openDates(true); });
       $('btn-dates-cancel').addEventListener('click', function () { openDates(false); setStatus('sd-status', ''); });
       $('btn-dates-save').addEventListener('click', saveDates);
-      $('btn-draft-add').addEventListener('click', function () { drafts.push({ title: '', date: '', time: S.policy.attendance.defaultEventTime || '19:00', type: 'rush' }); renderDrafts(); });
+      $('btn-draft-add').addEventListener('click', function () { drafts.push({ title: '', date: '', time: S.policy.attendance.defaultEventTime || '19:00', type: 'rush', on: true, open: true }); renderDrafts(); });
       $('btn-draft-clear').addEventListener('click', function () { drafts = []; renderDrafts(); setStatus('draft-status', ''); });
-      $('btn-draft-create').addEventListener('click', createDrafts);
+      $('btn-draft-create').addEventListener('click', saveDrafts);
+      $('btn-cal').addEventListener('click', fromCalendar);
+      $('cal-term').textContent = C.termName(term);
+      $('sched-tools').classList.toggle('hidden', !canSchedule()); $('sched-no').classList.toggle('hidden', canSchedule());
       $('btn-preview-term').addEventListener('click', previewTerm);
       ['nt-rollover', 'nt-dues', 'nt-carry', 'nt-due'].forEach(function (k) { $(k).addEventListener('change', renderPreviewLine); });
       $('nt-due').addEventListener('input', renderPreviewLine);
       $('btn-start-term').addEventListener('click', startTerm);
       renderDrafts(); renderPhotos(); initUpdates();
+      PortalOps.db.ref('excuseFlags/' + term).on('value', function (s) { flags = s.val() || {}; }, function () {});
       PortalOps.db.ref('events/' + term).on('value', function (snap) { events = snap.val() || {}; haveEvents = true; renderEvents(); }, PortalAuth.loadFailed);
       $('page-status').classList.add('hidden'); $('page-body').classList.remove('hidden');
     }).catch(function (err) { $('page-status').textContent = (err && err.message) || 'Could not load.'; });

@@ -1705,19 +1705,37 @@ main.ops-section.ft-page { max-width: 1500px; }
 .tap { position: relative; }
 .tap::after { content: ''; position: absolute; left: 50%; top: 50%; width: 100%; height: 100%; min-width: 44px; min-height: 44px; transform: translate(-50%, -50%); }
 
-/* Semester setup "Events to create": under 768px each row is a small form (title; date and start time side by side;
-   type with what it is worth; remove), each box under its 13px caps label, so nothing scrolls sideways. */
-@media (max-width: 768px) {
-  .ops-section #draft-table, .ops-section #draft-table tbody { display: block; white-space: normal; overflow: visible; }
-  .ops-section #draft-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .ops-section #draft-table tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem 0.75rem; align-items: end; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
-  .ops-section #draft-table tr:first-child { padding-top: 0; }
-  .ops-section #draft-table td { display: block; padding: 0; border: 0; min-width: 0; }
-  .ops-section #draft-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 0.25rem; font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
-  .ops-section #draft-table td:first-child, .ops-section #draft-table td.section-empty { grid-column: 1 / -1; }
-  .ops-section #draft-table .field { width: 100%; max-width: none; min-width: 0 !important; }
-  .ops-section #draft-table td.d-worth { align-self: end; padding-bottom: 0.7rem; white-space: normal !important; }   /* level with the Type box's text */
-  .ops-section #draft-table td:last-child:not(.section-empty) { grid-column: 1 / -1; text-align: right; }
+/* Semester setup "Events to save": the same rows on a phone and on a laptop (the box is about 600px wide there). A row is
+   the tick, the title with the reason under it, and edit; below them day, time and type. Open, it is a small form: title;
+   day, start, type and what it is worth (two to a line on a phone); remove. Each box is under its 13px caps label. */
+.ops-section #draft-table, .ops-section #draft-table tbody { display: block; white-space: normal; overflow: visible; }
+.ops-section #draft-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ops-section #draft-table tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem 0.75rem; align-items: end; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
+.ops-section #draft-table tr:first-child { padding-top: 0; }
+.ops-section #draft-table td { display: block; padding: 0; border: 0; min-width: 0; }
+.ops-section #draft-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 0.25rem; font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.ops-section #draft-table .d-pick, .ops-section #draft-table .d-name, .ops-section #draft-table .d-act, .ops-section #draft-table td.section-empty { grid-column: 1 / -1; }
+.ops-section #draft-table .field { width: 100%; max-width: none; min-width: 0 !important; }
+.ops-section #draft-table input.d-on { width: 20px; height: 20px; margin: 0; flex: 0 0 auto; accent-color: var(--maroon); }
+.ops-section #draft-table .d-why { display: block; margin-top: 0.15rem; font-size: 0.9375rem; line-height: 1.4; color: var(--maroon-700); }
+.ops-section #draft-table .d-worth { align-self: end; padding-bottom: 0.7rem; color: var(--muted); font-size: 0.9375rem; }   /* level with the Type box's text */
+.ops-section #draft-table .d-act { text-align: right; }
+.ops-section #draft-table .d-line { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 0.5rem; padding: 0.35rem 0 0.6rem; }
+.ops-section #draft-table .d-line::after { content: ''; order: 2; flex: 1 0 100%; height: 0; }   /* ends the title line */
+.ops-section #draft-table .d-line .d-pick { flex: 0 0 32px; }
+.ops-section #draft-table .d-line .check-line { width: 44px; min-height: 44px; }
+.ops-section #draft-table .d-line .d-pick-text, .ops-section #draft-table .d-line .d-worth { display: none; }
+.ops-section #draft-table .d-line .d-name { flex: 1 1 0%; padding-top: 0.65rem; overflow-wrap: anywhere; }
+.ops-section #draft-table .d-line .d-act { order: 1; flex: 0 0 auto; }
+.ops-section #draft-table .d-line .d-act .btn-text { min-height: 44px; }
+.ops-section #draft-table .d-line .d-meta { order: 3; font-size: 0.9375rem; color: var(--muted); }
+.ops-section #draft-table .d-line .d-name + .d-meta { margin-left: calc(32px + 0.5rem); }
+.ops-section #draft-table .d-line .d-meta + .d-meta { border-left: 1px solid var(--line); padding-left: 0.5rem; }
+.ops-section .cal-notes { margin: 0.5rem 0 0.75rem; padding-left: 1.1rem; font-size: 1rem; line-height: 1.45; }
+.ops-section .cal-notes li { margin: 0.25rem 0; }
+.ops-section #cal-others .cal-add-one { margin-left: 0.35rem; }
+@media (min-width: 769px) {
+  .ops-section #draft-table tr:not(.d-line) { grid-template-columns: 9.5rem 8rem minmax(0, 1fr) 4.5rem; }
 }
 
 /* Stacked table: a normal table on laptops; under 768px each row becomes a stacked row, rows divided by a 1px line.

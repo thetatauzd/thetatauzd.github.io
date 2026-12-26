@@ -135,7 +135,8 @@ Defaults come from the Fall 2026 bylaws, the Standards Board procedures and the 
 ## Attendance, excuses, demerits (per term)
 
 ```
-events/{term}/{eventId}                 { title, date, time 'HH:MM', type, recorded, recordedAt, notes, ...audit }
+events/{term}/{eventId}                 { title, date, time 'HH:MM', type, recorded, recordedAt, notes, cal, ...audit }
+                                        -- cal { id, was }: only on events read in from the chapter calendar, see Events from the calendar
                                         -- ONLY events that can give or take demerits. Service events are not kept.
                                         -- every member can read it: never put anything private in `notes`
 attendance/{term}/{eventId}/{uid}       { present, markedBy, markedAt }        -- officers read
@@ -165,6 +166,22 @@ Excuse flow: `excuse.html` → `PortalOps.submitExcuses` (one request per ticked
 - standing: `bad` at `badStandingThreshold`, `warning` at `warningThreshold`, override wins; buy-out from the ladder
 - `OpsCore.demeritTimeline` returns the same total as dated lines (roll-over, each absence incl. "free absence 1 of 2", excused-at-cost, adjustments, late fees, extra-service credit) with a running total; `OpsCore.freeAbsences` gives `{ allowed, used, left }`
 - `serviceShortfallNext` is shown but not added to the total (policy applies it next term at rollover). `shortfallNext` is that plus the PD shortfall, and is what the pages show and Start carries; the two are equal before `policy.pd.fromTerm`, for pledges, and when `policy.pd.perHourShort` is 0
+
+### Events from the calendar
+
+Semester Setup step 2 (`js/calendar-core.js`, pure; tests in `scripts/calendar-tests.js`). Google sends the calendar file only to servers, so
+the regent@ script fetches it (`readCalendar`; attendance, standards or admin) and passes on nothing but titles, days, repeats and ids.
+- **The officer decides.** `suggest(title)` gives the type and whether the title is clear (`sure`); only those are ticked, and every other one says why
+  not. Nothing is written before Save. Titles that never take demerits (birthdays, workshops, pledge meetings) are not suggested; birthdays are
+  dropped before anything is drawn.
+- **`cal`** ties an event to its entry: `id` is the entry's own id (with its date for one of a weekly series, `+2` for the second event of one entry), `was`
+  the day, time and title it had when it was read in. That is how a second press knows it: the same = nothing to do; the entry moved = a move of
+  the same event, which keeps its key and so its excuse requests. An event without `cal`, typed by hand, is matched by type and day, or by title.
+- Never changed: an event with the roll taken (`recorded`). Never undone: a day an officer changed by hand on the site (the calendar has to move
+  too, and then it is asked, not ticked). Never removed: an event missing from the calendar is only named.
+- Save asks `requireSameTerm`, then compares with the site once more: what has been taken or added meanwhile is left alone, and it says so.
+- A new event gets its key from `PortalOps.eventKey`: when requests are still filed under the key of a removed event of that name, it asks if it is the same one.
+- A weekly chapter with a vote in it is a Chapter, not a Voting Chapter (February 2026 motion).
 
 ## Finances (per term)
 
@@ -659,8 +676,8 @@ and it stays hidden when there is nothing to come or the minutes cannot be read.
 (`PortalHomeNext.newest` and `winners`). Two brothers can win (3 of 11 weeks in Fall 2026). The lines are shown as
 they were written, in that order; the page never decides who won or why. A line that is nothing but full names from `directory`
 gets `memberPhotos/{uid}` of each; no match, or two people with that name, no photo. "TBD" and "None" count as nobody. Nothing
-new is stored. The calendar comes from `portalLinks/calendarUrl` (agenda view on phones), else from
-`data-calendar-src` in `portal/index.html`. The buttons above it add the same calendar to a brother's own: `PortalLinks.calendarLinks` reads the id from that
+new is stored. The calendar comes from `portalLinks/calendarUrl` (agenda view on phones), else it is
+`CALENDAR` in `js/portal-links-core.js` (`PortalLinks.calendarUrl`). The buttons above it add the same calendar to a brother's own: `PortalLinks.calendarLinks` reads the id from that
 address (the first calendar in it that is not a holiday list), and they stay hidden when it finds none. The calendar has to be public for them to work.
 
 ## Family tree

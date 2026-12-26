@@ -15,7 +15,7 @@ var bench = require('./lib/regent-bench.js'), minutes = bench.minutes, gateway =
 var g, r, i;
 
 // ── Who gets in ──
-g = gateway(); eq('ping: the version, without a sign-in', [JSON.parse(g.box.doGet({}).text), g.post({ action: 'ping' })], [{ ok: true, version: 4 }, { ok: true, version: 4 }]);
+g = gateway(); eq('ping: the version, without a sign-in', [JSON.parse(g.box.doGet({}).text), g.post({ action: 'ping' })], [{ ok: true, version: 5 }, { ok: true, version: 5 }]);
 eq('only the Scribe and exec send', ['B1', 'CO', 'PN', 'AL', 'PD', 'OD', 'XX'].map(function (who) { return gateway().send(who).code; }), ['not-allowed', 'not-allowed', 'not-allowed', 'not-allowed', 'not-allowed', 'not-allowed', 'not-allowed']);
 eq('and read slides', ['B1', 'PN', 'PD'].map(function (who) { g = gateway({ deck: {} }); r = g.read(who).code; return [r, g.fetched.some(function (u) { return /slides\.googleapis/.test(u); })]; }), [['not-allowed', false], ['not-allowed', false], ['not-allowed', false]]);
 eq('no sign-in, an old one, a made-up one', [{}, { idToken: '' }, { idToken: 'bad' }, { idToken: 5 }, { idToken: new Array(4500).join('x') }].map(function (x) { return gateway().post(Object.assign({ action: 'sendMinutes', term: 'S27', id: 'm1' }, x)).code; }), ['not-signed-in', 'not-signed-in', 'not-signed-in', 'not-signed-in', 'not-signed-in']);
@@ -123,9 +123,19 @@ eq('other answers of Google', [gateway({ deck: 404 }).read('SC').code, gateway({
 g = gateway({ deck: deck }); eq('only the address of a presentation', ['https://docs.google.com/document/d/deckdeckdeckdeckdeckdeck01/edit', 'https://evil.example.com/', '', null, 5].map(function (a) { return g.post({ action: 'readSlides', idToken: 'tok-SC', slides: a }).code; }), ['bad-request', 'bad-request', 'bad-request', 'bad-request', 'bad-request']);
 eq('the sign-in and the key of regent@ never reach the log', /tok-|ya29/.test([gateway({ deck: 500 }), gateway({ dbDown: true })].map(function (x) { x.read('SC'); x.send('SC'); return x.logs.join(); }).join()), false);
 
+// ── The calendar ──
+var ICS = ['BEGIN:VCALENDAR', 'X-WR-CALNAME:Example', 'BEGIN:VEVENT', 'DTSTART:20270118T010000Z', 'UID:a@google.com', 'ATTENDEE;CN=Ann:mailto:ann@example.com', 'DESCRIPTION:The door code is 1234\\n', ' and more of it', 'LOCATION:Somewhere 12', 'SUMMARY:Chapter #1 with a title that is so long that Google folds', '  it', 'RRULE:FREQ=WEEKLY', 'EXDATE:20270125T013000Z', 'STATUS:CONFIRMED', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+function cal(g, who, id) { return g.post({ action: 'readCalendar', idToken: 'tok-' + who, calendar: id === undefined ? 'c_abc@group.calendar.google.com' : id }); }
+g = gateway({ ics: ICS }); r = cal(g, 'SC');
+eq('the calendar: titles, days and repeats, and nothing about places, guests or descriptions', [r.ok, r.ics.split('\n')], [true, ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'DTSTART:20270118T010000Z', 'UID:a@google.com', 'SUMMARY:Chapter #1 with a title that is so long that Google folds it', 'RRULE:FREQ=WEEKLY', 'EXDATE:20270125T013000Z', 'STATUS:CONFIRMED', 'END:VEVENT', 'END:VCALENDAR']]);
+eq('only the Scribe and exec', ['AD', 'B1', 'PN', 'AL', 'PD', 'XX'].map(function (who) { g = gateway({ ics: ICS }); r = cal(g, who); return r.ok || [r.code, g.fetched.some(function (u) { return /calendar/.test(u); })]; }), [true, ['not-allowed', false], ['not-allowed', false], ['not-allowed', false], ['not-allowed', false], ['not-allowed', false]]);
+eq('standards alone may too, as on the page; another capability may not', ['standards', 'finance'].map(function (perm) { g = gateway({ ics: ICS }); g.db.users.B1.perms = {}; g.db.users.B1.perms[perm] = true; r = cal(g, 'B1'); return r.ok || r.code; }), [true, 'not-allowed']);
+eq('only the id of a calendar, never an address', ['https://evil.example.com/', 'a@b.com/../../x', 'a@b.com?x', 'a b@c.com', 'a@b.com\n', '', null, 5, ['a@b.com'], 'en.usa#holiday@group.v.calendar.google.com'].map(function (id) { g = gateway({ ics: ICS }); return [cal(g, 'SC', id).code, g.fetched.some(function (u) { return /calendar|evil/.test(u); })].join(); }).filter(function (x) { return x !== 'bad-request,false'; }), []);
+eq('not public, Google down, a page instead of a calendar, half a file', [gateway({ ics: 404 }), gateway({ ics: 503 }), gateway({ ics: '<html>Sign in</html>' }), gateway({ ics: ICS.slice(0, 200) })].map(function (g) { return cal(g, 'SC').code; }), ['no-access', 'server-error', 'server-error', 'server-error']);
+
 // ── The page and the script agree; house rules ──
 var client = fs.readFileSync(path.join(root, 'portal/js/regent-mail.js'), 'utf8'), gs = fs.readFileSync(path.join(root, 'portal/apps-script/RegentGateway.gs'), 'utf8'), conf = fs.readFileSync(path.join(root, 'portal/js/firebase-config.js'), 'utf8');
-eq('the page calls what the script answers', ['readSlides', 'sendMinutes', 'sendMessage', 'messages'].filter(function (a) { return client.indexOf("call('" + a + "'") === -1 || gs.indexOf(a + ': \'') === -1; }), []);
+eq('the page calls what the script answers', ['readSlides', 'readCalendar', 'sendMinutes', 'sendMessage', 'messages'].filter(function (a) { return !new RegExp("(?:call|newer)\\('" + a + "'").test(client) || gs.indexOf(a + ': \'') === -1; }), []);
 eq('the same database and key as the site', [/FIREBASE_API_KEY = '([^']+)'/.exec(gs)[1], /FIREBASE_DB_URL = '([^']+)'/.exec(gs)[1]].filter(function (v) { return conf.indexOf(v) === -1; }), []);
 eq('the address in the page is empty or a web app of Google', /REGENT_GATEWAY_URL = '(?:|https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec)';/.test(client), true);
 eq('ES5 like the rest: no arrow, let, const or template string', /=>|\b(?:let|const)\s|`/.test(gs.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), false);

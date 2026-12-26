@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brother Portal – Semester setup</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=95"></script>
+  <script src="js/wall.js?v=96"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=95">
+  <link rel="stylesheet" href="css/portal.css?v=96">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -126,9 +126,18 @@
 
         <div class="portal-card" id="card-schedule">
           <h2><span class="step-num">2</span> Schedule the events that carry demerits</h2>
-          <p class="step-hint">Put every chapter, voting chapter, rush event, initiation and philanthropy event on the calendar up front. Brothers then pick from this list when they ask for an excuse, and the Scribe just opens the night's event to take roll. Service events do not go here.</p>
+          <p class="step-hint">Put every chapter, voting chapter, rush event, initiation and philanthropy event on the site up front. Brothers then pick from this list when they ask for an excuse, and the Scribe just opens the night's event to take roll. Service events do not go here.</p>
 
-          <h3 class="form-step">Weekly chapter meetings</h3>
+          <p class="step-hint hidden" id="sched-no">Only officers with the attendance or the standards capability can save events: the Scribe and exec.</p>
+          <div id="sched-tools">
+          <h3 class="form-step">From the chapter calendar</h3>
+          <p class="step-hint" style="margin-top:0;">Reads the chapter's Google calendar for <strong id="cal-term"></strong> and fills the list below. Clear events are ticked, the others say why not. Press it again later to see what moved or is new. An event with attendance taken is never changed.</p>
+          <button type="button" class="btn secondary btn-small" id="btn-cal">Get events from the calendar</button>
+          <p class="status-line" id="cal-status" role="status"></p>
+          <ul class="cal-notes hidden" id="cal-notes"></ul>
+          <details class="panel-collapse hidden" id="cal-others"><summary></summary><ul class="cal-notes" id="cal-others-list"></ul></details>
+
+          <details class="panel-collapse" id="wk-box"><summary>Or fill in the weekly meetings by hand</summary>
           <div class="add-row">
             <div style="flex:0 0 170px;"><label class="field-label" for="wk-first">First meeting</label><input id="wk-first" class="field" type="date"></div>
             <div style="flex:0 0 170px;"><label class="field-label" for="wk-last">Last meeting</label><input id="wk-last" class="field" type="date"></div>
@@ -140,20 +149,22 @@
             <div style="flex:0 0 200px;"><label class="field-label" for="wk-title">Title</label><input id="wk-title" class="field" value="Chapter {n}"></div>
           </div>
           <button type="button" class="btn secondary btn-small" id="btn-wk-fill">Add these to the list below</button>
+          </details>
 
-          <h3 class="form-step">Events to create</h3>
-          <p class="step-hint" style="margin-top:0;">Fix a title, change a type (Voting Chapter is only for the voting sessions after rush events; a weekly chapter with a vote in it stays a Chapter), or add rows for rush events, initiation and philanthropy. Nothing is saved until you press Create.</p>
-          <div class="table-scroll"><table class="admin-table" id="draft-table"><thead><tr><th>Title</th><th>Date</th><th>Starts</th><th>Type</th><th>Worth</th><th></th></tr></thead><tbody id="draft-tbody"></tbody></table></div>
+          <h3 class="form-step">Events to save</h3>
+          <p class="step-hint" style="margin-top:0;">Press edit to change a title, day, time or type. Voting Chapter is only for the voting sessions after rush events; a weekly chapter with a vote in it stays a Chapter. Only what is ticked is saved, and only when you press Save.</p>
+          <table class="admin-table" id="draft-table"><thead><tr><th>Save</th><th>Title</th><th>Date</th><th>Starts</th><th>Type</th><th>Worth</th><th></th></tr></thead><tbody id="draft-tbody"></tbody></table>
           <div class="req-actions">
             <button type="button" class="btn ghost btn-small" id="btn-draft-add">+ Add a row</button>
             <button type="button" class="btn ghost btn-small" id="btn-draft-clear">Clear list</button>
-            <button type="button" class="btn btn-primary btn-small" id="btn-draft-create">Create these events</button>
-            <span class="status-line" id="draft-status" style="margin:0;"></span>
+            <button type="button" class="btn btn-primary btn-small" id="btn-draft-create">Save the ticked events</button>
+            <span class="status-line" id="draft-status" style="margin:0;" role="status"></span>
+          </div>
           </div>
         </div>
 
         <div class="portal-card">
-          <h2>On the calendar for <span id="sm-term2"></span> <span class="count-pill" id="ev-count"></span></h2>
+          <h2>On the site for <span id="sm-term2"></span> <span class="count-pill" id="ev-count"></span></h2>
           <div class="table-scroll"><table class="admin-table stack-table"><thead><tr><th>Event</th><th>Date</th><th>Starts</th><th>Type</th><th>Attendance</th><th></th></tr></thead><tbody id="ev-tbody"></tbody></table></div>
           <p class="step-hint">Edit an event or take attendance from the <a href="attendance">Attendance</a> page. Events with attendance already taken can only be removed there.</p>
         </div>
@@ -173,11 +184,14 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=95"></script>
-  <script src="js/auth.js?v=95"></script>
-  <script src="js/ops-core.js?v=95"></script>
-  <script src="js/ops-db.js?v=95"></script>
-  <script src="js/members-db.js?v=95"></script>
-  <script src="js/semester.js?v=95"></script>
+  <script src="js/firebase-config.js?v=96"></script>
+  <script src="js/auth.js?v=96"></script>
+  <script src="js/ops-core.js?v=96"></script>
+  <script src="js/ops-db.js?v=96"></script>
+  <script src="js/members-db.js?v=96"></script>
+  <script src="js/portal-links-core.js?v=96"></script>
+  <script src="js/regent-mail.js?v=96"></script>
+  <script src="js/calendar-core.js?v=96"></script>
+  <script src="js/semester.js?v=96"></script>
 </body>
 </html>
