@@ -74,10 +74,10 @@
     var title = $('ev-title').value.trim(), date = $('ev-date').value, type = $('ev-type').value, time = $('ev-time').value;
     if (!title) return setStatus('ev-status', 'Give the event a title.', 'error');
     if (!have.events) return setStatus('ev-status', 'The events are still loading. Try again in a few seconds.', 'error');
-    var btn = $('btn-add-event'), key = C.nameKey(title) || 'event', base = key, n = 2; if (btn.disabled) return;
+    var btn = $('btn-add-event'), key = ''; if (btn.disabled) return;
     btn.disabled = true; setStatus('ev-status', 'Adding…');
     PortalOps.requireSameTerm(term).then(function () {
-      while (events[key]) { key = base + '_' + (n++); }   // now, not before the check: one with this title can have come in meanwhile
+      key = PortalOps.eventKey(title, function (k) { return !!events[k]; }, flags);   // now, not before the check: one with this title can have come in meanwhile
       var ev = Object.assign({ title: title, date: date || null, time: time || null, type: type, recorded: false, notes: '' }, PortalOps.audit(me));
       return PortalOps.db.ref('events/' + term + '/' + key).set(ev);
     }).then(function () {

@@ -118,7 +118,7 @@ function world() {
   db.directory = Object.keys(db.users).reduce(function (d, u) { if (db.users[u].status !== 'pending') d[u] = { name: db.users[u].name, status: db.users[u].status }; return d; }, {});
   return db;
 }
-/** o: { db, sheets: deck json or status code, quota, refuse(to), slow (ms per email), storeFails [which writes of a property fail], countFails } */
+/** o: { db, sheets: deck json or status code, ics: the calendar file or a status code, quota, refuse(to), slow (ms per email), storeFails [which writes of a property fail], countFails } */
 function gateway(o) {
   var w = Object.assign({ db: world(), counted: null, props: {}, mail: [], fetched: [], logs: [], locked: false, userLocked: false, clock: 0, files: {}, drove: [], broken: [], edits: 0 }, o, { quota: undefined });
   function answer(code, body) { return { getResponseCode: function () { return code; }, getContentText: function () { return typeof body === 'string' ? body : JSON.stringify(body); } }; }
@@ -126,7 +126,8 @@ function gateway(o) {
   /** The rules that matter here: a user reads himself; attendance and admin read users, drafts and minutes; every approved member settings, terms and the directory. */
   function may(uid, p) { var u = w.db.users[uid] || {}, big = u.role === 'admin' || (u.perms || {}).attendance; return p === 'users/' + uid || (/^(settings|terms|directory)\b/.test(p) ? !!w.db.users[uid] && u.role !== 'pending' : !!big); }
   function fetchOne(url, q) {
-    w.fetched.push(url); if (url === GMAIL) { w.clock += w.slow || 0; return gmail(q, w); }
+    w.fetched.push(url); if (/^https:\/\/calendar\.google\.com\/calendar\/ical\/[^\/?#]+\/public\/basic\.ics$/.test(url)) return typeof w.ics === 'number' ? answer(w.ics, '<html>Not here</html>') : answer(200, w.ics);
+    if (url === GMAIL) { w.clock += w.slow || 0; return gmail(q, w); }
     if (/^https:\/\/www\.googleapis\.com\//.test(url)) try { return drive(url, q, w); } catch (e) { if (!/^(Address unavailable|Timeout): /.test(e.message)) w.broken.push(e.message); throw e; }
     if (/identitytoolkit/.test(url)) { var t = JSON.parse(q.payload).idToken, uid = /^tok-(\w+)$/.exec(t); return uid ? answer(200, { users: [{ localId: uid[1], email: (w.db.users[uid[1]] || {}).email || 'new@example.com' }] }) : answer(400, {}); }
     var m = /^https:\/\/thetatauzd-2ab25-default-rtdb\.firebaseio\.com\/(.+)\.json\?auth=tok-(\w+)$/.exec(url);

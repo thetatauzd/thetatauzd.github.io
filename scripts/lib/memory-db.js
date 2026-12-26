@@ -1,6 +1,7 @@
 /**
  * An in-memory stand-in for the Firebase database, for the page tests: once, push, set, update, remove and transactions as
  * Firebase does them (a transaction asks with null first, then again with what is really there).
+ *   db.live        true: on() goes on hearing of every write a page makes, as the real one does. Without it only the first answer comes
  *   db.stalled     true, or a function (kind, path): those calls wait until db.resume()
  *   db.fails       true, or a function (kind, path): those calls are refused
  *   db.loseAnswer  true, or a function (kind, path): the next such write arrives, but the page is told it did not, once.
@@ -11,7 +12,7 @@
 function copy(v) { return v === undefined || v === null ? null : JSON.parse(JSON.stringify(v)); }
 
 function makeDb(world) {
-  var store = copy(world) || {}, n = 0, waiting = [], old = null, db = { stalled: false, fails: false, loseAnswer: false };
+  var store = copy(world) || {}, n = 0, waiting = [], ears = [], old = null, db = { live: false, stalled: false, fails: false, loseAnswer: false };
   function parts(p) { return String(p || '').split('/').filter(Boolean); }
   function is(rule, kind, path) { return typeof rule === 'function' ? rule(kind, path) : !!rule; }
   function strip(v) {   // no null, no empty object or list
@@ -38,6 +39,7 @@ function makeDb(world) {
         if (kind === 'transaction') { old = { path: path, was: was }; setImmediate(function () { old = null; }); }
         throw new Error('disconnect');
       }
+      if (kind !== 'once' && db.live) ears.forEach(function (e) { if ((e.path + '/').indexOf(path + '/') === 0 || (path + '/').indexOf(e.path + '/') === 0 || !path) e.hear({ val: function () { return db.get(e.path); } }); });
       return out;
     });
   }
@@ -53,7 +55,7 @@ function makeDb(world) {
         return r;
       },
       once: function () { return when('once', p, function () { var v = known(p); return { val: function () { return v; }, exists: function () { return v !== null; }, forEach: function (f) { Object.keys(v || {}).forEach(function (k) { f({ key: k, val: function () { return v[k]; } }); }); } }; }); },
-      on: function (type, f, no) { db.ref(p).once(type).then(f, no || function () {}); return f; }, off: function () {},   // the first answer only
+      on: function (type, f, no) { db.ref(p).once(type).then(function (s) { if (db.live) ears.push({ path: p, hear: f }); f(s); }, no || function () {}); return f; }, off: function () {},
       push: function (v) { var key = 'new' + (++n), r = db.ref(p + '/' + key), done = v === undefined ? null : r.set(v); return { key: key, set: r.set, then: function (a, b) { return done.then(a, b); }, catch: function (f) { return done.catch(f); } }; },
       set: set, remove: function () { return set(null); },
       update: function (u) { return when('update', p, function () { Object.keys(u).forEach(function (k) { db.put(p + '/' + k, u[k]); }); }); },

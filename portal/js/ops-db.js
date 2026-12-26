@@ -356,6 +356,21 @@
   // excuseFlags/{term}/{eventId}/{uid} mirrors just the state so the Scribe can show a badge
   // and other officers can compute demerits without reading anyone's reasons.
 
+  /**
+   * The key for a new event with that title: the first one that is free. taken(key): the page has it already. flags: excuseFlags
+   * of the term. An event removed earlier leaves the excuse requests that were filed for it: the officer says whether this is the
+   * same event, or the requests would count for one they were never meant for.
+   */
+  function eventKey(title, taken, flags) {
+    var base = C.nameKey(title) || 'event', key = base, n = 2;
+    function other(k) {
+      var filed = Object.keys((flags || {})[k] || {}).length;
+      return filed > 0 && !global.confirm('An event called "' + title + '" was removed earlier, and ' + filed + (filed === 1 ? ' excuse request was' : ' excuse requests were') + ' filed for it.\n\nOK: this is the same event, they count for it.\nCancel: this is another event, it starts without them.');
+    }
+    while (taken(key) || other(key)) key = base + '_' + (n++);
+    return key;
+  }
+
   function flagValue(kind, status) { return (kind === 'late' ? 'late_' : (kind === 'leaveEarly' ? 'early_' : '')) + status; }
 
   /**
@@ -479,7 +494,7 @@
     audit: audit, logChange: logChange,
     loadUsers: loadUsers, loadDirectory: loadDirectory, userWrites: userWrites, saveUser: saveUser, migrateUsers: migrateUsers, needsUpgrade: needsUpgrade, hasPerm: hasPerm,
     loadMyFacts: loadMyFacts, loadTermFacts: loadTermFacts, DEMERIT_NODES: DEMERIT_NODES, requireReadable: requireReadable, factsFor: factsFor,
-    saveAttendance: saveAttendance, submitExcuses: submitExcuses, withdrawExcuse: withdrawExcuse, decideExcuse: decideExcuse, flagValue: flagValue,
+    saveAttendance: saveAttendance, submitExcuses: submitExcuses, withdrawExcuse: withdrawExcuse, decideExcuse: decideExcuse, flagValue: flagValue, eventKey: eventKey,
     addLedgerEntry: addLedgerEntry, exportTermJson: exportTermJson, updateSiteNumbers: updateSiteNumbers, updateBoard: updateBoard
   };
 })(typeof window !== 'undefined' ? window : this);

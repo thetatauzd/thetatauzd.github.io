@@ -94,7 +94,7 @@ setup, Chapter settings), Help (Officer guide). A heading shows only with a page
 | PD hours | pd | Review queue (with last term's late entries), who is met or short, credit an event in bulk. Starts Spring 2027 |
 | Marshal | pledges or standards | Create a class (unique name), add PNMs, meeting attendance, exams, readiness, initiated or de-pledged |
 | Brother updates | members | Sent and not sent counts, status changes (Apply: admin), Early Alumnus approve (admin or finance) and deny, Fill in for him, Brother List sync, Export to Excel (holds GPA and contact details: exec devices only) |
-| Semester Setup | settings or attendance | Open the update window (settings); correct the dates of this semester; step 1 Start a new semester: Preview names everyone it changes, then Start (settings; dues and carry need finance; an admin when statuses change; held for everyone while they cannot be read), step 2 schedule events (needs attendance or standards), step 3 zip and clear old photos (admin) |
+| Semester Setup | settings or attendance | Open the update window (settings); correct the dates of this semester; step 1 Start a new semester: Preview names everyone it changes, then Start (settings; dues and carry need finance; an admin when statuses change; held for everyone while they cannot be read), step 2 schedule events: read in from the chapter calendar, looked over, then saved (needs attendance or standards), step 3 zip and clear old photos (admin) |
 | Chapter Settings | settings | Bylaw numbers, event types, what counts as PD hours, positions, member statuses, history |
 | Officer guide | any officer | This folder's `officer-guide.md` on GitHub |
 | Member Record (no menu entry) | any officer capability | One person's record for any term; opened from names on User Management, Demerits, Service or PD progress |
@@ -254,8 +254,9 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 - **Google Cloud**: the API key is restricted to the Identity Toolkit and Token Service APIs; Firebase Authentication →
   Authorized domains lists the sign-in domains (`portal/README.md` → Firebase Setup).
 - **Chapter calendar** (on portal Home): "Theta Tau Calendar", owned by regent@thetatauzd.org and public, id
-  `c_e3cd2f2a09d31783e746aed225811361d871d8527283c4056172c572e4cf7fc3@group.calendar.google.com`. Its embed is the
-  `data-calendar-src` in `portal/index.html`. It replaced the old thetataucalendar9@gmail.com calendar on 2026-12-21
+  `c_e3cd2f2a09d31783e746aed225811361d871d8527283c4056172c572e4cf7fc3@group.calendar.google.com`. Its address is
+  `CALENDAR` in `portal/js/portal-links-core.js`; another one can be set on Portal Links. Semester Setup reads the same calendar through the
+  regent@ script, so it has to stay public (it can only read a public one). It replaced the old thetataucalendar9@gmail.com calendar on 2026-12-21
   (every event was copied). Add events there, signed in as regent@ or as someone it is shared with. Exec has
   "Make changes and manage sharing" (owner's decision, December 2026), so any of them can add or remove people, and could
   also delete the calendar. That level needs Admin console → Apps → Google Workspace → Calendar → General settings →

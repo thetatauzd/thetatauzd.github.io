@@ -191,6 +191,11 @@
     }).catch(function () { return { sections: DEFAULT, calendarUrl: '', isDefault: true }; });
   }
 
+  /** The chapter calendar, owned by regent@: what Home shows and Semester Setup reads, unless the Portal Links page names another one. */
+  var CALENDAR = 'https://calendar.google.com/calendar/embed?height=600&wkst=1&ctz=America%2FNew_York&showPrint=0&title=Theta%20Tau%20Zeta%20Delta%20Calendar&src=c_e3cd2f2a09d31783e746aed225811361d871d8527283c4056172c572e4cf7fc3%40group.calendar.google.com&src=ZW4udXNhI2hvbGlkYXlAZ3JvdXAudi5jYWxlbmRhci5nb29nbGUuY29t&color=%238B0000&color=%230b8043';
+  /** The embed address of the calendar in use. cfg: what load() gave. */
+  function calendarUrl(cfg) { return /^https:\/\/calendar\.google\.com\//.test(cfg.calendarUrl) ? cfg.calendarUrl : CALENDAR; }
+
   /**
    * The links that put the calendar of an embed address on someone's own calendar. It is the first one in the address that is
    * not one of Google's own lists (holidays: their ids have a #). Google writes the id plainly or in base64. null without one.
@@ -238,5 +243,5 @@
     });
   }
 
-  global.PortalLinks = { ICONS: ICONS, DEFAULT: DEFAULT, AUDIENCES: AUDIENCES, safeUrl: safeUrl, isExternal: isExternal, canSee: canSee, sorted: sorted, load: load, calendarLinks: calendarLinks, render: render, iconSvg: iconSvg };
+  global.PortalLinks = { ICONS: ICONS, DEFAULT: DEFAULT, AUDIENCES: AUDIENCES, safeUrl: safeUrl, isExternal: isExternal, canSee: canSee, sorted: sorted, load: load, calendarUrl: calendarUrl, calendarLinks: calendarLinks, render: render, iconSvg: iconSvg };
 })(typeof window !== 'undefined' ? window : this);

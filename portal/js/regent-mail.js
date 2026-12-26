@@ -1,8 +1,9 @@
 /**
  * RegentMail: the Apps Script that regent@thetatauzd.org owns (portal/apps-script/RegentGateway.gs). It reads the chapter
- * slides for Write minutes, emails the published minutes, sends what exec writes on Email the chapter, and keeps the resumes
- * of the Resume bank in the chapter Drive.
+ * slides for Write minutes and the chapter calendar for Semester Setup, emails the published minutes, sends what exec writes on
+ * Email the chapter, and keeps the resumes of the Resume bank in the chapter Drive.
  *   readSlides(address)            { title, day, slides, leftOut, pictures: [{ page, url }] }, closed chapter already left out
+ *   readCalendar(id)               { ics }: a public Google calendar, for CalendarCore.parse
  *   sendMinutes(term, id, test)    test: only to the officer who asks. Otherwise to every brother who has not had this
  *                                  version yet: { sent, left, failed, total }
  *   sendMessage(message, test)     message: { id, group, subject, text }, or { id } to go on with one that did not reach
@@ -41,19 +42,24 @@
     });
   }
 
-  /** An older script without these actions refuses a real file for its size before it looks at the action. The page has checked the size, so both answers mean the same. */
+  /** An action that came later: text is what the page says when the script is older and does not know it. */
+  function newer(action, more, text) {
+    return call(action, more).catch(function (err) {
+      // An older script refuses a real file for its size before it looks at the action. The page has checked the size, so both answers mean the same.
+      if (!isConfigured() || (err.code === 'bad-request' && /^(Unknown action|Request too large)\.$/.test(err.message))) throw coded('not-set-up', text);
+      throw err;
+    });
+  }
   function resume(action, uid, more) {
     var user = firebase.auth().currentUser;
     if (uid && !(user && user.uid === uid)) more.uid = uid;
-    return call(action, more).catch(function (err) {
-      if (!isConfigured() || (err.code === 'bad-request' && /^(Unknown action|Request too large)\.$/.test(err.message))) throw coded('not-set-up', 'Resume uploads are not set up yet.');
-      throw err;
-    });
+    return newer(action, more, 'Resume uploads are not set up yet.');
   }
 
   global.RegentMail = {
     isConfigured: isConfigured,
     readSlides: function (address) { return call('readSlides', { slides: address }); },
+    readCalendar: function (id) { return newer('readCalendar', { calendar: id }, 'The site cannot read the calendar yet: the regent@ script has to be updated first. Until then, fill in the weekly meetings by hand.'); },
     sendMinutes: function (term, id, test) { return call('sendMinutes', { term: term, id: id, test: !!test }); },
     sendMessage: function (m, test) { return call('sendMessage', { id: m.id, group: m.group, subject: m.subject, text: m.text, test: !!test }); },
     messages: function () { return call('messages'); },

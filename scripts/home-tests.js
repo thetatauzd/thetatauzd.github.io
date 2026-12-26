@@ -55,7 +55,7 @@ function quick(me, o) {
   var S = box.OpsCore.withDefaults(o.settings || {});
   box.PortalOps = { loadSettings: function () { return Promise.resolve(S); }, currentTerm: function () { return o.term; }, termSettings: function (s) { return s; }, updateSiteNumbers: function () { return Promise.resolve(); },
     loadMyFacts: function () { return Promise.resolve({ settings: S, events: {}, attendance: {}, excuses: {}, service: {}, pdHours: {}, adjustments: {}, ledger: {} }); } };
-  box.PortalLinks = { load: function () { return Promise.resolve({ sections: {}, calendarUrl: '' }); }, calendarLinks: none, render: none };
+  box.PortalLinks = { load: function () { return Promise.resolve({ sections: {}, calendarUrl: '' }); }, calendarUrl: none, calendarLinks: none, render: none };
   box.PortalHomeOfficer = { render: none }; box.PortalHomeNext = { render: function () { return Promise.resolve(); } };
   vm.runInContext(src('js/ops-tracker.js'), box, { filename: 'ops-tracker.js' });
   box.PortalAuth.requireAuth = function () { return Promise.resolve(me); }; box.PortalAuth.initNav = none;
@@ -85,7 +85,7 @@ function calendar(o) {
   vm.runInContext(html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>')), box, { filename: 'index.html' });
   function el(id) { return doc.getElementById(id); }
   return settle().then(function () { el('cal-copy').fire('click'); return settle(); }).then(function () {
-    var links = box.PortalLinks.calendarLinks(o.saved || el('chapter-calendar').getAttribute('data-calendar-src')) || {};
+    var links = box.PortalLinks.calendarLinks(box.PortalLinks.calendarUrl({ calendarUrl: o.saved || '' })) || {};
     if (copied.length && copied[0] !== links.address) { fail++; console.log('FAIL: copied ' + copied[0]); }
     return { officers: officers, recounts: recounts, shown: !el('cal-add').classList.contains('hidden'), frame: el('chapter-calendar').src, google: el('cal-google').href, apple: el('cal-apple').href, id: links.id, said: el('cal-status').textContent };
   });
@@ -291,7 +291,7 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
   eq('winners: not for a pledge, and hidden when the minutes cannot be read', [h.week, h.asked, (await next(ACTIVE, week('2027-01-17', 'Ann Example'), true)).week], [false, [], false]);
 
   // The calendar card: the buttons add the calendar that is shown there.
-  var BUILT_IN = /data-calendar-src="([^"]+)"/.exec(src('index.html'))[1], c = await calendar({});
+  var BUILT_IN = /var CALENDAR = '([^']+)'/.exec(src('js/portal-links-core.js'))[1], c = await calendar({});
   eq('calendar: the built-in one, and the buttons add the same one', [c.shown, c.frame === BUILT_IN, BUILT_IN.indexOf('src=' + encodeURIComponent(c.id)) > 0, c.google, c.apple],
     [true, true, true, 'https://calendar.google.com/calendar/r?cid=' + encodeURIComponent(c.id), 'webcal://calendar.google.com/calendar/ical/' + encodeURIComponent(c.id) + '/public/basic.ics']);
   eq('calendar: agenda view on a phone, the same buttons', [(await calendar({ phone: true })).frame, (await calendar({ phone: true })).google], [BUILT_IN + '&mode=AGENDA', c.google]);
