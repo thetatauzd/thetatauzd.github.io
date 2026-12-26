@@ -85,6 +85,9 @@ h1 + .lead { margin-top: 24px; }
 /* Home page: a 5 second drone shot that fades into a photo (js/hero-video.js), with the heading below it */
 .film { position: relative; height: clamp(420px, 39vw, 680px); overflow: hidden; background: #8c918b; }
 .film img, .film video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* The drone flew a little left of the doors: they are 53.2% across the shot (52.7% at the start, 53.8% at the end). 6.8% wider and
+   moved left by that much puts them in the middle. The still picture under the video gets the same, or it would jump when it starts. */
+.film > picture:first-child img, .film video { left: -6.8%; right: auto; width: 106.8%; max-width: none; }
 .film video { visibility: hidden; }
 .film.is-playing video { visibility: visible; }
 .film-end { opacity: 0; transition: opacity .9s linear; }
