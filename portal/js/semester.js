@@ -296,7 +296,7 @@
   /** "Still open in Fall 2026", each count linked to the page that settles it. Zero counts are left out. */
   function openItemsHtml(o) {
     var parts = [], old = esc(C.termName(term));
-    if (o.noRoll.length) parts.push('<a href="attendance">' + (o.noRoll.length === 1 ? '1 past event has' : o.noRoll.length + ' past events have') + ' no saved roll</a> (Attendance): ' + eventNames(o.noRoll) + '. After Start the roll can never be saved. Remove an event that did not take place');
+    if (o.noRoll.length) parts.push('<a href="attendance">' + (o.noRoll.length === 1 ? '1 event has' : o.noRoll.length + ' events have') + ' no saved roll</a> (Attendance): ' + eventNames(o.noRoll) + '. After Start the roll can never be saved. Remove an event that did not take place');
     if (o.pendingExcuses) parts.push('<a href="standards-board">' + o.pendingExcuses + (o.pendingExcuses === 1 ? ' excuse' : ' excuses') + ' waiting</a> (Demerits)');
     if (o.pendingService) parts.push('<a href="service">' + o.pendingService + (o.pendingService === 1 ? ' service entry' : ' service entries') + ' waiting</a> (Service Hours)');
     if (o.pendingPd) parts.push('<a href="pd-hours">' + o.pendingPd + (o.pendingPd === 1 ? ' PD entry' : ' PD entries') + ' waiting</a> (PD hours)');
@@ -335,9 +335,14 @@
     return list.map(function (a) { return statusLabel(a.status) + (a.from ? ' ' + fmtDate(a.from) + ' to ' : ' until ') + fmtDate(a.to); }).join(', ');
   }
 
-  /** Everyone who carries demerits in, each with a tick that is on; an admin can also say that someone pledged this semester. */
-  function carryHtml(rows, old) {
+  /**
+   * Everyone who carries demerits in, each with a tick that is on. An admin can also say that someone nobody marked pledged this
+   * semester; not of someone marked with another one (initiated late, he was a regular brother in this one): that is changed on
+   * User Management, which knows both semesters.
+   */
+  function carryHtml(rows, old, dir) {
     if (!rows.length) return '';
+    function marked(uid) { return (dir[uid] || {}).pledgedIn || ''; }
     var name = C.termName(old), waiting = rows.some(function (r) { return r.waiting > 0 || r.pdWaiting > 0; });
     return '<div id="nt-carriers">' + groupHead('Carry demerits in', rows.length) +
       hint('They fell short of what ' + esc(name) + ' asks for. Take the tick off and that person carries nothing.' + (waiting ? ' First come those with hours still waiting: approve or deny them, then press Preview again.' : '')) +
@@ -352,7 +357,8 @@
           '<div class="stack-row-meta">' + meta.map(function (m) { return '<span>' + esc(m) + '</span>'; }).join('') + '</div>' +
           (r.away.length ? '<p class="stack-row-note">' + esc(awayText(r.away)) + '. They may not have owed these hours: you decide.</p>' : '') +
           (r.approved ? '<p class="stack-row-note">Their sign-up was approved ' + esc(fmtDate(r.approved)) + ', so they could not send hours here before: you decide.</p>' : '') +
-          (isAdmin() ? '<button type="button" class="btn-text nt-pledged" data-uid="' + uid + '" aria-label="Pledged ' + esc(name) + ': start at 0, ' + who + '">Pledged ' + esc(name) + ': start at 0</button>' : '') + '</li>';
+          (marked(r.uid) ? '<p class="stack-row-note">Marked as pledged in ' + esc(C.termName(marked(r.uid))) + '.</p>' : '') +
+          (isAdmin() && !marked(r.uid) ? '<button type="button" class="btn-text nt-pledged" data-uid="' + uid + '" aria-label="Pledged ' + esc(name) + ': start at 0, ' + who + '">Pledged ' + esc(name) + ': start at 0</button>' : '') + '</li>';
       }).join('') + '</ul></div>';
   }
 
@@ -440,7 +446,7 @@
       preview = { id: id, carry: x.carry, payers: x.payers, statuses: x.statuses, S: x.S, numbers: numbersOf(x.S), open: open, held: !!heldWhy, heldWhy: heldWhy };
       $('nt-preview').innerHTML = openItemsHtml(open) +
         '<span id="nt-lead"></span><span id="nt-duesline"></span><span id="nt-carryline"></span>' +
-        newPeopleHtml(who, dir, term) + carryHtml(x.carry, term) +
+        newPeopleHtml(who, dir, term) + carryHtml(x.carry, term, dir) +
         statusesHtml(x.statuses, dir, id, facts ? facts.profiles : null, C.openUpdateTerm(windows, Date.now()) === id) +
         awayHtml(who.away, dir) + alumniHtml(who.alumni, dir);
       $('nt-preview').querySelectorAll('.nt-tick').forEach(function (b) {

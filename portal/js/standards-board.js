@@ -310,7 +310,10 @@
         var v = typedPoints(inp.value); if (inp.disabled || isNaN(v) || String(v) === orig) return;
         inp.disabled = true;
         PortalOps.requireSameTerm(term).then(function () {
-          return PortalOps.db.ref('rollover/' + term + '/' + uid).update({ points: v, updatedBy: me.uid, updatedAt: new Date().toISOString() });
+          var put = { points: v, updatedBy: me.uid, updatedAt: new Date().toISOString() };
+          // "Set to 0: pledged in Fall 2026 (was 9)" (OpsCore.pledgedLastTerm) is not true any more, and the brother reads it on Stats.
+          if (/^Set to 0: /.test(ro[uid].note || '')) put.note = 'Corrected by Standards';
+          return PortalOps.db.ref('rollover/' + term + '/' + uid).update(put);
         }).then(function () {
           PortalOps.logChange(term, 'rollover', uid, 'Roll-over for ' + name(uid) + ' changed ' + orig + ' → ' + v, me); orig = String(v); return reload();
         }, function (err) { alert('Roll-over ' + v + ' for ' + name(uid) + ' was not saved. ' + (err.message || '')); inp.value = orig; })   // the box shows what is stored

@@ -26,11 +26,11 @@ function asks(kind, path) { return kind === 'once' && path === 'settings/current
 function saves(s) { return s.writes.filter(function (w) { return !/^(changeLog|serviceBoard|pdBoard)/.test(w); }).length; }
 function changed(db, was) { var now = db.get(''); delete now.changeLog; delete now.serviceBoard; delete now.pdBoard; delete was.changeLog; delete was.serviceBoard; delete was.pdBoard; return JSON.stringify(now) !== JSON.stringify(was); }
 /** The page, opened in Spring 2027. s.writes: every write it tried; s.ring(): the time a wait allows has passed; s.types: the answer to every prompt. */
-async function open(page, uid, w) {
+async function open(page, uid, w, now) {
   var s = { db: makeDb(w || world()), writes: [], timers: [], no: null, types: 'why' }, n = 0;
   s.db.fails = function (kind, path) { if (kind !== 'once') s.writes.push(path); return !!s.no && s.no(kind, path); };
   s.ring = function () { s.timers.splice(0).forEach(function (t) { t.f(); }); return settle(); };
-  s.p = await Page.open(page, s.db, uid, { now: '2027-02-20T15:00:00Z', globals: { prompt: function () { return s.types; },
+  s.p = await Page.open(page, s.db, uid, { now: now || '2027-02-20T15:00:00Z', globals: { prompt: function () { return s.types; },
     setTimeout: function (f, ms) { s.timers.push({ id: ++n, f: f, ms: ms }); return n; }, clearTimeout: function (id) { s.timers = s.timers.filter(function (t) { return t.id !== id; }); } } });
   s.timers = []; s.writes = [];
   return s;
@@ -89,6 +89,59 @@ async function form(f) {
   var s, p, w, x, f, was;
   for (f of FORMS) await form(f);
 
+  // ── Hours dated after August 1 but before the first day of the semester that started: refused after a reload as well ──
+  for (f of FORMS.filter(function (x) { return x.over === TOO_LATE; })) {
+    var dateBox = Object.keys(f.v).filter(function (k) { return /-date$/.test(k); })[0];
+    async function sent(day, first, no) {
+      s = await open(f.page, f.uid, null, '2027-08-20T15:00:00Z'); fill(s.p, f.v); s.p.$(dateBox).value = day; if (f.more) f.more(s.p);
+      start(s.db); s.db.put('terms/F27', first ? { startDate: first } : null); s.no = no || null; await tap(s.p, f.button);
+      return [s.p.text(f.status), saves(s), !!s.p.$(f.button).disabled];
+    }
+    eq(f.name + ', dated before the first day: nobody is told to send it again', await sent('2027-08-05', '2027-08-15'), [TOO_LATE, 0, false]);
+    eq(f.name + ', dated on the first day: that can be sent again', await sent('2027-08-15', '2027-08-15'), [STARTED, 0, false]);
+    eq(f.name + ', no first day stored, or it cannot be read: August 1 counts', [await sent('2027-08-05', null), await sent('2027-07-31', null), await sent('2027-07-31', '2027-08-15', function (kind, path) { return kind === 'once' && path === 'terms/F27'; })],
+      [[STARTED, 0, false], [TOO_LATE, 0, false], [TOO_LATE, 0, false]]);
+    s = await open(f.page, f.uid, null, '2027-08-20T15:00:00Z'); fill(s.p, f.v); s.p.$(dateBox).value = '2027-07-31'; start(s.db); s.db.stalled = function (kind, path) { return kind === 'once' && path === 'terms/F27'; };
+    await tap(s.p, f.button); x = s.p.$(f.button).disabled; await s.ring();
+    eq(f.name + ', the first day never comes: it answers after the wait', [x, s.p.text(f.status), !!s.p.$(f.button).disabled], [true, TOO_LATE, false]);
+  }
+
+  // ── A pledge who is initiated after Start: the hours he did before it still count for that ──
+  function hours(n, day) { var o = {}; for (var i = 0; i < n; i++) o['h' + i] = { eventName: 'Event ' + day + i, hours: 2, date: day, status: 'approved', countsAsEvent: true }; return o; }
+  function late(status) {
+    w = world(); w.users.P = { name: 'Pat Pledge', role: status === 'pnm' ? 'pnm' : 'user', status: status }; w.directory.P = { name: 'Pat Pledge', status: status };
+    w.pledgeClasses = { f: { label: 'Fall 2026 PC', termId: 'F26', startDate: '2026-09-17' } }; w.pledges = { P: { classId: 'f', startDate: '2026-09-17', nationalExam: { passed: true }, chapterExam: { passed: true } } };
+    w.service = { F26: { P: hours(3, '2026-10-03') }, S27: { P: hours(1, '2027-02-06') } }; return w;   // h0 in both: one is not taken for the other
+  }
+  function ready(p) { return /(\d\/8)(\d\/3)/.exec(p.text('rd-tbody')).slice(1); }
+  s = await open('marshal', 'AD', late('pnm')); eq('Marshal: the hours of both semesters', ready(s.p), ['8/8', '4/3']);
+  w = late('active'); w.pledges.P.initiatedAt = '2027-01-10'; s = await open('marshal', 'AD', w); eq('... initiated January 10: what he does as a brother afterwards does not count', ready(s.p), ['6/8', '3/3']);
+  w = late('pnm'); w.pledgeClasses.f.termId = 'S27'; s = await open('marshal', 'AD', w); eq('... a class typed in only after Start: his first day decides, as on Stats', ready(s.p), ['8/8', '4/3']);
+  w = late('pnm'); w.pledges.P.startDate = '2027-01-20'; s = await open('marshal', 'AD', w); eq('... who began this semester: only this one', ready(s.p), ['2/8', '1/3']);
+  s = { db: makeDb(late('pnm')) }; s.db.fails = function (kind, path) { return path === 'service/F26'; }; s.p = await Page.open('marshal', s.db, 'AD', {}); eq('... last semester cannot be read: the page still works, with this one', ready(s.p), ['2/8', '1/3']);
+
+  // ── Marshal: the marks of a meeting ──
+  function twoClasses() { w = late('pnm'); w.users.N = { name: 'Nia New', role: 'pnm', status: 'pnm' }; w.directory.N = { name: 'Nia New', status: 'pnm' }; w.pledges.N = { classId: 's', startDate: '2027-02-01' };
+    w.pledgeClasses.f.meetings = { m0: { title: 'Meeting 0', order: 0 }, m1: { title: 'Meeting 1', order: 1 } }; w.pledgeClasses.s = { label: 'Spring 2027 PC', termId: 'S27', startDate: '2027-02-01', meetings: { m0: { title: 'Meeting 0', order: 0 } } };
+    w.pledgeAttendance = { s: { m0: { N: { present: true } } } }; return w; }
+  function marked(p, uid) { return p.all('.mk').filter(function (b) { return b.getAttribute('data-uid') === uid && b.className.split(' ').indexOf('selected') !== -1; }).map(function (b) { return b.textContent; }).join(); }
+  function mark(p, uid, v) { return p.click(pick(p, '.mk', { uid: uid, v: v })); }
+  function choose(p, id, v) { p.$(id).value = v; p.$(id).fire('change'); return settle(); }
+  s = await open('marshal', 'AD', twoClasses()); await choose(s.p, 'pc-select', 'f'); await mark(s.p, 'P', '1');
+  eq('Marshal: Present stays marked', marked(s.p, 'P'), 'Present');
+  x = pick(s.p, '.exam', { uid: 'P', e: 'chapterExam' }); x.checked = false; x.fire('change'); await settle(); eq('... also when an exam is ticked before Save', marked(s.p, 'P'), 'Present');
+  await tap(s.p, 'btn-ma-save'); eq('... and is saved', [s.db.get('pledgeAttendance/f/m0/P/present'), s.p.text('ma-status'), marked(s.p, 'P')], [true, 'Saved.', 'Present']);
+  await choose(s.p, 'ma-meeting', 'm1'); eq('... the next meeting starts without it', marked(s.p, 'P'), 'Absent');
+  await mark(s.p, 'P', '1'); await choose(s.p, 'ma-meeting', 'm0'); await mark(s.p, 'P', '0'); await tap(s.p, 'btn-ma-save'); eq('... corrected to Absent', [s.db.get('pledgeAttendance/f/m0/P/present'), s.db.get('pledgeAttendance/f/m1')], [false, null]);
+  // Two classes picked one after the other, and the first answer comes last.
+  s = await open('marshal', 'AD', twoClasses()); s.db.stalled = function (kind, path) { return path === 'pledgeAttendance/f'; }; await choose(s.p, 'pc-select', 'f'); await choose(s.p, 'ma-meeting', 'm0'); await tap(s.p, 'btn-ma-save');
+  eq('Marshal: a class that is still loading cannot be saved, or everybody would be Absent', [s.db.get('pledgeAttendance/f'), s.p.text('ma-status')], [null, 'This class is still loading. Try again in a moment.']);
+  await choose(s.p, 'pc-select', 's'); s.db.resume(); await settle(); eq('... another one picked meanwhile keeps its own marks', [marked(s.p, 'N'), s.p.$('pc-select').value], ['Present', 's']);
+  await tap(s.p, 'btn-ma-save'); eq('... also after Save', s.db.get('pledgeAttendance/s/m0/N/present'), true);
+
+  s = await open('tracker', 'P', late('pnm')); eq('Stats: the pledge sees the same', [/8\/8/.test(s.p.text('pledge-checks')), /4\/3/.test(s.p.text('pledge-checks')), /All requirements met/.test(s.p.text('pledge-checks'))], [true, true, true]);
+  w = late('pnm'); w.pledges.P.startDate = '2027-01-20'; s = await open('tracker', 'P', w); eq('... who began this semester: only this one', /2\/8/.test(s.p.text('pledge-checks')), true);
+
   // ── The function itself ──
   s = await open('excuse', 'A'); s.db.stalled = asks; s.p.ops.requireSameTerm('S27').catch(function () {});
   eq('it waits twelve seconds, longer than a weak line needs to connect again', s.timers.map(function (t) { return t.ms; }), [12000]); s.db.resume(); await settle();
@@ -134,6 +187,9 @@ async function form(f) {
   function carried(points) { w = world(); w.rollover = { S27: { A: { points: points, from: 'F26' } } }; return w; }
   async function rollTo(v) { var i = s.p.all('.ro-input')[0]; i.value = v; if (!i.disabled) i.fire('change'); await settle(); return i; }
   for (a of [['4.5', 4.5], ['2.255', 2.26], ['0', 0], ['-1.5', -1.5]]) { s = await open('standards-board', 'AD', carried(3)); await rollTo(a[0]); eq('a roll-over typed as ' + a[0], [s.db.get('rollover/S27/A/points'), s.db.get('rollover/S27/A/from'), s.p.all('.ro-input')[0].value], [a[1], 'F26', String(a[1])]); }
+  w = carried(0); w.rollover.S27.A.note = 'Set to 0: pledged in Fall 2026 (was 9)'; s = await open('standards-board', 'AD', w); await rollTo('9');
+  eq('typed in again after it was set to 0 for a pledge semester: the note the brother reads does not go on saying 0', [s.db.get('rollover/S27/A/points'), s.db.get('rollover/S27/A/note')], [9, 'Corrected by Standards']);
+  w = carried(3); w.rollover.S27.A.note = 'Service shortfall: 3h in Fall 2026'; s = await open('standards-board', 'AD', w); await rollTo('2'); eq('any other note stays', s.db.get('rollover/S27/A/note'), 'Service shortfall: 3h in Fall 2026');
   s = await open('standards-board', 'AD', carried(4.5)); await rollTo('4.50'); eq('the same number again writes nothing', saves(s), 0);
   s = await open('standards-board', 'AD', carried(3)); s.db.stalled = asks; await rollTo('4.5'); x = s.p.all('.ro-input')[0]; x.fire('change'); x = x.disabled; s.db.resume(); await settle(); eq('a roll-over is locked while the semester is checked', [x, saves(s)], [true, 1]);
   s = await open('standards-board', 'AD', carried(3)); start(s.db); x = await rollTo('4.5');

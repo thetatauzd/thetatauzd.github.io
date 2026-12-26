@@ -49,11 +49,12 @@
 
   /**
    * "Pledged in": the term a new brother pledged (OpsCore.pledgeRules: in that term he has the pledge service hours,
-   * no brother dues and no roll-over). Shown for active brothers and for anyone who has one, so it can be cleared.
+   * no brother dues and no roll-over). Shown for active, co-op and abroad brothers (each can carry demerits he should not
+   * have) and for anyone who has one, so it can be cleared.
    * The choices are none, the current term and the last one (savePledged), plus a stored older term so it still shows.
    */
   function pledgedSelect(uid, u) {
-    if (u.status !== 'active' && !u.pledgedIn) return '';
+    if (['active', 'coop', 'abroad'].indexOf(u.status) === -1 && !u.pledgedIn) return '';
     var terms = [PortalOps.currentTerm(), lastTerm()].filter(Boolean);
     if (u.pledgedIn && terms.indexOf(u.pledgedIn) === -1) terms.push(u.pledgedIn);
     return '<label class="pledged-in">Pledged in <select class="pledged-select" data-uid="' + uid + '">' +
@@ -197,12 +198,13 @@
   /**
    * Said when somebody owes brother dues from now on, in the middle of a semester: Start charged them none, and Charge dues
    * on the Treasurer page would move everybody's due date. Off pledge rules they always owe them; back from Co-op it depends.
+   * Before this semester's dues are charged there is nothing to do: Charge dues to all active takes them along.
    */
   function duesText(u, status, pledgedIn) {
     var cur = PortalOps.currentTerm();
     if (!C.paysDues({ status: status, pledgedIn: pledgedIn }, cur, settings)) return '';
-    if (C.pledgeRules(u, cur)) return '\nCharge their dues on the Treasurer page, under Charge people you pick.';
-    return C.paysDues(u, cur, settings) ? '' : '\nIf they owe dues for ' + C.termName(cur) + ', charge them on the Treasurer page, under Charge people you pick.';
+    if (!C.pledgeRules(u, cur) && C.paysDues(u, cur, settings)) return '';
+    return '\nIf the dues of ' + C.termName(cur) + ' have been charged already' + (C.pledgeRules(u, cur) ? '' : ' and they owe them') + ', charge theirs on the Treasurer page, under Charge people you pick. If not, Charge dues to all active includes them.';
   }
 
   function valueOf(path) { return db.ref(path).once('value').then(function(s) { return s.val(); }); }

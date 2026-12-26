@@ -152,7 +152,7 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 - **National invoice** (Oct 15 for fall, Mar 1 for spring): the Treasurer sets the due date and presses Charge dues.
   Dues are late the day after the due date, then $5, $5, then $10 a week.
 - **Weekly**: the Scribe takes roll and publishes the minutes; Standards rules on excuses; the Service Chair and the Professional Development Chair approve hours.
-- **Rush** (each semester): Admin → Website open, then closed. The next semester fills itself in from the date.
+- **Rush** (each semester): Admin → Website open, then closed. The next semester fills itself in; read it before you save.
 - **Bid day**: PNMs approved as Pledge; the Marshal creates the class.
 - **Initiation**: the Marshal presses initiated, an admin sets them Active and picks the semester they pledged (last semester when they are
   initiated late), add the littles on the Family Tree, download the tree backup.

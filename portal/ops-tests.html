@@ -326,6 +326,10 @@
     eq('pledge: 8 weeks + 9 h + 3 events + exams → ready', pr.ready, true);
     var pr2 = C.pledgeReadiness({ startDate: '2026-09-17' }, {}, S, { asOf: '2026-10-01' });
     eq('pledge: fresh PNM not ready', pr2.ready, false);
+    var peLast = { a: { date: '2026-09-16' }, b: { date: '2026-09-17' }, c: {} }, peNow = { a: { date: '2027-01-08' }, b: { date: '2027-01-12' }, c: {} };
+    eq('pledge entries: last semester from his first day on, this semester all of it, one key in both kept twice', Object.keys(C.pledgeEntries({ startDate: '2026-09-17' }, peLast, peNow)), ['last_b', 'now_a', 'now_b', 'now_c']);
+    eq('pledge entries: none dated after his initiation', Object.keys(C.pledgeEntries({ startDate: '2026-09-17', initiatedAt: '2027-01-10' }, peLast, peNow)), ['last_b', 'now_a', 'now_c']);
+    eq('pledge entries: without a first day nothing of last semester; nothing at all is nothing', [Object.keys(C.pledgeEntries({}, peLast, peNow)), C.pledgeEntries(null, null, null)], [['now_a', 'now_b', 'now_c'], {}]);
 
     // People.
     eq('perms: treasurer → every capability but admin (every exec position holds all of them)', C.permsFor({ treasurer: true }, S),
@@ -705,9 +709,9 @@
     };
     var oi = C.openItems(openAll, S, { asOf: '2026-12-14' });
     eq('openItems: counts unpaid people, pending excuses and pending service', [oi.unpaidPeople, oi.unpaidAmount, oi.pendingExcuses, oi.pendingService], [1, 50, 2, 1]);
-    eq('openItems: past events with no saved roll, by date; not a recorded one, one today or later, or one with no day', C.openItems({ events: {
-      a: { title: 'Chapter 2', date: '2026-12-13' }, b: { title: 'Chapter 1', date: '2026-12-06' }, c: { title: 'Taken', date: '2026-12-06', recorded: true }, d: { title: 'Today', date: '2026-12-14' }, e: { title: 'No day' }
-    } }, S, { asOf: '2026-12-14' }).noRoll, [{ title: 'Chapter 1', date: '2026-12-06' }, { title: 'Chapter 2', date: '2026-12-13' }]);
+    eq('openItems: past events with no saved roll, by date; one today too; not a recorded one, a later one, or one with no day', C.openItems({ events: {
+      a: { title: 'Chapter 2', date: '2026-12-13' }, b: { title: 'Chapter 1', date: '2026-12-06' }, c: { title: 'Taken', date: '2026-12-06', recorded: true }, d: { title: 'Today', date: '2026-12-14' }, e: { title: 'No day' }, f: { title: 'Later', date: '2026-12-15' }
+    } }, S, { asOf: '2026-12-14' }).noRoll, [{ title: 'Chapter 1', date: '2026-12-06' }, { title: 'Chapter 2', date: '2026-12-13' }, { title: 'Today', date: '2026-12-14' }]);
     eq('openItems: no events given, no such line', oi.noRoll, []);
     eq('service date: future, before term, missing, ok',
       [C.serviceDateProblem('2027-01-10', '2026-12-14', { startDate: '2026-08-20' }), C.serviceDateProblem('2026-07-01', '2026-12-14', { startDate: '2026-08-20' }),

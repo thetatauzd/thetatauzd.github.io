@@ -86,8 +86,7 @@
       return reload();
     }).catch(function (err) {
       // A page left open over Start: after a reload these hours are refused for their date, so nobody is told to send them again.
-      var gone = err.started && date < C.termStartDay(err.started);
-      setStatus(gone ? C.termName(err.started) + ' has started. Hours from before that cannot be logged any more: talk to the Standards Chair about your roll-over.' : err.message || 'Could not submit. Try again.', 'error');
+      return Promise.resolve(err.started && PortalOps.datedBefore(err.started, date)).then(function (gone) { setStatus(gone ? C.termName(err.started) + ' has started. Hours from before that cannot be logged any more: talk to the Standards Chair about your roll-over.' : err.message || 'Could not submit. Try again.', 'error'); });
     })
       .then(function () { btn.disabled = false; });
   }

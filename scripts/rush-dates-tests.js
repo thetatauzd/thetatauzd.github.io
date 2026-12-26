@@ -141,6 +141,23 @@ function saved(o) { return Object.assign({ isOpen: false, nextSemester: 'Spring 
   eq('Website: an open rush that is on stays as it was saved', [boxes(w), /over/.test(w.text('site-source'))], [[true, 'Spring 2027 Rush', 'Spring 2027'], false]);
   w = await website('2027-02-02', saved({ isOpen: true }));
   eq('Website: also on its last evening, February 2, with the next one ready in the box', boxes(w), [true, 'Spring 2027 Rush', 'Fall 2027']);
+  // Rush ends in the month it is held in: closing it must not announce the same rush again until the month is over.
+  async function closing(day, rush) { var p = await website(day, rush); p.$('f-open').checked = false; p.$('f-closed').checked = true; p.$('f-closed').fire('change'); await P.settle(); return p; }
+  w = await closing('2027-09-16', saved({ isOpen: true, rushTitle: 'Fall 2027 Rush', nextSemester: 'Fall 2027' }));
+  eq('Website: rush closed in September: the box moves on to the spring, and the page says so', [boxes(w)[2], w.text('site-status')], ['Spring 2028', 'Next semester is now Spring 2028, because the Fall 2027 rush was open. Is that rush still to come? Then change it back. Press Save changes when it is right.']);
+  await w.click('btn-save');
+  eq('Website: ... saved, and the public pages say it the same day', [w.db.get('site/rush/isOpen'), w.db.get('site/rush/nextSemester'), await lines('2027-09-16', w.db.get('site/rush'))], [false, 'Spring 2028', closed('Spring 2028')]);
+  w = await closing('2028-01-27', saved({ isOpen: true, rushTitle: 'Spring 2028 Rush', nextSemester: 'Spring 2028' })); eq('Website: the same in January', boxes(w)[2], 'Fall 2028');
+  w = await closing('2027-08-20', saved({ isOpen: true, rushTitle: 'Fall 2027 Rush', nextSemester: 'Fall 2027' })); eq('Website: opened by mistake in August and closed again: the fall rush is still to come', [boxes(w)[2], w.text('site-status')], ['Fall 2027', '']);
+  w = await closing('2027-10-01', saved({ isOpen: true, rushTitle: 'Fall 2027 Rush', nextSemester: 'Fall 2027' })); eq('Website: closed in October: the box had moved on already', [boxes(w)[2], w.text('site-status')], ['Spring 2028', '']);
+  w = await closing('2027-09-20', saved({ isOpen: true, rushTitle: 'Rush Theta Tau', nextSemester: 'Fall 2027' })); eq('Website: a title without a semester: the box decides', boxes(w)[2], 'Spring 2028');
+  async function flip(p, open) { p.$('f-open').checked = open; p.$('f-closed').checked = !open; p.$(open ? 'f-open' : 'f-closed').fire('change'); await P.settle(); }
+  w = await closing('2027-09-02', saved({ isOpen: true, rushTitle: 'Fall 2027 Rush', nextSemester: 'Fall 2027' })); await flip(w, true);
+  eq('Website: closed and opened again before saving: the box goes back too', [boxes(w), w.text('site-status')], [[true, 'Fall 2027 Rush', 'Fall 2027'], '']);
+  await w.click('btn-save'); await flip(w, false); eq('Website: ... and the next time it is closed it moves on and says so again', [boxes(w)[2], /^Next semester is now Spring 2028/.test(w.text('site-status'))], ['Spring 2028', true]);
+  w.$('f-next').value = 'next spring'; await flip(w, true); eq('Website: ... what was typed in the meantime stays', boxes(w)[2], 'next spring');
+  w = await closing('2027-09-16', saved({ nextSemester: 'Fall 2027' })); eq('Website: rush was not open: the box stays', boxes(w)[2], 'Fall 2027');
+  w = await closing('2027-09-16', saved({ isOpen: true, rushTitle: 'Fall 2027 Rush', nextSemester: 'late January' })); eq('Website: own words in the box stay', boxes(w)[2], 'late January');
   w = await website('2027-06-10', saved({ nextSemester: '' }));
   eq('Website: a box saved empty shows what the pages work out', boxes(w)[2], 'Fall 2027');
   function refused(p) { return [p.text('site-status'), p.db.get('site/rush/updatedAt') === '2026-12-01T12:00:00.000Z']; }

@@ -28,6 +28,8 @@
 
   var state = blank();
   var dirty = false;
+  var openTitle = '';   // the title of the rush that is saved as open, else ''
+  var moved = null;     // { from, to }: what onClosed did to the next semester, until it is saved
 
   function blank() {
     var cfg = global.RUSH_CONFIG || {};
@@ -251,6 +253,26 @@
     if (inputs.length) inputs[inputs.length - 1].focus();
   }
 
+  /**
+   * The open rush is switched to closed in the month it is held in (January, September), which is when every rush ends: the
+   * semester in the box has had its rush, though by the date it is over only next month. The one after it goes into the box, and
+   * the page says so, since a rush opened by mistake is closed the same way. A title without a semester says nothing: then
+   * the box decides alone. Switched back to open before saving: the box goes back too.
+   */
+  function onClosed() {
+    var d = new Date(), later = new Date(d.getFullYear(), d.getMonth() + 1, 1), R = global.RUSH_DATES, box = $('f-next');
+    if (!openTitle || (/\b(spring|fall)\s+20\d\d\b/i.test(openTitle) && !R.over(openTitle, later)) || !R.over(box.value, later)) return;
+    var was = box.value.trim();
+    box.value = R.next(later);
+    moved = { from: was, to: box.value };
+    say('Next semester is now ' + box.value + ', because the ' + was + ' rush was open. Is that rush still to come? Then change it back. Press Save changes when it is right.');
+  }
+
+  function onOpened() {
+    if (moved && $('f-next').value === moved.to) { $('f-next').value = moved.from; say(''); }
+    moved = null;
+  }
+
   // ------------------------------------------------------------ save / load
 
   function validate() {
@@ -308,6 +330,7 @@
     both[PICS_KEY] = Object.keys(pics).length ? pics : null;
     db.ref('site').update(both).then(function () {
       dirty = false;
+      openTitle = text.isOpen ? text.rushTitle : ''; moved = null;
       btn.textContent = 'Saved';
       say('Saved. The public rush page shows this now (phones may need a refresh).', 'ok');
       $('link-preview').href = '/rush?cb=' + Date.now();
@@ -327,6 +350,7 @@
       var cardPics = p.events || {};
       // The boxes show what the public pages show: a semester that is over has made way for the next one.
       var now = global.RUSH_DATES.asOf(v), over = v.isOpen === true && now.isOpen !== true;
+      openTitle = now.isOpen === true ? String(now.rushTitle || '') : '';
       state = {
         isOpen: now.isOpen === true,
         nextSemester: now.nextSemester || '',
@@ -362,7 +386,7 @@
     both[TEXT_KEY] = null;
     both[PICS_KEY] = null;
     db.ref('site').update(both).then(function () {
-      state = blank(); dirty = false;
+      state = blank(); dirty = false; openTitle = ''; moved = null;
       render();
       say('Cleared. The public page is using the repository files again.', 'ok');
       $('site-source').textContent = 'Nothing saved yet: the public page is using the files in the repository.';
@@ -425,6 +449,8 @@
         $(id).addEventListener('input', markDirty);
         $(id).addEventListener('change', markDirty);
       });
+      $('f-closed').addEventListener('change', onClosed);
+      $('f-open').addEventListener('change', onOpened);
       $('f-hero').addEventListener('change', function () {
         var file = this.files && this.files[0];
         if (!file) return;

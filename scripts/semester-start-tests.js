@@ -1138,7 +1138,7 @@ at(AUG, function () { return page({ me: ADMIN, world: everybody() }).then(functi
       'They fell short of what Spring 2027 asks for. Take the tick off and that person carries nothing. First come those with hours still waiting: approve or deny them, then press Preview again.');
     eq('everybody: a brother set back to Active by hand in April: the row says until when they were away, and leaves it to the officer', p.carrier('Gus Dogwood'),
       'Gus Dogwood | +19 | 2 h | 2 internal, 0 external | 1 event | 0 h PD | Co-op until Apr 20. They may not have owed these hours: you decide.');
-    eq('everybody: initiated late in the closing semester: no such line (a pledge is not away)', p.carrier('Dov Alder'), 'Dov Alder | +8 | 8 h | 0 internal, 8 external | 1 event');
+    eq('everybody: initiated late in the closing semester: not called away (a pledge is not), and the row names the semester they are marked with', p.carrier('Dov Alder'), 'Dov Alder | +8 | 8 h | 0 internal, 8 external | 1 event | Marked as pledged in Fall 2026.');
     eq('everybody: the total', /^7 brothers would carry service and PD shortfall demerits into Fall 2027 \(77\.75 points total\)\./.test(p.text('nt-lead')), true);
     var order = p.$('nt-preview').children.map(function (e) { return e.id; }).filter(function (x) { return /^nt-(open|zero|pledges|carriers|st-list|away|alumni)$/.test(x); });
     eq('everybody: the order: still open, start at 0, still pledges, carry demerits, statuses, still away', order, ['nt-open', 'nt-zero', 'nt-pledges', 'nt-carriers', 'nt-st-list', 'nt-away']);
@@ -1209,6 +1209,11 @@ t(function () { var w = world(); w.terms.F26.label = 'F26'; return page({ me: AD
 }); });
 
 // ── 11. "Pledged Fall 2026: start at 0": for a new brother nobody marked. Admins only ──
+t(function () { var w = quietWorld(); w.users.U5.pledgedIn = w.directory.U5.pledgedIn = 'S26'; return page({ me: ADMIN, world: w }).then(function (p) {
+  return p.preview().then(function () {
+    eq('pledged: not next to somebody marked with another semester (initiated late, a regular brother in this one); he still carries', [p.q('.nt-pledged').length, p.q('.nt-pledged[data-uid="U5"]').length, p.q('.nt-tick[data-uid="U5"]').length, (p.text('nt-carriers').match(/Marked as pledged in Spring 2026\./g) || []).length], [4, 0, 1, 1]);
+  });
+}); });
 t(function () { return Promise.all([page({ me: ADMIN, world: quietWorld() }), page({ me: EXEC, world: quietWorld() })]).then(function (ps) {
   return Promise.all(ps.map(function (p) { return p.preview(); })).then(function () {
     var p = ps[0], b = p.q('.nt-pledged[data-uid="U5"]')[0];
@@ -1265,11 +1270,11 @@ function openLines(p) { return p.q('#nt-open li').map(function (li) { return li.
 t(function () {
   var w = world();
   w.events = { F26: { a: { title: 'Chapter 15', date: '2026-12-13', type: 'chapter' }, b: { title: 'Chapter 14', date: '2026-12-06', type: 'chapter' }, c: { title: 'Chapter 13', date: '2026-11-22', type: 'chapter', recorded: true },
-    d: { title: 'Toy drive', date: '2026-12-28', type: 'philanthropy' }, e: { title: 'No day yet', type: 'rush' } } };
+    d: { title: 'Toy drive', date: '2026-12-28', type: 'philanthropy' }, f: { title: 'Retreat', date: '2026-12-29', type: 'chapter' }, e: { title: 'No day yet', type: 'rush' } } };
   return page({ me: ADMIN, world: w }).then(function (p) {
     return p.preview().then(function () {
-      eq('still open: past events with no saved roll, by date and first in the list; not one that is recorded, is today or has no day', [openLines(p)[0], p.q('#nt-open a')[0].getAttribute('href')],
-        ['2 past events have no saved roll (Attendance): Chapter 14 (Dec 6), Chapter 15 (Dec 13). After Start the roll can never be saved. Remove an event that did not take place.', 'attendance']);
+      eq('still open: past events with no saved roll, by date and first in the list; today counts too; not one that is recorded, is still to come or has no day', [openLines(p)[0], p.q('#nt-open a')[0].getAttribute('href')],
+        ['3 events have no saved roll (Attendance): Chapter 14 (Dec 6), Chapter 15 (Dec 13), Toy drive (Dec 28). After Start the roll can never be saved. Remove an event that did not take place.', 'attendance']);
     });
   });
 });

@@ -22,8 +22,9 @@ of Spring 2027; the pages name the right semesters themselves.
    by Start: an admin applies its status change on Brother updates, one at a time.
 
 ## End of semester (before Start)
-After Start the officer pages show the new semester only, so what is left open in the old one has no page to settle it (the
-Treasurer can only charge the money again: officer guide, Treasurer, Mistakes). **Preview** on Semester Setup lists most of it. It
+After Start the Treasurer, Demerits and Attendance pages show the new semester only, so what is left open there has no page to settle it
+(the Treasurer can only charge the money again: officer guide, Treasurer, Mistakes). Service and PD hours that were already sent can still be
+approved, but the roll-over does not follow: Standards corrects it on Demerits. **Preview** on Semester Setup lists most of what is open. It
 changes nothing, so press it as often as you like.
 1. Everybody: tell the chapter a last day to send service and PD hours. After Start nobody can send hours from the old semester.
 2. Scribe: **Save attendance** for every event that has passed, and remove an event that did not take place. After Start its roll can never
@@ -65,7 +66,8 @@ one whenever a status changes, and that is nearly always. Everything else it nee
      - **Still pledges**: only those whose initiation is still to come. Anyone initiated already: step 1, then Preview again.
      - **Carry demerits in**: the brothers who fell short of their service or PD hours. This can be a long list. Those with hours
        still waiting come first: approve or deny them, then press Preview again. Somebody who pledged this semester does not belong here: press
-       **Pledged Fall 2026: start at 0** next to the name (saved at once). A line such as "Co-op until Dec 20" means they may not have owed the hours, and
+       **Pledged Fall 2026: start at 0** next to the name (saved at once). "Marked as pledged in Spring 2026" stands there instead of the button for
+       somebody marked with another semester: if that is wrong, correct **Pledged in** on User Management, then press Preview again. A line such as "Co-op until Dec 20" means they may not have owed the hours, and
        "Their sign-up was approved Jan 5" that they could not send any here before: ask them, then you decide. Take the tick off and that person
        carries nothing.
      - The **status changes**. A brother whose graduation term has passed and who did not answer becomes Alumni. To keep their status, fill
@@ -90,11 +92,12 @@ one whenever a status changes, and that is nearly always. Everything else it nee
    below** → fix titles and types (**Voting Chapter** is only for the voting sessions after rush events; a weekly chapter with a vote in it stays a Chapter Meeting) → add rush events, initiation, philanthropy, committee meetings →
    **Create these events**.
 4. **Treasurer**: confirm dues were charged, or charge them when the national invoice arrives. Whoever is approved or made Active after
-   Start has not been charged yet: **Charge people you pick**. **Charge PNM dues** leaves out a pledge of last semester, who paid them then.
+   the dues were charged has not been charged yet: **Charge people you pick**. **Charge PNM dues** leaves out a pledge of last semester, who paid them then.
 5. **Marshal**: create the pledge class after bid day.
 6. **Pledges of last semester who are initiated only now**: once they are initiated, User Management → status → **Active, pledged Fall
-   2026 (initiated late)**. They start at 0 demerits and are regular brothers from now on: all service hours, PD hours, brother dues. Then
-   Treasurer → **Charge people you pick** → Brother dues: Start did not charge them. No PNM dues again.
+   2026 (initiated late)**. They start at 0 demerits and are regular brothers from now on: all service hours, PD hours, brother dues. If this
+   semester's dues have been charged already: Treasurer → **Charge people you pick** → Brother dues. If not, there is nothing to do: **Charge
+   dues to all active** includes them. No PNM dues again.
 7. **Semester Setup → 3** (admin): **Download zip** of the closed semester's photos to the exec-only Drive folder
    "Portal backups/<term>" (the zip is the only copy of the photos), never a folder brothers can open, then **Clear photos**.
 8. **Chapter Settings**: change numbers only if the bylaws changed. Write the bylaw section in the note.

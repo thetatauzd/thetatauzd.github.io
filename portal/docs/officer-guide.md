@@ -290,7 +290,7 @@ From Spring 2027 every active brother needs 5 PD hours a semester. They send the
 2. **Create class**: label, start date, target initiation, one line per meeting (`Meeting 1, 2026-09-08`). A class name
    must be new: the page refuses a duplicate.
 3. Each meeting: pick it under *Meeting attendance*, mark people, **Save attendance**.
-4. Tick the national and chapter exams as they pass. *Readiness* shows hours, events, weeks and exams. **De-pledge**
+4. Tick the national and chapter exams as they pass. *Readiness* shows hours (from the day they began pledging, last semester's too), events, weeks and exams. **De-pledge**
    removes someone from the class.
 5. At initiation press **initiated**, then ask an admin to make them **Active** on User Management the same night. Until
    then they aren't on roll call, don't pay brother dues and can't vote. The admin picks the semester they pledged:
@@ -298,7 +298,8 @@ From Spring 2027 every active brother needs 5 PD hours a semester. They send the
      hours, 3 events), owe no brother dues this semester (pledge dues already charged while they were pledges stand; **Charge PNM dues** reaches only current pledges, so the
      Treasurer charges a new brother who has none with *Charge people you pick*), and start the next semester at 0 demerits.
    - **Active, pledged Fall 2026 (initiated late)** (last semester): they start at 0 demerits and are regular brothers now, with all service hours, PD
-     hours and brother dues. The Treasurer charges the dues with *Charge people you pick*.
+     hours and brother dues. If this semester's dues have been charged already, the Treasurer charges theirs with *Charge people you
+     pick*; if not, *Charge dues to all active* includes them.
 
 ---
 
@@ -404,7 +405,7 @@ Open it with the settings capability (step 1) or the attendance capability (step
   update (Start cannot know that they are back: fill in their update first), and which new Alumni still have access.
   Settle what is open and press Preview again.
 - **Carry demerits in**: take the tick off and that person carries nothing. "Co-op until Dec 20" beside a name means they were away for part of the semester and
-  may not have owed the hours; "Their sign-up was approved Jan 5" that they could not send any here before: you decide. **Pledged Fall 2026: start at 0** (admin) is for a new brother nobody marked.
+  may not have owed the hours; "Their sign-up was approved Jan 5" that they could not send any here before: you decide. **Pledged Fall 2026: start at 0** (admin) is for a new brother nobody marked; whoever is marked with another semester is corrected on User Management.
 - **Status changes**: each brother's answer, approved Early Alumni, and
   every brother whose graduation term has passed and who did not answer (he becomes Alumni). To keep a graduate's
   status, fill in his update on Brother updates before Start; if the window is not open yet, open it on this page first.
@@ -491,7 +492,7 @@ and the sections follow what your capability may read.
   roll number. **Pledged in** is the semester a new brother pledged: this one (pledge rules until it ends) or the last one (a regular brother now, who
   started this semester at 0 demerits: what they carried is set to 0). It is asked when a pledge is made Active, and can be corrected here. A
   pledge made Co-op or Abroad is saved with this semester. Picked last semester for the wrong person: set it back to none, and Standards types
-  the roll-over in again (the question says what it was). The confirm also says when somebody has to be charged dues: *Treasurer*, **Charge people you pick**. The pledge class
+  the roll-over in again (the question says what it was). The confirm also says when somebody may have to be charged dues: *Treasurer*, **Charge people you pick**. The pledge class
   under each name (for example "Beta Lambda class") comes from the Family Tree, matched by roll number and last name;
   change it on the Family Tree. A brother whose roll number is missing or mistyped shows no class. You can search a class.
 - **Portal Links**: change the home-page links (the Suggestion Box and Standards forms, etc.). The excuse and service
@@ -506,8 +507,9 @@ and the sections follow what your capability may read.
 - After changing what a position can do on Chapter Settings, press **Recompute permissions from positions** on User
   Management (or re-save each holder). Until then they keep their old permissions.
 - **Newsletters**: publish an issue (Drive link), **Send me a test**, then **Email subscribers** (at most 90 emails
-  in 24 hours). **Website**: open or close the public rush page. The next semester fills itself in from the date.
-  When rush is over, switch to closed and save (forgotten, the public page closes itself a month later). Its **Chapter numbers** card shows the member, service hour
+  in 24 hours). **Website**: open or close the public rush page. The next semester fills itself in.
+  When rush is over, switch to closed, read which semester **Next semester** now names (it moves on by itself), and save (forgotten,
+  the public page closes itself a month later). Its **Chapter numbers** card shows the member, service hour
   and GPA totals on the public pages; they recount once a day when exec opens the portal, or press **Update now**. The voting pages (**Standards**, **Regent View**, **Session
   History**) are admin only.
 - **Family Tree, if it is ever emptied**: open Family Tree and press **Restore from a backup file** (admin, empty tree

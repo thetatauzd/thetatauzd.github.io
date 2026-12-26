@@ -82,6 +82,19 @@
     });
   }
 
+  /**
+   * Hours sent from a page left open while the semester `started` began (requireSameTerm: err.started): true when they are
+   * dated before its first day, so that a reloaded page refuses them too (OpsCore.serviceDateProblem). Never rejects: when the
+   * first day cannot be read, or not in SAME_TERM_MS, the first day it can have counts.
+   */
+  function datedBefore(started, date) {
+    return new Promise(function (resolve) {
+      function by(rec) { clearTimeout(timer); resolve(date < ((rec && rec.startDate) || C.termStartDay(started))); }
+      var timer = setTimeout(by, SAME_TERM_MS);
+      db.ref('terms/' + started).once('value').then(function (s) { by(s.val()); }).catch(function () { by(null); });
+    });
+  }
+
   /** Write one settings group (positions|statuses|eventTypes|policy|pdKinds) with a history row. */
   function saveSettings(group, value, profile, note) {
     return db.ref('settings/' + group).once('value').then(function (s) {
@@ -462,7 +475,7 @@
 
   global.PortalOps = {
     db: db,
-    loadSettings: loadSettings, saveSettings: saveSettings, currentTerm: currentTerm, requireSameTerm: requireSameTerm, termSettings: termSettings,
+    loadSettings: loadSettings, saveSettings: saveSettings, currentTerm: currentTerm, requireSameTerm: requireSameTerm, datedBefore: datedBefore, termSettings: termSettings,
     audit: audit, logChange: logChange,
     loadUsers: loadUsers, loadDirectory: loadDirectory, userWrites: userWrites, saveUser: saveUser, migrateUsers: migrateUsers, needsUpgrade: needsUpgrade, hasPerm: hasPerm,
     loadMyFacts: loadMyFacts, loadTermFacts: loadTermFacts, DEMERIT_NODES: DEMERIT_NODES, requireReadable: requireReadable, factsFor: factsFor,

@@ -1476,7 +1476,7 @@
 
   /**
    * What is still open in a term: who owes money, who holds a credit (paid more than owed; never carried), excuses, service
-   * entries and PD entries waiting for a decision, and noRoll: the events before opts.asOf with no saved roll, by date.
+   * entries and PD entries waiting for a decision, and noRoll: the events up to and on the day opts.asOf with no saved roll, by date.
    */
   function openItems(all, settings, opts) {
     all = all || {};
@@ -1494,7 +1494,7 @@
       return Object.keys(node || {}).reduce(function (n, uid) { return n + values(node[uid]).filter(function (e) { return e && e.status === 'pending'; }).length; }, 0);
     }
     var today = ymd((opts || {}).asOf || new Date());
-    var noRoll = values(all.events).filter(function (e) { return isObj(e) && !e.recorded && isDay(e.date) && e.date < today; })
+    var noRoll = values(all.events).filter(function (e) { return isObj(e) && !e.recorded && isDay(e.date) && e.date <= today; })
       .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).map(function (e) { return { title: e.title || '', date: e.date }; });
     return { unpaidPeople: unpaidPeople, unpaidAmount: Math.round(unpaidAmount * 100) / 100, creditPeople: creditPeople, creditAmount: Math.round(creditAmount * 100) / 100, pendingExcuses: pendingExcuses, pendingService: waiting(all.service), pendingPd: waiting(all.pdHours), noRoll: noRoll };
   }
@@ -2381,6 +2381,23 @@
 
   // ── Pledges ──
 
+  /**
+   * The service entries that count for a pledge's initiation, as one map for pledgeReadiness. Start can come between the hours
+   * and the initiation: besides this semester's entries (now) those of the semester before (last) count, from the day he began
+   * pledging. What he did after he was marked as initiated does not. pledge: pledges/{uid}.
+   */
+  function pledgeEntries(pledge, last, now) {
+    var out = {}, from = (pledge || {}).startDate, until = (pledge || {}).initiatedAt;
+    function take(map, name, since) {
+      Object.keys(map || {}).forEach(function (k) {
+        var date = String((map[k] || {}).date || '');
+        if ((!since || (from && date >= from)) && !(until && date > until)) out[name + '_' + k] = map[k];
+      });
+    }
+    take(last, 'last', true); take(now, 'now', false);
+    return out;
+  }
+
   function pledgeReadiness(pledge, serviceEntries, settings, opts) {
     var p = withDefaults(settings).policy.pledge;
     var asOf = toDate((opts || {}).asOf) || new Date();
@@ -2505,7 +2522,7 @@
     firstLateDay: firstLateDay,
     ledgerSummary: ledgerSummary,
     termOrder: termOrder,
-    prevTerm: prevTerm,
+    prevTerm: prevTerm, pledgeEntries: pledgeEntries,
     nextTerm: nextTerm,
     termStartDay: termStartDay, termDateDefaults: termDateDefaults, termDatesProblem: termDatesProblem,
     termDue: termDue,

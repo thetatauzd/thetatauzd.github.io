@@ -253,7 +253,8 @@ pledgeClasses/{id}                          { label, termId, startDate, targetIn
 pledges/{uid}                               { classId, startDate, nationalExam: { passed, date, enteredBy }, chapterExam, pinnedAt, initiatedAt, depledgedAt, notes, updatedBy, updatedAt }
 pledgeAttendance/{classId}/{meetingId}/{uid} { present, markedBy, markedAt }
 ```
-`OpsCore.pledgeReadiness` checks hours, events, weeks and exams against `policy.pledge`. `createClass` refuses a label whose key already exists.
+`OpsCore.pledgeReadiness` checks hours, events, weeks and exams against `policy.pledge`. A pledge initiated after Start did his hours in the semester
+before: the Marshal page and Stats count last term's entries too, from the pledge's `startDate` on, and none dated after `initiatedAt` (`OpsCore.pledgeEntries`). `createClass` refuses a label whose key already exists.
 
 ## Brother updates (member records)
 
@@ -775,7 +776,7 @@ and `endDate` with the same checks (admin, `settings` or `finance`) and a `term`
 (`figures`), so they cannot differ: a new number goes in there, never in one of the two. They load the closing term with `PortalOps.loadTermFacts` and compute with its settings
 (`PortalOps.termSettings(settings, term, termRecord)`: the term's saved `terms/{term}/policy`, else
 `settings/sheetPolicy` when it is for that term (Fall 2026), else the current settings). The preview shows:
-- what is still open, from `OpsCore.openItems` as of today: past events without a saved roll (`noRoll`: after Start the roll can never be
+- what is still open, from `OpsCore.openItems` as of today: events up to and including today without a saved roll (`noRoll`: after Start the roll can never be
   saved), excuses, service entries and PD entries waiting, brothers who owe or hold a credit, each linked to its page; drafts of the minutes; and an update window for the new
   term that was never opened, is not open yet or that nobody answered. Zero counts are left out;
 - the people (`OpsCore.startPeople(directory, changes, users, old, updates)`, each group only when it has someone): "Start at 0: pledged {old}"
@@ -880,8 +881,8 @@ keys.
 started. Reload this page, then send it again.", `err.started`), when the read is refused, or after 12 seconds without an answer. **Every save meant
 for the current term calls it right before the write, with its button locked and what was typed left on the screen.** A save for a
 record's own term (approving a late entry, ruling on an excuse, taking something back) does not; after an approval Service Hours and PD hours read the current term again, and
-say that the roll-over does not follow when the entry's term is over. The hours forms do not say "send it again" when the date typed lies before the term
-that started, since it is refused after a reload. Write minutes goes on saving under the term it was opened in.
+say that the roll-over does not follow when the entry's term is over. The hours forms do not say "send it again" when the date typed lies before the first day of the
+term that started (`PortalOps.datedBefore`), since it is refused after a reload. Write minutes goes on saving under the term it was opened in.
 
 ## Decisions (owner, 2026)
 

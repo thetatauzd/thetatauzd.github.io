@@ -163,7 +163,7 @@ function after(db, uid, core) {
 function standing(db, uid, core) { return [core.computeDemerits(uid, { rollover: db.get('rollover/S27/' + uid) }, null, { term: 'S27' }).total, core.pnmInTerm(db.get('terms/F26'), uid, 'active')]; }
 var BROTHER = [[false, true, true, true], [false, true, true, true]], NEW_IN_S27 = [[true, false, false, false], [false, true, true, true]];
 var ON_CALL = '\nOn roll call, votes. Takes effect at the next roll call.\n', RULES = 'They are on brother rules this semester: brother dues, the full service hours and PD hours.';
-var PLEDGE = 'This semester they have the pledge service hours, no brother dues and no PD hours. They start Fall 2027 at 0 demerits.', DUES = '\nCharge their dues on the Treasurer page, under Charge people you pick.', LISTED = '\nFall 2026 then counts them as a pledge.';
+var PLEDGE = 'This semester they have the pledge service hours, no brother dues and no PD hours. They start Fall 2027 at 0 demerits.', DUES = '\nIf the dues of Spring 2027 have been charged already, charge theirs on the Treasurer page, under Charge people you pick. If not, Charge dues to all active includes them.', LISTED = '\nFall 2026 then counts them as a pledge.';
 
 async function whoPledgedWhen() {
   var db = makeDb(switched()), pg = await openAdmin(db), box = { console: console }, core, el;
@@ -222,13 +222,20 @@ async function whoPledgedWhen() {
   await choose(pg, 'pledged-select', 'OLD', '');
   eq('... an older semester taken away: nothing about Fall 2026', [pg.asked[3], db.get('terms/F26/pnm/LATE')], ['Take the pledge semester away from Ollie Older?\n' + RULES, true]);
 
+  // The wrong answer, noticed when he is away already: he can still be put right without touching his status.
+  db = makeDb(switched()); db.put('users/CAR/status', 'coop'); db.put('users/HALF/status', 'alumnus'); pg = await openAdmin(db);
+  eq('Pledged in: a Co-op brother has the box, an alumnus without a pledge semester does not', [!!one(pg, 'pledged-select', 'CAR'), !!one(pg, 'pledged-select', 'HALF')], [true, false]);
+  await choose(pg, 'pledged-select', 'CAR', 'F26');
+  eq('... the question fits, he starts at 0, and he stays Co-op', [pg.asked, field('CAR'), standing(db, 'CAR', core), db.get('statusHistory/CAR')],
+    [['Save that Cory Carried pledged in Fall 2026?\nThey owe no dues or hours while they are Co-op.\nThey carried 18 demerits into Spring 2027. That is set to 0.' + LISTED], ['coop', 'F26', 'F26'], [0, true], null]);
+
   // Co-op or Abroad: a pledge initiated and gone at once must not come back as an old brother who owes all hours.
   db = makeDb(switched()); pg = await openAdmin(db); await choose(pg, 'status-select', 'NOW', 'coop');
   eq('a pledge made Co-op: the question says which semester is saved', pg.asked, ['Change Nico Now to Co-op?\nNOT on roll call, no dues, cannot vote. Takes effect at the next roll call.\nThey are saved as pledged in Spring 2027. If they pledged before that, change Pledged in afterwards.']);
   pg = await openAdmin(db); await choose(pg, 'status-select', 'NOW', 'active');
   eq('... and Active again in the same semester: still a new brother, so nothing is carried out of it and no dues are asked for', [field('NOW'), after(db, 'NOW', core), /dues/.test(pg.asked[0].split('\n')[2] || '')], [['active', 'S27', 'S27'], NEW_IN_S27, false]);
   db = makeDb(switched()); db.put('users/OLD/status', 'coop'); pg = await openAdmin(db); await choose(pg, 'status-select', 'OLD', 'active');
-  eq('back from Co-op in the middle of a semester: Start charged them no dues, so it is said', pg.asked, ['Change Ollie Older to Active?\nOn roll call, charged dues, votes. Takes effect at the next roll call.\nIf they owe dues for Spring 2027, charge them on the Treasurer page, under Charge people you pick.']);
+  eq('back from Co-op in the middle of a semester: Start charged them no dues, so it is said', pg.asked, ['Change Ollie Older to Active?\nOn roll call, charged dues, votes. Takes effect at the next roll call.\nIf the dues of Spring 2027 have been charged already and they owe them, charge theirs on the Treasurer page, under Charge people you pick. If not, Charge dues to all active includes them.']);
   pg = await openAdmin(db); await choose(pg, 'status-select', 'OLD', 'coop'); eq('... who goes away: nothing about dues to charge', /Treasurer/.test(pg.asked[0]), false);
 
   // The day a status counts from is the day on the calendar here, also late in the evening.
