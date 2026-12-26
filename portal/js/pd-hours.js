@@ -7,6 +7,7 @@
   'use strict';
 
   var C = global.OpsCore;
+  var Card = global.PortalReview;
   var esc = C.esc, fmtDate = C.shortDate;
   var me = null, S = null, term = null, all = null, prev = null, prevPd = {}, prevRec = {}, bkSel = {};
 
@@ -48,11 +49,11 @@
   /** What he already has approved in that term, so a second offer or the same talk twice is easy to see. */
   function alreadyText(e) {
     var had = C.values(((e.term === term ? all.pdHours : prevPd) || {})[e.uid]).filter(function (x) { return x.status === 'approved'; });
-    if (!had.length) return 'Nothing approved yet.';
+    if (!had.length) return '';
     return 'Already approved: ' + had.map(function (x) { return (x.title || x.kindLabel || 'entry') + ' (' + (x.title && x.kindLabel ? x.kindLabel + ', ' : '') + x.hours + ' h)'; }).join('; ') + '.';
   }
 
-  /** Above the buttons: his approved PD hours now, and what they become with the hours in the box. A late entry goes by its own semester. */
+  /** How far he is, and what this entry adds with the hours in the box. A late entry goes by its own semester. */
   function showTotals(card) {
     var uid = card.getAttribute('data-uid'), t = card.getAttribute('data-term'), late = t !== term, rec = termRecFor(t), who = all.directory[uid];   // nobody there: the account was deleted, so no goal
     var closed = C.isClosedTerm(rec), settings = late ? PortalOps.termSettings(S, t, rec) : S, pnm = closed ? C.pnmInTerm(rec, uid, (who || {}).status) : C.pledgeRules(who, t), raw = card.querySelector('.rv-hours').value;
@@ -71,20 +72,14 @@
     if (prev) collect(prevPd, prev);
     pending.sort(function (a, b) { return (a.submittedAt || 0) - (b.submittedAt || 0); });
     $('rv-count').textContent = pending.length ? pending.length + ' pending' : 'nothing pending';
-    $('rv-list').innerHTML = pending.length ? pending.map(function (e) {
-      var proof = [e.vouchedBy ? 'Vouched by ' + e.vouchedBy : (PortalPhotos.photoIdList(e.photoIds).length ? '' : 'No photo or voucher'), e.description || ''].filter(Boolean).join(' · ');
-      return '<div class="cand" data-term="' + esc(e.term) + '" data-uid="' + esc(e.uid) + '" data-id="' + esc(e.id) + '" style="padding:0.6rem 0.8rem;"><div style="display:flex; gap:0.75rem; align-items:baseline; flex-wrap:wrap;"><strong>' + esc(name(e.uid)) + '</strong>' + (e.term !== term ? ' ' + pill(termLabel(e.term), 'warn') : '') + ' <span>' + esc(e.title || '') + '</span> ' + pill(e.hours + ' h', 'warn') + '</div>' +
-        '<div class="step-hint" style="margin:0.25rem 0;">' + esc((e.kindLabel || e.kind || '') + ' · ' + (isDated(e) ? '' : 'sent ') + fmtDate(e.date)) + (proof ? '<br>' + esc(proof) : '') + '<br>' + esc(alreadyText(e)) + '</div>' +
-        PortalPhotos.buttonsHtml('pd', e.term, e.uid, e.photoIds) + '<div class="rv-total" aria-live="polite"></div>' +
-        '<div class="add-row" style="align-items:center;"><label class="check-line" style="margin:0;">Hours <input class="field rv-hours" type="number" min="0" max="24" step="0.25" inputmode="decimal" value="' + esc(e.hours) + '" style="max-width:90px; margin:0;"></label>' +
-        '<input class="field rv-note" maxlength="500" placeholder="Note (optional)" aria-label="Note" style="flex:1 1 200px;max-width:280px;">' +
-        '<button type="button" class="btn btn-primary btn-small rv-act" data-v="approved" style="margin:0;">Approve</button>' +
-        '<button type="button" class="btn danger btn-small rv-act" data-v="denied" style="margin:0;">Deny</button></div><div class="status-line rv-msg"></div></div>';
-    }).join('') : '<p class="section-empty">All caught up.</p>';
-    $('rv-list').querySelectorAll('.cand').forEach(showTotals);
+    Card.draw(pending.length ? pending.map(function (e) {
+      var proof = [e.kindLabel || e.kind || '', e.vouchedBy ? 'Vouched by ' + e.vouchedBy : '', e.description || ''].filter(Boolean).join(' · ');
+      return Card.html({ term: e.term, uid: e.uid, id: e.id, name: name(e.uid), chips: e.term !== term ? pill(termLabel(e.term), 'warn') : '', date: (isDated(e) ? '' : 'sent ') + fmtDate(e.date), title: e.title || '',
+        facts: [esc(proof), PortalPhotos.photoIdList(e.photoIds).length || e.vouchedBy ? '' : '<span class="rv-missing">No photo or voucher</span>', esc(alreadyText(e))],
+        photos: PortalPhotos.buttonsHtml('pd', e.term, e.uid, e.photoIds), hours: e.hours });
+    }).join('') : '<p class="section-empty">All caught up.</p>');
     PortalPhotos.wire($('rv-list'));
     if (pending.length <= 12) PortalPhotos.loadAll($('rv-list'));
-    $('rv-list').querySelectorAll('.rv-act').forEach(function (b) { b.addEventListener('click', review); });
   }
 
   /**
@@ -95,24 +90,22 @@
     return now !== t && Number(PortalOps.termSettings(S, t, termRecFor(t)).policy.pd.perHourShort) > 0 ? ' ' + C.termName(now) + ' roll-overs were set at the start: ask Standards to correct this brother\'s roll-over with an adjustment if needed.' : '';
   }
 
-  function review() {
-    var card = this.closest('.cand'), msg = card.querySelector('.rv-msg');
-    var uid = card.getAttribute('data-uid'), id = card.getAttribute('data-id'), t = card.getAttribute('data-term'), v = this.getAttribute('data-v');
+  /** Approve or Deny was pressed. v: 'approved' or 'denied'. */
+  function review(card, v) {
+    var uid = card.getAttribute('data-uid'), id = card.getAttribute('data-id'), t = card.getAttribute('data-term');
     var entry = (((t === term ? all.pdHours : prevPd) || {})[uid] || {})[id] || {};
-    function say(m) { msg.textContent = m; msg.className = 'status-line rv-msg error'; }
-    msg.textContent = ''; msg.className = 'status-line rv-msg';
-    setStatus('rv-status', '');
+    Card.say(card, ''); setStatus('rv-status', '');
+    if (v === 'denied' && Card.asksWhy(card)) return;
     var upd = { status: v, reviewedBy: me.uid, reviewedByName: me.name || '', reviewedAt: new Date().toISOString(), reviewNote: card.querySelector('.rv-note').value.trim() };
     if (v === 'approved') {
       var raw = card.querySelector('.rv-hours').value, hoursProblem = C.serviceHoursProblem(raw);
-      if (hoursProblem) return say(hoursProblem);
+      if (hoursProblem) return Card.say(card, hoursProblem);
       var problem = isDated(entry) ? C.serviceDateProblem(entry.date, C.ymd(new Date()), termRecFor(t)) : null;
-      if (problem === 'future' || problem === 'before-term') return say('This entry\'s date is ' + problemText(termLabel(t), problem) + '. Deny it, or ask for it to be sent again with the right date.');
+      if (problem === 'future' || problem === 'before-term') return Card.say(card, 'This entry\'s date is ' + problemText(termLabel(t), problem) + '. Deny it, or ask for it to be sent again with the right date.');
       upd.hours = parseFloat(raw);
     }
-    var buttons = card.querySelectorAll('.rv-act');
-    buttons.forEach(function (x) { x.disabled = true; });
-    PortalOps.db.ref('pdHours/' + t + '/' + uid + '/' + id).update(upd).then(function () {
+    Card.save(card, PortalOps.db.ref('pdHours/' + t + '/' + uid + '/' + id), upd, function (saved) {
+      if (!saved) return reload().then(function () { setStatus('rv-status', name(uid) + '\'s entry was taken back or already reviewed, so nothing was changed.', 'error'); });
       PortalOps.logChange(t, 'pd', uid, v + (v === 'approved' ? ' ' + upd.hours + 'h PD' : ' PD entry') + ' for ' + name(uid), me);
       setStatus('rv-status', (v === 'approved' ? 'Approved ' + upd.hours + ' h for ' : 'Denied for ') + name(uid) + (t !== term ? ' (' + termLabel(t) + ')' : '') + '.' + (v === 'approved' && t !== term ? carriedText(t, term) : ''), 'success');
       if (v === 'approved' && t !== term) PortalOps.updateBoard('pd', me, t);
@@ -120,7 +113,7 @@
         var more = v === 'approved' && t === term ? carriedText(t, PortalOps.currentTerm()) : '';
         if (more) setStatus('rv-status', 'Approved ' + upd.hours + ' h for ' + name(uid) + ' (' + termLabel(t) + ').' + more, 'success');
       });
-    }).catch(function (err) { buttons.forEach(function (x) { x.disabled = false; }); say(err.message || 'Could not save. Try again.'); });
+    });
   }
 
   // ── Progress ──
@@ -130,19 +123,16 @@
     $('pg-term').textContent = C.termName(term);
     var rows = people(function (d) { return C.owesPd(d, term, S); }).map(function (uid) { return { uid: uid, name: name(uid), s: summary(uid) }; });
     var met = rows.filter(function (r) { return r.s.met; }).length;
-    $('pg-req').textContent = p.hoursRequired + ' h';
-    $('pg-met').textContent = met; $('pg-short').textContent = rows.length - met;
-    $('pg-total').textContent = Math.round(rows.reduce(function (t, r) { return t + r.s.approvedHours; }, 0) * 100) / 100;
-    $('pg-penalty').textContent = (short > 0 ? 'A brother who falls short gets ' + short + (short === 1 ? ' demerit' : ' demerits') + ' per missing hour next term.'
-      : 'Falling short gives no demerits: the number on Chapter settings is 0.') + ' Pledges owe no PD hours, and neither does a new brother in the semester he pledged.';
+    $('pg-sum').innerHTML = Card.sum(met, rows.length, 'Each brother needs ' + p.hoursRequired + ' hours. ' + (short > 0 ? 'A brother who falls short gets ' + short + (short === 1 ? ' demerit' : ' demerits') + ' per missing hour next term.'
+      : 'Falling short gives no demerits: the number on Chapter settings is 0.') + ' Pledges owe no PD hours, and neither does a new brother in the semester he pledged. Approved so far: ' + Math.round(rows.reduce(function (t, r) { return t + r.s.approvedHours; }, 0) * 100) / 100 + ' h.');
     var shown = rows.filter(function (r) {
       if (q && r.name.toLowerCase().indexOf(q) === -1) return false;
       return f === 'short' ? !r.s.met : (f === 'met' ? r.s.met : true);
     }).sort(function (a, b) { return (a.s.approvedHours - b.s.approvedHours) || a.name.localeCompare(b.name); });
-    $('pg-tbody').innerHTML = shown.length ? shown.map(function (r) {
+    $('pg-list').innerHTML = shown.length ? shown.map(function (r) {
       var what = r.s.entries.filter(function (e) { return e.status === 'approved'; }).map(function (e) { return e.title || e.kindLabel || ''; }).filter(Boolean).join(', ');
-      return '<tr><td><a href="member?uid=' + encodeURIComponent(r.uid) + '">' + esc(r.name) + '</a></td><td class="stack-meta" data-label="Approved">' + r.s.approvedHours + '</td><td class="stack-meta' + (r.s.pendingHours ? '' : ' stack-skip') + '" data-label="Pending">' + (r.s.pendingHours || '—') + '</td><td class="stack-note' + (what ? '' : ' stack-skip') + '">' + esc(what || '—') + '</td><td class="stack-key">' + (r.s.met ? pill('met', 'good') : pill(r.s.hoursShort + ' h left', 'warn')) + '</td></tr>';
-    }).join('') : '<tr><td colspan="5" class="section-empty">Nobody matches.</td></tr>';
+      return Card.person({ href: 'member?uid=' + encodeURIComponent(r.uid), name: r.name, left: r.s.met ? '' : r.s.hoursShort + ' h left', rows: C.goalRows(r.s, null, true), more: [what, r.s.pendingHours ? r.s.pendingHours + ' h waiting' : ''] });
+    }).join('') : '<li class="section-empty">Nobody matches.</li>';
   }
 
   // ── Credit an event ──
@@ -223,7 +213,7 @@
       term = PortalOps.currentTerm();
       $('bk-date').value = C.ymd(new Date());
       $('bk-date').max = C.ymd(new Date());
-      $('rv-list').addEventListener('input', function (ev) { if (ev.target.classList.contains('rv-hours')) showTotals(ev.target.closest('.cand')); });
+      Card.wire($('rv-list'), showTotals, review);
       $('btn-bulk').addEventListener('click', bulkCredit);
       $('bk-kind').addEventListener('change', kindHours);
       $('bk-search').addEventListener('input', renderBulkList);

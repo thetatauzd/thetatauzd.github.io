@@ -21,9 +21,8 @@
       ['warningThreshold', 'Warning at (demerits)', 'int'], ['badStandingThreshold', 'Bad standing at (demerits)', 'int']] },
     { key: 'service', title: 'Service', source: 'Standards Board procedures XI–XIII; hours set by the chapter', fields: [
       ['service.hoursRequired', 'Brother hours per term', 'num'], ['service.internalRequired', 'Of those, internal', 'num'], ['service.externalRequired', 'Of those, external', 'num'],
-      ['service.kindsFrom', 'First term internal and external count (like S27)', 'term'], ['service.eventsRequired', 'Brother events per term', 'int'],
-      ['service.pnmHours', 'PNM hours', 'num'], ['service.pnmEvents', 'PNM events', 'int'],
-      ['service.perHourShort', 'Demerits per hour short (next term)', 'num'], ['service.perEventShort', 'Demerits per event short (next term)', 'num'],
+      ['service.kindsFrom', 'First term internal and external count (like S27)', 'term'],
+      ['service.pnmHours', 'PNM hours', 'num'], ['service.perHourShort', 'Demerits per hour short (next term)', 'num'],
       ['service.extraHourErases', 'Demerits erased per extra hour', 'num']] },
     { key: 'pd', title: 'PD hours', source: 'Passed by the chapter; not in the bylaws text yet. Pledges owe none.', fields: [
       ['pd.fromTerm', 'First term they count (like S27)', 'term'], ['pd.hoursRequired', 'Brother hours per term', 'num'],

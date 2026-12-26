@@ -230,24 +230,27 @@ stays owed there.
 ## Community Service Chair: Service Hours
 
 - **Review service hours** at the top of the portal home opens this page and shows how many entries wait for you.
-- Each entry shows the hours that person has **Now** and what they get to **If approved**. The second line follows the
-  hours box, the internal or external pick and the event tick as you change them. Other entries still waiting are in
-  neither line. A late entry from last semester shows last semester's hours.
+- Each entry has a bar for internal and one for external hours. The solid part is what that person already has, the
+  striped part is what this entry adds, and the numbers say the same: 5 → 8.5 of 8. It follows the hours box and the
+  internal or external pick as you change them. Other entries still waiting are not in it. A pledge has one bar. A late
+  entry from last semester shows last semester's hours.
 - Approve entries as they come in. **Approve** takes 0 to 24 hours: type 0 to approve 0, and a blank box is refused.
   To give fewer hours than claimed, lower the hours box first.
 - Pick **Internal** (helps the fraternity: rush, a philanthropy build day) or **External** (helps the community). The
   brother's pick is filled in; change it if it is wrong. Approve asks for it when nobody picked. From
   Spring 2027 it counts: a brother needs 4 internal and 8 external hours, and each hour short of either is 1 demerit next
-  semester. Progress shows both kinds and what is left. Pledges only need their total.
-- The **counts as a service event** box is ticked by default. Untick it for hours that aren't one of the required events.
+  semester. Progress shows both kinds and what is left. Pledges only need their total (8 hours).
+- Fall 2026 asked brothers for 3 service events, so its entries (late ones too) still have the **Counts as a service event**
+  box: untick it for hours that aren't one of them. From Spring 2027 on nobody needs a number of events and the box is gone.
 - A future date, or one before the term started, cannot be approved: deny it and ask the brother to file again.
-- Deny with a note so they know why.
+- **Deny** first asks why. Write a line they will read, then press **Deny now**. **Add a note** does the same for an entry
+  you approve.
 - Last term's late entries show in the queue with their term and can still be approved. Then ask Standards to fix that
   brother's roll-over.
 - Event your committee ran: **Credit hours in bulk**, type the event name, hours and date, pick internal or external, tick who came,
   **Credit selected**. Future or pre-term dates are refused, and a credit with the same event and date replaces the
   earlier one.
-- Member Record (tap a name on the progress list): edit an approved entry's hours, internal or external, or "counts as a service event".
+- Member Record (tap a name on the progress list): edit an approved entry's hours, internal or external, and for Fall 2026 whether it counts as a service event.
 - **Service leaderboard** (**Leaderboards** under your name at the top right, or the link on the Progress card): the ten people with the most
   hours and the average of each pledge class. It counts itself when you open this page or approve hours. A class is left
   out while its average would give one or two people's hours away, and Fall 2026 has no average for that term's pledges
@@ -264,9 +267,9 @@ From Spring 2027 every active brother needs 5 PD hours a semester. They send the
 
 - **Review PD hours** at the top of the portal home opens this page and shows how many entries wait for you.
 - **To review**: look at the photo or who vouched, change the hours if they should get more or fewer, then **Approve** or
-  **Deny** with a note. **Now** and **If approved** show the hours that person has and what they get to; the second one
-  follows the hours box. "Already approved" under each entry shows what that person has this semester, so a second entry
-  for the same thing is easy to see. You decide whether it counts again.
+  **Deny**, which first asks why. The bar shows the hours that person has, and striped what this entry adds; it follows
+  the hours box. "Already approved" names what that person has this semester, so a second entry for the same thing is easy
+  to see. You decide whether it counts again.
 - **Credit an event**: for a tong talk, workshop or dinner you ran. Pick the kind, name it, tick who came, **Credit
   selected**. Nobody has to send their own. Picked the wrong kind? Credit it again under the right one, for the same date
   and people, and press OK when it asks to replace the first credit.
@@ -290,12 +293,12 @@ From Spring 2027 every active brother needs 5 PD hours a semester. They send the
 2. **Create class**: label, start date, target initiation, one line per meeting (`Meeting 1, 2026-09-08`). A class name
    must be new: the page refuses a duplicate.
 3. Each meeting: pick it under *Meeting attendance*, mark people, **Save attendance**.
-4. Tick the national and chapter exams as they pass. *Readiness* shows hours (from the day they began pledging, last semester's too), events, weeks and exams. **De-pledge**
+4. Tick the national and chapter exams as they pass. *Readiness* shows hours (from the day they began pledging, last semester's too), weeks and exams. **De-pledge**
    removes someone from the class.
 5. At initiation press **initiated**, then ask an admin to make them **Active** on User Management the same night. Until
    then they aren't on roll call, don't pay brother dues and can't vote. The admin picks the semester they pledged:
    - **Active, pledged Spring 2027** (this semester): they vote and are on roll call from then on, but keep the pledge service requirement (8
-     hours, 3 events), owe no brother dues this semester (pledge dues already charged while they were pledges stand; **Charge PNM dues** reaches only current pledges, so the
+     hours), owe no brother dues this semester (pledge dues already charged while they were pledges stand; **Charge PNM dues** reaches only current pledges, so the
      Treasurer charges a new brother who has none with *Charge people you pick*), and start the next semester at 0 demerits.
    - **Active, pledged Fall 2026 (initiated late)** (last semester): they start at 0 demerits and are regular brothers now, with all service hours, PD
      hours and brother dues. If this semester's dues have been charged already, the Treasurer charges theirs with *Charge people you

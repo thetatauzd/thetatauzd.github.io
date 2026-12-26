@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brother Portal – PD hours</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=96"></script>
+  <script src="js/wall.js?v=97"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=96">
+  <link rel="stylesheet" href="css/portal.css?v=97">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -41,62 +41,55 @@
     </div>
     <p class="status-line error hidden" id="page-status" role="alert"></p>
     <p class="step-hint hidden" id="pd-off"></p>
-    <div class="live-grid pd-grid">
-    <div class="live-main">
-      <div class="portal-card">
-        <h2>To review <span class="count-pill" id="rv-count"></span></h2>
-        <p class="step-hint">Brothers send these from "Log PD hours". Look at the proof, change the hours if they should get more or fewer, and leave a note when you deny so they know why.</p>
-        <p class="status-line" id="rv-status"></p>
-        <div id="rv-list"></div>
-      </div>
-      <div class="portal-card" id="card-progress">
-        <div class="connected-head">
-          <h2 style="margin:0;">Progress <span class="count-pill" id="pg-term"></span></h2>
-          <input type="search" id="pg-search" class="field" placeholder="Find…" autocomplete="off" aria-label="Find a person">
-          <select id="pg-filter" class="field" style="max-width:190px;" aria-label="Who to show"><option value="">Active brothers</option><option value="short">Still short</option><option value="met">Requirement met</option></select>
-        </div>
-        <div class="stat-grid" style="margin:0.5rem 0 0.75rem;">
-          <div class="stat-tile"><div class="stat-label">Required</div><div class="stat-value" id="pg-req">—</div></div>
-          <div class="stat-tile"><div class="stat-label">Met</div><div class="stat-value" id="pg-met">—</div></div>
-          <div class="stat-tile stat-owing"><div class="stat-label">Short</div><div class="stat-value" id="pg-short">—</div></div>
-          <div class="stat-tile"><div class="stat-label">Approved hours</div><div class="stat-value" id="pg-total">—</div></div>
-        </div>
-        <div class="table-scroll"><table class="admin-table stack-table"><thead><tr><th>Name</th><th>Approved</th><th>Pending</th><th>For</th><th>Left</th></tr></thead><tbody id="pg-tbody"></tbody></table></div>
-        <p><a class="tap" href="pd-board">PD leaderboard</a></p>
-        <p class="step-hint" id="pg-penalty"></p>
-      </div>
+    <div class="portal-card">
+      <h2>To review <span class="count-pill" id="rv-count"></span></h2>
+      <p class="step-hint">Look at the proof, and change the hours if they should get more or fewer.</p>
+      <p class="status-line" id="rv-status"></p>
+      <div id="rv-list"></div>
     </div>
-    <div class="live-side">
-      <div class="portal-card" id="card-credit">
+    <div class="portal-card bk-wide" id="card-credit">
+      <div>
         <h2>Credit an event</h2>
         <p class="step-hint">For a tong talk, workshop or dinner you ran: tick everyone who came. Entries are created already approved, so nobody has to send their own.</p>
         <label class="field-label" for="bk-kind">Kind</label><select id="bk-kind" class="field"></select>
         <label class="field-label" for="bk-event">Event name</label><input id="bk-event" class="field" placeholder="e.g. Resume workshop" maxlength="120" autocomplete="off">
-        <div class="add-row">
-          <div style="flex:0 0 110px;"><label class="field-label" for="bk-hours">Hours each</label><input id="bk-hours" class="field" type="number" min="0.25" max="24" step="0.25" inputmode="decimal" placeholder="1"></div>
-          <div style="flex:0 0 170px;"><label class="field-label" for="bk-date">Date</label><input id="bk-date" class="field" type="date"></div>
+        <div class="bk-two">
+          <div><label class="field-label" for="bk-hours">Hours each</label><input id="bk-hours" class="field" type="number" min="0.25" max="24" step="0.25" inputmode="decimal" placeholder="1"></div>
+          <div><label class="field-label" for="bk-date">Date</label><input id="bk-date" class="field" type="date"></div>
         </div>
-        <div class="add-row" style="align-items:center; margin-top:0.4rem;">
-          <input type="search" id="bk-search" class="field" placeholder="Find…" style="max-width:200px;" aria-label="Find a person to credit">
-          <button type="button" class="btn ghost btn-small" id="bk-none" style="margin:0;">Clear</button>
+      </div>
+      <div>
+        <div class="bk-find">
+          <input type="search" id="bk-search" class="field" placeholder="Find…" aria-label="Find a person to credit">
           <span class="count-pill" id="bk-count">0 selected</span>
+          <button type="button" class="btn ghost btn-small" id="bk-none">Clear</button>
         </div>
-        <ul class="brother-list" id="bk-list" style="max-height:260px;"></ul>
-        <button type="button" class="btn btn-primary btn-small" id="btn-bulk" style="margin-top:0.5rem;">Credit selected</button>
+        <ul class="brother-list" id="bk-list"></ul>
+        <button type="button" class="btn btn-primary btn-small bk-go" id="btn-bulk">Credit selected</button>
         <p class="status-line" id="bk-status"></p>
       </div>
     </div>
+    <div class="portal-card" id="card-progress">
+      <div class="connected-head pg-head">
+        <h2 style="margin:0;">Progress <span class="count-pill" id="pg-term"></span></h2>
+        <input type="search" id="pg-search" class="field" placeholder="Find…" autocomplete="off" aria-label="Find a person">
+        <select id="pg-filter" class="field" style="max-width:190px;" aria-label="Who to show"><option value="">Active brothers</option><option value="short">Still short</option><option value="met">Requirement met</option></select>
+      </div>
+      <div class="pg-sum" id="pg-sum"></div>
+      <p><a class="tap" href="pd-board">PD leaderboard</a></p>
+      <ul class="pg-list" id="pg-list"></ul>
     </div>
   </main>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=96"></script>
-  <script src="js/auth.js?v=96"></script>
-  <script src="js/ops-core.js?v=96"></script>
-  <script src="js/ops-db.js?v=96"></script>
-  <script src="js/ops-photos.js?v=96"></script>
-  <script src="js/family-tree-core.js?v=96"></script>
-  <script src="js/pd-hours.js?v=96"></script>
+  <script src="js/firebase-config.js?v=97"></script>
+  <script src="js/auth.js?v=97"></script>
+  <script src="js/ops-core.js?v=97"></script>
+  <script src="js/ops-db.js?v=97"></script>
+  <script src="js/ops-photos.js?v=97"></script>
+  <script src="js/family-tree-core.js?v=97"></script>
+  <script src="js/review-card.js?v=97"></script>
+  <script src="js/pd-hours.js?v=97"></script>
 </body>
 </html>

@@ -104,7 +104,9 @@
       warningThreshold: 7,
       badStandingThreshold: 10,
       // Internal and external hours count from Spring 2027 (kindsFrom): Fall 2026 was logged without a kind.
-      service: { hoursRequired: 12, internalRequired: 4, externalRequired: 8, kindsFrom: 'S27', eventsRequired: 3, perHourShort: 1, perEventShort: 2, pnmHours: 8, pnmEvents: 3, extraHourErases: 1 },
+      // Nobody has to reach a number of service events any more (eventsRequired 0). Fall 2026 asked brothers for 3 and keeps that in its
+      // own numbers (settings/sheetPolicy, then terms/F26/policy): the pages show events only for a term that asks for them.
+      service: { hoursRequired: 12, internalRequired: 4, externalRequired: 8, kindsFrom: 'S27', eventsRequired: 0, perHourShort: 1, perEventShort: 2, pnmHours: 8, extraHourErases: 1 },
       // Passed by the chapter in Fall 2026, bylaws text to come: 1 demerit next term for each hour short. Pledges owe none.
       pd:      { fromTerm: 'S27', hoursRequired: 5, perHourShort: 1 },
       buyout:  { base: 50, baseDemerits: 10, step: 25, stepDemerits: 5, cap: 125 },
@@ -132,6 +134,8 @@
       });
     }
     merge(out, stored || {});
+    // Only a semester's own numbers (termSettings) can ask for service events. Chapter Settings saves all numbers at once, so an old 3 may still be stored there.
+    if (!out.termRules) out.policy.service.eventsRequired = DEFAULTS.policy.service.eventsRequired;
     return out;
   }
 
@@ -462,8 +466,8 @@
 
   /**
    * Pledge rules for one term: true for a pledge (status 'pnm') and for a new brother in the term he pledged
-   * (entry.pledgedIn === term). Under them a brother owes the pledge service requirement (policy.service.pnmHours,
-   * pnmEvents), pays no brother dues and rolls no service shortfall into the next term. They decide requirements,
+   * (entry.pledgedIn === term). Under them a brother owes the pledge service requirement (policy.service.pnmHours),
+   * pays no brother dues and rolls no service shortfall into the next term. They decide requirements,
    * dues and roll-over only: voting, links, roster membership and the Marshal's pledge list still go by status.
    * entry: a directory entry or profile ({ status, pledgedIn }); term: a term id like 'F26'.
    */
@@ -869,16 +873,17 @@
 
   /**
    * One brother's service for a term. opts.pnm: he is on pledge rules (pledgeRules): the pledge requirement
-   * (pnmHours, pnmEvents), and no shortfall demerits, because pledge rules roll nothing into the next term.
+   * (pnmHours), and no shortfall demerits, because pledge rules roll nothing into the next term.
    * opts.term: always give it. From policy.service.kindsFrom on a brother needs so many internal and so many external hours
    * (Standards Board procedures: 12 hours, 4 internal and 8 external). Extra hours of one kind do not stand in for the other,
    * and none erase demerits before both are done. An hour nobody marked counts where he is short. Pledges owe a total only.
+   * eventsRequired is above 0 only in a term that asked brothers for a number of events (Fall 2026).
    */
   function serviceSummary(entries, settings, opts) {
     var p = withDefaults(settings).policy.service;
     opts = opts || {};
     var hoursRequired = opts.pnm ? p.pnmHours : p.hoursRequired;
-    var eventsRequired = opts.pnm ? p.pnmEvents : p.eventsRequired;
+    var eventsRequired = opts.pnm ? 0 : Number(p.eventsRequired) || 0;
     var approved = 0, pending = 0, events = {}, byKind = { internal: 0, external: 0 };
     var list = values(entries);
     list.forEach(function (e) {
@@ -886,7 +891,7 @@
       if (e.status === 'approved') {
         approved += h;
         if (serviceKind(e.kind)) byKind[e.kind] += h;
-        // The Service Chair ticks "counts as a service event" when approving. Two
+        // In a term that asks for events the Service Chair ticks "counts as a service event" when approving. Two
         // entries for the same event on the same day count once.
         if (e.countsAsEvent) events[nameKey(e.eventName) + '|' + (e.date || '')] = true;
       }
@@ -941,34 +946,53 @@
   }
 
   /**
-   * One line on a review card: { hours: '6 of 12 h', more: ['0 of 4 internal', '6 of 8 external', '1 of 3 events'] }, and only
-   * '6 h' for someone with nothing to reach. sum: a serviceSummary or a pdSummary. pick: nobody said internal or external yet, so
-   * the card asks for that instead of guessing where the hours go.
+   * How far somebody is, one row per goal: [{ label, now, then, goal }]. now, then: a serviceSummary or a pdSummary, then null when
+   * there is nothing to compare with. A term that asks for both kinds has a row for each, and one for all hours only when it asks for
+   * more than the two together. owes: false for someone with nothing to reach (goal 0).
    */
-  function approvalLine(sum, owes, pick) {
-    var h = round2(sum.approvedHours), more = [];
-    if (!owes || !(sum.hoursRequired > 0)) return { hours: h + ' h', more: more };
-    if (sum.kinds) more = pick ? ['pick internal or external'] : serviceKindsText(sum).split(', ');
-    if (sum.eventsRequired > 0) more.push(sum.distinctEvents + ' of ' + sum.eventsRequired + ' events');
-    return { hours: h + ' of ' + sum.hoursRequired + ' h' + (sum.met && !(sum.kinds && pick) ? ', all done' : ''), more: more };
+  function goalRows(now, then, owes) {
+    var rows = [], both = 0;
+    function row(label, key, goal) { rows.push({ label: label, now: round2(now[key]), then: then ? round2(then[key]) : null, goal: Number(goal) || 0 }); }
+    if (!owes || !(now.hoursRequired > 0)) { row('Hours', 'approvedHours', 0); return rows; }
+    if (now.kinds) {
+      if (now.internalRequired > 0) row('Internal', 'internalHours', now.internalRequired);
+      if (now.externalRequired > 0) row('External', 'externalHours', now.externalRequired);
+      both = round2(now.internalRequired + now.externalRequired);
+    }
+    if (now.hoursRequired > both) row(both ? 'All hours' : 'Hours', 'approvedHours', now.hoursRequired);
+    if (now.eventsRequired > 0) row('Events', 'distinctEvents', now.eventsRequired);
+    return rows;
   }
   /**
-   * The two lines on a review card (Service hours, PD hours): now, and then, once this entry is approved.
-   * entries: all he sent for that semester, the waiting one under id; other waiting entries stay out of both lines.
+   * What a review card shows (Service hours, PD hours): { rows (goalRows), pick, done, unmarked }.
+   * entries: all he sent for that semester, the waiting one under id; other waiting entries stay out of it.
    * change: what Approve would save as the card is filled in ({ hours, kind, countsAsEvent }), or null while the hours would be refused
-   * (then is null). summary: entries -> serviceSummary or pdSummary, with that semester's numbers; owes: false for someone who owes no hours.
+   * (then the rows only say where he is now). summary: entries -> serviceSummary or pdSummary, with that semester's numbers; owes: false
+   * for someone who owes no hours. pick: nobody said internal or external yet, so the card asks for that instead of guessing where the
+   * hours go. done: this entry is the one that completes his hours (not: the events of Fall 2026). unmarked: approved hours nobody marked with a kind.
    */
   function approvalPreview(entries, id, change, summary, owes) {
-    var after = Object.assign({}, entries);
+    var after = Object.assign({}, entries), now = summary(entries), then;
     after[id] = Object.assign({}, after[id], change, { status: 'approved' });
-    return { now: approvalLine(summary(entries), owes), then: change ? approvalLine(summary(after), owes, !serviceKind(after[id].kind)) : null };
+    then = summary(after);
+    var pick = !!(change && owes && now.kinds && !serviceKind(after[id].kind));
+    return { rows: goalRows(now, change && !pick ? then : null, owes), pick: pick, done: !!(change && owes && !pick && now.hoursShort > 0 && !then.hoursShort), unmarked: owes && now.kinds ? now.unmarkedHours : 0 };
   }
-  /** Those two lines for the page (.rv-total). note: a line under them, or nothing. */
+  /** Rows of goalRows for a page: the name, the numbers and a bar, full at the goal; what an entry would add is striped. */
+  function goalsHtml(rows) {
+    return '<div class="hb-group">' + rows.map(function (r) {
+      var moves = r.then !== null && r.then !== r.now, end = moves ? r.then : r.now, full = r.goal > 0 && end >= r.goal;
+      function pct(n) { return Math.round(Math.min(1, n / r.goal) * 1000) / 10; }
+      var bar = r.goal > 0 ? '<span class="hb-bar" aria-hidden="true"><span style="width:' + pct(r.now) + '%"></span>' + (moves ? '<span class="hb-new" style="width:' + Math.max(0, Math.round((pct(end) - pct(r.now)) * 10) / 10) + '%"></span>' : '') + '</span>' : '';
+      return '<div class="hb"><span class="hb-name">' + esc(r.label) + '</span> <span class="hb-num' + (full ? ' is-full' : '') + '">' +
+        (moves ? r.now + ' <span aria-hidden="true">\u2192</span><span class="visually-hidden">now, if approved</span> <strong>' + end + '</strong>' : '<strong>' + end + '</strong>') + (r.goal > 0 ? ' of ' + r.goal : ' h') +
+        (full ? ' <span aria-hidden="true">\u2713</span><span class="visually-hidden">done</span>' : '') + '</span>' + bar + '</div>';
+    }).join('') + '</div>';
+  }
+  /** An approvalPreview for the page (.rv-total). note: a line under it, or nothing. */
   function approvalHtml(p, note) {
-    function line(label, x, cls) {
-      return x ? '<span class="rv-l">' + label + '</span><span class="rv-h' + cls + '">' + esc(x.hours) + (x.more.length ? ' <span class="rv-more">' + x.more.map(function (m, i) { return '<span>' + esc(m) + (i < x.more.length - 1 ? ',' : '') + '</span>'; }).join(' ') + '</span>' : '') + '</span>' : '';
-    }
-    return line('Now', p.now, '') + line('If approved', p.then, ' rv-then') + (note ? '<span class="rv-total-note">' + esc(note) + '</span>' : '');
+    var lines = [p.pick ? 'Pick internal or external to see what it adds.' : '', p.done ? 'That completes their hours.' : '', p.unmarked > 0 ? p.unmarked + ' h of theirs ' + (p.unmarked === 1 ? 'is' : 'are') + ' not marked internal or external.' : '', note || ''];
+    return goalsHtml(p.rows) + lines.filter(Boolean).map(function (t) { return '<p class="rv-line">' + esc(t) + '</p>'; }).join('');
   }
 
   // ── The leaderboards: service hours (serviceBoard/{term}) and PD hours (pdBoard/{term}) ──
@@ -1112,7 +1136,7 @@
   /** The note on a roll-over: what a brother fell short of in the term that closes. r: { service, pd } from computeDemerits. */
   function shortfallNote(r, term) {
     var parts = [], svc = r.service || {}, pd = r.pd || {};
-    if (svc.shortfallDemerits > 0) parts.push('Service shortfall: ' + svc.approvedHours + 'h' + (svc.kinds ? ' (' + svc.internalHours + ' internal, ' + svc.externalHours + ' external)' : '') + ' / ' + svc.distinctEvents + ' events in ' + termName(term));
+    if (svc.shortfallDemerits > 0) parts.push('Service shortfall: ' + svc.approvedHours + 'h' + (svc.kinds ? ' (' + svc.internalHours + ' internal, ' + svc.externalHours + ' external)' : '') + (svc.eventsRequired > 0 ? ' / ' + svc.distinctEvents + ' events' : '') + ' in ' + termName(term));
     if (pd.shortfallDemerits > 0) parts.push('PD hours: ' + pd.approvedHours + ' of ' + pd.hoursRequired + ' in ' + termName(term));
     return parts.join('; ');
   }
@@ -2173,7 +2197,7 @@
    * differ in how. x: { old, asOf, directory, changes (startStatusChanges, or null), earlyAlum, factsOf (uid ->
    * computeDemerits' facts in old), settings (old's), history (statusHistory by uid), start (old's first day) }.
    * Returns [{ uid, name, points, note, ... }], points and note being what Start writes; the rest is for the list: approved
-   * and waiting hours (waiting only where the person is short), events, pd (null when no PD hour is missing), away (awaySpells),
+   * and waiting hours (waiting only where the person is short), events (null when old asks for none), pd (null when no PD hour is missing), away (awaySpells),
    * approved (approvedLately, only for somebody with no hours at all on record).
    * People with hours waiting first, then by points and name. Someone on pledge rules in old carries nothing (computeDemerits).
    */
@@ -2184,7 +2208,7 @@
       if (!(r.shortfallNext > 0)) return;
       var s = r.service, pd = r.pd.shortfallDemerits > 0 ? r.pd : null;
       rows.push({ uid: uid, name: dir[uid].name || '', points: r.shortfallNext, note: shortfallNote(r, x.old),
-        hours: round2(s.approvedHours), waiting: s.shortfallDemerits > 0 ? round2(s.pendingHours) : 0, kinds: s.kinds, internal: s.internalHours, external: s.externalHours, events: s.distinctEvents,
+        hours: round2(s.approvedHours), waiting: s.shortfallDemerits > 0 ? round2(s.pendingHours) : 0, kinds: s.kinds, internal: s.internalHours, external: s.externalHours, events: s.eventsRequired > 0 ? s.distinctEvents : null,
         pd: pd && pd.approvedHours, pdWaiting: pd ? pd.pendingHours : 0, away: awaySpells((x.history || {})[uid], x.start, x.settings),
         approved: s.approvedHours > 0 || s.pendingHours > 0 ? null : approvedLately((x.history || {})[uid], x.asOf) });
     });
@@ -2405,7 +2429,6 @@
     var weeks = pledge && pledge.startDate ? Math.floor(daysBetween(pledge.startDate, asOf) / 7) : 0;
     var checks = [
       { key: 'hours',  label: svc.hoursRequired + ' service hours',  ok: svc.hoursShort === 0, value: svc.approvedHours + '/' + svc.hoursRequired },
-      { key: 'events', label: svc.eventsRequired + ' service events', ok: svc.eventsShort === 0, value: svc.distinctEvents + '/' + svc.eventsRequired },
       { key: 'weeks',  label: p.minWeeks + ' weeks pledging',        ok: weeks >= p.minWeeks, value: weeks + '/' + p.minWeeks }
     ];
     if (p.nationalExam) checks.push({ key: 'nationalExam', label: 'National exam', ok: !!(pledge && pledge.nationalExam && pledge.nationalExam.passed), value: '' });
@@ -2510,7 +2533,7 @@
     weekOf: weekOf,
     computeStanding: computeStanding,
     buyoutFor: buyoutFor,
-    serviceSummary: serviceSummary, serviceKind: serviceKind, serviceLeftText: serviceLeftText, serviceKindsText: serviceKindsText, serviceProgress: serviceProgress, approvalPreview: approvalPreview, approvalHtml: approvalHtml,
+    serviceSummary: serviceSummary, serviceKind: serviceKind, serviceLeftText: serviceLeftText, serviceKindsText: serviceKindsText, serviceProgress: serviceProgress, goalRows: goalRows, goalsHtml: goalsHtml, approvalPreview: approvalPreview, approvalHtml: approvalHtml,
     serviceBoard: serviceBoard, pdBoard: pdBoard, boardText: boardText, places: places, pledgeHoursElsewhere: pledgeHoursElsewhere, fromTermOn: fromTermOn, boardList: boardList, BOARD_TOP: BOARD_TOP, round2: round2,
     owesHours: owesHours,
     pdApplies: pdApplies, owesPd: owesPd,

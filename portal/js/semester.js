@@ -478,7 +478,7 @@
         var uid = esc(r.uid), who = esc(r.name || 'Unknown account');
         var meta = [r.hours + ' h' + (r.waiting ? ', ' + r.waiting + ' h waiting' : '')];
         if (r.kinds) meta.push(r.internal + ' internal, ' + r.external + ' external');
-        meta.push(r.events === 1 ? '1 event' : r.events + ' events');
+        if (r.events !== null) meta.push(r.events === 1 ? '1 event' : r.events + ' events');
         if (r.pd !== null) meta.push(r.pd + ' h PD' + (r.pdWaiting ? ', ' + r.pdWaiting + ' h waiting' : ''));
         return '<li class="stack-row"><div class="stack-row-head"><label class="check-line stack-row-title"><input type="checkbox" class="nt-tick" data-uid="' + uid + '"' + (leftOut[r.uid] ? '' : ' checked') + ' style="width:20px; height:20px; margin:0; flex:0 0 auto;"> <span>' + who + '</span></label>' +
           '<span class="stack-row-key">+' + r.points + '</span></div>' +

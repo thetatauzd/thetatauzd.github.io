@@ -95,7 +95,7 @@
       return items.length;
     }
     var before1 = items.length, some = add('service', 'Service') > before1, before2 = items.length;
-    if (some && C.owesHours(person, all.term, all.settings)) end.push('Service so far: ' + round(svc.approvedHours) + ' of ' + svc.hoursRequired + ' hours and ' + svc.distinctEvents + ' of ' + svc.eventsRequired + ' events.');
+    if (some && C.owesHours(person, all.term, all.settings)) end.push('Service so far: ' + round(svc.approvedHours) + ' of ' + svc.hoursRequired + ' hours' + (svc.eventsRequired > 0 ? ' and ' + svc.distinctEvents + ' of ' + svc.eventsRequired + ' events' : '') + '.');
     if (add('pdHours', 'PD') > before2 && pd.applies && C.owesPd(person, all.term, all.settings)) end.push('PD so far: ' + pd.approvedHours + ' of ' + pd.hoursRequired + ' hours.');
     return items.length ? { title: 'Service and PD hours', about: 'hours', items: items, end: end.join(' ') } : null;
   }

@@ -171,6 +171,7 @@ portal/
     ├── minutes-import.js, minutes-qr.js   # The chapter slides sorted into minutes (closed parts left out), and their QR codes
     ├── brothers.js         # The Brothers page (PortalBrothers)
     ├── hours-board.js      # Both leaderboard pages
+    ├── review-card.js      # The review cards and the Progress rows of Service hours and PD hours
     ├── home-next.js        # Coming up on Home, from the chapter minutes (PortalHomeNext)
     ├── message-core.js, email.js   # Email the chapter: who gets it and the email (pure, also in the regent@ script), the page
     ├── regent-mail.js      # Asks the regent@ script for slides, the minutes email, exec's emails and the resumes (REGENT_GATEWAY_URL)

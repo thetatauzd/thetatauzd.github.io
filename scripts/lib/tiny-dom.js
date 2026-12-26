@@ -40,6 +40,7 @@ El.prototype = {
   insertAdjacentHTML: function (where, html) { if (where !== 'beforeend') throw new Error('tiny-dom knows only beforeend'); parseInto(this.ownerDocument, this, String(html)); },
   appendChild: function (c) { c.parentNode = this; this.childNodes.push(c); return c; },
   removeChild: function (c) { this.childNodes.splice(this.childNodes.indexOf(c), 1); c.parentNode = null; return c; },
+  replaceChild: function (c, old) { c.parentNode = this; this.childNodes.splice(this.childNodes.indexOf(old), 1, c); old.parentNode = null; return old; },
   remove: function () { if (this.parentNode) this.parentNode.removeChild(this); },
   get firstChild() { return this.childNodes[0] || null; },
   insertBefore: function (c, before) { c.parentNode = this; this.childNodes.splice(before ? this.childNodes.indexOf(before) : this.childNodes.length, 0, c); return c; },

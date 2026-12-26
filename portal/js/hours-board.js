@@ -10,15 +10,15 @@
   var C = global.OpsCore, A = global.PortalAuth;
   /**
    * What differs between the two. first(settings): the first term with these hours; mine(entries, term): his own approved
-   * hours; chair: who counts the board, and where; done: what "met" means; none: why somebody has none, when it is not
+   * hours; chair: who counts the board, and where; done(): what "met" means in the semester shown; none: why somebody has none, when it is not
    * because he sent none, or ''.
    */
   var KINDS = {
     service: { page: 'service-board', node: 'serviceBoard', hours: 'service', first: function () { return 'F26'; }, chair: 'the Service Chair has opened the Service hours page',
-      mine: function (v, t) { return C.serviceSummary(v, settings, { term: t }).approvedHours; }, done: 'have all their hours and events',
+      mine: function (v, t) { return C.serviceSummary(v, settings, { term: t }).approvedHours; }, done: function () { return 'have all their hours' + (C.termSettings(settings, term).policy.service.eventsRequired > 0 ? ' and events' : ''); },
       none: function () { return C.pledgeHoursElsewhere(me, term) && (me.status !== 'pnm' || term === now) ? 'The hours of the ' + C.termName(term) + ' pledges were kept on a separate list, not here.' : ''; } },
     pd: { page: 'pd-board', node: 'pdBoard', hours: 'pdHours', first: function (s) { return s.policy.pd.fromTerm; }, chair: 'the PD Chair has opened the PD hours page',
-      mine: function (v, t) { return C.pdSummary(v, settings, { term: t }).approvedHours; }, done: 'have all their PD hours',
+      mine: function (v, t) { return C.pdSummary(v, settings, { term: t }).approvedHours; }, done: function () { return 'have all their PD hours'; },
       none: function () { return C.pledgeRules(me, term) ? 'You owe no PD hours in the semester you pledge.' : ''; } }
   };
   var K = KINDS[$('sb-body').getAttribute('data-board')], db = null, me = null, names = {}, settings = null, now = null, term = null;
@@ -73,7 +73,7 @@
     if (!b.last) return 'No approved hours yet in ' + C.termName(term) + '.';
     return [b.tied ? b.tied + ' more ' + (b.tied === 1 ? 'has ' : 'have ') + hours(b.last.hours) + ' too.' : '',
       b.hours ? 'About ' + hours(b.hours) + ' approved in all.' : '',
-      b.owing ? (b.met || 0) + ' of ' + b.owing + ' ' + K.done + '.' : ''].filter(Boolean).join(' ');
+      b.owing ? (b.met || 0) + ' of ' + b.owing + ' ' + K.done() + '.' : ''].filter(Boolean).join(' ');
   }
 
   function draw(saved, sum) {
