@@ -9,8 +9,9 @@
 
   var esc = global.OpsCore.esc;
   var KINDS = [['internal', 'Internal'], ['external', 'External']];
-  var list = null;                 // the element that holds the cards (wire)
-  var drafts = {}, saving = {};    // by key(card): what the chair changed and has not saved, and what is being saved. The list is drawn again after every decision.
+  var list = null, changed = null;            // the element that holds the cards, and what the page does when one changes (wire)
+  // The list is drawn again after every decision, so by key(card): what the chair changed and has not saved, what is being saved, the line under the buttons
+  var drafts = {}, saving = {}, said = {};
 
   /**
    * o: { term, uid, id, name, chips (html), date, title, facts (list of html lines), photos (html), hours,
@@ -60,7 +61,7 @@
     var counts = card.querySelector('.rv-counts');
     drafts[key(card)] = { hours: card.querySelector('.rv-hours').value, kind: kind(card), counts: counts ? counts.checked : null, note: card.querySelector('.rv-note').value, asked: !!card.askedWhy, open: !!card.noteOpen };
   }
-  /** Call it for every card that was just drawn: puts back what the chair had changed on it, and keeps the buttons off while it is being saved. */
+  /** A card that was just drawn: puts back what the chair had changed on it and what it said, and keeps the buttons off while it is being saved. */
   function restore(card) {
     var d = drafts[key(card)], counts = card.querySelector('.rv-counts');
     if (d) {
@@ -68,7 +69,29 @@
       if (counts && d.counts !== null) counts.checked = d.counts;
       card.askedWhy = d.asked; card.noteOpen = d.open; drawNote(card);
     }
+    if (said[key(card)]) say(card, said[key(card)]);
     if (saving[key(card)]) lock(card, true);
+  }
+
+  /**
+   * Draws the list. The card the cursor is in stays where it is and only gets its new facts: taking it out of the page would close the
+   * keyboard of a phone in the middle of a word.
+   */
+  function draw(markup) {
+    var at = document.activeElement, kept = at && list.contains(at) ? at.closest('.rv-item') : null, fresh = document.createElement('div'), twin = null, below = false;
+    fresh.innerHTML = markup;
+    if (kept) twin = Array.prototype.filter.call(fresh.querySelectorAll('.rv-item'), function (c) { return key(c) === key(kept); })[0];
+    if (!twin) { kept = null; list.innerHTML = markup; }
+    else {
+      kept.replaceChild(twin.querySelector('.rv-what'), kept.querySelector('.rv-what'));
+      Array.prototype.slice.call(list.childNodes).forEach(function (n) { if (n !== kept) list.removeChild(n); });
+      Array.prototype.slice.call(fresh.childNodes).forEach(function (n) {
+        if (n === twin) below = true;
+        else if (below) list.appendChild(n);
+        else list.insertBefore(n, kept);
+      });
+    }
+    list.querySelectorAll('.rv-item').forEach(function (card) { if (card !== kept) restore(card); changed(card); });
   }
 
   /**
@@ -81,8 +104,12 @@
     return true;
   }
 
-  /** The line under the buttons. */
-  function say(card, text) { var m = live(card).querySelector('.rv-msg'); m.textContent = text || ''; m.className = 'status-line rv-msg' + (text ? ' error' : ''); }
+  /** The line under the buttons. '' takes it away. */
+  function say(card, text) {
+    var m = live(card).querySelector('.rv-msg');
+    if (text) said[key(card)] = text; else delete said[key(card)];
+    m.textContent = text || ''; m.className = 'status-line rv-msg' + (text ? ' error' : '');
+  }
   function lock(card, on) {
     if (on) saving[key(card)] = true; else delete saving[key(card)];
     [card, live(card)].forEach(function (c) { c.querySelectorAll('.rv-act').forEach(function (b) { b.disabled = on; }); });
@@ -101,13 +128,14 @@
       .then(function () { lock(card, false); }, function (err) { lock(card, false); say(card, (err && err.message) || 'Could not save. Try again.'); });
   }
 
-  /** Once, on the element that holds the cards. changed(card): the chair changed the hours, the kind or the tick. */
-  function wire(el, changed) {
-    list = el;
+  /** Once, on the element that holds the cards. onChange(card): it was drawn, or the chair changed the hours, the kind or the tick. decide(card, v): Approve or Deny was pressed. */
+  function wire(el, onChange, decide) {
+    list = el; changed = onChange;
     list.addEventListener('click', function (ev) {
-      var card = ev.target.closest('.rv-item'), k = ev.target.closest('.rv-k');
+      var card = ev.target.closest('.rv-item'), k = ev.target.closest('.rv-k'), act = ev.target.closest('.rv-act');
       if (!card) return;
-      if (k) { setKind(card, k.getAttribute('data-v')); keep(card); changed(card); }
+      if (act) { if (!act.disabled) decide(card, act.getAttribute('data-v')); }
+      else if (k) { setKind(card, k.getAttribute('data-v')); keep(card); changed(card); }
       else if (ev.target.closest('.rv-add')) { card.noteOpen = true; drawNote(card); keep(card); focusNote(card); }
     });
     ['input', 'change'].forEach(function (t) {
@@ -134,5 +162,5 @@
     return (people ? global.OpsCore.goalsHtml([{ label: 'Done', now: met, then: null, goal: people }]) : '') + '<p class="step-hint">' + esc(text) + '</p>';
   }
 
-  global.PortalReview = { html: html, kind: kind, restore: restore, asksWhy: asksWhy, say: say, save: save, wire: wire, person: person, sum: sum };
+  global.PortalReview = { html: html, kind: kind, draw: draw, asksWhy: asksWhy, say: say, save: save, wire: wire, person: person, sum: sum };
 })(typeof window !== 'undefined' ? window : this);

@@ -72,16 +72,14 @@
     if (prev) collect(prevPd, prev);
     pending.sort(function (a, b) { return (a.submittedAt || 0) - (b.submittedAt || 0); });
     $('rv-count').textContent = pending.length ? pending.length + ' pending' : 'nothing pending';
-    $('rv-list').innerHTML = pending.length ? pending.map(function (e) {
+    Card.draw(pending.length ? pending.map(function (e) {
       var proof = [e.kindLabel || e.kind || '', e.vouchedBy ? 'Vouched by ' + e.vouchedBy : '', e.description || ''].filter(Boolean).join(' · ');
       return Card.html({ term: e.term, uid: e.uid, id: e.id, name: name(e.uid), chips: e.term !== term ? pill(termLabel(e.term), 'warn') : '', date: (isDated(e) ? '' : 'sent ') + fmtDate(e.date), title: e.title || '',
         facts: [esc(proof), PortalPhotos.photoIdList(e.photoIds).length || e.vouchedBy ? '' : '<span class="rv-missing">No photo or voucher</span>', esc(alreadyText(e))],
         photos: PortalPhotos.buttonsHtml('pd', e.term, e.uid, e.photoIds), hours: e.hours });
-    }).join('') : '<p class="section-empty">All caught up.</p>';
-    $('rv-list').querySelectorAll('.rv-item').forEach(function (card) { Card.restore(card); showTotals(card); });
+    }).join('') : '<p class="section-empty">All caught up.</p>');
     PortalPhotos.wire($('rv-list'));
     if (pending.length <= 12) PortalPhotos.loadAll($('rv-list'));
-    $('rv-list').querySelectorAll('.rv-act').forEach(function (b) { b.addEventListener('click', review); });
   }
 
   /**
@@ -92,8 +90,9 @@
     return now !== t && Number(PortalOps.termSettings(S, t, termRecFor(t)).policy.pd.perHourShort) > 0 ? ' ' + C.termName(now) + ' roll-overs were set at the start: ask Standards to correct this brother\'s roll-over with an adjustment if needed.' : '';
   }
 
-  function review() {
-    var card = this.closest('.rv-item'), uid = card.getAttribute('data-uid'), id = card.getAttribute('data-id'), t = card.getAttribute('data-term'), v = this.getAttribute('data-v');
+  /** Approve or Deny was pressed. v: 'approved' or 'denied'. */
+  function review(card, v) {
+    var uid = card.getAttribute('data-uid'), id = card.getAttribute('data-id'), t = card.getAttribute('data-term');
     var entry = (((t === term ? all.pdHours : prevPd) || {})[uid] || {})[id] || {};
     Card.say(card, ''); setStatus('rv-status', '');
     if (v === 'denied' && Card.asksWhy(card)) return;
@@ -214,7 +213,7 @@
       term = PortalOps.currentTerm();
       $('bk-date').value = C.ymd(new Date());
       $('bk-date').max = C.ymd(new Date());
-      Card.wire($('rv-list'), showTotals);
+      Card.wire($('rv-list'), showTotals, review);
       $('btn-bulk').addEventListener('click', bulkCredit);
       $('bk-kind').addEventListener('change', kindHours);
       $('bk-search').addEventListener('input', renderBulkList);

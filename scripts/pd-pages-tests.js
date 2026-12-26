@@ -87,6 +87,11 @@ function row(pg, key) { return pg.all('#pk-tbody tr').filter(function (t) { retu
   eq('what another officer decided meanwhile stays, and the page says so', [db.get('pdHours/S27/B/z/status'), db.get('pdHours/S27/B/z/reviewNote'), p.text('rv-status'), p.text('rv-count')], ['denied', 'Same talk twice', "Ben Example's entry was taken back or already reviewed, so nothing was changed.", 'nothing pending']);
   db.put('pdHours/S27/A/k', pdE(1, 'pending')); p = await open('pd-hours', db, 'AD'); db.put('pdHours/S27/A/k', null); await p.click(p.all('#rv-list .rv-act')[0]); eq('and one that was taken back does not come back', [db.get('pdHours/S27/A/k'), /taken back/.test(p.text('rv-status'))], [null, true]);
 
+  // the card he is typing in stays, with its facts brought up to date
+  w = world(); w.directory.A.status = 'active'; w.pdHours = { S27: { A: { x: pdE(1, 'pending', { submittedAt: 1 }), y: pdE(2, 'pending', { submittedAt: 2, title: 'Second' }) } } }; db = makeDb(w); p = await open('pd-hours', db, 'AD'); cs = p.all('#rv-list .rv-item');
+  press(cs[0].querySelectorAll('.rv-act')[0]); cs[1].querySelector('.rv-add').fire('click'); await settle(); var left = p.all('#rv-list .rv-item');
+  eq('the PD card with the cursor in it is kept', [left.length, left[0] === cs[1], goals(left[0])], [1, true, 'Hours 1 > 3 of 5']); has('and names what was just approved', left[0].textContent, /Already approved: Acme \(Internship, 1 h\)\./);
+
   // a late entry: the closed semester's own numbers and its own pledges; a deleted account has no goal
   w = world(); w.settings.currentTerm = 'F27'; w.terms.F27 = { label: 'Fall 2027', startDate: '2027-02-15' }; Object.assign(w.terms.S27, { status: 'closed', closedAt: '2027-05-10T12:00:00.000Z', pnmSaved: true, pnm: { B: true }, policy: { policy: { pd: { hoursRequired: 3 } } } });
   w.pdHours = { S27: { A: { x: pdE(1, 'pending', { submittedAt: 1 }) }, B: { x: pdE(1, 'pending', { submittedAt: 2 }) }, GONE: { x: pdE(1, 'pending', { submittedAt: 3 }) } }, F27: { GONE: { y: pdE(2, 'pending', { submittedAt: 4 }) } } };

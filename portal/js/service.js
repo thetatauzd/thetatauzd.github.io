@@ -98,21 +98,20 @@
     if (prev) collect(prevSvc, prev);
     var pending = list.filter(function (e) { return e.status === 'pending'; }).sort(function (a, b) { return (a.submittedAt || 0) - (b.submittedAt || 0); });
     $('rv-count').textContent = pending.length ? pending.length + ' pending' : 'nothing pending';
-    $('rv-list').innerHTML = pending.length ? pending.map(function (e) {
+    Card.draw(pending.length ? pending.map(function (e) {
       var proof = [e.vouchedBy ? 'Vouched by ' + esc(e.vouchedBy) : '', e.description ? esc(e.description) : ''].filter(Boolean).join(' · ');
       return Card.html({ term: e.term, uid: e.uid, id: e.id, name: name(e.uid), chips: (isPnm(e.uid) ? pill('PNM') : '') + (e.term !== term ? pill(termLabel(e.term), 'warn') : ''), date: fmtDate(e.date), title: e.eventName || '',
         facts: [photoLink(e.photoUrl), proof, PortalPhotos.photoIdList(e.photoIds).length || e.photoUrl || e.vouchedBy ? '' : '<span class="rv-missing">No photo or voucher</span>'],
         photos: PortalPhotos.buttonsHtml('service', e.term, e.uid, e.photoIds), hours: e.hours, kind: kindFor(e),
         extra: asksEvents(e.term) ? '<label class="check-line"><input type="checkbox" class="rv-counts" checked> Counts as a service event</label>' : '' });
-    }).join('') : '<p class="section-empty">All caught up.</p>';
-    $('rv-list').querySelectorAll('.rv-item').forEach(function (card) { Card.restore(card); showTotals(card); });
+    }).join('') : '<p class="section-empty">All caught up.</p>');
     PortalPhotos.wire($('rv-list'));
     if (pending.length <= 12) PortalPhotos.loadAll($('rv-list'));
-    $('rv-list').querySelectorAll('.rv-act').forEach(function (b) { b.addEventListener('click', review); });
   }
 
-  function review() {
-    var card = this.closest('.rv-item'), uid = card.getAttribute('data-uid'), id = card.getAttribute('data-id'), t = card.getAttribute('data-term'), v = this.getAttribute('data-v');
+  /** Approve or Deny was pressed. v: 'approved' or 'denied'. */
+  function review(card, v) {
+    var uid = card.getAttribute('data-uid'), id = card.getAttribute('data-id'), t = card.getAttribute('data-term');
     var entry = (((t === term ? all.service : prevSvc) || {})[uid] || {})[id] || {};
     Card.say(card, ''); setStatus('rv-status', '');
     if (v === 'denied' && Card.asksWhy(card)) return;
@@ -244,7 +243,7 @@
       $('bk-none').addEventListener('click', function () { bkSel = {}; renderBulkList(); });
       $('pg-search').addEventListener('input', renderProgress);
       $('pg-filter').addEventListener('change', renderProgress);
-      Card.wire($('rv-list'), showTotals);
+      Card.wire($('rv-list'), showTotals, review);
       return reload(true).then(countPrevious);
     }).catch(PortalAuth.loadFailed);
   }

@@ -161,6 +161,28 @@ function goals(c) { return c.querySelectorAll('.rv-total .hb').map(function (e) 
   eq('refused: the card that is on the page now says so, and can be tried again', [cs[0].querySelector('.rv-msg').textContent, cs[0].querySelectorAll('.rv-act').map(function (b) { return !!b.disabled; }), db.get('service/S27/A/c5/status')], ['PERMISSION_DENIED: Permission denied', [false, false], 'pending']);
   db.fails = false; await p.click(cs[0].querySelectorAll('.rv-act')[0]); eq('and then it is saved', db.get('service/S27/A/c5/status'), 'approved');
 
+  // what a card said stays until it is pressed again, also when another approval draws the list again
+  function msgs() { return p.all('#rv-list .rv-item').map(function (c) { return c.querySelector('.rv-msg').textContent.slice(0, 34); }); }
+  w = world(); w.service.S27.A = { c1: done(1, { status: 'pending', kind: 'internal', submittedAt: 1 }), c2: done(1, { status: 'pending', eventName: 'New thing', submittedAt: 2 }), c3: done(1, { status: 'pending', kind: 'internal', date: '2027-12-01', submittedAt: 3 }) }; db = makeDb(w); p = await open('service', db, 'SV');
+  p.all('#rv-list .rv-item').forEach(function (c) { press(c.querySelectorAll('.rv-act')[0]); }); await settle();
+  eq('two cards that could not be approved still say why after the first one was', msgs(), ['Pick internal or external first.', 'This entry\'s date is in the future']);
+  card = p.all('#rv-list .rv-item')[0]; pickKind(card, 'internal'); await p.click(card.querySelectorAll('.rv-act')[0]); eq('and the message goes with the next press', [db.get('service/S27/A/c2/status'), msgs()], ['approved', ['This entry\'s date is in the future']]);
+
+  w = world(); w.service.S27.A = { c1: done(1, { status: 'pending', kind: 'internal', submittedAt: 1 }), c2: done(1, { status: 'pending', eventName: 'New thing', submittedAt: 2 }) }; db = makeDb(w); p = await open('service', db, 'SV'); cs = p.all('#rv-list .rv-item');
+  press(cs[1].querySelectorAll('.rv-act')[0]); press(cs[1].querySelectorAll('.rv-act')[1]); cs[0].querySelector('.rv-note').focus(); await p.click(cs[0].querySelectorAll('.rv-act')[0]); eq('an old message does not come back once something else was pressed', [msgs(), note(p.all('#rv-list .rv-item')[0])[1]], [[''], 'Deny now']);
+  w = world(); w.service.S27.A = { c1: done(1, { status: 'pending', kind: 'internal', submittedAt: 1 }) }; db = makeDb(w); p = await open('service', db, 'SV'); cs = p.all('#rv-list .rv-act'); cs[0].fire('click'); cs[1].fire('click'); cs[0].fire('click'); await settle();
+  eq('a press on a button that is off does nothing, whoever sends it', [db.get('service/S27/A/c1/status'), logged(), p.text('rv-status')], ['approved', 1, '']);
+
+  // the card he is typing in is not taken out of the page (a phone would close its keyboard): the others change around it
+  w = world(); w.service.S27.A = {}; ['c1', 'c2', 'c3', 'c4'].forEach(function (k, n) { w.service.S27.A[k] = done(1, { status: 'pending', kind: 'internal', submittedAt: n }); }); db = makeDb(w); p = await open('service', db, 'SV'); cs = p.all('#rv-list .rv-item');
+  press(cs[0].querySelectorAll('.rv-act')[0]); press(cs[2].querySelectorAll('.rv-act')[1]); var box = cs[2].querySelector('.rv-note'); box.value = 'The pho'; box.fire('input'); await settle(); var now = p.all('#rv-list .rv-item');
+  eq('the same box is still there, with the cursor in it, between the others', [now.map(function (c) { return c.getAttribute('data-id'); }), now[1] === cs[2], now[1].querySelector('.rv-note') === box, box.ownerDocument.activeElement === box, box.value, now[0] === cs[1]], [['c2', 'c3', 'c4'], true, true, true, 'The pho', false]);
+  eq('its totals count the approval', [goals(now[1]), goals(now[0])], ['Internal 1 > 2 of 4 | External 0 of 8', 'Internal 1 > 2 of 4 | External 0 of 8']);
+  box.value = 'The photo shows somebody else'; box.fire('input'); await p.click(now[1].querySelectorAll('.rv-act')[1]);
+  eq('one press then denies it, once, with all of the reason', [db.get('service/S27/A/c3/status'), db.get('service/S27/A/c3/reviewNote'), logged(), p.all('#rv-list .rv-item').length], ['denied', 'The photo shows somebody else', 2, 2]);
+  cs = p.all('#rv-list .rv-item'); cs[1].querySelector('.rv-add').fire('click'); press(cs[1].querySelectorAll('.rv-act')[1]); eq('Deny asks first there too', db.get('service/S27/A/c4/status'), 'pending'); await p.click(cs[0].querySelectorAll('.rv-act')[0]); now = p.all('#rv-list .rv-item');
+  eq('also when it is the last one left', [now.length, now[0] === cs[1], note(now[0])[1]], [1, true, 'Deny now']); await p.click(now[0].querySelectorAll('.rv-act')[1]); eq('and an empty list says so', p.text('rv-list'), 'All caught up.');
+
   // ── Fall 2026 while it is still the open semester: its events are ticked, kept and saved everywhere ──
   function fall(o) { w = world(); w.settings = { currentTerm: 'F26', sheetPolicy: { term: 'F26', policy: { service: { eventsRequired: 3 } } } }; w.terms = { F26: { label: 'Fall 2026' } }; w.service = { F26: { A: o } }; return makeDb(w); }
   function f26(id, o) { return done(2, Object.assign({ date: '2026-11-0' + id, eventName: 'Drive ' + id }, o)); }
