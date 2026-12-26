@@ -214,12 +214,12 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
   - **Done 2026-12-23. The regent@ script** (`portal/apps-script/README.md`, "Regent gateway"): Write minutes reads the slides
     from their link and emails the published minutes. It sends at most 400 emails in 24 hours, about four to the whole
     chapter. Keep the chapter slides in a folder regent@thetatauzd.org can open.
-  - **Pending (owner). Resume uploads.** Members pick a PDF on the Resume bank or the semester update, and the regent@ script
-    keeps it in regent@'s Drive, in the folder "Resume bank", open to anyone with the link. The script goes first, then the
-    site: `portal/apps-script/README.md`, "Regent gateway", version 4. Without it the card says "Resume uploads are not set up yet."
+  - **Resume uploads.** Members pick a PDF on the Resume bank or the semester update, and the regent@ script
+    keeps it in regent@'s Drive, in the folder "Resume bank", open to anyone with the link. The script side (version 4) runs
+    since 2026-12-25: `portal/apps-script/README.md`, "Regent gateway". Without it the card says "Resume uploads are not set up yet."
     The script's Drive permission reaches only files it made itself; never give it the whole Drive.
-  - **Pending (owner). The weekly emails** (demerits, dues, reminders, from regent@) are built and **not live**. They wait for the
-    owner's word: `portal/apps-script/README.md`, "Weekly emails".
+  - **Pending (owner). The weekly emails** (demerits, dues, reminders, from regent@) run as a test since 2026-12-25: only regent@
+    gets them. Sending them to the brothers waits for the owner's word: `portal/apps-script/README.md`, "Weekly emails".
   - **Done 2026-12-22. PD hours and chapter minutes.** Rules published, pages live, **Recompute permissions from
     positions** pressed (the seven exec positions have PD hours), and the Spring 2027 chairs entered on User Management
     from the Vice-Regent's list. After any change to what a position may do: **reload** User Management before pressing

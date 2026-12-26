@@ -536,13 +536,13 @@ and answers the page after 45 seconds: the page then asks for the rest, so the w
 
 Done on 2026-12-23: the script runs as regent@ and the site points at it. The steps stay for reference and for moving it.
 
-About ten minutes. The script is put together from six files in this repository, so it sorts slides and writes the emails
+About ten minutes. The script is put together from the files in this repository, so it sorts slides and writes the emails
 exactly as the portal does.
 
 1. Copy the script on the computer that has the repository:
 
    ```bash
-   node scripts/regent-script.js | pbcopy
+   node scripts/regent-script.js --weekly | pbcopy
    ```
 2. In a browser signed in **only** as regent@: [script.new](https://script.new). Name the project "Regent gateway". Select all in
    `Code.gs`, paste, save.
@@ -550,12 +550,13 @@ exactly as the portal does.
    everything in `appsscript.json`, then save:
 
    ```bash
-   node scripts/regent-script.js --manifest | pbcopy
+   node scripts/regent-script.js --manifest --weekly | pbcopy
    ```
 4. The manifest turns three services on: under **Services** on the left there should be the lines "Slides", "Gmail" and "Drive". If not,
    press **+** and add Google Slides API, Gmail API or Google Drive API (v3).
 5. Choose the function `setup` and press **Run**. Google lists the permissions with a box in front of each: **tick every box**
-   (see presentations, connect to an external service, send email, and only the Drive files used with this app) before Continue.
+   (see presentations, connect to an external service, send email, only the Drive files used with this app, and for the weekly emails
+   the database and triggers) before Continue.
    If one was missed, run `setup` again and it asks again. The log should say "The script is complete.", "Runs as
    regent@thetatauzd.org" and "Resumes: can be saved.": it makes the folder "Resume bank" and uploads nothing. To check slides
    too, put the address of a deck in `CHECK_DECK` first.
@@ -565,7 +566,7 @@ exactly as the portal does.
 9. On Write minutes: Fill in from a real deck, then **Send me a test**.
 10. On the Resume bank: upload a small test PDF and open its link in a private window, without any sign-in. Replace it with a PDF just
     under 5 MB: the link is the same and shows the new file. Remove it: the link opens nothing any more, and the file is in the trash of
-    regent@'s Drive. Upload once more, put that file in the trash by hand, and press Remove: the link has to be dead again.
+    regent@'s Drive. (Google needs a minute or two before the link is dead everywhere.) Upload once more, put that file in the trash by hand, and press Remove: the link has to be dead again.
     If Google refuses the large one, the limit has to go down: `MAX_RESUME_BYTES` and the texts in `RegentResumes.gs`, and
     `MAX_BYTES` and the texts in `portal/js/resume-card.js`.
 
@@ -583,24 +584,22 @@ open a deck to anyone with the link for this: then anyone with the link can read
 
 ## After a change
 
-Paste the script again after any change to `RegentGateway.gs`, `ops-core.js`, `minutes-core.js`, `minutes-import.js`, `message-core.js` or
-`RegentResumes.gs`:
+Paste the script again after any change to `RegentGateway.gs`, `RegentResumes.gs`, `RegentWeekly.gs`, `ops-core.js`, `minutes-core.js`,
+`minutes-import.js`, `message-core.js` or `mail-core.js`:
 
 1. Signed in as regent@, open the project "Regent gateway" that is already there ([script.google.com](https://script.google.com)). Never script.new: a new project
    has another address, and the site would go on with the old script. A new one cannot see the resumes either.
-2. `node scripts/regent-script.js | pbcopy`, paste it over everything in `Code.gs`, save.
-3. When `node scripts/regent-script.js --manifest` prints something else than `appsscript.json` has (version 4 does: Drive), paste that too, save.
+2. `node scripts/regent-script.js --weekly | pbcopy`, paste it over everything in `Code.gs`, save. **Always with `--weekly`**: the weekly
+   emails run as a test (below), and a paste without it takes them out of the script, so their daily run fails.
+3. When `node scripts/regent-script.js --manifest --weekly` prints something else than `appsscript.json` has, paste that too, save.
 4. Run `setup` and allow what Google asks. The log has to say "The script is complete." and "Resumes: can be saved.", and nothing
    "NOT COMPLETE".
 5. **Deploy → Manage deployments → pencil → New version**. The address stays the same; opened, it says the new version.
 
 Until then the script keeps sorting and writing the old way. Nothing breaks, except that a page cannot use an action that is not there yet.
 
-**Version 4 (resumes)** needs both pastes, the script of step 2 and the manifest of step 3, then the new permission in step 4. Do it before the
-pages with the upload go live: until then a member reads that uploads are not set up yet. Then do step 10 of the setup.
-
-Once the weekly emails (below) are switched on, step 2 is `node scripts/regent-script.js --weekly | pbcopy`: without `--weekly` the paste takes
-them out of the script, and their trigger fails every day. They are not live today.
+**Version 4 (resumes)** has been running since 2026-12-25, and step 10 of the setup was done with made-up PDFs that day: upload, replace
+(5,242,870 bytes, 6.6 seconds, same link), remove, and remove after the file was put in the trash by hand.
 
 ## When something goes wrong
 
@@ -623,11 +622,10 @@ Tests: `node scripts/regent-gateway-tests.js` and `node scripts/regent-resume-te
 
 ---
 
-# Weekly emails (built, not switched on)
+# Weekly emails (running as a test, not on)
 
-**This is not live.** Nothing of it is in the script that runs as regent@ today, no trigger exists, and nobody gets these emails.
-`node scripts/regent-script.js` leaves it out; only `--weekly` prints it. It waits for the owner's word
-(December 2026: not before the chapter has the full Workspace).
+**No brother gets these emails.** Since 2026-12-25 the script runs them in the mode `test`: every email goes to regent@ alone. The mode `on`
+waits for the owner's word. `node scripts/regent-script.js` without `--weekly` leaves them out, so never paste without it.
 
 `RegentWeekly.gs` sends and remembers; `portal/js/mail-core.js` decides who hears what. Once a day around 6 pm it reads the database and
 sends each brother at most one email:

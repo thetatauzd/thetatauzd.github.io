@@ -1,5 +1,5 @@
 /**
- * The weekly emails of regent@ (portal/apps-script/RegentWeekly.gs, built and NOT live) exactly as
+ * The weekly emails of regent@ (portal/apps-script/RegentWeekly.gs, running as a test, no brother gets them) exactly as
  * `node scripts/regent-script.js --weekly` prints them, in a sandbox with pretended Google services and a pretended
  * database: nothing touches Google, Firebase or a real inbox. Above all: off does nothing, a test never reaches a brother,
  * nobody hears old news or the same news twice, and the database is only read. Who hears what: scripts/mail-core-tests.js.
@@ -185,7 +185,7 @@ eq('an alumnus never got an email', all.some(function (w) { return w.mail.some(f
 var gs = fs.readFileSync(path.join(root, 'portal/apps-script/RegentWeekly.gs'), 'utf8'), readme = fs.readFileSync(path.join(root, 'portal/apps-script/README.md'), 'utf8').split('# Weekly emails')[1] || '';
 eq('ES5 like the rest: no arrow, let, const or template string', /=>|\b(?:let|const)\s|`/.test(gs.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), false);
 eq('no page loads it', fs.readdirSync(path.join(root, 'portal')).filter(function (f) { return /\.html$/.test(f) && /mail-core\.js/.test(fs.readFileSync(path.join(root, 'portal', f), 'utf8')); }), []);
-eq('the README says that it is not live, and how to start and stop it', ['not live', '--weekly', 'weeklyPreview', 'weeklyInstall', 'weeklyRemove', 'Realtime Database Viewer', '"test"', '"off"'].filter(function (x) { return readme.indexOf(x) === -1; }), []);
+eq('the README says that it is a test which no brother gets, and how to start and stop it', ['No brother gets these emails', 'never paste without it', '--weekly', 'weeklyPreview', 'weeklyInstall', 'weeklyRemove', 'Realtime Database Viewer', '"test"', '"off"'].filter(function (x) { return readme.indexOf(x) === -1; }), []);
 
 r = fs.readFileSync(path.join(root, 'portal/apps-script/README.md'), 'utf8').split('## After a change')[1].split('\n## ')[0];
 eq('one command in each block to copy, or the second takes the place of the first', (readme.match(/```bash[\s\S]*?```/g) || []).map(function (b) { return b.split('pbcopy').length - 1 + (/#/.test(b) ? ' and a comment' : ''); }), ['1', '1']);

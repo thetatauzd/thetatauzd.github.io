@@ -70,7 +70,7 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
   of who was absent. Exec meeting notes stay in Google Docs. They are filled in from the chapter slides by
   `js/minutes-import.js`, which must keep leaving out closed chapter (oath, ritual, decoding, nominations, voting codes). The
   regent@ script holds a copy of `ops-core.js`, `minutes-core.js`, `minutes-import.js` and `message-core.js`, and `RegentResumes.gs`: after
-  changing one, it has to be pasted again (`scripts/regent-script.js` prints it all, see `portal/apps-script/README.md`).
+  changing one, it has to be pasted again (`scripts/regent-script.js --weekly` prints it all, always with `--weekly`, see `portal/apps-script/README.md`).
 - Resumes: `js/resume-card.js` (Resume bank and update page) saves by itself, never through Send. Upload: first the regent@ script
   (file), then the database (link). Remove: first the database, then the file. "Saved" only after both. The script's Drive permission
   is `drive.file`, only files it made itself: never ask for more. A change to both sides: paste and deploy the script first, then merge.

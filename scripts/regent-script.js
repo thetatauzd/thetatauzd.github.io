@@ -2,10 +2,10 @@
 /**
  * Prints the whole script for the regent@ Apps Script project in one piece: portal/apps-script/RegentGateway.gs, RegentResumes.gs
  * and the four files they use, so the script sorts slides and writes the email exactly as the portal does.
- * Usage: node scripts/regent-script.js | pbcopy      then paste over everything in Code.gs, save, and deploy a new version.
- *        node scripts/regent-script.js --manifest    prints appsscript.json (its permissions)
- * With --weekly either one has the weekly emails too. They are built and NOT live: without --weekly nothing of them is
- * printed. See portal/apps-script/README.md, "Weekly emails".
+ * Usage: node scripts/regent-script.js --weekly | pbcopy      then paste over everything in Code.gs, save, and deploy a new version.
+ *        node scripts/regent-script.js --manifest --weekly    prints appsscript.json (its permissions)
+ * Always with --weekly: the weekly emails run as a test at regent@, and without it nothing of them is printed, so the next
+ * daily run fails. See portal/apps-script/README.md, "Weekly emails".
  */
 'use strict';
 var fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
