@@ -1,6 +1,6 @@
 /**
- * Regent gateway: chapter slides in, minutes and exec's emails out
- * ================================================================
+ * Regent gateway: chapter slides in, minutes and exec's emails out, resumes kept
+ * ==============================================================================
  * A Google Apps Script web app of its own (not bound to a Sheet), owned and deployed by regent@thetatauzd.org, because
  * Apps Script reads files and sends mail as the account that owns it.
  *
@@ -16,14 +16,16 @@
  *                MessageCore.GROUPS. The page names the group, never addresses. With test: to the officer who asks and
  *                nobody else. With the id alone: goes on with an email that did not reach everyone yet.
  *   messages     What was sent that way, newest first, and how many emails regent@ may still send today.
+ *   saveResume, removeResume           A member's PDF for the Resume bank, in regent@'s Drive: RegentResumes.gs.
  *   ping         The version. No sign-in.
  *
  * WHO MAY
  *   An admin or a holder of the capability in NEEDS: attendance (the Scribe and exec) for slides and minutes, members
- *   (exec) for emails. The page sends the officer's Firebase sign-in; the script checks it with Google and reads the
- *   officer's own record, the minutes and the addresses from the database WITH THAT SIGN-IN, so the database rules
- *   decide. It has no key to the database of its own and never writes there. What went out to whom is kept in the
- *   script's properties: account ids, no addresses.
+ *   (exec) for emails. Resumes: every approved member for their own. The page sends the caller's Firebase sign-in; the
+ *   script checks it with Google and reads the caller's own record, the minutes and the addresses from the database WITH
+ *   THAT SIGN-IN, so the database rules decide. It has no key to the database of its own and never writes there.
+ *   It stores, in the script's properties, what went out to whom (account ids, no addresses) and the id of the folder for
+ *   the resumes; and in regent@'s Drive the resumes, each marked with its owner's account id.
  *   An officer who may use this can read any deck that regent@ can open, minus the closed part.
  *
  * HOW IT SENDS
@@ -31,13 +33,14 @@
  *   never arrived. Gmail stops at 500 in 24 hours, the newsletter and what is written by hand in regent@ included, and does
  *   not say how many are left: so the script counts its own (sentByHour, numbers only) and stops at MAX_A_DAY.
  *
- * NOT IN THIS FILE: OpsCore, MinutesCore, MinutesImport and MessageCore (portal/js). `node scripts/regent-script.js | pbcopy`
- * copies the whole script, those four included, ready to paste. Paste again after a change to any of them.
+ * NOT IN THIS FILE: OpsCore, MinutesCore, MinutesImport and MessageCore (portal/js), and RegentResumes.gs.
+ * `node scripts/regent-script.js | pbcopy` copies the whole script, those five included, ready to paste. Paste again after a
+ * change to any of them.
  *
- * SETUP: portal/apps-script/README.md, "Regent gateway". Tests: scripts/regent-gateway-tests.js.
+ * SETUP: portal/apps-script/README.md, "Regent gateway". Tests: scripts/regent-gateway-tests.js and regent-resume-tests.js.
  */
 
-var REGENT_GATEWAY_VERSION = 3;
+var REGENT_GATEWAY_VERSION = 4;
 
 /** Both are public by design: they are in portal/js/firebase-config.js too. The database rules are the lock. */
 var FIREBASE_API_KEY = 'AIzaSyB7hAKBXbY79fd4UDDpV6cWLk_xvflCq8E';
@@ -47,7 +50,7 @@ var REGENT_ADDRESS = 'regent@thetatauzd.org';
 var FROM_NAME = 'Theta Tau Zeta Delta';
 var MINUTES_PAGE = 'https://www.thetatauzd.org/portal/minutes';
 
-var MAX_BODY_CHARS = 20000;        // a sign-in and a full message
+var MAX_BODY_CHARS = 20000;        // a sign-in and a full message. Only saveResume may be larger: MAX_RESUME_BODY
 var MAX_PICTURES = 40;             // Google allows 60 slide pictures a minute
 var MAX_RECIPIENTS = 250;          // more than this is a mistake, not a chapter
 var SEND_TIME_BUDGET_MS = 45000;   // then it answers, the page shows how far it is and asks again
@@ -57,6 +60,8 @@ var SEND_GAP_MS = 1100;            // Gmail takes 60 a minute
 var KEEP_MESSAGES = 15;            // all properties together hold 500 KB
 var SAME_AGAIN_DAYS = 7;           // the same words to the same group within a week: a second tab, not a new email
 var NEEDS = { readSlides: 'attendance', sendMinutes: 'attendance', sendMessage: 'members', messages: 'members' };
+var UID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+var SERVICE_OFF = /SERVICE_DISABLED|has not been used in project|insufficient authentication scopes|ACCESS_TOKEN_SCOPE_INSUFFICIENT/i;   // what Google says when a service or a permission is missing
 var GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
 var SLIDES_API = 'https://slides.googleapis.com/v1/presentations/';
 var DECK_FIELDS = 'title,pageSize,slides(objectId,slideProperties(isSkipped),pageElements(size,transform,image(contentUrl,placeholder(type)),wordArt(renderedText),' +
@@ -71,8 +76,10 @@ function doPost(e) {
   try {
     var req = parseBody(e && e.postData && typeof e.postData.contents === 'string' ? e.postData.contents : '');
     if (req.action === 'ping') return json({ ok: true, version: REGENT_GATEWAY_VERSION });
-    if (typeof req.action !== 'string' || !Object.prototype.hasOwnProperty.call(NEEDS, req.action)) throw codedError('bad-request', 'Unknown action.');
     var token = typeof req.idToken === 'string' ? req.idToken.trim() : '';
+    if (req.action === 'saveResume') return json(saveResume(req, token));
+    if (req.action === 'removeResume') return json(removeResume(req, token));
+    if (typeof req.action !== 'string' || !Object.prototype.hasOwnProperty.call(NEEDS, req.action)) throw codedError('bad-request', 'Unknown action.');
     var officer = requireOfficer(token, NEEDS[req.action]);
     return json(req.action === 'readSlides' ? readSlides(req.slides) : req.action === 'sendMinutes' ? sendMinutes(req.term, req.id, req.test === true, token, officer) :
       req.action === 'sendMessage' ? sendMessage(req, req.test === true, token, officer) : messages());
@@ -87,32 +94,37 @@ function json(obj) {
 
 function parseBody(raw) {
   if (!raw) throw codedError('bad-request', 'Empty request.');
-  if (raw.length > MAX_BODY_CHARS) throw codedError('bad-request', 'Request too large.');
-  var req;
-  try { req = JSON.parse(raw); } catch (e) { throw codedError('bad-request', 'The request is not JSON.'); }
+  var req = null, large = raw.length > MAX_BODY_CHARS;
+  if (raw.length <= MAX_RESUME_BODY) try { req = JSON.parse(raw); } catch (e) { if (!large) throw codedError('bad-request', 'The request is not JSON.'); }
+  if (large && !(req && req.action === 'saveResume')) throw codedError('bad-request', 'Request too large.');
   if (!req || typeof req !== 'object' || Array.isArray(req)) throw codedError('bad-request', 'The request is not an object.');
   return req;
 }
 
 // -- Who is asking ------------------------------------------------------------
 
-/** { uid, email, rec } of an admin or a holder of that capability. Throws a coded error for anyone else. */
-function requireOfficer(token, perm) {
+/** { uid, email, rec } of whoever sent that sign-in. rec: their own record, null when they have none. Throws a coded error for a sign-in that is no good. */
+function signedIn(token) {
   if (!token || token.length > 4096) throw codedError('not-signed-in', 'Sign in to the portal first.');
   var res = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_API_KEY, {
     method: 'post', contentType: 'application/json', payload: JSON.stringify({ idToken: token }), muteHttpExceptions: true
   });
   if (res.getResponseCode() !== 200) throw codedError('not-signed-in', 'Your sign-in has expired. Reload the page and try again.');
   var user = ((JSON.parse(res.getContentText() || '{}').users) || [])[0] || {};
-  if (typeof user.localId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(user.localId)) throw codedError('not-signed-in', 'Could not read your sign-in. Sign in again.');
-  var rec = readDb('users/' + user.localId, token, 'your account');
-  var ok = !!rec && typeof rec === 'object' && rec.role !== 'pending' && rec.status !== 'pending' &&
-    (rec.role === 'admin' || (!!rec.perms && typeof rec.perms === 'object' && rec.perms[perm] === true));
-  if (!ok) throw codedError('not-allowed', perm === 'members' ? 'Only exec can do this.' : 'Only the Scribe and exec can do this.');
-  return { uid: user.localId, email: MessageCore.goodEmail(user.email) ? user.email : '', rec: rec };
+  if (typeof user.localId !== 'string' || !UID_RE.test(user.localId)) throw codedError('not-signed-in', 'Could not read your sign-in. Sign in again.');
+  return { uid: user.localId, email: MessageCore.goodEmail(user.email) ? user.email : '', rec: readDb('users/' + user.localId, token, 'your account') };
+}
+function isApproved(rec) { return !!rec && typeof rec === 'object' && rec.role !== 'pending' && rec.status !== 'pending'; }
+function mayUse(rec, perm) { return rec.role === 'admin' || (!!rec.perms && typeof rec.perms === 'object' && rec.perms[perm] === true); }
+
+/** The same for an admin or a holder of that capability. Throws a coded error for anyone else. */
+function requireOfficer(token, perm) {
+  var me = signedIn(token);
+  if (!isApproved(me.rec) || !mayUse(me.rec, perm)) throw codedError('not-allowed', perm === 'members' ? 'Only exec can do this.' : 'Only the Scribe and exec can do this.');
+  return me;
 }
 
-/** A database read with the officer's own sign-in. The token rides in the address, so an error is logged without it. */
+/** A database read with the caller's own sign-in. The token rides in the address, so an error is logged without it. */
 function readDb(path, token, what) {
   var res;
   try {
@@ -153,7 +165,7 @@ function readSlides(address) {
 }
 
 function slidesError(code, body) {
-  if (/SERVICE_DISABLED|has not been used in project|insufficient authentication scopes|ACCESS_TOKEN_SCOPE_INSUFFICIENT/i.test(body || '')) {
+  if (SERVICE_OFF.test(body || '')) {
     console.error('Regent gateway: the Slides service is not on. See the README, Regent gateway, step 4. ' + redact(String(body).slice(0, 500)));
     return codedError('not-set-up', 'The script may not read slides yet. The owner of regent@ has to finish its setup.');
   }
@@ -384,15 +396,17 @@ function redact(text) {
 
 /**
  * Run once by hand after pasting: Google asks for the permissions, and the log says whether everything is there. It
- * sends nothing. CHECK_DECK: put the address of a chapter deck here first to see that slides can be read too.
+ * sends nothing, and makes nothing but the empty folder for the resumes. CHECK_DECK: put the address of a chapter deck here first to see that slides can be read too.
  */
 var CHECK_DECK = '';
 function setup() {
   ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);   // a box left unticked on Google's screen: ask again
-  var parts = [typeof OpsCore, typeof MinutesCore, typeof MinutesImport, typeof MessageCore].every(function (t) { return t === 'object'; });
+  var parts = [typeof OpsCore, typeof MinutesCore, typeof MinutesImport, typeof MessageCore].every(function (t) { return t === 'object'; }) && typeof saveResume === 'function';
   console.log(parts ? 'The script is complete.' : 'NOT COMPLETE: copy it again with node scripts/regent-script.js | pbcopy');
   if (typeof Gmail !== 'object') console.log('NOT COMPLETE: it cannot send yet. Paste appsscript.json again too, node scripts/regent-script.js --manifest | pbcopy, and run setup once more.');
+  if (typeof Drive !== 'object') console.log('NOT COMPLETE: it cannot save resumes yet. Paste appsscript.json again too, node scripts/regent-script.js --manifest | pbcopy, and run setup once more.');
   console.log('Runs as ' + Session.getEffectiveUser().getEmail() + ' (it should say ' + REGENT_ADDRESS + '). Emails left today: ' + emailsLeft() + ' of ' + MAX_A_DAY + '.');
+  console.log(checkResumes());
   if (!CHECK_DECK) return console.log('Slides: not checked. Put the address of a deck in CHECK_DECK to check.');
   try {
     var r = readSlides(CHECK_DECK);

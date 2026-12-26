@@ -137,11 +137,11 @@ portal/
 ├── brother-updates.html  # Officers (members capability): updates, statuses, Early Alumnus, Brother List sync
 ├── minutes.html, minutes-edit.html   # Chapter minutes (brothers, not pledges) and the Scribe's page to write them
 ├── email.html            # Exec writes an email to a group of brothers or pledges, sent from regent@
-├── resume-bank.html      # Resumes members chose to share (every approved member)
+├── resume-bank.html      # A member's own resume (upload, replace, remove) and the ones members share (every approved member)
 ├── portal-links.html, site-admin.html   # Admin: home page links, public rush page
 ├── ops-tests.html       # Test page (pure code, invented names)
 ├── docs/                 # exec-handover.md, officer-guide.md, semester-checklist.md, ops-schema.md, specs/, plans/ (not served)
-├── apps-script/          # RosterGateway.gs (sign-up autofill, Brother List sync), NewsletterGateway.gs, RegentGateway.gs (slides in, minutes and exec's emails out), RegentWeekly.gs (weekly emails: built, not live), setup README
+├── apps-script/          # RosterGateway.gs (sign-up autofill, Brother List sync), NewsletterGateway.gs, RegentGateway.gs (slides in, minutes and exec's emails out), RegentResumes.gs (the resumes in regent@'s Drive), RegentWeekly.gs (weekly emails: built, not live), setup README
 │
 ├── css/
 │   └── portal.css        # All portal styles: Collegiate heritage tokens at the top; shared header, cards,
@@ -162,8 +162,9 @@ portal/
     ├── ops-db.js           # Chapter Ops Firebase glue (PortalOps)
     ├── ops-tracker.js      # Stats and the home tiles
     ├── roster.js           # Sign-up autofill and the Brother List sync (PortalRoster; ROSTER_GATEWAY_URL)
-    ├── members-db.js       # Brother updates data layer (PortalMembers: load, send, openWindow, loadTerm)
+    ├── members-db.js       # Brother updates data layer (PortalMembers: load, send, saveResume, openWindow, loadTerm)
     ├── update.js, brother-updates.js, resume-bank.js   # one script per Brother updates page
+    ├── resume-card.js      # The card for one member's resume, on the Resume bank and the update page
     ├── attendance.js, standards-board.js, treasurer.js, service.js, pd-hours.js, marshal.js, semester.js, settings.js,
     │   member.js, excuse.js, log-service.js, log-pd.js    # one script per Chapter Ops page
     ├── minutes-core.js, minutes.js, minutes-edit.js   # Chapter minutes: pure code, the page, the Scribe's page
@@ -172,7 +173,7 @@ portal/
     ├── hours-board.js      # Both leaderboard pages
     ├── home-next.js        # Coming up on Home, from the chapter minutes (PortalHomeNext)
     ├── message-core.js, email.js   # Email the chapter: who gets it and the email (pure, also in the regent@ script), the page
-    ├── regent-mail.js      # Asks the regent@ script for slides, the minutes email and exec's emails (REGENT_GATEWAY_URL)
+    ├── regent-mail.js      # Asks the regent@ script for slides, the minutes email, exec's emails and the resumes (REGENT_GATEWAY_URL)
     ├── site-admin.js       # Admin → Website (rush page)
     └── family-tree-core.js, family-tree.js, portal-links-core.js, ops-photos.js, …
 ```
@@ -418,9 +419,11 @@ link, upload the poster and one picture per event card, and reorder or remove ca
   (holding both states hidden for at most 1.5 s), and then applies whatever `site/rush` says. It downloads
   `site/rushPictures` only while rush is open, so a closed rush page costs visitors about 1 KB of the free plan's
   10 GB/month download allowance. The page reads the database with plain HTTPS requests, not the Firebase SDK.
-- New semester: press "Start from the Fall 2026 cards" once if the list is empty, swap the pictures, fix the dates,
-  switch rush to open, save.
-- When rush closes: switch to closed, set the next semester and save. Visitors download no pictures while rush is
+- "Title while open" and "Next semester, shown while closed" are filled in from the date (`RUSH_DATES` in `js/rush-config.js`). A saved semester
+  whose rush is over counts as empty on the public pages, and a rush left open closes itself there a month after its season (March 1 or
+  November 1).
+- New semester: swap the pictures, fix the dates, switch rush to open, save.
+- When rush closes: switch to closed, check the next semester and save. Visitors download no pictures while rush is
   closed, so the pictures can stay for next semester. Do not use "Clear everything saved here" for this: it also wipes
   the interest-form link and the next semester, and the page falls back to `js/rush-config.js`.
 - The poster and cards checked into `rush.html` belong to `staticCardsSemester` in `js/rush-config.js` (Fall 2026).

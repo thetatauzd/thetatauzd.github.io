@@ -128,11 +128,23 @@
     });
     var id = C.nameKey(label) || 'pc_' + Date.now();
     if (classes && classes[id]) return setStatus('pc-status', 'A class with that name already exists. Pick another name.', 'error');
-    PortalOps.db.ref('pledgeClasses/' + id).set(Object.assign({ label: label, termId: term, startDate: start, targetInitiation: $('pc-init').value || null, meetings: meetingsObj }, PortalOps.audit(me)))
-      .then(function () { classId = id; setStatus('pc-status', 'Created.', 'success'); return reload(); }).catch(function (err) { setStatus('pc-status', err.message || 'Failed.', 'error'); });
+    var btn = $('btn-pc-create'), init = $('pc-init').value || null; if (btn.disabled) return;
+    btn.disabled = true; setStatus('pc-status', 'Creating…');
+    // The class is filed with the semester; the rest of this page goes by class, so it needs no check.
+    PortalOps.requireSameTerm(term).then(function () {
+      return PortalOps.db.ref('pledgeClasses/' + id).set(Object.assign({ label: label, termId: term, startDate: start, targetInitiation: init, meetings: meetingsObj }, PortalOps.audit(me)));
+    }).then(function () { classId = id; setStatus('pc-status', 'Created.', 'success'); return reload(); })
+      .catch(function (err) { setStatus('pc-status', err.message || 'Failed.', 'error'); }).then(function () { btn.disabled = false; });
   }
 
-  function renderAll() { renderClassSelect(); renderPool(); renderReadiness(); renderMeetings(); }
+  /** The gray examples in the form for a new class, with the semester that is running. */
+  function renderExamples() {
+    var month = C.termStartDay(term).replace('-01-01', '-02-').replace('-08-01', '-09-');
+    $('pc-label').setAttribute('placeholder', C.termName(term) + ' PC');
+    $('pc-meetings').setAttribute('placeholder', month && 'Meeting 0, ' + month + '17\nMeeting 1, ' + month + '24');
+  }
+
+  function renderAll() { renderExamples(); renderClassSelect(); renderPool(); renderReadiness(); renderMeetings(); }
 
   function init() {
     PortalAuth.requirePerm(['pledges', 'standards']).then(function (profile) {

@@ -15,7 +15,7 @@ var bench = require('./lib/regent-bench.js'), minutes = bench.minutes, gateway =
 var g, r, i;
 
 // ── Who gets in ──
-g = gateway(); eq('ping: the version, without a sign-in', [JSON.parse(g.box.doGet({}).text), g.post({ action: 'ping' })], [{ ok: true, version: 3 }, { ok: true, version: 3 }]);
+g = gateway(); eq('ping: the version, without a sign-in', [JSON.parse(g.box.doGet({}).text), g.post({ action: 'ping' })], [{ ok: true, version: 4 }, { ok: true, version: 4 }]);
 eq('only the Scribe and exec send', ['B1', 'CO', 'PN', 'AL', 'PD', 'OD', 'XX'].map(function (who) { return gateway().send(who).code; }), ['not-allowed', 'not-allowed', 'not-allowed', 'not-allowed', 'not-allowed', 'not-allowed', 'not-allowed']);
 eq('and read slides', ['B1', 'PN', 'PD'].map(function (who) { g = gateway({ deck: {} }); r = g.read(who).code; return [r, g.fetched.some(function (u) { return /slides\.googleapis/.test(u); })]; }), [['not-allowed', false], ['not-allowed', false], ['not-allowed', false]]);
 eq('no sign-in, an old one, a made-up one', [{}, { idToken: '' }, { idToken: 'bad' }, { idToken: 5 }, { idToken: new Array(4500).join('x') }].map(function (x) { return gateway().post(Object.assign({ action: 'sendMinutes', term: 'S27', id: 'm1' }, x)).code; }), ['not-signed-in', 'not-signed-in', 'not-signed-in', 'not-signed-in', 'not-signed-in']);
@@ -129,9 +129,9 @@ eq('the page calls what the script answers', ['readSlides', 'sendMinutes', 'send
 eq('the same database and key as the site', [/FIREBASE_API_KEY = '([^']+)'/.exec(gs)[1], /FIREBASE_DB_URL = '([^']+)'/.exec(gs)[1]].filter(function (v) { return conf.indexOf(v) === -1; }), []);
 eq('the address in the page is empty or a web app of Google', /REGENT_GATEWAY_URL = '(?:|https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec)';/.test(client), true);
 eq('ES5 like the rest: no arrow, let, const or template string', /=>|\b(?:let|const)\s|`/.test(gs.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), false);
-eq('it may read slides and send mail, nothing more', R.MANIFEST.oauthScopes.map(function (s) { return s.split('/').pop(); }), ['script.external_request', 'presentations.readonly', 'gmail.send', 'userinfo.email']);
+eq('it may read slides, send mail and keep files of its own, nothing more', R.MANIFEST.oauthScopes.map(function (s) { return s.split('/').pop(); }), ['script.external_request', 'presentations.readonly', 'gmail.send', 'userinfo.email', 'drive.file']);
 eq('the README names this version', new RegExp('"ok":true,"version":' + /REGENT_GATEWAY_VERSION = (\d+)/.exec(gs)[1] + '\\}').test(fs.readFileSync(path.join(root, 'portal/apps-script/README.md'), 'utf8').split('# Regent gateway')[1] || ''), true);
-g = gateway({ deck: deck }); g.box.CHECK_DECK = DECK; g.box.setup(); eq('setup says that everything is there, asks for every permission, and sends nothing', [/complete/.test(g.logs[0]), /regent@/.test(g.logs[1]), /read 1 slides, left out 4/.test(g.logs[2]), g.mail.length, g.asked], [true, true, true, 0, 'FULL']);
+g = gateway({ deck: deck }); g.box.CHECK_DECK = DECK; g.box.setup(); eq('setup says that everything is there, asks for every permission, and sends nothing', [/complete/.test(g.logs[0]), /regent@/.test(g.logs[1]), /^Resumes: can be saved/.test(g.logs[2]), /read 1 slides, left out 4/.test(g.logs[3]), g.mail.length, g.asked], [true, true, true, true, 0, 'FULL']);
 g = gateway(); delete g.box.Gmail; g.box.setup(); eq('and it says when only the script was pasted, not its permissions', g.logs.filter(function (l) { return /NOT COMPLETE.*--manifest/.test(l); }).length, 1);
 
 console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');

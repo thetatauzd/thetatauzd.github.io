@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brother Portal – Semester setup</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=93"></script>
+  <script src="js/wall.js?v=95"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=93">
+  <link rel="stylesheet" href="css/portal.css?v=95">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -41,16 +41,24 @@
     </div>
     <p id="page-status" class="step-hint">Loading…</p>
     <div id="page-body" class="hidden">
+      <!-- From January 1 and August 1 until the new semester is started, as on portal Home. -->
+      <p class="banner hidden" id="sm-due" style="margin:0 0 1rem;"></p>
       <details class="panel-collapse portal-card" style="margin-bottom:1rem;">
         <summary>Start-of-semester checklist</summary>
-        <ol style="margin:0.5rem 0 0; padding-left:1.25rem; line-height:1.6;">
-          <li><a href="admin">User Management</a>: approve sign-ups. Start applies the statuses from the brothers' updates, Early Alumnus approvals and passed graduations, so set by hand only a status none of those gives. Make sure every brother initiated this term has <strong>Pledged in</strong> set to this term, including anyone approved after initiation (approving does not set it).</li>
-          <li>User Management: positions for the new exec board and chairs; remove positions from people who left them.</li>
-          <li>Step 1 below: new term code, dates, dues due date → Preview. The preview should list a handful of service shortfalls, not everyone, and the status changes from the brothers' updates. Then Start (no undo; an admin, when statuses change).</li>
-          <li>Step 2 below: weekly chapters, then voting chapters, rush events, initiation, philanthropy, committee meetings → Create.</li>
-          <li><a href="treasurer">Treasurer</a>: dues charged, or charge them when the national invoice arrives.</li>
-          <li><a href="marshal">Marshal</a>: create the pledge class after bid day.</li>
-          <li>Step 3 below (admin): download last semester's photos to the exec-only Drive folder (never a folder brothers can open), then clear them.</li>
+        <p class="step-hint" style="margin-top:0.5rem;"><strong>Before Start</strong></p>
+        <ol style="margin:0; padding-left:1.25rem; line-height:1.6;">
+          <li>A month before: open the update window (card below) and follow up with everyone who has not sent an update.</li>
+          <li>Settle what Preview lists as still open: rolls, excuses, hours, minutes and payments. On the Treasurer page also clear Dues to fix, under Balances. After Start most of it cannot be done any more.</li>
+          <li>Keep the backups in the exec-only Drive folder: <a href="standards-board">Demerits</a>, Download term backup, and <a href="treasurer">Treasurer</a>, Export to Excel.</li>
+          <li><a href="admin">User Management</a> (admin): approve the sign-ups, make every initiated pledge Active, give the new officers their positions, then take the old ones away, also from everyone who graduates. Leave people on Co-op or Abroad as they are: Start brings back whoever says so in their update, and Preview names those who sent none.</li>
+          <li>Step 1 below: check the dates, press Preview, read every name, then press Start right away. It cannot be undone.</li>
+        </ol>
+        <p class="step-hint"><strong>After Start</strong></p>
+        <ol start="6" style="margin:0; padding-left:1.25rem; line-height:1.6;">
+          <li>Step 2 below: weekly chapters, voting chapters, rush events, initiation, philanthropy, committee meetings.</li>
+          <li><a href="treasurer">Treasurer</a>: check that dues were charged, or charge them when the national invoice arrives.</li>
+          <li><a href="marshal">Marshal</a>: create the pledge class after bid day. A pledge who is initiated only now: make them Active on User Management and choose "initiated late".</li>
+          <li>Step 3 below (admin): download last semester's photos to the exec-only Drive folder, then clear them.</li>
           <li><a href="settings">Chapter Settings</a>: change numbers only if the bylaws changed, with the bylaw section in the note.</li>
         </ol>
         <p class="step-hint">Full checklist, including elections and admin succession: <a href="https://github.com/thetatauzd/thetatauzd.github.io/blob/main/portal/docs/semester-checklist.md" target="_blank" rel="noopener">semester-checklist.md</a>.</p>
@@ -59,11 +67,24 @@
       <div class="portal-card">
         <h2>This semester <span class="count-pill" id="sm-term"></span></h2>
         <p class="step-hint" id="sm-summary"></p>
+        <button type="button" class="btn secondary btn-small hidden" id="btn-dates">Change the dates</button>
+        <div id="sm-dates" class="hidden">
+          <div class="add-row">
+            <div style="flex:0 0 170px;"><label class="field-label" for="sd-start">Starts</label><input id="sd-start" class="field" type="date"></div>
+            <div style="flex:0 0 170px;"><label class="field-label" for="sd-end">Ends</label><input id="sd-end" class="field" type="date"></div>
+          </div>
+          <p class="step-hint">Service and PD hours dated before the first day are refused, both when a brother sends them and when an officer approves them. A later first day also blocks hours that were sent already and are still waiting. An earlier one lets older hours in. Hours that are approved stay approved.</p>
+          <div class="req-actions">
+            <button type="button" class="btn btn-primary btn-small" id="btn-dates-save">Save the dates</button>
+            <button type="button" class="btn ghost btn-small" id="btn-dates-cancel">Cancel</button>
+          </div>
+        </div>
+        <p class="status-line" id="sd-status" role="status"></p>
       </div>
 
       <div class="portal-card hidden" id="card-updates">
         <h2>Brother updates <span class="count-pill" id="bu-term"></span></h2>
-        <p class="step-hint">Opening the window asks every active, co-op, abroad and pledge brother to send a short update the next time he signs in. A new window closes the earlier one. The code is the semester after <span id="bu-cur"></span>, so it cannot be mistyped. Opens on starts on today in the month before the semester (else on its first day); pick another day to open it then. Once it has a window, the box shows its day: moving an open window later stops it until that day.</p>
+        <p class="step-hint">Opening the window asks every active, co-op, abroad and pledge brother to send a short update the next time they sign in. A new window closes the earlier one. It is always for the semester after <span id="bu-cur"></span>, and once that has started it is too late to open it. Opens on starts on today in the month before the semester (else on its first day); pick another day to open it then. Once it has a window, the box shows its day: moving an open window later stops it until that day.</p>
         <p class="step-hint" id="bu-current" aria-live="polite">Checking…</p>
         <div class="add-row">
           <div style="flex:0 0 170px;"><label class="field-label" for="bu-opens">Opens on</label><input id="bu-opens" class="field" type="date"></div>
@@ -79,27 +100,25 @@
 
         <div class="portal-card" id="card-newterm">
           <h2><span class="step-num">1</span> Start a new semester</h2>
-          <p class="step-hint">Attendance, excuses, demerits, fees, service hours and PD hours are all filed under the semester, so starting a new one gives everyone a clean slate. The old semester stays on record with the numbers it was run with. Only two things come along: service shortfalls become roll-over demerits (PD shortfalls too, once Chapter settings gives them a number), and unpaid balances move to the new semester as one charge each when 'Carry unpaid balances' is ticked (it needs the Treasurer's finance access).</p>
-          <div class="add-row">
-            <div style="flex:0 0 120px;"><label class="field-label" for="nt-id">Term code</label><input id="nt-id" class="field code-field" placeholder="S27" style="text-transform:uppercase;"></div>
-            <div><label class="field-label" for="nt-label">Label</label><input id="nt-label" class="field" placeholder="Spring 2027"></div>
-          </div>
+          <p style="margin:0.25rem 0 0.5rem; font-size:1.125rem; font-weight:700;" id="nt-next"></p>
+          <p class="step-hint">Everything is filed under its semester, so a new one gives everyone a clean slate, and the old one stays on record. Two things come along: service and PD shortfalls become roll-over demerits, and unpaid balances move over as one charge each.</p>
           <div class="add-row">
             <div style="flex:0 0 170px;"><label class="field-label" for="nt-start">Starts</label><input id="nt-start" class="field" type="date"></div>
             <div style="flex:0 0 170px;"><label class="field-label" for="nt-end">Ends</label><input id="nt-end" class="field" type="date"></div>
             <div style="flex:0 0 170px;"><label class="field-label" for="nt-due">Dues due</label><input id="nt-due" class="field" type="date"></div>
           </div>
+          <p class="step-hint">Starts and Ends are only a suggestion: check both, and the year, against the university calendar. Fill in Dues due only when the Treasurer has the day from the national invoice. While it is empty no dues are charged at Start, and the Treasurer charges them later.</p>
           <label class="check-line"><input type="checkbox" id="nt-rollover" checked> Carry service and PD shortfalls in as roll-over demerits</label>
           <label class="check-line"><input type="checkbox" id="nt-dues" checked> Charge dues to every brother whose status pays dues</label>
-          <label class="check-line"><input type="checkbox" id="nt-carry" checked> Carry unpaid balances into the new term</label>
+          <label class="check-line"><input type="checkbox" id="nt-carry" checked> Carry unpaid balances into the new semester</label>
           <p class="step-hint hidden" id="nt-finance-hint">Unpaid balances stay in <span id="nt-old-term"></span> and are not carried. If anyone owes, ask an admin to start the semester. The Treasurer can charge dues after you start.</p>
           <div id="nt-preview" class="step-hint"></div>
           <div class="req-actions">
             <button type="button" class="btn btn-primary btn-small" id="btn-preview-term">Preview</button>
             <button type="button" class="btn danger btn-small hidden" id="btn-start-term">Start the semester</button>
           </div>
-          <p class="status-line" id="nt-status"></p>
-          <p class="step-hint">Before you start: check who is Active, Co-op, Abroad or Alumni in <a href="admin">User Management</a>. Dues and roll call follow those statuses. Start also applies the new semester's statuses from the brothers' updates, Early Alumnus approvals and passed graduations (the preview lists them), and dues follow the new statuses. Only an admin can start a semester whose statuses change. Make sure every brother initiated this term has <strong>Pledged in</strong> set to this term, including anyone approved after initiation: once the term closes it cannot be set for it.</p>
+          <p class="status-line" id="nt-status" role="status"></p>
+          <p class="step-hint">Start also gives people their new status, from their updates, Early Alumnus approvals and passed graduations, and dues follow it. The preview lists every change. Only an admin can start a semester in which a status changes.</p>
         </div>
 
       </div>
@@ -117,13 +136,13 @@
             <div style="flex:0 0 130px;"><label class="field-label" for="wk-time">Starts</label><input id="wk-time" class="field" type="time" value="19:00"></div>
           </div>
           <div class="add-row">
-            <div><label class="field-label" for="wk-skip">Weeks with no meeting (dates, separated by commas)</label><input id="wk-skip" class="field" placeholder="e.g. 2026-10-11, 2026-11-29"></div>
+            <div><label class="field-label" for="wk-skip">Weeks with no meeting (dates, separated by commas)</label><input id="wk-skip" class="field"></div>
             <div style="flex:0 0 200px;"><label class="field-label" for="wk-title">Title</label><input id="wk-title" class="field" value="Chapter {n}"></div>
           </div>
           <button type="button" class="btn secondary btn-small" id="btn-wk-fill">Add these to the list below</button>
 
           <h3 class="form-step">Events to create</h3>
-          <p class="step-hint" style="margin-top:0;">Fix a title, change a type (a chapter where you vote on candidates is a Voting Chapter), or add rows for rush events, initiation and philanthropy. Nothing is saved until you press Create.</p>
+          <p class="step-hint" style="margin-top:0;">Fix a title, change a type (Voting Chapter is only for the voting sessions after rush events; a weekly chapter with a vote in it stays a Chapter), or add rows for rush events, initiation and philanthropy. Nothing is saved until you press Create.</p>
           <div class="table-scroll"><table class="admin-table" id="draft-table"><thead><tr><th>Title</th><th>Date</th><th>Starts</th><th>Type</th><th>Worth</th><th></th></tr></thead><tbody id="draft-tbody"></tbody></table></div>
           <div class="req-actions">
             <button type="button" class="btn ghost btn-small" id="btn-draft-add">+ Add a row</button>
@@ -154,11 +173,11 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=93"></script>
-  <script src="js/auth.js?v=93"></script>
-  <script src="js/ops-core.js?v=93"></script>
-  <script src="js/ops-db.js?v=93"></script>
-  <script src="js/members-db.js?v=93"></script>
-  <script src="js/semester.js?v=93"></script>
+  <script src="js/firebase-config.js?v=95"></script>
+  <script src="js/auth.js?v=95"></script>
+  <script src="js/ops-core.js?v=95"></script>
+  <script src="js/ops-db.js?v=95"></script>
+  <script src="js/members-db.js?v=95"></script>
+  <script src="js/semester.js?v=95"></script>
 </body>
 </html>

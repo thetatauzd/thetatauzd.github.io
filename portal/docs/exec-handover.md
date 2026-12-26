@@ -49,8 +49,9 @@ Default map, before the chapter's own settings:
 sign-in), plus Pledge and Pending approval in the background. A pledge pays pledge dues ($325 by default) through
 **Charge PNM dues**. A new initiate is a full brother (votes, on the roll and the Demerits page) but keeps **pledge
 rules** for the term he pledged: the pledge service requirement (8 hours, 3 events), no brother dues for that term (any pledge dues charged while he was a pledge stand; **Charge PNM dues** reaches only
-current pledges, so a new brother without them is charged with **Charge people you pick**), no service roll-over. **Pledged in** on User Management holds this: it is set automatically when a pledge is made
-Active, can only be the current term, and must be set BEFORE Semester Setup starts the next term.
+current pledges, so a new brother without them is charged with **Charge people you pick**), no roll-over: whoever pledged in a semester starts the
+next one at 0 demerits. **Pledged in** on User Management holds this. It is asked when a pledge is made Active: this semester, or last
+semester for somebody initiated late, who is then a regular brother at once (all hours, brother dues) and starts at 0 too.
 
 **Statuses at Start** come from the brothers' semester updates: each brother's answer, approved Early Alumni, and
 Alumni for a brother whose graduation term has passed and who did not answer. Start applies them (an admin's Start
@@ -74,8 +75,8 @@ only), so set a status by hand only when none of those gives it.
 | Voting | Enter the session code; only Active brothers vote |
 | Brothers | Everyone in the chapter now with photo, class, major, graduation and position; search, sort, and name practice (every approved member, pledges included) |
 | Family Tree | Search, families, PNG export, backup; each card shows the brother's profile from his update. Editing needs `tree`; standing and notes are for exec (admin or the `tree` capability) |
-| Semester update | While a window is open, every Active, Co-op, Abroad brother and pledge is taken here until he sends: status (brothers), away details, Early Alumnus request, profile, photo, GPA, phone, emails, birthday. Alumni are not asked. Menu entry only while he is asked |
-| Resume bank | The resumes members chose to share (every approved member, pledges included) |
+| Semester update | While a window is open, every Active, Co-op, Abroad brother and pledge is taken here until he sends: status (brothers), away details, Early Alumnus request, profile, photo, GPA, phone, emails, birthday; and the resume, which saves by itself. Alumni are not asked. Menu entry only while he is asked |
+| Resume bank | Your own resume (upload a PDF, replace it, remove it) and the ones members chose to share (every approved member, pledges included) |
 | Event Timer | Everyone views; admins and rush chairs control it |
 
 **Chapter Ops menu** (the capability that opens each page; admins pass every check). Its headings: Week to week
@@ -93,7 +94,7 @@ setup, Chapter settings), Help (Officer guide). A heading shows only with a page
 | PD hours | pd | Review queue (with last term's late entries), who is met or short, credit an event in bulk. Starts Spring 2027 |
 | Marshal | pledges or standards | Create a class (unique name), add PNMs, meeting attendance, exams, readiness, initiated or de-pledged |
 | Brother updates | members | Sent and not sent counts, status changes (Apply: admin), Early Alumnus approve (admin or finance) and deny, Fill in for him, Brother List sync, Export to Excel (holds GPA and contact details: exec devices only) |
-| Semester Setup | settings or attendance | Open the update window (settings); step 1 Start a new semester (settings; dues and carry need finance; an admin when statuses change; held for everyone while they cannot be read), step 2 schedule events (needs attendance or standards), step 3 zip and clear old photos (admin) |
+| Semester Setup | settings or attendance | Open the update window (settings); correct the dates of this semester; step 1 Start a new semester: Preview names everyone it changes, then Start (settings; dues and carry need finance; an admin when statuses change; held for everyone while they cannot be read), step 2 schedule events (needs attendance or standards), step 3 zip and clear old photos (admin) |
 | Chapter Settings | settings | Bylaw numbers, event types, what counts as PD hours, positions, member statuses, history |
 | Officer guide | any officer | This folder's `officer-guide.md` on GitHub |
 | Member Record (no menu entry) | any officer capability | One person's record for any term; opened from names on User Management, Demerits, Service or PD progress |
@@ -103,7 +104,7 @@ Site (Website, Newsletters, Portal links).
 
 | Page | What it does |
 |---|---|
-| User Management | Approve sign-ups; status, positions, rename, roll number, **Pledged in**; Make or Remove admin; Recompute permissions from positions; Delete (also removes his member record, profile and photo). Members are listed in sections by roll number |
+| User Management | Approve sign-ups (with when a brother pledged); status, positions, rename, roll number, **Pledged in**; Make or Remove admin; Recompute permissions from positions; Delete (also removes his member record, profile, photo and uploaded resume). Members are listed in sections by roll number |
 | Standards, Regent View, Session History | Secret-ballot voting sessions, the projector board, past results and Excel export |
 | Website | The public rush page: open or close, titles, GroupMe and interest form, poster and event cards. The chapter numbers on the public pages: what they are now, and **Update now** (they recount by themselves once a day when exec opens the portal) |
 | Newsletters | Publish an issue (Drive link), **Send me a test**, **Email subscribers** (at most 90 emails in 24 hours) |
@@ -141,25 +142,21 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 
 - **Elections**: once a year in late November. An election session (Standards page), then new positions on User
   Management. The new exec takes over in December. Admin moves with the Regent, Vice-Regent and Standards Chair
-  positions; swap the Firebase Owner seat for the Standards Chair the same week.
+  positions (give the new ones first, then take the old ones away); swap the Firebase Owner seat for the Standards Chair the same week.
 - **Before each semester** (December for spring, July for fall): open the next semester's update window on Semester
-  Setup (Opens on starts on today in December or July, else on the semester's first day; never move an open window
-  to a later day). Open it BEFORE Start: the card opens only the window of the
-  semester after the current one, so a semester started without its window never gets one (the next chance is the
-  semester after). Brothers are asked when they open the portal. Exec follows up on Not sent yet, decides Early
+  Setup, BEFORE Start: a semester started without its window never gets one. Brothers are asked when they open the portal. Exec follows up on Not sent yet, decides Early
   Alumnus requests after the chapter vote, and sends the changes to the Brother List.
-- **Week before the first chapter of each semester**: follow `semester-checklist.md`: positions, settle the old term,
-  Semester Setup Preview then Start (code S27 or F27, start date required; an admin presses Start, which applies the
-  statuses from the updates), schedule events, dues, photos zip (to the exec-only Drive folder described below) and
-  clear, Chapter Settings only if the bylaws changed.
+- **Week before the first chapter of each semester**: follow `semester-checklist.md` step by step: settle the old semester, backups, User
+  Management, Semester Setup Preview then Start (an admin; no undo), events, dues, photos, Chapter Settings only if the bylaws changed. From January 1 and
+  August 1 portal Home reminds the exec until it is done.
 - **National invoice** (Oct 15 for fall, Mar 1 for spring): the Treasurer sets the due date and presses Charge dues.
   Dues are late the day after the due date, then $5, $5, then $10 a week.
 - **Weekly**: the Scribe takes roll and publishes the minutes; Standards rules on excuses; the Service Chair and the Professional Development Chair approve hours.
-- **Rush** (each semester): Admin → Website open, then closed.
+- **Rush** (each semester): Admin → Website open, then closed. The next semester fills itself in from the date.
 - **Bid day**: PNMs approved as Pledge; the Marshal creates the class.
-- **Initiation**: the Marshal presses initiated, an admin sets them Active (this sets **Pledged in**), add the littles on
-  the Family Tree, download the tree backup.
-- **End of semester**: no pending excuses, service or PD hours; balances and credits settled; Demerits term backup (JSON) and
+- **Initiation**: the Marshal presses initiated, an admin sets them Active and picks the semester they pledged (last semester when they are
+  initiated late), add the littles on the Family Tree, download the tree backup.
+- **End of semester**: every roll saved; no pending excuses, service or PD hours; balances and credits settled; Demerits term backup (JSON) and
   Treasurer Excel to the exec-only Drive folder "Portal backups/<term>" (it holds every excuse reason and photo, and
   every brother's demerits and balances), never a folder brothers can open; family tree backup.
 - **Before the Technology Chair graduates**: admin succession in `semester-checklist.md`.
@@ -214,8 +211,12 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
   - **Done 2026-12-23. The regent@ script** (`portal/apps-script/README.md`, "Regent gateway"): Write minutes reads the slides
     from their link and emails the published minutes. It sends at most 400 emails in 24 hours, about four to the whole
     chapter. Keep the chapter slides in a folder regent@thetatauzd.org can open.
-  - **Pending (owner). The weekly emails** (demerits, dues, reminders, from regent@) are built and **not live**. They wait for the
-    owner's word: `portal/apps-script/README.md`, "Weekly emails".
+  - **Resume uploads.** Members pick a PDF on the Resume bank or the semester update, and the regent@ script
+    keeps it in regent@'s Drive, in the folder "Resume bank", open to anyone with the link. The script side (version 4) runs
+    since 2026-12-25: `portal/apps-script/README.md`, "Regent gateway". Without it the card says "Resume uploads are not set up yet."
+    The script's Drive permission reaches only files it made itself; never give it the whole Drive.
+  - **Pending (owner). The weekly emails** (demerits, dues, reminders, from regent@) run as a test since 2026-12-25: only regent@
+    gets them. Sending them to the brothers waits for the owner's word: `portal/apps-script/README.md`, "Weekly emails".
   - **Done 2026-12-22. PD hours and chapter minutes.** Rules published, pages live, **Recompute permissions from
     positions** pressed (the seven exec positions have PD hours), and the Spring 2027 chairs entered on User Management
     from the Vice-Regent's list. After any change to what a position may do: **reload** User Management before pressing
@@ -225,8 +226,8 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
      the Brother List ping must show `"version":2` and `"missing":[]`.
   4. **Done 2026-12-21:** the Fall 2026 form answers were imported (67 brothers; 29 resume files shared), and the
      import page was removed afterwards. **Keep the old chapter Gmail (thetatauusc@gmail.com):** the imported Resume
-     bank links are files in its Drive, so deleting that account breaks every one of them until brothers replace their
-     link or the resumes move to the Workspace. If another of those files ever has to be shared, share that one file
+     bank links are files in its Drive, so deleting that account breaks every one of them until their owners upload a PDF
+     on the Resume bank or the resumes move to the Workspace. An upload never touches the old file. If another of those files ever has to be shared, share that one file
      ("anyone with the link can view"), never the whole form-upload folder (it holds every upload, pictures and other
      resumes too) or the responses sheet.
   5. Open the Spring 2027 window on Semester Setup (the imported answers are in, so each form opens
@@ -246,7 +247,9 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
   7. Portal Links: nothing to do (checked 2026-12-21: the chapter has never saved its links, so Home shows the
      built-in Resume bank tile). If it ever saves them, add a Resume bank link (address `resume-bank`, audience
      Everyone). The menu entry works either way.
-  8. Start Spring 2027 (Semester Setup, admin; `semester-checklist.md` → Start of semester), then hand the next Regent
+  8. Right after the semester switch is live on the site: paste the regent@ script again, always with `--weekly` (`ops-core.js` changed;
+     `portal/apps-script/README.md`).
+  9. Start Spring 2027 (Semester Setup, admin; `semester-checklist.md` → Start of semester), then hand the next Regent
      the regent@thetatauzd.org sign-in (`semester-checklist.md` → Officer change).
 - **Google Cloud**: the API key is restricted to the Identity Toolkit and Token Service APIs; Firebase Authentication →
   Authorized domains lists the sign-in domains (`portal/README.md` → Firebase Setup).
@@ -272,7 +275,7 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
    new term (officer guide, Treasurer, Mistakes).
 2. Pending excuses cannot carry: Standards must rule on them before Start. An Overpaid credit is never carried: refund it
    or reverse the payment and record it again on what they owe.
-3. A late service entry approved after Start changes the closed term only; Standards corrects the roll-over on Demerits.
+3. After Start nobody can send or credit hours dated in the old semester: the form sends them to the Standards Chair, who can correct the roll-over. A late service entry approved after Start changes the closed term only; Standards corrects the roll-over on Demerits.
 4. Buy-outs and carried balances ("{term} balance") cannot be reversed on the Treasurer page. Undoing a buy-out takes
    three steps: reverse the payment, **Waive** the buy-out charge, and a Standards counter-adjustment.
 5. A reversed dues charge is not charged again by **Charge dues**: use **Charge people you pick** and choose Brother dues.
@@ -293,6 +296,9 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 11. **Brother updates** (the semester update, Early Alumnus, the Brother List sync, the Resume bank) is
     built: `portal/docs/specs/2026-12-14-brother-updates-design.md`, `ops-schema.md` → Brother updates.
     Known gaps:
+    - A resume file that the script could not delete: **Remove** stays on the card only until the page is reloaded. After that,
+      upload and remove again, or go to the folder "Resume bank" in regent@'s Drive: stop sharing the file first, then delete it.
+      A file in the trash still opens for whoever has its link. Deleting the account asks the script for the file again.
     - No page changes a graduation term while no update window is open: open the window, then fill in his update.
     - Approved, then denied: the confirm reads oddly when his dues were reversed and charged again as a fee "Dues".
     - A Treasurer page that cannot read the Early Alumnus decisions (no Member records access, or a failed read) knows

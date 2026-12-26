@@ -3,6 +3,7 @@
  * a maroon card at the top of the page with a big button to it and how many entries are waiting. Exec and admins open
  * most or all Chapter Ops pages: the whole list is lower on the page (Officer tools), and the Regent, Vice-Regent,
  * Standards Chair, Scribe and Treasurer also get the card, with their own job on it. A brother gets neither.
+ * Above all of it, for whoever may start a semester: one line while the new one is due and has not been started.
  */
 (function (global) {
   'use strict';
@@ -86,8 +87,20 @@
     }).catch(function () { pages.forEach(function (it) { setNote(notes[it.href], ''); }); });
   }
 
+  /** Until the new semester is started everything still counts for the old one. Only for those Semester Setup lets start it (settings, admins). */
+  function remindStart(profile) {
+    if (!PortalAuth.hasPerm(profile, 'settings')) return;
+    global.PortalOps.loadSettings().then(function () {
+      var C = global.OpsCore, due = C.termDue(global.PortalOps.currentTerm(), new Date());
+      if (!due) return;
+      $('term-due-text').textContent = C.termName(due) + ' has not been started yet.';
+      $('term-due').classList.remove('hidden');
+    }).catch(function () {});   // without the settings nobody knows which semester is running, so nothing is said
+  }
+
   function render(profile) {
     if (!PortalAuth.isOfficer(profile)) return;
+    remindStart(profile);
     var items = PortalAuth.visibleNav('ops', profile).filter(function (it) { return it.href; }), pages = PortalAuth.chairPages(profile);
     if (pages.length) { renderCard(profile.positions, pages, items.filter(function (it) { return it.officer; })[0]); return; }
     if (items.length) renderList(items);

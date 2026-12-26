@@ -111,7 +111,7 @@ eq('not on another day, and nothing when nothing waits', [run(q, '2027-01-14', e
 // ── A new semester, the switches, the email itself ──
 var old = copy(early); old.a = { term: 'F26', total: 9, lines: { 'event:z': 2 }, seen: {}, fees: {}, sent: {} }; var s = world(); s.rollover.a = { points: 2, from: 'F26' }; s.ledger.a = copy(w.ledger.a);
 m = to(run(s, '2027-01-06', old), 'a');
-eq('a new semester: what was carried in and the new dues, nothing about the old lines', [/Carried in from F26\. \+2 demerits/.test(m.text), /Charged: Brother dues, \$250, due Jan 15/.test(m.text), /no longer counted/.test(m.text), m.told.term], [true, true, false, 'S27']);
+eq('a new semester: what was carried in and the new dues, nothing about the old lines', [/Carried in from Fall 2026\. \+2 demerits/.test(m.text), /Charged: Brother dues, \$250, due Jan 15/.test(m.text), /no longer counted/.test(m.text), m.told.term], [true, true, false, 'S27']);
 eq('each kind can be switched off', [run(w2, '2027-01-20', told, { changes: false, dues: false }).mails.length, run(d, '2027-01-08', early, { dues: false }).mails.length, run(u, '2027-01-06', early, { update: false }).mails.length, run(q, '2027-01-15', early, { waiting: false }).mails.length], [0, 0, 0, 0]);
 var both = copy(d); chapter(both, '1', '2027-01-10', ['a']); r = run(both, '2027-01-13', early);
 eq('one email for one day', [r.mails.filter(function (y) { return y.uid === 'a'; }).length, to(r, 'a').kinds], [1, ['changes', 'dues']]);

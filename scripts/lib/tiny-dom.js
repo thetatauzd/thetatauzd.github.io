@@ -43,6 +43,8 @@ El.prototype = {
   remove: function () { if (this.parentNode) this.parentNode.removeChild(this); },
   get firstChild() { return this.childNodes[0] || null; },
   insertBefore: function (c, before) { c.parentNode = this; this.childNodes.splice(before ? this.childNodes.indexOf(before) : this.childNodes.length, 0, c); return c; },
+  get options() { return queryAll(this, 'option'); },
+  set options(v) { Object.defineProperty(this, 'options', { value: v, writable: true, configurable: true }); },   // a test may give its own
   get children() { return this.childNodes.filter(function (n) { return n.nodeType === 1; }); },
   contains: function (n) { for (; n; n = n.parentNode) if (n === this) return true; return false; },
   closest: function (sel) { for (var e = this; e && e.nodeType === 1; e = e.parentNode) if (matchSimple(e, sel)) return e; return null; },
@@ -70,13 +72,14 @@ function descendants(node, out) {
 function matchSimple(el, sel) {
   var not = /^(.+):not\(([^()]+)\)$/.exec(sel.trim());
   if (not) return matchSimple(el, not[1]) && !matchSimple(el, not[2]);
-  var m = /^([a-z0-9]*)((?:#[\w-]+|\.[\w-]+|\[[\w-]+(?:="[^"]*")?\])*)$/i.exec(sel.trim());
+  var m = /^([a-z0-9]*)((?:#[\w-]+|\.[\w-]+|\[[\w-]+(?:="[^"]*")?\]|:checked)*)$/i.exec(sel.trim());
   if (!m) throw new Error('selector not supported by the test DOM: ' + sel);
   if (m[1] && el.tagName !== m[1].toUpperCase()) return false;
-  var parts = m[2].match(/#[\w-]+|\.[\w-]+|\[[\w-]+(?:="[^"]*")?\]/g) || [];
+  var parts = m[2].match(/#[\w-]+|\.[\w-]+|\[[\w-]+(?:="[^"]*")?\]|:checked/g) || [];
   return parts.every(function (p) {
     if (p[0] === '#') return el.id === p.slice(1);
     if (p[0] === '.') return el.classList.contains(p.slice(1));
+    if (p === ':checked') return !!el.checked;
     var a = /^\[([\w-]+)(?:="([^"]*)")?\]$/.exec(p);
     return a[2] === undefined ? el.getAttribute(a[1]) !== null : el.getAttribute(a[1]) === a[2];
   });

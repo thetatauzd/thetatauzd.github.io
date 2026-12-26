@@ -13,7 +13,7 @@ function eq(name, got, want) { var a = JSON.stringify(got), b = JSON.stringify(w
 process.on('unhandledRejection', function (e) { process.exitCode = 1; fail++; console.log('FAIL: an unhandled rejection: ' + (e && e.stack || e)); });
 function settle() { var n = 0; return new Promise(function (ok) { (function go() { if (++n > 25) ok(); else setImmediate(go); })(); }); }
 
-/** Portal home for one person. o: positions, off (positions stored as false), status, term, data (path -> value), refuse (paths that may not be read), settings, settingsFail, role. */
+/** Portal home for one person. o: positions, off (positions stored as false), status, term, day (the date it is there, else today), data (path -> value), refuse (paths that may not be read), settings, settingsFail, role. */
 function home(o) {
   var html = src('index.html'), doc = { readyState: 'complete', addEventListener: function () {} }, root = new DOM.El(doc, 'html', {}), reads = [];
   DOM.parseInto(doc, root, html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')));
@@ -21,6 +21,7 @@ function home(o) {
   doc.createElement = function (t) { var e = new DOM.El(doc, t, {}); ['href', 'target', 'rel'].forEach(function (a) { Object.defineProperty(e, a, { set: function (v) { e.setAttribute(a, v); }, get: function () { return e.getAttribute(a); } }); }); return e; };
   var box = { console: { error: function () {}, log: console.log }, document: doc, setTimeout: setTimeout, clearTimeout: clearTimeout, firebase: { auth: function () { return {}; }, database: function () { return {}; } } };
   box.window = box; vm.createContext(box);
+  if (o.day) vm.runInContext('Date = (function (R) { function D(a, b, c) { return arguments.length > 1 ? new R(a, b, c) : arguments.length ? new R(a) : new R("' + o.day + 'T12:00:00"); } D.prototype = R.prototype; D.parse = R.parse; return D; })(Date);', box);
   ['ops-core', 'auth'].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
   var C = box.OpsCore, settings = C.withDefaults(o.settings || {}), positions = {};
   (o.positions || []).forEach(function (k) { positions[k] = true; });
@@ -34,7 +35,7 @@ function home(o) {
   box.PortalHomeOfficer.render(me);
   function look() {
     function shown(id) { return !doc.getElementById(id).classList.contains('hidden'); }
-    return { chair: shown('chair-card'), list: shown('officer-card'), title: doc.getElementById('chair-title').textContent, reads: reads,
+    return { due: shown('term-due') ? doc.getElementById('term-due-text').textContent : '', chair: shown('chair-card'), list: shown('officer-card'), title: doc.getElementById('chair-title').textContent, reads: reads,
       buttons: DOM.queryAll(doc.getElementById('chair-pages'), 'a').map(function (a) { var s = a.children; return [a.getAttribute('href'), s[0].textContent, s[1].textContent, s[1].classList.contains('waiting')]; }),
       guide: shown('chair-guide') ? doc.getElementById('chair-guide').getAttribute('href') || 'NO ADDRESS' : '', rows: DOM.queryAll(doc.getElementById('officer-links'), 'a').map(function (a) { return a.getAttribute('href'); }) };
   }
@@ -194,6 +195,17 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
   eq('someone who only takes attendance: his own card, and no number on it', [h.title, h.buttons[0], h.list, h.reads], ['Money', ['attendance', 'Take attendance', '', false], false, []]);
   h = await home({ positions: ['community_service_chair', 'alumni_chair'], settings: { positions: { alumni_chair: { label: 'Alumni Chair', group: 'chair', order: 1, perms: { tree: true } } } } });
   eq('a position that opens none of the buttons is not in the title', h.title, 'Community Service Chair');
+
+  // A new semester that is due and not started: one line, for whoever may start it.
+  var DUE = 'Spring 2027 has not been started yet.';
+  async function due(o) { return (await home(o)).due; }
+  eq('the reminder: from January 1 on, not a day sooner', [await due({ positions: ['regent'], term: 'F26', day: '2026-12-31' }), await due({ positions: ['regent'], term: 'F26', day: '2027-01-01' }), await due({ positions: ['regent'], term: 'F26', day: '2027-02-20' })], ['', DUE, DUE]);
+  eq('the reminder: gone once the semester is started', await due({ positions: ['regent'], term: 'S27', day: '2027-01-10' }), '');
+  eq('the reminder: August 1 for the fall', [await due({ positions: ['regent'], term: 'S27', day: '2027-07-31' }), await due({ positions: ['regent'], term: 'S27', day: '2027-08-01' })], ['', 'Fall 2027 has not been started yet.']);
+  eq('the reminder: for those who may start a semester: an admin, exec, a chair with settings', [await due({ role: 'admin', term: 'F26', day: '2027-01-05' }), await due({ positions: ['treasurer'], term: 'F26', day: '2027-01-05' }), await due({ positions: ['technology_chair'], term: 'F26', day: '2027-01-05' })], [DUE, DUE, DUE]);
+  eq('the reminder: for nobody else: a chair, someone who only takes attendance, a brother, a pledge', [await due({ positions: ['community_service_chair'], term: 'F26', day: '2027-01-05' }), await due(Object.assign(only('dei_chair', ['attendance']), { term: 'F26', day: '2027-01-05' })), await due({ term: 'F26', day: '2027-01-05' }), await due({ status: 'pnm', term: 'F26', day: '2027-01-05' })], ['', '', '', '']);
+  eq('the reminder: nothing on a guess when the settings cannot be read', await due({ positions: ['regent'], term: 'F26', day: '2027-01-05', settingsFail: true }), '');
+  eq('the reminder leads to Semester setup', /id="term-due"[^>]*>.*<a href="semester">Open Semester setup<\/a><\/p>/.test(src('index.html')), true);
 
   // Review excuses opens Demerits at the excuse queue, once, after the roster above it is drawn.
   var jump = await board('#excuses');

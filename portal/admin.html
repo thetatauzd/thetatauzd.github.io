@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brother Portal – User management</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=93"></script>
+  <script src="js/wall.js?v=95"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=93">
+  <link rel="stylesheet" href="css/portal.css?v=95">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -22,7 +22,9 @@
     .admin-table input.roll-input:focus { border-color: var(--maroon); background: var(--paper); outline: 2px solid var(--maroon); outline-offset: 1px; }
     .roll-saved { color: var(--good); font-size: 0.78rem; margin-left: 0.35rem; }
     .section-empty { color: var(--muted); padding: 0.75rem 0; }
-    .admin-table select.status-select, .admin-table select.pledged-select { padding: 0.3rem 0.4rem; border: 1px solid var(--line); border-radius: var(--radius); font: inherit; font-size: 1rem; background: var(--paper); }
+    .admin-table select.status-select, .admin-table select.pledged-select, .admin-table select.approve-as { padding: 0.3rem 0.4rem; border: 1px solid var(--line); border-radius: var(--radius); font: inherit; font-size: 1rem; background: var(--paper); }
+    .admin-table select.status-select { max-width: 12rem; }   /* a pledge's two long answers must not widen the column for everyone */
+    .admin-table select.approve-as { max-width: 20rem; }
     .pledged-in { display: block; margin-top: 0.35rem; font-size: 0.8125rem; color: var(--muted); white-space: nowrap; }
     .pos-chips { display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; }
     .pos-chip { background: var(--maroon-50); border: 1px solid var(--line); color: var(--maroon); border-radius: var(--radius-pill); padding: 0.05rem 0.625rem; font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
@@ -40,7 +42,7 @@
       .pos-panel .admin-note { font-size: 0.9375rem; color: var(--muted); margin: 0.25rem 0 0.5rem; max-width: 260px; }
     .btn-delete-user { background: var(--bad); color: #fff; border: 0; border-radius: var(--radius); padding: 0.3rem 0.75rem; font: inherit; font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
     .btn-delete-user:hover { background: var(--maroon-700); }
-    @media (max-width: 768px) { .btn-delete-user, .pos-edit, .admin-table select.status-select, .admin-table select.pledged-select, .admin-table input.roll-input { min-height: 44px; } }
+    @media (max-width: 768px) { .btn-delete-user, .pos-edit, .admin-table select.status-select, .admin-table select.pledged-select, .admin-table select.approve-as, .admin-table input.roll-input { min-height: 44px; } }
   </style>
   <style id="auth-wall">.auth-pending>header,.auth-pending>main,.auth-pending>.portal-container{display:none!important}.auth-spinner{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f5f5f5;z-index:9999}.auth-spinner .sp{width:40px;height:40px;border:4px solid #eee;border-top-color:#8B0000;border-radius:50%;animation:authspin .7s linear infinite}@keyframes authspin{to{transform:rotate(360deg)}}</style>
 </head>
@@ -87,7 +89,7 @@
 
     <div class="portal-card" id="card-pending">
       <h2>Pending approval <span class="count-pill" id="count-pending"></span></h2>
-      <p class="step-hint">New registrations. <strong>Approve as</strong> starts on the category they asked for; change it first if that is wrong. The name and roll are typed by the person: check them against the Brother List.</p>
+      <p class="step-hint">New registrations. For a brother, choose under <strong>Approve as</strong> when they pledged: it decides their hours and dues this semester. Approving charges no dues; that is done on the <a href="treasurer">Treasurer page</a>. The name and roll are typed by the person: check them against the Brother List.</p>
       <div class="table-scroll"><table class="admin-table edit-table">
         <thead><tr><th>Name</th><th>Email</th><th>Roll #</th><th>Approve as</th><th></th></tr></thead>
         <tbody id="tbody-pending"></tbody>
@@ -107,7 +109,7 @@
           <option value="positions">Show: Officers, chairs, directors</option>
         </select>
       </div>
-      <details class="panel-collapse"><summary>What these columns do</summary><p class="step-hint">Status controls dues, quorum and voting. <strong>Pledged in</strong> gives a new brother the pledge rules for the term they pledged: the pledge service hours, no brother dues and no roll-over. It is set when a pledge is made active. It can only be the current term, so set it before Semester Setup starts the next one. Positions grant what each person can do on the site (permissions are shown under the name). Roll numbers are digits only. The pledge class under each name comes from the Family Tree, matched by roll number and last name: change it on the Family Tree.</p></details>
+      <details class="panel-collapse"><summary>What these columns do</summary><p class="step-hint">Status controls dues, quorum and voting. <strong>Pledged in</strong> is the semester a new brother pledged. In that semester they have the pledge service hours, no brother dues and no PD hours, and they start the next one at 0 demerits. It is asked when a pledge is made Active. It can be this semester or the last one: with the last one they are on brother rules now, and demerits they carried in are set to 0. Positions grant what each person can do on the site (permissions are shown under the name). Roll numbers are digits only. The pledge class under each name comes from the Family Tree, matched by roll number and last name: change it on the Family Tree.</p></details>
       <div class="table-scroll"><table class="admin-table edit-table row-fold" id="members-table">
         <thead><tr><th>Name</th><th>Roll #</th><th>Status</th><th>Positions</th><th>Access</th><th></th></tr></thead>
         <tbody id="tbody-members"></tbody>
@@ -118,11 +120,12 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=93"></script>
-  <script src="js/auth.js?v=93"></script>
-  <script src="js/ops-core.js?v=93"></script>
-  <script src="js/family-tree-core.js?v=93"></script>
-  <script src="js/ops-db.js?v=93"></script>
-  <script src="js/admin.js?v=93"></script>
+  <script src="js/firebase-config.js?v=95"></script>
+  <script src="js/auth.js?v=95"></script>
+  <script src="js/ops-core.js?v=95"></script>
+  <script src="js/family-tree-core.js?v=95"></script>
+  <script src="js/ops-db.js?v=95"></script>
+  <script src="js/regent-mail.js?v=95"></script>
+  <script src="js/admin.js?v=95"></script>
 </body>
 </html>

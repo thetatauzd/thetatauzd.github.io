@@ -67,15 +67,16 @@
     var problem = C.serviceDateProblem(date, C.ymd(new Date()), facts.termRecord);
     if (problem === 'missing') return setStatus('Pick a real date.', 'error');
     if (problem === 'future') return setStatus('That date is in the future. Log hours after you have done them.', 'error');
-    if (problem === 'before-term') return setStatus('That date is before ' + ((facts.termRecord || {}).label || term) + ' started. Hours from an earlier term cannot be logged here: talk to the Community Service Chair.', 'error');
+    if (problem === 'before-term') return setStatus('That date is before ' + C.termLabel(facts.termRecord, term) + ' started. Hours from before that cannot be logged any more: talk to the Standards Chair about your roll-over.', 'error');
     if (!kind) return setStatus('Pick internal or external.', 'error');
     if (photoPicker.busy()) return setStatus('Hang on, your photo is still being prepared.', 'error');
     if (!photos.length && !vouch) return setStatus('Add a photo, or name who can vouch for you.', 'error');
-    var btn = $('btn-send'); btn.disabled = true; setStatus('Submitting…');
-    PortalPhotos.save('service', term, me.uid, photos).then(function (ids) {
+    var btn = $('btn-send'), notes = $('sv-notes').value.trim(); if (btn.disabled) return;
+    btn.disabled = true; setStatus('Submitting…');
+    PortalOps.requireSameTerm(term).then(function () { return PortalPhotos.save('service', term, me.uid, photos); }).then(function (ids) {
       return PortalOps.db.ref('service/' + term + '/' + me.uid).push({
         eventName: name, kind: kind, hours: hours, requestedHours: hours, date: date, week: C.weekOf(date), photoIds: ids.length ? ids : null,
-        vouchedBy: vouch, description: $('sv-notes').value.trim(), name: me.name || '', countsAsEvent: false,
+        vouchedBy: vouch, description: notes, name: me.name || '', countsAsEvent: false,
         status: 'pending', submittedAt: firebase.database.ServerValue.TIMESTAMP
       });
     }).then(function () {
@@ -83,7 +84,11 @@
       ['sv-event', 'sv-hours', 'sv-kind', 'sv-vouch', 'sv-notes'].forEach(function (id) { $(id).value = ''; });
       photoPicker.clear();
       return reload();
-    }).catch(function (err) { setStatus(err.message || 'Could not submit. Try again.', 'error'); })
+    }).catch(function (err) {
+      // A page left open over Start: after a reload these hours are refused for their date, so nobody is told to send them again.
+      var gone = err.started && date < C.termStartDay(err.started);
+      setStatus(gone ? C.termName(err.started) + ' has started. Hours from before that cannot be logged any more: talk to the Standards Chair about your roll-over.' : err.message || 'Could not submit. Try again.', 'error');
+    })
       .then(function () { btn.disabled = false; });
   }
 

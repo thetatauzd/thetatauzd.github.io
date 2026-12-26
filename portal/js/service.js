@@ -40,8 +40,15 @@
     if (!prev || !Object.keys(prevSvc).some(function (uid) { return C.values(prevSvc[uid]).some(function (e) { return e.status === 'approved'; }); })) return;
     PortalOps.updateBoard('service', me, prev);
   }
+  /**
+   * After an approval for t: a semester that is over changes its hours, but the roll-overs of the one that followed were fixed
+   * at its start. now: that one, for an entry of this page's own semester the current one (the page was left open over Start).
+   */
+  function sayCarried(t, now, uid) {
+    if (now !== t) setStatus('rv-status', 'Approved for ' + termLabel(t) + ' (' + name(uid) + '). ' + C.termName(now) + ' roll-overs were set at the start: ask Standards to correct this brother\'s roll-over with an adjustment if needed.', 'success');
+  }
   function termRecFor(t) { return t === term ? (all.termRecord || {}) : prevRec; }
-  function termLabel(t) { var rec = termRecFor(t); return rec.label || t; }
+  function termLabel(t) { return C.termLabel(termRecFor(t), t); }
   function problemText(label, p) { return p === 'future' ? 'in the future' : 'before ' + label + ' started'; }
   // A photoUrl is written by the brother (old entries only): a link only for http(s), anything else is plain text.
   function photoLink(url) {
@@ -143,9 +150,8 @@
             delete drafts[cardKey(card)];
             PortalOps.logChange(t, 'service', uid, v + (v === 'approved' ? ' ' + upd.hours + 'h ' + upd.kind : '') + ' for ' + name(uid), me);
             if (v === 'approved' && t !== term) PortalOps.updateBoard('service', me, t);
-            // A straggler changes the closed term's hours, but the current term's roll-overs were fixed at the start.
-            if (v === 'approved' && t !== term) setStatus('rv-status', 'Approved for ' + termLabel(t) + ' (' + name(uid) + '). ' + termLabel(term) + ' roll-overs were set at the start: ask Standards to correct this brother\'s roll-over with an adjustment if needed.', 'success');
-            return reload();
+            if (v === 'approved' && t !== term) sayCarried(t, term, uid);
+            return reload().then(function () { if (v === 'approved' && t === term) sayCarried(t, PortalOps.currentTerm(), uid); });
           });
         }).catch(function (err) { alert(err.message || 'Failed.'); });
       });
@@ -163,7 +169,7 @@
 
   function renderProgress() {
     var q = ($('pg-search').value || '').trim().toLowerCase(), f = $('pg-filter').value;
-    $('pg-term').textContent = term;
+    $('pg-term').textContent = C.termName(term);
     var uids = people(function (d) { return f === 'pnm' ? d.status === 'pnm' : C.isActiveStatus(d.status, S); });
     var rows = uids.map(function (uid) { var s = C.serviceSummary((all.service || {})[uid], S, { pnm: C.pledgeRules(all.directory[uid], term), term: term }); return { uid: uid, name: name(uid), s: s }; });
     var met = rows.filter(function (r) { return r.s.met; }).length;
@@ -218,7 +224,9 @@
     $('bk-list').querySelectorAll('.bk-cb').forEach(function (cb) { cb.addEventListener('change', function () { bkSel[this.getAttribute('data-uid')] = this.checked; $('bk-count').textContent = Object.keys(bkSel).filter(function (u) { return bkSel[u]; }).length + ' selected'; }); });
     $('bk-count').textContent = Object.keys(bkSel).filter(function (u) { return bkSel[u]; }).length + ' selected';
   }
+  /** For the current semester, so not from a page left open over Start; approving an entry goes by the entry's own semester. */
   function bulkCredit() {
+    var btn = $('btn-bulk'); if (btn.disabled) return;
     var evName = $('bk-event').value.trim();
     var hours = parseFloat($('bk-hours').value), today = C.ymd(new Date()), date = $('bk-date').value || today;
     var kind = C.serviceKind($('bk-kind').value);
@@ -237,13 +245,12 @@
       updates['service/' + term + '/' + uid + '/' + key] = { hours: hours, eventName: evName, kind: kind, date: date, week: C.weekOf(date), countsAsEvent: $('bk-counts').checked, name: name(uid), status: 'approved', submittedAt: firebase.database.ServerValue.TIMESTAMP, reviewedBy: me.uid, reviewedByName: me.name || '', reviewedAt: now, reviewNote: 'Credited by the Service Chair', description: '' };
     });
     if (!confirm('Credit ' + hours + ' h for "' + evName + '" to ' + uids.length + ' people?')) return;
-    PortalOps.loadSettings(true).then(function () {
-      if (PortalOps.currentTerm() !== term) throw new Error('A new semester has started. Reload the page, then credit the hours.');
-      return PortalOps.db.ref().update(updates);
-    }).then(function () {
+    btn.disabled = true; setStatus('bk-status', 'Saving…');
+    PortalOps.requireSameTerm(term).then(function () { return PortalOps.db.ref().update(updates); }).then(function () {
       setStatus('bk-status', 'Credited ' + uids.length + '.', 'success'); bkSel = {};
       PortalOps.logChange(term, 'service', key, 'Credited ' + hours + 'h for ' + evName + ' to ' + uids.length + ' people', me); return reload();
-    }).catch(function (err) { setStatus('bk-status', err.message || 'Failed.', 'error'); });
+    }).catch(function (err) { setStatus('bk-status', err.message || 'Failed.', 'error'); })
+      .then(function () { btn.disabled = false; });
   }
 
   function renderAll() { renderReview(); renderProgress(); renderWeek(); renderBulkList(); }

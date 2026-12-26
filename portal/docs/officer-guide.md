@@ -23,7 +23,8 @@ This guide is public on GitHub. Never write a brother's name next to demerits, s
 
 **Every chapter or event**
 1. Open **Attendance** and tap tonight's event. (Events are scheduled at the start of the semester on Semester Setup.
-   If it's missing, add it under **Add an event**. **Edit or remove this event** changes or deletes one.)
+   If it's missing, add it under **Add an event**. **Edit or remove this event** changes or deletes one.) Save the last roll before the
+   next semester is started: after that it can never be saved.
 2. Tap **Everyone present**, then tap **Absent** next to each empty seat.
 3. Press **Save attendance**. The confirm box lists everyone marked absent: read it out loud before you press OK.
 
@@ -122,16 +123,19 @@ The page is called **Demerits** in the menu. ("Standards Board" still means the 
 4. Sickness: the "no doctor's note" pill means the bylaws want a note.
 5. "Unlisted event": pick the real event in **Link to an event…** before approving, or the approval can't count.
 
-**Adjustments**: always give a reason. Credits are negative (sober monitoring), hearing demerits positive. Do not enter
+**Adjustments**: always give a reason. Credits are negative (sober monitoring), hearing demerits positive. Halves work (4.5), here and
+for the roll-over. Do not enter
 Lock In attendance: it is credited automatically from the roll call.
 
 **Standing override**: set good, warning or bad with a reason when the chapter decides it. It beats the computed standing.
 
 **Roll-over from last term**: edit a brother's roll-over number when last term's count was wrong. The edit is logged.
-This is also where you correct a late service entry approved after the new term started.
+This is also where you correct a late service entry approved after the new term started. A brother who pledged last semester starts at 0: do
+not enter a minus adjustment, ask an admin to set **Pledged in** on User Management, which sets the roll-over to 0. If such an adjustment is
+there already, take it back with the opposite one.
 
-**Download term backup (JSON)** at the end of each term, to the exec-only Drive folder (it holds every excuse reason and
-photo, and every brother's demerits and balances), never a folder brothers can open.
+**Download term backup (JSON)** at the end of each term, to the exec-only Drive folder, never a folder brothers can open. The file holds every
+excuse reason, demerit and balance, but not the photos: an admin downloads those as a zip on Semester Setup.
 
 **Before the semester starts**: rule on every pending excuse. Excuses cannot carry over, and this page shows the current
 term only.
@@ -151,12 +155,13 @@ Every exec officer can read excuse reasons; other officers who open this page se
 The page shows the **current term only**: settle the old term before Semester Setup starts a new one.
 
 **When the national invoice comes (Oct 15 / Mar 1)**
-1. Set the due date (the bylaws make dues late one day after).
+1. Set the due date (the bylaws make dues late one day after). A day that has passed is refused, because everybody would owe late fees at once.
 2. Press **Charge dues to all active** once. Under the buttons, "Already charged this term: X of Y brothers who pay
    dues" tells you where you are. Anyone who already has a dues charge is skipped, including anyone whose dues
    were reversed: if they owe, use *Charge people you pick*. An approved Early Alumnus is skipped too: he pays the Early Alumnus
    fee instead (the confirm counts them). Press **Charge PNM dues** separately: it reaches current pledges. A new brother who
-   was not charged while he was a pledge is only pointed out: *Charge people you pick*, **PNM dues**.
+   was not charged while he was a pledge is only pointed out: *Charge people you pick*, **PNM dues**. Somebody who was a pledge last
+   semester already and still is one paid them then: they are left out by name. If they did not pay, charge them the same way.
 
 **Trips, or dues for one person**: *Charge people you pick*, choose what it is for, check the amount, set the due date, tick
 people, **Charge selected**. A trip gets its own name and price (BEWE $135). For dues the amount and the term's due date are filled in
@@ -287,11 +292,13 @@ From Spring 2027 every active brother needs 5 PD hours a semester. They send the
 3. Each meeting: pick it under *Meeting attendance*, mark people, **Save attendance**.
 4. Tick the national and chapter exams as they pass. *Readiness* shows hours, events, weeks and exams. **De-pledge**
    removes someone from the class.
-5. At initiation press **initiated**, then tell the Technology Chair to set them **Active** the same night. Until
-   then they aren't on roll call, don't pay brother dues and can't vote. Setting them Active also sets **Pledged in**
-   to the current term: they vote and are on roll call from then on, but keep the pledge service requirement (8
-   hours, 3 events), owe no brother dues for that term (pledge dues already charged while they were pledges stand; **Charge PNM dues** reaches only current pledges, so the
-   Treasurer charges a new brother who has none with *Charge people you pick*) and have no service roll-over until the term closes.
+5. At initiation press **initiated**, then ask an admin to make them **Active** on User Management the same night. Until
+   then they aren't on roll call, don't pay brother dues and can't vote. The admin picks the semester they pledged:
+   - **Active, pledged Spring 2027** (this semester): they vote and are on roll call from then on, but keep the pledge service requirement (8
+     hours, 3 events), owe no brother dues this semester (pledge dues already charged while they were pledges stand; **Charge PNM dues** reaches only current pledges, so the
+     Treasurer charges a new brother who has none with *Charge people you pick*), and start the next semester at 0 demerits.
+   - **Active, pledged Fall 2026 (initiated late)** (last semester): they start at 0 demerits and are regular brothers now, with all service hours, PD
+     hours and brother dues. The Treasurer charges the dues with *Charge people you pick*.
 
 ---
 
@@ -305,7 +312,7 @@ voting pages, sign-in, the Event timer and Attendance are never taken over. If t
 refused, it says so and offers **Go on to the portal**, so nobody is ever locked out.
 
 Who sees what: every member, pledges included, sees a brother's profile (photo, bio, LinkedIn, societies, major,
-minor, graduation and a resume link he shared) on his Family Tree card. GPA, phone, emails and birthday are seen only
+minor, graduation and a resume he shared) on his Family Tree card. GPA, phone, emails and birthday are seen only
 by the brother, exec (the `members` capability, "Member records") and admins.
 
 Open **Chapter Ops → Brother updates**. It works on the newest window's semester. The tiles show who sent, who has
@@ -378,8 +385,8 @@ page loaded. Reload the page."), nothing is saved: reload and look again.
 
 ## Semester Setup
 
-Open it with the settings capability (step 1) or the attendance capability (step 2). The full steps are in
-`semester-checklist.md`.
+Open it with the settings capability (step 1) or the attendance capability (step 2). The full steps, in order, are in
+`semester-checklist.md`: follow them, also when you have done it before.
 - **Brother updates** card (settings): press **Open the window** for the next semester (the code is filled in, so it
   cannot be mistyped). **Opens on** starts on today in the month before the semester (December for spring, July for
   fall), else on the semester's first day: earlier than that month a press only schedules it, and from the first day
@@ -389,22 +396,32 @@ Open it with the settings capability (step 1) or the attendance capability (step
   it BEFORE Start: the card offers only the semester after the current one,
   so once a semester has started its window can no longer be opened. A new window closes the earlier one. The card
   shows how many have sent; without Member records access it says the number cannot be read.
-- **Preview** lists what is still open in the closing term (unpaid balances, credits, pending excuses, pending
-  service and PD hours), each linked to its page. Settle it, then Preview again.
-- The preview also lists the new semester's **status changes**: each brother's answer, approved Early Alumni, and
+- **Start a new semester**: the page knows which one is next and fills in a first and a last day. Check **Starts** and **Ends** against the
+  university calendar. **Dues due** is for you to fill in, only when the Treasurer has the day from the national invoice. Left empty, no
+  dues are charged at Start and the Treasurer charges them later.
+- **Preview** changes nothing. It lists what is still open in the closing semester, each linked to its page, then by name who starts at 0 (they
+  pledged in it), who is still a pledge, who carries demerits in and why, whose status changes, who is still Co-op or Abroad and sent no
+  update (Start cannot know that they are back: fill in their update first), and which new Alumni still have access.
+  Settle what is open and press Preview again.
+- **Carry demerits in**: take the tick off and that person carries nothing. "Co-op until Dec 20" beside a name means they were away for part of the semester and
+  may not have owed the hours; "Their sign-up was approved Jan 5" that they could not send any here before: you decide. **Pledged Fall 2026: start at 0** (admin) is for a new brother nobody marked.
+- **Status changes**: each brother's answer, approved Early Alumni, and
   every brother whose graduation term has passed and who did not answer (he becomes Alumni). To keep a graduate's
   status, fill in his update on Brother updates before Start; if the window is not open yet, open it on this page first.
   After Start, an admin can set him back on User Management.
 - **Start the semester** applies those statuses, charges dues by the new statuses (never to an approved Early
   Alumnus) and writes roll-overs only for brothers active both before and after Start (a brother back from Co-op or
-  Abroad starts at zero; one leaving for Co-op, Abroad or Alumni carries none).
+  Abroad starts at zero; one leaving for Co-op, Abroad or Alumni carries none). It has no undo. When anything is different from the preview
+  it starts nothing and asks for a new Preview.
+- After Start, reload the portal pages you have open. One left open refuses whatever is meant for the current semester and says so. Only a
+  decision on something already sent (hours, an excuse) is still saved, under the semester it was sent for; for hours the page says that the
+  roll-over does not follow.
 - When statuses change, only an admin can start: the Regent, Vice-Regent or Standards Chair by position, or the
   Technology Chair once made admin by hand (the page names only the three positions). When the status changes cannot
   be read (the read failed, or an account without Member records), Start is
   held for everyone, admins included, and the preview says why.
-- The new term code must be new and later than the current one, and the start date is required.
 - Without the finance capability the dues and carry boxes are off.
-- **Start the semester** has no undo.
+- **Change the dates** corrects the first and last day of the semester that is running. Hours dated before the first day are refused.
 - Step 3 (zip and clear old photos) is admin only. Save the zip to the exec-only Drive folder (it holds every excuse
   reason and photo, and every brother's demerits and balances), never a folder brothers can open.
 
@@ -469,10 +486,12 @@ and the sections follow what your capability may read.
 
 ## Technology Chair (admin)
 
-- **User Management**: approve sign-ups (each row says what the person asked for on the sign-up page: Active brother, Pledge (PNM) or Alumnus; the Approve menu starts on that choice, and you can change it), set statuses (the confirm box explains what each one means), edit positions
-  after elections, **rename** people. Members are listed in sections (Active, Co-op & Abroad, Pledges, Alumni), each by
-  roll number. **Pledged in** holds a new initiate's pledge rules: it is set automatically when a pledge is made
-  Active, can only be the current term, and must be set BEFORE Semester Setup starts the next term. The pledge class
+- **User Management**: approve sign-ups (each row says what the person asked for on the sign-up page: Active brother, Pledge (PNM) or Alumnus; for a brother you choose under **Approve as** when they pledged, which decides their hours and dues; approving charges no dues), set statuses (the confirm box explains what each one means), edit positions
+  after elections (give the new ones first, then take the old ones away), **rename** people. Members are listed in sections (Active, Co-op & Abroad, Pledges, Alumni), each by
+  roll number. **Pledged in** is the semester a new brother pledged: this one (pledge rules until it ends) or the last one (a regular brother now, who
+  started this semester at 0 demerits: what they carried is set to 0). It is asked when a pledge is made Active, and can be corrected here. A
+  pledge made Co-op or Abroad is saved with this semester. Picked last semester for the wrong person: set it back to none, and Standards types
+  the roll-over in again (the question says what it was). The confirm also says when somebody has to be charged dues: *Treasurer*, **Charge people you pick**. The pledge class
   under each name (for example "Beta Lambda class") comes from the Family Tree, matched by roll number and last name;
   change it on the Family Tree. A brother whose roll number is missing or mistyped shows no class. You can search a class.
 - **Portal Links**: change the home-page links (the Suggestion Box and Standards forms, etc.). The excuse and service
@@ -480,13 +499,15 @@ and the sections follow what your capability may read.
   The built-in Resume bank tile shows only until the chapter saves its own links: after the first save, add a Resume
   bank link (address `resume-bank`, audience Everyone) yourself.
 - **Delete** (User Management) removes the account, his directory entry, his private member record (GPA, phone,
-  emails, birthday), his profile and his photo. Everything else stays: his ledger, attendance, status history,
-  semester updates, officer marks (`updateMarks`), Early Alumnus decisions and sign-up autofill entries (`roster`,
-  `rosterByName`). There is no undo.
+  emails, birthday), his profile, his photo and the uploaded resume. If the resume file could not be removed, the page
+  says so: in the folder "Resume bank" in regent@'s Drive, stop sharing the file first, then delete it (a file in the trash still
+  opens for whoever has its link). Everything else stays: his ledger, attendance, status history, semester updates,
+  officer marks (`updateMarks`), Early Alumnus decisions and sign-up autofill entries (`roster`, `rosterByName`). There is no undo.
 - After changing what a position can do on Chapter Settings, press **Recompute permissions from positions** on User
   Management (or re-save each holder). Until then they keep their old permissions.
 - **Newsletters**: publish an issue (Drive link), **Send me a test**, then **Email subscribers** (at most 90 emails
-  in 24 hours). **Website**: open or close the public rush page. Its **Chapter numbers** card shows the member, service hour
+  in 24 hours). **Website**: open or close the public rush page. The next semester fills itself in from the date.
+  When rush is over, switch to closed and save (forgotten, the public page closes itself a month later). Its **Chapter numbers** card shows the member, service hour
   and GPA totals on the public pages; they recount once a day when exec opens the portal, or press **Update now**. The voting pages (**Standards**, **Regent View**, **Session
   History**) are admin only.
 - **Family Tree, if it is ever emptied**: open Family Tree and press **Restore from a backup file** (admin, empty tree
@@ -522,9 +543,11 @@ and the sections follow what your capability may read.
 - **Semester update**: while the window is open the portal asks you once a semester (it opens the update page for
   you; voting is never blocked, and **Go to voting** sits at the top). Choose your status (brothers), ask for Early
   Alumnus if you need it, and check your info. You can come back and change it while the window is open. Your
-  profile shows on your Family Tree card; only you, exec and admins see your GPA, phone, emails and birthday. Tick
-  "OK for the resume bank" to share your resume link.
-- **Resume bank** (menu): the resumes members chose to share, with major, graduation and LinkedIn. Every member,
-  pledges included, can open it.
+  profile shows on your Family Tree card; only you, exec and admins see your GPA, phone, emails and birthday. Your
+  resume is a card of its own there: it saves right away, without Send.
+- **Resume bank** (menu): the resumes members chose to share, with major, graduation and LinkedIn. **Your resume** at the
+  top: **Upload a PDF** (5 MB at most) puts yours in, **Replace** swaps the file, and **Remove** takes it off and deletes
+  the file. Every member, pledges included, can open it, and so can anyone who has the link. You can do this at any time,
+  also when no update is open.
 - A number looks wrong? Demerits: Standards Chair. Money: Treasurer. Service hours: Service Chair. PD hours: Professional
   Development Chair. Site problems: Technology Chair.

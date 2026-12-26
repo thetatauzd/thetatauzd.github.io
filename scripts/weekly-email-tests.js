@@ -1,5 +1,5 @@
 /**
- * The weekly emails of regent@ (portal/apps-script/RegentWeekly.gs, built and NOT live) exactly as
+ * The weekly emails of regent@ (portal/apps-script/RegentWeekly.gs, running as a test, no brother gets them) exactly as
  * `node scripts/regent-script.js --weekly` prints them, in a sandbox with pretended Google services and a pretended
  * database: nothing touches Google, Firebase or a real inbox. Above all: off does nothing, a test never reaches a brother,
  * nobody hears old news or the same news twice, and the database is only read. Who hears what: scripts/mail-core-tests.js.
@@ -62,7 +62,7 @@ function started(who, o) { var w = script(o); w.on(11); absent(w, 'c2', '17', wh
 eq('the script of today holds nothing of the weekly emails', /MailCore|weekly(?:Run|Send|Install)|RegentWeekly|WEEKLY_/.test(printed()), false);
 eq('nor do its permissions', JSON.parse(printed('--manifest')).oauthScopes, R.MANIFEST.oauthScopes);
 eq('--weekly is the same script with two files behind it', [SRC.indexOf(printed().trim()) === 0, /===== portal\/js\/mail-core\.js =====/.test(SRC), /===== portal\/apps-script\/RegentWeekly\.gs =====/.test(SRC), SRC === R.script(true)], [true, true, true, true]);
-r = JSON.parse(printed('--manifest', '--weekly')); eq('two more permissions, in either order: read the database, make the trigger', [r.oauthScopes.slice(4), r.oauthScopes.slice(0, 4), printed('--weekly', '--manifest') === printed('--manifest', '--weekly'), r.timeZone], [['https://www.googleapis.com/auth/firebase.database', 'https://www.googleapis.com/auth/script.scriptapp'], R.MANIFEST.oauthScopes, true, 'America/New_York']);
+r = JSON.parse(printed('--manifest', '--weekly')); eq('two more permissions, in either order: read the database, make the trigger', [r.oauthScopes.slice(-2), r.oauthScopes.slice(0, -2), printed('--weekly', '--manifest') === printed('--manifest', '--weekly'), r.timeZone], [['https://www.googleapis.com/auth/firebase.database', 'https://www.googleapis.com/auth/script.scriptapp'], R.MANIFEST.oauthScopes, true, 'America/New_York']);
 
 // ── Off ──
 eq('off, nothing set, or anything unknown: nothing sent, stored or read but the switch', [undefined, null, { mode: 'off' }, {}, { mode: 'ON' }, { mode: 'live' }, { mode: true }, { mode: ['on'] }, 'on', true, { kinds: { changes: true } }].map(function (x) {
@@ -94,8 +94,8 @@ g.on(2); eq('the semester update: who has not sent it, without reading what the 
 g = started(['uidAnn', 'uidBen'], { db: Object.assign(world(), { settings: { currentTerm: 'S27', weeklyEmails: { mode: 'test' } } }) }); r = g.on(20);
 eq('a test goes to regent@ alone and says for whom', [r, /Total now/.test(g.mail[0].body)], [[[REGENT, 'Test for Ann Example: Your demerits changed'], [REGENT, 'Test for Ben Sample: Your demerits changed']], true]);
 eq('with a memory of its own', Object.keys(g.props).filter(function (k) { return !/^weekly(State)?:test/.test(k); }), []);
-g.db.settings.weeklyEmails.mode = 'on'; g.props['sent:S27/m1'] = '{"v":"1","to":[]}';
-eq('switched on after that: a new starting point, nobody hears old news, the tests are forgotten', [g.on(21), g.on(27), Object.keys(g.props).sort()], [[], [], ['sent:S27/m1', 'weekly:on:uidAnn', 'weekly:on:uidBen', 'weekly:on:uidCam', 'weekly:on:uidPat', 'weeklyState:on']]);
+g.db.settings.weeklyEmails.mode = 'on'; g.props['sent:S27/m1'] = '{"v":"1","to":[]}'; g.props.resumeFolder = 'folder1';
+eq('switched on after that: a new starting point, nobody hears old news, the tests are forgotten', [g.on(21), g.on(27), Object.keys(g.props).sort()], [[], [], ['resumeFolder', 'sent:S27/m1', 'weekly:on:uidAnn', 'weekly:on:uidBen', 'weekly:on:uidCam', 'weekly:on:uidPat', 'weeklyState:on']]);
 g = script(); g.on(6); g.db.settings.weeklyEmails.mode = 'test'; g.on(7); absent(g, 'c1', '10', ['uidAnn', 'uidBen']); g.db.adjustments.S27.uidCam = { x: { points: 2, reason: 'Old matter', date: '2027-01-11' } };
 r = [g.on(13).length, Object.keys(g.props).filter(function (k) { return !/^weekly(State)?:test/.test(k); })]; g.db.settings.weeklyEmails.mode = 'on';
 eq('on, back to test, then on again: a new starting point too, nobody hears what the tests told', [r, g.on(29), g.on('2027-02-03'), (absent(g, 'c3', '31', ['uidAnn']), g.on('2027-02-10'))], [[3, []], [], [], [ANN]]);
@@ -144,7 +144,7 @@ eq('a run that dies halfway: what went out is remembered, the others hear it the
 g = started(); g.db.users.uidAnn.status = 'alumnus'; delete g.db.users.uidBen; g.db.users.uidNew = brother('Nia New'); g.db.adjustments.S27.uidNew = { x: { points: 2, reason: 'Before', date: '2027-01-18' } };
 eq('gone and alumni are forgotten, someone new gets a starting point', [g.on(20), Object.keys(g.props).sort()], [[], ['weekly:on:uidCam', 'weekly:on:uidNew', 'weekly:on:uidPat', 'weeklyState:on']]);
 g = started(); g.on(20); g.db.settings.currentTerm = 'F27'; g.db.rollover = { F27: { uidAnn: { points: 2, from: 'S27' } } }; r = g.on('2027-08-18');
-eq('a new semester: what was carried in, and nothing about the old entries', [r, /Carried in from S27\. \+2 demerits/.test(g.mail[1].body), /no longer counted/.test(g.mail[1].body), g.told('uidAnn').term, g.on('2027-08-25')], [[ANN], true, false, 'F27', []]);
+eq('a new semester: what was carried in, and nothing about the old entries', [r, /Carried in from Spring 2027\. \+2 demerits/.test(g.mail[1].body), /no longer counted/.test(g.mail[1].body), g.told('uidAnn').term, g.on('2027-08-25')], [[ANN], true, false, 'F27', []]);
 g = started(); g.db.settings.currentTerm = 'Spring'; g.on(20); eq('a semester that is none: it stops', [g.mail.length, g.threw !== ''], [0, true]);
 
 // ── The memory fits ──
@@ -185,7 +185,7 @@ eq('an alumnus never got an email', all.some(function (w) { return w.mail.some(f
 var gs = fs.readFileSync(path.join(root, 'portal/apps-script/RegentWeekly.gs'), 'utf8'), readme = fs.readFileSync(path.join(root, 'portal/apps-script/README.md'), 'utf8').split('# Weekly emails')[1] || '';
 eq('ES5 like the rest: no arrow, let, const or template string', /=>|\b(?:let|const)\s|`/.test(gs.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), false);
 eq('no page loads it', fs.readdirSync(path.join(root, 'portal')).filter(function (f) { return /\.html$/.test(f) && /mail-core\.js/.test(fs.readFileSync(path.join(root, 'portal', f), 'utf8')); }), []);
-eq('the README says that it is not live, and how to start and stop it', ['not live', '--weekly', 'weeklyPreview', 'weeklyInstall', 'weeklyRemove', 'Realtime Database Viewer', '"test"', '"off"'].filter(function (x) { return readme.indexOf(x) === -1; }), []);
+eq('the README says that it is a test which no brother gets, and how to start and stop it', ['No brother gets these emails', 'never paste without it', '--weekly', 'weeklyPreview', 'weeklyInstall', 'weeklyRemove', 'Realtime Database Viewer', '"test"', '"off"'].filter(function (x) { return readme.indexOf(x) === -1; }), []);
 
 r = fs.readFileSync(path.join(root, 'portal/apps-script/README.md'), 'utf8').split('## After a change')[1].split('\n## ')[0];
 eq('one command in each block to copy, or the second takes the place of the first', (readme.match(/```bash[\s\S]*?```/g) || []).map(function (b) { return b.split('pbcopy').length - 1 + (/#/.test(b) ? ' and a comment' : ''); }), ['1', '1']);

@@ -219,7 +219,7 @@
     return PortalOps.loadSettings(true).then(function (s) { S = s; term = PortalOps.currentTerm(); renderAll(); });
   }
   function renderAll() {
-    $('term-pill').textContent = term;
+    $('term-pill').textContent = C.termName(term);
     renderPolicy(); renderEventTypes(); renderPdKinds(); renderPositions(); renderStatuses(); renderHistory();
   }
 

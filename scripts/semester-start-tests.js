@@ -28,7 +28,15 @@
  *     User Management after Start;
  *   - an update that makes a brother Alumni before the graduation term on his profile is flagged in the preview;
  *   - Start never leaves the portal with no admin;
- *   - userWrites gives the same users, directory and statusHistory paths saveUser writes.
+ *   - userWrites gives the same users, directory and statusHistory paths saveUser writes;
+ *   - the semester is always the next one, with suggested days, and wrong days are refused by name;
+ *   - the preview names who starts at 0, who stays a pledge, who carries demerits (a tick each, their hours waiting, when
+ *     they were away) and the new Alumni who keep access; what is still open includes events with no roll and the update window;
+ *   - Start works everything out again and stops when it differs from the preview; the roll-overs it writes for a chapter
+ *     with everybody in it are the ones main wrote before all this;
+ *   - the days of the current semester can be changed; five semesters in a row fill themselves in, but never the dues date;
+ *   - whoever is still away and sent no update is named; an event typed while Create saves stays in the list; a name or a
+ *     title with HTML in it is only text; a save the rules refuse can be tried again.
  * Every name and roll is invented.
  * Usage: node scripts/semester-start-tests.js
  */
@@ -42,6 +50,15 @@ function src(rel) { return fs.readFileSync(path.join(root, rel), 'utf8'); }
 var SEM_HTML = src('portal/semester.html');
 var CORE = src('portal/js/ops-core.js'), OPSDB = src('portal/js/ops-db.js'), MEMBERS = src('portal/js/members-db.js'), SEM_JS = src('portal/js/semester.js');
 var pass = 0, fail = 0;
+// The clock every page and check here goes by (Start refuses a dues date that has passed, so the real date would break
+// these tests one day). A test of another day sets clock.
+var RealDate = global.Date, NOW = '2026-12-28T17:00:00.000Z', clock = NOW;
+function Date(a, b, c, d, e, f) {
+  var n = arguments.length;
+  return n === 0 ? new RealDate(clock) : n === 1 ? new RealDate(a) : new RealDate(a, b, c === undefined ? 1 : c, d || 0, e || 0, f || 0);
+}
+Date.prototype = RealDate.prototype; Date.parse = RealDate.parse; Date.UTC = RealDate.UTC;
+Date.now = function () { return RealDate.parse(clock); };
 function eq(name, got, want) {
   var g = JSON.stringify(got), w = JSON.stringify(want);
   if (g === w) { pass++; console.log('OK: ' + name); }
@@ -208,7 +225,8 @@ function makeDb(world, denied, refuseWrites, hold) {
         Object.keys(u).forEach(function (k) { write((p ? p + '/' : '') + k, u[k]); });
         return Promise.resolve();
       },
-      set: function (v) { write(p, v); return Promise.resolve(); }
+      set: function (v) { write(p, v); return Promise.resolve(); },
+      remove: function () { write(p, null); return Promise.resolve(); }
     };
   }
   return { firebase: { database: function () { return { ref: ref }; } }, read: read, log: log,
@@ -219,7 +237,8 @@ function makeDb(world, denied, refuseWrites, hold) {
 /**
  * Loads Semester Setup for real. opts.me (the signed-in profile), opts.world (the database), opts.denied (paths whose
  * read the rules refuse, or a function (path, log)), opts.confirm (the answer to every confirm, or a function
- * (message, db) that answers it and may change the database while it is open). Resolves once the page has loaded.
+ * (message, db) that answers it and may change the database while it is open), opts.refuse (paths the rules refuse a write
+ * to; empty the list to allow it again). Resolves once the page has loaded.
  */
 function page(opts) {
   var doc = { readyState: 'complete', activeElement: null };
@@ -230,7 +249,7 @@ function page(opts) {
   doc.querySelectorAll = function (sel) { return queryAll(rootEl, sel); };
   doc.createElement = function (tag) { return new El(doc, tag, {}); };
   doc.addEventListener = function () {};
-  var db = makeDb(opts.world, opts.denied, undefined, opts.hold);
+  var db = makeDb(opts.world, opts.denied, opts.refuse, opts.hold);
   var log = { confirms: [], alerts: [], timers: 0 };
   var me = opts.me;
   var ctx = {
@@ -239,7 +258,7 @@ function page(opts) {
     encodeURIComponent: encodeURIComponent, document: doc, firebase: db.firebase,
     confirm: function (m) { log.confirms.push(m); return typeof opts.confirm === 'function' ? opts.confirm(m, db) : opts.confirm !== false; },
     alert: function (m) { log.alerts.push(m); },
-    setTimeout: function () { log.timers++; return 0; },   // the reload after Start
+    setTimeout: function () { log.timers++; return 0; }, clearTimeout: function () {},   // the reload after Start; PortalOps.requireSameTerm's wait
     location: { reload: function () {} },
     PortalAuth: {
       requirePerm: function (perms) {
@@ -261,16 +280,29 @@ function page(opts) {
     text: function (id) { return $(id) ? $(id).textContent : null; },
     hidden: function (id) { return $(id).classList.contains('hidden'); },
     q: function (sel) { return queryAll(rootEl, sel); },
-    /** Fills the new term's boxes (S27, starting Jan 11, dues due Feb 1 unless given) and presses Preview. */
+    /** Fills the new term's days (starting Jan 11, dues due Feb 1 unless given) and presses Preview. */
     preview: function (o) {
       o = o || {};
-      $('nt-id').value = 'S27'; $('nt-label').value = 'Spring 2027'; $('nt-start').value = '2027-01-11'; $('nt-end').value = '2027-05-07';
+      $('nt-start').value = o.start || '2027-01-11'; $('nt-end').value = o.end || '2027-05-07';
       $('nt-due').value = o.due === undefined ? '2027-02-01' : o.due;
       if (o.dues === false) { $('nt-dues').checked = false; }
       $('btn-preview-term').fire('click');
       return flush();
     },
     start: function () { $('btn-start-term').fire('click'); return flush(); },
+    /** The names under one heading of the preview (nt-zero, nt-pledges, nt-carriers, nt-alumni), in order; [] when it is not there. */
+    group: function (id) {
+      var box = $(id); if (!box) return [];
+      var rows = box.querySelectorAll('.stack-row-title');
+      return rows.length ? rows.map(function (e) { return e.textContent.trim(); }) : box.querySelectorAll('p')[0].textContent.split(', ');
+    },
+    /** One carrier's row as text: "name | +points | the hours and events | note". */
+    carrier: function (name) {
+      var li = queryAll(rootEl, '#nt-carriers li.stack-row').filter(function (x) { return x.querySelector('.stack-row-title').textContent.trim() === name; })[0];
+      return li ? [name, li.querySelector('.stack-row-key').textContent].concat(li.querySelectorAll('.stack-row-meta span').map(function (s) { return s.textContent; }), li.querySelectorAll('.stack-row-note').map(function (s) { return s.textContent; })).join(' | ') : null;
+    },
+    /** Takes the tick off (or puts it back on) for one uid under "Carry demerits in". */
+    tick: function (uid, on) { var b = queryAll(rootEl, '.nt-tick[data-uid="' + uid + '"]')[0]; b.checked = on; b.fire('change'); },
     /** The preview's status rows: "name -> new status | now ... | why". */
     rows: function () {
       return queryAll(rootEl, '#nt-st-list li.stack-row').map(function (li) {
@@ -355,7 +387,7 @@ function world() {
   };
 }
 var DUES_AT_START = ['ledger/S27/U10/dues_S27', 'ledger/S27/U2/dues_S27', 'ledger/S27/U5/dues_S27', 'ledger/S27/U8/dues_S27'];
-var ROWS = ['Avery Quill -> Co-op | Now Active | His update Dec 10', 'Blake Fenn -> Active | Now Co-op | His update Dec 10',
+var ROWS = ['Avery Quill -> Co-op | Now Active | Their update Dec 10', 'Blake Fenn -> Active | Now Co-op | Their update Dec 10',
   'Casey Dune -> Alumni | Now Active | Graduation passed', 'Drew Elm -> Alumni | Now Active | Early Alumnus approved Dec 12'];
 
 var chain = Promise.resolve();
@@ -368,15 +400,17 @@ t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
     eq('admin preview: the status changes for Spring 2027, by name: an update, a graduation, an Early Alumnus approval; not one older than a change by hand',
       p.rows(), ROWS);
     eq('admin preview: the lead says Start changes them, and how to keep a graduate\'s status',
-      [/^4 statuses change at the start of Spring 2027, .* Start changes them and logs each in his status history\. A graduation comes from the graduation term on his profile: to keep his status, fill in his update on the Brother updates page before Start\.$/.test(p.text('nt-st-line')),
+      [/^4 statuses change at the start of Spring 2027, .* Start changes them and logs each in the status history\. A graduation comes from the graduation term on their profile: to keep the status, fill in their update on the Brother updates page before Start\.$/.test(p.text('nt-st-line')),
         p.q('#nt-st-line a').map(function (a) { return a.getAttribute('href'); })], [true, ['/portal/brother-updates']]);
     eq('admin preview: dues go by the new statuses (not to Co-op, a graduate, an Early Alumnus or a pledge)',
-      p.text('nt-duesline').trim(), '4 brothers would be charged dues of $250, going by the S27 statuses.');
+      p.text('nt-duesline').trim(), '4 brothers would be charged dues of $250, due Feb 1, 2027, going by the Spring 2027 statuses.');
     return p.start();
   }).then(function () {
     var u0 = p.startUpdate(), u = u0 || {}, c = p.log.confirms[p.log.confirms.length - 1];
-    eq('admin Start: the confirm names the status changes', / It also changes 4 statuses as the preview lists\./.test(c), true);
-    eq('admin Start: ONE update, success', [p.db.log.updates.length, !!u0, /^Started S27\. 4 statuses changed\. Now schedule its events\.$/.test(p.text('nt-status')), p.$('nt-status').className], [1, true, true, 'status-line success']);
+    eq('admin Start: the question: it cannot be undone, the days, who carries, the dues, the statuses, the balances', c,
+      'Close Fall 2026 and start Spring 2027? This cannot be undone.\n\nSpring 2027 runs from Jan 11, 2027 to May 7, 2027.\n2 brothers carry demerits in, everyone else starts at 0.\n' +
+      '4 brothers are charged dues of $250, due Feb 1, 2027.\n4 statuses change as the preview lists.\nUnpaid balances move over from Fall 2026.');
+    eq('admin Start: ONE update, success', [p.db.log.updates.length, !!u0, /^Started Spring 2027\. 4 statuses changed\. Now schedule its events\.$/.test(p.text('nt-status')), p.$('nt-status').className], [1, true, true, 'status-line success']);
     eq('admin Start: no path in the update holds another', nested(u), []);
     eq('admin Start: users, directory and statusHistory for exactly the four changes',
       [keys(u, 'users/'), keys(u, 'directory/'), keys(u, 'statusHistory/').map(function (k) { return k.split('/')[1]; })],
@@ -403,7 +437,8 @@ t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
       [p.db.read('terms/F26/status'), p.db.read('settings/currentTerm'), !!p.db.read('ledger/S27/U8/balance_F26'), typeof p.db.read('terms/S27/duesChargedAt'), p.db.read('terms/F26/pnm')],
       ['closed', 'S27', true, 'string', { U6: true, U10: true }]);
     var logged = p.db.read('changeLog/S27'), line = logged && logged[Object.keys(logged)[0]].detail;
-    eq('admin Start: the change log counts the statuses', /, 4 statuses changed$/.test(line), true);
+    eq('admin Start: the change log counts the roll-overs, the balances and the statuses', line, 'Started Spring 2027 from Fall 2026: 2 roll-overs, dues charged, 1 balance carried, 4 statuses changed');
+    eq('admin Start: the new semester is stored with its name, which nobody typed', [p.db.read('terms/S27/label'), p.db.read('terms/S27/startDate'), p.db.read('terms/S27/endDate'), p.db.read('terms/S27/duesDueDate')], ['Spring 2027', '2027-01-11', '2027-05-07', '2027-02-01']);
     // After Start the Brother updates screen (statusesToApply on the same data) has nothing left to apply.
     var C = p.C, d = p.db.read('directory'), ups = p.db.read('updates/S27'), ea = p.db.read('earlyAlum/S27');
     eq('after Start the Brother updates screen has nothing to apply',
@@ -416,11 +451,11 @@ t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
 // hand before Start, and one Start brings back from Co-op or Abroad carries none either (he owed no service in F26).
 // Nobody in the invented chapter logged service in F26, so every brother short of it is listed. ──
 var ROLLS = ['rollover/S27/U5', 'rollover/S27/U8'];
-function rollNames(p) { return p.q('#nt-preview .vg-names').map(function (e) { return e.textContent.replace(/ \(.*$/, ''); }).sort(); }
+function rollNames(p) { return p.group('nt-carriers').sort(); }
 t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
   return p.preview().then(function () {
     eq('roll-overs: the preview lists the brothers active in F26 whose S27 status takes one (not Blake back from Co-op, Avery going Co-op, Casey graduated, Drew or Indigo approved Early Alumni, or Jules on pledge rules in F26)',
-      [rollNames(p), /^2 brothers would carry service shortfall demerits into S27/.test(p.text('nt-lead'))], [['Emery Gale', 'Harper Jun'], true]);
+      [rollNames(p), /^2 brothers would carry service shortfall demerits into Spring 2027/.test(p.text('nt-lead'))], [['Emery Gale', 'Harper Jun'], true]);
     return p.start();
   }).then(function () {
     var u = p.startUpdate();
@@ -436,7 +471,7 @@ t(function () {
   return page({ me: ADMIN, world: w }).then(function (p) {
     return p.preview().then(function () {
       eq('roll-overs: back from Abroad, he is listed as a status change but takes no roll-over in the preview',
-        [p.rows().indexOf('Kit Moor -> Active | Now Abroad | His update Dec 10') !== -1, rollNames(p)], [true, ['Emery Gale', 'Harper Jun']]);
+        [p.rows().indexOf('Kit Moor -> Active | Now Abroad | Their update Dec 10') !== -1, rollNames(p)], [true, ['Emery Gale', 'Harper Jun']]);
       return p.start();
     }).then(function () {
       var u = p.startUpdate() || {};
@@ -448,7 +483,7 @@ t(function () {
 t(function () { var w = world(); w.minutesDrafts = { F26: { a: { title: 'Chapter 14' }, b: { title: 'Chapter 15' } } };
   return Promise.all([page({ me: ADMIN, world: w }), page({ me: ADMIN, world: w, denied: ['minutesDrafts'] }), page({ me: ADMIN, world: world() })]).then(function (ps) {
     return Promise.all(ps.map(function (p) { return p.preview(); })).then(function () {
-      eq('minutes in draft: how many, or whom to ask, and the preview is there either way', ps.map(function (p) { return [/till open in F26/.test(p.text('nt-open')), (/\d* drafts? of chapter minutes|ask the Scribe/.exec(p.text('nt-open')) || [''])[0]]; }), [[true, '2 drafts of chapter minutes'], [true, 'ask the Scribe'], [true, '']]);
+      eq('minutes in draft: how many, or whom to ask, and the preview is there either way', ps.map(function (p) { return [/till open in Fall 2026/.test(p.text('nt-open')), (/\d* drafts? of chapter minutes|Ask the Scribe/.exec(p.text('nt-open')) || [''])[0]]; }), [[true, '2 drafts of chapter minutes'], [true, 'Ask the Scribe'], [true, '']]);
     });
   });
 });
@@ -466,13 +501,13 @@ function pdWorld(perHourShort) {
 t(function () { return page({ me: ADMIN, world: pdWorld(0) }).then(function (p) {
   return p.preview().then(function () {
     eq('PD hours: with no number for falling short they carry nothing, and the entry waiting is linked',
-      [/would carry service shortfall demerits into S27/.test(p.text('nt-lead')), /1 PD entry waiting/.test(p.text('nt-open'))], [true, true]);
+      [/would carry service shortfall demerits into Spring 2027/.test(p.text('nt-lead')), /1 PD entry waiting/.test(p.text('nt-open'))], [true, true]);
     return p.start();
   }).then(function () { eq('PD hours: the note then speaks of service only', /PD/.test(p.db.read('rollover/S27/U8').note), false); });
 }); });
 t(function () { return Promise.all([page({ me: ADMIN, world: pdWorld(0) }), page({ me: ADMIN, world: pdWorld(2) })]).then(function (ps) {
   return ps[0].preview().then(function () { return ps[0].start(); }).then(function () { return ps[1].preview(); }).then(function () {
-    eq('PD hours: with a number, the preview says service and PD', /would carry service and PD shortfall demerits into S27/.test(ps[1].text('nt-lead')), true);
+    eq('PD hours: with a number, the preview says service and PD', /would carry service and PD shortfall demerits into Spring 2027/.test(ps[1].text('nt-lead')), true);
     return ps[1].start();
   }).then(function () {
     var a = ps[0].db.read('rollover/S27'), b = ps[1].db.read('rollover/S27');
@@ -503,7 +538,7 @@ t(function () {
   return page({ me: ADMIN, world: world(), confirm: late }).then(function (p) {
     return p.preview({ dues: false }).then(function () { return p.start(); }).then(function () {
       eq('roll-overs: one in the preview that Start would no longer write stops Start (nothing written, Preview again)',
-        [p.db.log.updates.length, p.text('nt-status'), p.db.read('rollover/S27/U8')], [0, 'What Start changes in S27 is different now from the preview, so nothing was started. Press Preview again.', null]);
+        [p.db.log.updates.length, p.text('nt-status'), p.db.read('rollover/S27/U8')], [0, 'What Start changes in Spring 2027 is different now from the preview, so nothing was started. Press Preview again.', null]);
     });
   });
 });
@@ -512,10 +547,10 @@ t(function () {
 var SETTINGS_ONLY = { uid: 'TC1', name: 'Tatum Chair', email: 'tc1@example.com', role: 'brother', perms: { settings: true, members: true } };
 t(function () { return page({ me: SETTINGS_ONLY, world: world() }).then(function (p) {
   eq('no finance: the hint asks an admin to start, not the Treasurer', [p.hidden('nt-finance-hint'), p.text('nt-finance-hint')],
-    [false, 'Unpaid balances stay in F26 and are not carried. If anyone owes, ask an admin to start the semester. The Treasurer can charge dues after you start.']);
+    [false, 'Unpaid balances stay in Fall 2026 and are not carried. If anyone owes, ask an admin to start the semester. The Treasurer can charge dues after you start.']);
 }); });
-var GRAD_OPEN = 'A graduation comes from the graduation term on his profile: to keep his status, fill in his update on the Brother updates page before Start.';
-var GRAD_CLOSED = 'A graduation comes from the graduation term on his profile. The Spring 2027 update window is not open, so his update cannot be filled in for him yet. To keep his status, open the Spring 2027 update window on this page first (the Brother updates card above), then fill in his update with the new graduation term on the Brother updates page before Start, or set him back on User Management after Start.';
+var GRAD_OPEN = 'A graduation comes from the graduation term on their profile: to keep the status, fill in their update on the Brother updates page before Start.';
+var GRAD_CLOSED = 'A graduation comes from the graduation term on their profile. The Spring 2027 update window is not open, so nobody can fill in an update for them yet. To keep the status, open the Spring 2027 update window on this page first (the Brother updates card above), then fill in their update with the new graduation term on the Brother updates page before Start, or set them back on User Management after Start.';
 function gradHint(p) { var s = p.text('nt-st-line'), i = s.indexOf('A graduation comes'); return i === -1 ? null : s.slice(i); }
 t(function () {
   var w = world(); w.updateWindows = { S27: { opensAt: '2099-01-01', opensAtMs: Date.parse('2099-01-01T05:00:00.000Z'), createdBy: 'AD1', createdAt: SENT } };
@@ -570,7 +605,7 @@ t(function () { return page({ me: EXEC, world: quietWorld() }).then(function (p)
     var u = p.startUpdate();
     eq('exec, no status changes: ONE update, success, no users, directory, statusHistory or updateMarks path',
       [p.db.log.updates.length, !!u, p.text('nt-status'), keys(u, 'users/'), keys(u, 'directory/'), keys(u, 'statusHistory/'), keys(u, 'updateMarks/')],
-      [1, true, 'Started S27. Now schedule its events.', [], [], [], []]);
+      [1, true, 'Started Spring 2027. Now schedule its events.', [], [], [], []]);
     eq('exec, no status changes: dues to everyone whose status pays, never the approved Early Alumnus (U9)',
       duesPaths(u), ['ledger/S27/U1/dues_S27', 'ledger/S27/U10/dues_S27', 'ledger/S27/U3/dues_S27', 'ledger/S27/U4/dues_S27', 'ledger/S27/U5/dues_S27', 'ledger/S27/U8/dues_S27']);
   });
@@ -580,7 +615,7 @@ t(function () {
   var w = quietWorld(); w.updates.S27.U1 = { status: 'coop', statusAt: SENT, submittedAt: SENT };
   return page({ me: ADMIN, world: w }).then(function (p) {
     return p.preview().then(function () {
-      eq('one change: the lead speaks of it alone', p.text('nt-st-line'), '1 status changes at the start of Spring 2027, from the brothers\' updates, Early Alumnus approvals and graduations. Start changes it and logs it in his status history.');
+      eq('one change: the lead speaks of it alone', p.text('nt-st-line'), '1 status changes at the start of Spring 2027, from the brothers\' updates, Early Alumnus approvals and graduations. Start changes it and logs it in their status history.');
     });
   });
 });
@@ -591,7 +626,7 @@ t(function () {
 function blind(cause) { return 'The Spring 2027 status changes cannot be read, so Start is held: without them it cannot tell who graduates or who pays dues. ' + cause + ' Press Preview again once that is fixed.'; }
 var BLIND_RULES = blind('The database rules for brother updates may not be published yet, or the read failed.');
 var BLIND_ACCESS = blind('Your account does not have Member records access (only an admin can give it), or the database rules for brother updates are not published yet.');
-var BLIND_DUES = ' Dues go by the S27 statuses, which cannot be read, so who pays them is not known yet.';
+var BLIND_DUES = ' Dues go by the Spring 2027 statuses, which cannot be read, so who pays them is not known yet.';
 function heldBlind(p, want, label) {
   eq(label + ': the preview says why Start is held, with no list and no Start button',
     [p.hidden('btn-start-term'), p.text('nt-st-line'), p.rows()], [true, want, []]);
@@ -634,13 +669,13 @@ t(function () { return page({ me: EXEC, world: world(), denied: ['statusHistory'
 t(function () { return page({ me: ADMIN, world: (function () { var w = world(); delete w.updates; delete w.earlyAlum; delete w.memberProfiles; delete w.updateMarks; return w; })() }).then(function (p) {
   return p.preview().then(function () {
     eq('nothing sent and nothing passed (readable, empty): "No status changes", and dues to everyone whose status pays',
-      [p.text('nt-st-line'), p.rows(), p.text('nt-duesline').trim()], ['No status changes at the start of Spring 2027.', [], '7 brothers would be charged dues of $250.']);
+      [p.text('nt-st-line'), p.rows(), p.text('nt-duesline').trim()], ['No status changes at the start of Spring 2027.', [], '7 brothers would be charged dues of $250, due Feb 1, 2027.']);
   });
 }); });
 
 // ── 4. Start reads the statuses again and never changes what the officer was not shown: when the changes or the dues
 // differ from the preview it stops (nothing written) and asks for a new Preview, which then shows the fresh list ──
-var STALE_PREVIEW = 'What Start changes in S27 is different now from the preview, so nothing was started. Press Preview again.';
+var STALE_PREVIEW = 'What Start changes in Spring 2027 is different now from the preview, so nothing was started. Press Preview again.';
 t(function () {
   var once = false, later = function (m, db) {
     if (once) return true;
@@ -660,8 +695,8 @@ t(function () {
       return p.preview();
     }).then(function () {
       eq('stale preview: Preview again shows the fresh list (Harper Jun\'s new update; not Blake Fenn\'s older one)',
-        p.rows(), ['Avery Quill -> Co-op | Now Active | His update Dec 10', 'Casey Dune -> Alumni | Now Active | Graduation passed',
-          'Drew Elm -> Alumni | Now Active | Early Alumnus approved Dec 12', 'Harper Jun -> Abroad | Now Active | His update ' + p.C.shortDate(new Date().toISOString())]);
+        p.rows(), ['Avery Quill -> Co-op | Now Active | Their update Dec 10', 'Casey Dune -> Alumni | Now Active | Graduation passed',
+          'Drew Elm -> Alumni | Now Active | Early Alumnus approved Dec 12', 'Harper Jun -> Abroad | Now Active | Their update ' + p.C.shortDate(new Date().toISOString())]);
       return p.start();
     }).then(function () {
       var u = p.startUpdate();
@@ -742,8 +777,8 @@ t(function () {
       var others = lis.filter(function (x) { return x !== li; });
       eq('graduating before his profile\'s graduation term: the row says so, with a warning chip and a note',
         [p.rows().filter(function (r) { return /Harper/.test(r); }), li.querySelectorAll('.chip--warn').length, (li.querySelector('.stack-row-note') || { textContent: '' }).textContent],
-        [['Harper Jun -> Alumni | Now Active | His update Dec 10'], 1,
-          'His profile says he graduates in Spring 2029. Leaving before graduation is an Early Alumnus vote with its fee: check with him before Start.']);
+        [['Harper Jun -> Alumni | Now Active | Their update Dec 10'], 1,
+          'Their profile says they graduate in Spring 2029. Leaving before graduation is an Early Alumnus vote with its fee: check with them before Start.']);
       eq('graduating before his profile\'s graduation term: no other row is flagged',
         others.map(function (x) { return !!x.querySelector('.stack-row-note') || x.querySelectorAll('.chip--warn').length > 0; }), [false, false, false, false]);
     });
@@ -804,7 +839,7 @@ t(function () {
     }).then(function () {
       eq('read fails at Start: nothing written, the reason shown, Start can be pressed again',
         [p.db.log.updates.length, p.text('nt-status'), p.$('nt-status').className, p.$('btn-start-term').disabled, p.db.read('settings/currentTerm')],
-        [0, 'The S27 status changes could not be read again, so nothing was started. Try again.', 'status-line error', false, 'F26']);
+        [0, 'The Spring 2027 status changes could not be read again, so nothing was started. Try again.', 'status-line error', false, 'F26']);
     });
   });
 });
@@ -951,6 +986,24 @@ t(function () { return page({ me: ADMIN, world: world(), confirm: true }).then(f
       [p.db.read('updateWindows/S27/opensAt'), p.C.windowState(p.db.read('updateWindows/S27'), Date.now()), p.$('bu-opens').value], ['2099-01-01', 'not open yet', '2099-01-01']);
   });
 }); });
+// A page left open while the semester was started elsewhere: the window it would open, and the event it would remove, belong
+// to a semester that is running or closed by now.
+t(function () { var w = world(); delete w.updateWindows; w.events = { F26: { a: { title: 'Chapter 15', date: '2026-12-13', type: 'chapter' } } };
+  return page({ me: ADMIN, world: w }).then(function (p) {
+    p.db.firebase.database().ref('settings/currentTerm').set('S27');
+    p.$('btn-open-window').fire('click');
+    return flush().then(function () {
+      eq('open over Start: the update window is not opened, and the page says why', [p.db.read('updateWindows'), /^Spring 2027 has started\./.test(p.text('bu-status')), p.$('btn-open-window').disabled], [null, true, false]);
+      p.q('.ev-del')[0].fire('click');
+      return flush();
+    }).then(function () {
+      eq('open over Start: an event of the old semester is not removed', [p.db.read('events/F26/a/title'), /^Spring 2027 has started\./.test(p.log.alerts[0])], ['Chapter 15', true]);
+      p.db.firebase.database().ref('settings/currentTerm').set('F26');
+      p.q('.ev-del')[0].fire('click');
+      return flush();
+    }).then(function () { eq('an event of the current semester is removed', p.db.read('events/F26/a'), null); });
+  });
+});
 // After Start: the current term's window is open and the card offers the next term. Far-future terms (S98, F98) keep
 // these checks the same on any date: F98's first day, Aug 1 2098, and its season (July 2098) are always ahead.
 function farWorld(extra) {
@@ -965,7 +1018,7 @@ var EARLY_ASK = 'The Spring 2098 window is open now, and Fall 2098 starts on Aug
 function earlyAsk(p) { return EARLY_ASK.replace('TODAY', p.C.shortDate(localToday())); }
 t(function () { return page({ me: ADMIN, world: farWorld(), confirm: false }).then(function (p) {
   eq('window card after Start: the next term with its first day, so a press only schedules it',
-    [p.text('bu-term'), p.$('bu-opens').value, p.text('btn-open-window')], ['F98', '2098-08-01', 'Open the window']);
+    [p.text('bu-term'), p.$('bu-opens').value, p.text('btn-open-window')], ['Fall 2098', '2098-08-01', 'Open the window']);
   p.$('bu-opens').value = localToday();
   p.$('btn-open-window').fire('click');
   return flush().then(function () {
@@ -1014,6 +1067,493 @@ t(function () { var w = world(); delete w.updateWindows; return page({ me: ADMIN
       [p.$('btn-open-window').disabled, p.text('btn-open-window')], [false, 'Change the opening day']);
   });
 }); });
+
+// ── 8. The numbers are the ones Start always wrote: a chapter with everybody in it, closing S27 (12 hours split 4 and 8,
+// 5 PD hours). WAS is what the Start before the names, ticks and second reading (main, 6a40bd3) wrote for it, copied from a run;
+// only the notes say Spring 2027 now, where they said S27. ──
+function hoursRow(hours, kind, status, date) { return { hours: hours, kind: kind, status: status || 'approved', date: date || '2027-03-10', eventName: 'Example drive', countsAsEvent: true, submittedAt: '2027-03-11T15:00:00.000Z' }; }
+function pdRow(hours, status) { return { hours: hours, kind: 'interview', title: 'Example Works', status: status || 'approved', submittedAt: '2027-03-11T15:00:00.000Z' }; }
+function everybody() {
+  var who = {
+    N1: ['Ada Wren', 'active', { pledgedIn: 'S27' }],      // new brother: pledged S27
+    P1: ['Bo Yarrow', 'pnm'], P2: ['Cleo Zane', 'pnm'],    // a pledge, and one initiated only after Start
+    L1: ['Dov Alder', 'active', { pledgedIn: 'F26' }],     // initiated late, in S27: owes the hours of a brother
+    C1: ['Eli Birch', 'active'], C2: ['Fay Cedar', 'coop'],   // leaves for co-op; comes back from co-op by the update
+    C3: ['Gus Dogwood', 'active'],                         // came back from co-op in April, set by hand
+    A1: ['Hal Ebony', 'abroad'], G1: ['Ivy Fir', 'active'], E1: ['Jan Gum', 'active'],   // abroad, graduating, Early Alumnus
+    S1: ['Kai Hazel', 'active'], S2: ['Liv Ironwood', 'active'], S3: ['Mo Juniper', 'active'], S4: ['Nia Koa', 'active'], S5: ['Oz Larch', 'active'],
+    S6: ['Pia Maple', 'active'], X1: ['Quin Nutmeg', 'alumnus'], X2: ['Rex Oak', 'pending']
+  };
+  var w = { settings: { currentTerm: 'S27', policy: { dues: { amount: 250, earlyAlumAmount: 90 } } },
+    terms: { F26: { label: 'Fall 2026', status: 'closed', closedAt: '2027-01-05T15:00:00.000Z' }, S27: { label: 'Spring 2027', status: 'active', startDate: '2027-01-11', endDate: '2027-05-07', duesDueDate: '2027-02-01' } },
+    users: { AD1: { name: 'Jordan Admin', role: 'admin', status: 'active', perms: { admin: true } } }, directory: {},
+    updates: { F27: { C1: { status: 'coop', statusAt: '2027-07-10T15:00:00.000Z', submittedAt: '2027-07-10T15:00:00.000Z' }, C2: { status: 'active', submittedAt: '2027-07-10T15:00:00.000Z' }, S1: { status: 'active', submittedAt: '2027-07-10T15:00:00.000Z' } } },
+    updateWindows: { F27: { opensAt: '2027-07-01', opensAtMs: Date.parse('2027-07-01T04:00:00.000Z'), createdBy: 'AD1', createdAt: '2027-07-01T15:00:00.000Z' } },
+    memberProfiles: { G1: { gradTerm: 'S27' }, S1: { gradTerm: 'S29' } },
+    earlyAlum: { F27: { E1: { decision: 'approved', meetingDate: '2027-04-11', decidedBy: 'AD1', decidedByName: 'Jordan Admin', decidedAt: '2027-04-11T15:00:00.000Z' } } },
+    statusHistory: { C3: { a: { from: 'active', to: 'coop', at: '2027-01-04T15:00:00.000Z', effective: '2027-01-04' }, b: { from: 'coop', to: 'active', at: '2027-04-20T15:00:00.000Z' } }, L1: { a: { from: 'pnm', to: 'active', at: '2027-01-24T15:00:00.000Z' } } },
+    service: { S27: {
+      S1: { a: hoursRow(4, 'internal'), b: hoursRow(4, 'external', 'approved', '2027-03-17'), c: hoursRow(4, 'external', 'approved', '2027-03-24') },   // everything done
+      S2: { a: hoursRow(1, 'internal'), b: hoursRow(10, 'external') },                                                       // enough outside, not inside
+      S3: { a: hoursRow(3.5, 'internal'), b: hoursRow(7.25, 'external'), c: hoursRow(3, 'external', 'denied') },            // part hours
+      S4: { a: hoursRow(4, 'internal'), b: hoursRow(6, 'external'), c: hoursRow(2, 'external', 'pending') },                 // hours still waiting
+      S6: { a: hoursRow(12, '') },                                                                                           // approved before the split was asked
+      C3: { a: hoursRow(2, 'internal', 'approved', '2027-04-25') }, L1: { a: hoursRow(8, 'external') }, N1: { a: hoursRow(2, 'external') }, P1: { a: hoursRow(1, 'internal') }
+    } },
+    pdHours: { S27: { S1: { a: pdRow(5) }, S2: { a: pdRow(2) }, S3: { a: pdRow(4.5) }, S4: { a: pdRow(3), b: pdRow(2, 'pending') }, S6: { a: pdRow(6) }, L1: { a: pdRow(5) } } },
+    ledger: { S27: { S2: { dues_S27: { type: 'charge', item: 'Dues', amount: 250, dueDate: '2027-02-01', date: '2027-01-11', accruesLate: true, demeritsIfLate: 0, createdBy: 'AD1', createdAt: '2027-01-11T15:00:00.000Z' } } } },
+    adjustments: { S27: { S5: { a: { points: 3, reason: 'Example', createdAt: '2027-03-01T15:00:00.000Z' } } } }
+  };
+  Object.keys(who).forEach(function (uid, i) {
+    var p = who[uid];
+    w.directory[uid] = person(p[0], String(600 + i), p[1], p[2]);
+    w.users[uid] = { name: p[0], rollNumber: String(600 + i), status: p[1], role: p[1] === 'pnm' ? 'pnm' : p[1] === 'pending' ? 'pending' : 'brother', email: uid.toLowerCase() + '@example.com' };
+    if (p[2]) w.users[uid].pledgedIn = p[2].pledgedIn;
+  });
+  return w;
+}
+var AUG = '2027-08-10T16:00:00.000Z', F27_DAYS = { start: '2027-08-19', end: '2027-12-10', due: '2027-09-02' };
+var WAS = {
+  C3: [19, 'Service shortfall: 2h (2 internal, 0 external) / 1 events in Spring 2027; PD hours: 0 of 5 in Spring 2027'],
+  L1: [8, 'Service shortfall: 8h (0 internal, 8 external) / 1 events in Spring 2027'],
+  S2: [10, 'Service shortfall: 11h (1 internal, 10 external) / 1 events in Spring 2027; PD hours: 2 of 5 in Spring 2027'],
+  S3: [5.75, 'Service shortfall: 10.75h (3.5 internal, 7.25 external) / 1 events in Spring 2027; PD hours: 4.5 of 5 in Spring 2027'],
+  S4: [8, 'Service shortfall: 10h (4 internal, 6 external) / 1 events in Spring 2027; PD hours: 3 of 5 in Spring 2027'],
+  S5: [23, 'Service shortfall: 0h (0 internal, 0 external) / 0 events in Spring 2027; PD hours: 0 of 5 in Spring 2027'],
+  S6: [4, 'Service shortfall: 12h (0 internal, 0 external) / 1 events in Spring 2027']
+};
+/** Sets the clock for one test and puts it back after. */
+function at(when, fn) { t(function () { clock = when; return Promise.resolve(fn()).then(function () { clock = NOW; }); }); }
+function rollsOf(u, id) { var out = {}; keys(u, 'rollover/' + id + '/').forEach(function (k) { out[k.split('/')[2]] = [u[k].points, u[k].note]; }); return out; }
+at(AUG, function () { return page({ me: ADMIN, world: everybody() }).then(function (p) {
+  return p.preview(F27_DAYS).then(function () {
+    eq('everybody: who pledged in Spring 2027 starts at 0, by name', p.group('nt-zero'), ['Ada Wren']);
+    eq('everybody: who stays a pledge, by name', p.group('nt-pledges'), ['Bo Yarrow', 'Cleo Zane']);
+    eq('everybody: the note under the pledges', p.q('#nt-pledges .step-hint')[0].textContent,
+      'Initiated already? Make them Active on User Management first, then press Preview again. Initiated later? Make them Active then and choose "initiated late". Do not charge them PNM dues again.');
+    eq('everybody: who carries demerits in: the one with hours waiting first, then by points and name; not the pledges, who leaves for or comes back from co-op, is abroad, graduates, is an Early Alumnus or has done it all',
+      p.group('nt-carriers'), ['Nia Koa', 'Oz Larch', 'Gus Dogwood', 'Liv Ironwood', 'Dov Alder', 'Mo Juniper', 'Pia Maple']);
+    eq('everybody: a row: the hours with those waiting, internal and external, events, PD', p.carrier('Nia Koa'), 'Nia Koa | +8 | 10 h, 2 h waiting | 4 internal, 6 external | 1 event | 3 h PD, 2 h waiting');
+    eq('everybody: what the ticks do, and that hours are still waiting, stands above the list', p.q('#nt-carriers .step-hint')[0].textContent,
+      'They fell short of what Spring 2027 asks for. Take the tick off and that person carries nothing. First come those with hours still waiting: approve or deny them, then press Preview again.');
+    eq('everybody: a brother set back to Active by hand in April: the row says until when they were away, and leaves it to the officer', p.carrier('Gus Dogwood'),
+      'Gus Dogwood | +19 | 2 h | 2 internal, 0 external | 1 event | 0 h PD | Co-op until Apr 20. They may not have owed these hours: you decide.');
+    eq('everybody: initiated late in the closing semester: no such line (a pledge is not away)', p.carrier('Dov Alder'), 'Dov Alder | +8 | 8 h | 0 internal, 8 external | 1 event');
+    eq('everybody: the total', /^7 brothers would carry service and PD shortfall demerits into Fall 2027 \(77\.75 points total\)\./.test(p.text('nt-lead')), true);
+    var order = p.$('nt-preview').children.map(function (e) { return e.id; }).filter(function (x) { return /^nt-(open|zero|pledges|carriers|st-list|away|alumni)$/.test(x); });
+    eq('everybody: the order: still open, start at 0, still pledges, carry demerits, statuses, still away', order, ['nt-open', 'nt-zero', 'nt-pledges', 'nt-carriers', 'nt-st-list', 'nt-away']);
+    return p.start();
+  }).then(function () {
+    var u = p.startUpdate();
+    eq('everybody: the roll-overs Start writes: the points main wrote, and its notes with the name of the semester', rollsOf(u, 'F27'), WAS);
+    eq('everybody: the closed semester keeps who was on pledge rules', p.db.read('terms/S27/pnm'), { N1: true, P1: true, P2: true });
+    eq('everybody: the log', p.db.read('changeLog/F27/' + Object.keys(p.db.read('changeLog/F27'))[0]).detail, 'Started Fall 2027 from Spring 2027: 7 roll-overs, dues charged, 1 balance carried, 4 statuses changed');
+  });
+}); });
+
+// ── 9. Somebody left out: the tick under "Carry demerits in" ──
+at(AUG, function () { return page({ me: ADMIN, world: everybody() }).then(function (p) {
+  return p.preview(F27_DAYS).then(function () {
+    eq('ticks: on for everyone at first', p.q('.nt-tick').map(function (b) { return b.checked; }), [true, true, true, true, true, true, true]);
+    p.tick('C3', false);
+    eq('ticks: one off: the line counts them out, with their points', p.text('nt-lead'), '6 brothers would carry service and PD shortfall demerits into Fall 2027 (58.75 points total). 1 is left out and carries nothing.');
+    return p.preview(F27_DAYS);
+  }).then(function () {
+    eq('ticks: Preview again keeps the tick off', [p.q('.nt-tick').filter(function (b) { return !b.checked; }).map(function (b) { return b.getAttribute('data-uid'); }), /1 is left out/.test(p.text('nt-lead'))], [['C3'], true]);
+    p.tick('S5', false); p.tick('S5', true);
+    return p.start();
+  }).then(function () {
+    var u = p.startUpdate(), want = JSON.parse(JSON.stringify(WAS)); delete want.C3;
+    eq('ticks: Start writes everyone else and nothing for the one left out', rollsOf(u, 'F27'), want);
+    eq('ticks: the question says how many were left out', p.log.confirms[0].split('\n')[3], '6 brothers carry demerits in, everyone else starts at 0. You left out 1 person, who carries nothing.');
+    eq('ticks: the log counts them, with no name', p.db.read('changeLog/F27/' + Object.keys(p.db.read('changeLog/F27'))[0]).detail, 'Started Fall 2027 from Spring 2027: 6 roll-overs, 1 left out, dues charged, 1 balance carried, 4 statuses changed');
+  });
+}); });
+at(AUG, function () { return page({ me: ADMIN, world: everybody() }).then(function (p) {
+  return p.preview(F27_DAYS).then(function () {
+    Object.keys(WAS).forEach(function (uid) { p.tick(uid, false); });
+    eq('ticks: everybody off', p.text('nt-lead'), 'No brother would carry service and PD shortfall demerits into Fall 2027. 7 are left out and carry nothing.');
+    return p.start();
+  }).then(function () {
+    eq('ticks: everybody off: no roll-over at all, and the question and the log say so', [rollsOf(p.startUpdate(), 'F27'), p.log.confirms[0].split('\n')[3], /: 0 roll-overs, 7 left out,/.test(p.db.read('changeLog/F27/' + Object.keys(p.db.read('changeLog/F27'))[0]).detail)],
+      [{}, 'Everyone starts at 0 demerits. You left out 7 people, who carry nothing.', true]);
+  });
+}); });
+
+// ── 10. The roll-over box not ticked: the preview, the question and the log all say nobody carries demerits in ──
+t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
+  return p.preview().then(function () {
+    p.$('nt-rollover').checked = false; p.$('nt-rollover').fire('change');
+    eq('roll-over box off: the preview says nobody carries, at once, and the ticks cannot be pressed',
+      [p.text('nt-lead'), p.q('.nt-tick').map(function (b) { return b.disabled; })], ['The roll-over box is not ticked: nobody carries demerits into Spring 2027. 2 brothers fell short.', [true, true]]);
+    return p.start();
+  }).then(function () {
+    var line = p.db.read('changeLog/S27'), said = line[Object.keys(line)[0]].detail;
+    eq('roll-over box off: the question, the log and what is written', [p.log.confirms[0].split('\n')[3], said, keys(p.startUpdate(), 'rollover/')],
+      ['The roll-over box is not ticked: nobody carries demerits in, everyone starts at 0.', 'Started Spring 2027 from Fall 2026: nobody carried demerits in (box not ticked), dues charged, 1 balance carried, 4 statuses changed', []]);
+  });
+}); });
+t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
+  return p.preview().then(function () {
+    p.$('nt-rollover').checked = false; p.$('nt-rollover').fire('change');
+    p.$('nt-rollover').checked = true; p.$('nt-rollover').fire('change');
+    eq('roll-over box on again: the ticks and the line are back', [/^2 brothers would carry/.test(p.text('nt-lead')), p.q('.nt-tick').map(function (b) { return b.disabled; })], [true, [false, false]]);
+  });
+}); });
+
+// The live Fall 2026 record's label is only its code. A brother reads the carried balance on Stats.
+t(function () { var w = world(); w.terms.F26.label = 'F26'; return page({ me: ADMIN, world: w }).then(function (p) {
+  return p.preview().then(function () { return p.start(); }).then(function () {
+    eq('the balance that moves over is named after the semester, not its code', p.db.read('ledger/S27/U8/balance_F26/item'), 'Fall 2026 balance');
+  });
+}); });
+
+// ── 11. "Pledged Fall 2026: start at 0": for a new brother nobody marked. Admins only ──
+t(function () { return Promise.all([page({ me: ADMIN, world: quietWorld() }), page({ me: EXEC, world: quietWorld() })]).then(function (ps) {
+  return Promise.all(ps.map(function (p) { return p.preview(); })).then(function () {
+    var p = ps[0], b = p.q('.nt-pledged[data-uid="U5"]')[0];
+    eq('pledged: an admin has the button in every row, exec without admin does not (only an admin may write accounts)', [p.q('.nt-pledged').length, ps[1].q('.nt-pledged').length, ps[1].q('.nt-tick').length], [5, 0, 5]);
+    eq('pledged: its text, and a name for a screen reader', [b.textContent, b.getAttribute('aria-label')], ['Pledged Fall 2026: start at 0', 'Pledged Fall 2026: start at 0, Emery Gale']);
+    p.tick('U8', false);
+    b.fire('click');
+    return flush().then(flush).then(function () {
+      eq('pledged: asks, saves Pledged in for the closing semester, and nothing else about them changes',
+        [p.log.confirms, p.db.read('users/U5/pledgedIn'), p.db.read('directory/U5/pledgedIn'), p.db.read('users/U5/status'), p.db.read('settings/currentTerm')],
+        [['Did Emery Gale pledge in Fall 2026?\n\nThey then start Spring 2027 at 0 demerits, and Fall 2026 asks them for the pledge hours. This is saved now.'], 'F26', 'F26', 'active', 'F26']);
+      eq('pledged: the preview is made again: they start at 0 and carry nothing, and the other tick is still off',
+        [p.group('nt-zero'), p.group('nt-carriers').indexOf('Emery Gale'), p.q('.nt-tick').filter(function (x) { return !x.checked; }).length, p.hidden('btn-start-term')], [['Emery Gale', 'Jules Lark'], -1, 1, false]);
+      return p.start();
+    }).then(function () {
+      eq('pledged: Start writes no roll-over for them, and Fall 2026 keeps them as a pledge', [p.db.read('rollover/S27/U5'), p.db.read('terms/F26/pnm')], [null, { U5: true, U6: true, U10: true }]);
+    });
+  });
+}); });
+t(function () { return page({ me: ADMIN, world: quietWorld(), confirm: function (m, db) { db.firebase.database().ref('settings/currentTerm').set('S27'); return true; } }).then(function (p) {
+  return p.preview().then(function () { p.q('.nt-pledged[data-uid="U5"]')[0].fire('click'); return flush(); }).then(function () {
+    eq('pledged, on a page left open while the semester was started elsewhere: nothing saved, and it says why', [p.db.read('users/U5/pledgedIn'), p.db.log.updates.length, /^Spring 2027 has started\./.test(p.text('nt-status'))], [null, 0, true]);
+  });
+}); });
+t(function () { return page({ me: ADMIN, world: quietWorld(), confirm: false }).then(function (p) {
+  return p.preview().then(function () { p.q('.nt-pledged[data-uid="U5"]')[0].fire('click'); return flush(); }).then(function () {
+    eq('pledged: Cancel saves nothing', [p.db.log.updates.length, p.db.read('users/U5/pledgedIn')], [0, null]);
+  });
+}); });
+
+// ── 12. Alumni who still have access ──
+t(function () {
+  var w = world();
+  w.users.U3.positions = w.directory.U3.positions = { treasurer: true, scribe: true };   // graduates, still Treasurer and Scribe
+  w.users.U4.role = 'admin';                                                            // Early Alumnus, made an admin by hand
+  w.users.U1.positions = w.directory.U1.positions = { marshal: true };                  // leaves for co-op: not Alumni, not listed
+  w.users.U7.positions = w.directory.U7.positions = { historian: true };                // Alumni already: no change at this Start
+  return Promise.all([page({ me: ADMIN, world: w }), page({ me: EXEC, world: w }), page({ me: ADMIN, world: world() }), page({ me: ADMIN, world: w, denied: ['users'] })]).then(function (ps) {
+    return Promise.all(ps.map(function (p) { return p.preview(); })).then(function () {
+      var p = ps[0];
+      eq('alumni with access: who becomes Alumni and keeps a position or is an admin, with what they hold',
+        p.q('#nt-alumni li').map(function (li) { return li.children.map(function (e) { return e.textContent; }); }), [['Casey Dune', 'Treasurer, Scribe'], ['Drew Elm', 'Admin']]);
+      eq('alumni with access: where to take it away', [p.q('#nt-alumni .step-hint')[0].textContent, p.q('#nt-alumni a')[0].getAttribute('href')], ['They keep it after Start until an admin takes it away on User Management.', 'admin']);
+      eq('alumni with access: someone who may not read the accounts sees the positions', ps[1].group('nt-alumni'), ['Casey Dune']);
+      eq('alumni with access: no group when there is nobody', ps[2].$('nt-alumni'), null);
+      eq('alumni with access: the accounts cannot be read now: the preview is still made', [ps[3].group('nt-alumni'), ps[3].hidden('btn-start-term')], [['Casey Dune'], false]);
+      return p.start();
+    }).then(function () { eq('alumni with access: Start takes nothing away by itself', [ps[0].db.read('users/U3/positions'), ps[0].db.read('users/U3/status')], [{ treasurer: true, scribe: true }, 'alumnus']); });
+  });
+});
+
+// ── 13. More in the list of what is still open ──
+function openLines(p) { return p.q('#nt-open li').map(function (li) { return li.textContent; }); }
+t(function () {
+  var w = world();
+  w.events = { F26: { a: { title: 'Chapter 15', date: '2026-12-13', type: 'chapter' }, b: { title: 'Chapter 14', date: '2026-12-06', type: 'chapter' }, c: { title: 'Chapter 13', date: '2026-11-22', type: 'chapter', recorded: true },
+    d: { title: 'Toy drive', date: '2026-12-28', type: 'philanthropy' }, e: { title: 'No day yet', type: 'rush' } } };
+  return page({ me: ADMIN, world: w }).then(function (p) {
+    return p.preview().then(function () {
+      eq('still open: past events with no saved roll, by date and first in the list; not one that is recorded, is today or has no day', [openLines(p)[0], p.q('#nt-open a')[0].getAttribute('href')],
+        ['2 past events have no saved roll (Attendance): Chapter 14 (Dec 6), Chapter 15 (Dec 13). After Start the roll can never be saved. Remove an event that did not take place.', 'attendance']);
+    });
+  });
+});
+var ASKED_NOBODY = 'The Spring 2027 update window was never opened, so nobody was asked about co-op, going abroad or graduating: open it in the Brother updates card above. After Start it is too late.';
+[['never opened', function (w) { delete w.updateWindows; }, [], ASKED_NOBODY],
+  ['opens later', function (w) { w.updateWindows.S27 = { opensAt: '2027-01-02', opensAtMs: Date.parse('2027-01-02T05:00:00.000Z') }; w.updates = {}; }, [], 'The Spring 2027 update window opens on Jan 2, 2027, so nobody has been asked yet.'],
+  ['open, and nobody has answered', function (w) { w.updates = {}; }, [], 'Nobody has answered the Spring 2027 update.'],
+  ['open, and some have answered', function () {}, [], undefined],
+  ['cannot be read (the card above says so)', function (w) { delete w.updateWindows; }, ['updateWindows'], undefined]
+].forEach(function (c) {
+  t(function () { var w = world(); c[1](w); return page({ me: ADMIN, world: w, denied: c[2] }).then(function (p) {
+    return p.preview().then(function () { eq('still open: the update window: ' + c[0], openLines(p).filter(function (x) { return / update( window|\.)/.test(x); })[0], c[3]); });
+  }); });
+});
+
+// ── 14. The semester is the next one, never typed; the days start as a suggestion and wrong ones are refused by name ──
+t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
+  eq('next semester: its name and code are shown, and there is no box for either', [p.text('nt-next'), p.$('nt-id'), p.$('nt-label')], ['Spring 2027 (S27)', null, null]);
+  eq('next semester: suggested days, and none for the dues: late fees would count from a guess', [p.$('nt-start').value, p.$('nt-end').value, p.$('nt-due').value], ['2027-01-11', '2027-05-07', '']);
+  return p.preview({ due: '' }).then(function () {
+    eq('no Dues due: the preview says that nobody is charged now, and who does it later', p.text('nt-duesline'), ' Dues due is empty, so no dues are charged at Start. The Treasurer can charge them later.');
+    return p.start();
+  }).then(function () { eq('no Dues due: Start charges nobody and stores no day', [/\nNo dues are charged\./.test(p.log.confirms[0]), duesPaths(p.startUpdate()), p.db.read('terms/S27/duesDueDate')], [true, [], null]); });
+}); });
+t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
+  eq('before January 1: no reminder on the page', p.hidden('sm-due'), true);
+}); });
+[['the year is wrong', { start: '2026-01-12' }, 'Starts: Jan 12, 2026 is not in Spring 2027. Pick a day from January to May 2027.'],
+  ['the end before the start', { end: '2027-01-04' }, 'Ends: Jan 4, 2027 is not after the first day, Jan 11, 2027.'],
+  ['the end in the next half year', { end: '2027-12-10' }, 'Ends: Dec 10, 2027 is too late for Spring 2027. Pick a day up to June 30, 2027.'],
+  ['dues due last year', { due: '2026-02-01' }, 'Dues due: Feb 1, 2026 is not after today. Pick a later day, so that nobody owes late fees at once.'],
+  ['dues due today', { due: '2026-12-28' }, 'Dues due: Dec 28, 2026 is not after today. Pick a later day, so that nobody owes late fees at once.'],
+  ['dues due before the month it starts in', { due: '2026-12-30' }, 'Dues due: Dec 30, 2026 is before the month Spring 2027 starts in.'],
+  ['dues due next year', { due: '2028-02-01' }, 'Dues due: Feb 1, 2028 is after the last day of Spring 2027, May 7, 2027.']
+].forEach(function (c) {
+  t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
+    return p.preview().then(function () { return p.preview(c[1]); }).then(function () {
+      eq('days, ' + c[0] + ': Preview names the day and why, and an earlier preview is gone', [p.text('nt-status'), p.$('nt-status').className, p.hidden('btn-start-term'), p.text('nt-preview')], [c[2], 'status-line error', true, '']);
+    });
+  }); });
+  t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
+    return p.preview().then(function () {   // the day changed between Preview and Start
+      Object.keys(c[1]).forEach(function (k) { p.$('nt-' + k).value = c[1][k]; });
+      return p.start();
+    }).then(function () { eq('days, ' + c[0] + ': Start refuses the same, asks nothing and writes nothing', [p.text('nt-status'), p.log.confirms.length, p.db.log.updates.length], [c[2], 0, 0]); });
+  }); });
+});
+t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
+  p.$('nt-start').validity.badInput = true; p.$('nt-start').value = '';
+  p.$('btn-preview-term').fire('click');
+  return flush().then(function () { eq('days: one typed halfway is not taken for an empty one', p.text('nt-status'), 'Starts is not a whole date.'); });
+}); });
+at('2027-01-03T17:00:00.000Z', function () {
+  var chair = { uid: 'SC1', name: 'Sky Scribe', email: 'sc1@example.com', role: 'brother', perms: { attendance: true } };
+  return Promise.all([page({ me: ADMIN, world: world() }), page({ me: chair, world: world() })]).then(function (ps) {
+    eq('from January 1 until it is started: the page says so, to those who may start it',
+      [ps[0].text('sm-due'), ps[0].hidden('sm-due'), ps[1].hidden('sm-due'), ps[1].hidden('card-newterm')], ['Spring 2027 has not been started yet. Until it is, everything counts for Fall 2026.', false, true, true]);
+  });
+});
+t(function () { var w = world(); return page({ me: ADMIN, world: w }).then(function (p) {
+  p.db.firebase.database().ref('settings/currentTerm').set('S27'); p.db.firebase.database().ref('terms/S27').set({ label: 'Spring 2027', status: 'active' });
+  return p.preview().then(function () { eq('Preview on a page left open after another Start: refused, no Start button', [p.text('nt-status'), p.hidden('btn-start-term')], ['Spring 2027 has already been started. Reload the page.', true]); });
+}); });
+
+// ── 15. Start never uses an old number: it reads and works everything out again ──
+function between(change) { return function (m, db) { change(db.firebase.database()); return true; }; }
+at(AUG, function () { return page({ me: ADMIN, world: everybody(), confirm: between(function (r) { r.ref('service/S27/S4/c/status').set('approved'); }) }).then(function (p) {
+  return p.preview(F27_DAYS).then(function () { return p.start(); }).then(function () {
+    eq('fresh numbers: hours approved after the preview: nothing written, Preview again', [p.db.log.updates.length, p.text('nt-status'), p.db.read('settings/currentTerm')], [0, 'What Start changes in Fall 2027 is different now from the preview, so nothing was started. Press Preview again.', 'S27']);
+    return p.preview(F27_DAYS);
+  }).then(function () { eq('fresh numbers: the new preview has the new points, and nobody is waiting for service hours', p.carrier('Nia Koa'), 'Nia Koa | +6 | 12 h | 4 internal, 8 external | 1 event | 3 h PD, 2 h waiting'); });
+}); });
+at(AUG, function () { return page({ me: ADMIN, world: everybody(), confirm: between(function (r) { r.ref('service/S27/S5/x').set(hoursRow(1, 'external', 'pending')); }) }).then(function (p) {
+  return p.preview(F27_DAYS).then(function () { return p.start(); }).then(function () {
+    eq('fresh numbers: an entry only sent after the preview changes no points, so Start goes ahead', [p.db.log.updates.length, rollsOf(p.startUpdate(), 'F27')], [1, WAS]);
+  });
+}); });
+at(AUG, function () { return page({ me: ADMIN, world: everybody(), confirm: between(function (r) { r.ref('directory/S5/pledgedIn').set('S27'); }) }).then(function (p) {
+  return p.preview(F27_DAYS).then(function () { return p.start(); }).then(function () { eq('fresh numbers: somebody marked as pledged in Spring 2027 after the preview: nothing written', p.db.log.updates.length, 0); });
+}); });
+t(function () { return page({ me: ADMIN, world: world(), confirm: between(function (r) { r.ref('settings/policy/dues/amount').set(275); }) }).then(function (p) {
+  return p.preview().then(function () { return p.start(); }).then(function () {
+    eq('fresh numbers: the dues amount changed in Chapter Settings after the preview: nothing written', [p.db.log.updates.length, p.text('nt-status')], [0, STALE_PREVIEW]);
+    return p.preview();
+  }).then(function () { eq('fresh numbers: the new preview shows the new amount', /dues of \$275,/.test(p.text('nt-duesline')), true); });
+}); });
+t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
+  return p.preview().then(function () { p.$('btn-draft-add').fire('click'); return p.start(); }).then(function () {
+    eq('fresh numbers: working on the event list after the preview changes nothing: Start goes ahead', [p.db.log.updates.length, p.text('nt-status')], [1, 'Started Spring 2027. 4 statuses changed. Now schedule its events.']);
+  });
+}); });
+t(function () {
+  var refuse = false;
+  return page({ me: ADMIN, world: world(), denied: function (q) { return refuse && q === 'service/F26'; }, confirm: function () { refuse = true; return true; } }).then(function (p) {
+    return p.preview().then(function () { return p.start(); }).then(function () {
+      eq('fresh numbers: the service hours cannot be read at Start: nothing written (nobody carries a total worked out without them)', [p.db.log.updates.length, p.db.read('settings/currentTerm'), p.$('nt-status').className], [0, 'F26', 'status-line error']);
+    });
+  });
+});
+t(function () { return page({ me: ADMIN, world: world(), hold: ['terms'] }).then(function (p) {
+  p.db.release();
+  return flush().then(function () { return p.preview(); }).then(function () {
+    eq('while Preview reads: both buttons are locked', [p.$('btn-preview-term').disabled, p.$('btn-start-term').disabled, p.text('nt-status')], [true, true, 'Computing…']);
+    p.db.release(); return flush();
+  }).then(function () {
+    eq('Preview is in: unlocked', [p.$('btn-preview-term').disabled, p.$('btn-start-term').disabled, p.q('.nt-tick')[0].disabled], [false, false, false]);
+    return p.start();
+  }).then(function () {
+    eq('while Start reads again: everything on the card is locked', [p.$('btn-preview-term').disabled, p.$('btn-start-term').disabled, p.q('.nt-tick')[0].disabled, p.q('.nt-pledged')[0].disabled, p.text('nt-status')], [true, true, true, true, 'Starting Spring 2027…']);
+    p.$('btn-start-term').disabled = false; p.$('btn-start-term').fire('click');   // pressed again anyway
+    p.db.release(); return flush();
+  }).then(function () { p.db.release(); return flush(); }).then(function () {
+    eq('Start pressed twice: asked once, written once, and still locked until the page reloads', [p.log.confirms.length, p.db.log.updates.length, p.$('btn-preview-term').disabled], [1, 1, true]);
+  });
+}); });
+
+function doc(p) { return p.$('page-body').ownerDocument; }
+// ── 16. "Change the dates" of the current semester: admin, settings or finance (the terms rule) ──
+var FINANCE_ONLY = { uid: 'TR2', name: 'Teo Ledger', email: 'tr2@example.com', role: 'brother', perms: { finance: true, attendance: true } };
+var ROLL_ONLY = { uid: 'SC1', name: 'Sky Scribe', email: 'sc1@example.com', role: 'brother', perms: { attendance: true } };
+t(function () { return Promise.all([ADMIN, SETTINGS_ONLY, FINANCE_ONLY, ROLL_ONLY].map(function (me) { return page({ me: me, world: world() }); })).then(function (ps) {
+  eq('dates: the button for those the rules let write a semester, not for who only takes attendance', ps.map(function (p) { return p.hidden('btn-dates'); }), [false, false, false, true]);
+  var p = ps[0];
+  p.$('btn-dates').fire('click');
+  eq('dates: the keyboard goes on in the form, and back to the button after Cancel', [doc(p).activeElement === p.$('sd-start'), p.$('btn-dates-cancel').fire('click'), doc(p).activeElement === p.$('btn-dates')], [true, undefined, true]);
+  eq('dates and Start: a screen reader hears how it went', ['sd-status', 'nt-status'].map(function (id) { return p.$(id).getAttribute('role'); }), ['status', 'status']);
+  p.$('btn-dates').fire('click');
+  eq('dates: the form opens with the days it has', [p.hidden('sm-dates'), p.hidden('btn-dates'), p.$('sd-start').value, p.$('sd-end').value], [false, true, '2026-08-20', '2026-12-12']);
+  function save(start, end) { p.$('sd-start').value = start; p.$('sd-end').value = end; p.$('btn-dates-save').fire('click'); return flush(); }
+  return save('2025-08-20', '2026-12-12').then(function () {
+    eq('dates: the same checks', [p.text('sd-status'), p.log.confirms.length], ['Starts: Aug 20, 2025 is not in Fall 2026. Pick a day from August to December 2026.', 0]);
+    return save('2026-08-20', '2026-12-12');
+  }).then(function () { eq('dates: no change asks and writes nothing', [p.text('sd-status'), p.log.confirms.length, p.db.log.updates.length], ['These are the dates it has already.', 0, 0]); return save('2026-08-25', '2026-12-18'); }).then(function () {
+    eq('dates: the question says what it does to hours', p.log.confirms, ['Set Fall 2026 to Aug 25, 2026 to Dec 18, 2026?\n\nHours dated before Aug 25, 2026 are then refused.']);
+    eq('dates: only the two days are written, nothing else of the semester', [p.db.log.updates, p.db.read('terms/F26')], [[{ 'terms/F26/startDate': '2026-08-25', 'terms/F26/endDate': '2026-12-18' }], { label: 'Fall 2026', status: 'active', startDate: '2026-08-25', endDate: '2026-12-18' }]);
+    var l = p.db.read('changeLog/F26'), row = l[Object.keys(l)[0]];
+    eq('dates: a line in the change log, old and new', [row.type, row.detail, row.byName], ['term', 'Changed the dates of Fall 2026: starts Aug 25, 2026 (was Aug 20, 2026), ends Dec 18, 2026 (was Dec 12, 2026)', 'Jordan Admin']);
+    eq('dates: the form closes and the line above has the new days', [p.text('sd-status'), p.hidden('sm-dates'), p.hidden('btn-dates'), /^From Aug 25 to Dec 18 · /.test(p.text('sm-summary'))], ['Saved.', true, false, true]);
+    eq('dates: and the keyboard is at the button again', doc(p).activeElement === p.$('btn-dates'), true);
+    p.db.firebase.database().ref('settings/currentTerm').set('S27');
+    p.$('btn-dates').fire('click');
+    return save('2026-08-26', '2026-12-18');
+  }).then(function () { eq('dates, on a page left open after Start: nothing written', [p.db.log.updates.length, /^Spring 2027 has started\./.test(p.text('sd-status')), p.db.read('terms/F26/startDate')], [1, true, '2026-08-25']); });
+}); });
+
+// ── 17. Weeks with no meeting: a day that cannot be read is named, and nothing is added ──
+t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
+  function fill(skip) { p.$('wk-first').value = '2027-03-01'; p.$('wk-last').value = '2027-03-29'; p.$('wk-day').value = '1'; p.$('wk-skip').value = skip; p.$('btn-wk-fill').fire('click'); return p.q('#draft-tbody tr').filter(function (r) { return r.querySelector('input'); }).length; }
+  eq('skipped weeks: the example is a day of this semester', p.$('wk-skip').getAttribute('placeholder'), 'e.g. 2026-11-29');
+  eq('skipped weeks: one that cannot be read is named and nothing is added', [fill('2027-03-08, March 15, 2027-02-30'), p.text('draft-status')],
+    [0, 'Weeks with no meeting: "March 15", "2027-02-30" cannot be read as a date. Type it like 2027-03-01. Nothing was added.']);
+  eq('skipped weeks: a day of a week off that is no meeting day is named: it would skip nothing', [fill('2027-03-08, 2027-03-16, 2027-04-05'), p.text('draft-status')],
+    [0, 'Weeks with no meeting: there is no meeting on Mar 16, 2027 or Apr 5, 2027. Type the day the meeting would be. Nothing was added.']);
+  eq('skipped weeks: both ways of writing a day are taken', fill('2027-03-08, 3/15/2027'), 3);
+}); });
+
+t(function () { return page({ me: ADMIN, world: world(), confirm: true }).then(function (p) {
+  p.$('wk-first').value = '2026-12-29'; p.$('wk-last').value = '2026-12-29'; p.$('wk-day').value = '2'; p.$('btn-wk-fill').fire('click');
+  p.db.firebase.database().ref('settings/currentTerm').set('S27');
+  p.$('btn-draft-create').fire('click');
+  return flush().then(function () { eq('creating events on a page left open after Start: nothing lands in the closed semester, and it says why', [p.db.log.updates.length, p.db.read('events/F26'), /^Spring 2027 has started\./.test(p.text('draft-status'))], [0, null, true]); });
+}); });
+t(function () {
+  var refuse = false;
+  return page({ me: ADMIN, world: world(), denied: function (q) { return refuse && q === 'users'; }, confirm: function () { refuse = true; return true; } }).then(function (p) {
+    return p.preview().then(function () { return p.start(); }).then(function () {
+      eq('the accounts cannot be read at Start while statuses change: nothing written, and it says so', [p.db.log.updates.length, p.text('nt-status')], [0, 'The accounts could not be read, so nothing was started. Try again.']);
+    });
+  });
+});
+
+// ── 18. Five semesters in a row through the page: the name, code and days fill themselves in, and whoever pledged in the
+// closing semester starts the next one at 0, however few hours they have ──
+t(function () {
+  var w = world(), chainNames = [['S27', 'Spring 2027', '2026-12-28'], ['F27', 'Fall 2027', '2027-08-05'], ['S28', 'Spring 2028', '2028-01-04'], ['F28', 'Fall 2028', '2028-08-02']];
+  var days = { S27: ['2027-01-11', '2027-05-07', ''], F27: ['2027-08-16', '2027-12-10', ''], S28: ['2028-01-10', '2028-05-05', ''], F28: ['2028-08-21', '2028-12-08', ''] };
+  w.memberProfiles = {}; w.earlyAlum = {}; w.updateWindows = {}; w.updates = {};
+  return chainNames.reduce(function (c, s, i) {
+    return c.then(function () {
+      clock = s[2] + 'T17:00:00.000Z';
+      return page({ me: ADMIN, world: w }).then(function (p) {
+        eq('in a row, ' + s[1] + ': the name, the code and the days', [p.text('nt-next'), p.$('nt-start').value, p.$('nt-end').value, p.$('nt-due').value], [s[1] + ' (' + s[0] + ')'].concat(days[s[0]]));
+        p.$('btn-preview-term').fire('click');
+        return flush().then(function () { return p.start(); }).then(function () {
+          var news = p.group('nt-zero'), u = p.startUpdate() || {}, dir = p.db.read('directory'), old = i ? chainNames[i - 1][0] : 'F26';
+          var pledged = Object.keys(dir).filter(function (uid) { return dir[uid].pledgedIn === old; });
+          eq('in a row, ' + s[1] + ': started with its own name; the brothers who pledged in the closing semester are named and carry nothing; the others do',
+            [p.db.read('settings/currentTerm'), p.db.read('terms/' + s[0] + '/label'), news, pledged.filter(function (uid) { return u['rollover/' + s[0] + '/' + uid]; }), keys(u, 'rollover/').length > 0], [s[0], s[1], pledged.map(function (uid) { return dir[uid].name; }).sort(), [], true]);
+          w = p.db.read('');
+          // The next semester's pledge is initiated in it, with no hours at all.
+          var uid = 'NB' + i;
+          w.directory[uid] = person('Newt Pledge ' + (i + 1), String(700 + i), 'active', { pledgedIn: s[0] });
+          w.users[uid] = { name: 'Newt Pledge ' + (i + 1), rollNumber: String(700 + i), status: 'active', role: 'brother', email: uid.toLowerCase() + '@example.com', pledgedIn: s[0] };
+        });
+      });
+    });
+  }, Promise.resolve()).then(function () { clock = NOW; });
+});
+
+// ── 19. Still Co-op or Abroad after Start with no update sent: nobody can know whether they are back ──
+function away() {
+  var w = world();
+  [['U11', 'Kim Moss', 'coop'], ['U12', 'Lou Nash', 'abroad'], ['U13', 'Max Orr', 'coop'], ['U14', 'Noa Pell', 'abroad']].forEach(function (x) { w.directory[x[0]] = person(x[1], '5' + x[0].slice(1), x[2]); w.users[x[0]] = { name: x[1], status: x[2], role: 'brother' }; });
+  w.updates.S27.U13 = { status: 'coop', submittedAt: SENT }; w.updates.S27.U14 = { status: 'active', submittedAt: SENT };
+  return w;
+}
+t(function () { return Promise.all([page({ me: ADMIN, world: away() }), page({ me: ADMIN, world: world() }), page({ me: ADMIN, world: away(), denied: ['updates'] })]).then(function (ps) {
+  return Promise.all(ps.map(function (p) { return p.preview(); })).then(function () {
+    var p = ps[0], box = p.$('nt-away');
+    eq('still away: who sent no update is named; not who said they stay, nor who comes back', [box.querySelector('h3').textContent, p.group('nt-away')], ['Still Co-op or Abroad: no update sent 2', ['Kim Moss', 'Lou Nash']]);
+    eq('still away: what to do, with the page to do it on', [box.querySelector('.step-hint').textContent, box.querySelector('a').getAttribute('href')],
+      ['Start leaves them as they are. Is somebody back? Fill in their update on Brother updates (the update window has to be open), then press Preview again.', '/portal/brother-updates']);
+    eq('still away: no group when there is nobody, or when the updates cannot be read', [ps[1].$('nt-away'), ps[2].$('nt-away')], [null, null]);
+    return p.start();
+  }).then(function () { eq('still away: Start leaves them as they are, without dues', [ps[0].db.read('users/U11/status'), ps[0].db.read('users/U12/status'), ps[0].db.read('ledger/S27/U11')], ['coop', 'abroad', null]); });
+}); });
+
+// ── 20. A sign-up approved just before Start had no way to send hours: said in their row ──
+t(function () {
+  var w = quietWorld(); w.statusHistory.U8 = { a: { from: 'pending', to: 'active', at: '2026-12-20T15:00:00.000Z' } };
+  return page({ me: ADMIN, world: w }).then(function (p) {
+    return p.preview().then(function () {
+      eq('approved lately: the row says so; the tick stays on, since it is for the officer to decide', [p.carrier('Harper Jun'), p.q('.nt-tick[data-uid="U8"]')[0].checked],
+        ['Harper Jun | +18 | 0 h | 0 events | Their sign-up was approved Dec 20, so they could not send hours here before: you decide.', true]);
+      eq('approved lately: nobody else has that line', p.q('#nt-carriers .stack-row-note').filter(function (e) { return /sign-up/.test(e.textContent); }).length, 1);
+    });
+  });
+});
+
+// ── 21. An event typed while Create saves is not lost, and a row on its way cannot be changed ──
+t(function () { return page({ me: ADMIN, world: world(), hold: ['settings/currentTerm'] }).then(function (p) {
+  function add(title, date) { p.$('btn-draft-add').fire('click'); var r = p.q('#draft-tbody tr'), tr = r[r.length - 1]; tr.querySelector('.d-title').value = title; tr.querySelector('.d-title').fire('input'); tr.querySelector('.d-date').value = date; tr.querySelector('.d-date').fire('change'); }
+  function titles() { return p.q('#draft-tbody .d-title').map(function (i) { return [i.value, i.disabled]; }); }
+  p.db.release();
+  return flush().then(function () {
+    add('Rush 1', '2027-01-20'); p.$('btn-draft-create').fire('click');
+    add('Rush 2', '2027-01-27');
+    eq('while Create saves: the row on its way is locked, a new one is not, and the list cannot be cleared', [titles(), p.$('btn-draft-create').disabled, p.$('btn-draft-clear').disabled, p.q('#draft-tbody .d-del').map(function (b) { return b.disabled; })], [[['Rush 1', true], ['Rush 2', false]], true, true, [true, false]]);
+    p.db.release(); return flush();
+  }).then(function () {
+    eq('Create is done: one event, and the row typed meanwhile is still there', [p.text('draft-status'), Object.keys(p.db.read('events/F26')), titles(), p.$('btn-draft-create').disabled], ['Created 1 event.', ['rush_1'], [['Rush 2', false]], false]);
+    var l = p.db.read('changeLog/F26'); eq('... and the log counts it', l[Object.keys(l)[0]].detail, 'Scheduled 1 event from Semester Setup');
+  });
+}); });
+t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
+  p.$('wk-first').value = p.$('wk-last').value = '2027-03-01'; p.$('wk-day').value = '1'; p.$('btn-wk-fill').fire('click');
+  eq('one weekly meeting is one meeting', p.text('draft-status'), 'Added 1 meeting to the list. Review, then press Create.');
+}); });
+
+// ── 22. A save the rules refuse is said, and can be tried again ──
+t(function () { var refuse = ['users/U5']; return page({ me: ADMIN, world: quietWorld(), refuse: refuse }).then(function (p) {
+  function press() { p.q('.nt-pledged[data-uid="U5"]')[0].fire('click'); return flush().then(flush); }
+  return p.preview().then(press).then(function () {
+    eq('start at 0, refused: said, nothing saved, and the button works again', [/PERMISSION_DENIED/.test(p.text('nt-status')), p.db.read('users/U5/pledgedIn'), p.q('.nt-pledged[data-uid="U5"]')[0].disabled, p.$('btn-start-term').disabled], [true, null, false, false]);
+    refuse.length = 0; return press();
+  }).then(function () { eq('start at 0, pressed again: saved', p.db.read('users/U5/pledgedIn'), 'F26'); });
+}); });
+t(function () { var refuse = ['terms/F26', 'events/F26']; return page({ me: ADMIN, world: world(), refuse: refuse }).then(function (p) {
+  function dates() { p.$('btn-dates-save').fire('click'); return flush(); }
+  function create() { p.$('btn-draft-create').fire('click'); return flush(); }
+  p.$('btn-dates').fire('click'); p.$('sd-end').value = '2026-12-18';
+  p.$('wk-first').value = p.$('wk-last').value = '2027-03-01'; p.$('wk-day').value = '1'; p.$('btn-wk-fill').fire('click');
+  return dates().then(create).then(function () {
+    eq('Save the dates, refused: said, the form stays with what was typed', [/PERMISSION_DENIED/.test(p.text('sd-status')), p.hidden('sm-dates'), p.$('sd-end').value, p.$('btn-dates-save').disabled], [true, false, '2026-12-18', false]);
+    eq('Create, refused: said, and the list stays and can be changed', [/PERMISSION_DENIED/.test(p.text('draft-status')), p.q('#draft-tbody .d-title').map(function (i) { return i.disabled; }), p.$('btn-draft-create').disabled], [true, [false], false]);
+    refuse.length = 0; return dates().then(create);
+  }).then(function () { eq('both pressed again: saved', [p.text('sd-status'), p.db.read('terms/F26/endDate'), p.text('draft-status')], ['Saved.', '2026-12-18', 'Created 1 event.']); });
+}); });
+
+// ── 23. A name comes from a person and a title from a form: both are text, never a piece of the page ──
+t(function () {
+  var w = quietWorld(), bad = '<img src=x onerror=alert(1)>';
+  ['U5', 'U10', 'U6'].forEach(function (uid) { w.directory[uid].name = bad + uid; });
+  w.directory.U11 = person(bad + 'U11', '511', 'coop');
+  w.events = { F26: { a: { title: bad, date: '2026-12-06', type: 'chapter' } } };
+  return page({ me: ADMIN, world: w }).then(function (p) {
+    return p.preview().then(function () {
+      eq('HTML in a name or a title stays text: in every list of the preview, the calendar and the list to create', [p.q('#nt-preview img').length, p.group('nt-carriers').indexOf(bad + 'U5') !== -1, p.group('nt-zero'), p.group('nt-pledges'), p.group('nt-away'), openLines(p)[0].indexOf(bad) !== -1, p.q('#ev-tbody img').length, p.q('#ev-tbody strong')[0].textContent],
+        [0, true, [bad + 'U10'], [bad + 'U6'], [bad + 'U11', 'Blake Fenn'], true, 0, bad]);
+      p.$('btn-draft-add').fire('click'); var i = p.q('#draft-tbody .d-title')[0]; i.value = '"' + bad; i.fire('input'); p.$('btn-draft-add').fire('click');
+      eq('... also when the list to create is drawn again', [p.q('#draft-tbody img').length, p.q('#draft-tbody .d-title')[0].getAttribute('value')], [0, '"' + bad]);
+    });
+  });
+});
 
 chain.then(function () {
   console.log('');

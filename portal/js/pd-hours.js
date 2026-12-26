@@ -87,8 +87,13 @@
     $('rv-list').querySelectorAll('.rv-act').forEach(function (b) { b.addEventListener('click', review); });
   }
 
-  /** True for a closed term whose missing PD hours were carried as demerits when the next one started. */
-  function carried(t) { return t !== term && Number(PortalOps.termSettings(S, t, termRecFor(t)).policy.pd.perHourShort) > 0; }
+  /**
+   * The sentence after an approval for t when t is over and its missing PD hours were carried as demerits when now started;
+   * else ''. now: this page's semester, or for an entry of that one the current one (the page was left open over Start).
+   */
+  function carriedText(t, now) {
+    return now !== t && Number(PortalOps.termSettings(S, t, termRecFor(t)).policy.pd.perHourShort) > 0 ? ' ' + C.termName(now) + ' roll-overs were set at the start: ask Standards to correct this brother\'s roll-over with an adjustment if needed.' : '';
+  }
 
   function review() {
     var card = this.closest('.cand'), msg = card.querySelector('.rv-msg');
@@ -109,9 +114,12 @@
     buttons.forEach(function (x) { x.disabled = true; });
     PortalOps.db.ref('pdHours/' + t + '/' + uid + '/' + id).update(upd).then(function () {
       PortalOps.logChange(t, 'pd', uid, v + (v === 'approved' ? ' ' + upd.hours + 'h PD' : ' PD entry') + ' for ' + name(uid), me);
-      setStatus('rv-status', (v === 'approved' ? 'Approved ' + upd.hours + ' h for ' : 'Denied for ') + name(uid) + (t !== term ? ' (' + termLabel(t) + ')' : '') + '.' + (v === 'approved' && carried(t) ? ' ' + termLabel(term) + ' roll-overs were set at the start: ask Standards to correct this brother\'s roll-over with an adjustment if needed.' : ''), 'success');
+      setStatus('rv-status', (v === 'approved' ? 'Approved ' + upd.hours + ' h for ' : 'Denied for ') + name(uid) + (t !== term ? ' (' + termLabel(t) + ')' : '') + '.' + (v === 'approved' && t !== term ? carriedText(t, term) : ''), 'success');
       if (v === 'approved' && t !== term) PortalOps.updateBoard('pd', me, t);
-      return reload();
+      return reload().then(function () {
+        var more = v === 'approved' && t === term ? carriedText(t, PortalOps.currentTerm()) : '';
+        if (more) setStatus('rv-status', 'Approved ' + upd.hours + ' h for ' + name(uid) + ' (' + termLabel(t) + ').' + more, 'success');
+      });
     }).catch(function (err) { buttons.forEach(function (x) { x.disabled = false; }); say(err.message || 'Could not save. Try again.'); });
   }
 
@@ -119,7 +127,7 @@
 
   function renderProgress() {
     var q = ($('pg-search').value || '').trim().toLowerCase(), f = $('pg-filter').value, p = S.policy.pd, short = Number(p.perHourShort) || 0;
-    $('pg-term').textContent = term;
+    $('pg-term').textContent = C.termName(term);
     var rows = people(function (d) { return C.owesPd(d, term, S); }).map(function (uid) { return { uid: uid, name: name(uid), s: summary(uid) }; });
     var met = rows.filter(function (r) { return r.s.met; }).length;
     $('pg-req').textContent = p.hoursRequired + ' h';
@@ -156,7 +164,9 @@
   }
   function kindHours() { var k = (S.pdKinds || {})[$('bk-kind').value]; $('bk-hours').value = k && Number(k.hours) > 0 ? k.hours : ''; }
 
+  /** For the current semester, so not from a page left open over Start; approving an entry goes by the entry's own semester. */
   function bulkCredit() {
+    var btn = $('btn-bulk'); if (btn.disabled) return;
     var evName = $('bk-event').value.trim(), kind = $('bk-kind').value, k = (S.pdKinds || {})[kind] || {}, raw = $('bk-hours').value;
     var today = C.ymd(new Date()), date = $('bk-date').value || today, uids = selected();
     if (!evName) return setStatus('bk-status', 'Name the event.', 'error');
@@ -183,8 +193,8 @@
     });
     var replace = others.length > 0 && confirm('"' + evName + '" on that day is already credited as ' + others.join(' and ') + '.\n\nOK: replace that credit with this one.\nCancel: keep both.');
     if (replace) Object.keys(other).forEach(function (p) { updates[p] = null; });
-    var btn = $('btn-bulk'); btn.disabled = true;
-    PortalOps.db.ref().update(updates).then(function () {
+    btn.disabled = true; setStatus('bk-status', 'Saving…');
+    PortalOps.requireSameTerm(term).then(function () { return PortalOps.db.ref().update(updates); }).then(function () {
       setStatus('bk-status', 'Credited ' + uids.length + '.', 'success'); bkSel = {}; $('bk-event').value = '';
       PortalOps.logChange(term, 'pd', key, 'Credited ' + hours + 'h PD (' + (k.label || kind) + ') for ' + evName + ' to ' + uids.length + ' people' + (replace ? ', in place of ' + others.join(' and ') : ''), me);
       return reload();
@@ -197,7 +207,7 @@
     $('pd-off').classList.toggle('hidden', on);
     $('pd-off').textContent = on ? '' : (C.TERM_RE.test(String(from)) && C.termOrder(from, term) > 0
       ? 'PD hours start in ' + C.termName(from) + '. Nobody can send any until that semester is started on Semester setup, and nothing is required before then.'
-      : 'PD hours are switched off: the first term on Chapter settings is not a term like S27.');
+      : 'PD hours are switched off: the first semester on Chapter settings is not a code like ' + term + '.');
     $('btn-bulk').disabled = !on;
     ['card-progress', 'card-credit'].forEach(function (id) { $(id).classList.toggle('hidden', !on); });   // nothing is required yet: nobody is short, and nobody is there to tick
     renderReview(); renderProgress(); renderKinds(); renderBulkList();

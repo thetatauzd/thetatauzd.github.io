@@ -49,8 +49,9 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
   Chair) holds every capability there (owner's decision, December 2026). The page called Demerits is
   `standards-board.html`.
 - Statuses: Active, Co-op, Abroad, Alumni, plus Pledge and Pending approval in the background. A new initiate is a full
-  brother but keeps pledge rules for the term he pledged (`pledgedIn`, set on User Management, only the current term,
-  BEFORE Semester Setup starts the next term). The Lock In event type gives -2 to everyone marked present: never also
+  brother but keeps pledge rules for the term he pledged (`pledgedIn`, set on User Management: the current term, or the last one for
+  somebody initiated late). Whoever pledged in the last term starts at 0 demerits, also when it is said after Start
+  (`OpsCore.pledgedLastTerm`; owner's decision, December 2026). The Lock In event type gives -2 to everyone marked present: never also
   enter an adjustment for it.
 - INVARIANT: every capability whose pages compute a demerit total (standards, finance, settings) can read all of
   `PortalOps.DEMERIT_NODES`. A page that WRITES a computed total (rollover, buy-out) calls
@@ -69,8 +70,11 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
   draft only `attendance` holders and admins. The rules and `PortalAuth.canReadMinutes` must agree. Counts, never names
   of who was absent. Exec meeting notes stay in Google Docs. They are filled in from the chapter slides by
   `js/minutes-import.js`, which must keep leaving out closed chapter (oath, ritual, decoding, nominations, voting codes). The
-  regent@ script holds a copy of `ops-core.js`, `minutes-core.js`, `minutes-import.js` and `message-core.js`: after changing one, it has to be
-  pasted again (`scripts/regent-script.js`, see `portal/apps-script/README.md`).
+  regent@ script holds a copy of `ops-core.js`, `minutes-core.js`, `minutes-import.js` and `message-core.js`, and `RegentResumes.gs`: after
+  changing one, it has to be pasted again (`scripts/regent-script.js --weekly` prints it all, always with `--weekly`, see `portal/apps-script/README.md`).
+- Resumes: `js/resume-card.js` (Resume bank and update page) saves by itself, never through Send. Upload: first the regent@ script
+  (file), then the database (link). Remove: first the database, then the file. "Saved" only after both. The script's Drive permission
+  is `drive.file`, only files it made itself: never ask for more. A change to both sides: paste and deploy the script first, then merge.
 - Service hours: from S27 a brother's 12 hours are 4 internal and 8 external (`policy.service.kindsFrom`; owner's decision,
   December 2026), 1 demerit next term per hour short of either; F26 and pledges count the total only. Always pass `term` to
   `computeDemerits`, `demeritTimeline` and `serviceSummary`.
@@ -91,6 +95,10 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
   timer, and never take a failed profile read for a pending sign-up. `scripts/wall-tests.js` checks this and every page's head.
   Back to a page the browser kept shows it only while `portalOpenFor` in localStorage (written when a page is shown, removed at
   sign-out) still names the same person. `getUserProfile` rejects when the record cannot be read; null means there is none.
+- A save meant for the current term calls `PortalOps.requireSameTerm(term)` right before the write (a page can stay open over a Start), and
+  locks its button until that has settled. A save for a record's own term does not.
+- Semester Setup: Preview and Start read with `readAll` and work out with `figures` (`semester.js`), nothing else, so Start never writes what
+  the officer was not shown. Nobody types a term: `OpsCore.nextTerm`, `termName`, `termLabel`; people read names (Fall 2026), never codes.
 - A page that saves from what it read (a roll, a list of new events) must not let anyone save before that data is in: an empty
   start value looks like "nobody" and would be written over the real one (`scripts/attendance-tests.js`).
 - `auth.js` switches off a hidden Google frame through private names of Firebase 9.22.0. After changing the Firebase version,
