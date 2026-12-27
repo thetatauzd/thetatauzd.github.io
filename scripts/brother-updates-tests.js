@@ -26,7 +26,9 @@
  *     on his profile is flagged; a denial after an approval with no dues charge in the term says to charge them;
  *   - a tab left open: a decision or Apply after the current term moved (Start since the page loaded, or during the
  *     confirm), or an approval whose brother's ledger changed during the confirm (a payment), writes nothing;
- *   - the window line: a window whose times cannot be read says so, never "closed".
+ *   - the window line: a window whose times cannot be read says so, never "closed";
+ *   - "Change it" beside an update that was sent, only while the window is open and only for a status the form asks; the real
+ *     update page behind it (update.html) opens filled in, and Send keeps the rest and marks it as entered by the officer.
  * Every name, roll, phone and email is invented.
  * Usage: node scripts/brother-updates-tests.js
  */
@@ -1204,6 +1206,77 @@ t(function () {
     });
   });
 });
+
+// ── 11. An update that was sent, corrected by an officer ──
+var makeLive = require('./lib/memory-db.js'), openPage = require('./lib/open-page.js').open;
+/** Who has the link in the Everyone table: name -> where it goes. */
+function changeLinks(p) {
+  var out = {};
+  p.q('#everyone-body tr').forEach(function (tr) { var a = tr.querySelector('a'); if (a) out[tr.querySelector('td').textContent.split(' #')[0]] = a.textContent + ' ' + a.getAttribute('href'); });
+  return out;
+}
+/** The real update page (update.html), opened by one person for somebody (their uid). */
+function updateForm(db, me, who) {
+  return openPage('update', db, me, { search: '?uid=' + who, instead: { 'regent-mail': {}, 'resume-card': { ResumeCard: { mount: function () { return { busy: function () { return false; }, failed: function () { return false; } }; } } } },
+    auth: { hasPerm: function (p, perm) { return !!(p.perms && p.perms[perm]); }, letThroughUpdate: function () {}, openUpdate: function () { return Promise.resolve({ term: 'S27', windowRec: db.get('updateWindows/S27'), nowMs: Date.parse('2027-02-20T15:00:00Z') }); } } });
+}
+t(function () {
+  var w = world('S27'); w.updates.S27.U7 = { status: 'active', submittedAt: SENT };   // Alumni: the form asks them no status
+  return buPage(MEMBERS_ONLY, w).then(function (p) {
+    eq('everybody who sent one has "Change it" (not the pledge who has not, nor Alumni)', changeLinks(p),
+      { 'Avery Quill': 'Change it update?uid=U1', 'Blake Fenn': 'Change it update?uid=U2', 'Casey Dune': 'Change it update?uid=U3', 'Drew Elm': 'Change it update?uid=U4', 'Emery Gale': 'Change it update?uid=U5', 'Harper <b>Jun</b>': 'Change it update?uid=U8', 'Indigo Kade': 'Change it update?uid=U9' });
+    eq('the rest of the cell stays', p.q('#everyone-body tr').filter(function (tr) { return /Emery/.test(tr.textContent); })[0].querySelectorAll('td')[2].textContent.replace(/, .*\d /, ', (day) '), 'Co-op, (day) Change it');
+  });
+});
+t(function () { var w = world('S27'); w.updateWindows.S27.closesAtMs = Date.parse('2026-12-02T05:00:00.000Z'); return buPage(ADMIN, w).then(function (p) { eq('the window is closed: no link', changeLinks(p), {}); }); });
+t(function () {
+  var w = world('S27'), photo = { data: 'data:image/jpeg;base64,AAAA', w: 10, h: 10, bytes: 3, createdAt: SENT, by: 'U5' };
+  w.users.MB1 = { name: 'Morgan Records', role: 'brother', status: 'active', perms: { members: true } };
+  w.updates.S27.U5.statusAt = SENT; w.updates.S27.U5.earlyAlum = true;
+  w.memberPhotos = { U5: photo }; w.memberProfiles.U5 = { major: 'Example Engineering', bio: 'Builds bridges', gradTerm: 'S28' }; w.memberRecords.U5 = { phone: '803 555 0105', gpa: 3.1 };
+  var db = makeLive(w), before = db.get('');
+  return updateForm(db, 'MB1', 'U5').then(function (p) {
+    eq('Change it opens the form filled in with what he sent', [p.text('up-entering'), p.hidden('up-entering'), p.all('input[name="up-status"]:checked').map(function (r) { return r.value; }), p.$('up-org').value, p.$('up-leave').value, p.$('up-early').checked, p.$('up-major').value, p.$('up-bio').value, p.$('up-phone').value, p.$('up-photo-img').src],
+      ['Entering for Emery Gale. The update is marked as entered by you.', false, ['coop'], 'Example Works', '2027-01-05', true, 'Example Engineering', 'Builds bridges', '803 555 0105', photo.data]);
+    p.$('up-org').value = 'Example Bridge Works';
+    return p.click('btn-send').then(function () {
+      var up = db.get('updates/S27/U5'), mark = db.get('updateMarks/S27/U5');
+      eq('Send: only the corrected answer is other than before, with the day he gave his status kept', [p.text('up-status-line').slice(0, 5), up.status, up.away, up.earlyAlum, up.statusAt],
+        ['Sent.', 'coop', { where: 'Greenville', org: 'Example Bridge Works', leaveDate: '2027-01-05', returnDate: '2027-05-01', distance: '100 miles' }, true, SENT]);
+      eq('... the photo, the profile and the contact details stay as he sent them', [db.get('memberPhotos/U5'), db.get('memberProfiles/U5'), db.get('memberRecords/U5')], [before.memberPhotos.U5, before.memberProfiles.U5, before.memberRecords.U5]);
+      eq('... and it is marked as entered by the officer', [mark.enteredBy, mark.enteredByName, mark.enteredAt === up.submittedAt], ['MB1', 'Morgan Records', true]);
+    });
+  });
+});
+// The mark also when the answer for the semester stays the same.
+var NOW = '2027-02-20T15:00:00.000Z', MARK = { enteredBy: 'MB1', enteredByName: 'Morgan Records', enteredAt: NOW };
+/** What one Send does to the mark of somebody. type(p): fills the form in. -> [the status line up to its first full stop, updateMarks/S27/{who}] */
+function markAfter(me, who, type, change) {
+  var w = world('S27'); w.users.MB1 = { name: 'Morgan Records', role: 'brother', status: 'active', perms: { members: true } }; w.directory.MB1 = person('Morgan Records', '599', 'active');
+  w.users.PL1 = { name: 'Pat Pledge', role: 'brother', status: 'pnm' }; w.directory.PL1 = person('Pat Pledge', '', 'pnm'); w.updates.S27.PL1 = { submittedAt: SENT }; w.updates.S27.MB1 = { status: 'active', submittedAt: SENT };
+  w.memberPhotos = { U5: { data: 'data:image/jpeg;base64,AAAA', w: 10, h: 10, bytes: 3, createdAt: SENT, by: 'U5' } };
+  if (change) change(w);
+  var db = makeLive(w), sent = db.get('updates/S27/' + who);
+  return updateForm(db, me, who).then(function (p) {
+    type(p);
+    return p.click('btn-send').then(function () { return [p.text('up-status-line').split('.')[0], db.get('updateMarks/S27/' + who), JSON.stringify(db.get('updates/S27/' + who)) === JSON.stringify(sent)]; });
+  });
+}
+function phone(p) { p.$('up-phone').value = '803 555 0199'; }
+[
+  ['only the phone changed: marked, and what was sent stays as it was', 'MB1', 'U5', phone, null, ['Sent', MARK, true]],
+  ['only the major', 'MB1', 'U5', function (p) { p.$('up-major').value = 'Example Engineering'; }, null, ['Sent', MARK, true]],
+  ['only the photo', 'MB1', 'U5', function (p) { p.$('up-photo-remove').fire('click'); }, null, ['Sent', MARK, true]],
+  ['a pledge, who has no status to give', 'MB1', 'PL1', phone, null, ['Sent', MARK, true]],
+  ['a pledge who had not sent one: this is it', 'MB1', 'PL1', phone, function (w) { delete w.updates.S27.PL1; }, ['Sent', MARK, false]],
+  ['the marks for a status and the Brother List stay', 'MB1', 'U5', phone, function (w) { w.updateMarks = { S27: { U5: { enteredBy: 'ADM', enteredByName: 'Ada Admin', enteredAt: SENT, appliedAt: SENT, appliedBy: 'ADM', appliedByName: 'Ada Admin', appliedStatus: 'coop', brotherList: { sentAt: SENT, sentBy: 'ADM', fields: { major: 'x' } } } } }; },
+    ['Sent', { enteredBy: 'MB1', enteredByName: 'Morgan Records', enteredAt: NOW, appliedAt: SENT, appliedBy: 'ADM', appliedByName: 'Ada Admin', appliedStatus: 'coop', brotherList: { sentAt: SENT, sentBy: 'ADM', fields: { major: 'x' } } }, true]],
+  ['nothing changed: no mark', 'MB1', 'U5', function () {}, null, ['Nothing changed, so there was nothing to send', null, true]],
+  ['nothing but a space: nothing is written, no mark', 'MB1', 'U5', function (p) { p.$('up-phone').value += ' '; }, null, ['Sent', null, true]],
+  ['Alumni, who are asked for no update: no mark without one', 'MB1', 'U7', phone, function (w) { delete w.updates.S27.U7; }, ['Sent', null, true]],
+  ['their own update: never a mark, an officer too', 'MB1', 'MB1', phone, null, ['Sent', null, true]],
+  ['... nor when the answer changed', 'MB1', 'MB1', function (p) { p.$('up-early').checked = true; }, null, ['Sent', null, false]]
+].forEach(function (c) { t(function () { return markAfter(c[1], c[2], c[3], c[4]).then(function (got) { eq('entered by: ' + c[0], got, c[5]); }); }); });
 
 chain.then(function () {
   console.log('');

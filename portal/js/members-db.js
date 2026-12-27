@@ -206,9 +206,10 @@
    * parts: { record, profile, photo, update }. A part left out is not touched, and so is a field left out of a part;
    * a blank field removes its value. The update page sends only the boxes he changed since it loaded, so a newer value
    * saved meanwhile (an officer, another tab) is never written over by a box he did not touch.
-   * me: { uid, name }. When me.uid is not the brother, the update is marked as entered by that officer
-   * (updateMarks/{term}/{uid}); a brother's own send never writes updateMarks. An update with a status gets statusAt:
-   * the stored one when the status is the same as the stored update's, else now (submittedAt is always now).
+   * me: { uid, name }. When me.uid is not the brother and anything is written, his update of the term, sent now or stored
+   * before, is marked as entered by that officer (updateMarks/{term}/{uid}); a brother's own send never writes updateMarks.
+   * An update with a status gets statusAt: the stored one when the status is the same as the stored update's, else now
+   * (submittedAt is always now).
    * loaded (optional): { update } as the page loaded it (or as its last send wrote it). The update is one answer and is
    * written whole, so when it is sent and the stored one is no longer that one (its submittedAt differs: saved in
    * another tab, or by an officer or the brother), nothing is written and the error carries stale: true.
@@ -241,7 +242,7 @@
         clean.record ? readStrict(recBase, 'your saved contact details') : null,
         clean.profile ? readStrict(profBase, 'your saved profile') : null,
         clean.photo !== undefined ? readStrict(photoPath, 'your saved photo') : null,
-        clean.update ? readStrict(upPath, 'your saved update') : null
+        clean.update || officer ? readStrict(upPath, 'your saved update') : null
       ]).then(function (stored) {
         var rec = obj(stored[0]), prof = obj(stored[1]), ph = obj(stored[2]), was = obj(stored[3]);
         if (clean.update && loaded && own(loaded, 'update') && stamp(loaded.update) !== stamp(was)) stale(officer);
@@ -264,12 +265,12 @@
             up.statusAt = was.status === up.status && typeof since === 'string' && since ? since : now;
           }
           paths[upPath] = up;
-          if (officer) {
-            var marks = 'updateMarks/' + term + '/' + uid;
-            paths[marks + '/enteredBy'] = me.uid;
-            if (!isBlank(me.name)) paths[marks + '/enteredByName'] = String(me.name).slice(0, 200);
-            paths[marks + '/enteredAt'] = now;
-          }
+        }
+        if (officer && (clean.update || stored[3]) && Object.keys(paths).length) {
+          var marks = 'updateMarks/' + term + '/' + uid;
+          paths[marks + '/enteredBy'] = me.uid;
+          if (!isBlank(me.name)) paths[marks + '/enteredByName'] = String(me.name).slice(0, 200);
+          paths[marks + '/enteredAt'] = now;
         }
         var keys = Object.keys(paths), wrote = clean.update ? paths[upPath] : null;
         if (!keys.length) return { paths: [], update: null };

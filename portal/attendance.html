@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brother Portal – Attendance</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=98"></script>
+  <script src="js/wall.js?v=99"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=98">
+  <link rel="stylesheet" href="css/portal.css?v=99">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -75,6 +75,14 @@
           </div>
           <p class="step-hint" id="take-legend" style="margin:0 0 0.4rem;"><span class="att-badge e">E</span> excuse approved &nbsp; <span class="att-badge q">?</span> excuse waiting on Standards &nbsp; <span class="att-badge l">L</span> approved to arrive late or leave early (mark them present)</p>
           <ul class="brother-list" id="take-list"></ul>
+          <details class="panel-collapse" id="take-more"><summary>Somebody missing from this list?</summary>
+            <p class="step-hint">Pick somebody who was there. They are added as present. Nothing is saved until you press <strong>Save attendance</strong>, and after that they cannot be taken off again. Not in here either? An admin has to approve their account first. Then reload this page.</p>
+            <div class="add-row">
+              <div><label class="field-label" for="add-uid">Name</label><select id="add-uid" class="field"></select></div>
+              <button type="button" class="btn secondary" id="btn-add-uid" style="margin:0;">Add to the roll</button>
+            </div>
+            <p class="status-line" id="add-status" role="status"></p>
+          </details>
           <div class="add-row" style="align-items:center; margin-top:0.75rem;">
             <button type="button" class="btn btn-primary" id="btn-save-att" style="margin:0;">Save attendance</button>
             <span class="status-line" id="take-status" style="margin:0;"></span>
@@ -97,10 +105,10 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=98"></script>
-  <script src="js/auth.js?v=98"></script>
-  <script src="js/ops-core.js?v=98"></script>
-  <script src="js/ops-db.js?v=98"></script>
-  <script src="js/attendance.js?v=98"></script>
+  <script src="js/firebase-config.js?v=99"></script>
+  <script src="js/auth.js?v=99"></script>
+  <script src="js/ops-core.js?v=99"></script>
+  <script src="js/ops-db.js?v=99"></script>
+  <script src="js/attendance.js?v=99"></script>
 </body>
 </html>

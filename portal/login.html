@@ -6,7 +6,7 @@
   <title>Brother Portal | Sign In</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=98">
+  <link rel="stylesheet" href="css/portal.css?v=99">
 </head>
 <body>
   <header class="portal-header">
@@ -26,6 +26,8 @@
         Sign in with Google
       </button>
       <div id="register-form" class="hidden">
+        <p id="reg-who" style="overflow-wrap:anywhere;"></p>
+        <button type="button" class="btn-text" id="btn-other-account" style="min-height:44px; margin-bottom:0.5rem; padding:0; border:0; background:none; color:var(--maroon); font:600 1rem/1.2 var(--font-sans); text-decoration:underline; cursor:pointer;">Use another account</button>
         <p class="mb-2">Complete your registration:</p>
         <label for="reg-name">Full name</label>
         <input type="text" id="reg-name" placeholder="Your name">
@@ -50,10 +52,10 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=98"></script>
-  <script src="js/auth.js?v=98"></script>
-  <script src="js/ops-core.js?v=98"></script>
-  <script src="js/roster.js?v=98"></script>
+  <script src="js/firebase-config.js?v=99"></script>
+  <script src="js/auth.js?v=99"></script>
+  <script src="js/ops-core.js?v=99"></script>
+  <script src="js/roster.js?v=99"></script>
   <script>
     (function() {
       var btnGoogle = document.getElementById('btn-google');
@@ -61,6 +63,9 @@
       var btnSubmitReg = document.getElementById('btn-submit-register');
       var regName = document.getElementById('reg-name');
       var regRoll = document.getElementById('reg-roll');
+      var regWho = document.getElementById('reg-who');
+      var regLookup = document.getElementById('reg-lookup-status');
+      var regKinds = document.querySelectorAll('input[name="reg-kind"]');
 
       var loginError = document.getElementById('login-error');
       var loginWait = document.getElementById('login-wait');
@@ -70,11 +75,12 @@
       // Typing either a name or a roll number fills in the other from the
       // chapter roll. Purely a convenience — the account is still created as
       // pending and an admin still approves it.
+      var dropLookup = function() {};   // a lookup still running is not for this form any more
       if (window.PortalRoster) {
-        PortalRoster.attachAutofill({
+        dropLookup = PortalRoster.attachAutofill({
           nameInput: regName,
           rollInput: regRoll,
-          statusEl: document.getElementById('reg-lookup-status')
+          statusEl: regLookup
         });
       }
 
@@ -88,7 +94,7 @@
         document.getElementById('reg-kind-hint').classList.toggle('hidden', !optional);
         regRoll.placeholder = optional ? 'Roll number (optional)' : 'Roll number';
       }
-      Array.prototype.forEach.call(document.querySelectorAll('input[name="reg-kind"]'), function(r) {
+      Array.prototype.forEach.call(regKinds, function(r) {
         r.addEventListener('change', syncKind);
       });
 
@@ -134,37 +140,66 @@
       /**
        * Someone is signed in: read the account and send him on, or show the sign-up form when there is no record yet. A
        * record that could not be read is neither. Asked for twice after the Google button (its own answer and the
-       * sign-in listener), so the second call does nothing.
+       * sign-in listener), so the second call does nothing. Another account than the one on the page (signed in with in
+       * another tab too) starts over.
        */
-      var opening = false;
+      var opening = null;   // the uid of the account that is being read, or that the form is for
+      var slow = null;
       function openAccount(user) {
-        if (opening) return;
-        opening = true;
-        showError('');
-        btnReload.classList.add('hidden');
+        if (opening === user.uid) return;
+        startOver();
+        opening = user.uid;
         showWait('Loading your account…');
-        var slow = setTimeout(function() {
+        slow = setTimeout(function() {
           showWait('This is taking longer than usual. Your connection may be weak. You can wait or reload.');
           btnReload.classList.remove('hidden');
         }, 10000);
         PortalAuth.getUserProfile(user.uid).then(function(profile) {
+          if (opening !== user.uid) return;   // signed out meanwhile, or another account
           clearTimeout(slow);
           btnReload.classList.add('hidden');
           if (profile) { redirectAfterLogin(profile); return; }   // the page leaves: the text stays until it has
           showWait('');
+          blankForm();
           registerForm.classList.remove('hidden');
           btnGoogle.classList.add('hidden');
+          regWho.textContent = 'Signed in as ' + (user.email || 'a Google account') + '. If you already have an account under another address, use that one.';
           regName.value = user.displayName || '';
-          regRoll.value = '';
         }).catch(function(err) {
           console.error('The account could not be read', err);
+          if (opening !== user.uid) return;
           clearTimeout(slow);
-          opening = false;
+          opening = null;
           showWait('');
           showError('We could not load your account. Reload to try again.');
           btnReload.classList.remove('hidden');
         });
       }
+
+      function blankForm() {
+        dropLookup();
+        regWho.textContent = regName.value = regRoll.value = regLookup.textContent = '';
+        regLookup.classList.add('hidden');
+        Array.prototype.forEach.call(regKinds, function(r) { r.checked = false; });
+        syncKind();
+      }
+      /** Nobody is signed in any more, or somebody else is: the Google button again, and nothing left of the account before. */
+      function startOver() {
+        opening = null;
+        clearTimeout(slow);
+        showWait('');
+        showError('');
+        btnReload.classList.add('hidden');
+        registerForm.classList.add('hidden');
+        btnGoogle.classList.remove('hidden');
+        blankForm();
+      }
+      document.getElementById('btn-other-account').addEventListener('click', function() {
+        PortalAuth.signOut().then(startOver).catch(function(err) {
+          showError(err.message || 'Could not sign out. Reload the page and try again.');
+        });
+      });
+
       // Back to this page as the browser kept it, still waiting: start over.
       window.addEventListener('pageshow', function(e) { if (e.persisted && opening) window.location.reload(); });
 
@@ -199,15 +234,16 @@
           return;
         }
         showError('');
+        // An answer that comes after "Use another account" is not for the account on the page.
         PortalAuth.registerBrother(user.uid, user.email, name, roll, kind).then(function() {
-          window.location.href = 'pending';
+          if (opening === user.uid) window.location.href = 'pending';
         }).catch(function(err) {
-          showError(err.message || 'Registration failed.');
+          if (opening === user.uid) showError(err.message || 'Registration failed.');
         });
       });
 
-      // Already signed in?
-      firebase.auth().onAuthStateChanged(function(user) { if (user) openAccount(user); });
+      // Already signed in? And signed out again, here or in another tab?
+      firebase.auth().onAuthStateChanged(function(user) { if (user) openAccount(user); else if (opening) startOver(); });
     })();
   </script>
 </body>

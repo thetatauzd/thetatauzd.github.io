@@ -479,9 +479,9 @@ Promise.resolve()
       }).then(function (e) {
         eq('(b) the officer\'s stale page sends a status: refused with his words, nothing written',
           [e.message, e.stale], ['His update was saved again since this page opened (by him or another officer). Reload the page to see it. Nothing was saved.', true]);
-        eq('(b) only the bio the officer changed is written; the brother\'s newer phone, LinkedIn and Co-op stay, and no entered-by mark',
-          [read('memberProfiles/BR1/bio'), read('memberRecords/BR1/phone'), read('memberProfiles/BR1/linkedin'), read('updates/F26/BR1/status'), read('updateMarks/F26/BR1')],
-          ['New bio', '803-555-0111', 'https://www.linkedin.com/in/new', 'coop', null]);
+        eq('(b) only the bio the officer changed is written; the brother\'s newer phone, LinkedIn and Co-op stay, and it is marked as entered by the officer',
+          [read('memberProfiles/BR1/bio'), read('memberRecords/BR1/phone'), read('memberProfiles/BR1/linkedin'), read('updates/F26/BR1/status'), read('updateMarks/F26/BR1/enteredBy')],
+          ['New bio', '803-555-0111', 'https://www.linkedin.com/in/new', 'coop', 'OFF']);
       });
     });
   })

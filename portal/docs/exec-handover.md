@@ -85,15 +85,15 @@ setup, Chapter settings), Help (Officer help). A heading shows only with a page 
 
 | Page | Opens with | What it does |
 |---|---|---|
-| Attendance | attendance or standards | Add, edit or remove events; roll call (Everyone present, mark Absent, Save); E, L and ? letters from excuse flags; Lock In events |
+| Attendance | attendance or standards | Add, edit or remove events; roll call (Everyone present, mark Absent, Save); add somebody who is missing from the list, also to a saved roll; E, L and ? letters from excuse flags; Lock In events |
 | Write minutes | attendance | The Scribe's page: a draft that saves itself, filled in from roll call and the chapter slides (closed parts left out), then a last look and Publish, with an email to every brother from regent@; Copy for email |
 | Email the chapter | members | Exec writes an email to one group (brothers, Active, away, pledges, everyone with a position, exec); the regent@ script sends one to each and keeps who got it, so nothing goes twice and the rest can follow the next day |
 | Demerits | standards or settings (settings alone is read-only) | Demerit dashboard, excuse queue (approve, deny, bulk, link an unlisted event), adjustments, standing overrides, roll-over edits, **Download term backup (JSON)** |
 | Treasurer | finance | Charge dues and PNM dues, trips (no shirts or other purchases), payments, plans, waivers, **reverse** and **reverse charge**, buy-outs, Overpaid note, balances, Export to Excel. Current term only |
-| Service Hours | service or standards | Review queue (with last term's late entries), progress, week board, credit hours in bulk |
-| PD hours | pd | Review queue (with last term's late entries), who is met or short, credit an event in bulk. Starts Spring 2027 |
+| Service Hours | service or standards | Review queue (with last term's late entries), Already decided (Review again takes a decision back), progress, week board, credit hours in bulk |
+| PD hours | pd | Review queue (with last term's late entries), Already decided (Review again takes a decision back), who is met or short, credit an event in bulk. Starts Spring 2027 |
 | Marshal | pledges or standards | Create a class (unique name), add PNMs, meeting attendance, exams, readiness, initiated or de-pledged |
-| Brother updates | members | Sent and not sent counts, status changes (Apply: admin), Early Alumnus approve (admin or finance) and deny, Fill in for them, Brother List sync, Export to Excel (holds GPA and contact details: exec devices only) |
+| Brother updates | members | Sent and not sent counts, status changes (Apply: admin), Early Alumnus approve (admin or finance) and deny, Fill in for them, Change it (an update that was sent), Brother List sync, Export to Excel (holds GPA and contact details: exec devices only) |
 | Semester Setup | settings or attendance | Open the update window (settings); correct the dates of this semester; step 1 Start a new semester: Preview names everyone it changes, then Start (settings; dues and carry need finance; an admin when statuses change; held for everyone while they cannot be read), step 2 schedule events: read in from the chapter calendar, looked over, then saved (needs attendance or standards), step 3 zip and clear old photos (admin) |
 | Chapter Settings | settings | Bylaw numbers, event types, what counts as PD hours, positions, member statuses, history |
 | Officer help | any officer | Short steps for every job, the reader's own first, with a search; "Start a new semester" as one list, which ticks off the window, the start, the events and the dues by itself. The text is in `js/help-guides.js` |
@@ -157,7 +157,7 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 - **Initiation**: the Marshal presses initiated, an admin sets them Active and picks the semester they pledged (last semester when they are
   initiated late), add the littles on the Family Tree, download the tree backup.
 - **End of semester**: every roll saved; no pending excuses, service or PD hours; balances and credits settled; Demerits term backup (JSON) and
-  Treasurer Excel to the Drive folder "Exec/Portal backups/<term>" (shared drive; only exec can open what is under Exec) (it holds every excuse reason and photo, and
+  Treasurer Excel to the Drive folder "Exec/Portal backups/<term>" (shared drive; only exec can open what is under Exec) (it holds every excuse reason, but not the photos, and
   every brother's demerits and balances), never a folder brothers can open; family tree backup.
 - **Before the Technology Chair graduates**: admin succession in `semester-checklist.md`.
 - **Yearly**: the domain renewal date (registrar); Firebase Owners and GitHub organisation Owners are current.
@@ -280,6 +280,8 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 4. Buy-outs and carried balances ("{term} balance") cannot be reversed on the Treasurer page. Undoing a buy-out takes
    three steps: reverse the payment, **Waive** the buy-out charge, and a Standards counter-adjustment.
 5. A reversed dues charge is not charged again by **Charge dues**: use **Charge people you pick** and choose Brother dues.
+   On the last day of a payment plan, Stats and Member Record already show the late fee and its demerits again; the
+   Treasurer page is right for that day (`onPlan` and `planHeld` in `ops-core.js` compare the hour, not the day).
 6. **Database rules hardening (Phase 7) and the Brother updates rules are live (published 2026-12-16).** Positions and
    capabilities are guarded in the rules as well as the page, adjustments are append-only, and no one can delete a
    whole term's ledger. See `ops-schema.md` → Locked nodes. The old Apps Script Gateway web app was archived on

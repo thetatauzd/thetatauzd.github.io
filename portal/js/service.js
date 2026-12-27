@@ -89,6 +89,8 @@
     if (card.shownTotals !== html) card.querySelector('.rv-total').innerHTML = card.shownTotals = html;   // the same text again would be read out again
   }
 
+  /** Next to a name: a pledge, and a late entry's semester. */
+  function chips(e) { return (isPnm(e.uid) ? pill('PNM') : '') + (e.term !== term ? pill(termLabel(e.term), 'warn') : ''); }
   function renderReview() {
     var list = [];
     function collect(svc, t) {
@@ -100,9 +102,9 @@
     $('rv-count').textContent = pending.length ? pending.length + ' pending' : 'nothing pending';
     Card.draw(pending.length ? pending.map(function (e) {
       var proof = [e.vouchedBy ? 'Vouched by ' + esc(e.vouchedBy) : '', e.description ? esc(e.description) : ''].filter(Boolean).join(' · ');
-      return Card.html({ term: e.term, uid: e.uid, id: e.id, name: name(e.uid), chips: (isPnm(e.uid) ? pill('PNM') : '') + (e.term !== term ? pill(termLabel(e.term), 'warn') : ''), date: fmtDate(e.date), title: e.eventName || '',
-        facts: [photoLink(e.photoUrl), proof, PortalPhotos.photoIdList(e.photoIds).length || e.photoUrl || e.vouchedBy ? '' : '<span class="rv-missing">No photo or voucher</span>'],
-        photos: PortalPhotos.buttonsHtml('service', e.term, e.uid, e.photoIds), hours: e.hours, kind: kindFor(e),
+      return Card.html({ term: e.term, uid: e.uid, id: e.id, name: name(e.uid), chips: chips(e), date: fmtDate(e.date), title: e.eventName || '',
+        facts: [photoLink(e.photoUrl), proof, PortalPhotos.photoIdList(e.photoIds).length || e.photoUrl || e.vouchedBy ? '' : Card.noProof(e.id)],
+        photos: PortalPhotos.buttonsHtml('service', e.term, e.uid, e.photoIds), hours: e.hours, sent: e.requestedHours, kind: kindFor(e),
         extra: asksEvents(e.term) ? '<label class="check-line"><input type="checkbox" class="rv-counts" checked> Counts as a service event</label>' : '' });
     }).join('') : '<p class="section-empty">All caught up.</p>');
     PortalPhotos.wire($('rv-list'));
@@ -224,7 +226,7 @@
       .then(function () { btn.disabled = false; });
   }
 
-  function renderAll() { renderReview(); renderProgress(); renderWeek(); renderBulkList(); }
+  function renderAll() { renderReview(); Card.showDecided(all.service, prevSvc, prev); renderProgress(); renderWeek(); renderBulkList(); }
 
   function init() {
     PortalAuth.requirePerm(['service', 'standards']).then(function (profile) {
@@ -244,6 +246,8 @@
       $('pg-search').addEventListener('input', renderProgress);
       $('pg-filter').addEventListener('change', renderProgress);
       Card.wire($('rv-list'), showTotals, review);
+      Card.wireDecided({ node: 'service', type: 'service', me: me, term: term, name: name, reload: reload, chips: chips, what: function (e) { return e.eventName || ''; },
+        date: function (e) { return fmtDate(e.date); }, hours: function (e) { return e.hours + ' h' + (C.serviceKind(e.kind) ? ' ' + e.kind : ''); } });
       return reload(true).then(countPrevious);
     }).catch(PortalAuth.loadFailed);
   }

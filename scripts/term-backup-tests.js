@@ -1,0 +1,88 @@
+#!/usr/bin/env node
+/**
+ * Download term backup (JSON) on the Demerits page (PortalOps.exportTermJson, exportJson in js/standards-board.js): the file
+ * can be read without the database, and a part that could not be read is named in the file and to the officer, never saved as
+ * empty without a word. The in-memory database refuses the reads that firebase-database.rules.json refuses. Real page and
+ * scripts, invented names. Never touches the live database.
+ * Usage: node scripts/term-backup-tests.js
+ */
+'use strict';
+process.env.TZ = 'America/New_York';
+var fs = require('fs'), path = require('path');
+var makeDb = require('./lib/memory-db.js'), Page = require('./lib/open-page.js'), pass = 0, fail = 0;
+function eq(name, got, want) { var a = JSON.stringify(got), b = JSON.stringify(want); if (a === b) { pass++; console.log('OK: ' + name); } else { fail++; console.log('FAIL: ' + name + '\n  got  ' + a + '\n  want ' + b); } }
+process.on('unhandledRejection', function (e) { process.exitCode = 1; fail++; console.log('FAIL: an unhandled rejection: ' + (e && e.stack || e)); });
+
+var RULES = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'firebase-database.rules.json'), 'utf8')).rules;
+function snap(v) { return { val: function () { return v === undefined ? null : v; }, exists: function () { return v !== undefined && v !== null; }, child: function (k) { return snap(v && typeof v === 'object' ? v[k] : null); } }; }
+/** May uid read this path? A .read that is true anywhere on the way down is enough, as in Firebase. */
+function mayRead(db, uid, at) {
+  var rule = RULES, vars = {}, root = snap(db.get(''));
+  return at.split('/').some(function (k) {
+    var any = Object.keys(rule || {}).filter(function (x) { return x[0] === '$'; })[0];
+    if (rule && !rule[k] && any) vars[any] = k;
+    rule = rule && (rule[k] || rule[any]);
+    if (!rule || rule['.read'] === undefined) return false;
+    var names = Object.keys(vars);
+    return new Function(['auth', 'root'].concat(names).join(), 'return ' + rule['.read']).apply(null, [{ uid: uid }, root].concat(names.map(function (n) { return vars[n]; }))) === true;
+  });
+}
+
+function world() {
+  function only(name, perm) { var p = {}; p[perm] = true; return { name: name, role: 'brother', status: 'active', perms: p }; }
+  return { settings: { currentTerm: 'S27', policy: { service: { hours: 13 } }, history: { h1: { changedByName: 'Ada Admin' } } },
+    terms: { S27: { label: 'Spring 2027', startDate: '2027-01-11' }, F26: { status: 'closed' } },
+    users: { AD: { name: 'Ada Admin', role: 'admin', status: 'active', email: 'ada@example.com' }, ST: only('Stan Sample', 'standards'), SE: only('Sett Sample', 'settings') },
+    directory: { AD: { name: 'Ada Admin', status: 'active', rollNumber: '1', positions: { regent: true }, sortOrder: 1, email: 'ada@example.com', phone: '555-0100' }, C: { name: 'Cole Example', status: 'coop' } },
+    events: { S27: { chapter_1: { title: 'Chapter 1', type: 'chapter', date: '2027-01-17', recorded: true } }, F26: { old: { title: 'Old' } } },
+    attendance: { S27: { chapter_1: { AD: { present: true }, C: { present: false } } } },
+    excuses: { S27: { C: { x1: { reason: 'Invented reason', status: 'approved', eventId: 'chapter_1' } } } }, excuseFlags: { S27: { chapter_1: { C: 'approved' } } },
+    adjustments: { S27: { C: { a1: { points: 2, reason: 'Invented', createdBy: 'AD', createdAt: '2027-01-20' } } } }, rollover: { S27: { C: { points: 1 } } },
+    ledger: { S27: { C: { l1: { type: 'charge', amount: 250, item: 'Dues', createdBy: 'AD', createdAt: '2027-01-20' } } } },
+    service: { S27: { C: { s1: { hours: 2, status: 'approved' } } } }, pdHours: { S27: { C: { p1: { hours: 1, status: 'approved' } } } }, changeLog: { S27: { g1: { type: 'event' } } } };
+}
+var NODES = ['events', 'attendance', 'excuses', 'excuseFlags', 'adjustments', 'rollover', 'standing', 'ledger', 'service', 'pdHours', 'changeLog'];
+
+/** The page of this officer, the button pressed: { file, name, said (the alert), page, db }. broken(path): a read that fails although it is allowed. */
+async function backup(uid, broken, w) {
+  var db = makeDb(w || world()), out = { files: [], db: db }, on = false;
+  db.fails = function (kind, at) { return kind === 'once' && (!mayRead(db, uid, at) || (on && !!broken && broken(at))); };
+  out.page = await Page.open('standards-board', db, uid, { before: function (box) {
+    var make = box.document.createElement;
+    box.Blob = function (parts) { this.text = parts.join(''); };
+    box.URL = { createObjectURL: function (b) { return b.text; } };
+    box.document.createElement = function (t) { var el = make(t); el.click = function () { out.files.push([el.download, JSON.parse(el.href)]); }; return el; };
+  } });
+  on = true;
+  out.press = async function () { out.files = []; out.page.alert = null; await out.page.click('btn-export-json'); out.name = (out.files[0] || [])[0]; out.file = (out.files[0] || [])[1]; out.said = out.page.alert; };
+  await out.press();
+  return out;
+}
+
+(async function () {
+  var b, w = world();
+  b = await backup('AD');
+  eq('an admin gets the whole file, and no message', [b.files.length, b.name, 'notRead' in b.file, b.said], [1, 'chapter-ops-S27.json', false, null]);
+  eq('every part of the semester is in it as stored', NODES.filter(function (n) { return JSON.stringify(b.file[n]) !== JSON.stringify(w[n] ? w[n].S27 : null); }), []);
+  eq('nothing stored for a part (standing): null, and not said to be missing', b.file.standing, null);
+  eq('the names behind the ids, and nothing else about anybody', [b.file.people, /example\.com|555-0100/.test(JSON.stringify(b.file))], [{ AD: { name: 'Ada Admin', rollNumber: '1', status: 'active' }, C: { name: 'Cole Example', rollNumber: '', status: 'coop' } }, false]);
+  eq('the record of the semester', b.file.termRecord, w.terms.S27);
+  eq('the numbers, event types and positions in force, without the history of every save', [b.file.settings.currentTerm, b.file.settings.policy.service.hours, b.file.settings.eventTypes.chapter.label, b.file.settings.positions.scribe.label, b.file.settings.statuses.coop.label, 'history' in b.file.settings], ['S27', 13, 'Chapter Meeting', 'Scribe', 'Co-op', false]);
+  b.db.put('settings/policy/service/hours', 14); await b.press();
+  eq('changed since the page was opened: the file has the new number', b.file.settings.policy.service.hours, 14);
+
+  b = await backup('ST'); eq('only the standards capability: the rules let them read every part', ['notRead' in b.file, b.said, b.file.excuses], [false, null, w.excuses.S27]);
+
+  b = await backup('SE');
+  eq('only the settings capability: everything but the excuses, which the rules refuse. The file is there and says so', [b.files.length, b.file.notRead, b.file.excuses, b.file.ledger], [1, ['excuses'], null, w.ledger.S27]);
+  eq('and the officer is told, and what to do', b.said, 'This backup is not complete. These parts could not be read and are missing from the file: excuse requests.\n\nReload this page and download it again. If the same parts are still missing, ask an admin to download it.');
+
+  b = await backup('AD', function (at) { return at === 'ledger/S27' || at === 'directory' || at === 'terms/S27' || at === 'settings/policy'; });
+  eq('reads that fail: each is named, null in the file, and the rest is saved', [b.files.length, b.file.notRead.slice().sort(), b.file.people, b.file.termRecord, b.file.settings, b.file.ledger, b.file.events], [1, ['ledger', 'people', 'settings', 'termRecord'], null, null, null, null, w.events.S27]);
+  eq('in words, not in the names of the database', ['the names', 'the dates of the semester', 'the chapter settings', 'dues and payments'].filter(function (t) { return b.said.indexOf(t) === -1; }), []);
+  b = await backup('AD', function () { return true; });
+  eq('nothing could be read: every part has a name on the page', [b.file.notRead.length, /people|termRecord|excuseFlags|rollover|ledger|pdHours|changeLog/.test(b.said)], [NODES.length + 3, false]);
+
+  console.log(fail ? fail + ' FAILED, ' + pass + ' passed.' : 'All ' + pass + ' checks passed.');
+  process.exit(fail ? 1 : 0);
+})();

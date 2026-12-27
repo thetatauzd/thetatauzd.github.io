@@ -5,13 +5,17 @@
  * already signed in) the page follows ?redirect= only to a portal page on this site: never another site, a
  * protocol-relative address or a javascript: address that would run in the site's origin. Pending accounts still go
  * to pending and admins to admin. While the account is read the page says so; an account that could not be read is not a
- * new sign-up: no form, a message and Reload. Every name is invented. Never touches the live database.
+ * new sign-up: no form, a message and Reload. The sign-up form says which Google account it is for, and "Use another
+ * account" signs out and starts over without a reload, and an answer for the first account that comes late changes nothing
+ * (that part with the real roster.js, on the small test DOM); auth.js has Google ask which account every time.
+ * Every name is invented. Never touches the live database.
  * Usage: node scripts/login-tests.js
  */
 'use strict';
 var fs = require('fs');
 var path = require('path');
 var vm = require('vm');
+var makeDb = require('./lib/memory-db.js'), Page = require('./lib/open-page.js');
 
 var root = path.join(__dirname, '..');
 var HTML = fs.readFileSync(path.join(root, 'portal/login.html'), 'utf8');
@@ -31,8 +35,11 @@ if (inline.length !== 1) { console.error('Expected one inline <script> in portal
  * A fresh sign-in page. opts.search: the address's query. opts.profile: users/{uid} (null: no record yet).
  * opts.core: false to leave ops-core.js out (it failed to load). opts.auth: false to leave auth.js out. opts.read: what
  * the account read does ('refuse': fails, 'hang': never answers). opts.ms: how far the clock moves. opts.back: then Back
- * to the page as the browser kept it. Resolves with { href, reads, reloads, see } once the page has decided; see is what
- * is on the screen, of the Google button, the sign-up form, the waiting text, the error and Reload.
+ * to the page as the browser kept it. opts.accounts: uid -> its record, for a test with more than one account. opts.then:
+ * goes on with the page, given { el, see, radios, click(id, who
+ * Google's window gives), signIn(who, or null: as another tab does it), clock() (runs every timer), late (reads to answer) }.
+ * Resolves with { href, reads, reloads, see } once the page has decided; see is what is on the screen, of the Google
+ * button, the sign-up form, the waiting text, the error and Reload.
  */
 function page(opts) {
   var els = {};
@@ -46,21 +53,29 @@ function page(opts) {
   }
   var loc = { search: opts.search || '', href: '', reload: function () { reloads++; } };
   var authCb = null;
-  var user = { uid: 'U1', email: 'u1@example.com', displayName: 'Rowan Vale' };
+  var user = { uid: 'U1', email: 'u1@example.com', displayName: 'Rowan Vale' }, picks = user, late = [];
+  var radios = ['active', 'pnm', 'alumnus'].map(function (v) { return { value: v, checked: false, addEventListener: function () {} }; });
+  function signIn(u) { user = u; authCb(u); }
+  function see() {
+    return [!el('btn-google').hidden() && !el('btn-google').disabled, !el('register-form').hidden(),
+      el('login-wait').hidden() ? '' : el('login-wait').textContent, el('login-error').hidden() ? '' : el('login-error').textContent, !el('btn-reload').hidden()];
+  }
   var ctx = {
     console: { error: function () {}, log: console.log }, Promise: Promise, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, RegExp: RegExp,
     Math: Math, Date: Date, Error: Error, isFinite: isFinite, decodeURIComponent: decodeURIComponent, encodeURIComponent: encodeURIComponent,
     location: loc, addEventListener: function (t, fn) { shown[t] = fn; },
     setTimeout: function (fn, ms) { return timers.push({ at: ms, fn: fn }); }, clearTimeout: function (i) { if (i) timers[i - 1].fn = null; },
-    document: { getElementById: el, querySelector: function () { return null; }, querySelectorAll: function () { return []; } },
+    document: { getElementById: el, querySelector: function () { return radios.filter(function (r) { return r.checked; })[0] || null; }, querySelectorAll: function () { return radios; } },
     PortalAuth: {
-      getUserProfile: function () {
+      getUserProfile: function (uid) {
         reads++;
+        if (opts.accounts) return opts.accounts[uid] === 'late' ? new Promise(function (ok) { late.push(ok); }) : Promise.resolve(opts.accounts[uid] || null);
         if (opts.read === 'hang') return new Promise(function () {});
         if (opts.read === 'refuse') return Promise.reject(new Error('PERMISSION_DENIED'));
         return Promise.resolve(opts.profile === undefined ? { name: 'Rowan Vale', role: 'member', status: 'active' } : opts.profile);
       },
-      signInWithGoogle: function () { return Promise.resolve({ user: user }); },
+      signInWithGoogle: function () { return Promise.resolve().then(function () { signIn(picks); return { user: picks }; }); },
+      signOut: function () { if (opts.signOut === 'refuse') return Promise.reject(new Error('')); signIn(null); return Promise.resolve(); },
       registerBrother: function () { return Promise.resolve(); }
     },
     firebase: { auth: function () { return { currentUser: user, onAuthStateChanged: function (fn) { authCb = fn; } }; } }
@@ -73,14 +88,16 @@ function page(opts) {
   function settle() { return new Promise(function (r) { setImmediate(r); }).then(function () { return new Promise(function (r) { setImmediate(r); }); }); }
   if (opts.auth !== false) {
     // The Google button: the library tells the listener too.
-    if (opts.click) { el('btn-google').listeners.click[0](); Promise.resolve().then(function () { authCb(user); }); }
+    if (opts.click) el('btn-google').listeners.click[0]();
     else authCb(opts.signedOut ? null : user);
   }
   return settle().then(function () {
     timers.forEach(function (t) { if (t.fn && t.at <= (opts.ms || 0)) t.fn(); });
     if (opts.back) shown.pageshow({ persisted: true });
-    return { href: loc.href, reads: reads, reloads: reloads, see: [!el('btn-google').hidden() && !el('btn-google').disabled, !el('register-form').hidden(),
-      el('login-wait').hidden() ? '' : el('login-wait').textContent, el('login-error').hidden() ? '' : el('login-error').textContent, !el('btn-reload').hidden()] };
+    return opts.then && opts.then({ el: el, see: see, radios: radios, settle: settle, late: late, signIn: function (u) { signIn(u); return settle(); },
+      click: function (id, as) { if (as) picks = as; el(id).listeners.click[0](); return settle(); }, clock: function () { timers.forEach(function (t) { if (t.fn) t.fn(); }); } });
+  }).then(function () {
+    return { href: loc.href, reads: reads, reloads: reloads, see: see() };
   });
 }
 
@@ -131,6 +148,88 @@ var FAILED = 'We could not load your account. Reload to try again.';
 });
 chain = chain.then(function () { return page({ back: true }); }).then(function (r) { eq('Back to the page as the browser kept it: starts over instead of waiting for ever', r.reloads, 1); })
   .then(function () { return page({ signedOut: true, back: true }); }).then(function (r) { eq('Back to it signed out: left alone', r.reloads, 0); });
+
+// ── Two Google accounts ──
+var USC = { uid: 'U1', email: 'rowan@school.example', displayName: 'Rowan Vale' }, HOME = { uid: 'U2', email: 'rv <b>@example.com', displayName: 'R. V.' };
+var START = [true, false, '', '', false], FORM = [false, true, '', '', false];
+function who(email) { return 'Signed in as ' + email + '. If you already have an account under another address, use that one.'; }
+function form(h) { return [h.el('reg-who').textContent, h.el('reg-name').value, h.el('reg-roll').value, h.el('reg-lookup-status').hidden() ? '' : h.el('reg-lookup-status').textContent, h.radios.filter(function (r) { return r.checked; }).length]; }
+/** Fills the form in, with what the chapter roll said. */
+function fillIn(h) { h.el('reg-roll').value = '501'; h.el('reg-lookup-status').textContent = 'Matched Rowan Vale (roll #501).'; h.el('reg-lookup-status').classList.remove('hidden'); h.radios[1].checked = true; }
+/** The whole page with the real roster.js. The first account is signed in; the Google button gives the second. submits: { yes, no } of each sign-up. */
+function wholePage(db) {
+  var user = USC, tell = null, submits = [];
+  function be(u) { user = u; tell(u); }
+  return Page.open('login', db, 'U1', {
+    auth: { getUserProfile: function () { return Promise.resolve(null); }, signOut: function () { be(null); return Promise.resolve(); }, signInWithGoogle: function () { be(HOME); return Promise.resolve({ user: HOME }); },
+      registerBrother: function () { return new Promise(function (yes, no) { submits.push({ yes: yes, no: no }); }); } },
+    before: function (b) { b.firebase.auth = function () { return { currentUser: user, onAuthStateChanged: function (f) { tell = f; f(user); } }; }; }
+  }).then(function (p) {
+    p.submits = submits;
+    p.state = function () { return [p.text('reg-who').split(' ')[3], p.$('reg-name').value, p.$('reg-roll').value, p.hidden('reg-lookup-status') ? '' : p.text('reg-lookup-status'), p.hidden('login-error') ? '' : p.text('login-error'), p.went]; };
+    p.submit = function () { p.$('reg-roll').value = '501'; p.all('input[name="reg-kind"]')[0].checked = true; return p.click('btn-submit-register'); };
+    p.other = function () { return p.click('btn-other-account').then(function () { return p.click('btn-google'); }); };
+    return p;
+  });
+}
+async function lateAnswers() {
+  var db = makeDb({ roster: { 501: { name: 'Rowan Vale' }, 502: { name: 'R. V.' } }, rosterByName: { rowan_vale: { roll: '501', name: 'Rowan Vale' }, r_v: { roll: '502', name: 'R. V.' } } }), second = ['rv', 'R. V.', '', '', '', []];
+  var p = await wholePage(db);
+  p.$('reg-name').fire('blur'); await Page.settle();
+  eq('the chapter roll fills in the roll number', p.state(), ['rowan@school.example.', 'Rowan Vale', '501', 'Matched Rowan Vale (roll #501).', '', []]);
+  p = await wholePage(db); db.stalled = true;
+  p.$('reg-name').fire('blur'); await p.other();   // tapping the button takes the focus off the name
+  eq('Use another account while the chapter roll is asked: the second form', p.state(), second);
+  p.$('reg-name').fire('blur'); await Page.settle(); eq('... which can ask too', p.state()[3], 'Checking the chapter roll…');
+  db.resume(); await Page.settle();
+  eq('... and gets its own answer, not the one for the first account', p.state(), ['rv', 'R. V.', '502', 'Matched R. V. (roll #502).', '', []]);
+  p = await wholePage(db); db.stalled = true; p.$('reg-name').fire('blur'); await p.other(); db.resume(); await Page.settle();
+  eq('an answer for the first account alone: nothing of it in the second form', p.state(), second);
+  p = await wholePage(db); await p.submit(); await p.other(); p.submits[0].no(new Error('PERMISSION_DENIED')); await Page.settle();
+  eq('a sign-up of the first account refused later: not said on the second form', p.state(), second);
+  p = await wholePage(db); await p.submit(); await p.other(); p.submits[0].yes(); await Page.settle();
+  eq('... or taken later: the second form stays', p.state(), second);
+  await p.submit(); p.submits[1].no(new Error('No connection.')); await Page.settle(); eq('its own sign-up: refused is said', p.state().slice(4), ['No connection.', []]);
+  await p.submit(); p.submits[2].yes(); await Page.settle(); eq('... and taken goes on to pending', p.state().slice(4), ['', ['pending']]);
+}
+chain = chain.then(function () {
+  return page({ profile: null, accounts: { U2: { role: 'member' } }, search: q('/portal/tracker'), then: function (h) {
+    eq('the sign-up form says whose account it is', [h.see(), form(h)], [FORM, [who('u1@example.com'), 'Rowan Vale', '', '', 0]]);
+    fillIn(h);
+    return h.click('btn-other-account').then(function () {
+      eq('Use another account: signed out, the Google button again, and nothing left of the first account', [h.see(), form(h)], [START, ['', '', '', '', 0]]);
+      return h.click('btn-google', HOME);
+    });
+  } });
+}).then(function (r) { eq('the second account has a record: it goes on without a reload, read once', [r.href, r.reads, r.reloads, r.see], ['/portal/tracker', 2, 0, [false, false, 'Loading your account…', '', false]]); });
+chain = chain.then(function () {
+  return page({ accounts: {}, then: function (h) {
+    fillIn(h);
+    return h.click('btn-other-account').then(function () { return h.click('btn-google', HOME); }).then(function () {
+      eq('the second account has none either: its own form, as plain text', [h.see(), form(h)], [FORM, [who('rv <b>@example.com'), 'R. V.', '', '', 0]]);
+      return h.click('btn-other-account');
+    }).then(function () { return h.click('btn-google', USC); }).then(function () {
+      eq('back to the first account: its form again', [h.see(), form(h)], [FORM, [who('rowan@school.example'), 'Rowan Vale', '', '', 0]]);
+      return h.signIn(null);
+    }).then(function () { eq('signed out in another tab: the Google button again', [h.see(), form(h)], [START, ['', '', '', '', 0]]); return h.signIn(USC); })
+      .then(function () { fillIn(h); return h.signIn(HOME); }).then(function () { eq('another account in another tab: the form is for that one now', [h.see(), form(h)], [FORM, [who('rv <b>@example.com'), 'R. V.', '', '', 0]]); });
+  } });
+});
+chain = chain.then(function () {
+  return page({ accounts: { U1: 'late' }, then: function (h) {
+    return h.signIn(null).then(function () { h.clock(); h.late[0](null); return h.settle(); }).then(function () { eq('signed out while the account is read: a late answer or the slow message shows nothing', h.see(), START); });
+  } });
+}).then(function () {
+  return page({ profile: null, signOut: 'refuse', then: function (h) { return h.click('btn-other-account').then(function () { eq('signing out does not work: said, and the form stays', h.see(), [false, true, '', 'Could not sign out. Reload the page and try again.', false]); }); } });
+}).then(lateAnswers).then(function () {
+  // The real auth.js: Google asks which account.
+  var asked = [], c = { console: { log: function () {}, warn: function () {}, error: function () {} }, location: { pathname: '/portal/login' } };
+  c.firebase = { auth: function () { return { signInWithPopup: function (p) { asked.push(p.params); return Promise.resolve({ user: USC }); } }; }, database: function () { return {}; } };
+  c.firebase.auth.Auth = {}; c.firebase.auth.GoogleAuthProvider = function () { this.setCustomParameters = function (p) { this.params = p; }; };
+  c.window = c; vm.createContext(c); vm.runInContext(fs.readFileSync(path.join(root, 'portal/js/auth.js'), 'utf8'), c, { filename: 'portal/js/auth.js' });
+  return c.PortalAuth.signInWithGoogle().then(function () { eq('Google always asks which account to use', asked, [{ prompt: 'select_account' }]); });
+});
+
 chain.then(function () {
   // The page script stays plain ES5 (no arrow functions, let, const, classes or template strings).
   eq('the sign-in script is plain ES5', /=>|\blet\s|\bconst\s|\bclass\s|`/.test(inline[0].replace(/\/\/[^\n]*/g, '')), false);

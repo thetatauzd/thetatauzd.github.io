@@ -110,7 +110,8 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
   `portal/js/portal-links-core.js`. "Officer" means admin, any position, or any capability (`PortalAuth.isOfficer`).
 
 ## Every change
-1. Work on a branch and ship it through a GitHub pull request. GitHub Pages deploys `main` only.
+1. Work on a branch. One pull request for each finished piece of work, with few commits; small fixes and docs wait for the next one
+   (owner's decision, December 2026). GitHub Pages deploys `main` only.
 2. If any portal JS or CSS changed, bump the cache number on every page. Pages can carry different numbers, so set
    them all to one new number above the highest: `grep -oh '?v=[0-9]*' portal/*.html | sort -t= -k2 -n | tail -1`,
    then `sed -i '' -E 's/\?v=[0-9]+/?v=NEW/g' portal/*.html` with NEW as that number. Also check `grep -n "?v=" portal/js/*.js`: if a script loads another one with a `?v=`, bump that too.

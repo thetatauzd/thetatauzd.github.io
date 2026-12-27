@@ -4,7 +4,8 @@
  * before the events and the marks are in. Before that an event would open with an empty roll, which Save would write over
  * the real one, and a new event could take the place of one with the same title. Semester Setup's list of new events
  * waits the same way. And a roll that is saved from a page left open while Semester Setup starts the next semester: nothing is
- * written, no mark is lost, and the page says what to do. Real pages and scripts on the small test DOM and an in-memory database; invented names. Never touches
+ * written, no mark is lost, and the page says what to do. And somebody who was there but is not on the list: added by hand, also
+ * to a saved roll, and taken off again before it is saved. Real pages and scripts on the small test DOM and an in-memory database; invented names. Never touches
  * the live database.
  * Usage: node scripts/attendance-tests.js
  */
@@ -78,8 +79,8 @@ function late(what) { return function (kind, path) { return kind === 'once' && p
 
   // ── The page stays open while the next semester is started, or loses its connection ──
   var phone, timers;
-  function open2(w, term) {   // a phone with its own storage, which a reload leaves alone
-    timers = []; db = makeDb(w); if (term) next(term);
+  function open2(w, term, live) {   // a phone with its own storage, which a reload leaves alone. live: the page hears of every write, as on the site
+    timers = []; db = makeDb(w); db.live = !!live; if (term) next(term);
     return open('attendance', db, 'AD', { globals: { localStorage: { getItem: function (k) { return k in phone ? phone[k] : null; }, setItem: function (k, v) { phone[k] = String(v); }, removeItem: function (k) { delete phone[k]; } },
       setTimeout: function (f) { return timers.push(f); }, clearTimeout: function (n) { timers[n - 1] = null; } } });
   }
@@ -129,6 +130,151 @@ function late(what) { return function (kind, path) { return kind === 'once' && p
     eq(all[0] + ', open over Start', [JSON.stringify(db.get('')) === JSON.stringify(was), p.text(all[1]), p.$('ed-title').value, !!p.$(all[0]).disabled], [true, 'Fall 2027 has started. Reload this page, then send it again.', 'Rush One', false]);
     p = await open2(roll()); await p.click(row('rush_1')); db.stalled = asks; await p.click(all[0]); await silence(); eq(all[0] + ', no connection', [p.text(all[1]), !!p.$(all[0]).disabled], ['No answer from the site, so nothing was saved. Check your connection and try again.', false]);
   }
+
+  // ── Somebody missing from the list ──
+  function who() {   // Chapter 1 is recorded with Ada and Ann; Rush 1 is not. Lena was approved after both.
+    var w = world(); w.events.S27.rush_1 = { title: 'Rush 1', type: 'rush', date: '2027-01-20', recorded: false };
+    w.directory.L = { name: 'Lena Late', status: 'active', rollNumber: '4' }; w.directory.C = { name: 'Cole Sample', status: 'coop', rollNumber: '5' };
+    w.directory.P = { name: 'Pia Pledge', status: 'pnm' }; w.directory.W = { name: 'Walt Waiting', status: 'pending' }; return w;
+  }
+  function missing() { return p.$('add-uid').querySelectorAll('option').map(function (o) { return o.textContent; }); }
+  function add(uid) { p.$('add-uid').value = uid; return p.click('btn-add-uid'); }
+  function off() { return p.all('.off-btn').map(function (b) { return b.getAttribute('data-uid'); }); }
+  function offFirst() { p.later(1000); return p.click(p.all('.off-btn')[0]); }   // a second later: a quick second tap does nothing
+  function shown() { return p.all('#take-list li').filter(function (l) { return !l.classList.contains('hidden'); }).map(function (l) { return l.getAttribute('data-uid'); }); }
+  var CH = 'ops-roll:S27:chapter_1';
+
+  phone = {}; p = await open2(who()); db.live = true; await p.click(row('chapter_1'));
+  eq('a saved roll shows the people of that night, and the others can be picked: by name, with their status, no sign-up that waits', [shown(), missing()], [['AD', 'A'], ['Pick a name', 'Cole Sample (Co-op)', 'Lena Late', 'Pia Pledge (Pledge)']]);
+  await p.click('btn-add-uid'); eq('nobody picked', [p.text('add-status'), shown(), phone], ['Pick a name first.', ['AD', 'A'], {}]);
+  was = db.get(''); p.$('take-search').value = 'ann'; p.$('take-search').fire('input'); eq('a search for somebody else is on', shown(), ['A']);
+  await add('C');
+  eq('added: present, on the list with their status, the search is off, and it says that it is not saved', [on('C'), shown(), p.$('take-search').value, p.text('add-status'), /Cole Sample.*#5.*Co-op.*Remove/.test(p.text('take-list')), p.text('take-count')], ['Present', ['AD', 'A', 'C'], '', 'Cole Sample added as present. Press Save attendance.', true, '2 present · 0 not marked · 3 on roll']);
+  eq('nothing is saved yet, and they cannot be picked twice', [JSON.stringify(db.get('')) === JSON.stringify(was), missing()], [true, ['Pick a name', 'Lena Late', 'Pia Pledge (Pledge)']]);
+  await add('L'); await mark('L', '0'); eq('they can be marked absent like anybody else', [on('L'), on('C')], ['Absent', 'Present']);
+  eq('only who was added now can be taken off', off(), ['L', 'C']);
+  await add('P'); await p.click(p.all('.off-btn').filter(function (b) { return b.getAttribute('data-uid') === 'P'; })[0]);
+  eq('taken off again: gone from the list and the phone, and can be picked again', [shown(), JSON.parse(phone[CH]), missing(), p.text('add-status')], [['AD', 'A', 'L', 'C'], { _added: ['C', 'L'], AD: true, A: false, C: true, L: false }, ['Pick a name', 'Pia Pledge (Pledge)'], 'Pia Pledge taken off the roll.']);
+
+  p = await open2(who()); await p.click(row('chapter_1'));
+  eq('the page was closed: the phone brings them back with their marks, and they can still be taken off', [p.asked, shown(), on('C'), on('L'), off()], [['This phone has an unsaved roll for "Chapter 1". Restore it?'], ['AD', 'A', 'L', 'C'], 'Present', 'Absent', ['L', 'C']]);
+  db.live = true; p.asked.length = 0; await p.click('btn-save-att');
+  eq('saved with the rest: the roll and their own copy', [p.asked, p.text('take-status'), ['AD', 'A', 'L', 'C'].map(function (u) { return [db.get('attendance/S27/chapter_1/' + u + '/present'), db.get('myAttendance/S27/' + u + '/chapter_1/present')]; }), phone], [['Save: 2 present, 2 absent.\n\nAbsent: Ann Example, Lena Late'], 'Saved.', [[true, true], [false, false], [false, false], [true, true]], {}]);
+  eq('from then on they are on the roll for good', [off(), p.text('add-status')], [[], '']);
+  p = await open2(db.get('')); await p.click(row('chapter_1')); eq('also after a reload', [shown(), on('C'), off(), p.asked], [['AD', 'A', 'L', 'C'], 'Present', [], []]);
+
+  phone = {}; p = await open2(who()); await p.click(row('rush_1')); eq('a roll not saved yet lists the Active brothers, and the rest can be picked', [shown(), missing()], [['AD', 'A', 'L'], ['Pick a name', 'Cole Sample (Co-op)', 'Pia Pledge (Pledge)']]);
+  await mark('AD', '1'); eq('one of three Active brothers: no quorum', [p.text('take-quorum'), p.$('take-quorum').className], ['Quorum 2 (half of 3 active)', 'count-pill warn']);
+  await add('C'); eq('somebody who is not Active does not make the quorum', [p.text('take-count'), p.$('take-quorum').className], ['2 present · 2 not marked · 4 on roll', 'count-pill warn']);
+  await mark('A', '1'); eq('an Active brother does', p.$('take-quorum').className, 'count-pill good');
+  db.stalled = asks; await p.click('btn-save-att'); eq('while it is being saved nobody can be taken off', off(), []);
+  await add('P'); db.resume(); await settle();
+  eq('somebody added while it was saving: said that they are not saved yet, and kept on the phone', [p.text('take-status'), db.get('attendance/S27/rush_1/C/present'), db.get('attendance/S27/rush_1/P'), JSON.parse(phone['ops-roll:S27:rush_1']).P, off()], ['Saved, but not what you marked since. Press Save again.', true, null, true, ['P']]);
+  await p.click('btn-save-att'); eq('and Save again saves them', [p.text('take-status'), db.get('attendance/S27/rush_1/P/present'), phone], ['Saved.', true, {}]);
+  await p.click(row('chapter_1')); await add('C'); await p.click(row('rush_1')); p.answer = function () { return false; }; await p.click(row('chapter_1'));
+  eq('the roll on the phone is not wanted: they are off it again', [shown(), missing().length, phone], [['AD', 'A'], 4, {}]);
+  phone = {}; p = await open2(who()); await p.click(row('chapter_1')); await add('C'); db.fails = function (kind) { return kind === 'update'; }; await p.click('btn-save-att');
+  eq('the save is refused: they are still there and can be taken off', [on('C'), off(), /still on this phone/.test(p.text('take-status'))], ['Present', ['C'], true]);
+  phone = {}; p = await open2(who()); await p.click(row('chapter_1')); await add('C'); next('F27'); await p.click('btn-save-att');
+  eq('the next semester has started: the message names them too, because the new roll will not list them', / Absent: Ann Example\. Added by hand: Cole Sample\.$/.test(p.text('take-status')), true);
+
+  // Picked, but Add to the roll was never pressed: Save would leave them out without a word
+  var seen = 0, PICKED = 'Cole Sample is picked but not on the roll yet. Press Add to the roll, or set Name back to Pick a name.';
+  function line(id) { return [p.text(id), p.$(id).className]; }
+  phone = {}; p = await open2(who(), null, true); await p.click(row('chapter_1')); await p.click('btn-save-att'); eq('saved', p.text('take-status'), 'Saved.');
+  p.$('add-status').scrollIntoView = function () { seen++; }; p.asked.length = 0; was = db.get(''); p.$('add-uid').value = 'C'; await p.click('btn-save-att');
+  eq('a name is picked and Save is pressed: it stops before the question, writes nothing and says why, where it can be seen', [p.asked, JSON.stringify(db.get('')) === JSON.stringify(was), line('add-status'), p.$('take-more').open, seen], [[], true, [PICKED, 'status-line error'], true, 1]);
+  eq('the "Saved." of before is gone, and Save can be pressed again', [p.text('take-status'), !!p.$('btn-save-att').disabled], ['', false]);
+  p.$('add-uid').value = ''; p.$('add-uid').fire('change'); eq('Name back to Pick a name: the line goes', line('add-status'), ['', 'status-line']);
+  await p.click('btn-save-att'); eq('and it saves without them', [p.asked.length, p.text('take-status'), db.get('attendance/S27/chapter_1/C')], [1, 'Saved.', null]);
+  p.$('add-uid').value = 'C'; await p.click('btn-save-att'); await p.click('btn-add-uid'); await p.click('btn-save-att');
+  eq('or Add to the roll and Save again: they are on it', [p.text('take-status'), db.get('attendance/S27/chapter_1/C/present'), p.text('add-status')], ['Saved.', true, '']);
+
+  function takeOff(uid) { p.later(1000); return p.click(p.all('.off-btn').filter(function (b) { return b.getAttribute('data-uid') === uid; })[0]); }
+  // The wrong person was added, the right one is picked, and the wrong one is taken off: the pick stays
+  var LENA = 'Pia Pledge is picked but not on the roll yet. Press Add to the roll, or set Name back to Pick a name.';
+  phone = {}; p = await open2(who(), null, true); await p.click(row('chapter_1')); await add('C'); p.$('add-uid').value = 'P'; await takeOff('C');
+  eq('somebody is taken off while somebody else is picked: the pick stays, and the line says who went', [p.$('add-uid').value, line('add-status')], ['P', ['Cole Sample taken off the roll.', 'status-line']]);
+  p.asked.length = 0; await p.click('btn-save-att'); eq('... so Save still stops and names them', [p.asked, line('add-status')[0]], [[], LENA]);
+  await add('C'); p.$('add-uid').value = 'P'; await p.click('btn-save-att'); await takeOff('C'); eq('... and a line that says so stays too', line('add-status')[0], LENA);
+
+  // Two quick taps on Add to the roll
+  phone = {}; p = await open2(who(), null, true); await p.click(row('chapter_1')); p.$('add-uid').value = 'C'; p.$('btn-add-uid').fire('click'); await p.click('btn-add-uid');
+  eq('a second tap on Add to the roll: added once, and it still says so', [shown(), line('add-status')], [['AD', 'A', 'C'], ['Cole Sample added as present. Press Save attendance.', 'status-line success']]);
+
+  // Remove is never cut off with a long name: it stands under it, at the left. At the right, the second of two quick taps would hit Absent of the next person
+  function li(uid) { return p.all('#take-list li').filter(function (l) { return l.getAttribute('data-uid') === uid; })[0]; }
+  function parts(uid) { return li(uid).childNodes.map(function (n) { return n.className; }); }
+  eq('Remove is a part of the row between the name and the marks, not of the name', parts('C'), ['bro-name', 'btn-text off-btn', 'option-presets']);
+  eq('the name has the first line to itself, so Remove is not above or beside Absent', li('C').querySelector('.bro-name').getAttribute('style'), 'flex-basis:100%;');
+  eq('only that row may take a second line', ['AD', 'A', 'C'].map(function (u) { return li(u).getAttribute('style') || ''; }), ['', '', 'flex-wrap:wrap;']);
+
+  // A message about another roll, or what to write down, is not wiped by adding somebody
+  phone = {}; p = await open2(who(), null, true); await p.click(row('chapter_1')); await mark('A', '1'); db.fails = db.stalled = function (kind) { return kind === 'update'; };
+  await p.click('btn-save-att'); await p.click(row('rush_1')); db.resume(); await settle(); db.fails = false; all = line('take-status');
+  eq('Chapter 1 was refused while Rush 1 is open: said', [/^The roll of "Chapter 1": PERMISSION_DENIED/.test(all[0]), all[1]], [true, 'status-line error']);
+  await add('C'); eq('somebody added to Rush 1: it still says that Chapter 1 is not saved', line('take-status'), all);
+  await offFirst(); eq('taken off again: also', [line('take-status'), Object.keys(phone)], [all, [CH]]);
+  await p.click(row('chapter_1')); await mark('A', '0'); await add('C'); next('F27'); await p.click('btn-save-att'); all = line('take-status'); await add('P');
+  eq('the next semester has started: the names to write down stay as well', [/^Fall 2027 has started, .* Absent: Ann Example\. /.test(all[0]), line('take-status')], [true, all]);
+  phone = {}; p = await open2(who(), null, true); await p.click(row('chapter_1')); await p.click('btn-save-att'); await add('C'); eq('but "Saved." goes: it is not true for them', line('take-status'), ['', 'status-line']);
+
+  // Added by mistake and taken off again: the roll is as it was, so nothing is unsaved
+  function leaves() { var e = { preventDefault: function () { this.stopped = true; } }; p.keys.beforeunload(e); return !!e.stopped; }
+  phone = {}; p = await open2(who(), null, true); await p.click(row('chapter_1')); await add('C'); eq('added: the browser warns before the page is left', leaves(), true);
+  await offFirst(); eq('taken off: no warning, and nothing on the phone', [leaves(), phone], [false, {}]);
+  await add('C'); await p.ops.saveAttendance('S27', 'chapter_1', { A: true }, { uid: 'L' }); await settle(); await offFirst(); p.asked.length = 0; await p.click(row('chapter_1'));
+  eq('another officer corrected the roll meanwhile: opened again it asks nothing and shows the correction', [p.asked, on('A')], [[], 'Present']);
+  await mark('A', '0'); await add('C'); await offFirst(); eq('something else was marked too: that is kept', [leaves(), JSON.parse(phone[CH])], [true, { AD: true, A: false }]);
+  phone = {}; p = await open2(who(), null, true); await p.click(row('rush_1')); await add('C'); await offFirst(); eq('the same for a roll not saved yet', [leaves(), phone], [false, {}]);
+  phone = {}; p = await open2(who(), null, true); await p.click(row('rush_1')); await mark('AD', '1'); db.stalled = function (kind) { return kind === 'update'; }; await p.click('btn-save-att'); await add('C'); db.resume(); await settle();
+  all = p.text('take-status'); await offFirst();
+  eq('added while it was saving and taken off after: nothing is left to save again', [all, line('take-status'), leaves(), phone], ['Saved, but not what you marked since. Press Save again.', ['', 'status-line'], false, {}]);
+  phone = {}; p = await open2(who(), null, true); await p.click(row('chapter_1')); await add('C'); db.fails = function (kind) { return kind === 'update'; }; await p.click('btn-save-att'); await offFirst();
+  eq('the save was refused, then taken off: it does not say any more that the roll is on the phone', [line('take-status'), phone], [['', 'status-line'], {}]);
+
+  // Two quick taps on Remove: the next person has moved up under the finger, with Remove in the same place
+  function tapAt(i) { var b = p.all('#take-list li')[i].querySelector('.off-btn'); if (b) b.fire('click'); }
+  phone = {}; p = await open2(who(), null, true); await p.click(row('chapter_1')); await add('L'); await add('C'); await add('P'); all = shown().indexOf('L'); p.later(5000); tapAt(all); tapAt(all);
+  eq('Remove tapped twice: one person goes, not two, and it says who', [shown(), line('add-status')[0]], [['AD', 'A', 'C', 'P'], 'Lena Late taken off the roll.']);
+  p.later(1000); tapAt(all); eq('a second later the next one can go', shown(), ['AD', 'A', 'P']);
+  p.later(-3600000); tapAt(all); eq('also when the clock of the phone was set back', shown(), ['AD', 'A']);
+
+  // "Saved." is about what was saved
+  phone = {}; p = await open2(who(), null, true); await p.click(row('chapter_1')); await p.click('btn-save-att'); await mark('A', '0'); eq('Absent pressed for who is absent already: still saved', [p.text('take-status'), leaves(), phone], ['Saved.', false, {}]);
+  await mark('A', '1'); eq('somebody is marked after it was saved: it does not say saved any more', [line('take-status'), leaves()], [['', 'status-line'], true]);
+  await p.click('btn-save-att'); all = p.text('take-status'); await p.click(row('rush_1')); eq('another event is opened: "Saved." was not about that one', [all, line('take-status')], ['Saved.', ['', 'status-line']]);
+  await p.click(row('chapter_1')); await mark('A', '0'); await p.click('btn-save-att'); all = p.text('take-status'); await p.click('btn-all-present'); eq('Everyone present after it was saved: the same', [all, line('take-status')], ['Saved.', ['', 'status-line']]);
+
+  // Another officer corrects the roll that is open here
+  function other(set) { return p.ops.saveAttendance('S27', 'chapter_1', set, { uid: 'L' }).then(settle); }
+  phone = {}; p = await open2(who(), null, true); await p.click(row('chapter_1')); await other({ A: true });
+  eq('Ann was corrected to Present on another page: this one shows it and says so', [on('A'), line('take-status')], ['Present', ['Another officer just changed this roll, and the list shows it: Ann Example.', 'status-line']]);
+  await add('C'); p.asked.length = 0; await p.click('btn-save-att'); eq('... and saving here does not undo it', [p.asked, db.get('attendance/S27/chapter_1/A/present'), db.get('myAttendance/S27/A/chapter_1/present')], [['Save: 3 present, 0 absent.\n\nAbsent: nobody'], true, true]);
+  phone = {}; p = await open2(who(), null, true); await p.click(row('chapter_1')); await mark('AD', '0'); await other({ A: true, AD: true, P: false });
+  eq('what was marked here stays, and nobody is put into the list under the finger', [on('AD'), on('A'), shown(), JSON.parse(phone[CH])], ['Absent', 'Present', ['AD', 'A'], { AD: false, A: true }]);
+  await p.click('btn-save-att'); eq('... it is saved, and who they added is left as they are', ['AD', 'A', 'P'].map(function (u) { return db.get('attendance/S27/chapter_1/' + u + '/present'); }), [false, true, false]);
+  phone = {}; p = await open2(who(), null, true); await p.click(row('chapter_1')); await add('C'); await other({ C: true }); eq('somebody added here was saved by them too: on the roll for good', [shown(), off()], [['AD', 'A', 'C'], []]);
+  phone = {}; p = await open2(who(), null, true); await p.click(row('chapter_1')); await add('C'); db.stalled = asks; await p.click('btn-save-att'); db.stalled = false; await other({ A: true }); all = on('A'); db.resume(); await settle();
+  eq('the correction comes while a save is on its way: that save wins, and the list shows what is stored', [all, on('A') === (db.get('attendance/S27/chapter_1/A/present') ? 'Present' : 'Absent'), off()], ['Absent', true, []]);
+  phone = {}; p = await open2(who(), null, true); await p.click(row('chapter_1')); await mark('AD', '0'); db.stalled = asks; await p.click('btn-save-att'); db.stalled = false; await other({ A: true }); next('F27'); db.resume(); await settle();
+  eq('the same, but the save is refused: the correction is shown, the mark made here stays, and so does what went wrong', [on('AD'), on('A'), /^Fall 2027 has started/.test(p.text('take-status'))], ['Absent', 'Present', true]);
+  phone = {}; p = await open2(who(), null, true); await p.click(row('rush_1')); await mark('AD', '1'); await p.ops.saveAttendance('S27', 'rush_1', { AD: false, A: true, L: false }, { uid: 'L' }); await settle();
+  eq('a new roll that somebody else saved first: theirs, with what was marked here', [on('AD'), on('A'), on('L')], ['Present', 'Present', 'Absent']);
+
+  phone = {}; p = await open2(who(), null, true); await p.click(row('rush_1')); await mark('AD', '1'); await p.click('btn-save-att');
+  eq('a first save with people left unmarked: only "Saved.", they show as absent, and nothing is unsaved', [line('take-status'), on('AD'), on('A'), on('L'), leaves(), phone], [['Saved.', 'status-line success'], 'Present', 'Absent', 'Absent', false, {}]);
+  phone = {}; p = await open2(who(), null, true); await p.click(row('rush_1')); await mark('AD', '1'); db.stalled = function (kind) { return kind === 'update'; }; await p.click('btn-save-att'); await mark('A', '1');
+  all = p.text('take-status'); db.stalled = false; db.resume(); await settle(); eq('marked while it was saving: "Saving…" stays until the answer, then that mark is kept and the rest is absent', [all, on('A'), on('L'), p.text('take-status')], ['Saving…', 'Present', 'Absent', 'Saved, but not what you marked since. Press Save again.']);
+  phone = {}; p = await open2(who(), null, true); await p.click(row('chapter_1')); await other({ A: true }); await p.click(row('rush_1')); eq('another event is opened: what somebody changed on the roll before is not said there', line('take-status'), ['', 'status-line']);
+  await p.click(row('chapter_1')); await p.click('btn-save-att'); await other({ A: false }); all = p.text('take-status'); await mark('AD', '0');
+  eq('saved, corrected by somebody else, then marked here: "Saved." goes', [all, line('take-status')], ['Saved. Another officer just changed this roll, and the list shows it: Ann Example.', ['', 'status-line']]);
+
+  // A name is picked but not added, and the roll is shown again
+  phone = {}; p = await open2(who(), null, true); await p.click(row('chapter_1')); p.$('add-uid').value = 'C'; p.$('ed-title').value = 'Chapter 1 (moved)'; await p.click('btn-ed-save');
+  p.asked.length = 0; await p.click('btn-save-att'); eq('the title is changed: the pick stays, so Save still stops', [p.$('add-uid').value, p.asked, line('add-status')[0]], ['C', [], PICKED]);
+  await p.click(row('rush_1')); eq('another event is opened: it says who was not added, and to what', [p.$('add-uid').value, line('add-status')], ['', ['Cole Sample was picked but not added to "Chapter 1 (moved)".', 'status-line error']]);
+  await p.click(row('chapter_1')); eq('and that line goes with the next event', line('add-status'), ['', 'status-line']);
 
   console.log(fail ? fail + ' FAILED, ' + pass + ' passed.' : 'All ' + pass + ' checks passed.');
   process.exit(fail ? 1 : 0);

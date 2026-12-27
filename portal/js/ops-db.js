@@ -417,15 +417,30 @@
     return ref.set(Object.assign({}, entry, audit(profile)));
   }
 
-  /** JSON snapshot of a whole term (officers) for backup or moving elsewhere. */
+  /**
+   * JSON snapshot of a whole term (officers) for backup or moving elsewhere, with what it takes to read it without the
+   * database: people (the names behind the uids), termRecord (terms/{term}) and settings (loadSettings, read again).
+   * A part with nothing in it is null. A part that could not be read is null too and is named in notRead, which is there
+   * only then: the page has to tell the officer.
+   */
   function exportTermJson(term) {
-    var nodes = ['events', 'attendance', 'excuses', 'excuseFlags', 'adjustments', 'rollover', 'standing', 'ledger', 'service', 'pdHours', 'changeLog'];
-    return Promise.all(nodes.map(function (n) { return db.ref(n + '/' + term).once('value').then(function (s) { return s.val(); }).catch(function () { return null; }); }))
-      .then(function (r) {
-        var out = { schemaVersion: C.SCHEMA_VERSION, term: term, exportedAt: new Date().toISOString() };
-        nodes.forEach(function (n, i) { out[n] = r[i]; });
+    var parts = ['people', 'termRecord', 'settings', 'events', 'attendance', 'excuses', 'excuseFlags', 'adjustments', 'rollover', 'standing', 'ledger', 'service', 'pdHours', 'changeLog'];
+    var notRead = [];
+    function read(part) {
+      if (part === 'settings') return loadSettings(true);
+      if (part === 'people') return loadDirectory().then(function (dir) {
+        var out = {};
+        Object.keys(dir).forEach(function (uid) { out[uid] = { name: dir[uid].name || '', rollNumber: dir[uid].rollNumber || '', status: dir[uid].status || 'active' }; });
         return out;
       });
+      return db.ref((part === 'termRecord' ? 'terms' : part) + '/' + term).once('value').then(function (s) { return s.val(); });
+    }
+    return Promise.all(parts.map(function (p) { return read(p).catch(function () { notRead.push(p); return null; }); })).then(function (r) {
+      var out = { schemaVersion: C.SCHEMA_VERSION, term: term, exportedAt: new Date().toISOString() };
+      if (notRead.length) out.notRead = notRead;
+      parts.forEach(function (p, i) { out[p] = r[i]; });
+      return out;
+    });
   }
 
   // ── Numbers on the public pages ──

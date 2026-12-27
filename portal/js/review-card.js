@@ -1,20 +1,21 @@
 /**
  * The two pages where a chair approves hours (Service hours, PD hours). One waiting entry: who and what, the proof, how far he is
  * (OpsCore.approvalHtml) and what the chair decides. A row that is two columns on a laptop and one on a phone. This draws the card, runs its
- * small controls, remembers what is not saved yet and writes the decision; the page says what to write. Below it, one person's row on the
- * Progress list.
+ * small controls, remembers what is not saved yet and writes the decision; the page says what to write. Below it, "Already decided" (a wrong
+ * decision goes back to the waiting ones) and one person's row on the Progress list.
  */
 (function (global) {
   'use strict';
 
-  var esc = global.OpsCore.esc;
+  var C = global.OpsCore, esc = C.esc;
   var KINDS = [['internal', 'Internal'], ['external', 'External']];
   var list = null, changed = null;            // the element that holds the cards, and what the page does when one changes (wire)
   // The list is drawn again after every decision, so by key(card): what the chair changed and has not saved, what is being saved, the line under the buttons
   var drafts = {}, saving = {}, said = {};
 
   /**
-   * o: { term, uid, id, name, chips (html), date, title, facts (list of html lines), photos (html), hours,
+   * o: { term, uid, id, name, chips (html), date, title, facts (list of html lines), photos (html), hours, sent (the hours they sent: other
+   *      ones when it was approved with a change and put back),
    *      kind ('internal', 'external' or ''; undefined where hours have no kind), extra (html under the hours) }
    */
   function html(o) {
@@ -25,12 +26,17 @@
       '<div class="rv-what"><p class="rv-who"><span class="rv-name"><strong>' + esc(o.name) + '</strong> ' + (o.chips || '') + '</span><span class="rv-date">' + esc(o.date) + '</span></p>' +
         (o.title ? '<p class="rv-title">' + esc(o.title) + '</p>' : '') + o.facts.filter(Boolean).map(function (f) { return '<p class="rv-fact">' + f + '</p>'; }).join('') + (o.photos || '') + '</div>' +
       '<div class="rv-decide"><div class="rv-total" aria-live="polite"></div>' +
-        '<div class="rv-set"><label class="rv-box">Hours <input class="field rv-hours" type="number" min="0" max="24" step="0.25" inputmode="decimal" value="' + esc(o.hours) + '" data-sent="' + esc(o.hours) + '"></label>' + seg + '</div>' + (o.extra || '') +
+        '<div class="rv-set"><label class="rv-box">Hours <input class="field rv-hours" type="number" min="0" max="24" step="0.25" inputmode="decimal" value="' + esc(o.hours) + '" data-sent="' + esc(o.sent > 0 ? o.sent : o.hours) + '"></label>' + seg + '</div>' + (o.extra || '') +
         '<label class="rv-why hidden"><span class="rv-why-label"></span><input class="field rv-note" maxlength="500"></label>' +
         '<div class="rv-btns"><button type="button" class="btn btn-primary btn-small rv-act" data-v="approved">Approve</button><button type="button" class="btn danger btn-small rv-act" data-v="denied">Deny</button>' +
           '<button type="button" class="btn-text rv-add">Add a note</button></div>' +
         '<div class="status-line rv-msg"></div></div></article>';
   }
+
+  /** Credited to everybody who came: nobody sent it. It waits for a review only after "Review again". */
+  function isBulk(id) { return /^bulk_/.test(id); }
+  /** The line on a card that has no photo and no voucher. */
+  function noProof(id) { return isBulk(id) ? 'Credited in bulk, not sent by them' : '<span class="rv-missing">No photo or voucher</span>'; }
 
   function kind(card) { var b = card.querySelector('.rv-k.selected'); return b ? b.getAttribute('data-v') : ''; }
   function setKind(card, v) {
@@ -52,7 +58,7 @@
     card.querySelector('.rv-why').classList.toggle('hidden', !card.noteOpen);
     card.querySelector('.rv-add').classList.toggle('hidden', !!card.noteOpen);
     card.querySelector('.rv-why-label').textContent = card.askedWhy ? 'Why not? They will read this.'
-      : otherHours(card) ? 'They sent ' + card.querySelector('.rv-hours').getAttribute('data-sent') + ' h. Why the change? (optional, they will read it)' : 'Note (they will read it)';
+      : otherHours(card) ? (isBulk(card.getAttribute('data-id')) ? 'They were credited ' : 'They sent ') + card.querySelector('.rv-hours').getAttribute('data-sent') + ' h. Why the change? (optional, they will read it)' : 'Note (they will read it)';
     card.querySelector('.rv-act[data-v="denied"]').textContent = card.askedWhy ? 'Deny now' : 'Deny';
   }
   function focusNote(card) { var n = card.querySelector('.rv-note'); if (n.focus) n.focus(); }
@@ -68,7 +74,7 @@
       card.querySelector('.rv-hours').value = d.hours; setKind(card, d.kind); card.querySelector('.rv-note').value = d.note;
       if (counts && d.counts !== null) counts.checked = d.counts;
       card.askedWhy = d.asked; card.noteOpen = d.open; drawNote(card);
-    }
+    } else if (otherHours(card)) drawNote(card);
     if (said[key(card)]) say(card, said[key(card)]);
     if (saving[key(card)]) lock(card, true);
   }
@@ -149,18 +155,103 @@
     });
   }
 
+  // ── Already decided, under the review list: the way to take a wrong decision back ──
+
+  var SHOWN = 30;
+  // What wireDecided was given; the entries, the newest decision first; one is being put back, so the buttons are off; by entryKey: why one was not
+  var page = null, decided = [], opening = false, failed = {};
+
+  function $(id) { return document.getElementById(id); }
+  function entryKey(e) { return e.term + '/' + e.uid + '/' + e.id; }   // as key(card)
+
+  /**
+   * Once. o: { node ('service' or 'pdHours'), type (the kind of line in the change log), me, term (the semester of the page), name(uid), reload() (reads
+   * everything again and draws it), and for an entry: chips (html), what, date, hours (plain text) }. The page has #dn-search, #dn-list and #rv-status.
+   */
+  function wireDecided(o) {
+    page = o;
+    $('dn-search').addEventListener('input', drawDecided);
+    $('dn-list').addEventListener('click', function (ev) {
+      var b = ev.target.closest('.dn-again');
+      if (b && !opening) putBack(decided.filter(function (e) { return entryKey(e) === b.getAttribute('data-k'); })[0]);
+    });
+  }
+  /**
+   * now, before: the entries of this semester and of prev, the one before it. Of prev only what was denied: its approved hours were
+   * counted into the roll-over demerits at Start. Never a total taken over from the old sheet. What the rows said is gone: this was just read.
+   */
+  function showDecided(now, before, prev) {
+    decided = []; failed = {};
+    [[page.term, now], [prev, before]].forEach(function (x) {
+      Object.keys(x[1] || {}).forEach(function (uid) {
+        Object.keys(x[1][uid] || {}).forEach(function (id) {
+          var e = Object.assign({}, x[1][uid][id], { term: x[0], uid: uid, id: id });
+          if (e.reviewedAt && !/^sheet_/.test(id) && (e.status === 'denied' || (e.status === 'approved' && e.term === page.term))) decided.push(e);
+        });
+      });
+    });
+    decided.sort(function (a, b) { return String(b.reviewedAt).localeCompare(String(a.reviewedAt)); });
+    drawDecided();
+  }
+  /** A row that says why it was not put back is always shown: the search may have been changed while it was being saved. */
+  function drawDecided() {
+    var q = $('dn-search').value.trim().toLowerCase();
+    var found = decided.filter(function (e) { return !q || failed[entryKey(e)] || (page.name(e.uid) + ' ' + page.what(e)).toLowerCase().indexOf(q) !== -1; });
+    $('dn-list').innerHTML = found.filter(function (e, i) { return i < SHOWN || failed[entryKey(e)]; }).map(function (e) {
+      var k = entryKey(e), ok = e.status === 'approved', who = esc(page.name(e.uid)), what = esc(page.what(e));
+      return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + who + ' ' + page.chips(e) + '</span><span class="stack-row-key"><span class="count-pill ' + (ok ? 'good">Approved' : 'bad">Denied') + '</span></span></div>' +
+        '<p class="stack-row-note">' + what + '</p><div class="stack-row-meta"><span>' + esc(page.date(e)) + '</span><span>' + esc(page.hours(e)) + '</span></div>' +
+        '<p class="stack-row-note">Decided by ' + esc(e.reviewedByName || 'somebody') + ', ' + esc(C.shortDate(new Date(e.reviewedAt))) + '.' + (e.reviewNote ? ' Note: ' + esc(e.reviewNote) : '') + '</p>' +
+        '<div class="req-actions"><button type="button" class="btn secondary btn-small dn-again" data-k="' + esc(k) + '" aria-label="Review again: ' + who + ', ' + what + '"' + (opening ? ' disabled' : '') + '>Review again</button></div>' +
+        (failed[k] ? '<p class="status-line error">' + esc(failed[k]) + '</p>' : '') + '</li>';
+    }).join('') + (found.length > SHOWN ? '<li class="section-empty">These are the newest ' + SHOWN + ' of ' + found.length + '. Search finds the rest.</li>'
+      : found.length ? '' : '<li class="section-empty">' + (q ? 'Nothing matches.' : 'Nothing decided yet.') + '</li>');
+  }
+  function whyNot(err) {
+    var m = (err && err.message) || '';
+    if (err && err.started) return C.termName(err.started) + ' has started. Reload this page. Nothing was changed.';   // requireSameTerm says "send it again", and nothing was sent here
+    return /permission/i.test(m) ? 'Nothing was changed: only the chair of these hours or an admin can do this.' : m || 'Could not save. Try again.';
+  }
+  /**
+   * "Review again": the entry waits again, with its hours, kind and photos; who decided and the note go. Read first, as in save, and left as
+   * it is unless it still is what the row shows: somebody else may have decided it again, the same way, or corrected its hours. Not from a
+   * page left open over Start: its approved hours are demerits by then, and nobody would see an entry of two semesters ago wait.
+   */
+  function putBack(e) {
+    var k = entryKey(e), who = page.name(e.uid), back = false;
+    if (e.status === 'approved' && !confirm('Review this entry of ' + who + ' again?\n\n' + e.hours + (e.hours === 1 ? ' h stops' : ' h stop') + ' counting until you approve it again.')) return;
+    opening = true; failed = {}; drawDecided();
+    global.PortalOps.requireSameTerm(page.term).then(function () {
+      var ref = global.PortalOps.db.ref(page.node + '/' + k);
+      return ref.once('value').then(function (s) {
+        var x = s.val() || {};
+        if (x.status !== e.status || x.reviewedAt !== e.reviewedAt || page.hours(x) !== page.hours(e)) return;
+        return ref.update({ status: 'pending', reviewedBy: null, reviewedByName: null, reviewedAt: null, reviewNote: null }).then(function () { back = true; });
+      });
+    }).then(function () {
+      if (back) { delete drafts[k]; delete said[k]; global.PortalOps.logChange(e.term, page.type, e.uid, 'back to review (was ' + e.status + ', ' + page.hours(e) + ') for ' + who, page.me); }
+      return page.reload();
+    }).then(function () {
+      var line = $('rv-status');
+      line.textContent = who + (back ? '\'s entry is back under To review.' : '\'s entry was changed meanwhile, so it was left as it is.');
+      line.className = 'status-line ' + (back ? 'success' : 'error');
+      line.scrollIntoView({ block: 'center' });   // up to the entry, which is what comes next
+    }).catch(function (err) { failed[k] = back ? 'It is back under To review, but this page could not be loaded again. Reload it.' : whyNot(err); })
+      .then(function () { opening = false; drawDecided(); });
+  }
+
   // ── Progress, under the review list ──
 
   /** One person: { href, name, chips (html), left ('' when done), rows (OpsCore.goalRows), more (list of plain text) }. */
   function person(o) {
     var more = (o.more || []).filter(Boolean);
     return '<li class="pg-row"><p class="pg-who"><span class="rv-name"><a href="' + esc(o.href) + '">' + esc(o.name) + '</a> ' + (o.chips || '') + '</span><span class="count-pill ' + (o.left ? 'warn' : 'good') + '">' + esc(o.left || 'done') + '</span></p>' +
-      global.OpsCore.goalsHtml(o.rows) + (more.length ? '<p class="pg-more">' + more.map(esc).join(' · ') + '</p>' : '') + '</li>';
+      C.goalsHtml(o.rows) + (more.length ? '<p class="pg-more">' + more.map(esc).join(' · ') + '</p>' : '') + '</li>';
   }
   /** Above the list: how many are done, and what the semester asks for (plain text). */
   function sum(met, people, text) {
-    return (people ? global.OpsCore.goalsHtml([{ label: 'Done', now: met, then: null, goal: people }]) : '') + '<p class="step-hint">' + esc(text) + '</p>';
+    return (people ? C.goalsHtml([{ label: 'Done', now: met, then: null, goal: people }]) : '') + '<p class="step-hint">' + esc(text) + '</p>';
   }
 
-  global.PortalReview = { html: html, kind: kind, draw: draw, asksWhy: asksWhy, say: say, save: save, wire: wire, person: person, sum: sum };
+  global.PortalReview = { html: html, noProof: noProof, kind: kind, draw: draw, asksWhy: asksWhy, say: say, save: save, wire: wire, wireDecided: wireDecided, showDecided: showDecided, person: person, sum: sum };
 })(typeof window !== 'undefined' ? window : this);
