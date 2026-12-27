@@ -81,8 +81,8 @@ only), so set a status by hand only when none of those gives it.
 | Event timer | Everyone who has the address views it; in the menu and on Home of admins and Recruitment Chairs, who control it |
 
 **Officer tools menu** (the capability that opens each page; admins pass every check). Its headings: Week to week
-(Attendance, Write minutes, Email the chapter, Demerits, Treasurer, Review service hours, Review PD hours, Event timer), Pledges and members (Marshal, Brother updates), Semester (Semester
-setup, Chapter settings), Help (Officer help). A heading shows only with a page under it that you can open.
+(Attendance, Write minutes, Email the chapter, Demerits, Treasurer, Review service hours, Review PD hours, Event timer), Voting (admins only: Session control, Regent display, Session history), Pledges and members (Marshal, Brother updates),
+Semester (Semester setup, Chapter settings), Help (Officer help). A heading shows only with a page under it that you can open.
 
 | Page | Opens with | What it does |
 |---|---|---|
@@ -97,16 +97,15 @@ setup, Chapter settings), Help (Officer help). A heading shows only with a page 
 | Brother updates | members | Sent and not sent counts, status changes (Apply: admin), Early Alumnus approve (admin or finance) and deny, Fill in for them, Change it (an update that was sent), Brother List sync, Export to Excel (holds GPA and contact details: exec devices only) |
 | Semester Setup | settings or attendance | Open the update window (settings); correct the dates of this semester; step 1 Start a new semester: Preview names everyone it changes, then Start (settings; carrying balances needs finance; an admin when statuses change; held for everyone while they cannot be read), step 2 schedule events: read in from the chapter calendar, looked over, then saved (needs attendance or standards), step 3 zip and clear old photos (admin) |
 | Chapter Settings | settings | Bylaw numbers, event types, what counts as PD hours, positions, member statuses, history |
+| Session control, Regent display, Session history | admin | Under Voting: secret-ballot voting sessions, the projector board, past results and Excel export |
 | Officer help | any officer | Short steps for every job, the reader's own first, with a search; "Start a new semester" as one list, in which every step ticks itself off or says what is left. The text is in `js/help-guides.js` |
 | Member Record (no menu entry) | any officer capability | One person's record for any term; opened from names on User Management, Service or PD progress, and with Member page on Demerits |
 
-**Admin menu** (admin only). Its headings: People (User management), Voting (Session control, Regent display, Session history),
-Site (Website, Newsletters, Portal links).
+**Admin menu** (admin only). Its headings: People (User management), Site (Website, Newsletters, Portal links).
 
 | Page | What it does |
 |---|---|
 | User Management | Approve sign-ups (with when a brother pledged); status, positions, rename, roll number, **Pledged in**; Make or Remove admin; Recompute permissions from positions; Delete (also removes his member record, profile, photo and uploaded resume). Members are listed in sections by roll number |
-| Session control, Regent display, Session history | Secret-ballot voting sessions, the projector board, past results and Excel export |
 | Website | The public rush page: open or close, titles, GroupMe and interest form, poster and event cards. The chapter numbers on the public pages: what they are now, and **Update now** (they recount by themselves once a day when exec opens the portal) |
 | Newsletters | Publish an issue (Drive link), **Send me a test**, **Email subscribers** (at most 90 emails in 24 hours) |
 | Portal links | The links on Home that leave the portal, such as the forms and the bylaws (label, address, who sees them, hide), the chapter calendar link. The portal's own pages are on Home by themselves |

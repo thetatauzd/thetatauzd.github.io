@@ -424,7 +424,7 @@
           'Already on the next position? **← Previous** brings the closed one back.'
         ] },
       { title: 'Show the vote on the projector', page: 'regent', steps: [
-          'On the laptop at the projector, sign in to the portal and open **Regent display** from the Admin menu.',
+          'On the laptop at the projector, sign in to the portal and open **Regent display** from the Officer tools menu.',
           'Type the code of the vote and press **Connect**.'
         ], notes: [
           'It shows how many voted and who is missing, never a result.',

@@ -55,7 +55,8 @@ var ME_PLEDGE = ['tracker', 'excuse', 'log-service'], CHAPTER_PLEDGE = CHAPTER.f
 function whole(ops, admin, me, chapter) { return ['/portal'].concat(me || ME, chapter || CHAPTER, ops || [], admin || [], ['/']); }
 var OPS = ['attendance', 'minutes-edit', 'email', 'standards-board', 'treasurer', 'service', 'pd-hours', 'marshal', 'brother-updates', 'semester', 'settings', GUIDE];
 var OPS_TIMER = OPS.slice(0, 7).concat('timer', OPS.slice(7));
-var ADMIN = ['admin', 'standards', 'regent', 'history', 'site-admin', 'newsletters-admin', 'portal-links'];
+var OPS_ADMIN = OPS_TIMER.slice(0, 8).concat('standards', 'regent', 'history', OPS_TIMER.slice(8));   // the voting pages: admins only, as the pages themselves
+var ADMIN = ['admin', 'site-admin', 'newsletters-admin', 'portal-links'];
 
 ok('PortalAuth.navSheetHtml exists', A && typeof A.navSheetHtml === 'function');
 if (!A || typeof A.navSheetHtml !== 'function') {
@@ -181,14 +182,13 @@ eq('the Admin group is empty for everyone else, so no page can draw it by mistak
 // An admin: everything, in laptop order.
 var admin = { role: 'admin', name: 'Jordan Admin' };
 h = A.navSheetHtml(admin);
-eq('admin: own pages, the chapter\'s, all Officer tools (with the timer), all of Admin', hrefs(h), whole(OPS_TIMER, ADMIN));
-eq('admin: headings in order', labels(h), ['Jordan Admin', 'Chapter', 'Week to week', 'Pledges and members', 'Semester', 'Help', 'People', 'Voting', 'Site']);
+eq('admin: own pages, the chapter\'s, all Officer tools (with the timer and the voting pages), all of Admin', hrefs(h), whole(OPS_ADMIN, ADMIN));
+eq('admin: headings in order', labels(h), ['Jordan Admin', 'Chapter', 'Week to week', 'Voting', 'Pledges and members', 'Semester', 'Help', 'People', 'Site']);
 eq('admin: Officer tools and Admin fold, both closed to start', folds(h), [['Officer tools', 'false', 'nav-fold-ops'], ['Admin', 'false', 'nav-fold-admin']]);
 ok('admin: a closed group is hidden (Tab skips it)', / hidden>$/.test(panelTag(h, 'nav-fold-ops')) && / hidden>$/.test(panelTag(h, 'nav-fold-admin')));
 eq('Officer tools by heading', outline('ops', admin), ['# Week to week', 'Attendance', 'Write minutes', 'Email the chapter', 'Demerits', 'Treasurer', 'Review service hours', 'Review PD hours', 'Event timer',
-  '# Pledges and members', 'Marshal', 'Brother updates', '# Semester', 'Semester setup', 'Chapter settings', '# Help', 'Officer help']);
-eq('Admin by heading', outline('admin', admin), ['# People', 'User management', '# Voting', 'Session control', 'Regent display', 'Session history',
-  '# Site', 'Website', 'Newsletters', 'Portal links']);
+  '# Voting', 'Session control', 'Regent display', 'Session history', '# Pledges and members', 'Marshal', 'Brother updates', '# Semester', 'Semester setup', 'Chapter settings', '# Help', 'Officer help']);
+eq('Admin by heading', outline('admin', admin), ['# People', 'User management', '# Site', 'Website', 'Newsletters', 'Portal links']);
 eq('his own menu and Chapter have no headings', outline('me', admin).concat(outline('chapter', admin)).filter(function (l) { return l.charAt(0) === '#'; }), []);
 ok('admin: Officer help opens in the same tab', h.indexOf('<a href="help">Officer help</a>') !== -1);
 eq('every portal page the menus name exists', ['me', 'chapter', 'ops', 'admin'].reduce(function (out, g) {
@@ -227,12 +227,12 @@ var NO_ADMIN = [];
   ['Professional Development Chair', holder('professional_development_chair'), ME, ['pd-hours', GUIDE], NO_ADMIN, ['Week to week', 'Help']],
   ['settings holder, not an admin', holder('technology_chair'), ME, ['standards-board', 'semester', 'settings', GUIDE], NO_ADMIN, ['Week to week', 'Semester', 'Help']],
   ['exec, not an admin', holder('scribe'), ME, OPS, NO_ADMIN, ['Week to week', 'Pledges and members', 'Semester', 'Help']],
-  ['admin', holder('regent', 'admin'), ME, OPS_TIMER, ADMIN, ['Week to week', 'Pledges and members', 'Semester', 'Help']]
+  ['admin', holder('regent', 'admin'), ME, OPS_ADMIN, ADMIN, ['Week to week', 'Voting', 'Pledges and members', 'Semester', 'Help']]
 ].forEach(function (c) {
   var p = c[1], isAdmin = p.role === 'admin', sheetHtml = A.navSheetHtml(p), chapter = c[2] === ME_PLEDGE ? CHAPTER_PLEDGE : CHAPTER;
   eq('links, ' + c[0] + ': his name, Chapter, Officer tools, Admin', [navHrefs('me', p), navHrefs('chapter', p), navHrefs('ops', p), navHrefs('admin', p)], [c[2], chapter, c[3], c[4]]);
   eq('links, ' + c[0] + ': the phone sheet has them all, once each', hrefs(sheetHtml), whole(c[3], c[4], c[2], chapter));
-  eq('headings, ' + c[0] + ': only those with a link under them', labels(sheetHtml), [p.name, 'Chapter'].concat(c[5], isAdmin ? ['People', 'Voting', 'Site'] : []));
+  eq('headings, ' + c[0] + ': only those with a link under them', labels(sheetHtml), [p.name, 'Chapter'].concat(c[5], isAdmin ? ['People', 'Site'] : []));
   eq('groups that fold, ' + c[0], folds(sheetHtml).map(function (f) { return f[0]; }), (c[3].length ? ['Officer tools'] : []).concat(isAdmin ? ['Admin'] : []));
 });
 
@@ -273,7 +273,7 @@ h = sheetAt('/portal/treasurer', admin);
 eq('on Treasurer: Officer tools starts open, Admin closed, Treasurer marked', [openFolds(h), current(h)], [['Officer tools'], ['treasurer']]);
 ok('on Treasurer: the open group is not hidden, the closed one is', panelTag(h, 'nav-fold-ops') && !/ hidden/.test(panelTag(h, 'nav-fold-ops')) && / hidden>$/.test(panelTag(h, 'nav-fold-admin')));
 h = sheetAt('/portal/standards.html', admin);
-eq('on Session control: Admin starts open, and Demerits (standards-board) is not marked', [openFolds(h), current(h)], [['Admin'], ['standards']]);
+eq('on Session control: Officer tools starts open, and Demerits (standards-board) is not marked', [openFolds(h), current(h)], [['Officer tools'], ['standards']]);
 eq('the PD leaderboard is reached from the service one, and marks the same entry', current(sheetAt('/portal/pd-board', admin)), ['service-board']);
 eq('on one of his own pages: both groups closed, the page marked', [openFolds(sheetAt('/portal/tracker', admin)), current(sheetAt('/portal/tracker', admin))], [[], ['tracker']]);
 eq('on Home (/portal, /portal/ and index.html): Home marked, never Back to site',
