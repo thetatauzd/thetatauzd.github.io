@@ -465,7 +465,7 @@ Promise.resolve()
       updates: { F26: { BR1: { status: 'active', submittedAt: '2026-12-02T10:00:00.000Z', statusAt: '2026-12-02T10:00:00.000Z' } } }, updateWindows: { F26: { opensAt: '2026-12-01', opensAtMs: 1 } } };
     return M.load('BR1', 'F26', { strict: true });
   }).then(function (officerTab) {
-    // (b) An officer opens Fill in for him; the brother then sends his own update from a fresh page.
+    // (b) An officer opens Fill in for them; the brother then sends his own update from a fresh page.
     return M.load('BR1', 'F26', { strict: true }).then(function (mine) {
       return M.send('BR1', 'F26', { record: { phone: '803-555-0111' }, profile: { linkedin: 'linkedin.com/in/new' }, update: { status: 'coop', away: { where: 'Greenville', org: 'Example Works' } } }, BR, { update: mine.update });
     }).then(function (r) {

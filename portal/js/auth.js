@@ -289,7 +289,7 @@
   /**
    * An officer is an admin, anyone holding a position (users/{uid}/positions
    * exists), or anyone with a capability set to true in users/{uid}/perms.
-   * Officers see the Chapter Ops menu, their card on Home (home-officer.js) and the Officer guide link; brothers do not.
+   * Officers see the Chapter Ops menu, their card on Home (home-officer.js) and Officer help; brothers do not.
    */
   function isOfficer(profile) {
     if (!profile) return false;
@@ -541,7 +541,7 @@
       { href: 'semester', label: 'Semester setup', perm: ['settings', 'attendance'] },
       { href: 'settings', label: 'Chapter settings', perm: ['settings'] },
       { section: 'Help' },
-      { href: 'https://github.com/thetatauzd/thetatauzd.github.io/blob/main/portal/docs/officer-guide.md', label: 'Officer guide', officer: true }
+      { href: 'help', label: 'Officer help', officer: true }
     ],
     admin: [
       { section: 'People' },
@@ -610,7 +610,7 @@
       .filter(function(it) { return mine.indexOf(it.href) !== -1; });
   }
 
-  /** Whether a menu entry is the page now open (index.html is Portal home; "Back to site" and the guide never are). */
+  /** Whether a menu entry is the page now open (index.html is Portal home; "Back to site" never is). */
   function isCurrentPage(it) {
     var here = pageName(global.location && global.location.pathname);
     return !!here && !!it.href && (pageName(it.href) === (here === 'index' ? 'portal' : here) || it.also === here);
@@ -792,6 +792,21 @@
    * Chapter Ops dropdown shows when the person can open any page in it.
    * Call after auth resolves with a profile.
    */
+  /** The Help link beside the title of every officer page: Officer help with only what is about that page, in a new tab. */
+  function addHelpLink(profile) {
+    var head = document.querySelector('.page-head'), here = pageName(global.location && global.location.pathname);
+    if (!head || here === 'help' || !isOfficer(profile) || head.querySelector('.page-help')) return;
+    if (!NAV.ops.concat(NAV.admin).some(function(it) { return it.href === here; })) return;
+    var a = document.createElement('a');
+    a.className = 'page-help';
+    a.href = 'help?for=' + here;
+    a.textContent = 'Help';
+    a.target = '_blank'; a.rel = 'noopener';   // what is typed on the page stays there
+    a.setAttribute('aria-label', 'Help with this page');
+    head.classList.add('has-help');
+    head.appendChild(a);
+  }
+
   function initNav(profile) {
     revealPage();
     if (!profile) return;
@@ -802,6 +817,7 @@
 
     if (!document.getElementById('nav-sheet')) makeNavSheet();
     buildMenus(profile);
+    addHelpLink(profile);
 
     if (role === 'admin') {
       var adminDd = document.getElementById('admin-dropdown');
@@ -960,6 +976,7 @@
     canLogPd: canLogPd,
     canReadMinutes: canReadMinutes,
     cannotSubmitText: cannotSubmitText,
+    NAV: NAV,
     visibleNav: visibleNav,
     chairPages: chairPages,
     EXEC_PAGES: EXEC_PAGES,

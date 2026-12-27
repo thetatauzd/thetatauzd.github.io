@@ -1,5 +1,8 @@
 # Brother Portal: officer guide
 
+**Doing something on the site? Open Officer help first** (Chapter Ops menu, or **Help** beside the title of an officer page):
+short steps for each job, with the names of the buttons. (The voting pages have no Help link: their steps are under **Run a vote**.) This guide is the long version, with the reasons and the odd cases.
+
 Everything runs at **thetatauzd.org/portal**. Sign in with your Google account. Your position decides which pages
 appear under **Chapter Ops** in the header (on a phone: **Menu**, then tap **Chapter Ops** to open its list). A chair who runs one part of the
 site (service hours, PD hours, the Event timer) also has a maroon card with a big button to it at the top of the portal
@@ -94,7 +97,7 @@ it to Lock In would credit it twice).
 - If it says someone else changed these minutes, your text is still on the screen. Copy what you need, then press **Open
   the newer version** at the bottom.
 - Lost signal: keep the page open and it saves when you are back. If it closed, open Write minutes on the same phone or
-  computer: what was not saved is marked **Not saved yet** in the list. Open it and it saves.
+  computer: what was not saved is marked **Not saved yet** in the list. Open it and it saves. On an open page it saves at your next change.
 - Publish the last chapter's minutes before the next semester is started: the page works on the current semester only.
   Semester Setup says so when some are still a draft.
 - Every brother's Home shows the dates still to come from the newest minutes that have dates, so list everything ahead each
@@ -167,7 +170,7 @@ The page shows the **current term only**: settle the old term before Semester Se
 people, **Charge selected**. A trip gets its own name and price (BEWE $135). For dues the amount and the term's due date are filled in
 (once that date has passed, set a new one), and only people who pay those dues and are not charged yet this term are listed.
 Someone missing? A new brother is under PNM dues, and an approved Early Alumnus pays his fee instead. If he is back from co-op
-or abroad, ask the Technology Chair to set him Active first. If the page says it is not clear whether anyone was charged,
+or abroad, ask an admin to set him Active first. If the page says it is not clear whether anyone was charged,
 reload it and look at **Balances** before you charge again.
 PNM dues ($325) already cover the pinning fee and the $90 national initiation fee: never charge those on their own. Shirts and
 other purchases are not charged on the site: keep them in your own Google Sheet.
@@ -179,8 +182,9 @@ amount owed; 0, a negative number or text is refused; amounts are whole cents.
 A charge marked **Late fee owed** means the dues are paid and only the fee is left. It costs no demerits.
 **Waive** waives everything still owed on that charge, fee included.
 
-**Payment plan**: enter the final due date (YYYY-MM-DD). Late fees pause and payment demerits stop until then. A plan
-does not carry into the next term.
+**Payment plan**: enter the final due date (YYYY-MM-DD). Late fees pause and payment demerits stop until then. If that day passes
+unpaid, late fees count again from the first due date. A second plan replaces the first, also for the days already past: the late
+fees up to the day you make it come back. A plan does not carry into the next term.
 
 **Mistakes**
 - Wrong payment, waiver or plan: press **reverse** on that history entry. Every reverse needs a reason.
@@ -215,7 +219,7 @@ under *Charge people you pick*. The
 Early Alumnus fee is not in that list: use Approve. If you reversed his fee by mistake, ask an admin to open Change the
 decision on Brother updates and press Deny, then Approve: that charges it again. Dues charged again after a reversal are not
 reversed by an approval: reverse them yourself (the confirm names them).
-**Export to Excel** gives you every balance. Keep the file in the exec-only Drive folder (it holds every excuse reason and
+**Export to Excel** gives you every balance of the people who have a charge this semester. Keep the file in the exec-only Drive folder (it holds every excuse reason and
 photo, and every brother's demerits and balances), never a folder brothers can open.
 
 **End of term**: record every payment, refund or re-record any overpaid credit, and settle balances. Only
@@ -289,12 +293,13 @@ From Spring 2027 every active brother needs 5 PD hours a semester. They send the
 
 ## Marshal: Marshal
 
-1. After bid day, make sure every PNM is approved as **Pledge** on User Management (ask the Technology Chair).
+1. After bid day, make sure every PNM is approved as **Pledge** on User Management (ask an admin).
 2. **Create class**: label, start date, target initiation, one line per meeting (`Meeting 1, 2026-09-08`). A class name
    must be new: the page refuses a duplicate.
 3. Each meeting: pick it under *Meeting attendance*, mark people, **Save attendance**.
 4. Tick the national and chapter exams as they pass. *Readiness* shows hours (from the day they began pledging, last semester's too), weeks and exams. **De-pledge**
-   removes someone from the class.
+   removes someone from the class. The account stays a Pledge, can sign in and is still charged PNM dues with the others, until an
+   admin deletes it.
 5. At initiation press **initiated**, then ask an admin to make them **Active** on User Management the same night. Until
    then they aren't on roll call, don't pay brother dues and can't vote. The admin picks the semester they pledged:
    - **Active, pledged Spring 2027** (this semester): they vote and are on roll call from then on, but keep the pledge service requirement (8
@@ -343,7 +348,7 @@ access": an admin sees it).
     again with **Brother dues** under *Charge people you pick*), and his status is set on User Management.
 - **Everyone**: each brother's status now, what his update says and what comes next. Search by name or roll.
 
-**Not sent yet**: who still owes an update. While the window is open, **Fill in for him** opens his update page
+**Not sent yet**: who still owes an update. While the window is open, **Fill in for them** opens the update page
 ("Entering for ..."); it is marked as entered by you. Send writes only the boxes you changed. If he (or another
 officer) saved his update after you opened the page, Send saves nothing and asks you to reload.
 
@@ -381,8 +386,8 @@ page loaded. Reload the page."), nothing is saved: reload and look again.
   position) presses it.
 - On **Brother updates**, only an admin presses **Apply** on a status change during the semester or changes an Early
   Alumnus decision.
-- **Chapter Settings**: change numbers only between semesters and after a chapter vote, and write the bylaw section in
-  the note. A change re-computes the whole current term; closed terms keep their saved numbers. Only an admin can tick
+- **Chapter Settings**: change numbers only after a chapter vote, and write the bylaw section in the note. A change for the next
+  semester is made after that semester is started. New dues: leave **Dues due** empty at Start, change the amount, then the Treasurer charges. A change re-computes the whole current term; closed terms keep their saved numbers. Only an admin can tick
   `settings`, `standards`, `tree` or `members` for a position.
 
 ---
@@ -391,8 +396,8 @@ page loaded. Reload the page."), nothing is saved: reload and look again.
 
 Open it with the settings capability (step 1) or the attendance capability (step 2). The full steps, in order, are in
 `semester-checklist.md`: follow them, also when you have done it before.
-- **Brother updates** card (settings): press **Open the window** for the next semester (the code is filled in, so it
-  cannot be mistyped). **Opens on** starts on today in the month before the semester (December for spring, July for
+- **Brother updates** card (settings): press **Open the window** for the next semester (it is worked out, so there is
+  nothing to type). **Opens on** starts on today in the month before the semester (December for spring, July for
   fall), else on the semester's first day: earlier than that month a press only schedules it, and from the first day
   until Start it opens at once. An early open that would close a window brothers are still answering asks first. Once the semester has a window
   the box shows its day and the button says **Change the opening day**: never move an open window to a later day, it
@@ -431,7 +436,7 @@ Open it with the settings capability (step 1) or the attendance capability (step
   why: read the calendar entry, press **edit** if something is wrong, then tick it or leave it. One entry for two events ("Speed Dating (Rush) +
   Voting") gives two lines: set when the second one starts.
 - The notes above the list say what looks missing: weeks without a chapter, no philanthropy event, an event that is on the site but not on the
-  calendar any more. **Other entries on the calendar** are those without demerits; **add** puts one in the list after all. Birthdays are never read in.
+  calendar any more. **Other entries on the calendar** are those without demerits; **add to the list** puts one in the list after all. Birthdays are never read in.
 - **Press it again** whenever the calendar changed. Events already saved are not doubled: the list has what is new or moved, and again what you left without a tick. A move keeps the event and
   the excuse requests filed for it. An event with attendance taken is never changed, and nothing is ever removed for you.
 - **Titles the site understands**: "Chapter #5", "Chapter #5 (Pinning)", "Info Night #1 (Rush)", "Speed Dating (Rush) + Voting", "Bid Voting",
@@ -450,7 +455,7 @@ the list: Add position, then set its Group to director.
 
 ## Member Record
 
-Tap a name on User Management, on the Demerits dashboard or in Service Hours or PD hours progress. A term picker shows each term,
+Tap a name on User Management or in Service Hours or PD hours progress. On the Demerits dashboard tap the person, then **Member page**. A term picker shows each term,
 and the sections follow what your capability may read.
 
 ---
@@ -512,8 +517,8 @@ and the sections follow what your capability may read.
   change it on the Family Tree. A brother whose roll number is missing or mistyped shows no class. You can search a class.
 - **Portal Links**: change the home-page links (the Suggestion Box and Standards forms, etc.). The excuse and service
   links open the site's own forms; the home page draws no icons, so there is nothing to pick; paste new Google Form links only for the Suggestion Box and the Standards forms.
-  The built-in Resume bank tile shows only until the chapter saves its own links: after the first save, add a Resume
-  bank link (address `resume-bank`, audience Everyone) yourself.
+  The first save keeps the built-in links, the Resume bank among them, unless you removed one. To bring it back: address `resume-bank`,
+  audience Everyone.
 - **Delete** (User Management) removes the account, his directory entry, his private member record (GPA, phone,
   emails, birthday), his profile, his photo and the uploaded resume. If the resume file could not be removed, the page
   says so: in the folder "Resume bank" in regent@'s Drive, stop sharing the file first, then delete it (a file in the trash still

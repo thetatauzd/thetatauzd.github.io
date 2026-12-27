@@ -127,6 +127,8 @@ async function form(f) {
   function marked(p, uid) { return p.all('.mk').filter(function (b) { return b.getAttribute('data-uid') === uid && b.className.split(' ').indexOf('selected') !== -1; }).map(function (b) { return b.textContent; }).join(); }
   function mark(p, uid, v) { return p.click(pick(p, '.mk', { uid: uid, v: v })); }
   function choose(p, id, v) { p.$(id).value = v; p.$(id).fire('change'); return settle(); }
+  s = await open('marshal', 'AD', twoClasses()); x = s.p.$('pc-select').value; w = twoClasses(); w.pledgeClasses.s.startDate = '2026-02-01'; s = await open('marshal', 'AD', w);
+  eq('Marshal opens the class that began last, not the last one by name', [x, s.p.$('pc-select').value], ['s', 'f']);
   s = await open('marshal', 'AD', twoClasses()); await choose(s.p, 'pc-select', 'f'); await mark(s.p, 'P', '1');
   eq('Marshal: Present stays marked', marked(s.p, 'P'), 'Present');
   x = pick(s.p, '.exam', { uid: 'P', e: 'chapterExam' }); x.checked = false; x.fire('change'); await settle(); eq('... also when an exam is ticked before Save', marked(s.p, 'P'), 'Present');
@@ -214,6 +216,8 @@ async function form(f) {
   for (a of ['0', '0.001', '', 'x']) { s = await open('standards-board', 'AD'); fill(s.p, { 'adj-uid': 'A', 'adj-points': a, 'adj-reason': 'x' }); await tap(s.p, 'btn-adj'); eq('no adjustment of "' + a + '"', [saves(s), s.p.text('adj-status')], [0, 'Enter a non-zero change (negative = credit).']); }
   function override() { return tap(s.p, pick(s.p, '.ov-btn', { uid: 'A' })); }
   s = await open('standards-board', 'AD'); s.types = 'bad'; await override(); eq('a standing override', s.db.get('standing/S27/A/override'), 'bad');
+  w = world(); w.standing = { S27: { A: { override: 'warning', reason: 'Vote of October 3' } } }; s = await open('standards-board', 'AD', w); var said = ['bad', null]; Object.defineProperty(s, 'types', { get: function () { return said.shift(); } });
+  await override(); eq('a standing override, Cancel at the reason: nothing changes', [s.db.get('standing/S27/A'), said.length], [{ override: 'warning', reason: 'Vote of October 3' }, 0]);
   s = await open('standards-board', 'AD'); s.types = 'bad'; start(s.db); await override(); eq('a standing override, open over Start: the reason typed is shown', [s.db.get('standing'), s.p.alert], [null, STARTED + '\n\nYou typed: bad']);
 
   // ── What belongs to its own semester goes on ──

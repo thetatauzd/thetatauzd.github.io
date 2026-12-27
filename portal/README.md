@@ -215,7 +215,7 @@ Brother updates.
 ## Chapter Ops
 
 Attendance, excuses, demerits, dues, service hours, PD hours and pledges. The full reference is
-[`docs/ops-schema.md`](docs/ops-schema.md); the how-to for each officer is [`docs/officer-guide.md`](docs/officer-guide.md);
+[`docs/ops-schema.md`](docs/ops-schema.md); the steps for each officer are on the site (`help.html`, text in `js/help-guides.js`), the long version is [`docs/officer-guide.md`](docs/officer-guide.md);
 the start and end of each semester are in [`docs/semester-checklist.md`](docs/semester-checklist.md). The 2027 exec's
 guide is [`docs/exec-handover.md`](docs/exec-handover.md).
 
@@ -463,7 +463,7 @@ If you'd rather have one-click file uploads instead of a Drive-link paste step, 
 | Embedded Google Calendar | **Admin → Portal Links** (calendar link); the fallback is `CALENDAR` in `portal/js/portal-links-core.js`. Semester Setup reads its events from the same calendar |
 | Portal home links (bylaws, forms, resources) | **Admin → Portal Links**; the built-in set is in `portal/js/portal-links-core.js` |
 | Header menus | `NAV` in `portal/js/auth.js` |
-| Chapter numbers (demerits, dues, service) | **Chapter Settings**; defaults in `OpsCore.DEFAULTS`. Change them between semesters: a change re-computes the whole current term. |
+| Chapter numbers (demerits, dues, service) | **Chapter Settings**; defaults in `OpsCore.DEFAULTS`. A change re-computes the whole current term, so one for the next semester is made after that semester is started (new dues: leave Dues due empty at Start). |
 | New semester | **Semester Setup** (see `docs/semester-checklist.md`) |
 | Positions and what they may do | **Chapter Settings → Positions** (only an admin grants settings, standards, tree), then **User Management → Recompute permissions from positions** |
 | Member statuses, "Pledged in" | **User Management** |

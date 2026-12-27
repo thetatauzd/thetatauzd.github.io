@@ -29,7 +29,7 @@
       settings.then(readBefore)
     ]).then(function (r) {
       term = PortalOps.currentTerm(); S = PortalOps.termSettings(r[0], term); directory = r[1]; classes = r[2].val() || {}; pledges = r[3].val() || {}; service = r[4]; before = r[5];
-      if (!classId || !classes[classId]) { var ids = Object.keys(classes).sort(); classId = ids[ids.length - 1] || null; }
+      if (!classId || !classes[classId]) classId = newestClass();
       var asked = classId;
       if (!asked) return renderAll();
       return PortalOps.db.ref('pledgeAttendance/' + asked).once('value').then(function (s) {
@@ -38,6 +38,12 @@
         pledgeAtt = s.val() || {}; attOf = asked; renderAll();
       });
     });
+  }
+
+  /** The class that began last (by name it was the spring class all fall: Fall 2027 comes before Spring 2027), or null. */
+  function newestClass() {
+    var ids = Object.keys(classes).sort(function (a, b) { return String(classes[a].startDate || '').localeCompare(String(classes[b].startDate || '')) || a.localeCompare(b); });
+    return ids[ids.length - 1] || null;
   }
 
   /** Last semester's hours, read once: a pledge who is initiated after Start did his then (OpsCore.pledgeEntries). */
@@ -63,7 +69,7 @@
       var p = pledges[u]; var inClass = p && p.classId === classId && !p.depledgedAt;
       return '<li><span class="bro-name">' + esc(name(u)) + '</span>' + (inClass ? pill('in class', 'good') : (p && p.depledgedAt ? pill('de-pledged', 'bad') : '')) +
         (inClass ? '' : '<button type="button" class="btn ghost btn-small pool-add" data-uid="' + esc(u) + '" style="margin:0;"' + (classId ? '' : ' disabled') + '>Add</button>') + '</li>';
-    }).join('') : '<li class="section-empty">No PNM accounts yet. Approve them as PNM on User Management.</li>';
+    }).join('') : '<li class="section-empty">No PNM accounts yet. Approve them as Pledge on User management.</li>';
     $('pnm-pool').querySelectorAll('.pool-add').forEach(function (b) {
       b.addEventListener('click', function () {
         var uid = this.getAttribute('data-uid'); var c = classes[classId];

@@ -116,7 +116,8 @@
     if (v === null) return;
     v = v.trim().toLowerCase();
     if (v && ['good', 'warning', 'bad'].indexOf(v) === -1) return alert('Use good, warning or bad.');
-    var reason = v ? (prompt('Reason (kept on record):', cur.reason || '') || '') : '';
+    var reason = v ? prompt('Reason (kept on record):', cur.reason || '') : '';
+    if (reason === null) return;   // Cancel at the reason stops it too
     var rec = v ? { override: v, reason: reason, setBy: me.uid, setByName: me.name || '', setAt: new Date().toISOString() } : null;
     PortalOps.requireSameTerm(term).then(function () { return PortalOps.db.ref('standing/' + term + '/' + uid).set(rec); }).then(function () {
       PortalOps.logChange(term, 'standing', uid, (v ? 'Standing override ' + v + ' for ' : 'Removed standing override for ') + name(uid) + (reason ? ': ' + reason : ''), me);
@@ -188,7 +189,7 @@
   function renderExcuses() {
     if ((all.denied || []).indexOf('excuses') !== -1) {
       $('exc-count').textContent = '';
-      $('exc-list').innerHTML = '<p class="section-empty">Only the Standards Chair can see excuse requests.</p>';
+      $('exc-list').innerHTML = '<p class="section-empty">Only exec and admins can see excuse requests.</p>';
       return;
     }
     demCache = {};

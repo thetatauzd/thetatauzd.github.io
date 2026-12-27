@@ -28,7 +28,7 @@ function open(page, db, uid, o) {
   var quiet = { log: function () {}, error: function () {}, warn: function (a, b) { pg.warned.push(a + ' ' + b); } };
   var loc = { search: o.search || '', hash: '', origin: 'https://www.thetatauzd.org', pathname: '/portal/' + page };
   Object.defineProperty(loc, 'href', { get: function () { return loc.origin + loc.pathname + loc.search; }, set: function (v) { pg.went.push(v); } });
-  loc.replace = function (v) { pg.went.push(v); };
+  loc.replace = function (v) { pg.went.push(v); }; pg.loc = loc;
   var box = { console: quiet, document: doc, navigator: { clipboard: { writeText: function (t) { pg.copied.push(t); return Promise.resolve(); } } }, location: loc, URLSearchParams: URLSearchParams, setTimeout: setTimeout, clearTimeout: clearTimeout,
     firebase: { database: database }, confirm: function (m) { pg.asked.push(m); return pg.answer ? pg.answer(m) : true; }, prompt: function () { return 'why'; }, alert: function (m) { pg.alert = m; }, addEventListener: function (t, f) { pg.keys[t] = f; }, scrollTo: function () {},
     PortalAuth: Object.assign({ requirePerm: function () { return Promise.resolve(me); }, requireAuth: function () { return Promise.resolve(me); }, initNav: function () {}, canSubmit: function () { return true; }, canLogPd: function (p) { return p.status !== 'pnm'; }, isMember: function (p) { return p.status !== 'pending'; }, cannotSubmitText: String, ROW_MORE: '', openRows: function () {},
