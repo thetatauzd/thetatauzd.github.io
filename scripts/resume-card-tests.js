@@ -199,7 +199,7 @@ var NOTE = 'PDF, 5 MB at most. Every member, pledges included, can open it, and 
   eq('the rest of the profile stays', p.db.get('memberProfiles/uB/major'), 'Mechanical Engineering');
   p = await open(world(KEPT), 'uB'); p.script.answer = function () { return { ok: true, removed: 0 }; };
   await p.remove();
-  eq('a pasted link or a file from the old form: off the bank, and it says that the file still opens', [p.said(), p.buttons()], [['Off the resume bank. There was no PDF uploaded here to delete. An older file (from the Fall 2026 form or a pasted link) stays where it is and still opens for whoever has its link.', 'success'], [UP]]);
+  eq('a pasted link or a file from the old form: off the bank, and it says that the file still opens', [p.said(), p.buttons()], [['Off the resume bank. There was no PDF uploaded here to delete. An older file (from the old Google Form or a pasted link) stays where it is and still opens for whoever has its link.', 'success'], [UP]]);
 
   p = await open(world(KEPT), 'uB'); p.db.fails = function (kind) { return kind === 'update'; };
   await p.remove();

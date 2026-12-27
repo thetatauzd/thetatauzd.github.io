@@ -107,7 +107,7 @@
         return Mail.removeResume(o.uid).then(function (r) {
           fileLeft = false;
           return r.removed ? 'Removed. The file is no longer shared, and Google deletes it after 30 days.' :
-            'Off the resume bank. There was no PDF uploaded here to delete. An older file (from the Fall 2026 form or a pasted link) stays where it is and still opens for whoever has its link.';
+            'Off the resume bank. There was no PDF uploaded here to delete. An older file (from the old Google Form or a pasted link) stays where it is and still opens for whoever has its link.';
         }, function (err) {
           // Never the advice to reload: the card would not know about the file any more.
           throw new Error('Off the resume bank, but the file may still be in the chapter Drive. ' + (/reload/i.test(err.message) ? '' : err.message + ' ') +

@@ -27,6 +27,80 @@
     return ids.length >= 5 || ids.some(function (id) { return !!events[id].cal; });
   }
 
+  /**
+   * How far each step of "Start a new semester" is: { step: true when done, a few words on what is left, or { late: words } for
+   * what the old semester was closed with: nobody can do that any more }. A step this person cannot read, or whose time has not
+   * come, is left out and shows nothing. got: what load read, undefined for what was refused.
+   */
+  function progress(run, got) {
+    var out = { window: !!(got.window && got.window.opensAtMs <= Date.now()), start: run.started, events: run.started && scheduled(got.events), dues: run.started && !!run.rec.duesChargedAt };
+    function set(step, left) { out[step] = left || true; }
+    function n(count, one, more) { return count ? count + ' ' + (count === 1 ? one : more) : ''; }
+    function list(node) { return Object.keys(node || {}).map(function (k) { return node[k]; }); }
+    function before(step, left) { out[step] = left ? (run.started ? { late: left } : left) : true; }   // only possible before Start
+    if (!out.window && !run.started) return out;   // nobody has begun: the old semester is still in full swing
+    if (got.facts) {
+      var f = got.facts, open = C.openItems(f, f.settings, { asOf: C.ymd(new Date()) });
+      var can = function (nodes) { return nodes.every(function (x) { return f.denied.indexOf(x) === -1; }); };
+      if (can(['service', 'pdHours'])) set('hours', n(open.pendingService + open.pendingPd, 'entry waiting', 'entries waiting'));
+      if (can(['events']) && got.drafts !== undefined) {
+        var none = list(f.events).filter(function (e) { return e && !e.recorded; }).length;
+        before('rolls', n(run.started ? none : open.noRoll.length, 'roll missing', 'rolls missing') || n(list(got.drafts).length, 'draft of minutes', 'drafts of minutes') || n(none, 'event still to come', 'events still to come'));
+      }
+      if (can(['excuseFlags'])) before('excuses', n(open.pendingExcuses, 'excuse waiting', 'excuses waiting'));
+      if (can(['ledger'])) before('money', n(open.unpaidPeople, 'person owes money', 'people owe money') || n(open.creditPeople, 'credit to sort out', 'credits to sort out'));
+    }
+    if (got.dir && (run.started ? got.facts : got.users)) {   // after Start a sign-up is somebody of the new class; the old pledges are those the closed term has on its list
+      var pledges = Object.keys(got.dir).filter(function (uid) { return (got.dir[uid] || {}).status === 'pnm' && (!run.started || C.pnmInTerm(got.facts.termRecord, uid, null)); }).length;
+      set('accounts', (run.started ? '' : n(list(got.users).filter(function (u) { return u && u.role === 'pending'; }).length, 'sign-up waiting', 'sign-ups waiting')) || n(pledges, 'still a pledge', 'still pledges'));
+    }
+    if (got.updates !== undefined) {
+      var c = C.updateCounts(got.dir, got.updates), missing = c.asked - c.sent;
+      var asks = C.earlyAlumRequests(got.dir, got.updates, got.earlyAlum).filter(function (r) { return !r.record; }).length;
+      var listed = got.marks === undefined || list(got.marks).some(function (m) { return m && m.brotherList && m.brotherList.sentAt; });
+      set('updates', missing ? c.sent + ' of ' + c.asked + ' sent' : n(asks, 'request to decide', 'requests to decide') || (listed ? '' : 'Brother List to check'));
+      if (run.started && got.history !== undefined) {
+        var changes = C.statusesToApply(C.statusChanges(got.dir, got.updates, got.profiles, got.earlyAlum, run.next), got.updates, got.earlyAlum, got.marks, got.history);
+        set('apply', n(changes.length, 'to apply', 'to apply') || (missing ? missing + ' still to answer' : ''));
+      }
+    }
+    if (run.started && got.classes !== undefined) out.pledges = list(got.classes).some(function (k) { return k && k.termId === run.next; });
+    if (run.started && got.log !== undefined) ['backup', 'photos'].forEach(function (what) {
+      out[what] = list(got.log).some(function (l) { return l && l.type === what && l.where === run.last; });
+    });
+    return out;
+  }
+
+  /** Reads what progress needs. Whoever the guide is for has every right it takes; a read that is refused all the same only leaves its step without a mark. */
+  function load(run) {
+    var db = PortalOps.db, got = {}, now = run.started ? run.next : run.last;
+    function get(key, path) { return db.ref(path).once('value').then(function (s) { got[key] = s.val(); }, function () {}); }
+    var jobs = [get('window', 'updateWindows/' + run.next), get('events', 'events/' + run.next)];
+    if (me.role === 'admin' || GUIDES.some(function (g) { return g.id === 'semester' && g.who.some(function (p) { return (me.positions || {})[p]; }); })) {
+      got.all = true;
+      jobs = jobs.concat([
+        PortalOps.loadTermFacts(run.last, ['events', 'excuseFlags', 'service', 'pdHours', 'ledger']).then(function (f) { got.facts = f; }, function () {}),
+        PortalOps.loadDirectory().then(function (d) { got.dir = d; }),
+        get('drafts', 'minutesDrafts/' + run.last), get('updates', 'updates/' + run.next), get('earlyAlum', 'earlyAlum/' + run.next), get('marks', 'updateMarks/' + run.next),
+        get('profiles', 'memberProfiles'), get('history', 'statusHistory'), get('classes', 'pledgeClasses'), get('log', 'changeLog/' + now), run.started ? null : get('users', 'users')
+      ]);
+    }
+    return Promise.all(jobs).then(function () { return got; });
+  }
+
+  /** Puts the marks on the steps: a tick and Done, or what is left; and how many are done, for whoever can see all of them (counted). */
+  function tick(state, counted) {
+    var n = 0, late = 0, all = document.querySelectorAll('#semester .help-task');
+    Array.prototype.forEach.call(all, function (el, i) {
+      var v = state[el.getAttribute('data-done')], done = v === true, no = el.querySelector('.step-num');
+      if (done) n++;
+      if (v && v.late) late++;
+      no.textContent = done ? '✓' : i + 1; no.classList.toggle('help-done', done);
+      el.querySelector('.help-state').innerHTML = done ? '<span class="chip chip--good">Done</span>' : v && v.late ? '<span class="chip">Closed with ' + esc(v.late) + '</span>' : v ? '<span class="chip chip--warn">' + esc(v) + '</span>' : '';
+    });
+    $('help-count').textContent = counted ? n + ' of ' + (all.length - late) + ' done' : '';
+  }
+
   /** One step as HTML: **a button**, [a page](page), and the names of the semesters. */
   function mark(text, names) {
     return esc(text).replace(/\{(now|next|last)\}/g, function (m, k) { return esc(names[k]); })
@@ -47,12 +121,12 @@
   }
 
   function taskHtml(t, names, no) {
-    var page = t.page && menuPage(t.page.split('#')[0]), done = t.done && names.done && names.done[t.done];
+    var page = t.page && menuPage(t.page.split('#')[0]);
     var words = plain([t.title, t.by || ''].concat(t.steps, t.notes || []).map(function (x) { return mark(x, names).replace(/<[^>]*>/g, ''); }).join(' '));
-    return '<details class="help-task" data-page="' + esc((t.page || '').split('#')[0]) + '" data-words="' + words + '"><summary>' +
-      (no ? '<span class="step-num' + (done ? ' help-done' : '') + '" aria-hidden="true">' + (done ? '✓' : no) + '</span>' : '') +
+    return '<details class="help-task" data-page="' + esc((t.page || '').split('#')[0]) + '"' + (no ? ' data-done="' + esc(t.done || '') + '"' : '') + ' data-words="' + words + '"><summary>' +
+      (no ? '<span class="step-num" aria-hidden="true">' + no + '</span>' : '') +
       '<span class="help-title">' + mark(t.title, names) + (t.by ? ' <span class="help-by">' + esc(t.by) + '</span>' : '') + '</span>' +
-      (done ? '<span class="chip chip--good">Done</span>' : '') + '</summary><div class="help-body">' +
+      (no ? '<span class="help-state"></span>' : '') + '</summary><div class="help-body">' +
       '<ol>' + t.steps.map(function (s) { return '<li>' + mark(s, names) + '</li>'; }).join('') + '</ol>' +
       ((t.notes || []).length ? '<ul class="help-notes">' + t.notes.map(function (s) { return '<li>' + mark(s, names) + '</li>'; }).join('') + '</ul>' : '') +
       (!page ? '' : page.mine ? '<a class="btn secondary btn-small" href="' + esc(t.page) + '">Open ' + esc(page.label) + '</a>'
@@ -61,7 +135,7 @@
 
   function guideHtml(g, names, open) {
     var run = g.id === 'semester';
-    return '<details class="portal-card card-collapse help-guide" id="' + g.id + '"' + (open ? ' open' : '') + '><summary><h2>' + esc(run ? 'Start ' + names.next : g.title) + '</h2></summary>' +
+    return '<details class="portal-card card-collapse help-guide" id="' + g.id + '"' + (open ? ' open' : '') + '><summary><h2>' + esc(run ? 'Start ' + names.next : g.title) + '</h2>' + (run ? '<span class="help-by" id="help-count"></span>' : '') + '</summary>' +
       g.tasks.map(function (t, i) { return taskHtml(t, names, run ? i + 1 : 0); }).join('') + '</details>';
   }
 
@@ -127,15 +201,10 @@
       return PortalOps.loadSettings().then(function () {
         var now = PortalOps.currentTerm(), db = PortalOps.db;
         return db.ref('terms/' + now).once('value').then(function (s) {
-          var run = semesterRun(now, s.val(), new Date());
-          function has(path) { return db.ref(path).once('value').then(function (v) { return v.val(); }); }
-          return Promise.all([has('updateWindows/' + run.next), run.started ? has('events/' + run.next) : null]).then(function (r) {
-            run.done = { window: !!(r[0] && r[0].opensAtMs <= Date.now()), start: run.started, events: scheduled(r[1]), dues: run.started && !!(s.val() || {}).duesChargedAt };
-            return run;
-          }).catch(function () { return run; });   // the steps matter, the ticks are extra
-        }).then(function (run) {
-          run.next = C.termName(run.next); run.last = C.termName(run.last); run.now = C.termName(now);
-          draw({ now: C.termName(now), next: C.termName(C.nextTerm(now)), last: C.termName(C.prevTerm(now)) }, run);
+          var run = semesterRun(now, s.val(), new Date()), names = { now: C.termName(now), next: C.termName(run.next), last: C.termName(run.last) };
+          run.rec = s.val() || {};
+          draw({ now: C.termName(now), next: C.termName(C.nextTerm(now)), last: C.termName(C.prevTerm(now)) }, names);
+          load(run).then(function (got) { tick(progress(run, got), got.all); }).catch(function (e) { if (global.console) console.error('The marks of the semester list', e); });   // the steps matter, the marks are extra
           var asked = new URLSearchParams(location.search).get('for');
           only = GUIDES.some(function (g) { return g.tasks.some(function (t) { return (t.page || '').split('#')[0] === asked; }); }) ? asked : '';
           filter();

@@ -95,7 +95,8 @@ Newsletter gateway below too. Apps Script runs as its owner and stops if that ac
 belong to a graduating brother's own account. The Brother List spreadsheet lives in the chapter shared drive, and that account must be able to edit
 it (**Contributor** or above on the drive, or **Editor** on the file): version 2 writes cells (the Brother List sync), not only reads them. If a protected range covers the six
 columns it writes (Major, Minor(s), Graduation, Phone, School Email, Personal Email), it must allow that account too,
-or each of those cells comes back `refused`. Redeploying is an owner step: sign in as that account.
+or nothing is written. The script may not notice: on 2026-12-27 the whole BrotherList tab was locked for regent@, every cell came back `updated` and
+the Sheet had not changed. So the page reads the rows again after each send and records only what the Brother List really shows. Redeploying is an owner step: sign in as that account.
 
 ## Redeploy after a change
 

@@ -3,8 +3,8 @@
 File locations (old tracker sheets, Budget, form responses, Apps Script projects): exec Drive →
 "Portal handoff: file locations". Ask the Technology Chair for access.
 
-The same steps, shorter: portal → Officer tools → Officer help → Start a new semester. The window, the start, the events and the dues tick
-themselves off there; Preview on Semester Setup shows what else is still open.
+The same steps, shorter: portal → Officer tools → Officer help → Start a new semester. Every step ticks itself
+off there or says what is left ("3 of 88 sent"); Preview on Semester Setup shows the same with the names of the events.
 
 Do the first three parts in this order. Semester Setup says by itself when a semester still has to be started (from January 1 and
 August 1), which one is next, and in its preview what is still open and what Start will change. The examples below are the start
@@ -35,12 +35,12 @@ changes nothing, so press it as often as you like.
 3. Standards: rule on every pending excuse (they cannot carry).
 4. Service Chair and Professional Development Chair: approve or deny every pending entry.
 5. Treasurer: record every payment, refund or re-record any Overpaid credit. **Balances → Dues to fix**: reverse or refund the dues of
-   every brother who is Co-op, Abroad or Alumni for the closing semester; carried along they become a "Fall 2026 balance" that cannot
+   every brother who is Co-op, Abroad or Alumni for the closing semester; carried along they become a balance of the old semester that cannot
    be reversed, only waived. A brother who owed the dues as a brother and became Alumni at the end (he graduated) needs nothing:
    his row goes away at Start.
-6. Backups, to the Drive folder "Exec/Portal backups/<term>" (shared drive; only exec can open what is under Exec), never a folder brothers can open: Demerits → **Download term
-   backup (JSON)** (every excuse reason, demerit and balance; not the photos, those are only in the zip of Semester Setup, step 3) and Treasurer →
-   **Export to Excel**. Family Tree → Export picture → **Download a backup file** (officers-only Drive folder).
+6. Treasurer, if a spreadsheet is wanted: **Export to Excel**. The full backup comes after Start, when nothing in the old semester changes any more.
+   Family Tree → Export picture → **Download a backup file**, to the Drive folder "Exec/Portal backups" (shared drive; only exec can open what is under
+   Exec), never a folder brothers can open.
 
 ## Start of semester (the week before the first chapter)
 Who: an admin, so the Regent, the Vice-Regent or the Standards Chair (or the Technology Chair, once made admin by hand). Start needs
@@ -60,9 +60,8 @@ one whenever a status changes, and that is nearly always. Everything else it nee
 2. **Semester Setup → 1 Start a new semester**. The page shows the next semester ("Spring 2027 (S27)"); nobody types it.
    - Check **Starts** and **Ends**, and the year of each, against the university calendar: the days filled in are only a suggestion. Hours
      dated before Starts are refused.
-   - **Dues due** is empty. Fill it in only when the Treasurer has the day from the national invoice. Left empty, Start charges no dues and
-     the Treasurer charges them when the invoice arrives. Dues charged with a wrong day have to be reversed one person at a time.
-   - Leave the three boxes ticked. Without the first one nobody carries demerits in.
+   - Start charges no dues. The Treasurer does that later: step 4.
+   - Leave both boxes ticked. Without the first one nobody carries demerits in.
    - Press **Preview** and read it from top to bottom:
      - **Still open in Fall 2026**: settle it on the page each line links to, then press Preview again.
      - **Start at 0: pledged Fall 2026**: everybody who pledged in the semester that is ending and is a brother now has to be here.
@@ -75,7 +74,7 @@ one whenever a status changes, and that is nearly always. Everything else it nee
        carries nothing.
      - The **status changes**. A brother whose graduation term has passed and who did not answer becomes Alumni. To keep their status, fill
        in their update on Brother updates before Start (open the window first if it is not open), or set them back on User Management
-       after Start. Dues follow the new statuses and never go to an approved Early Alumnus.
+       after Start.
      - **Still Co-op or Abroad: no update sent**: Start leaves them as they are. If somebody is back, fill in their update on Brother
        updates first (open the window first if it is not open), then press Preview again.
      - **Alumni who still have access**: take their positions away on User Management. Start does not do it.
@@ -96,14 +95,16 @@ one whenever a status changes, and that is nearly always. Everything else it nee
    wrong (**Voting Chapter** is only for the voting sessions after rush events; a weekly chapter with a vote in it stays a Chapter Meeting) →
    **+ Add a row** for what the calendar does not have (philanthropy, committee meetings) → **Save the ticked events**. If the calendar cannot
    be read, **Or fill in the weekly meetings by hand** does the chapters. Press the button again whenever the calendar changed during the semester.
-4. **Treasurer**: confirm dues were charged, or charge them when the national invoice arrives. Whoever is approved or made Active after
+4. **Treasurer**, when the national invoice arrives: set the due date from it and press **Charge dues to all active**. It goes by everybody's
+   status that day and leaves out an approved Early Alumnus. Dues charged with a wrong day have to be reversed one person at a time. Whoever is approved or made Active after
    the dues were charged has not been charged yet: **Charge people you pick**. **Charge PNM dues** leaves out a pledge of last semester, who paid them then.
 5. **Marshal**: create the pledge class after bid day.
-6. **Pledges of last semester who are initiated only now**: once they are initiated, User Management → status → **Active, pledged Fall
-   2026 (initiated late)**. They start at 0 demerits and are regular brothers from now on: all service hours, PD hours, brother dues. If this
+6. **Pledges of last semester who are initiated only now**: once they are initiated, User Management → status → **Active, pledged ...
+   (initiated late)**. They start at 0 demerits and are regular brothers from now on: all service hours, PD hours, brother dues. If this
    semester's dues have been charged already: Treasurer → **Charge people you pick** → Brother dues. If not, there is nothing to do: **Charge
    dues to all active** includes them. No PNM dues again.
-7. **Semester Setup → 3** (admin): **Download zip** of the closed semester's photos to the exec-only Drive folder
+7. **Standards Chair**: Demerits → **Download the backup of ...** (the old semester; every excuse reason, demerit and balance, not the photos), to
+   "Exec/Portal backups/<term>". **Semester Setup → 3** (admin): **Download zip** of the closed semester's photos to the exec-only Drive folder
    "Exec/Portal backups/<term>" (the zip is the only copy of the photos), never a folder brothers can open, then **Clear photos**.
 8. **Chapter Settings**: change numbers only if the bylaws changed. Write the bylaw section in the note.
 

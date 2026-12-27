@@ -198,6 +198,13 @@ var BEWE = { 'fee-item': ' BEWE ', 'fee-amount': '135' };
   p.$('tr-due').value = '2027-03-10'; await p.click('btn-charge-dues'); await P.settle();
   eq('... which Charge dues does set', p.world.get('terms/S27/duesDueDate'), '2027-03-10');
 
+  // Right after Start: it charges no dues and sets no day for them, so Charge dues does both
+  p = await open(null, { duesDueDate: null }); await p.click('btn-charge-dues');
+  eq('after Start: no day is filled in, nobody is charged yet, and Charge dues asks for the day', [p.$('tr-due').value, p.hidden('tr-dues-charged-row'), p.text('tr-status'), charges(p)], ['', true, 'Set the due date first.', []]);
+  p.$('tr-due').value = '2027-03-10'; await p.click('btn-charge-dues'); await P.settle();
+  eq('... then everyone who pays is charged, and the semester has the day', [charges(p).map(function (c) { return c[0] + c[1] + ' ' + c[4]; }), p.world.get('terms/S27/duesDueDate'), typeof p.world.get('terms/S27/duesChargedAt')],
+    [['Adues_S27 2027-03-10', 'Bdues_S27 2027-03-10', 'Tdues_S27 2027-03-10'], '2027-03-10', 'string']);
+
   // ── Balances: the day a payment came in ──
   p = await open(late());
   eq('Paid on starts as today, and an empty amount is all that is owed today', [box(p, 'pay-date').value, owes(p), stands(p)], ['2027-02-20', '270', ['$270', 'late', '+$20 late fee', '']]);
@@ -214,7 +221,7 @@ var BEWE = { 'fee-item': ' BEWE ', 'fee-amount': '135' };
     eq('Paid on "' + x[0] + '": refused, and no amount is shown for it', [await act(p, 'payment', { 'pay-date': x[0] }), owes(p)], [[x[1]], '']);
   eq('the first day of the semester is fine', await act(p, 'payment', { 'pay-date': '2027-01-11' }), ['', ['payment', 250, '2027-01-11']]);
   p = await open(late({ d: Object.assign(late().A.d, { dueDate: '2027-02-28' }) }), { startDate: '2027-02-25' }); eq('started, but its first day is still to come: today can be picked, yesterday not', [await act(p, 'payment', { 'pay-date': '2027-02-19' }), await act(p, 'payment', { 'pay-date': '2027-02-20' })], [['Feb 19, 2027 is before this semester. For money that came earlier, pick Feb 20, 2027.'], ['', ['payment', 250, '2027-02-20']]]);
-  // Semester Setup takes a dues day that lies before the first day of the semester
+  // The dues can be due before the first day of the semester
   p = await open(late(), { startDate: '2027-02-05' }); eq('dues that were due before the first day: their due day can be picked, so who paid on time owes no late fee', [await act(p, 'payment', { 'pay-date': '2027-01-31' }), await act(p, 'payment', { 'pay-date': '2027-02-01' }), stands(p)], [['Jan 31, 2027 is before this semester. For money that came earlier, pick Feb 1, 2027.'], ['', ['payment', 250, '2027-02-01']], ['$0', 'paid', '', '']]);
   p = await open({ A: { d: Object.assign(charge('BEWE', 135), { dueDate: null }) } }, { startDate: '2027-02-05' }); eq('... a charge without a due day: from the first day', await act(p, 'payment', { 'pay-date': '2027-02-04' }), ['Feb 4, 2027 is before this semester. For money that came earlier, pick Feb 5, 2027.']);
 

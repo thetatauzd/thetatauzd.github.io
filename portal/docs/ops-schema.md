@@ -209,14 +209,14 @@ The dues charge for a term uses the fixed key `dues_{term}` so "Charge dues to a
 - `OpsCore.duesCharge` is the one "has a dues charge" rule (home tile, "Already charged" note, Charge dues). The charge under the fixed key (`dues_{term}`, `pnmdues_{term}`) comes first, so a fee whose free-text name holds "dues" ("National dues") is never taken for the chapter dues; with no such key, the first charge whose item reads as dues (the Fall 2026 sheet copy, a fee charged after a reversal). `OpsCore.termDuesCharge(summary, term)` is that term's `dues_{term}` charge only (the Early Alumnus reversal uses it). A reversed `dues_{term}` key can never be written again (`keyReversed`): charge them again with *Charge people you pick*.
 - **Charge PNM dues** leaves out, by name, a pledge who is in `terms/{the term before}/pnm` (read when the page loads; when it cannot be read nobody
   is left out). Both buttons for everyone refuse a due date before today, and the box starts on `duesDueDate` only while that is still to come.
-- An approved Early Alumnus pays his fee, never brother dues (`OpsCore.earlyAlumApproved`, the rule Start uses): the
+- An approved Early Alumnus pays his fee, never brother dues (`OpsCore.earlyAlumApproved`): the
   Treasurer page reads `earlyAlum/{term}` (a refused read, `finance` alone, is fine) and leaves out of "Already charged",
   the Dues paid tile and Charge dues anyone whose decision is approved or whose ledger holds an unreversed Early
   Alumnus fee; Charge dues' confirm counts them ("N approved Early Alumni pay the Early Alumnus fee instead. They are
   skipped.").
 - A payment is at least $0.01, in whole cents (a typed 0 is refused). Its `date` is the day they paid (**Paid on**: from the semester's first day, or the charge's due date when that is earlier, to today); `createdAt` says when it was typed. A blank amount records what was owed on that day (`ledgerSummary` with `asOf` that day). `asOf` moves only the late fee: later payments and waivers are still taken off, so with one of those on the charge a blank amount is refused.
 - A waiver is a part (`amount` in dollars, in whole cents) or everything owed (`amount: 0`, "the rest"). Any waiver stops late fees (`waivedAt`) and payment demerits on that charge.
-- `terms/{term}/duesDueDate` is the brothers' day: Start and Charge dues write it, Charge PNM dues does not.
+- `terms/{term}/duesDueDate` is the brothers' day. Only Charge dues writes it, with `duesChargedAt`: Start charges no dues (owner's decision, December 2026), and Charge PNM dues leaves both alone.
 - Balances lists who has a charge, and who is in bad standing with a buy-out amount and has none (left out of the Excel file).
 - A buy-out is a `buyout_{id}` charge + a `buyout_{id}_pay` payment (method `buyout`) + the Standards adjustment. To undo one: reverse the payment, **Waive** the buy-out charge (it cannot be reversed), and add a Standards counter-adjustment.
 - Overpaid advice on the Treasurer page: refund it, or reverse the payment and record it again on what they owe. A credit is never carried to the next term.
@@ -288,7 +288,7 @@ before: the Marshal page and Stats count last term's entries too, from the pledg
 Each semester every brother (active, co-op, abroad) and every pledge sends an update: his status for the semester, an
 Early Alumnus request and his info. The math is pure in `ops-core.js` (`mustSendUpdate`, `openUpdateTerm`,
 `nextTerm`, `termStartDay`, `isUpdateExempt`, `portalPath`, `updateReturnPath`, `nextStatus`, `statusChanges`, `brotherListDiff`, `listText`, `formulaLike`, `listNameMatches`, `earlyAlumEntries`, `duesStatusFlag`, `termDuesCharge`, `gradTermFromText`,
-`gradText`, `updateCounts`, `updateNotSent`, `earlyAlumRequests`, `statusesToApply`, `startStatusChanges`, `startDuesPayers`, `startCarryUids`, `windowState`, `accountDeleteWrites`, `earlyAlumApproved`, `adminsAfter`, `alumniBeforeGrad`, `earlyAlumDecision`, `sheetCell`, `httpsUrl`, `linkedinUrl`, `resumeBankRows`, `namesAgree`). `members` is the capability
+`gradText`, `updateCounts`, `updateNotSent`, `earlyAlumRequests`, `statusesToApply`, `startStatusChanges`, `startCarryUids`, `windowState`, `accountDeleteWrites`, `earlyAlumApproved`, `adminsAfter`, `alumniBeforeGrad`, `earlyAlumDecision`, `sheetCell`, `httpsUrl`, `linkedinUrl`, `resumeBankRows`, `namesAgree`). `members` is the capability
 ("Member records").
 
 ```
@@ -440,7 +440,7 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   "Brother updates" in Officer tools) works on the newest window's term. It reads that term through
   `PortalMembers.loadTerm`, whose `denied` list names every part it could not read: a refused read shows a plain
   "cannot be read yet" line, never a count or a list. Tabs: Status (the status changes, the Early Alumnus requests,
-  everyone's status), Not sent yet and Brother List; Export to Excel (every update with his info; `OpsCore.sheetCell` puts an
+  everyone's status), Sent (the newest first), Not sent yet and Brother List; Export to Excel (every update with his info; `OpsCore.sheetCell` puts an
   apostrophe before text that starts with `= + - @`).
   - Status changes: before the term starts, exactly the changes Start applies (`startStatusChanges`, the Start
     preview's list: one already applied or older than a later change by hand is left out), nothing to do on the page.
@@ -475,8 +475,8 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
     refund or record it." The confirm names what the reversal removes (what he owed, late fees included). An admin may
     change a decision: approved to denied reverses the unpaid fee in the same update (refused while anything is paid or
     carried on it); his dues stay reversed (read from the ledger) and his status is set on User Management. When he
-    has no `dues_{term}` charge at all in the current term (`noDuesCharge`: approved before Start, which charges an
-    approved Early Alumnus no dues), the confirm and the line after say to charge his dues on the Treasurer page.
+    has no `dues_{term}` charge at all in the current term (`noDuesCharge`: approved before the dues were charged,
+    and Charge dues leaves out an approved Early Alumnus), the confirm and the line after say to charge his dues on the Treasurer page.
   - Brother List ("Changes for the Brother List"), read when the tab is first opened, never automatic. The page asks
     the RosterGateway Apps Script (`portal/apps-script/RosterGateway.gs`, through `PortalRoster` in `js/roster.js`)
     for its version first: below 2 (or an "Unknown action" reply) it says "The Brother List script needs the new
@@ -495,7 +495,9 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
     `formulaLike`), a cell that holds a formula comes back `formula` ("A formula on the Brother List: not written":
     change it there by hand) and one the Sheet refuses (a validation rule, a protected range) comes back `refused`
     ("The Brother List refused it: not written"); neither stops the other cells. A part that fails keeps the
-    script's message in the status line. Then one update writes `updateMarks/{term}/{uid}/brotherList` sentAt,
+    script's message in the status line. Then the page reads the rows again (`rowsFor`) and counts a cell as written only
+    when the Brother List shows the new value (`OpsCore.sameListCell`): a locked tab makes the script say `updated` for a
+    cell that did not change. Then one update writes `updateMarks/{term}/{uid}/brotherList` sentAt,
     sentBy (the officer) and sentByName of this send and
     `fields/{field}` = the value written, field by field, for each brother with a cell written, so the fields of an
     earlier send stay. A brother with nothing left to change and a mark is listed as already sent ("Last sent ...");
@@ -767,12 +769,12 @@ The Admin group is empty for everyone else.
 | excuse, log-service, log-pd | Active, Pledge, admins (log-pd: no pledges) | the three forms. Other statuses get no link, and the page says why if opened directly (`PortalAuth.canSubmit` and `canLogPd`, the same people the rules accept) |
 | service-board, pd-board (menu: Leaderboards; two tabs) | every approved member | the ten people with the most hours, pledge class averages, his own hours; "Show on the big screen" fills the screen for chapter (from 900px wide), with a QR code to Log service hours or Log PD hours (`Images/portal/log-service-qr.svg`, `log-pd-qr.svg`) |
 | attendance | attendance, standards | events, roll call with excuse badges. Re-opening a recorded event shows only the roster saved that day. Anybody else in the directory can be added by hand (present, saved with the rest; the draft on the phone keeps them under `_added`) and taken off again until it is saved. The quorum pill counts Active people only |
-| standards-board (menu: Demerits) | standards, settings (settings holders read-only) | dashboard, excuse queue, adjustments, overrides, roll-over, term backup (`PortalOps.exportTermJson`: the term's nodes plus `people`, `termRecord` and `settings`; parts that could not be read are null and named in `notRead`) |
+| standards-board (menu: Demerits) | standards, settings (settings holders read-only) | dashboard, excuse queue, adjustments, overrides, roll-over, term backup (`PortalOps.exportTermJson`: the term's nodes plus `people`, `termRecord` and `settings`; parts that could not be read are null and named in `notRead`), for the running semester and, once it is closed, for the one before; a complete download adds a `changeLog` line of type `backup`, `where` the term |
 | treasurer / service / pd-hours / marshal | finance / service, standards / pd / pledges, standards | their domains (the Treasurer and Demerits show the current term only) |
 | member?uid= | any officer capability | Member Record: one person's record, sections limited by rules, a term picker |
 | brother-updates (menu: Brother updates) | members (admin always) | the newest window's updates: counts, status changes (Apply: admin), Early Alumnus approve (admin, or `finance`) and deny, everyone's status with Change it for an update that was sent (while the window is open), Not sent yet with Fill in for them, the Brother List sync, Export to Excel |
-| semester | settings, attendance | the update window card (settings: open the next term's window, how many sent), new term (Start needs settings; dues and carry need finance; an admin when statuses change at Start, and nobody while they cannot be read; photos need admin), the current term's dates (admin, settings, finance), bulk event schedule (creating events needs attendance or standards) |
-| help (menu: Officer help) | any officer (`PortalAuth.isOfficer`) | the steps for each job: `js/help-guides.js` is the text, `js/help.js` draws it. The reader's own guides first, a search, `help?for=<page>` (the Help link `auth.js` puts beside the title of every officer page with a `.page-head`, so not on the voting pages; it opens a new tab), `help#<guide>`. "Start a new semester" ticks off the window, the start, the events and the dues from `updateWindows`, `terms` and `events`. It only reads. `scripts/help-tests.js` fails when a button named in the text is not on that page |
+| semester | settings, attendance | the update window card (settings: open the next term's window, how many sent), new term (Start needs settings; the carry needs finance; an admin when statuses change at Start, and nobody while they cannot be read; photos need admin), the current term's dates (admin, settings, finance), bulk event schedule (creating events needs attendance or standards) |
+| help (menu: Officer help) | any officer (`PortalAuth.isOfficer`) | the steps for each job: `js/help-guides.js` is the text, `js/help.js` draws it. The reader's own guides first, a search, `help?for=<page>` (the Help link `auth.js` puts beside the title of every officer page with a `.page-head`, so not on the voting pages; it opens a new tab), `help#<guide>`. "Start a new semester" marks every step (`progress` in `help.js`: Done, or what is left) from what the database shows, open items with `OpsCore.openItems` as the Preview counts them, the backup and the cleared photos from the `changeLog` lines `backup` and `photos` of the running semester; rolls, excuses and money left open at Start say "Closed with ..." and leave the count, because nobody can do them any more; a step the reader may not read has no mark, and only the seven exec positions and admins see the count. The marks before Start begin when the update window opens. It only reads. `scripts/help-tests.js` fails when a button named in the text is not on that page |
 | settings | settings | every bylaw number, event types, positions (only admins grant settings, standards, tree, members), statuses, history |
 | admin, portal-links, newsletters-admin, site-admin | admin | people, links on Home, newsletters, public rush page settings |
 | standards (menu: Session control), regent (menu: Regent display), history | admin | voting sessions, projector board, session history |
@@ -788,10 +790,10 @@ The Admin group is empty for everyone else.
 
 ## Term rollover (Semester Setup page)
 
-Start a new semester needs `settings`. Dues and carried balances write the ledger, so they also need `finance`:
-without it both boxes are unticked and disabled, because one refused path fails the whole update. The hint then says
-"Unpaid balances stay in {old} and are not carried. If anyone owes, ask an admin to start the semester. The
-Treasurer can charge dues after you start."
+Start a new semester needs `settings`. **Start charges no dues** (owner's decision, December 2026): the Treasurer does, with
+**Charge dues to all active**, once the national invoice is there. Carried balances write the ledger, so they also need `finance`:
+without it that box is unticked and disabled, because one refused path fails the whole update. The hint then says
+"Unpaid balances stay in {old} and are not carried. If anyone owes, ask an admin to start the semester."
 
 **Only Start carries balances.** Nothing carries them later, and the Treasurer page shows only the current term, so a
 balance left behind stays owed in the closed term (the brother still sees it under Past terms on Stats). When
@@ -800,9 +802,8 @@ the carry box is off (unticked, or no `finance`) and the preview found brothers 
 **The next term is not typed.** It is `OpsCore.nextTerm(currentTerm)`, shown as "Spring 2027 (S27)", and its label is
 `OpsCore.termName`. From its first day (`OpsCore.termDue(currentTerm, today)`: January 1 or August 1) until Start this page and portal
 Home (for `settings` holders and admins) say "Spring 2027 has not been started yet." Starts and Ends start on a suggestion
-(`OpsCore.termDateDefaults(id)`), Dues due empty: late fees count from it, so it is only ever the day of the national invoice. Preview and Start refuse with the sentence of `OpsCore.termDatesProblem({ id, start, end, due, today })`,
-which names the day that is wrong: Starts in January to May or August to December of that term, Ends after it in the same half year,
-Dues due after today, not before the month of the first day and not after the last (empty: no dues are charged). So the
+(`OpsCore.termDateDefaults(id)`). Preview and Start refuse with the sentence of `OpsCore.termDatesProblem({ id, start, end })`,
+which names the day that is wrong: Starts in January to May or August to December of that term, Ends after it in the same half year. So the
 service date checks (`OpsCore.serviceDateProblem`) always have a lower bound in the new term. **Change the dates** saves `terms/{current}/startDate`
 and `endDate` with the same checks (admin, `settings` or `finance`) and a `term` line in the change log.
 
@@ -837,24 +838,16 @@ and `endDate` with the same checks (admin, `settings` or `finance`) and a `term`
   warning chip and a note to check with him: leaving before graduation is an Early Alumnus vote with its fee. With a
   graduation listed the line adds how to keep a graduate's status: fill in his update on Brother updates before Start (his own
   answer wins), after opening the new term's window on this page when it is not open. An admin's Start changes them. Anyone else cannot
-  start while statuses change: "Only an admin can change statuses, so only an admin can start {term}: Start changes
-  them and charges dues by them in one step. Ask the Regent, the Vice-Regent or the Standards Chair to start it.", and
-  no Start button (the rules let only an admin write `users`; a Start that charged dues by statuses it could not store
-  would leave the Treasurer page, which goes by the stored statuses, disagreeing with it, and the graduations listed
-  nowhere). With no status change he starts as before. When any of those reads is refused or fails (the rules not
+  start while statuses change: "Only an admin can change statuses, so only an admin can start {term}. Ask the
+  Regent, the Vice-Regent or the Standards Chair to start it.", and no Start button (the rules let only an admin write
+  `users`; the graduations would be left out and listed nowhere afterwards). With no status change he starts as before. When any of those reads is refused or fails (the rules not
   published, a settings holder without `members`), Start is held for everyone, admin included: no Start button, and
-  a Start pressed anyway writes nothing. A Start without them would apply no graduation (listed nowhere afterwards)
-  and charge no dues, and the Treasurer's Charge dues would then go by the stored statuses. The line says "The {term}
-  status changes cannot be read, so Start is held: without them it cannot tell who graduates or who pays dues." and
+  a Start pressed anyway writes nothing. A Start without them would apply no graduation (listed nowhere afterwards).
+  The line says "The {term} status changes cannot be read, so Start is held: without them it cannot tell who graduates,
+  goes on Co-op or comes back." and
   the cause: for a non-admin without `members`, "Your account does not have Member records access (only an admin can
   give it), or the database rules for brother updates are not published yet."; otherwise "The database rules for
-  brother updates may not be published yet, or the read failed."; then "Press Preview again once that is fixed." The
-  dues line says only that who pays them is not known yet;
-- how many brothers would be charged dues in the new term, by each brother's NEW status (`OpsCore.startDuesPayers`:
-  statuses with `chargedDues`, less anyone on pledge rules in the new term, and never a brother whose Early Alumnus
-  request for the new term is approved, even when his status change was left out); "..., going by the {new}
-  statuses." when any status changes (with no Dues due date: "Dues due is empty, so no
-  dues are charged at Start. The Treasurer can charge them later.");
+  brother updates may not be published yet, or the read failed."; then "Press Preview again once that is fixed.";
 - what happens to the balances owed, following the boxes.
 
 **Only the very next term can be started, once.** `readAll` reads `terms` and `settings/currentTerm` and refuses
@@ -863,7 +856,7 @@ old one is closed, or the new one is not `nextTerm` of the old. `OpsCore.closing
 page left open can never start a term twice, skip one or move `currentTerm` backwards.
 
 **Start the semester** reads everything again after its question (a payment recorded after the preview is not carried; a status read that
-fails stops it). When the status changes, the people or points of the roll-overs (when ticked), who is charged dues (when ticked) or the
+fails stops it). When the status changes, the people or points of the roll-overs (when ticked) or the
 chapter's numbers differ from the preview, it stops with nothing written: "What Start changes in {new} is different now from the preview, so
 nothing was started. Press Preview again." So Start never writes a number the officer was not shown, and never an old one. Then it writes ONE multi-path update:
 1. `terms/{old}/status = 'closed'`, `terms/{old}/closedAt = now` (ISO time).
@@ -877,7 +870,7 @@ nothing was started. Press Preview again." So Start never writes a number the of
      the local day): `ledger/{old}/{uid}/carry_{chargeKey}` `carried` entries (the fixed amount each charge owes that
      day, late fee included; a key already in the ledger, a reversed carry, gets `_2`, `_3`, skipping any key the
      brother's other carried entries use) and one charge
-     `ledger/{next}/{uid}/balance_{old}` (`item` "{old label} balance", `dueDate` the Dues due date or null, `accruesLate:
+     `ledger/{next}/{uid}/balance_{old}` (`item` "{old label} balance", `dueDate: null`, `accruesLate:
      false`, `demeritsIfLate: 0`, `carriedFrom: old`). Every entry carries `createdBy`, `createdByName`,
      `createdAt`. The old term then owes 0, Collected does not change, and its payment demerits stay.
    - A payment plan does not carry: the new balance charge has no plan, no late fee and no demerits, so the
@@ -885,15 +878,11 @@ nothing was started. Press Preview again." So Start never writes a number the of
    - A credit (a brother who paid more than was owed, `ledgerSummary(...).overpaid`) is NOT carried or netted. The
      preview lists it under "still open" (`OpsCore.openItems` returns `creditPeople` and `creditAmount`) and the
      Treasurer decides: refund it, or reverse the payment and record it again on what they owe, before the start.
-3. `terms/{next}` (`label`, dates, `duesDueDate`, `status: 'active'`, `duesChargedAt` when dues are charged) and
+3. `terms/{next}` (`label`, `startDate`, `endDate`, `status: 'active'`; no `duesDueDate` or `duesChargedAt`, which Charge dues writes) and
    `settings/currentTerm = next`.
 4. `rollover/{next}/{uid} = { points, from, note }` for each roll-over in the preview (when the box and that person's tick are on). The note
    names the terms ("... events in Fall 2026").
-5. `ledger/{next}/{uid}/dues_{next}` for every brother `OpsCore.startDuesPayers` gives: his status in the new term has
-   `chargedDues`, he is not on pledge rules there, and his Early Alumnus request for it is not approved (when ticked, a
-   dues date is set). An `earlyalum_*` fee already in `ledger/{next}` (a decision
-   made before Start) is left alone.
-6. An admin's Start only, for each `startStatusChanges` change (read again now): `PortalOps.userWrites` on his
+5. An admin's Start only, for each `startStatusChanges` change (read again now): `PortalOps.userWrites` on his
    `users/{uid}` read now (`users/{uid}`, `directory/{uid}`, a `statusHistory/{uid}` row with `effective` the new
    term's start day) and `updateMarks/{next}/{uid}/appliedAt`, `appliedBy` (his uid), `appliedByName`, `appliedStatus`
    as leaf paths (an officer's `enteredBy` mark stays), so the Brother updates page does not offer it again. A changed
@@ -903,11 +892,12 @@ nothing was started. Press Preview again." So Start never writes a number the of
    no admin ({name} would no longer be one), so nothing was started. Make another brother an admin on User Management
    first." Anyone else's Start (only possible with no status change) writes none of these paths.
 
-Then one line in the change log: "Started Spring 2027 from Fall 2026: 6 roll-overs, 1 left out, dues charged, 1 balance carried, 4 statuses changed".
+Then one line in the change log: "Started Spring 2027 from Fall 2026: 6 roll-overs, 1 left out, 1 balance carried, 4 statuses changed".
 
-No path is inside another (`terms/{old}/…` children sit beside `status` and `closedAt`; `duesChargedAt` goes inside
-the new term object; the status writes are added through a check that throws, writing nothing, on a path that is
-already there or sits above or below another). The ledger never overwrites, so `dues_{next}`, `balance_{old}` and the `carry_` keys are new
+An `earlyalum_*` fee already in `ledger/{next}` (a decision made before Start) is left alone.
+
+No path is inside another (`terms/{old}/…` children sit beside `status` and `closedAt`; the status writes are added through a check that throws, writing nothing, on a path that is
+already there or sits above or below another). The ledger never overwrites, so `balance_{old}` and the `carry_` keys are new
 keys.
 
 **Pages left open over a Start.** A page keeps the term it was loaded with. `PortalOps.requireSameTerm(term)` reads

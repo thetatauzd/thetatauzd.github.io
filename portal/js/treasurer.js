@@ -37,7 +37,7 @@
 
   /** Pays brother dues this term: a status charged dues, and not on pledge rules (a new brother is not charged in the term he pledged). */
   function paysDues(p) { return C.paysDues(p, term, S); }
-  /** An approved Early Alumnus this term pays his fee, never brother dues (OpsCore.earlyAlumApproved, the rule Start uses). */
+  /** An approved Early Alumnus this term pays his fee, never brother dues (OpsCore.earlyAlumApproved). */
   function isEarlyAlum(uid) { return C.earlyAlumApproved(earlyAlum && earlyAlum[uid], C.ledgerSummary(all.ledger[uid] || {}, S)); }
   /** Pays brother dues this term and is not an approved Early Alumnus. */
   function pays(uid) { return paysDues(all.directory[uid]) && !isEarlyAlum(uid); }
@@ -119,7 +119,7 @@
     var eaSkipped = 0;
     var targets = people(function (p) { return isPnm ? p.status === 'pnm' : paysDues(p); }).filter(function (uid) {
       if (isPnm || !isEarlyAlum(uid)) return true;
-      eaSkipped++;   // an approved Early Alumnus pays his fee instead (Start skips him too)
+      eaSkipped++;   // an approved Early Alumnus pays his fee instead
       return false;
     });
     var key = (isPnm ? 'pnmdues_' : 'dues_') + term;

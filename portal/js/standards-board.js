@@ -326,10 +326,11 @@
   // The parts of the term backup as an officer knows them (PortalOps.exportTermJson names what it could not read).
   var BACKUP_PARTS = { people: 'the names', termRecord: 'the dates of the semester', settings: 'the chapter settings', events: 'events', attendance: 'attendance', excuses: 'excuse requests', excuseFlags: 'who is excused',
     adjustments: 'adjustments', rollover: 'roll-over', standing: 'standing overrides', ledger: 'dues and payments', service: 'service hours', pdHours: 'PD hours', changeLog: 'the change log' };
-  function exportJson() {
-    PortalOps.exportTermJson(term).then(function (obj) {
+  function exportJson(t) {
+    PortalOps.exportTermJson(t).then(function (obj) {
       var blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
-      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'chapter-ops-' + term + '.json'; a.click();
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'chapter-ops-' + t + '.json'; a.click();
+      if (!obj.notRead) PortalOps.logChange(term, 'backup', t, 'Downloaded the backup of ' + C.termName(t), me);   // Officer help ticks its step by this line
       if (obj.notRead) alert('This backup is not complete. These parts could not be read and are missing from the file: ' + obj.notRead.map(function (p) { return BACKUP_PARTS[p] || p; }).join(', ') + '.\n\nReload this page and download it again. If the same parts are still missing, ask an admin to download it.');
     }).catch(function (err) { alert(err.message || 'Export failed.'); });
   }
@@ -367,7 +368,15 @@
       $('btn-exc-approve-sel').addEventListener('click', function () { if (confirm('Approve ' + selectedKeys().length + ' requests?')) decide(selectedKeys(), 'approved'); });
       $('btn-exc-deny-sel').addEventListener('click', function () { if (confirm('Deny ' + selectedKeys().length + ' requests?')) decide(selectedKeys(), 'denied'); });
       $('btn-exc-clear-sel').addEventListener('click', function () { excSel = {}; renderExcuses(); });
-      $('btn-export-json').addEventListener('click', exportJson);
+      $('btn-export-json').addEventListener('click', function () { exportJson(term); });
+      // The semester before this one, once it is closed: only then is nothing in it still changing.
+      var last = C.prevTerm(term);
+      PortalOps.db.ref('terms/' + last + '/status').once('value').then(function (s) {
+        if (s.val() !== 'closed') return;
+        $('btn-export-last').textContent = 'Download the backup of ' + C.termName(last);
+        $('btn-export-last').classList.remove('hidden');
+        $('btn-export-last').addEventListener('click', function () { exportJson(last); });
+      }).catch(function () {});
       return reload().then(function () {
         if (global.location.hash !== '#excuses') return;
         $('excuses').scrollIntoView();   // the button on Home; the browser's own jump ran before the roster above it was there

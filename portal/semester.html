@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brother Portal – Semester setup</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=100"></script>
+  <script src="js/wall.js?v=101"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=100">
+  <link rel="stylesheet" href="css/portal.css?v=101">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -82,24 +82,22 @@
         <div class="portal-card" id="card-newterm">
           <h2><span class="step-num">1</span> Start a new semester</h2>
           <p style="margin:0.25rem 0 0.5rem; font-size:1.125rem; font-weight:700;" id="nt-next"></p>
-          <p class="step-hint">Everything is filed under its semester, so a new one gives everyone a clean slate, and the old one stays on record. Two things come along: service and PD shortfalls become roll-over demerits, and unpaid balances move over as one charge each.</p>
+          <p class="step-hint">Everything is filed under its semester, so a new one gives everyone a clean slate, and the old one stays on record. Two things come along: service and PD shortfalls become roll-over demerits, and unpaid balances move over as one charge each. Start charges no dues. The Treasurer charges them on the Treasurer page once the national invoice is there.</p>
           <div class="add-row">
             <div style="flex:0 0 170px;"><label class="field-label" for="nt-start">Starts</label><input id="nt-start" class="field" type="date"></div>
             <div style="flex:0 0 170px;"><label class="field-label" for="nt-end">Ends</label><input id="nt-end" class="field" type="date"></div>
-            <div style="flex:0 0 170px;"><label class="field-label" for="nt-due">Dues due</label><input id="nt-due" class="field" type="date"></div>
           </div>
-          <p class="step-hint">Starts and Ends are only a suggestion: check both, and the year, against the university calendar. Fill in Dues due only when the Treasurer has the day from the national invoice. While it is empty no dues are charged at Start, and the Treasurer charges them later.</p>
+          <p class="step-hint">Starts and Ends are only a suggestion: check both, and the year, against the university calendar.</p>
           <label class="check-line"><input type="checkbox" id="nt-rollover" checked> Carry service and PD shortfalls in as roll-over demerits</label>
-          <label class="check-line"><input type="checkbox" id="nt-dues" checked> Charge dues to every brother whose status pays dues</label>
           <label class="check-line"><input type="checkbox" id="nt-carry" checked> Carry unpaid balances into the new semester</label>
-          <p class="step-hint hidden" id="nt-finance-hint">Unpaid balances stay in <span id="nt-old-term"></span> and are not carried. If anyone owes, ask an admin to start the semester. The Treasurer can charge dues after you start.</p>
+          <p class="step-hint hidden" id="nt-finance-hint">Unpaid balances stay in <span id="nt-old-term"></span> and are not carried. If anyone owes, ask an admin to start the semester.</p>
           <div id="nt-preview" class="step-hint"></div>
           <div class="req-actions">
             <button type="button" class="btn btn-primary btn-small" id="btn-preview-term">Preview</button>
             <button type="button" class="btn danger btn-small hidden" id="btn-start-term">Start the semester</button>
           </div>
           <p class="status-line" id="nt-status" role="status"></p>
-          <p class="step-hint">Start also gives people their new status, from their updates, Early Alumnus approvals and passed graduations, and dues follow it. The preview lists every change. Only an admin can start a semester in which a status changes.</p>
+          <p class="step-hint">Start also gives people their new status, from their updates, Early Alumnus approvals and passed graduations. The preview lists every change. Only an admin can start a semester in which a status changes.</p>
         </div>
 
       </div>
@@ -165,14 +163,14 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=100"></script>
-  <script src="js/auth.js?v=100"></script>
-  <script src="js/ops-core.js?v=100"></script>
-  <script src="js/ops-db.js?v=100"></script>
-  <script src="js/members-db.js?v=100"></script>
-  <script src="js/portal-links-core.js?v=100"></script>
-  <script src="js/regent-mail.js?v=100"></script>
-  <script src="js/calendar-core.js?v=100"></script>
-  <script src="js/semester.js?v=100"></script>
+  <script src="js/firebase-config.js?v=101"></script>
+  <script src="js/auth.js?v=101"></script>
+  <script src="js/ops-core.js?v=101"></script>
+  <script src="js/ops-db.js?v=101"></script>
+  <script src="js/members-db.js?v=101"></script>
+  <script src="js/portal-links-core.js?v=101"></script>
+  <script src="js/regent-mail.js?v=101"></script>
+  <script src="js/calendar-core.js?v=101"></script>
+  <script src="js/semester.js?v=101"></script>
 </body>
 </html>

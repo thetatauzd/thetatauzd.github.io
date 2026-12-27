@@ -5,11 +5,12 @@
  *   guide  { id, title, who, tasks }          who: the positions that see it first, under "Your part"; [] is for everybody
  *   task   { title, page, steps, notes, by, done }
  *          page: the portal page it is done on (its button, and the Help link of that page); by: whose step it is;
- *          done: window, start, events or dues, ticked by itself in "Start a new semester"
+ *          done: which mark the step gets by itself in "Start a new semester" (progress in help.js): Done, or what is left
  *   text   **a button or heading**, as it reads on the page; "..." stands for a part that changes
  *          [words](page), [words](#guide) or [words](https://...)
  *          {now} {next} {last}: the running semester, the one after it and the one before it. Never type a semester.
- *          In "Start a new semester" {next} is the one being started, also in the weeks after Start.
+ *          In "Start a new semester" {next} is the one being started, also in the weeks after Start. Write {last} only inside the
+ *          name of a button or a heading: in a sentence it is "last semester", or "the old semester" in "Start a new semester".
  * One thing to do per step, in plain words. This file is public: no names, phone numbers, passwords or private emails.
  */
 (function (global) {
@@ -22,71 +23,68 @@
           'Tell the chapter: from that day the portal asks everybody for their update first, officers too.'
         ], notes: [
           'This only works before {next} is started. Afterwards it is too late.',
-          'Opening it earlier in {last} closes the window of {last} for good. Once it is open, never move it to a later day: nobody can send until then.'
+          'Opening it early closes the window of the old semester for good. Once it is open, never move it to a later day: nobody can send until then.'
         ] },
-      { title: 'Get an update from everybody', page: 'brother-updates', by: 'Corresponding Secretary', steps: [
+      { title: 'Get an update from everybody', page: 'brother-updates', by: 'Corresponding Secretary', done: 'updates', steps: [
           'Remind everybody under **Not sent yet** each week. For somebody who cannot do it, press **Fill in for them**.',
           'Record the votes under **Early Alumnus requests**. How: [Decide an Early Alumnus request](#people).',
           'Under **Brother List**, check the changes and press **Update Brother List (...)**.'
         ], notes: [
           'Most important: everybody who is on Co-op or Abroad. The start only brings back people whose update says so.'
         ] },
-      { title: 'Decide all service and PD hours', page: 'service', by: 'Service and PD chairs', steps: [
-          'Tell the chapter in good time which day is the last one to send hours for {last}.',
+      { title: 'Decide all service and PD hours', page: 'service', by: 'Service and PD chairs', done: 'hours', steps: [
+          'Tell the chapter in good time which day is the last one to send hours for the old semester.',
           'Approve or deny every entry under **To review**.',
           'Do the same on [Review PD hours](pd-hours).'
         ], notes: [
           'Hours that still wait at the start count as missing: the brother carries demerits into {next}.'
         ] },
-      { title: 'Save the last rolls and publish the minutes', page: 'attendance', by: 'Scribe', steps: [
+      { title: 'Save the last rolls and publish the minutes', page: 'attendance', by: 'Scribe', done: 'rolls', steps: [
           'Open every event that says **not taken**, mark it and press **Save attendance**.',
           'Did an event not take place? Press **Edit or remove this event**, then **Remove event**.',
           'On [Write minutes](minutes-edit), open every draft and press **Look it over and publish**.',
           'Take the tick off **Email it to ... brothers** unless everybody should get these minutes by email now. Then press **Publish**.'
         ], notes: [
-          'After the start, the rolls and minutes of {last} can never be saved.'
+          'After the start, the rolls and minutes of the old semester can never be saved.'
         ] },
-      { title: 'Rule on every excuse, then save the backup', page: 'standards-board', by: 'Standards Chair', steps: [
-          'Under **Excuse requests**, approve or deny everything under **To decide**.',
-          'When rolls and hours are done too, press **Download term backup (JSON)**.',
-          'Put it in the folder "Portal backups", under Exec in the chapter\'s shared Google Drive. Not there yet? Make it: only exec can open what is under Exec.'
+      { title: 'Rule on every excuse', page: 'standards-board', by: 'Standards Chair', done: 'excuses', steps: [
+          'Under **Excuse requests**, approve or deny everything under **To decide**.'
         ], notes: [
-          'Do both before the start. Afterwards this page only shows {next}.'
+          'Do it before the start. Afterwards this page only shows the new semester.'
         ] },
-      { title: 'Settle the money of {last}', page: 'treasurer', by: 'Treasurer', steps: [
+      { title: 'Settle the money of the old semester', page: 'treasurer', by: 'Treasurer', done: 'money', steps: [
           'Record every payment that came in.',
           'Under **Balances**, pick **Dues to fix**. Tap each person and do what the note there says.',
-          'Pick **Owing** and remind the people who are left.',
-          'Press **Export to Excel** and put the file in "Portal backups" too.'
+          'Pick **Owing** and remind the people who are left.'
         ], notes: [
+          'Want the list as a spreadsheet? Press **Export to Excel** before the start.',
           'What is unpaid at the start moves to {next} as one charge. It can be waived then, but not taken back.',
           'Each step in detail: [Treasurer](#treasurer).'
         ] },
-      { title: 'Bring the accounts up to date', page: 'admin', by: 'An admin', steps: [
+      { title: 'Bring the accounts up to date', page: 'admin', by: 'An admin', done: 'accounts', steps: [
           'Approve the sign-ups under **Pending approval**.',
-          'Every pledge of {last} who is initiated: set **Status** to **Active**, **pledged {last}**. Somebody who pledged a semester earlier: pick the choice with **(initiated late)**.',
+          'Every pledge of the old semester who is initiated: set **Status** to **Active**, **pledged {last}**. Somebody who pledged a semester earlier: pick the choice with **(initiated late)**.',
           'Give the new officers their positions first. Then take the old ones away, also from everybody who graduates.'
         ], notes: [
           'An admin is the Regent, the Vice-Regent, the Standards Chair, or somebody made admin by hand, such as the Technology Chair.',
           'Leave people on Co-op or Abroad as they are. Made Active now, they would carry demerits for hours they did not owe.',
           'Each step in detail: [People joining, leaving and changing](#people).'
         ] },
-      { title: 'Check the dates and press Preview', page: 'semester', by: 'An admin', steps: [
+      { title: 'Check the dates and press Preview', page: 'semester', by: 'An admin', done: 'start', steps: [
           'In the week before the first chapter, go to **Start a new semester**.',
           'Check **Starts** and **Ends**, and the year of each, against the university calendar.',
-          'Fill in **Dues due** only if the Treasurer has the day from the national invoice. Otherwise leave it empty.',
-          'Leave the three boxes ticked and press **Preview**. It changes nothing.',
+          'Leave both boxes ticked and press **Preview**. It changes nothing.',
           'Settle what it lists under **Still open in {last}**. Each line links to its page. Then press **Preview** again.'
         ], notes: [
-          'If **Dues due** is empty, nobody is charged at the start. The Treasurer charges the dues later. A new amount for {next}? Leave it empty too.',
+          'The start charges no dues. The Treasurer does that later, when the national invoice is there.',
           'Service and PD hours from before **Starts** are refused, so do not pick a day that is too late.',
           'Leaving this page can reset the dates and ticks. Open other pages in a new tab, or check the dates and ticks again before the last Preview.'
         ] },
-      { title: 'Read every name in the Preview', page: 'semester', by: 'An admin', steps: [
-          '**Start at 0: pledged {last}**: every new brother who pledged in {last} has to be here. Somebody missing? Set **Pledged in** to {last} on [User management](admin).',
+      { title: 'Read every name in the Preview', page: 'semester', by: 'An admin', done: 'start', steps: [
+          '**Start at 0: pledged {last}**: every new brother who pledged in the old semester has to be here. Somebody missing? Set **Pledged in** on [User management](admin).',
           '**Still pledges**: only people whose initiation is still to come. Initiated already? Make them Active on [User management](admin).',
           '**Carry demerits in**: everybody short on hours. Take the tick off for somebody who did not owe them, for example after Co-op.',
-          'Somebody in that list pledged in {last}? Press **Pledged {last}: start at 0** next to their name.',
+          'Somebody in that list pledged in the old semester? Press **Pledged {last}: start at 0** next to their name.',
           'The status changes: check each new status, above all everybody who becomes Alumni.',
           '**Still Co-op or Abroad: no update sent**: they stay away. Is somebody back? Fill in their update on [Brother updates](brother-updates).',
           '**Alumni who still have access**: take their positions away on [User management](admin).',
@@ -108,7 +106,7 @@
           'It says the status changes cannot be read? Reload the page and press **Preview** again.',
           'It asks for a new Preview? Something changed since the last one, and nothing was started. Press **Preview** and read it again.'
         ] },
-      { title: 'Apply the answers that come in after the start', page: 'brother-updates', by: 'An admin', steps: [
+      { title: 'Apply the answers that come in after the start', page: 'brother-updates', by: 'An admin', done: 'apply', steps: [
           'Look under **Status changes to apply** each week, until everybody has sent their update.',
           'Press **Apply** next to each name.'
         ], notes: [
@@ -128,14 +126,13 @@
           'Nothing on the calendar yet? Use **Or fill in the weekly meetings by hand**.'
         ] },
       { title: 'Charge the dues of {next}', page: 'treasurer', by: 'Treasurer', done: 'dues', steps: [
-          'Look for **Already charged this term**. Does it count all brothers? Then the start did it and you are done.',
-          'Otherwise wait for the national invoice. Then check the amount at **Brother dues**. Wrong? Change it first: [Treasurer](#treasurer).',
+          'Wait for the national invoice. Then check the amount at **Brother dues**. Wrong? Change it first: [Treasurer](#treasurer).',
           'Pick the day from the invoice under **Due date**.',
           'Press **Charge dues to all active**. Check the amount and the day in the question: a mistake has to be taken back one person at a time.'
         ], notes: [
           'PNM dues come later, once the pledges have an account. See [Treasurer](#treasurer).'
         ] },
-      { title: 'Create the pledge class after bid day', page: 'marshal', by: 'Marshal', steps: [
+      { title: 'Create the pledge class after bid day', page: 'marshal', by: 'Marshal', done: 'pledges', steps: [
           'Ask the pledges to sign up on the portal, and an admin to approve each of them as **Pledge** on [User management](admin).',
           'Fill in **New pledge class** with every meeting and its date: they cannot be added or changed later. How to write them: [Marshal](#marshal).',
           'Press **Create class**.',
@@ -143,9 +140,15 @@
         ], notes: [
           'More in the guide [Marshal](#marshal).'
         ] },
-      { title: 'Clear the photos of {last}', page: 'semester', by: 'An admin', steps: [
-          'Check that nothing from {last} waits under **To review** on [Review service hours](service) and [Review PD hours](pd-hours).',
-          'Under **Old photos**, find {last} and press **Download zip**.',
+      { title: 'Save the backup of the old semester', page: 'standards-board', by: 'Standards Chair', done: 'backup', steps: [
+          'Any day after the start, press **Download the backup of ...**, the button with the name of the old semester.',
+          'Put the file in the folder "Portal backups", under Exec in the chapter\'s shared Google Drive. Not there yet? Make it: only exec can open what is under Exec.'
+        ], notes: [
+          'It says that the backup is not complete? Reload the page and download it again.'
+        ] },
+      { title: 'Clear the photos of the old semester', page: 'semester', by: 'An admin', done: 'photos', steps: [
+          'Check that nothing from the old semester waits under **To review** on [Review service hours](service) and [Review PD hours](pd-hours).',
+          'Under **Old photos**, find the old semester and press **Download zip**.',
           'Open the zip to see that the photos are in it. Put it in the folder "Portal backups", under Exec in the chapter\'s shared Google Drive.',
           'Press **Clear photos**.'
         ], notes: [
@@ -197,7 +200,7 @@
         ], notes: [
           'A change counts for the whole running semester, also for absences that are already recorded. Dues that are already charged stay as they are.',
           'If it is only for {next}, wait until {next} is started on [Semester setup](semester). Until then it changes {now}.',
-          'New dues for {next}: leave **Dues due** empty when {next} is started on [Semester setup](semester), then change the amount. After that the Treasurer charges the dues.'
+          'New dues for {next}: change the amount once {next} is started on [Semester setup](semester), before the Treasurer charges them.'
         ] },
       { title: 'Let a chair open another page', page: 'settings', steps: [
           'Under **Positions**, find the position. On a phone, tap **Edit** next to it.',
@@ -342,9 +345,9 @@
           'Find the person under **Roll-over from last term**.',
           'Type the right number and tap outside the box. It saves by itself.'
         ], notes: [
-          'Needed when hours from {last} were approved after {now} had started.',
+          'Needed when hours from last semester were approved after {now} had started.',
           'The person is not in that list? Then nothing was carried in. Add the demerits under **Adjustments**.',
-          'Somebody who pledged in {last} carries nothing in: set **Pledged in** on [User management](admin) instead.'
+          'Somebody who pledged last semester carries nothing in: set **Pledged in** on [User management](admin) instead.'
         ] },
       { title: 'Look up one person, or everyone in bad standing', page: 'standards-board', steps: [
           'Under **Demerit dashboard** type a name, or pick **Bad standing** or **Warning** in the list.',
@@ -355,7 +358,7 @@
         ] },
       { title: 'Save the backup at the end of the semester', page: 'standards-board', steps: [
           'Rule on every open excuse request first.',
-          'Press **Download term backup (JSON)** before the new semester is started.',
+          'Once the new semester is started, press **Download the backup of ...**, the button with the name of the old one.',
           'Put it in the folder "Portal backups", under Exec in the chapter\'s shared Google Drive. Not there yet? Make it.'
         ], notes: [
           'The file holds every excuse reason, demerit and balance. Never put it in a folder brothers can open.',
@@ -548,11 +551,11 @@
           'If the pledges pay by another day, change **Due date**.',
           'Press **Charge PNM dues**. Check the number of pledges, the amount and the day, then press OK.'
         ], notes: [
-          'The page says that everyone is already charged? Then it was done when {now} was started, or by another officer. Nobody is charged twice.',
+          'The page says that everyone is already charged? Then you or another officer did it before: check the day and the amount under **Balances**. Nobody is charged twice.',
           'Early Alumni and brothers who pledged in {now} are not charged brother dues. That is right.',
           'Fewer pledges than you expected? Somebody is not approved yet. Press **Charge PNM dues** again once they are.',
-          'Use **Charge people you pick** for somebody made Active later, a new brother without PNM dues, or a pledge from {last} who was never charged them.',
-          'Charged in {last} but not paid? It is already under **Balances**, as the {last} balance. Do not charge it again.'
+          'Use **Charge people you pick** for somebody made Active later, a new brother without PNM dues, or a pledge from last semester who was never charged them.',
+          'Charged last semester but not paid? It is already under **Balances**, as last semester\'s balance. Do not charge it again. It has no due date and never counts as late: look under **Owing**.'
         ] },
       { title: 'Charge a trip, or dues to a few people', page: 'treasurer', steps: [
           'Under **Charge people you pick**, choose **What for**: **Trip**, **Brother dues** or **PNM dues**.',
@@ -633,14 +636,14 @@
 
     { id: 'corresponding', title: 'Corresponding Secretary', who: ['corresponding_secretary'], tasks: [
       { title: 'See who has not sent the semester update', page: 'brother-updates', steps: [
-          'Tap **Not sent yet**. It lists everyone who still owes one, pledges too.',
+          'Tap **Not sent yet**. It lists everyone who still owes one, pledges too. **Sent** lists who has done it, the newest first.',
           'Ask each of them to open the portal. The form comes up by itself.',
           'Reload the page later to see who is left.'
         ], notes: [
           'The form comes up only while the update is open. It is opened on [Semester setup](semester), under **Brother updates**.',
           'Have them all before the new semester is started: the answers decide who is Active, Co-op, Abroad or Alumni.',
           '[Email the chapter](email) only writes to whole groups, so message these people yourself.',
-          'Sent, but wrong? They open **Semester update** in their own menu, change it and send it again. Or you do it: under **Status**, find them in the **Everyone** table and press **Change it**. It is marked as entered by you.'
+          'Sent, but wrong? They open **Semester update** in their own menu, change it and send it again. Or you do it: under **Sent** press **See or change it** next to the name. It is marked as entered by you.'
         ] },
       { title: 'Fill in the update for somebody', page: 'brother-updates', steps: [
           'Ask them for their status. For Co-op or Abroad also ask where, the company or school, both dates and the distance.',
@@ -696,7 +699,7 @@
         ] }
     ] },
 
-    { id: 'marshal', title: 'Marshal', who: ['marshal'], tasks: [
+    { id: 'marshal', title: 'Marshal', who: ['marshal', 'pledge_aunt', 'pledge_uncle'], tasks: [
       { title: 'Set up the pledge class after bid day', page: 'marshal', steps: [
           'Have every pledge sign up on the [sign-in page](login): **Sign in with Google**, then **Pledge (PNM)**, then **Submit for approval**.',
           'Ask an admin to approve them on [User management](admin): **Approve as** Pledge, then **Approve**.',
@@ -739,10 +742,10 @@
           'Under **Readiness**, press **initiated** next to each person who was initiated, then OK.',
           'The same night, ask an admin to open [User management](admin) and change each **Status** from Pledge to **Active**, pledged {now}.',
           'The admin also types the new number under **Roll #**.',
-          'Add them to the [Family tree](family-tree).'
+          'Add them to the [Family tree](family-tree). Pledge Aunt or Pledge Uncle: ask the Marshal to do it.'
         ], notes: [
           'Until an admin has changed the status they are not on roll call and cannot vote.',
-          'Somebody who pledged in {last} and is initiated only now: on [User management](admin) the admin chooses the {last} one marked **(initiated late)**. Tell the Treasurer, because they owe brother dues now.'
+          'Somebody who pledged last semester and is initiated only now: on [User management](admin) the admin takes the choice marked **(initiated late)**. Tell the Treasurer, because they owe brother dues now.'
         ] },
       { title: 'Add the new class to the Family Tree', page: 'family-tree', steps: [
           'Type the name of the big in the search box at the top and tap it.',
@@ -752,6 +755,7 @@
           'Add a picture with **Choose photo** if you have one, and press **Save**.',
           'When everybody is in, press **Export**, then **Download a backup file**. Put it in the folder "Portal backups", under Exec in the chapter\'s shared Google Drive.'
         ], notes: [
+          'Only exec can add people here. Pledge Aunt or Pledge Uncle: ask the Marshal to do it.',
           'Last name and **Roll #** must be the same as on User management. The other pages find the pledge class with them.',
           'Somebody with two bigs: put the second one under **Co-big**.',
           'The backup file has private notes in it. Never put it in a folder brothers can open.'
@@ -767,8 +771,8 @@
           'To turn it down, press **Deny**, type why, and press **Deny now**. They will read what you type.'
         ], notes: [
           'Approved or denied by mistake? Open **Already decided**, find the entry and press **Review again**. It goes back under **To review**, where you decide again.',
-          'Hours approved for {last} by mistake are not in that list. Open the person\'s record, pick {last} at the top, set the hours to 0 and press **Save**. Then ask the Standards Chair to correct the demerits that person started {now} with.',
-          'A card marked {last} is a late one. If you approve it, ask the Standards Chair to correct the demerits that person started {now} with.'
+          'Hours approved for last semester by mistake are not in that list. Open the person\'s record, pick last semester at the top, set the hours to 0 and press **Save**. Then ask the Standards Chair to correct the demerits that person started {now} with.',
+          'A card marked with last semester is a late one. If you approve it, ask the Standards Chair to correct the demerits that person started {now} with.'
         ] },
       { title: 'Credit everybody who came to an event', page: 'service', steps: [
           'Under **Credit hours in bulk**, fill in **Event name**, **Hours each** and **Date**.',
@@ -819,8 +823,8 @@
           'To turn it down, press **Deny**, type why, and press **Deny now**. They will read what you type.'
         ], notes: [
           'Approved or denied by mistake? Open **Already decided**, find the entry and press **Review again**. It goes back under **To review**, where you decide again.',
-          'Hours approved for {last} by mistake are not in that list. Open the person\'s record, pick {last} at the top, set the hours to 0 and press **Save**. Then ask the Standards Chair to correct the demerits that person started {now} with.',
-          'A card marked {last} is a late one. If you approve it, ask the Standards Chair to correct the demerits that person started {now} with.'
+          'Hours approved for last semester by mistake are not in that list. Open the person\'s record, pick last semester at the top, set the hours to 0 and press **Save**. Then ask the Standards Chair to correct the demerits that person started {now} with.',
+          'A card marked with last semester is a late one. If you approve it, ask the Standards Chair to correct the demerits that person started {now} with.'
         ] },
       { title: 'Credit everybody who came to an event', page: 'pd-hours', steps: [
           'Under **Credit an event**, choose the **Kind**. It fills in the hours.',
@@ -974,11 +978,11 @@
           'Also do it after every change to one of the files named at the top of that list, even when no page asks for it.'
         ] },
       { title: 'Clear the photos of last semester', page: 'semester#card-photos', steps: [
-          'Do this once {now} is running and no excuse or hours from {last} are waiting any more.',
-          'Under **Old photos** find {last} and press **Download zip**. It can take a minute.',
+          'Do this once {now} is running and no excuse or hours from last semester are waiting any more.',
+          'Under **Old photos** find last semester and press **Download zip**. It can take a minute.',
           'Open the zip and look if the photos are in it.',
           'Put it in the folder "Portal backups", under Exec in the chapter\'s shared Google Drive, never in one brothers can open.',
-          'Press **Clear photos** at {last} and confirm.'
+          'Press **Clear photos** next to last semester and confirm.'
         ], notes: [
           'This cannot be undone, and the zip is then the only copy. The requests and hours themselves stay.'
         ] },
