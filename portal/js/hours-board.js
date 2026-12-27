@@ -14,10 +14,10 @@
    * because he sent none, or ''.
    */
   var KINDS = {
-    service: { page: 'service-board', node: 'serviceBoard', hours: 'service', first: function () { return 'F26'; }, chair: 'the Service Chair has opened the Service hours page',
+    service: { page: 'service-board', node: 'serviceBoard', hours: 'service', first: function () { return 'F26'; }, chair: 'the Service Chair has opened the Review service hours page',
       mine: function (v, t) { return C.serviceSummary(v, settings, { term: t }).approvedHours; }, done: function () { return 'have all their hours' + (C.termSettings(settings, term).policy.service.eventsRequired > 0 ? ' and events' : ''); },
       none: function () { return C.pledgeHoursElsewhere(me, term) && (me.status !== 'pnm' || term === now) ? 'The hours of the ' + C.termName(term) + ' pledges were kept on a separate list, not here.' : ''; } },
-    pd: { page: 'pd-board', node: 'pdBoard', hours: 'pdHours', first: function (s) { return s.policy.pd.fromTerm; }, chair: 'the PD Chair has opened the PD hours page',
+    pd: { page: 'pd-board', node: 'pdBoard', hours: 'pdHours', first: function (s) { return s.policy.pd.fromTerm; }, chair: 'the PD Chair has opened the Review PD hours page',
       mine: function (v, t) { return C.pdSummary(v, settings, { term: t }).approvedHours; }, done: function () { return 'have all their PD hours'; },
       none: function () { return C.pledgeRules(me, term) ? 'You owe no PD hours in the semester you pledge.' : ''; } }
   };

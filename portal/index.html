@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brother Portal | Home</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=99"></script>
+  <script src="js/wall.js?v=100"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=99">
+  <link rel="stylesheet" href="css/portal.css?v=100">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -20,7 +20,7 @@
     <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>ΘΤ ΖΔ Brother Portal</h1></div>
     <div class="user-info">
       <div class="nav-dropdown hidden" id="ops-dropdown">
-        <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--ops" id="ops-dd-toggle">Chapter Ops</button>
+        <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--ops" id="ops-dd-toggle">Officer tools</button>
         <div class="nav-dropdown-menu" id="ops-dd-menu"></div>
       </div>
       <div class="nav-dropdown hidden" id="admin-dropdown">
@@ -51,6 +51,7 @@
           <h2 id="chair-title"></h2>
           <div id="chair-pages"></div>
           <a class="chair-guide" id="chair-guide">Officer help</a>
+          <a class="chair-guide chair-jump hidden" id="chair-jump" href="#officer-title">All officer tools</a>
         </section>
 
         <section class="portal-card" id="greeting-card">
@@ -63,21 +64,24 @@
             <li class="ledger-row hidden" id="stat-pd"><span class="ledger-label">PD hours</span><span class="ledger-leader"></span><span class="ledger-value stat-value">—</span></li>
           </ul>
           <p class="status-line" id="stat-status"></p>
-          <a class="btn btn-block" href="tracker">Open Stats</a>
+          <a class="btn btn-block" id="open-stats" href="tracker">Open Stats</a>
         </section>
 
+        <!-- The big buttons, two in a row: shown to whoever has the page in his menu (js/home-lists.js, NAV in js/auth.js).
+             In this order Log PD hours is right under Log service hours. -->
         <div class="quick-actions">
+          <a class="btn btn-block hidden" id="qa-update" href="update">Semester update</a>
           <a class="btn secondary btn-block hidden" id="qa-excuse" href="excuse">Request an excuse</a>
           <a class="btn secondary btn-block hidden" id="qa-service" href="log-service">Log service hours</a>
+          <a class="btn secondary btn-block hidden" id="qa-voting" href="voting">Voting</a>
           <a class="btn secondary btn-block hidden" id="qa-pd" href="log-pd">Log PD hours</a>
-          <a class="btn secondary btn-block" href="voting">Voting</a>
         </div>
 
         <!-- The next dates and the forms due soon, from the chapter minutes (js/home-next.js). Hidden when there are none, and for pledges. -->
         <section class="portal-card hidden" id="next-card">
           <h2>Coming up</h2>
           <div id="next-list"></div>
-          <p class="card-note"><a class="tap" id="next-all" href="minutes">Read the chapter minutes</a></p>
+          <p class="card-note hidden" id="next-more"><a class="tap" id="next-all" href="minutes"></a></p>
         </section>
 
         <!-- Brother and Chair of the Week, from the newest chapter minutes (js/home-next.js). Hidden without a winner, and for pledges. -->
@@ -86,16 +90,25 @@
           <div id="week-list"></div>
           <p class="card-note" id="week-day"></p>
         </section>
-
-        <!-- Exec and admins: every Chapter Ops page. -->
-        <section class="portal-card hidden" id="officer-card">
-          <h2 id="officer-title">Officer tools</h2>
-          <div class="link-list" id="officer-links"></div>
-        </section>
       </div>
 
-      <!-- Link rows: rendered by js/portal-links-core.js from portalLinks/ (edited at portal-links by admins). -->
-      <div class="home-col" id="link-sections"></div>
+      <!-- Every other page, in the groups of the header menus (js/home-lists.js), then the links that leave the portal
+           (js/portal-links-core.js, edited at portal-links by admins). -->
+      <div class="home-col">
+        <section class="portal-card hidden" id="officer-card">
+          <h2 id="officer-title" tabindex="-1">Officer tools</h2>
+          <div id="officer-links"></div>
+        </section>
+        <section class="portal-card hidden" id="chapter-card">
+          <h2>Chapter</h2>
+          <div id="chapter-links"></div>
+        </section>
+        <section class="portal-card hidden" id="admin-card">
+          <h2>Admin</h2>
+          <div id="admin-links"></div>
+        </section>
+        <div id="link-sections"></div>
+      </div>
     </div>
 
     <section class="portal-card calendar-card">
@@ -126,16 +139,17 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=99"></script>
-  <script src="js/auth.js?v=99"></script>
-  <script src="js/ops-core.js?v=99"></script>
-  <script src="js/ops-db.js?v=99"></script>
-  <script src="js/portal-links-core.js?v=99"></script>
-  <script src="js/ops-tracker.js?v=99"></script>
-  <script src="js/home-officer.js?v=99"></script>
-  <script src="js/minutes-core.js?v=99"></script>
-  <script src="js/ops-photos.js?v=99"></script>
-  <script src="js/home-next.js?v=99"></script>
+  <script src="js/firebase-config.js?v=100"></script>
+  <script src="js/auth.js?v=100"></script>
+  <script src="js/ops-core.js?v=100"></script>
+  <script src="js/ops-db.js?v=100"></script>
+  <script src="js/portal-links-core.js?v=100"></script>
+  <script src="js/ops-tracker.js?v=100"></script>
+  <script src="js/home-lists.js?v=100"></script>
+  <script src="js/home-officer.js?v=100"></script>
+  <script src="js/minutes-core.js?v=100"></script>
+  <script src="js/ops-photos.js?v=100"></script>
+  <script src="js/home-next.js?v=100"></script>
   <script>
     (function() {
       'use strict';
@@ -147,9 +161,8 @@
         var fullName = (profile.name || '').replace(/\s+/g, ' ').trim();
         document.getElementById('greeting').textContent = 'Hi, ' + (fullName.split(' ')[0] || 'Brother');
 
-        // The forms: only for those who may send them. Before the first PD term the PD hours page says when they start.
-        ['qa-excuse', 'qa-service'].forEach(function(id) { document.getElementById(id).classList.toggle('hidden', !PortalAuth.canSubmit(profile)); });
-        document.getElementById('qa-pd').classList.toggle('hidden', !PortalAuth.canLogPd(profile));
+        // The big buttons and the page lists, before anything is read. Before the first PD term the PD hours page says when they start.
+        PortalHomeLists.render(profile);
 
         PortalLinks.load().then(function(cfg) {
           PortalLinks.render(document.getElementById('link-sections'), cfg.sections, profile);
@@ -162,8 +175,7 @@
         // Brothers: what is coming up, from the chapter minutes.
         var next = window.PortalHomeNext ? PortalHomeNext.render(profile) : Promise.resolve();
 
-        // Officers: the big buttons at the top, the Officer tools list, or both. After the brothers' cards, because the
-        // counts on the buttons download whole lists.
+        // Officers: the big buttons at the top. After the brothers' cards, because the counts on them download whole lists.
         PortalHomeOfficer.render(profile);
 
         // Exec only, once a day: recount the numbers on the public pages (site/stats, totals only). Last, for the same reason.

@@ -76,7 +76,7 @@ the Marshal's pledge list still go by status.
   excuse and service pages); past terms keep `pnmInTerm`. Under pledge rules `serviceSummary` gives
   `shortfallDemerits` 0 and so `computeDemerits` gives `serviceShortfallNext` 0: nothing rolls over, and Semester
   Setup's preview and Start leave them out. The Treasurer's "brothers who pay dues" and "Charge dues to all active"
-  skip them ("Charge PNM dues" is status `pnm` only) and their row has a "New brother" chip; the Service Hours
+  skip them ("Charge PNM dues" is status `pnm` only) and their row has a "New brother" chip; the Review service hours
   progress row shows the pledge requirement with the same chip. `closingWrites` saves them in `terms/{old}/pnm`, so
   past views compute that term with the pledge rules.
 
@@ -241,11 +241,11 @@ There is no list of service events on the site: the event name is typed (`log-se
 
 - One entry is at most 24 hours (`OpsCore.MAX_SERVICE_HOURS`; the rules allow 200). Blank hours are refused and approving 0 approves 0 hours (`serviceHoursProblem`).
 - Dates: a future date is refused, and a date before the term's `startDate` is refused when the term has one (F26 has none; `serviceDateProblem`). The check runs in log-service, bulk credit and approve, never in `serviceSummary`, so F26 totals do not change.
-- The review cards (Service hours, PD hours; both drawn by `js/review-card.js`) show a bar for each goal: the approved hours, and striped what the entry adds if it is approved as the card is filled in. `OpsCore.approvalPreview` works it out (what `serviceSummary` or `pdSummary` gives with the entry swapped for what Approve would save), `goalRows` says which goals there are, `approvalHtml` and `goalsHtml` draw them; Progress uses the same rows. Nothing is stored. Deny asks for a reason first and denies on the second press. `PortalReview.save` reads the entry again before it writes: one that was taken back, or that another officer decided meanwhile, is left as it is. What the chair changed on the other cards, and what a card said, is kept while the list is drawn again, and the card the cursor is in is not taken out of the page (`PortalReview.draw`). A late entry goes by its own term: its entries, saved numbers and pledge list. "Already decided" under the list (`PortalReview.showDecided`) has this term's approved and denied entries and the denied ones of the term before; not its approved ones (Start turned those hours into roll-over), not `sheet_` totals, and none without `reviewedAt`. **Review again** sets an entry back to `pending` and removes `reviewedBy`, `reviewedByName`, `reviewedAt` and `reviewNote`; hours, kind, `requestedHours` and photos stay (`scripts/hours-undo-tests.js`).
+- The review cards (Review service hours, Review PD hours; both drawn by `js/review-card.js`) show a bar for each goal: the approved hours, and striped what the entry adds if it is approved as the card is filled in. `OpsCore.approvalPreview` works it out (what `serviceSummary` or `pdSummary` gives with the entry swapped for what Approve would save), `goalRows` says which goals there are, `approvalHtml` and `goalsHtml` draw them; Progress uses the same rows. Nothing is stored. Deny asks for a reason first and denies on the second press. `PortalReview.save` reads the entry again before it writes: one that was taken back, or that another officer decided meanwhile, is left as it is. What the chair changed on the other cards, and what a card said, is kept while the list is drawn again, and the card the cursor is in is not taken out of the page (`PortalReview.draw`). A late entry goes by its own term: its entries, saved numbers and pledge list. "Already decided" under the list (`PortalReview.showDecided`) has this term's approved and denied entries and the denied ones of the term before; not its approved ones (Start turned those hours into roll-over), not `sheet_` totals, and none without `reviewedAt`. **Review again** sets an entry back to `pending` and removes `reviewedBy`, `reviewedByName`, `reviewedAt` and `reviewNote`; hours, kind, `requestedHours` and photos stay (`scripts/hours-undo-tests.js`).
 - **Internal or external** (`kind`, the Standards Board procedures: internal helps the fraternity, external helps the community). The brother picks one, the Service Chair has the last word when approving (filled in from the brother's pick, else from another approved entry with the same event name), bulk credit asks for it, Member Record can change it. From Spring 2027 (`policy.service.kindsFrom`) a brother needs 12 hours of which 4 internal and 8 external (`internalRequired`, `externalRequired`; owner's decision, December 2026, as the procedures say): each hour short of either kind is 1 demerit next term, hours of one kind never stand in for the other, and extra hours erase demerits only once both are done. An hour nobody marked counts where he is short. Pledges and new brothers on pledge rules owe a total only, and Fall 2026 and earlier count the total only. Always give `serviceSummary`, `computeDemerits` and `demeritTimeline` the term (`opts.term`): without it the kinds are not asked for, and extra hours could erase demerits that Stats keeps (`scripts/service-board-tests.js` checks every page).
 - **Leaderboard** (`service-board.html`, every approved member, pledges too): the ten people with the most approved hours, how many more are tied with the last one, the average of each pledge class (everyone in it who owes hours) and of the pledges, the total to the nearest ten, and how many of those who owe hours are done. Only that finished result is in `serviceBoard/{term}`. Nobody outside the ten is named, and a class shows only when all of it is named or when three or more are not and they have hours between them, so an average does not give one person's hours away. With fewer than ten people on it, everyone not named has none. Names are looked up in `directory`, never stored in it. The Internal and External columns show once at least half of the hours are marked.
-- `PortalOps.updateBoard('service', …)` counts it again in the browser of whoever holds `service`: when Service Hours opens (the term before too, when it has no board), after every approval, bulk credit or Member Record edit, and for the closed term after a late entry. It saves only a different result, and never when the hours or the family tree (pledge classes) could not be read. A closed term keeps the classes, `owing` and `met` it was saved with, because the directory no longer says who was active or a pledge then; only the ten people, the ties and the total follow. For F26 everyone who pledged that term is left out of the averages and of `owing` and `met`: the pledges' hours came from the Service Chair's sheet as one approved entry each (`sheet_new_brother_total_f26`, a second one `_2` over 24 hours) that counts no events. Whoever has no account yet gets the same entry after signing up.
-- The previous term's pending entries (stragglers) stay in the Service Hours queue, marked with their term. Approving one changes the closed term; Standards corrects the roll-over on the Demerits page.
+- `PortalOps.updateBoard('service', …)` counts it again in the browser of whoever holds `service`: when Review service hours opens (the term before too, when it has no board), after every approval, bulk credit or Member Record edit, and for the closed term after a late entry. It saves only a different result, and never when the hours or the family tree (pledge classes) could not be read. A closed term keeps the classes, `owing` and `met` it was saved with, because the directory no longer says who was active or a pledge then; only the ten people, the ties and the total follow. For F26 everyone who pledged that term is left out of the averages and of `owing` and `met`: the pledges' hours came from the Service Chair's sheet as one approved entry each (`sheet_new_brother_total_f26`, a second one `_2` over 24 hours) that counts no events. Whoever has no account yet gets the same entry after signing up.
+- The previous term's pending entries (stragglers) stay in the Review service hours queue, marked with their term. Approving one changes the closed term; Standards corrects the roll-over on the Demerits page.
 - Bulk credit key `bulk_{nameKey}_{yyyymmdd}` replaces an earlier credit with the same event and date.
 
 ## PD hours (per term)
@@ -267,11 +267,11 @@ Design and reasons: `specs/2026-12-22-pd-hours-design.md`. The chapter passed th
 - Extra PD hours erase nothing. PD hours are not on the initiation checklist (`pledgeReadiness`) or on the Marshal page.
 - A closed term on Stats shows what Start really carried (`rollover/{next term}/{uid}`), not a new calculation, and says "short" only when that was above 0 or he was a pledge: his status back then is not known. Demerits and Member Record leave the "of 5" and the carry out for people who owe no hours (`owesHours`).
 - `pdHours` is not in `PortalOps.DEMERIT_NODES`: it never changes a total. Semester Setup asks for it by name (`requireReadable(all, ['pdHours'])`) when `perHourShort` is above 0.
-- **Leaderboard** (`pd-board.html`): the service one over PD hours, with the same rules about who is named (`OpsCore.serviceBoard` and `OpsCore.pdBoard` count them, `js/hours-board.js` shows both). It starts with `policy.pd.fromTerm`. Only brothers who owe PD hours (`owesPd`) are in the averages and in "have all their PD hours", so pledges have no average. `PortalOps.updateBoard('pd', …)` counts it in the browser of whoever holds `pd`: when PD hours opens, after every approval, credit or Member Record edit, and for the closed term after a late entry.
+- **Leaderboard** (`pd-board.html`): the service one over PD hours, with the same rules about who is named (`OpsCore.serviceBoard` and `OpsCore.pdBoard` count them, `js/hours-board.js` shows both). It starts with `policy.pd.fromTerm`. Only brothers who owe PD hours (`owesPd`) are in the averages and in "have all their PD hours", so pledges have no average. `PortalOps.updateBoard('pd', …)` counts it in the browser of whoever holds `pd`: when Review PD hours opens, after every approval, credit or Member Record edit, and for the closed term after a late entry.
 - Kinds with `dated: false` (an offer, a job, research, a leadership role) have no day of their own: they are filed on the day they are sent and approving them skips the date check. The others follow the service date rules.
 - Bulk credit key: `bulk_{kind}_{nameKey}_{yyyymmdd}`. The same event credited again replaces the first credit. Credited under another kind, the page asks whether to replace the first one (a wrong kind put right) or keep both.
 - Taking a pending entry back deletes its photos too (service hours as well).
-- Who may send an excuse or service hours is one rule (Active, no status yet, or pledge); PD hours the same without pledges. `PortalAuth.canSubmit` and `canLogPd` say the same on the page: the menu, Home, Stats and Portal Links hide the three forms from everyone else, and a form opened directly says why.
+- Who may send an excuse or service hours is one rule (Active, no status yet, or pledge); PD hours the same without pledges. `PortalAuth.canSubmit` and `canLogPd` say the same on the page: the menu, Home and Stats hide the three forms from everyone else, and a form opened directly says why.
 
 ## Pledges
 
@@ -421,8 +421,7 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   or a trailing dot), so a saved link is a link the card and the bank show. A link pasted before uploads existed stays
   and opens as before; an older one that would now be refused can still be replaced or removed.
   The Resume bank page (`resume-bank.html`, `js/resume-bank.js`; every approved member, pledges included, never a
-  pending sign-up: `PortalAuth.isMember`; its menu entry and its default Portal Links tile are for everyone too; the
-  default tile shows only until the chapter saves its own links, after which an admin adds it on Portal Links)
+  pending sign-up: `PortalAuth.isMember`; it is in everyone's Chapter menu and on Home)
   has the resume card at the top, whatever the list below it does, and reads the list again when the card has changed the
   bank. It reads `memberProfiles` through the `resumeBankOk` index (`equalTo(true)`) and the directory, and lists
   `OpsCore.resumeBankRows`: only `resumeBankOk === true` with an https link (`OpsCore.httpsUrl`) and a name in the
@@ -438,7 +437,7 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   (or admin): one refused path refuses the whole update. So the page offers Approve to admins and to holders of
   `members` and `finance`, and Deny to admins and `members` holders.
 - **The Brother updates screen** (`brother-updates.html`, `js/brother-updates.js`; admins and `members` holders,
-  "Brother updates" in Chapter Ops) works on the newest window's term. It reads that term through
+  "Brother updates" in Officer tools) works on the newest window's term. It reads that term through
   `PortalMembers.loadTerm`, whose `denied` list names every part it could not read: a refused read shows a plain
   "cannot be read yet" line, never a count or a list. Tabs: Status (the status changes, the Early Alumnus requests,
   everyone's status), Not sent yet and Brother List; Export to Excel (every update with his info; `OpsCore.sheetCell` puts an
@@ -664,23 +663,27 @@ Nothing of it is in the database. `js/message-core.js` (`MessageCore`, pure) hol
 
 `js/ops-photos.js` (`PortalPhotos`) shrinks a picture in the browser (longest edge 1600 px, JPEG, ≤ ~210 KB) and stores it as a data URL under `proof/{excuse|service|pd}/{term}/{uid}/{photoId}`. `PortalPhotos.square(file, 192, 90000)` makes the square thumbnail of the family tree and the profile photo (`memberPhotos`), and refuses a picture it cannot get under the limit. Requests keep only `photoIds`, so lists stay small and a photo downloads only when opened. About 30–40 MB per semester against the free plan's 1 GB; Semester Setup zips and clears closed semesters. Images only (photograph or screenshot a document).
 
-## Portal home links
+## Home
 
-`portalLinks/sections/{id} = { title, order, links: { id: { label, url, icon, order, audience, hidden } } }`, `portalLinks/calendarUrl`. Edited at `portal-links.html` (admin), rendered by `js/portal-links-core.js`, which also holds the built-in default set and the icon list. `url` must be `https://…` or a portal page name; audience is `all | active | pnm | officers | admin` (`officers` = admin, any position, or any capability, the same rule as `PortalAuth.isOfficer`).
+`portalLinks/sections/{id} = { title, order, links: { id: { label, url, icon, order, audience, hidden } } }`, `portalLinks/calendarUrl`. Edited at `portal-links.html` (admin), rendered by `js/portal-links-core.js`, which also holds the built-in default set and the icon list. They are the links that leave the portal: one to a page that is in `NAV` is not drawn, and Portal links does not save it (`PortalLinks.isPortalPage`). `url` must be `https://…`; audience is `all | active | pnm | officers | admin` (`officers` = admin, any position, or any capability, the same rule as `PortalAuth.isOfficer`).
 
-The home page shows one "Your standing" card with four rows from the site, five once PD hours count (Demerits, Standing, Balance due, Service hours, PD hours;
-`PortalOpsTracker.renderHomeStats`). Officers get the big buttons and the list (`js/home-officer.js`). Someone who runs a part of the
+Every page in a person's menu is on Home once, under the menu's name. `js/home-lists.js` draws both kinds from `NAV` in `js/auth.js`: the big buttons (an entry
+with `button`, the id of its button in `index.html`) and the lists Officer tools, Chapter and Admin, with the menu's headings and order. The maroon card is the only
+place that repeats a page. `scripts/home-tests.js` compares Home with the menu for every kind of person. Below 1024px the two columns are one list.
+
+Home shows one "Your standing" card with four rows from the site, five once PD hours count (Demerits, Standing, Balance due, Service hours, PD hours;
+`PortalOpsTracker.renderHomeStats`). Officers get the maroon card (`js/home-officer.js`). Someone who runs a part of the
 site but not all of it gets the maroon card at the top, named after the positions that open a page
-(`OpsCore.positionsWithPages`), with a big button for each page (`PortalAuth.chairPages`: his Chapter Ops pages, and the
-Event timer for a Recruitment Chair) and what waits there: service and PD entries (`OpsCore.pendingCount` over
+(`OpsCore.positionsWithPages`), with a big button for each page (`PortalAuth.chairPages`: his Officer tools, the
+Event timer for a Recruitment Chair among them) and what waits there: service and PD entries (`OpsCore.pendingCount` over
 this semester and the one before); no number when this semester cannot be read. An admin, anyone who holds `standards` and
-anyone with more than four such pages (exec) gets the **Officer tools** card lower on the page instead: one row per page
-(`visibleNav('ops')`). Five exec positions also have the card at the top, with their own job on it (`PortalAuth.EXEC_PAGES`,
+anyone with more than four such pages (exec) gets the **Officer tools** list lower on the page instead.
+Five exec positions also have the card at the top, with their own job on it (`PortalAuth.EXEC_PAGES`,
 `execPages`): Regent, Vice-Regent and Standards Chair have Review excuses (`standards-board#excuses`, with the pending ones
 of this semester) and Demerits; the Scribe has Take attendance (no number); the Treasurer has Payment dashboard (the Treasurer
-page). That goes by position because every exec position holds every capability; it only picks the buttons, and each still needs
+page). So has a Service, PD or Recruitment Chair who is also an admin or on exec, with their page. That goes by position because every exec position holds every capability; it only picks the buttons, and each still needs
 its page's capability. Other exec and other admins have the list alone. A chair or director whose
-position opens no page has only Officer help there. Brothers have a **Coming up** card (`js/home-next.js`): the next six dates and four forms
+position opens no page has only Officer help in the list. Brothers have a **Coming up** card (`js/home-next.js`): the next six dates and four forms
 still due, from the newest four minutes of the semester (`MinutesCore.comingUp`, `dueSoon`). It goes by `PortalAuth.canReadMinutes`, so pledges never have it,
 and it stays hidden when there is nothing to come or the minutes cannot be read. The same file and the same read make the
 **Weekly winners** card: `sections.botw` and `sections.cotw` of the newest minutes that name one, for at most 13 days
@@ -728,35 +731,37 @@ the visit; his photo is used only when it is a JPEG data URL (`PortalPhotos.isPh
 
 ## Navigation
 
-The three header menus are built by `NAV` in `js/auth.js`. Every page ships empty shells (`#dd-menu`, `#ops-dd-menu`,
-`#admin-dd-menu`) and `initNav` fills them (the five voting pages still hold an old list in theirs, which `initNav`
-replaces). Add a page to the site's menus by adding one line there. Item keys:
+The header menus are built by `NAV` in `js/auth.js`: `me` (under his name), `chapter`, `ops` (Officer tools) and `admin` (role `admin` only). Every page ships
+empty shells (`#dd-menu`, `#ops-dd-menu`, `#admin-dd-menu`) and `initNav` fills them and adds the Home link and the Chapter menu (`makeBar`). Add a page to the
+site's menus and to Home by adding one line there. Item keys:
 - `perm: [...]`: holders of any listed capability (admins always).
 - `roles: [...]`: those legacy roles.
 - `officer: true`: officers only (`PortalAuth.isOfficer`: admin, `users/{uid}/positions` exists, or any
   `users/{uid}/perms/*` is true).
-- `home: 'Label'`: the page's name on Home (the big buttons and Officer tools), when that says more than the menu's name (Review service
-  hours, next to Log service hours; Take attendance; Payment dashboard). Without it Home uses `label`.
-- `section: 'Label'`: a heading for the links after it. It shows only when the person can see one of them. Chapter Ops:
-  Week to week, Pledges and members, Semester, Help. Admin: People, Voting, Site. The personal menu has none.
+- `button: 'id'`: the page's big button on Home. It is left out of the lists there.
+- `home: 'Label'`: the page's name on the maroon card, when that says more than the menu's name (Take attendance; Payment dashboard).
+  Everywhere else the menu, Home and the page heading use the same name (Session control's heading starts with "Standards:"; Leaderboards opens on
+  Service leaderboard).
+- `section: 'Label'`: a heading for the links after it. It shows only when the person can see one of them. Officer tools:
+  Week to week, Pledges and members, Semester, Help. Admin: People, Voting, Site. The other two have none.
 - `updateOpen: true`: only while a semester update window is open and he is asked (`profile.updateTerm`, set by the
   takeover; the Semester update link). Not shown on the exempt pages, which read nothing.
 - `approved: true`: not for a pending sign-up (`PortalAuth.isMember`: role or status `pending`; pledges are members;
   admins always). The Resume bank, the Leaderboards and Brothers.
 - `also: 'page'`: another page this link stands for, so it is marked as the current one there too (Leaderboards: `pd-board`).
 
-On phones (768px and under) the same three lists are one Menu sheet, where Chapter Ops and Admin are buttons that fold
+On phones (768px and under) the same lists are one Menu sheet, where Officer tools and Admin are buttons that fold
 their links open in place; the one holding the current page starts open. The page you are on is marked
-(`aria-current="page"`). Escape closes any menu. `scripts/nav-tests.js` pins which links each kind of person sees, `scripts/home-tests.js` which card on Home.
+(`aria-current="page"`). Escape closes any menu. `scripts/nav-tests.js` pins which links each kind of person sees and that a page's heading is its name in the menu; `scripts/home-tests.js` that Home has the same ones.
 
-`PortalAuth.visibleNav(group, profile)` gives the entries one person sees (the home page's officer card uses it).
-Regent View and Standards are admin-only.
+`PortalAuth.visibleNav(group, profile)` gives the entries one person sees (Home uses it too).
+The Admin group is empty for everyone else.
 
 ## Pages
 
 | Page | Who | What |
 |---|---|---|
-| index (portal home) | everyone | the "Your standing" card (demerits, standing, balance due, service hours, PD hours), quick actions (only the forms he may send), links, calendar; a chair who runs one part of the site gets his card with the big button at the top; exec and admins get the Officer tools card lower down, and the Regent, Vice-Regent, Standards Chair, Scribe and Treasurer also a button to their own job at the top; other officers get only the Officer tools card |
+| index (Home) | everyone | see Home above: the maroon card for officers, "Your standing", the big buttons, Coming up, the lists of the menu, the links that leave the portal, Weekly winners, the calendar |
 | tracker | everyone | Stats (`js/ops-tracker.js`, menu "Stats"): standing, demerit history, attendance, dues and fees, service, PD hours, pledge progress (PNMs), Past terms (`tracker?term=F26`, read-only) |
 | tracker-preview | everyone | redirect to `tracker` (adds `from=preview` so a cached old page cannot loop) |
 | excuse, log-service, log-pd | Active, Pledge, admins (log-pd: no pledges) | the three forms. Other statuses get no link, and the page says why if opened directly (`PortalAuth.canSubmit` and `canLogPd`, the same people the rules accept) |
@@ -769,9 +774,9 @@ Regent View and Standards are admin-only.
 | semester | settings, attendance | the update window card (settings: open the next term's window, how many sent), new term (Start needs settings; dues and carry need finance; an admin when statuses change at Start, and nobody while they cannot be read; photos need admin), the current term's dates (admin, settings, finance), bulk event schedule (creating events needs attendance or standards) |
 | help (menu: Officer help) | any officer (`PortalAuth.isOfficer`) | the steps for each job: `js/help-guides.js` is the text, `js/help.js` draws it. The reader's own guides first, a search, `help?for=<page>` (the Help link `auth.js` puts beside the title of every officer page with a `.page-head`, so not on the voting pages; it opens a new tab), `help#<guide>`. "Start a new semester" ticks off the window, the start, the events and the dues from `updateWindows`, `terms` and `events`. It only reads. `scripts/help-tests.js` fails when a button named in the text is not on that page |
 | settings | settings | every bylaw number, event types, positions (only admins grant settings, standards, tree, members), statuses, history |
-| admin, portal-links, newsletters-admin, site-admin | admin | people, home page links, newsletters, public rush page settings |
-| standards, regent, history | admin | voting sessions, projector board, session history |
-| timer | everyone views; `rush_chair` and admin control | synced countdown. Every page works out the phase and round from `timers/active` by itself (`timerAt` in `timer.js`), so it goes on with no chair's page open; a chair's page stores each change in a transaction, and tries again after 5 seconds when that fails. A timer that ran out is stored as stopped with the whole length of its last phase as `elapsed`; Stop stores 0 |
+| admin, portal-links, newsletters-admin, site-admin | admin | people, links on Home, newsletters, public rush page settings |
+| standards (menu: Session control), regent (menu: Regent display), history | admin | voting sessions, projector board, session history |
+| timer | everyone views; `rush_chair` and admin control, and have it in the menu | synced countdown. Every page works out the phase and round from `timers/active` by itself (`timerAt` in `timer.js`), so it goes on with no chair's page open; a chair's page stores each change in a transaction, and tries again after 5 seconds when that fails. A timer that ran out is stored as stopped with the whole length of its last phase as `elapsed`; Stop stores 0 |
 | voting | everyone; only `active` votes | enter the session code |
 | update | brothers and pledges (own); admin and `members` with `?uid=` | the semester update: status (brothers), away details, Early Alumnus request, profile, private details, photo; the resume card, which saves by itself; strict load, sends only the boxes changed; Go to voting at the top; the takeover sends him here (`?return=`) |
 | brothers | every approved member, pledges included | everyone in the chapter now (Active, Co-op, Abroad, pledges): photo, class, major, graduation, positions, big, LinkedIn and shared resume; search, four ways to sort, and **Practice names** (stores nothing). Reads only what every member already may: `directory`, `memberProfiles`, `memberPhotos`, `familyTree/members`, its classes and photos; a photo is read when it comes into sight. A tree entry is matched to an account by roll number, and only when the last names agree (`FamilyTreeCore.profileUids`) and the first names start with the same letter or nobody else in the tree has that last name |
@@ -909,7 +914,7 @@ keys.
 `settings/currentTerm` right before a save and rejects, with a sentence for the page, when another term has started ("Spring 2027 has
 started. Reload this page, then send it again.", `err.started`), when the read is refused, or after 12 seconds without an answer. **Every save meant
 for the current term calls it right before the write, with its button locked and what was typed left on the screen.** A save for a
-record's own term (approving a late entry, ruling on an excuse, taking something back) does not, except **Review again** on Service hours and PD hours, which always asks; after an approval Service Hours and PD hours read the current term again, and
+record's own term (approving a late entry, ruling on an excuse, taking something back) does not, except **Review again** on Review service hours and Review PD hours, which always asks; after an approval both pages read the current term again, and
 say that the roll-over does not follow when the entry's term is over. The hours forms do not say "send it again" when the date typed lies before the first day of the
 term that started (`PortalOps.datedBefore`), since it is refused after a reload. Write minutes goes on saving under the term it was opened in.
 
@@ -920,8 +925,10 @@ Why the module looks the way it does. Change these only on purpose.
 - Only events that can give or take demerits are entered on the site (chapters, voting chapters, rush, initiation,
   philanthropy, committee). **Service events are never listed**: brothers type the event name when logging hours, and
   nobody owes a number of them.
-- Excused absences and service hours are built-in forms with photo upload. Standards Report, Standards Concerns and
-  the Suggestion Box stay external Google Forms (links editable by admins on Portal Links).
+- Excused absences and service hours are built-in forms with photo upload. Standards Concern, Standards Report and
+  the Suggestion Box stay external Google Forms (links editable by admins on Portal Links). The two Standards forms are
+  two levels (owner, December 2026): a concern only lets Standards know and starts nothing, a report starts an
+  investigation if one is needed. Their names on Home say so, the lighter one first, so more people reach out.
 - Photos are compressed in the browser and stored in the Realtime Database under `proof/` (free plan, no Storage),
   cleared per semester from Semester Setup.
 - Excuse reasons and photos are readable only by the brother, holders of `standards` and admins; everyone else uses

@@ -1,8 +1,8 @@
 /**
- * The officer part of Portal home. A chair who runs one part of the site (service hours, PD hours, the Event timer) gets
+ * The officer part of Home. A chair who runs one part of the site (service hours, PD hours, the Event timer) gets
  * a maroon card at the top of the page with a big button to it and how many entries are waiting. Exec and admins open
- * most or all Chapter Ops pages: the whole list is lower on the page (Officer tools), and the Regent, Vice-Regent,
- * Standards Chair, Scribe and Treasurer also get the card, with their own job on it. A brother gets neither.
+ * most or all officer pages: the whole list is lower on the page (Officer tools, js/home-lists.js), and the Regent,
+ * Vice-Regent, Standards Chair, Scribe and Treasurer also get the card, with their own job on it. A brother gets neither.
  * Above all of it, for whoever may start a semester: one line while the new one is due and has not been started.
  */
 (function (global) {
@@ -25,13 +25,6 @@
     name.textContent = it.home || it.label;
     a.appendChild(name);
     return a;
-  }
-
-  /** The whole list, one row for each Chapter Ops page he can open. */
-  function renderList(items) {
-    $('officer-links').innerHTML = '';
-    items.forEach(function (it) { $('officer-links').appendChild(link(it)); });
-    $('officer-card').classList.remove('hidden');
   }
 
   /** The names of the positions behind these buttons. */
@@ -80,6 +73,7 @@
     });
     if (guide) $('chair-guide').setAttribute('href', guide.href);
     $('chair-guide').classList.toggle('hidden', !guide);
+    $('chair-jump').classList.toggle('hidden', !!guide);   // without the guide he has the whole list, further down on a phone
     $('chair-card').classList.remove('hidden');
     global.PortalOps.loadSettings().then(function (settings) {
       $('chair-title').textContent = titleFor(positions, settings, pages);
@@ -103,7 +97,6 @@
     remindStart(profile);
     var items = PortalAuth.visibleNav('ops', profile).filter(function (it) { return it.href; }), pages = PortalAuth.chairPages(profile);
     if (pages.length) { renderCard(profile.positions, pages, items.filter(function (it) { return it.officer; })[0]); return; }
-    if (items.length) renderList(items);
     pages = PortalAuth.execPages(profile);
     if (!pages.length) return;
     // Every exec position opens every page, so the card is named after the ones these buttons belong to. The guide is on the list.

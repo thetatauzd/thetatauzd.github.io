@@ -3,7 +3,7 @@
 File locations (old tracker sheets, Budget, form responses, Apps Script projects): exec Drive →
 "Portal handoff: file locations". Ask the Technology Chair for access.
 
-The same steps, shorter: portal → Chapter Ops → Officer help → Start a new semester. The window, the start, the events and the dues tick
+The same steps, shorter: portal → Officer tools → Officer help → Start a new semester. The window, the start, the events and the dues tick
 themselves off there; Preview on Semester Setup shows what else is still open.
 
 Do the first three parts in this order. Semester Setup says by itself when a semester still has to be started (from January 1 and
@@ -18,7 +18,7 @@ of Spring 2027; the pages name the right semesters themselves.
    brother and every pledge is asked when they open the portal; Alumni are not. The voting pages, sign-in, the Event
    timer and Attendance are never taken over (the list is in `js/auth.js` and `OpsCore.UPDATE_EXEMPT`: add any new
    voting or live-event page to both).
-2. **Brother updates** (Chapter Ops): follow up on **Not sent yet** (Fill in for them if somebody cannot send it), record the Early
+2. **Brother updates** (Officer tools): follow up on **Not sent yet** (Fill in for them if somebody cannot send it), record the Early
    Alumnus votes, and check the graduation terms of brothers who will be listed as graduating.
 3. **Brother updates → Brother List**: send the changes to the Drive Brother List (do not sort its rows while it runs).
 4. The window stays open all semester, until the next one opens. An update a brother sends after Start is not applied
@@ -120,7 +120,7 @@ semester. That sets what they carried to 0, and last semester then asks them for
   open each big → + Add a little). Export a picture for the chapter Instagram and download a backup file.
 - Public site: put the new officers in `scripts/site-parts/footer.html` and run `node scripts/site-parts.js` (it copies the
   footer into every public page), then ship it.
-- Each new officer opens Chapter Ops → Officer help: their own part comes first. The long version is `portal/docs/officer-guide.md`.
+- Each new officer opens Officer tools → Officer help: their own part comes first. The long version is `portal/docs/officer-guide.md`.
 - When the Standards Chair changes, swap the admin role and the Firebase Owner seat the same week.
 - When the Regent changes, the outgoing Regent hands the new one the sign-in of **regent@thetatauzd.org** (the
   Workspace account that owns the site's Apps Script gateways, the newsletter email and the chapter calendar, and
@@ -165,7 +165,7 @@ semester. That sets what they carried to 0, and last semester then asks them for
 6. The NEW admin (not the outgoing one) sets the outgoing admin's status to Alumni, removes the Technology Chair
    position, and presses **Remove admin** in their Edit panel on User Management (admin given by hand stays until
    someone removes it; nobody can remove their own). Check: the outgoing account opening `/portal/admin` is sent to
-   the portal home.
+   Home.
 7. The incoming Technology Chair installs the Firebase CLI on their computer, logged in as a project Owner (to publish
    rules with `scripts/publish-rules.sh`), and gets GitHub write access to `main` (changes go through pull requests).
 8. Write down who owns the Brother List spreadsheet and the roster Apps Script project (regent@thetatauzd.org; the

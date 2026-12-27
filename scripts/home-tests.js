@@ -1,19 +1,20 @@
 /**
- * The officer part of Portal home (portal/js/home-officer.js) on the small test DOM, with the real auth.js, ops-core.js
+ * Home (portal/index.html): every page in a person's menu is on it once, with the same name; the lists (js/home-lists.js),
+ * the calendar, what is coming up; and the officer part (js/home-officer.js) on the small test DOM, with the real auth.js, ops-core.js
  * and index.html: a chair who runs one part of the site gets the maroon card at the top with a big button and what is
  * waiting for him; exec and admins have the whole list, and the Regent, Vice-Regent, Standards Chair, Scribe and Treasurer
  * also a button to their own job at the top; a brother gets neither. Invented names. Never touches the live database.
  * Usage: node scripts/home-tests.js
  */
 'use strict';
-var fs = require('fs'), path = require('path'), vm = require('vm'), DOM = require('./lib/tiny-dom.js');
+var fs = require('fs'), path = require('path'), vm = require('vm'), DOM = require('./lib/tiny-dom.js'), OP = require('./lib/open-page.js'), makeDb = require('./lib/memory-db.js');
 function src(rel) { return fs.readFileSync(path.join(__dirname, '..', 'portal', rel), 'utf8'); }
 var pass = 0, fail = 0;
 function eq(name, got, want) { var a = JSON.stringify(got), b = JSON.stringify(want); if (a === b) pass++; else { fail++; console.log('FAIL: ' + name + '\n  got  ' + a + '\n  want ' + b); } }
 process.on('unhandledRejection', function (e) { process.exitCode = 1; fail++; console.log('FAIL: an unhandled rejection: ' + (e && e.stack || e)); });
 function settle() { var n = 0; return new Promise(function (ok) { (function go() { if (++n > 25) ok(); else setImmediate(go); })(); }); }
 
-/** Portal home for one person. o: positions, off (positions stored as false), status, term, day (the date it is there, else today), data (path -> value), refuse (paths that may not be read), settings, settingsFail, role. */
+/** The officer part of Home for one person. o: positions, off (positions stored as false), status, term, day (the date it is there, else today), data (path -> value), refuse (paths that may not be read), settings, settingsFail, role. */
 function home(o) {
   var html = src('index.html'), doc = { readyState: 'complete', addEventListener: function () {} }, root = new DOM.El(doc, 'html', {}), reads = [];
   DOM.parseInto(doc, root, html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')));
@@ -30,17 +31,52 @@ function home(o) {
     loadSettings: function () { return o.settingsFail ? Promise.reject(new Error('offline')) : Promise.resolve(settings); }, currentTerm: function () { return o.term || 'S27'; },
     db: { ref: function (p) { return { once: function () { reads.push(p); return (o.refuse || []).indexOf(p) !== -1 ? Promise.reject(new Error('PERMISSION_DENIED')) : Promise.resolve({ val: function () { return (o.data || {})[p] || null; } }); } }; } }
   };
-  vm.runInContext(src('js/home-officer.js'), box, { filename: 'home-officer.js' });
+  ['home-lists', 'home-officer'].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
   var user = { status: o.status || 'active', positions: positions }, me = Object.assign({ uid: 'ME', name: 'Riley Sample', perms: C.permsFor(positions, settings) }, user, { role: o.role || C.roleFor({}, user).role });
-  box.PortalHomeOfficer.render(me);
+  box.PortalHomeLists.render(me); box.PortalHomeOfficer.render(me);
   function look() {
     function shown(id) { return !doc.getElementById(id).classList.contains('hidden'); }
     return { due: shown('term-due') ? doc.getElementById('term-due-text').textContent : '', chair: shown('chair-card'), list: shown('officer-card'), title: doc.getElementById('chair-title').textContent, reads: reads,
       buttons: DOM.queryAll(doc.getElementById('chair-pages'), 'a').map(function (a) { var s = a.children; return [a.getAttribute('href'), s[0].textContent, s[1].textContent, s[1].classList.contains('waiting')]; }),
-      guide: shown('chair-guide') ? doc.getElementById('chair-guide').getAttribute('href') || 'NO ADDRESS' : '', rows: DOM.queryAll(doc.getElementById('officer-links'), 'a').map(function (a) { return a.getAttribute('href'); }) };
+      jump: shown('chair-jump'), guide: shown('chair-guide') ? doc.getElementById('chair-guide').getAttribute('href') || 'NO ADDRESS' : '', rows: DOM.queryAll(doc.getElementById('officer-links'), 'a').map(function (a) { return a.getAttribute('href'); }) };
   }
   var first = look();
   return settle().then(function () { var l = look(); l.first = first; return l; });
+}
+
+/** The whole of Home for one person, as the page draws it, and his menus. me: the profile, o: term, settings, links (saved portal links). */
+function whole(me, o) {
+  o = o || {};
+  var html = src('index.html'), doc = { readyState: 'complete', addEventListener: function () {}, body: null }, root = new DOM.El(doc, 'html', {});
+  DOM.parseInto(doc, root, html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')));
+  doc.getElementById = function (id) { return DOM.queryAll(root, '#' + id)[0] || null; };
+  doc.querySelector = function (s) { return DOM.queryAll(root, s)[0] || null; };
+  doc.querySelectorAll = function (s) { return DOM.queryAll(root, s); };
+  doc.createElement = function (t) { var e = new DOM.El(doc, t, {}); ['href', 'target', 'rel', 'type'].forEach(function (a) { Object.defineProperty(e, a, { set: function (v) { e.setAttribute(a, v); }, get: function () { return e.getAttribute(a); } }); }); return e; };
+  doc.body = doc.querySelector('body');
+  var none = function () {}, box = { console: { error: none, log: console.log }, document: doc, location: { pathname: '/portal/' }, setTimeout: setTimeout, clearTimeout: clearTimeout, atob: atob, matchMedia: function () { return { matches: false, addEventListener: none }; }, firebase: { auth: function () { return {}; }, database: function () { return {}; } } };
+  box.window = box; vm.createContext(box);
+  ['ops-core', 'auth', 'portal-links-core', 'ops-tracker', 'home-lists', 'home-officer'].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
+  var S = box.OpsCore.withDefaults(o.settings || {});
+  me = Object.assign({ uid: 'ME', name: 'Riley Sample', role: 'member', status: 'active' }, me);
+  if (me.positions) me.perms = box.OpsCore.permsFor(me.positions, S);
+  box.PortalOps = { loadSettings: function () { return Promise.resolve(S); }, currentTerm: function () { return o.term || 'S27'; }, termSettings: function (s) { return s; }, updateSiteNumbers: function () { return Promise.resolve(); },
+    db: { ref: function () { return { once: function () { return Promise.resolve({ val: function () { return null; } }); } }; } },
+    loadMyFacts: function () { return Promise.resolve({ settings: S, events: {}, attendance: {}, excuses: {}, service: {}, pdHours: {}, adjustments: {}, ledger: {} }); } };
+  box.PortalLinks.load = function () { return Promise.resolve({ sections: o.links || box.PortalLinks.DEFAULT, calendarUrl: '' }); };
+  box.PortalHomeNext = { render: function () { return Promise.resolve(); } };
+  box.PortalAuth.requireAuth = function () { return Promise.resolve(me); };
+  vm.runInContext(html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>')), box, { filename: 'index.html' });
+  function hiddenAt(a) { for (var e = a; e && e.nodeType === 1; e = e.parentNode) if (e.classList.contains('hidden')) return true; return false; }
+  function links(sel) { return doc.querySelectorAll(sel).filter(function (a) { return !hiddenAt(a); }).map(function (a) { return [a.getAttribute('href'), (a.children[0] || a).textContent.replace(' (opens in a new tab)', '')]; }); }
+  return settle().then(function () {
+    var A = box.PortalAuth, menu = []; ['me', 'chapter', 'ops', 'admin'].forEach(function (g) { A.visibleNav(g, me).forEach(function (it) { if (it.href) menu.push([it.href, it.label]); }); });
+    return { me: me, menu: menu, card: links('#chair-pages a').concat(links('#chair-guide')), home: links('main a').filter(function (l) { return l[0] && !/^(https:|webcal:|#)/.test(l[0]); }), out: links('#link-sections a'),
+      buttons: links('.quick-actions a'), rows: { officer: links('#officer-links a'), chapter: links('#chapter-links a'), admin: links('#admin-links a') }, admin: doc.getElementById('admin-links').textContent, nav: A.visibleNav, A: A,
+      heads: ['officer', 'chapter', 'admin'].map(function (c) { return doc.querySelectorAll('#' + c + '-links h3').map(function (h) { return h.textContent; }); }),
+      bar: doc.querySelector('.user-info').children.filter(function (e) { return !e.classList.contains('hidden') && e.id !== 'nav-menu-btn'; }).map(function (e) { return e.tagName === 'A' ? e.textContent + (e.getAttribute('aria-current') ? '*' : '') : e.children[0].textContent; }),
+      drop: function (id) { return doc.querySelectorAll('#' + id + ' a').map(function (a) { return a.getAttribute('href'); }); }, again: function () { A.initNav(me); return doc.querySelectorAll('#nav-home').length + doc.querySelectorAll('#chapter-dropdown').length; } };
+  });
 }
 
 /** The quick buttons a person sees on Home: the page's own script, with the real auth.js, ops-core.js and ops-tracker.js. o: term, settings. */
@@ -57,7 +93,7 @@ function quick(me, o) {
     loadMyFacts: function () { return Promise.resolve({ settings: S, events: {}, attendance: {}, excuses: {}, service: {}, pdHours: {}, adjustments: {}, ledger: {} }); } };
   box.PortalLinks = { load: function () { return Promise.resolve({ sections: {}, calendarUrl: '' }); }, calendarUrl: none, calendarLinks: none, render: none };
   box.PortalHomeOfficer = { render: none }; box.PortalHomeNext = { render: function () { return Promise.resolve(); } };
-  vm.runInContext(src('js/ops-tracker.js'), box, { filename: 'ops-tracker.js' });
+  ['ops-tracker', 'home-lists'].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
   box.PortalAuth.requireAuth = function () { return Promise.resolve(me); }; box.PortalAuth.initNav = none;
   vm.runInContext(html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>')), box, { filename: 'index.html' });
   return settle().then(function () {
@@ -78,7 +114,7 @@ function calendar(o) {
   vm.runInContext(src('js/portal-links-core.js'), box, { filename: 'portal-links-core.js' });
   box.PortalLinks.load = function () { return Promise.resolve({ sections: {}, calendarUrl: o.saved || '' }); }; box.PortalLinks.render = none;
   box.PortalAuth = { requireAuth: function () { return Promise.resolve({ uid: 'ME', name: 'Riley Sample' }); }, initNav: none, canSubmit: none, canLogPd: none };
-  box.PortalOpsTracker = { renderHomeStats: none }; box.PortalOps = { updateSiteNumbers: function () { return Promise.resolve(); } }; box.PortalHomeOfficer = { render: none }; box.PortalHomeNext = { render: function () { return Promise.resolve(); } };
+  box.PortalOpsTracker = { renderHomeStats: none }; box.PortalOps = { updateSiteNumbers: function () { return Promise.resolve(); } }; box.PortalHomeOfficer = { render: none }; box.PortalHomeLists = { render: none }; box.PortalHomeNext = { render: function () { return Promise.resolve(); } };
   var officers = 0, recounts = 0;
   box.PortalHomeOfficer.render = function () { officers++; }; box.PortalOps.updateSiteNumbers = function () { recounts++; return Promise.resolve(); };
   if (o.noNext) delete box.PortalHomeNext;
@@ -149,7 +185,7 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
     h = await home({ positions: [ex[0]], data: EXC });
     eq(ex[1] + ': excuses with what waits, and demerits', [h.chair, h.title, h.buttons], [true, ex[1], [['standards-board#excuses', 'Review excuses', '2 to review', true], ['standards-board', 'Demerits', '', false]]]);
     eq(ex[1] + ': only this semester is read, excuses never carry over', h.reads, ['excuses/S27']);
-    eq(ex[1] + ': the whole list is still there, and the guide is on it once', [h.list, h.rows.length, h.rows.indexOf('treasurer') !== -1, h.guide], [true, 12, true, '']);
+    eq(ex[1] + ': the whole list is still there, and the guide is on it once', [h.list, h.rows.length, h.rows.indexOf('treasurer') !== -1, h.guide], [true, 13, true, '']);
   }
   eq('exec: the buttons are there before anything is read', [h.first.chair, h.first.title, h.first.buttons.map(function (b) { return b[2]; })], [true, 'Standards Chair', ['Checking\u2026', '']]);
   eq('exec with nothing open', (await home({ positions: ['regent'] })).buttons.map(function (b) { return b.slice(2); }), [['Nothing waiting', false], ['', false]]);
@@ -163,9 +199,11 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
     eq(none + ': the list alone', [h.chair, h.buttons.length, h.list, h.rows.length, h.reads], [false, 0, true, 12, []]);
   }
   h = await home({ positions: ['technology_chair'], role: 'admin' });
-  eq('an admin without one of those positions: the list alone', [h.chair, h.buttons.length, h.list, h.rows.length], [false, 0, true, 12]);
+  eq('an admin without one of those positions: the list alone', [h.chair, h.buttons.length, h.list, h.rows.length], [false, 0, true, 13]);
   h = await home({ positions: ['scribe', 'treasurer', 'marshal', 'community_service_chair'] });
-  eq('two of those jobs: both buttons, and only those two positions are named though every exec position opens both pages', [h.title, h.buttons.map(function (b) { return b[1]; })], ['Scribe and Treasurer', ['Take attendance', 'Payment dashboard']]);
+  eq('more than one of those jobs, a chair\'s too: a button for each, named after the positions they belong to', [h.title, h.buttons.map(function (b) { return b[1]; })], ['Scribe and Treasurer and Community Service Chair', ['Take attendance', 'Payment dashboard', 'Review service hours']]);
+  h = await home({ positions: ['professional_development_chair'], role: 'admin', data: { 'pdHours/S27': { A: { e1: W } } } });
+  eq('a chair who is also an admin: his button with what waits, and the whole list', [h.title, h.buttons, h.list, h.rows.length], ['Professional Development Chair', [['pd-hours', 'Review PD hours', '1 to review', true]], true, 13]);
   h = await home({ positions: ['regent'], settingsFail: true });
   eq('exec: settings could not be read: the buttons still work', [h.title, h.buttons.map(function (b) { return b[0] + b[2]; })], ['Regent', ['standards-board#excuses', 'standards-board']]);
   h = await home({});
@@ -219,12 +257,52 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
 
   // Quick buttons: Log PD hours is there for every Active brother, also before the first PD term.
   var ACTIVE = { uid: 'ME', name: 'Riley Sample', status: 'active', role: 'member' }, pd = function (p, s) { return quick(Object.assign({}, ACTIVE, p), s); };
-  eq('quick buttons: an Active brother has all of them', await pd({}, { term: 'S27' }), ['excuse', 'log-service', 'log-pd', 'voting']);
-  eq('quick buttons: Log PD hours is there before the first PD term too', await pd({}, { term: 'F26' }), ['excuse', 'log-service', 'log-pd', 'voting']);
-  eq('quick buttons: no PD hours for a pledge, nor for a new brother in the term he pledged', [await pd({ status: 'pnm' }, { term: 'S27' }), await pd({ pledgedIn: 'S27' }, { term: 'S27' })], [['excuse', 'log-service', 'voting'], ['excuse', 'log-service', 'voting']]);
-  eq('quick buttons: he has it the term after', await pd({ pledgedIn: 'S27' }, { term: 'F27' }), ['excuse', 'log-service', 'log-pd', 'voting']);
-  eq('quick buttons: no PD hours when they are switched off', await pd({}, { term: 'S27', settings: { policy: { pd: { fromTerm: '' } } } }), ['excuse', 'log-service', 'voting']);
+  eq('quick buttons: an Active brother has all of them', await pd({}, { term: 'S27' }), ['excuse', 'log-service', 'voting', 'log-pd']);
+  // Two in a row (the CSS below), so the fourth one is under the second: Log PD hours right under Log service hours (the owner's wish).
+  eq('quick buttons: two in a row', /\.home-page \.quick-actions \.btn \{ flex: 1 1 calc\(50% - 0\.375rem\);/.test(src('css/portal.css')), true);
+  eq('quick buttons: Log PD hours is there before the first PD term too', await pd({}, { term: 'F26' }), ['excuse', 'log-service', 'voting', 'log-pd']);
+  eq('quick buttons: no PD hours for a pledge; a new brother has it as in his menu (the page says he owes none)', [await pd({ status: 'pnm' }, { term: 'S27' }), await pd({ pledgedIn: 'S27' }, { term: 'S27' })], [['excuse', 'log-service', 'voting'], ['excuse', 'log-service', 'voting', 'log-pd']]);
+  eq('quick buttons: he has it the term after', await pd({ pledgedIn: 'S27' }, { term: 'F27' }), ['excuse', 'log-service', 'voting', 'log-pd']);
   eq('quick buttons: Co-op has only Voting', await pd({ status: 'coop' }, { term: 'S27' }), ['voting']);
+
+  // Home and the menu are one list (NAV in auth.js). Everybody's Home has every page of his menu, once, under the same name.
+  function pos() { var p = {}; [].slice.call(arguments).forEach(function (k) { p[k] = true; }); return p; }
+  var KINDS = [['a brother', {}], ['a brother asked for his semester update', { updateTerm: 'S27' }], ['a pledge', { status: 'pnm' }], ['a pledge (old role)', { role: 'pnm', status: 'pnm' }], ['Co-op', { status: 'coop' }], ['Abroad', { status: 'abroad' }], ['a new brother in the term he pledged', { pledgedIn: 'S27' }], ['an alumnus', { status: 'alumnus' }],
+    ['a chair without a page', { positions: pos('social_chair') }], ['Service Chair', { positions: pos('community_service_chair') }], ['PD Chair', { positions: pos('professional_development_chair') }], ['Recruitment Chair', { role: 'rush_chair', positions: pos('recruitment_chair') }],
+    ['the old rush role without a position', { role: 'rush_chair' }], ['Technology Chair', { positions: pos('technology_chair') }], ['Scribe', { positions: pos('scribe') }], ['Treasurer', { positions: pos('treasurer') }], ['Marshal', { positions: pos('marshal') }],
+    ['an admin', { role: 'admin' }], ['the Regent', { role: 'admin', positions: pos('regent') }], ['an admin who is Service Chair', { role: 'admin', positions: pos('community_service_chair') }], ['the Regent, asked for the semester update', { role: 'admin', positions: pos('regent'), updateTerm: 'S27' }]];
+  function sorted(a) { return a.map(function (x) { return x.join(' = '); }).sort(); }
+  for (var kind of KINDS) {
+    h = await whole(kind[1]);
+    var chair = h.A.chairPages(h.me).length && h.A.isOfficer(h.me), body = h.home.slice();
+    if (!chair) h.card.forEach(function (l) { body.splice(body.findIndex(function (b) { return b[0] === l[0] && b[1] === l[1]; }), 1); });   // exec: the card repeats what is in the list
+    eq('Home = menu, ' + kind[0], sorted(body.map(function (l) { return l[1] === 'Open Stats' ? [l[0], 'Stats'] : l; })), sorted(h.menu));
+    eq('in the order of the menu, ' + kind[0], ['officer', 'chapter', 'admin'].map(function (c, i) { return h.rows[c].map(function (l) { return l[0]; }); }),
+      ['ops', 'chapter', 'admin'].map(function (g) { return g === 'ops' && chair ? [] : h.nav(g, h.me).filter(function (it) { return it.href && !it.button; }).map(function (it) { return it.href; }); }));
+    eq('the laptop bar, ' + kind[0], h.bar, ['Home*', 'Chapter'].concat(h.nav('ops', h.me).length ? ['Officer tools'] : [], h.me.role === 'admin' ? ['Admin'] : [], ['Riley Sample']));
+    eq('the laptop menus have every page, ' + kind[0], [].concat(h.drop('dd-menu'), h.drop('chapter-dd-menu'), h.drop('ops-dd-menu'), h.drop('admin-dd-menu')).sort(), h.menu.map(function (l) { return l[0]; }).concat('/').sort());
+    if (h.me.role !== 'admin') eq('nothing of Admin is in the page, ' + kind[0], [h.admin, h.drop('admin-dd-menu')], ['', []]);
+  }
+  h = await whole({ role: 'admin', positions: pos('regent') });
+  eq('Home has the headings of the menu', h.heads, [['Week to week', 'Pledges and members', 'Semester', 'Help'], [], ['People', 'Voting', 'Site']]);
+  eq('the Chapter menu holds its six pages, and making the menus again adds no second Home or Chapter', [h.drop('chapter-dd-menu'), h.again()], [['voting', 'minutes', 'service-board', 'brothers', 'family-tree', 'resume-bank'], 2]);
+  h = await whole({});
+  eq('All officer tools leads to the list', [/id="chair-jump" href="#officer-title"/.test(src('index.html')), /id="officer-card">\s*<h2 id="officer-title"/.test(src('index.html'))], [true, true]);
+  eq('the links that leave the portal: the forms, then the bylaws and CMT', h.out.map(function (l) { return l[1]; }), ['Suggestion Box', 'Standards Concern (just to let us know)', 'Standards Report (can start an investigation)', 'Chapter Bylaws', 'CMT (Chapter Management Tool)']);
+  h = await whole({}, { links: { t: { title: 'Old tools', order: 1, links: { a: { label: 'My tracker', url: 'tracker', order: 1 }, b: { label: 'Hours', url: 'https://thetatauzd.org/portal/log-service', order: 2 } } }, f: { title: 'Forms', order: 2, links: { c: { label: 'Shirts', url: 'https://example.org/shirts', order: 1 }, d: { label: 'Voting', url: 'voting', order: 2 } } } } });
+  eq('a page of the portal saved on Portal links is not shown a second time, nor a card with nothing else in it', h.out, [['https://example.org/shirts', 'Shirts']]);
+  // Portal links (admin): only links that leave the portal can be saved.
+  async function links(url) {
+    var db = makeDb({ users: { ADM: { name: 'Ada Admin', role: 'admin' } } }), N = {}; N.window = N; N.document = { addEventListener: function () {} }; N.firebase = { auth: function () { return {}; }, database: function () { return {}; } }; vm.createContext(N); vm.runInContext(src('js/auth.js'), N);
+    var p = await OP.open('portal-links', db, 'ADM', { auth: { NAV: N.PortalAuth.NAV, requireAdmin: function () { return Promise.resolve({ uid: 'ADM', name: 'Ada Admin', role: 'admin' }); }, openRows: function () {} } }); await OP.settle();
+    var f = p.all('.l-url')[0]; f.value = url; f.fire('input'); p.click('btn-save'); await OP.settle();
+    return [p.text('pl-status'), !!db.get('portalLinks')];
+  }
+  eq('Portal links: a page of the portal, also with a ? behind it, or a bare word is not saved', [await links('https://thetatauzd.org/portal/tracker'), await links('https://www.thetatauzd.org/portal/brothers.html?x=1'), await links('cmt')],
+    [['"Suggestion Box": Stats is already on Home and in the menu. Remove it here.', false], ['"Suggestion Box": Brothers is already on Home and in the menu. Remove it here.', false], ['"Suggestion Box" needs a link that starts with https://.', false]]);
+  eq('Portal links: another address is', await links('https://example.org/box'), ['Saved. The home page shows the new links now.', true]);
+  eq('the button to the semester update is there while the form is open, first', (await whole({ updateTerm: 'S27' })).buttons[0], ['update', 'Semester update']);
+  eq('exec has the link down to the list, a chair has the guide', [[(h = await home({ positions: ['treasurer'] })).jump, h.guide], [(h = await home({ positions: ['community_service_chair'] })).jump, h.guide]], [[true, ''], [false, 'help']]);
 
   // Where it is: the first thing on the page, above Your standing.
   var html = src('index.html');
@@ -239,7 +317,7 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
     ['ops-core', 'auth', 'minutes-core', 'ops-photos', 'home-next'].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
     box.PortalOps = { loadSettings: function () { return Promise.resolve({}); }, currentTerm: function () { return 'S27'; }, loadDirectory: function () { asked.push(['directory']); if (noDir === 'throws') throw new Error('broken'); return noDir ? Promise.reject(new Error('denied')) : Promise.resolve(DIR); }, db: { ref: function (p) { var q = { orderByKey: function () { return q; }, limitToLast: function (n) { q.n = n; return q; }, once: function () { asked.push([p, q.n]); if (/^memberPhotos/.test(p)) return Promise.resolve({ val: function () { return PHOTOS[p.split('/')[1]] || null; } }); return refuse ? Promise.reject(new Error('PERMISSION_DENIED')) : Promise.resolve({ val: function () { return all; } }); } }; return q; } } };
     box.PortalHomeNext.render(me);
-    return settle().then(function () { return { shown: !doc.getElementById('next-card').classList.contains('hidden'), text: doc.getElementById('next-list').textContent, all: doc.getElementById('next-all').textContent, links: DOM.queryAll(doc.getElementById('next-list'), 'a').map(function (a) { return a.getAttribute('href'); }), bold: DOM.queryAll(doc.getElementById('next-list'), 'b').length, asked: asked,
+    return settle().then(function () { return { shown: !doc.getElementById('next-card').classList.contains('hidden'), more: !doc.getElementById('next-more').classList.contains('hidden'), text: doc.getElementById('next-list').textContent, all: doc.getElementById('next-all').textContent, links: DOM.queryAll(doc.getElementById('next-list'), 'a').map(function (a) { return a.getAttribute('href'); }), bold: DOM.queryAll(doc.getElementById('next-list'), 'b').length, asked: asked,
       week: !doc.getElementById('week-card').classList.contains('hidden'), won: DOM.queryAll(doc.getElementById('week-list'), '.week-winner').map(function (r) { return ['.week-label', '.week-name', '.week-why'].map(function (c) { return DOM.queryAll(r, c).map(function (n) { return n.textContent; }).join(' + '); }); }), weekDay: doc.getElementById('week-day').textContent, lines: DOM.queryAll(doc.getElementById('week-list'), '.week-name, .week-why').map(function (n) { var row = n.parentNode, big = /week-name/.test(n.className); return (big ? '*' : '') + (big && DOM.queryAll(row, 'img').length ? '+' : '') + n.textContent; }), pics: DOM.queryAll(doc.getElementById('week-list'), 'img').map(function (i) { return i.src || i.getAttribute('src'); }) }; });
   }
   var JPG = 'data:image/jpeg;base64,AAAA', DIR = { u1: { name: 'Ann Example' }, u2: { name: 'Ben Sample' }, u3: { name: 'Ben Sample' }, u4: { name: 'Cam Nophoto' }, u5: { name: 'Dee Bad' }, u6: { name: "Fay O'Test" }, u7: { name: 'Gus Jose' }, u8: { name: 'Hal Example' }, u9: { name: 'Ivy de la Test' } }, PHOTOS = { u1: { data: JPG }, u2: { data: JPG }, u5: { data: 'https://example.org/x.jpg' }, u6: { data: JPG }, u7: { data: JPG } };
@@ -249,7 +327,8 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
   eq('Coming up: only the newest few minutes of this semester are read', h.asked, [['minutes/S27', 4]]);
   var many = JSON.parse(JSON.stringify(MIN)); for (var d = 1; d <= 8; d++) many.k1.dates.push({ day: '2027-02-0' + d, text: 'Event ' + d });
   h = await next(ACTIVE, many);
-  eq('Coming up: a long list is cut, and says how much more there is', [/Event 4/.test(h.text), /Event 5/.test(h.text), h.all], [true, false, 'See 4 more in the chapter minutes']);
+  eq('Coming up: a long list is cut, and says how much more there is', [/Event 4/.test(h.text), /Event 5/.test(h.text), h.more, h.all], [true, false, true, 'See 4 more in the chapter minutes']);
+  eq('Coming up: a list that is not cut has no link to the minutes, which are under Chapter', (await next(ACTIVE, MIN)).more, false);
   eq('Coming up: hidden with no minutes, with nothing to come, and when it cannot be read', [(await next(ACTIVE, null)).shown, (await next(ACTIVE, { k: { title: 'C', date: '2027-01-10' } })).shown, (await next(ACTIVE, MIN, true)).shown], [false, false, false]);
   h = await next(Object.assign({}, ACTIVE, { status: 'pnm' }), MIN);
   eq('Coming up: not for a pledge, and nothing is asked for', [h.shown, h.asked], [false, []]);

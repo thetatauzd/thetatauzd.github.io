@@ -97,7 +97,8 @@
     var M = global.MinutesCore, n = next(all, today);
     if (!n.dates.length && !n.forms.length) return;
     document.getElementById('next-list').innerHTML = (n.dates.length ? M.datesHtml(n.dates) : '') + (n.forms.length ? '<h3>Forms due</h3>' + M.linksHtml(n.forms) : '');   // both escape what the minutes say
-    document.getElementById('next-all').textContent = n.more ? 'See ' + n.more + ' more in the chapter minutes' : 'Read the chapter minutes';
+    document.getElementById('next-all').textContent = 'See ' + n.more + ' more in the chapter minutes';
+    document.getElementById('next-more').classList.toggle('hidden', !n.more);
     document.getElementById('next-card').classList.remove('hidden');
   }
 

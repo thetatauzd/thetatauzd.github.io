@@ -34,7 +34,7 @@
       { title: 'Decide all service and PD hours', page: 'service', by: 'Service and PD chairs', steps: [
           'Tell the chapter in good time which day is the last one to send hours for {last}.',
           'Approve or deny every entry under **To review**.',
-          'Do the same on [PD hours](pd-hours).'
+          'Do the same on [Review PD hours](pd-hours).'
         ], notes: [
           'Hours that still wait at the start count as missing: the brother carries demerits into {next}.'
         ] },
@@ -144,7 +144,7 @@
           'More in the guide [Marshal](#marshal).'
         ] },
       { title: 'Clear the photos of {last}', page: 'semester', by: 'An admin', steps: [
-          'Check that nothing from {last} waits under **To review** on [Service hours](service) and [PD hours](pd-hours).',
+          'Check that nothing from {last} waits under **To review** on [Review service hours](service) and [Review PD hours](pd-hours).',
           'Under **Old photos**, find {last} and press **Download zip**.',
           'Open the zip to see that the photos are in it. Put it in the folder "Portal backups", under Exec in the chapter\'s shared Google Drive.',
           'Press **Clear photos**.'
@@ -171,10 +171,10 @@
         ], notes: [
           'At most 90 emails go out in 24 hours. Pressing again never sends the same issue to somebody twice.'
         ] },
-      { title: 'Change the links on portal Home', page: 'portal-links', steps: [
-          'Find the link under **Portal home links**. On a phone, tap **Edit** next to it.',
+      { title: 'Change the links on Home', page: 'portal-links', steps: [
+          'Find the link under **Links on Home**. On a phone, tap **Edit** next to it.',
           'Change its name, or paste the new address into **Link**.',
-          'For a new one, press **+ Add a link**, type its name and its **Link**, and choose under **Who sees it**. Without a name and an address nothing is saved.',
+          'For a new one, press **+ Add a link**, type its name and its **Link**, and choose under **Who sees it**. Without a name and an address nothing is saved. Only links that leave the portal go here: its own pages are on Home by themselves.',
           'Look at **Preview**, then press **Save changes**.'
         ], notes: [
           'Tick **Hide** to take a link off Home for a while without losing it.'
@@ -183,7 +183,7 @@
           'Open Google Calendar, signed in as regent@thetatauzd.org or with your own account if the calendar is shared with it.',
           'Create the event with its time and place. Choose "Theta Tau Calendar" for it, not the account\'s own calendar.',
           'Write the title so the site knows it: "Chapter #5", "Info Night #1 (Rush)", "Initiation". Put (Rush) behind every rush event brothers must attend.',
-          'Save it. It shows on portal Home by itself.',
+          'Save it. It shows on Home by itself.',
           'Can brothers get demerits for missing it? Open [Semester setup](semester), press **Get events from the calendar**, check the list and press **Save the ticked events**.'
         ], notes: [
           'An event that is only on the calendar has no roll call and gives no demerits.',
@@ -213,8 +213,8 @@
           'Go to **Chapter numbers** at the bottom and press **Update now**.',
           'Is **Active members** still wrong? Correct the statuses on [User management](admin), then come back and press **Update now** again.'
         ], notes: [
-          'Nobody types these numbers. Hours come from [Service hours](service), the GPA from what brothers send in their semester update.',
-          'They are counted again once a day when somebody on exec opens portal Home.'
+          'Nobody types these numbers. Hours come from [Review service hours](service), the GPA from what brothers send in their semester update.',
+          'They are counted again once a day when somebody on exec opens Home.'
         ] }
     ] },
 
@@ -369,7 +369,7 @@
           'Pick **Regular Vote**, then **Yes / No**, then **Add polls by hand**.',
           'Make up an **Access code** and press **Open the session**.',
           'Tell the room the code. They type it on [Voting](voting) and press **Join session**.',
-          'On [Standards](standards) type the question under **Poll name** and press **Add to queue**. Repeat for more questions.',
+          'On [Session control](standards) type the question under **Poll name** and press **Add to queue**. Repeat for more questions.',
           'Press **Open poll**. **Waiting on ...** names who has not voted yet.',
           'Press **Close poll** when the room is done. The result shows under **Results**.'
         ], notes: [
@@ -421,22 +421,22 @@
           'Already on the next position? **← Previous** brings the closed one back.'
         ] },
       { title: 'Show the vote on the projector', page: 'regent', steps: [
-          'On the laptop at the projector, sign in to the portal and open **Regent view** from the Admin menu.',
+          'On the laptop at the projector, sign in to the portal and open **Regent display** from the Admin menu.',
           'Type the code of the vote and press **Connect**.'
         ], notes: [
           'It shows how many voted and who is missing, never a result.',
-          'Keep the [Standards](standards) page off the projector: it shows the result as soon as a poll closes.',
-          'Is the vote run from the same laptop? **Regent board ↗** on [Standards](standards) opens it without the code.',
+          'Keep [Session control](standards) off the projector: it shows the result as soon as a poll closes.',
+          'Is the vote run from the same laptop? **Regent board ↗** on [Session control](standards) opens it without the code.',
           'It opens only for the Regent, the Vice-Regent, the Standards Chair and other admins.'
         ] },
       { title: 'Somebody cannot get in or cannot vote', page: 'standards', steps: [
-          'Compare what they typed with the **Code** at the top of Standards. Capitals do not matter.',
+          'Compare what they typed with the **Code** at the top of Session control. Capitals do not matter.',
           'Have them reload [Voting](voting). Whoever had joined comes back by themselves.',
           'If it says they were removed, they press **Back to code entry** and type the code again.',
           'If their vote is refused, look at their **Status** on [User management](admin). Only Active brothers can vote.'
         ], notes: [
           'A new account cannot open Voting until it is approved under **Pending approval** on [User management](admin).',
-          'You closed Standards during a vote? Pick **Ranked Scorecard**, then **Add polls by hand**, type the same code and press **Open the session**.',
+          'You closed Session control during a vote? Pick **Ranked Scorecard**, then **Add polls by hand**, type the same code and press **Open the session**.',
           'That brings back the running vote, whatever kind it is. A mistyped code starts a new, empty vote.'
         ] },
       { title: 'End the vote', page: 'standards', steps: [
@@ -516,7 +516,7 @@
         ], notes: [
           'Another kind of meeting, such as a voting chapter: press **New minutes** and pick it under **Chapter from the events list**.',
           'Closed chapter is left out by itself, up to a slide such as EXEC REPORTS or NEW BUSINESS. **Left out** says which slides. Still read everything: it can miss something.',
-          'Brother of the Week: type the full name, as it is in the portal, on a line of its own and the reason on the next line. Portal home shows both.',
+          'Brother of the Week: type the full name, as it is in the portal, on a line of its own and the reason on the next line. Home shows both.',
           'You can stop and go on later. The draft saves itself, and brothers do not see it.'
         ] },
       { title: 'Correct published minutes, or email them again', page: 'minutes-edit', steps: [
@@ -724,7 +724,7 @@
           'Look at **Hours** and **Weeks**. The site fills them in: what they have, then what they need.',
           '**Ready** means hours, weeks and exams are done. **Not yet** means something is missing.'
         ], notes: [
-          'Hours count once they are approved on [Service hours](service).',
+          'Hours count once they are approved on [Review service hours](service).',
           'Missed meetings do not change **Ready**. Look at **Meetings** yourself.'
         ] },
       { title: 'Take a pledge who drops out off the list', page: 'marshal', steps: [
@@ -799,7 +799,7 @@
           'Press **Close** when you are done.'
         ], notes: [
           'The leaderboard counts itself when you approve hours.',
-          'For the most hours in one week, look at **This week** on [Service hours](service).'
+          'For the most hours in one week, look at **This week** on [Review service hours](service).'
         ] },
       { title: 'Finish the hours at the end of the semester', page: 'service', steps: [
           'Tell the chapter the last day to send hours. Once {next} is started on the site, nobody can send hours from {now}.',
@@ -1024,7 +1024,7 @@
           'Still stuck: ask the Technology Chair or write to regent@thetatauzd.org.'
         ] },
       { title: 'A page is missing from the menu', page: 'admin', steps: [
-          'On a phone tap **Menu**, then **Chapter Ops**: the officer pages are folded in there.',
+          'On a phone tap **Menu**, then **Officer tools**: the officer pages are folded in there.',
           'Reload the page. A new position shows only after that.',
           'Still missing: an admin finds the person on [User management](admin) and checks **Status** and **Positions**. On a phone tap **Edit** under the name first.',
           'The position is missing: press the button under **Positions**, tick it and press **Save**. The person reloads the portal.',

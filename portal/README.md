@@ -113,7 +113,7 @@ It needs the Firebase CLI logged in as a Firebase project Owner (see `docs/exec-
 
 ```
 portal/
-├── index.html            # Portal home (brother view)
+├── index.html            # Home
 ├── login.html            # Google Sign-In + self-registration
 ├── pending.html          # "Waiting for approval" screen (auto-redirects on approval)
 ├── voting.html           # Brother voting page (enter code → vote)
@@ -129,7 +129,7 @@ portal/
 ├── tracker-preview.html  # Redirect to tracker (old bookmarks)
 ├── excuse.html, log-service.html, log-pd.html   # Brothers' excuse, service-hours and PD-hours forms (active and pledge)
 ├── attendance, standards-board (menu: Demerits), treasurer, service, pd-hours, marshal, member, semester, settings .html
-│                         # Chapter Ops officer pages (member = Member Record, opened from names)
+│                         # Officer tools (member = Member Record, opened from names)
 ├── brothers.html         # Everyone in the chapter now, with photos, search and name practice
 ├── service-board.html, pd-board.html   # The leaderboards (service hours, PD hours), with a big-screen view for chapter
 ├── family-tree.html      # Big/little family tree
@@ -171,7 +171,8 @@ portal/
     ├── minutes-import.js, minutes-qr.js   # The chapter slides sorted into minutes (closed parts left out), and their QR codes
     ├── brothers.js         # The Brothers page (PortalBrothers)
     ├── hours-board.js      # Both leaderboard pages
-    ├── review-card.js      # The review cards and the Progress rows of Service hours and PD hours
+    ├── review-card.js      # The review cards and the Progress rows of Review service hours and Review PD hours
+    ├── home-lists.js       # The page lists and big buttons on Home, from NAV in auth.js (PortalHomeLists)
     ├── home-next.js        # Coming up on Home, from the chapter minutes (PortalHomeNext)
     ├── message-core.js, email.js   # Email the chapter: who gets it and the email (pure, also in the regent@ script), the page
     ├── regent-mail.js      # Asks the regent@ script for slides, the minutes email, exec's emails and the resumes (REGENT_GATEWAY_URL)
@@ -187,22 +188,22 @@ Sign-in is **Google only**, and Google asks every time which account to use. Aft
 
 | Role | Access |
 |---|---|
-| `pending` | Waiting screen only. Auto-redirects to portal home the instant an admin approves. |
-| `brother` (and `pnm`, `standards`, `regent`) | Portal home, voting, results, Stats, family tree. |
+| `pending` | Waiting screen only. Auto-redirects to Home the instant an admin approves. |
+| `brother` (and `pnm`, `standards`, `regent`) | Home, voting, results, Stats, family tree. |
 | `rush_chair` | All above + Event Timer controls. |
-| `admin` | Full access: all pages, Standards and Regent View, session history, user management, timer controls. The Regent, Vice-Regent and Standards Chair are admins while they hold the position; the Technology Chair is made admin by hand. |
+| `admin` | Full access: all pages, Session control and Regent display, session history, user management, timer controls. The Regent, Vice-Regent and Standards Chair are admins while they hold the position; the Technology Chair is made admin by hand. |
 
 Role is stored in `users/{uid}/role` in the Realtime Database. It is recomputed from status and positions when an
-admin saves someone on User Management (`OpsCore.roleFor`; `legacyRole` is its fallback). The Standards and Regent View pages are admin-only, as
+admin saves someone on User Management (`OpsCore.roleFor`; `legacyRole` is its fallback). The Session control and Regent display pages are admin-only, as
 they were before Chapter Ops, whatever the role says.
 
 Chapter Ops pages are opened by capabilities (`users/{uid}/perms`, derived from positions) instead of roles:
 `finance`, `attendance`, `standards`, `service`, `pd`, `pledges`, `settings`, `tree` and `members` (Member records: the
 Brother updates screen and the private member records). Only an admin may grant `settings`, `standards`, `tree` or
 `members` (`OpsCore.ADMIN_ONLY_PERMS`). An **officer** is an admin, anyone with a position, or anyone with a capability
-set to true (`PortalAuth.isOfficer`). Officers see the Chapter Ops menu and, on the home page, the **Officer tools** card or, for a chair who runs one part of
+set to true (`PortalAuth.isOfficer`). Officers see the **Officer tools** menu and, on Home, the same list or, for a chair who runs one part of
 the site, a card with a big button to it; the Regent, Vice-Regent, Standards Chair, Scribe and Treasurer get both, with their own job on the button (`js/home-officer.js`).
-Menus are built from `NAV` in `js/auth.js`, under headings; on a phone Chapter Ops and Admin fold open in the Menu list.
+Menus and Home are built from `NAV` in `js/auth.js`, under headings; on a phone Officer tools and Admin fold open in the Menu list.
 
 **The update takeover** (`requireAuth` in `js/auth.js`): while a semester update window is open, an Active, Co-op or
 Abroad brother or a pledge who has not sent his update is sent to `update.html` from every page except the exempt
@@ -220,7 +221,7 @@ the start and end of each semester are in [`docs/semester-checklist.md`](docs/se
 guide is [`docs/exec-handover.md`](docs/exec-handover.md).
 
 **The site is the record** (since December 2026; one-way). Brothers use Stats and the site's excuse and service
-forms. Officers work on the Chapter Ops pages. Fall 2026 keeps the retired sheet's numbers in `settings/sheetPolicy`:
+forms. Officers work on the Officer tools pages. Fall 2026 keeps the retired sheet's numbers in `settings/sheetPolicy`:
 never delete it. Each closed term keeps its own numbers in `terms/{term}/policy`.
 
 **Tests** (none of them touch Firebase):
@@ -269,7 +270,7 @@ Every vote is a secret ballot, not only elections. The portal never shows or sav
   write (`finishEnding` in `portal/js/standards.js`) saves the totals to history (`aggregation`, `ballots`) and
   deletes every poll's `votes`, `hasVoted` and `progress`, so the record and the deletion never come apart. If the
   session cannot be read, nothing is written. The access code is released after that write, and only while it
-  still points at the session; until then pressing End session again, reloading the Standards page, or entering
+  still points at the session; until then pressing End session again, reloading Session control, or entering
   the code again finishes the job (a new session takes the code only once the old one is finished). A saved
   history (with any rename or label) is kept on a retry.
 - A `.validate` rule refuses a ballot (`votes`, `hasVoted`, `progress`) in a session whose `meta/status` is
@@ -294,7 +295,7 @@ Thresholds are **not adjustable during an active vote**. They are fixed at poll 
 
 ### Standards (session creator)
 
-1. Go to **Standards** and choose a session type:
+1. Go to **Session control** and choose a session type:
    - **Ranked Scorecard**, for Rush Prelim (add candidate list).
    - **Regular Vote**, choose Yes/No, Yes/No/IDK, or custom options.
    - **Election**, paste the slate, one position per line: `Regent vote: Alex Smith, Jordan Lee`. Each line becomes its own poll. More positions can be added once the session is open.
@@ -316,7 +317,7 @@ If the page is accidentally refreshed, the session auto-reconnects using the sam
 
 ### Regent
 
-1. Go to **Regent** and enter the session code.
+1. Go to **Regent display** and enter the session code.
 2. Real-time display of who has **not** voted (names disappear as they vote).
 3. The vote count (voted / in session) updates live.
 4. When all votes are in, an "Everyone has voted" banner appears.
@@ -464,8 +465,8 @@ If you'd rather have one-click file uploads instead of a Drive-link paste step, 
 | Firebase API keys | `portal/js/firebase-config.js` |
 | Security rules | `firebase-database.rules.json` → `scripts/publish-rules.sh` (see Security Rules) |
 | Embedded Google Calendar | **Admin → Portal Links** (calendar link); the fallback is `CALENDAR` in `portal/js/portal-links-core.js`. Semester Setup reads its events from the same calendar |
-| Portal home links (bylaws, forms, resources) | **Admin → Portal Links**; the built-in set is in `portal/js/portal-links-core.js` |
-| Header menus | `NAV` in `portal/js/auth.js` |
+| Links on Home that leave the portal (bylaws, forms) | **Admin → Portal links**; the built-in set is in `portal/js/portal-links-core.js` |
+| Header menus and the pages on Home | `NAV` in `portal/js/auth.js` |
 | Chapter numbers (demerits, dues, service) | **Chapter Settings**; defaults in `OpsCore.DEFAULTS`. A change re-computes the whole current term, so one for the next semester is made after that semester is started (new dues: leave Dues due empty at Start). |
 | New semester | **Semester Setup** (see `docs/semester-checklist.md`) |
 | Positions and what they may do | **Chapter Settings → Positions** (only an admin grants settings, standards, tree), then **User Management → Recompute permissions from positions** |

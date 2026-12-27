@@ -240,7 +240,7 @@
     });
   }
 
-  // The voting pages (Regent View, Standards) stay admin-only, exactly as on the
+  // The voting pages (Regent display, Session control) stay admin-only, exactly as on the
   // live site before Chapter Ops. Do not widen these without the owner.
   function requireRegent() {
     return requireAuth({ page: 'regent' }).then(function(profile) {
@@ -289,7 +289,7 @@
   /**
    * An officer is an admin, anyone holding a position (users/{uid}/positions
    * exists), or anyone with a capability set to true in users/{uid}/perms.
-   * Officers see the Chapter Ops menu, their card on Home (home-officer.js) and Officer help; brothers do not.
+   * Officers see the Officer tools menu, their card on Home (home-officer.js) and Officer help; brothers do not.
    */
   function isOfficer(profile) {
     if (!profile) return false;
@@ -495,9 +495,9 @@
   }
 
   /**
-   * The three header menus, in one place. Every page ships the same empty
-   * shells (#dd-menu, #ops-dd-menu, #admin-dd-menu); this fills them, so a new
-   * page is added to the site's navigation by adding one line here.
+   * Every page of the portal, in one place. The header menus and Home (js/home-lists.js) are both drawn from this, so a new
+   * page is added to both by adding one line here, and none can be in one and missing in the other (scripts/home-tests.js).
+   *   me: his own things, under his name. chapter: the pages everybody shares. ops: Officer tools. admin: role 'admin' only.
    *   perm: shown to holders of any listed capability (admins always)
    *   roles: shown to those legacy roles
    *   officer: shown to officers only (see isOfficer)
@@ -506,26 +506,26 @@
    *   sends: a form only Active brothers and pledges may send (canSubmit)
    *   pd: the PD hours form, Active brothers only (canLogPd)
    *   minutes: brothers only, no pledges (canReadMinutes)
-   *   home: its name on Home (big buttons, Officer tools), when that says more than the menu's (default: label)
+   *   button: the id of its big button on Home, so the lists there leave it out (each page is on Home once)
+   *   home: what the maroon card on Home calls it, when that says more than the label
    *   also: another page this entry stands for (the PD leaderboard, reached from the service one)
    *   section: a heading for the links after it, shown only when the person can see one of them
    */
   var NAV = {
     me: [
-      { href: '/portal', label: 'Portal home' },
-      { href: 'update', label: 'Semester update', updateOpen: true },
-      { href: 'voting', label: 'Voting' },
-      { href: 'tracker', label: 'Stats' },
+      { href: 'update', label: 'Semester update', button: 'qa-update', updateOpen: true },
+      { href: 'tracker', label: 'Stats', button: 'open-stats' },
+      { href: 'excuse', label: 'Request an excuse', button: 'qa-excuse', sends: true },
+      { href: 'log-service', label: 'Log service hours', button: 'qa-service', sends: true },
+      { href: 'log-pd', label: 'Log PD hours', button: 'qa-pd', pd: true }
+    ],
+    chapter: [
+      { href: 'voting', label: 'Voting', button: 'qa-voting' },
       { href: 'minutes', label: 'Chapter minutes', minutes: true },
-      { href: 'excuse', label: 'Request an excuse', sends: true },
-      { href: 'log-service', label: 'Log service hours', sends: true },
-      { href: 'log-pd', label: 'Log PD hours', pd: true },
       { href: 'service-board', label: 'Leaderboards', approved: true, also: 'pd-board' },
       { href: 'brothers', label: 'Brothers', approved: true },
       { href: 'family-tree', label: 'Family tree' },
-      { href: 'resume-bank', label: 'Resume bank', approved: true },
-      { href: 'timer', label: 'Event timer', roles: ['rush_chair', 'admin'] },
-      { href: '/', label: 'Back to site' }
+      { href: 'resume-bank', label: 'Resume bank', approved: true }
     ],
     ops: [
       { section: 'Week to week' },
@@ -534,8 +534,9 @@
       { href: 'email', label: 'Email the chapter', perm: ['members'] },
       { href: 'standards-board', label: 'Demerits', perm: ['standards', 'settings'] },
       { href: 'treasurer', label: 'Treasurer', home: 'Payment dashboard', perm: ['finance'] },
-      { href: 'service', label: 'Service hours', home: 'Review service hours', perm: ['service', 'standards'] },
-      { href: 'pd-hours', label: 'PD hours', home: 'Review PD hours', perm: ['pd'] },
+      { href: 'service', label: 'Review service hours', perm: ['service', 'standards'] },
+      { href: 'pd-hours', label: 'Review PD hours', perm: ['pd'] },
+      { href: 'timer', label: 'Event timer', roles: ['rush_chair', 'admin'] },
       { section: 'Pledges and members' },
       { href: 'marshal', label: 'Marshal', perm: ['pledges', 'standards'] },
       { href: 'brother-updates', label: 'Brother updates', perm: ['members'] },
@@ -549,8 +550,8 @@
       { section: 'People' },
       { href: 'admin', label: 'User management' },
       { section: 'Voting' },
-      { href: 'standards', label: 'Standards' },
-      { href: 'regent', label: 'Regent view' },
+      { href: 'standards', label: 'Session control' },
+      { href: 'regent', label: 'Regent display' },
       { href: 'history', label: 'Session history' },
       { section: 'Site' },
       { href: 'site-admin', label: 'Website' },
@@ -558,9 +559,11 @@
       { href: 'portal-links', label: 'Portal links' }
     ]
   };
+  var HOME = { href: '/portal', label: 'Home' }, PUBLIC_SITE = { href: '/', label: 'Back to site' };
 
   /** The NAV entries of one group this profile may see (sections included; a section with no link left under it is not). */
   function visibleNav(group, profile) {
+    if (group === 'admin' && !(profile && profile.role === 'admin')) return [];
     return (NAV[group] || []).filter(function(it) {
       if (it.perm && !it.perm.some(function(p) { return hasPerm(profile, p); })) return false;
       if (it.roles && it.roles.indexOf((profile && profile.role) || '') === -1) return false;
@@ -577,7 +580,7 @@
   }
 
   /**
-   * The pages of someone who runs one part of the site, for the card at the top of Home: the Chapter Ops pages his
+   * The pages of someone who runs one part of the site, for the card at the top of Home: the Officer tools his
    * capabilities open, and the Event timer for a Recruitment Chair. Empty for an admin, for anyone who rules on excuses
    * and for anyone with more than MAX_CHAIR_PAGES of them (exec, also one who misses a capability): they get
    * execPages and the list on the Officer tools card.
@@ -585,8 +588,7 @@
   var MAX_CHAIR_PAGES = 4;
   function chairPages(profile) {
     if (!profile || hasPerm(profile, 'standards')) return [];
-    var mine = visibleNav('ops', profile).filter(function(it) { return it.perm; })
-      .concat(visibleNav('me', profile).filter(function(it) { return it.roles; }));
+    var mine = visibleNav('ops', profile).filter(function(it) { return it.perm || it.roles; });
     return mine.length > MAX_CHAIR_PAGES ? [] : mine;
   }
 
@@ -601,9 +603,13 @@
     vice_regent: ['standards-board#excuses', 'standards-board'],
     standards_chair: ['standards-board#excuses', 'standards-board'],
     scribe: ['attendance'],
-    treasurer: ['treasurer']
+    treasurer: ['treasurer'],
+    // The chairs who run a page have the card from chairPages. These are for a chair who is also an admin or on exec.
+    community_service_chair: ['service'],
+    professional_development_chair: ['pd-hours'],
+    recruitment_chair: ['timer']
   };
-  var EXCUSE_REQUESTS = { href: 'standards-board#excuses', label: 'Excuse requests', home: 'Review excuses', perm: ['standards'] };
+  var EXCUSE_REQUESTS = { href: 'standards-board#excuses', label: 'Review excuses', perm: ['standards'] };
   function execPages(profile) {
     if (!profile || chairPages(profile).length) return [];
     var held = profile.positions || {}, mine = [];
@@ -612,7 +618,7 @@
       .filter(function(it) { return mine.indexOf(it.href) !== -1; });
   }
 
-  /** Whether a menu entry is the page now open (index.html is Portal home; "Back to site" never is). */
+  /** Whether a menu entry is the page now open (index.html is Home; "Back to site" never is). */
   function isCurrentPage(it) {
     var here = pageName(global.location && global.location.pathname);
     return !!here && !!it.href && (pageName(it.href) === (here === 'index' ? 'portal' : here) || it.also === here);
@@ -649,37 +655,58 @@
   }
 
   /**
-   * The phone Menu sheet: the laptop menus in one list. The person's own pages under their name, then
-   * Chapter Ops when it holds a page they can open, then Admin only for role 'admin' (visibleNav('admin')
-   * has no filter of its own; on laptops the Admin dropdown stays hidden for everyone else), then Sign out.
-   * Chapter Ops and Admin fold (navFoldHtml), so an officer's own pages fit on one screen.
+   * The phone Menu sheet: the laptop bar in one list. Home, the person's own pages under their name, Chapter, then
+   * Officer tools when it holds a page they can open, then Admin (admins only), Back to site and Sign out.
+   * Officer tools and Admin fold (navFoldHtml), so an officer's own pages fit on one screen.
    */
   function navSheetHtml(profile) {
-    var ops = visibleNav('ops', profile), admin = profile.role === 'admin' ? visibleNav('admin', profile) : [];
-    return '<div class="dd-section-label">' + escHtml(profile.name || profile.email || 'Brother') + '</div>' +
+    var ops = visibleNav('ops', profile), admin = visibleNav('admin', profile);
+    return navItemsHtml([HOME]) +
+      '<div class="dd-section-label">' + escHtml(profile.name || profile.email || 'Brother') + '</div>' +
       navItemsHtml(visibleNav('me', profile), 'sheet-me') +
-      (ops.length ? navFoldHtml('ops', 'Chapter Ops', ops, navItemsHtml(ops, 'sheet-ops')) : '') +
+      navItemsHtml([{ section: 'Chapter' }].concat(visibleNav('chapter', profile)), 'sheet-chapter') +
+      (ops.length ? navFoldHtml('ops', 'Officer tools', ops, navItemsHtml(ops, 'sheet-ops')) : '') +
       (admin.length ? navFoldHtml('admin', 'Admin', admin, navItemsHtml(admin, 'sheet-admin')) : '') +
-      '<div class="dd-divider"></div><button type="button" class="dd-signout">Sign out</button>';
+      '<div class="dd-divider"></div>' + navItemsHtml([PUBLIC_SITE]) + '<button type="button" class="dd-signout">Sign out</button>';
   }
 
   function buildMenus(profile) {
     var meMenu = document.getElementById('dd-menu');
-    if (meMenu) meMenu.innerHTML = navItemsHtml(visibleNav('me', profile), 'dd-me') + '<div class="dd-divider"></div><button type="button" class="dd-signout" id="btn-signout">Sign out</button>';
-    var opsMenu = document.getElementById('ops-dd-menu');
-    if (opsMenu) opsMenu.innerHTML = navItemsHtml(visibleNav('ops', profile), 'dd-ops');
-    var adminMenu = document.getElementById('admin-dd-menu');
-    if (adminMenu) adminMenu.innerHTML = navItemsHtml(visibleNav('admin', profile), 'dd-admin');
+    if (meMenu) meMenu.innerHTML = navItemsHtml(visibleNav('me', profile), 'dd-me') + '<div class="dd-divider"></div>' + navItemsHtml([PUBLIC_SITE]) + '<button type="button" class="dd-signout" id="btn-signout">Sign out</button>';
+    [['chapter', 'chapter-dd-menu'], ['ops', 'ops-dd-menu'], ['admin', 'admin-dd-menu']].forEach(function(m) {
+      var menu = document.getElementById(m[1]);
+      if (menu) menu.innerHTML = navItemsHtml(visibleNav(m[0], profile), 'dd-' + m[0]);
+    });
     var sheet = document.getElementById('nav-sheet');
     if (sheet) sheet.innerHTML = navSheetHtml(profile);
   }
 
   /**
-   * Phones (768px and under, see portal.css): one Menu button in place of the three dropdowns. It opens
+   * Laptops: Home and Chapter in the header, left of Officer tools, Admin and the name. Made here, so every page (the 5
+   * voting pages included) has them without new markup. Once per page.
+   */
+  function makeBar() {
+    var ops = document.getElementById('ops-dropdown');
+    if (!ops || !ops.parentNode || document.getElementById('nav-home')) return;
+    var home = document.createElement('a'), chapter = document.createElement('div');
+    home.id = 'nav-home';
+    home.className = 'nav-home';
+    home.href = HOME.href;
+    home.textContent = HOME.label;
+    if (isCurrentPage(HOME)) home.setAttribute('aria-current', 'page');
+    chapter.id = 'chapter-dropdown';
+    chapter.className = 'nav-dropdown';
+    chapter.innerHTML = '<button type="button" class="nav-dropdown-toggle">Chapter</button><div class="nav-dropdown-menu" id="chapter-dd-menu"></div>';
+    ops.parentNode.insertBefore(home, ops);
+    ops.parentNode.insertBefore(chapter, ops);
+  }
+
+  /**
+   * Phones (768px and under, see portal.css): one Menu button in place of the laptop bar. It opens
    * #nav-sheet, a full-width list under the header. Both go inside the header, so the auth wall hides them
    * and the 5 voting pages need no new markup. Made once per page; buildMenus fills the list.
-   * Closed by the button, Escape, a tap outside (a see-through backdrop) or a link in it. A fold button (Chapter
-   * Ops, Admin) opens or closes its own links and leaves the sheet open.
+   * Closed by the button, Escape, a tap outside (a see-through backdrop) or a link in it. A fold button (Officer
+   * tools, Admin) opens or closes its own links and leaves the sheet open.
    */
   function makeNavSheet() {
     var header = document.querySelector('.portal-header');
@@ -791,7 +818,7 @@
   /**
    * Initialize the portal nav: role-based visibility, dropdown toggles, sign-out.
    * Admins get a separate "Admin" dropdown holding every admin-only tool; the
-   * Chapter Ops dropdown shows when the person can open any page in it.
+   * Officer tools dropdown shows when the person can open any page in it.
    * Call after auth resolves with a profile.
    */
   /** The Help link beside the title of every officer page: Officer help with only what is about that page, in a new tab. */
@@ -818,6 +845,7 @@
     if (nameEl) nameEl.textContent = profile.name || profile.email || 'Brother';
 
     if (!document.getElementById('nav-sheet')) makeNavSheet();
+    makeBar();
     buildMenus(profile);
     addHelpLink(profile);
 
@@ -826,7 +854,7 @@
       if (adminDd) adminDd.classList.remove('hidden');
     }
 
-    // Chapter Ops menu shows when the person holds any capability it links to.
+    // Officer tools shows when the person holds any capability it links to.
     var opsDd = document.getElementById('ops-dropdown');
     if (opsDd) opsDd.classList.toggle('hidden', !opsDd.querySelector('a'));
 

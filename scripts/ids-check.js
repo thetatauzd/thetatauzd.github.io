@@ -22,8 +22,8 @@ var portal = path.join(__dirname, '..', 'portal');
 // Lookups that are intentionally optional or that belong to another page's entry point.
 // Each rule: file (script), optional page, test(id) -> true when the lookup may be missing, and the reason.
 var OPTIONAL = [
-  { file: 'js/auth.js', test: function (id) { return /^(dd-menu|ops-dd-menu|admin-dd-menu|user-name|admin-dropdown|ops-dropdown)$/.test(id); },
-    why: 'auth.js buildMenus and initNav guard each one: if (meMenu), if (opsMenu), if (adminMenu), if (nameEl), if (adminDd), if (opsDd); login, pending and site-admin carry only some of the menus' },
+  { file: 'js/auth.js', test: function (id) { return /^(dd-menu|ops-dd-menu|admin-dd-menu|user-name|admin-dropdown|ops-dropdown|nav-home)$/.test(id); },
+    why: 'auth.js guards each one: if (meMenu), if (menu), if (nameEl), if (adminDd), if (opsDd); login and pending carry no menus; nav-home is made by makeBar' },
   { file: 'js/auth.js', test: function (id) { return id === 'page-status'; },
     why: 'PortalAuth.loadFailed guards it (if (!el) return); nav-tests.js checks that every page whose script uses loadFailed has the element' },
   { file: 'js/newsletters.js', test: function (id) { return id === 'nl-photo'; },
