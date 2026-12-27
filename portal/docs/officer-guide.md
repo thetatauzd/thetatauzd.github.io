@@ -240,8 +240,8 @@ stays owed there.
   brother's pick is filled in; change it if it is wrong. Approve asks for it when nobody picked. From
   Spring 2027 it counts: a brother needs 4 internal and 8 external hours, and each hour short of either is 1 demerit next
   semester. Progress shows both kinds and what is left. Pledges only need their total (8 hours).
-- Fall 2026 asked brothers for 3 service events, so its entries (late ones too) still have the **Counts as a service event**
-  box: untick it for hours that aren't one of them. From Spring 2027 on nobody needs a number of events and the box is gone.
+- Nobody needs a number of service events any more, only hours. That holds for Fall 2026 too: events missed in it cost nothing
+  next semester.
 - A future date, or one before the term started, cannot be approved: deny it and ask the brother to file again.
 - **Deny** first asks why. Write a line they will read, then press **Deny now**. **Add a note** does the same for an entry
   you approve.
@@ -250,7 +250,7 @@ stays owed there.
 - Event your committee ran: **Credit hours in bulk**, type the event name, hours and date, pick internal or external, tick who came,
   **Credit selected**. Future or pre-term dates are refused, and a credit with the same event and date replaces the
   earlier one.
-- Member Record (tap a name on the progress list): edit an approved entry's hours, internal or external, and for Fall 2026 whether it counts as a service event.
+- Member Record (tap a name on the progress list): edit an approved entry's hours, and whether they are internal or external.
 - **Service leaderboard** (**Leaderboards** under your name at the top right, or the link on the Progress card): the ten people with the most
   hours and the average of each pledge class. It counts itself when you open this page or approve hours. A class is left
   out while its average would give one or two people's hours away, and Fall 2026 has no average for that term's pledges
