@@ -1,12 +1,13 @@
 # Brother Portal: officer guide
 
-**Doing something on the site? Open Officer help first** (Chapter Ops menu, or **Help** beside the title of an officer page):
+**Doing something on the site? Open Officer help first** (Officer tools menu, or **Help** beside the title of an officer page):
 short steps for each job, with the names of the buttons. (The voting pages have no Help link: their steps are under **Run a vote**.) This guide is the long version, with the reasons and the odd cases.
 
 Everything runs at **thetatauzd.org/portal**. Sign in with your Google account. Your position decides which pages
-appear under **Chapter Ops** in the header (on a phone: **Menu**, then tap **Chapter Ops** to open its list). A chair who runs one part of the
-site (service hours, PD hours, the Event timer) also has a maroon card with a big button to it at the top of the portal
-home. So do the Regent, Vice-Regent and Standards Chair (**Review excuses**, with how many wait, and **Demerits**), the Scribe
+appear under **Officer tools** in the header (on a phone: **Menu**, then tap **Officer tools** to open its list). Every page in your
+menu is on Home too, with the same name. A chair who runs one part of the
+site (service hours, PD hours, the Event timer) also has a maroon card with a big button to it at the top of
+Home. So do the Regent, Vice-Regent and Standards Chair (**Review excuses**, with how many wait, and **Demerits**), the Scribe
 (**Take attendance**) and the Treasurer (**Payment dashboard**, the Treasurer page). If a page you need is missing, ask the
 Technology Chair to check your position on User Management. New to the exec? Read `exec-handover.md` first.
 
@@ -15,7 +16,7 @@ comes from **Chapter Settings**, so the site always follows the bylaws as they a
 keeps the numbers it was run with, and brothers see their own past terms on Stats.
 
 Every exec position (Regent, Vice-Regent, Treasurer, Scribe, Corresponding Secretary, Marshal, Standards Chair)
-holds every capability, so every exec officer can open every Chapter Ops page and read excuse reasons and photos.
+holds every capability, so every exec officer can open every officer page and read excuse reasons and photos.
 Other officers see only who is excused.
 
 This guide is public on GitHub. Never write a brother's name next to demerits, standing, money or notes here.
@@ -43,7 +44,7 @@ enter an adjustment for it: that would credit it twice. A lock-in held before th
 old term. The September 2026 lock-in was credited by hand from the old sheet; leave its event type as Other (changing
 it to Lock In would credit it twice).
 
-**Email the chapter** (Chapter Ops menu, exec)
+**Email the chapter** (Officer tools, exec)
 1. Pick who gets it: every brother, Active brothers, brothers on co-op or abroad, brothers and pledges, pledges, everyone with
    a position, or exec. The number is how many people that is now. Alumni are not in any group: they have the newsletter.
 2. Write the subject and the message. An empty line starts a new paragraph, a line that starts with - is a bullet, and web
@@ -58,7 +59,7 @@ it to Lock In would credit it twice).
 - For chapter minutes use Write minutes; for alumni and friends of the chapter use Newsletters.
 - The page needs Member records and one more capability that can read the brothers, such as Attendance. Every exec position has both.
 
-**Write minutes** (Chapter Ops menu)
+**Write minutes** (Officer tools)
 1. Take roll first. Then press **Write up Chapter ...**: it picks the latest chapter without minutes and fills in the title,
    date, start time and count present. **New minutes** is for any other meeting.
 2. Get the slides in. Paste the address of the chapter slides and press **Fill in from the slides** (it works once the regent@
@@ -243,9 +244,9 @@ stays owed there.
 
 ---
 
-## Community Service Chair: Service Hours
+## Community Service Chair: Review service hours
 
-- **Review service hours** at the top of the portal home opens this page and shows how many entries wait for you.
+- **Review service hours** at the top of Home opens this page and shows how many entries wait for you.
 - Each entry has a bar for internal and one for external hours. The solid part is what that person already has, the
   striped part is what this entry adds, and the numbers say the same: 5 → 8.5 of 8. It follows the hours box and the
   internal or external pick as you change them. Other entries still waiting are not in it. A pledge has one bar. A late
@@ -271,7 +272,7 @@ stays owed there.
   **Credit selected**. Future or pre-term dates are refused, and a credit with the same event and date replaces the
   earlier one.
 - Member Record (tap a name on the progress list): edit an approved entry's hours, and whether they are internal or external.
-- **Service leaderboard** (**Leaderboards** under your name at the top right, or the link on the Progress card): the ten people with the most
+- **Service leaderboard** (**Leaderboards** in the Chapter menu, or the link on the Progress card): the ten people with the most
   hours and the average of each pledge class. It counts itself when you open this page or approve hours. A class is left
   out while its average would give one or two people's hours away, and Fall 2026 has no average for that term's pledges
   (their hours came from the Service Chair's sheet as one total each, without the events). After a semester closes, a late approval still changes the ten people, not the averages.
@@ -285,18 +286,18 @@ stays owed there.
 From Spring 2027 every active brother needs 5 PD hours a semester. They send them from **Log PD hours**. Pledges owe none
 (they do a PD project of their own with the Marshal), and neither does a new brother in the semester he pledged.
 
-- **Review PD hours** at the top of the portal home opens this page and shows how many entries wait for you.
+- **Review PD hours** at the top of Home opens this page and shows how many entries wait for you.
 - **To review**: look at the photo or who vouched, change the hours if they should get more or fewer, then **Approve** or
   **Deny**, which first asks why. The bar shows the hours that person has, and striped what this entry adds; it follows
   the hours box. "Already approved" names what that person has this semester, so a second entry for the same thing is easy
   to see. You decide whether it counts again.
-- **Already decided**, under the list: **Review again** puts a wrong approval or denial back under **To review**, as on Service hours.
+- **Already decided**, under the list: **Review again** puts a wrong approval or denial back under **To review**, as on Review service hours.
 - **Credit an event**: for a tong talk, workshop or dinner you ran. Pick the kind, name it, tick who came, **Credit
   selected**. Nobody has to send their own. Picked the wrong kind? Credit it again under the right one, for the same date
   and people, and press OK when it asks to replace the first credit.
 - **Progress**: who has met it and who is short. Tap a name for that person's record, where you can fix the hours of an
   approved entry.
-- **PD leaderboard** (**Leaderboards** under your name at the top right, then the PD hours tab, or the link on the Progress
+- **PD leaderboard** (**Leaderboards** in the Chapter menu, then the PD hours tab, or the link on the Progress
   card): the ten people with the most PD hours and the average of each pledge class, from Spring 2027 on. It counts itself
   when you open this page or approve hours. In chapter, open it on the laptop at the projector and press **Show on the big
   screen**; the code on it opens Log PD hours. Escape closes it.
@@ -341,7 +342,7 @@ Who sees what: every member, pledges included, sees a brother's profile (photo, 
 minor, graduation and a resume he shared) on his Family Tree card. GPA, phone, emails and birthday are seen only
 by the brother, exec (the `members` capability, "Member records") and admins.
 
-Open **Chapter Ops → Brother updates**. It works on the newest window's semester. The tiles show who sent, who has
+Open **Officer tools → Brother updates**. It works on the newest window's semester. The tiles show who sent, who has
 not, the Early Alumnus requests to decide and the status changes. A count the page cannot read shows a dash instead
 of a number, and the list under it says why ("cannot be read yet", or for the status history "cannot be read with your
 access": an admin sees it).
@@ -475,7 +476,7 @@ the list: Add position, then set its Group to director.
 
 ## Member Record
 
-Tap a name on User Management or in Service Hours or PD hours progress. On the Demerits dashboard tap the person, then **Member page**. A term picker shows each term,
+Tap a name on User Management or in the progress of Review service hours or Review PD hours. On the Demerits dashboard tap the person, then **Member page**. A term picker shows each term,
 and the sections follow what your capability may read.
 
 ---
@@ -535,10 +536,8 @@ and the sections follow what your capability may read.
   the roll-over in again (the question says what it was). The confirm also says when somebody may have to be charged dues: *Treasurer*, **Charge people you pick**. The pledge class
   under each name (for example "Beta Lambda class") comes from the Family Tree, matched by roll number and last name;
   change it on the Family Tree. A brother whose roll number is missing or mistyped shows no class. You can search a class.
-- **Portal Links**: change the home-page links (the Suggestion Box and Standards forms, etc.). The excuse and service
-  links open the site's own forms; the home page draws no icons, so there is nothing to pick; paste new Google Form links only for the Suggestion Box and the Standards forms.
-  The first save keeps the built-in links, the Resume bank among them, unless you removed one. To bring it back: address `resume-bank`,
-  audience Everyone.
+- **Portal links**: change the links on Home that leave the portal (the Suggestion Box, the Standards forms, the bylaws, CMT).
+  The portal's own pages are on Home by themselves and are not added here.
 - **Delete** (User Management) removes the account, his directory entry, his private member record (GPA, phone,
   emails, birthday), his profile, his photo and the uploaded resume. If the resume file could not be removed, the page
   says so: in the folder "Resume bank" in regent@'s Drive, stop sharing the file first, then delete it (a file in the trash still
@@ -550,8 +549,8 @@ and the sections follow what your capability may read.
   in 24 hours). **Website**: open or close the public rush page. The next semester fills itself in.
   When rush is over, switch to closed, read which semester **Next semester** now names (it moves on by itself), and save (forgotten,
   the public page closes itself a month later). Its **Chapter numbers** card shows the member, service hour
-  and GPA totals on the public pages; they recount once a day when exec opens the portal, or press **Update now**. The voting pages (**Standards**, **Regent View**, **Session
-  History**) are admin only.
+  and GPA totals on the public pages; they recount once a day when exec opens the portal, or press **Update now**. The voting pages (**Session control**, **Regent
+  display**, **Session history**) are admin only.
 - **Family Tree, if it is ever emptied**: open Family Tree and press **Restore from a backup file** (admin, empty tree
   only), and pick the private backup from the officers-only Drive folder. Never put that file, or any file with
   brothers' personal data, in the repository: it is public.
@@ -568,8 +567,9 @@ and the sections follow what your capability may read.
 ## Every brother and PNM
 
 - **Stats**: standing, demerits with a dated history, free chapter absences left,
-  attendance, dues and fees, service hours, PD hours, pledge progress for PNMs, and **Past terms** (from Spring 2027). The portal
-  home shows one "Your standing" card: Demerits, Standing, Balance due, Service hours and, from Spring 2027, PD hours.
+  attendance, dues and fees, service hours, PD hours, pledge progress for PNMs, and **Past terms** (from Spring 2027). **Home**
+  shows one "Your standing" card: Demerits, Standing, Balance due, Service hours and, from Spring 2027, PD hours. Every page in
+  your menu is on Home too.
 - **Chapter minutes** (brothers): what is coming up, the forms due soon, what happened at each chapter, and every form and link by week.
 - **Request an excuse**: tick every event it covers. For partial absences choose *Arriving late* or *Leaving early*
   (you'll be marked present). Send it 24 h ahead. For sickness the bylaws ask for a doctor's note; a photo of it is optional. Take it back while it is pending. Only you,

@@ -43,7 +43,7 @@
           var bad = l.url && !L.safeUrl(l.url);
           return '<tr data-li="' + li + '" data-key="' + esc(sec.key + '/' + l.key) + '"><td class="link-move" style="white-space:nowrap;"><button type="button" class="btn-text l-up">↑</button><button type="button" class="btn-text l-down">↓</button></td>' +
             '<td class="fold-keep"><input class="field l-label" aria-label="Label" value="' + esc(l.label) + '" style="margin:0; min-width:150px;">' + PortalAuth.ROW_MORE + '</td>' +
-            '<td class="wide" data-label="Link"><input class="field l-url" value="' + esc(l.url) + '" placeholder="https://… or a portal page like tracker" style="margin:0; min-width:220px;' + (bad ? ' border-color:var(--bad);' : '') + '"></td>' +
+            '<td class="wide" data-label="Link"><input class="field l-url" value="' + esc(l.url) + '" placeholder="https://…" style="margin:0; min-width:220px;' + (bad ? ' border-color:var(--bad);' : '') + '"></td>' +
             '<td class="wide" data-label="Who sees it"><select class="field l-aud" style="margin:0; min-width:11rem;">' + Object.keys(L.AUDIENCES).map(function (k) { return '<option value="' + k + '"' + (k === l.audience ? ' selected' : '') + '>' + esc(L.AUDIENCES[k]) + '</option>'; }).join('') + '</select></td>' +
             '<td data-label="Hide"><input type="checkbox" class="l-hidden"' + (l.hidden ? ' checked' : '') + '></td>' +
             '<td class="link-del"><button type="button" class="btn-text l-del" style="color:var(--bad);">remove</button></td></tr>';
@@ -86,7 +86,8 @@
       if (!sec.title.trim()) problems.push('A section has no title.');
       sec.links.forEach(function (l) {
         if (!l.label.trim()) problems.push('A link in "' + sec.title + '" has no label.');
-        if (!L.safeUrl(l.url)) problems.push('"' + (l.label || 'A link') + '" needs a link that starts with https:// (or a portal page name like tracker).');
+        if (!L.safeUrl(l.url)) problems.push('"' + (l.label || 'A link') + '" needs a link that starts with https://.');
+        else if (L.isPortalPage(l.url)) problems.push('"' + l.label.trim() + '": ' + L.isPortalPage(l.url) + ' is already on Home and in the menu. Remove it here.');
       });
     });
     var cal = $('pl-calendar').value.trim();

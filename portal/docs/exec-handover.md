@@ -5,7 +5,7 @@ the Technology Chair. No coding needed except where marked **Owner-only**. This 
 roles only, never names, emails, phone numbers or any brother's numbers.
 
 The site (thetatauzd.org/portal) is the chapter's record since December 2026. The old Tracker sheet is retired.
-Short steps for each job are in the portal (Chapter Ops → Officer help); details for each officer are in `officer-guide.md`; the start and end of every semester are in
+Short steps for each job are in the portal (Officer tools → Officer help); details for each officer are in `officer-guide.md`; the start and end of every semester are in
 `semester-checklist.md`; the data and rules are in `ops-schema.md`.
 
 ---
@@ -15,8 +15,8 @@ Short steps for each job are in the portal (Chapter Ops → Officer help); detai
 - **Admins** can open everything, including the Admin menu, and can read every excuse reason and photo. The Regent,
   Vice-Regent and Standards Chair are admins while they hold the position. The Technology Chair is made admin by hand
   (User Management → Edit → **Make admin**). Nobody can remove their own admin.
-- **Officers** are admins, anyone with a position, or anyone with a capability. They see the Chapter Ops menu (on a
-  phone: Menu, then tap Chapter Ops to open its list) and the **Officer tools** card on the portal home. A chair who runs
+- **Officers** are admins, anyone with a position, or anyone with a capability. They see the **Officer tools** menu (on a
+  phone: Menu, then tap Officer tools to open its list) and the same list on Home. A chair who runs
   one part of the site (service hours, PD hours, the Event timer) gets a maroon card at the top of the home page instead,
   with a big button to it and how many entries wait for a review. Five exec positions have that card as well as the list: the
   Regent, Vice-Regent and Standards Chair (Review excuses, with how many wait, and Demerits), the Scribe (Take attendance)
@@ -25,7 +25,7 @@ Short steps for each job are in the portal (Chapter Ops → Officer help); detai
   check capabilities, never position names. Positions are mapped to capabilities in **Chapter Settings → Positions**,
   and an admin presses **Recompute permissions from positions** on User Management afterwards.
 - **Every exec position holds every capability** (owner's decision, December 2026), so all of exec can open every
-  Chapter Ops page and read excuse reasons and photos. Other officers see only who is excused. The built-in defaults in
+  officer page and read excuse reasons and photos. Other officers see only who is excused. The built-in defaults in
   `OpsCore.DEFAULTS` now match (they apply only where nothing is saved), so Chapter Settings is still the place to check.
   Only an admin can give a position `settings`, `standards`, `tree` or `members`.
 
@@ -65,7 +65,7 @@ only), so set a status by hand only when none of those gives it.
 
 | Page | What it does |
 |---|---|
-| Portal home | One "Your standing" card (Demerits, Standing, Balance due, Service hours, PD hours from Spring 2027); quick actions (Request an excuse, Log service hours, Log PD hours, Voting: only the ones he may use); Coming up (the next dates and the forms still due, from the chapter minutes; not for pledges); Weekly winners (Brother and Chair of the Week, from the same minutes); links (Portal Links); chapter calendar; a chair who runs one part of the site has a big button to it at the top; the Regent, Vice-Regent and Standards Chair have Review excuses and Demerits there, the Scribe Take attendance, the Treasurer Payment dashboard; exec and other officers see Officer tools |
+| Home | Every page in a person's menu, once, under the same name. At the top one "Your standing" card (Demerits, Standing, Balance due, Service hours, PD hours from Spring 2027); big buttons (Request an excuse, Log service hours, Voting, Log PD hours: only the ones he may use, and Semester update while the form is open); Coming up (the next dates and the forms still due, from the chapter minutes; not for pledges); then the lists of the menu: Officer tools, Chapter, Admin; the forms and resources outside the portal (Portal links); Weekly winners (Brother and Chair of the Week, from the same minutes); chapter calendar; a chair who runs one part of the site has a big button to it at the top; the Regent, Vice-Regent and Standards Chair have Review excuses and Demerits there, the Scribe Take attendance, the Treasurer Payment dashboard |
 | Stats | Standing, demerit history, attendance, dues and fees, service hours, PD hours, pledge progress, **Past terms** (read-only, opens as `tracker?term=F26`; appears once a term has closed) |
 | Chapter minutes | What is coming up, forms due soon, every form and link by week, and each meeting's minutes. Brothers only: a pledge does not see it |
 | Request an excuse | Absent, arriving late or leaving early; send 24 hours before; sickness: the bylaws ask for a doctor's note, a photo of it is optional; take it back while pending. Active and Pledge only |
@@ -77,10 +77,10 @@ only), so set a status by hand only when none of those gives it.
 | Family Tree | Search, families, PNG export, backup; each card shows the brother's profile from his update. Editing needs `tree`; standing and notes are for exec (admin or the `tree` capability) |
 | Semester update | While a window is open, every Active, Co-op, Abroad brother and pledge is taken here until he sends: status (brothers), away details, Early Alumnus request, profile, photo, GPA, phone, emails, birthday; and the resume, which saves by itself. Alumni are not asked. Menu entry only while he is asked |
 | Resume bank | Your own resume (upload a PDF, replace it, remove it) and the ones members chose to share (every approved member, pledges included) |
-| Event Timer | Everyone views; admins and rush chairs control it |
+| Event timer | Everyone who has the address views it; in the menu and on Home of admins and Recruitment Chairs, who control it |
 
-**Chapter Ops menu** (the capability that opens each page; admins pass every check). Its headings: Week to week
-(Attendance, Write minutes, Email the chapter, Demerits, Treasurer, Service hours, PD hours), Pledges and members (Marshal, Brother updates), Semester (Semester
+**Officer tools menu** (the capability that opens each page; admins pass every check). Its headings: Week to week
+(Attendance, Write minutes, Email the chapter, Demerits, Treasurer, Review service hours, Review PD hours, Event timer), Pledges and members (Marshal, Brother updates), Semester (Semester
 setup, Chapter settings), Help (Officer help). A heading shows only with a page under it that you can open.
 
 | Page | Opens with | What it does |
@@ -90,8 +90,8 @@ setup, Chapter settings), Help (Officer help). A heading shows only with a page 
 | Email the chapter | members | Exec writes an email to one group (brothers, Active, away, pledges, everyone with a position, exec); the regent@ script sends one to each and keeps who got it, so nothing goes twice and the rest can follow the next day |
 | Demerits | standards or settings (settings alone is read-only) | Demerit dashboard, excuse queue (approve, deny, bulk, link an unlisted event), adjustments, standing overrides, roll-over edits, **Download term backup (JSON)** |
 | Treasurer | finance | Charge dues and PNM dues, trips (no shirts or other purchases), payments, plans, waivers, **reverse** and **reverse charge**, buy-outs, Overpaid note, balances, Export to Excel. Current term only |
-| Service Hours | service or standards | Review queue (with last term's late entries), Already decided (Review again takes a decision back), progress, week board, credit hours in bulk |
-| PD hours | pd | Review queue (with last term's late entries), Already decided (Review again takes a decision back), who is met or short, credit an event in bulk. Starts Spring 2027 |
+| Review service hours | service or standards | Review queue (with last term's late entries), Already decided (Review again takes a decision back), progress, week board, credit hours in bulk |
+| Review PD hours | pd | Review queue (with last term's late entries), Already decided (Review again takes a decision back), who is met or short, credit an event in bulk. Starts Spring 2027 |
 | Marshal | pledges or standards | Create a class (unique name), add PNMs, meeting attendance, exams, readiness, initiated or de-pledged |
 | Brother updates | members | Sent and not sent counts, status changes (Apply: admin), Early Alumnus approve (admin or finance) and deny, Fill in for them, Change it (an update that was sent), Brother List sync, Export to Excel (holds GPA and contact details: exec devices only) |
 | Semester Setup | settings or attendance | Open the update window (settings); correct the dates of this semester; step 1 Start a new semester: Preview names everyone it changes, then Start (settings; dues and carry need finance; an admin when statuses change; held for everyone while they cannot be read), step 2 schedule events: read in from the chapter calendar, looked over, then saved (needs attendance or standards), step 3 zip and clear old photos (admin) |
@@ -99,16 +99,16 @@ setup, Chapter settings), Help (Officer help). A heading shows only with a page 
 | Officer help | any officer | Short steps for every job, the reader's own first, with a search; "Start a new semester" as one list, which ticks off the window, the start, the events and the dues by itself. The text is in `js/help-guides.js` |
 | Member Record (no menu entry) | any officer capability | One person's record for any term; opened from names on User Management, Service or PD progress, and with Member page on Demerits |
 
-**Admin menu** (admin only). Its headings: People (User management), Voting (Standards, Regent view, Session history),
+**Admin menu** (admin only). Its headings: People (User management), Voting (Session control, Regent display, Session history),
 Site (Website, Newsletters, Portal links).
 
 | Page | What it does |
 |---|---|
 | User Management | Approve sign-ups (with when a brother pledged); status, positions, rename, roll number, **Pledged in**; Make or Remove admin; Recompute permissions from positions; Delete (also removes his member record, profile, photo and uploaded resume). Members are listed in sections by roll number |
-| Standards, Regent View, Session History | Secret-ballot voting sessions, the projector board, past results and Excel export |
+| Session control, Regent display, Session history | Secret-ballot voting sessions, the projector board, past results and Excel export |
 | Website | The public rush page: open or close, titles, GroupMe and interest form, poster and event cards. The chapter numbers on the public pages: what they are now, and **Update now** (they recount by themselves once a day when exec opens the portal) |
 | Newsletters | Publish an issue (Drive link), **Send me a test**, **Email subscribers** (at most 90 emails in 24 hours) |
-| Portal Links | Home links (label, address, who sees them, hide), the chapter calendar link |
+| Portal links | The links on Home that leave the portal, such as the forms and the bylaws (label, address, who sees them, hide), the chapter calendar link. The portal's own pages are on Home by themselves |
 
 **Lock In**: officers create the event with the **Lock In** type and take roll. Everyone marked present gets 2 demerits
 taken off in that event's term; missing it costs nothing. Late and leaving-early count as present. Never enter a hand
@@ -140,7 +140,7 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 
 ## 3. The yearly calendar
 
-- **Elections**: once a year in late November. An election session (Standards page), then new positions on User
+- **Elections**: once a year in late November. An election session (Session control), then new positions on User
   Management. The new exec takes over in December. Admin moves with the Regent, Vice-Regent and Standards Chair
   positions (give the new ones first, then take the old ones away); swap the Firebase Owner seat for the Standards Chair the same week.
 - **Before each semester** (December for spring, July for fall): open the next semester's update window on Semester
@@ -244,16 +244,15 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
      Abroad or Alumni for Fall 2026. After Start the Treasurer page works on Spring 2027 only, and unpaid flagged dues are carried into a
      "Fall 2026 balance" that cannot be reversed. A brother who owed Fall 2026 dues as a brother and became Alumni at its
      end (he graduated) needs nothing: his row goes away at Start.
-  7. Portal Links: nothing to do (checked 2026-12-21: the chapter has never saved its links, so Home shows the
-     built-in Resume bank tile). The first save keeps it. If somebody removed it: address `resume-bank`,
-     audience Everyone. The menu entry works either way.
+  7. Portal links: nothing to do (checked 2026-12-27: the chapter has never saved its links, so Home shows the
+     built-in ones). The Resume bank is on Home and in the Chapter menu by itself.
   8. Right after the semester switch is live on the site: paste the regent@ script again, always with `--weekly` (`ops-core.js` changed;
      `portal/apps-script/README.md`).
   9. Start Spring 2027 (Semester Setup, admin; `semester-checklist.md` → Start of semester), then hand the next Regent
      the regent@thetatauzd.org sign-in (`semester-checklist.md` → Officer change).
 - **Google Cloud**: the API key is restricted to the Identity Toolkit and Token Service APIs; Firebase Authentication →
   Authorized domains lists the sign-in domains (`portal/README.md` → Firebase Setup).
-- **Chapter calendar** (on portal Home): "Theta Tau Calendar", owned by regent@thetatauzd.org and public, id
+- **Chapter calendar** (on Home): "Theta Tau Calendar", owned by regent@thetatauzd.org and public, id
   `c_e3cd2f2a09d31783e746aed225811361d871d8527283c4056172c572e4cf7fc3@group.calendar.google.com`. Its address is
   `CALENDAR` in `portal/js/portal-links-core.js`; another one can be set on Portal Links. Semester Setup reads the same calendar through the
   regent@ script, so it has to stay public (it can only read a public one). It replaced the old thetataucalendar9@gmail.com calendar on 2026-12-21

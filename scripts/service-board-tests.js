@@ -260,7 +260,7 @@ function goals(c) { return c.querySelectorAll('.rv-total .hb').map(function (e) 
   eq('PD: no semester before Spring 2027 to pick', p.hidden('sb-pick'), true);
   p = await open('pd-board', db, 'P'); eq('PD: a pledge sees it and is told he owes none', [rows().length, p.text('sb-mine')], [4, 'You owe no PD hours in the semester you pledge.']);
   p = await open('pd-board', db, 'AD'); eq('PD: a brother with none is told so', p.text('sb-mine'), 'You have no approved hours yet.');
-  db.put('pdBoard', null); p = await open('pd-board', db, 'A'); has('PD: a semester nobody counted names the PD Chair', p.text('sb-note'), /once the PD Chair has opened the PD hours page\.$/);
+  db.put('pdBoard', null); p = await open('pd-board', db, 'A'); has('PD: a semester nobody counted names the PD Chair', p.text('sb-note'), /once the PD Chair has opened the Review PD hours page\.$/);
   // the semester after: a late entry of the closed one, and a closed one nobody counted
   db.put('settings/currentTerm', 'F27'); db.put('terms/F27', { label: 'Fall 2027', startDate: '2027-08-01' }); db.put('terms/S27', { label: 'Spring 2027', status: 'closed', closedAt: '2027-05-10T12:00:00.000Z' }); db.put('pdHours/S27/A/a9', talk(2, { status: 'pending', submittedAt: 9 }));
   p = await open('pd-hours', db, 'PC'); eq('PD: a closed semester nobody counted is counted when the page opens, the people only', [pdTop()[1], db.get('pdBoard/S27/owing'), db.get('pdBoard/F27/hours')], ['group,hours,uid A 4.5', 0, 0]);

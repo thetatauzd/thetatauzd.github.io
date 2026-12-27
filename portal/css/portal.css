@@ -120,7 +120,7 @@ button, input, select, textarea { font-family: inherit; }
   position: relative;
 }
 
-/* Laptop toggles (Chapter Ops, Admin, the name): outlined in 30% white, filled 30% white on hover or open */
+/* Laptop toggles (Chapter, Officer tools, Admin, the name): outlined in 30% white, filled 30% white on hover or open */
 .portal-header .nav-dropdown-toggle {
   background: transparent;
   color: #fff;
@@ -150,8 +150,22 @@ button, input, select, textarea { font-family: inherit; }
   margin-left: 2px;
 }
 
+/* Home, left of them: a plain link, with a gold line under it on Home itself */
+.portal-header .nav-home {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border-radius: var(--radius);
+  font: 600 0.95rem/1.2 var(--font-sans);
+  transition: background-color 150ms;
+}
+
+.portal-header .nav-home:hover { background: rgba(255, 255, 255, 0.3); }
+.portal-header .nav-home[aria-current="page"] { text-decoration: underline; text-decoration-color: var(--gold); text-decoration-thickness: 2px; text-underline-offset: 6px; }
+
 .portal-header #user-name {
-  max-width: 14em;
+  max-width: 9em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -177,13 +191,10 @@ button, input, select, textarea { font-family: inherit; }
   overflow-y: auto;
 }
 
-/* The Chapter Ops and Admin dropdowns sit left of the name one, so their menus open rightward */
-#ops-dropdown .nav-dropdown-menu { left: 0; right: auto; min-width: 200px; }
-
-#admin-dropdown .nav-dropdown-menu {
-  right: auto;
-  left: 0;
-}
+/* The other dropdowns sit left of the name one, so their menus open rightward */
+#chapter-dropdown .nav-dropdown-menu,
+#ops-dropdown .nav-dropdown-menu,
+#admin-dropdown .nav-dropdown-menu { left: 0; right: auto; }
 
 .portal-header .nav-dropdown.open .nav-dropdown-menu {
   display: block;
@@ -250,7 +261,7 @@ button, input, select, textarea { font-family: inherit; }
   overflow-wrap: anywhere;   /* a long email (no name) wraps instead of widening the page */
 }
 
-/* Chapter Ops and Admin in the phone sheet: a row that folds its links open under it, the links set in one step.
+/* Officer tools and Admin in the phone sheet: a row that folds its links open under it, the links set in one step.
    A closed panel is hidden by its hidden attribute, so never set display on it. */
 .portal-header .nav-sheet .nav-fold {
   justify-content: space-between;
@@ -278,6 +289,16 @@ button, input, select, textarea { font-family: inherit; }
 .portal-header .nav-sheet .dd-signout {
   color: var(--bad);
   font-weight: 600;
+}
+
+/* Upright tablets and sideways phones: the title and up to five menus stay on one row */
+@media (min-width: 769px) and (max-width: 1023px) {
+  .portal-header { flex-wrap: nowrap; }
+  .portal-header .user-info { flex: none; }
+  .portal-header h1 { font-size: 1.125rem; }
+  .portal-header .nav-dropdown-toggle { padding: 0 0.6rem; }
+  .portal-header .nav-home { padding: 0 0.5rem; }
+  .portal-header #user-name { max-width: 6em; }
 }
 
 /* Phone Menu button and sheet: made by auth.js initNav, shown only at 768px and under (see the mobile block) */
@@ -999,7 +1020,8 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
     margin-left: auto;
   }
 
-  .portal-header .user-info > .nav-dropdown {
+  .portal-header .user-info > .nav-dropdown,
+  .portal-header .nav-home {
     display: none;
   }
 
@@ -2111,8 +2133,8 @@ body:has(> .load-line) { padding-bottom: 5.5rem; }   /* the end of the page stay
 .ops-section .ro-list .ro-input { width: 5rem; max-width: 5rem; text-align: right; font-variant-numeric: tabular-nums lining-nums; }
 
 /* ── Home (index.html) ──
-   One column below 1024px. From 1024px two columns inside 1120px: a chair's own card, standing, quick actions and officer tools on the
-   left, the link sections on the right, the calendar full width below. Header and main stay direct children of body. */
+   One column below 1024px. From 1024px two columns inside 1120px: what is his (a chair's own card, standing, quick actions, coming up,
+   the winners) on the left, the lists of pages on the right, the calendar full width below. Header and main stay direct children of body. */
 .ops-section.home-page { max-width: calc(var(--content-max) + 4rem); }
 .home-page .page-head { margin-top: 0.5rem; }
 .home-page .page-title-term { color: var(--maroon); }
@@ -2123,8 +2145,18 @@ body:has(> .load-line) { padding-bottom: 5.5rem; }   /* the end of the page stay
 .home-page .status-line { margin: 0 0 0.75rem; font-size: 0.9375rem; color: var(--muted); }
 .home-page .status-line:empty { display: none; }
 .home-page .status-line.error { color: var(--bad); }
-.home-page .quick-actions { display: grid; gap: 0.75rem; margin-bottom: 1.5rem; }
-.home-page .home-col .portal-card:last-child { margin-bottom: 1.5rem; }
+/* Two by two; one without a neighbor fills its row, the semester update always */
+.home-page .quick-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.5rem; }
+.home-page .quick-actions .btn { flex: 1 1 calc(50% - 0.375rem); width: auto; min-width: 0; margin: 0; padding-left: 0.5rem; padding-right: 0.5rem; text-align: center; }
+.home-page .quick-actions #qa-update { flex-basis: 100%; }
+@media (max-width: 1023px) {
+  /* The two columns become one list, with the winners (no links in them) after the pages */
+  .home-grid { display: flex; flex-direction: column; }
+  .home-grid > .home-col { display: contents; }
+  .home-grid #week-card { order: 1; }
+}
+.home-page .home-col .portal-card, .home-page .chair-card { margin-bottom: 1.5rem; }
+@media (max-width: 768px) { .home-page .home-col .portal-card, .home-page .chair-card, .home-page .quick-actions { margin-bottom: 1rem; } }
 /* The big buttons, first on Home (a chair's own pages; an exec position's own job): the one maroon card */
 .chair-card { background: var(--header-band); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: var(--card-pad); margin-bottom: 1.5rem; }
 .chair-card h2 { margin: 0 0 0.875rem; font: 700 1.25rem/1.35 var(--font-serif); color: var(--cream); overflow-wrap: anywhere; }
@@ -2145,6 +2177,14 @@ body:has(> .load-line) { padding-bottom: 5.5rem; }   /* the end of the page stay
 .link-list a::after { content: ''; flex: 0 0 auto; width: 8px; height: 8px; margin-right: 4px; border-top: 2px solid var(--muted); border-right: 2px solid var(--muted); transform: rotate(45deg); }
 .link-list a:hover { color: var(--maroon); }
 .link-list a:hover::after { border-color: var(--maroon); }
+/* A link that leaves the portal: an arrow pointing out of it */
+.link-list a[target="_blank"]::after { transform: none; background: linear-gradient(to bottom right, transparent calc(50% - 1px), var(--muted) calc(50% - 1px), var(--muted) calc(50% + 1px), transparent calc(50% + 1px)); }
+.link-list a[target="_blank"]:hover::after { background: linear-gradient(to bottom right, transparent calc(50% - 1px), var(--maroon) calc(50% - 1px), var(--maroon) calc(50% + 1px), transparent calc(50% + 1px)); }
+/* The headings of the menus inside a card */
+.nav-part h3 { margin: 0; font: 700 0.8125rem/1.35 var(--font-sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.nav-part + .nav-part h3 { margin-top: 1.25rem; }
+#officer-title { scroll-margin-top: 1rem; }
+#officer-title:focus { outline: none; }
 /* Add the calendar to your own: full-width buttons on a phone, a row from 640px */
 .cal-add p { margin: 0 0 0.75rem; }
 .home-page .calendar-card .cal-add { margin: -0.25rem 0 0.75rem; padding-top: 0; border-top: 0; }
@@ -2155,6 +2195,10 @@ body:has(> .load-line) { padding-bottom: 5.5rem; }   /* the end of the page stay
 @media (min-width: 1024px) {
   .home-page { padding: 1.5rem 2rem; }
   .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 1.5rem; align-items: start; }
+  .chair-card .chair-jump { display: none; }   /* the list is beside it */
+  .nav-parts { columns: 2; column-gap: 1.5rem; margin-bottom: -1.25rem; }   /* the space under a group is not needed under the last */
+  .nav-parts .nav-part { break-inside: avoid; padding-bottom: 1.25rem; }
+  .nav-parts .nav-part + .nav-part h3 { margin-top: 0; }
   .home-page .calendar-embed { padding-bottom: 0; height: 600px; }
 }
 

@@ -39,9 +39,9 @@
   /** The menu entry of a page: its name, and whether this person has it. null for a page in no menu. */
   function menuPage(href) {
     var found = null;
-    ['me', 'ops', 'admin'].forEach(function (group) {
+    ['me', 'chapter', 'ops', 'admin'].forEach(function (group) {
       var it = PortalAuth.NAV[group].filter(function (x) { return x.href === href || x.also === href; })[0];
-      if (it) found = { label: it.label, mine: (group !== 'admin' || me.role === 'admin') && PortalAuth.visibleNav(group, me).indexOf(it) !== -1 };
+      if (it) found = { label: it.label, mine: PortalAuth.visibleNav(group, me).indexOf(it) !== -1 };
     });
     return found;
   }

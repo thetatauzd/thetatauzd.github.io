@@ -1,5 +1,5 @@
 /**
- * PD hours: the Professional Development Chair's page. Review what brothers send, see who is still short, and
+ * Review PD hours: the Professional Development Chair's page. Review what brothers send, see who is still short, and
  * credit everyone who came to an event at once. What counts and its hours are set on Chapter Settings (settings/pdKinds).
  * Pledges owe none (OpsCore.owesPd), so they are on no list here.
  */

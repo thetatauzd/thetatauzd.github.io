@@ -79,7 +79,7 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
   December 2026), 1 demerit next term per hour short of either; F26 and pledges count the total only. Always pass `term` to
   `computeDemerits`, `demeritTimeline` and `serviceSummary`. No number of service events is asked for (same decision), F26
   included (its own `eventsRequired` was set to 0 on 2026-12-26); pages show events only where a term's `eventsRequired` is above 0. `js/review-card.js` draws the cards of
-  Service hours and PD hours: change both pages.
+  Review service hours and Review PD hours: change both pages.
 - Leaderboards: `serviceBoard/{term}` and `pdBoard/{term}` hold only the finished result (ten people, class averages) and
   every member reads them. Never put anyone else's hours in them, or an average that gives one person's hours away
   (`OpsCore.serviceBoard` and `pdBoard`). `service-board.html` and `pd-board.html` are one page (`js/hours-board.js`): change both.
@@ -106,8 +106,10 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
 - `auth.js` switches off a hidden Google frame through private names of Firebase 9.22.0. After changing the Firebase version,
   sign in and open a page on a real phone.
 - Schema and rules summary: `portal/docs/ops-schema.md`. Update it in the same commit as any schema or rule change.
-- Menus: `NAV` in `portal/js/auth.js`. Home-page links: the Portal Links page (admin); defaults in
-  `portal/js/portal-links-core.js`. "Officer" means admin, any position, or any capability (`PortalAuth.isOfficer`).
+- Menus and Home: `NAV` in `portal/js/auth.js` is the one list. Every page in a person's menu is on their Home once, with the same name as the
+  page's heading (`js/home-lists.js`; `scripts/home-tests.js` compares the two). A new page is one line in `NAV`, never a link typed into Home.
+  The Portal links page (admin) is only for links that leave the portal; defaults in `portal/js/portal-links-core.js`. "Officer" means admin,
+  any position, or any capability (`PortalAuth.isOfficer`).
 
 ## Every change
 1. Work on a branch. One pull request for each finished piece of work, with few commits; small fixes and docs wait for the next one

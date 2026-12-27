@@ -1,14 +1,14 @@
 /**
- * PortalLinks — the link tiles on the portal home page, editable by admins at
- * portal-links (no code change needed to add, rename, reorder or hide a link).
+ * PortalLinks: the links on portal Home that leave the portal (forms, bylaws, CMT), editable by admins at
+ * portal-links (no code change needed to add, rename, reorder or hide a link). The portal's own pages are not kept
+ * here: Home and the menus take them from NAV in auth.js, and one saved here is left out (isPortalPage).
  *
  *   portalLinks/sections/{id} = { title, order, links: { {id}: { label, url, icon, order, audience, hidden } } }
  *   portalLinks/calendarUrl   = Google Calendar embed URL (optional); the add buttons on Home follow it (calendarLinks)
  *
  * audience: all | active (everyone but PNMs) | pnm | officers (admin, any position, or any capability:
  *           the same rule as PortalAuth.isOfficer) | admin
- * url: https://… or a portal page such as "tracker". Anything else is refused,
- * so a pasted javascript: link can never run.
+ * url: https://… Anything else is refused, so a pasted javascript: link can never run.
  * DEFAULT is what shows until an admin saves the first change.
  */
 (function (global) {
@@ -40,98 +40,36 @@
 };
 
   var DEFAULT = {
-    "tools": {
-        "title": "Chapter Tools",
+    "reports": {
+        "title": "Suggestions and reports",
         "order": 1,
         "links": {
-            "tracker": {
-                "label": "Stats",
-                "url": "tracker",
-                "icon": "chart",
-                "order": 1,
-                "audience": "all"
-            },
-            "voting": {
-                "label": "Voting",
-                "url": "voting",
-                "icon": "vote",
-                "order": 2,
-                "audience": "all"
-            },
-            "timer": {
-                "label": "Event Timer",
-                "url": "timer",
-                "icon": "timer",
-                "order": 3,
-                "audience": "all"
-            },
-            "family-tree": {
-                "label": "Family Tree",
-                "url": "family-tree",
-                "icon": "people",
-                "order": 4,
-                "audience": "all"
-            },
-            "resume-bank": {
-                "label": "Resume Bank",
-                "url": "resume-bank",
-                "icon": "doc",
-                "order": 5,
-                "audience": "all"
-            }
-        }
-    },
-    "forms": {
-        "title": "Forms",
-        "order": 2,
-        "links": {
-            "excuse": {
-                "label": "Excused Absence Request",
-                "url": "excuse",
-                "icon": "calendar-x",
-                "order": 1,
-                "audience": "all"
-            },
-            "service": {
-                "label": "Log Service Hours",
-                "url": "log-service",
-                "icon": "heart",
-                "order": 2,
-                "audience": "all"
-            },
-            "pd": {
-                "label": "Log PD Hours",
-                "url": "log-pd",
-                "icon": "chart",
-                "order": 2.5,
-                "audience": "all"
-            },
             "suggest": {
                 "label": "Suggestion Box",
                 "url": "https://docs.google.com/forms/d/e/1FAIpQLSfvbJzLSBKPayUsSaG1Dr1lERnt1-7K3ablwRSXN2W-YjPCWQ/viewform",
                 "icon": "bulb",
-                "order": 3,
-                "audience": "all"
-            },
-            "report": {
-                "label": "Standards Report Form",
-                "url": "https://docs.google.com/forms/d/e/1FAIpQLScPvTnJthI6PcW2G4gBAaDsFy24g2PWcb61JGjSEHgaKnQfCw/viewform",
-                "icon": "clipboard",
-                "order": 4,
+                "order": 1,
                 "audience": "all"
             },
             "concern": {
-                "label": "Standards Concerns Form",
+                "label": "Standards Concern (just to let us know)",
                 "url": "https://docs.google.com/forms/d/e/1FAIpQLSfbwoY0e7h2slOlKGDLEFR8z7KMkugI1UjUTsyzL-jRcm_y4Q/viewform",
                 "icon": "alert",
-                "order": 5,
+                "order": 2,
+                "audience": "all"
+            },
+            "report": {
+                "label": "Standards Report (can start an investigation)",
+                "url": "https://docs.google.com/forms/d/e/1FAIpQLScPvTnJthI6PcW2G4gBAaDsFy24g2PWcb61JGjSEHgaKnQfCw/viewform",
+                "icon": "clipboard",
+                "order": 3,
                 "audience": "all"
             }
         }
     },
     "resources": {
         "title": "Resources",
-        "order": 3,
+        "order": 2,
         "links": {
             "bylaws": {
                 "label": "Chapter Bylaws",
@@ -155,20 +93,20 @@
 
   function safeUrl(url) {
     var u = String(url == null ? '' : url).trim();
-    if (/^https:\/\/[^\s]+$/i.test(u)) return u;
-    if (/^[a-z0-9][a-z0-9\-\/]*$/i.test(u)) return u;          // a portal page, e.g. "tracker"
-    return '';
+    return /^https:\/\/[^\s]+$/i.test(u) ? u : '';
   }
   function isExternal(url) { return /^https:/i.test(url); }
 
-  /** The forms only Active brothers and pledges may send (PortalAuth.canSubmit, the database rules): no link for the rest. PD hours: no pledges either (canLogPd). */
-  var SENDS = ['excuse', 'log-service', 'log-pd'];
+  /** The name in the menu when this address is a page of the portal that is already there and on Home, else ''. */
+  function isPortalPage(url) {
+    var nav = global.PortalAuth && global.PortalAuth.NAV, u = String(url || '').trim().toLowerCase().replace(/^https:\/\/(?:www\.)?thetatauzd\.org\/portal\/?/, '').replace(/[?#].*$/, '').replace(/\.html$|\/$/, ''), name = '';
+    Object.keys(nav || {}).forEach(function (group) { nav[group].forEach(function (it) { if (it.href && (it.href === u || it.also === u)) name = it.label; }); });
+    return name;
+  }
 
   function canSee(link, profile) {
     var a = link.audience || 'all', p = profile || {};
     if (p.role === 'admin') return true;
-    if (SENDS.indexOf(safeUrl(link.url)) !== -1 && ['active', 'pnm'].indexOf(p.status || 'active') === -1) return false;
-    if (safeUrl(link.url) === 'log-pd' && (p.status === 'pnm' || p.role === 'pnm')) return false;
     if (a === 'all') return true;
     if (a === 'active') return p.status !== 'pnm' && p.role !== 'pnm';
     if (a === 'pnm') return p.status === 'pnm' || p.role === 'pnm';
@@ -223,11 +161,11 @@
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || ICONS.link) + '</svg>';
   }
 
-  /** Build the home page cards: one row per link, a chevron at the right. Text goes in with textContent. */
+  /** Build the home page cards: one row per link, an arrow at the right. Text goes in with textContent. */
   function render(container, sections, profile) {
     container.innerHTML = '';
     sorted(sections).forEach(function (sec) {
-      var links = sorted(sec.links).filter(function (l) { return !l.hidden && safeUrl(l.url) && canSee(l, profile); });
+      var links = sorted(sec.links).filter(function (l) { return !l.hidden && safeUrl(l.url) && !isPortalPage(l.url) && canSee(l, profile); });
       if (!links.length) return;
       var card = document.createElement('div'); card.className = 'portal-card';
       var h = document.createElement('h2'); h.textContent = sec.title || ''; card.appendChild(h);
@@ -237,11 +175,12 @@
         a.href = safeUrl(l.url);
         if (isExternal(a.getAttribute('href'))) { a.target = '_blank'; a.rel = 'noopener'; }
         var span = document.createElement('span'); span.textContent = l.label || ''; a.appendChild(span);
+        if (a.target) { var tab = document.createElement('span'); tab.className = 'visually-hidden'; tab.textContent = ' (opens in a new tab)'; span.appendChild(tab); }
         grid.appendChild(a);
       });
       card.appendChild(grid); container.appendChild(card);
     });
   }
 
-  global.PortalLinks = { ICONS: ICONS, DEFAULT: DEFAULT, AUDIENCES: AUDIENCES, safeUrl: safeUrl, isExternal: isExternal, canSee: canSee, sorted: sorted, load: load, calendarUrl: calendarUrl, calendarLinks: calendarLinks, render: render, iconSvg: iconSvg };
+  global.PortalLinks = { ICONS: ICONS, DEFAULT: DEFAULT, AUDIENCES: AUDIENCES, safeUrl: safeUrl, isExternal: isExternal, isPortalPage: isPortalPage, canSee: canSee, sorted: sorted, load: load, calendarUrl: calendarUrl, calendarLinks: calendarLinks, render: render, iconSvg: iconSvg };
 })(typeof window !== 'undefined' ? window : this);
