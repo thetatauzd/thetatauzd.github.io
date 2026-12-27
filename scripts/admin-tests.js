@@ -235,7 +235,7 @@ async function whoPledgedWhen() {
   pg = await openAdmin(db); await choose(pg, 'status-select', 'NOW', 'active');
   eq('... and Active again in the same semester: still a new brother, so nothing is carried out of it and no dues are asked for', [field('NOW'), after(db, 'NOW', core), /dues/.test(pg.asked[0].split('\n')[2] || '')], [['active', 'S27', 'S27'], NEW_IN_S27, false]);
   db = makeDb(switched()); db.put('users/OLD/status', 'coop'); pg = await openAdmin(db); await choose(pg, 'status-select', 'OLD', 'active');
-  eq('back from Co-op in the middle of a semester: Start charged them no dues, so it is said', pg.asked, ['Change Ollie Older to Active?\nOn roll call, charged dues, votes. Takes effect at the next roll call.\nIf the dues of Spring 2027 have been charged already and they owe them, charge theirs on the Treasurer page, under Charge people you pick. If not, Charge dues to all active includes them.']);
+  eq('back from Co-op in the middle of a semester: Charge dues left them out, so it is said', pg.asked, ['Change Ollie Older to Active?\nOn roll call, charged dues, votes. Takes effect at the next roll call.\nIf the dues of Spring 2027 have been charged already and they owe them, charge theirs on the Treasurer page, under Charge people you pick. If not, Charge dues to all active includes them.']);
   pg = await openAdmin(db); await choose(pg, 'status-select', 'OLD', 'coop'); eq('... who goes away: nothing about dues to charge', /Treasurer/.test(pg.asked[0]), false);
 
   // The day a status counts from is the day on the calendar here, also late in the evening.

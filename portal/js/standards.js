@@ -361,7 +361,7 @@
     if (showLaunch) {
       $('step-launch-num').textContent = ++n;
       $('slides-title-group').classList.toggle('hidden', ballotSource !== 'slides' && !isElection);
-      $('slides-title').placeholder = isElection ? 'e.g. Fall 2026 Officer Elections' : 'e.g. Fall 2026 Rush Prelim';
+      $('slides-title').placeholder = isElection ? 'e.g. Officer Elections' : 'e.g. Rush Prelim';
       $('setup-summary').textContent = setupSummary();
     }
   }

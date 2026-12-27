@@ -54,7 +54,7 @@ async function backup(uid, broken, w) {
     box.document.createElement = function (t) { var el = make(t); el.click = function () { out.files.push([el.download, JSON.parse(el.href)]); }; return el; };
   } });
   on = true;
-  out.press = async function () { out.files = []; out.page.alert = null; await out.page.click('btn-export-json'); out.name = (out.files[0] || [])[0]; out.file = (out.files[0] || [])[1]; out.said = out.page.alert; };
+  out.press = async function (id) { out.files = []; out.page.alert = null; await out.page.click(id || 'btn-export-json'); out.name = (out.files[0] || [])[0]; out.file = (out.files[0] || [])[1]; out.said = out.page.alert; };
   await out.press();
   return out;
 }
@@ -82,6 +82,19 @@ async function backup(uid, broken, w) {
   eq('in words, not in the names of the database', ['the names', 'the dates of the semester', 'the chapter settings', 'dues and payments'].filter(function (t) { return b.said.indexOf(t) === -1; }), []);
   b = await backup('AD', function () { return true; });
   eq('nothing could be read: every part has a name on the page', [b.file.notRead.length, /people|termRecord|excuseFlags|rollover|ledger|pdHours|changeLog/.test(b.said)], [NODES.length + 3, false]);
+
+  // The semester before, once it is closed: nothing in it changes any more, so this is the copy to keep. Officer help ticks its step by the log line.
+  function logged(db) { var l = db.get('changeLog/S27') || {}; return Object.keys(l).map(function (k) { return l[k]; }).filter(function (x) { return x.type === 'backup'; }).map(function (x) { return x.where; }); }
+  w = world(); w.terms.F26 = { status: 'closed', label: 'Fall 2026', policy: { service: { hours: 12 } } }; b = await backup('ST', null, w);
+  eq('the running semester: logged', logged(b.db), ['S27']);
+  eq('a button with the name of the closed semester', [b.page.hidden('btn-export-last'), b.page.text('btn-export-last')], [false, 'Download the backup of Fall 2026']);
+  await b.press('btn-export-last');
+  eq('its file has that semester, with the numbers it was closed with', [b.name, b.file.term, b.file.events, b.file.termRecord.policy.service.hours, b.said], ['chapter-ops-F26.json', 'F26', w.events.F26, 12, null]);
+  eq('and that is logged', logged(b.db), ['S27', 'F26']);
+  b = await backup('SE', null, w); await b.press('btn-export-last');
+  eq('an incomplete file is not logged as a backup', [b.file.notRead, logged(b.db)], [['excuses'], []]);
+  w = world(); w.terms.F26 = { status: 'active' }; b = await backup('ST', null, w);
+  eq('no such button while that semester is not closed', b.page.hidden('btn-export-last'), true);
 
   console.log(fail ? fail + ' FAILED, ' + pass + ' passed.' : 'All ' + pass + ' checks passed.');
   process.exit(fail ? 1 : 0);

@@ -266,6 +266,10 @@ t(function () { return buPage(ADMIN, world('S27')).then(function (p) {
   eq('admin: Not sent yet lists the pledge, with a link to fill it in (the window is open)',
     [p.q('#notsent-list li.stack-row').map(function (li) { return li.querySelector('.stack-row-title').textContent; }), p.q('#notsent-list a').map(function (a) { return a.getAttribute('href'); })],
     [['Finley Hart #506'], ['update?uid=U6']]);
+  eq('admin: Sent lists all seven who sent one and nobody else, each with the answer',
+    [p.q('#sent-list li.stack-row').length, p.$('sent-list').textContent.indexOf('Finley Hart') === -1, p.q('#sent-list li.stack-row').filter(function (li) { return /Emery Gale/.test(li.textContent); })[0].querySelector('.stack-row-key').textContent],
+    [7, true, 'Co-op']);
+  eq('Sent: a name with markup is text', p.q('#sent-list b').length, 0);
   var u8 = p.q('#everyone-body tr').filter(function (tr) { return tr.textContent.indexOf('Harper') !== -1; })[0];
   eq('Everyone: the last column\'s phone label is its header (To apply), not a fixed "Next"',
     [p.text('everyone-next-h'), p.q('#everyone-body td').filter(function (td) { return td.getAttribute('data-label') === 'To apply'; }).length > 0, p.q('#everyone-body td[data-label="Next"]').length], ['To apply', true, 0]);
@@ -325,8 +329,8 @@ t(function () { return buPage(ADMIN, world('S27')).then(function (p) {
       [p.db.log.updates.length - n0, rec.decision, keys.length, rev && [rev.type, rev.reverses, rev.createdBy], Object.keys(u).some(function (k) { return k.indexOf('users/') === 0; }), 'feeChargeKey' in rec],
       [1, 'denied', 1, ['reversal', 'earlyalum_S27', 'AD1'], false, false]);
     eq('change to denied: the confirm says to set his status on User Management', /User Management/.test(p.log.confirms[p.log.confirms.length - 1]), true);
-    // He had no S27 dues charge at all (as when he was approved before Start, which charges an approved Early Alumnus
-    // no dues): after the denial he owes none until the Treasurer charges them, so the officer is told.
+    // He had no S27 dues charge at all (as when he was approved before the dues were charged: Charge dues leaves out an
+    // approved Early Alumnus): after the denial he owes none until the Treasurer charges them, so the officer is told.
     eq('change to denied with no dues charge in the term: the confirm and the line after say to charge his dues on the Treasurer page',
       [p.log.confirms[p.log.confirms.length - 1].split('\n').slice(-1)[0], p.text('ea-status')],
       ['He has no Spring 2027 dues charge: if he owes dues, charge them on the Treasurer page once his status pays them.',
@@ -730,7 +734,7 @@ t(function () { return trPage(trWorld()).then(function (p) {
       [rows(p2), all.length > 0, p2.hidden('page-status'), p2.db.log.reads.filter(function (r) { return NEW_NODES.some(function (n) { return r.indexOf(n) === 0; }); })], [all, true, true, ['earlyAlum/S27']]);
   });
 }); });
-// Charge dues never charges an approved Early Alumnus (OpsCore.earlyAlumApproved, the rule Start uses): by his decision
+// Charge dues never charges an approved Early Alumnus (OpsCore.earlyAlumApproved): by his decision
 // when it can be read, else by his unreversed Early Alumnus fee. U4: approved with his fee; U8: approved, a $0 fee.
 function eaTrWorld() {
   var w = world('S27');
@@ -994,8 +998,34 @@ t(function () {
 });
 t(function () { return buPage(MEMBERS_ONLY, listWorld()).then(function (p) {
   p.$('bu-tabs').fire('keydown', { key: 'ArrowLeft' });
-  eq('the arrow keys reach the third tab (Brother List) and show its panel', [p.$('tab-list').getAttribute('aria-selected'), p.hidden('panel-list'), p.hidden('panel-status')], ['true', false, true]);
+  eq('the arrow keys reach the last tab (Brother List) and show its panel', [p.$('tab-list').getAttribute('aria-selected'), p.hidden('panel-list'), p.hidden('panel-status')], ['true', false, true]);
 }); });
+
+
+// ── 9b. Sent: the newest first, what differs from now, who entered it ──
+t(function () {
+  var w = world('S27');
+  w.updates.S27.U5.submittedAt = '2027-02-03T15:00:00.000Z';
+  w.updates.S27.U1.submittedAt = 'x';
+  w.updateMarks.S27.U5 = { enteredBy: 'MB1', enteredByName: 'Morgan <b>Records</b>', enteredAt: '2027-02-03T15:00:00.000Z' };
+  w.updateMarks.S27.U9.enteredAt = '2027-02-05T15:00:00.000Z';   // an officer corrected only the phone number later
+  w.updateMarks.S27.U2 = { enteredBy: 'MB1', enteredByName: 'Morgan Records', enteredAt: '2026-12-01T15:00:00.000Z' };
+  return buPage(ADMIN, w).then(function (p) {
+    p.$('tab-sent').fire('click');
+    var rows = p.q('#sent-list li.stack-row'), first = rows[0], last = rows[rows.length - 1];
+    eq('the Sent tab opens its panel alone', [p.hidden('panel-sent'), p.hidden('panel-status'), p.hidden('panel-notsent')], [false, true, true]);
+    eq('Sent: the newest first, with the day, the status now when it is another one, and who entered it (as text)',
+      [/Emery Gale/.test(first.textContent), /Sent Feb 3/.test(first.textContent), /Now Active/.test(first.textContent), /Entered by Morgan <b>Records<\/b>/.test(first.textContent), first.querySelectorAll('b').length], [true, true, true, true, 0]);
+    eq('Sent: they sent it again themselves after an officer had: no officer is named', rows.filter(function (li) { return /Entered by/.test(li.textContent) && !/Emery Gale|#509/.test(li.textContent); }).length, 0);
+    eq('Sent: an officer who later corrected only a phone number is still named', rows.some(function (li) { return /#509/.test(li.textContent) && /Entered by Morgan Records/.test(li.textContent); }), true);
+    eq('Sent: a day that cannot be read comes last and says so', /Sent on a day not recorded/.test(last.textContent), true);
+    eq('Sent: a link to see or change it while the window is open', first.querySelector('a').getAttribute('href'), 'update?uid=U5');
+  });
+});
+t(function () {
+  var w = world('S27'); w.updates.S27 = {}; w.updateMarks.S27 = {};
+  return buPage(ADMIN, w).then(function (p) { eq('Sent: nobody yet', p.text('sent-list'), 'Nobody has sent an update yet.'); });
+});
 
 
 // ── 10. Changes for the Brother List: review fixes (odd rolls, another brother's row, values, many senders, marks) ──
@@ -1121,6 +1151,56 @@ t(function () {
         [p.text('list-status'), p.$('list-status').className.indexOf('error') !== -1],
         ['Updated 3 cells for 3 brothers on the Brother List. 1 cell was refused by the Brother List (a rule or protection on the cell) and was not written. ' +
           '1 cell holds a formula on the Brother List and was not written: change it there by hand.', true]);
+    });
+  });
+});
+/** The gateway as it answered on 2026-12-27: the tab is locked for the account it runs as, so it says "updated" and nothing is written. locked(row): only these. */
+function lockedFetch(gw, locked) {
+  var real = gwFetch(gw);
+  return function (url, o) {
+    var b = JSON.parse(o.body);
+    if (b.action !== 'updateRows') return real(url, o);
+    var free = b.rows.filter(function (r) { return !locked(r); });
+    return (free.length ? real(url, { method: o.method, headers: o.headers, body: JSON.stringify(Object.assign({}, b, { rows: free })) }).then(function (r) { return r.json(); }) : Promise.resolve({ ok: true, results: [] })).then(function (d) {
+      b.rows.filter(locked).forEach(function (r) { var f = {}; Object.keys(r.fields).forEach(function (k) { f[k] = 'updated'; }); d.results.push({ roll: r.roll, result: 'updated', fields: f }); });
+      return { json: function () { return Promise.resolve(d); } };
+    });
+  };
+}
+t(function () {
+  var w = listWorld(), gw = gatewayFor(w, MEMBERS_ONLY), snap = null;
+  return listPage(MEMBERS_ONLY, w, gw, { fetch: lockedFetch(gw, function () { return true; }) }).then(function (p) {
+    snap = gw.list.snapshot();
+    p.$('btn-list-send').fire('click');
+    return flush().then(function () {
+      eq('a locked tab, the script says "updated" all the same: the page reads the rows again, believes the list, records nothing as sent',
+        [actions(p), listChips(p)[0], p.db.log.updates.length, p.$('list-status').className.indexOf('error') !== -1, changed(snap, gw.list.snapshot())],
+        [['ping', 'rowsFor', 'updateRows', 'rowsFor'], ['Not written: the list still shows the old value', 'Not written: the list still shows the old value'], 0, true, []]);
+      eq('... and says why, and what to do', p.text('list-status'), 'Updated 0 cells on the Brother List. 5 cells were not written: the Brother List still shows the old value. Most likely the BrotherList tab is locked for regent@thetatauzd.org. ' +
+        'In the Sheet, under Data, Protect sheets and ranges, let regent@ edit that tab. Then check the Brother List again here and send once more.');
+    });
+  });
+});
+t(function () {
+  var w = listWorld(), gw = gatewayFor(w, MEMBERS_ONLY);
+  return listPage(MEMBERS_ONLY, w, gw, { fetch: lockedFetch(gw, function (r) { return r.roll === '501'; }) }).then(function (p) {
+    p.$('btn-list-send').fire('click');
+    return flush().then(function () {
+      eq('only some cells did not land: the others count as sent', [listChips(p).map(function (c) { return c[0]; }), p.db.read('updateMarks/S27/U1/brotherList'), p.db.read('updateMarks/S27/U2/brotherList').fields],
+        [['Not written: the list still shows the old value', 'Updated', 'Updated', 'Updated'], null, { minor: 'Physics' }]);
+    });
+  });
+});
+t(function () {
+  var w = listWorld(), gw = gatewayFor(w, MEMBERS_ONLY), real = gwFetch(gw), sent = false;
+  return listPage(MEMBERS_ONLY, w, gw, { fetch: function (url, o) {
+    var a = JSON.parse(o.body).action;
+    if (a === 'updateRows') sent = true;
+    return sent && a === 'rowsFor' ? Promise.reject(new Error('no connection')) : real(url, o);
+  } }).then(function (p) {
+    p.$('btn-list-send').fire('click');
+    return flush().then(function () {
+      eq('the rows cannot be read again: nothing is called sent, and it says to check', [listChips(p)[1], p.db.log.updates.length, /5 cells got no answer: check the Brother List again\./.test(p.text('list-status'))], [['No answer: check again'], 0, true]);
     });
   });
 });

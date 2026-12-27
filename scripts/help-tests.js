@@ -49,6 +49,7 @@ GUIDES.forEach(function (g) {
       ok(at + ': no long dash, no markup', typeof s === 'string' && !/[\u2014<>]/.test(s) && !/ \u2013 /.test(s), s);
       ok(at + ': at most 320 characters in one step or note', s.length <= 320, s.length + ': ' + s);
       ok(at + ': only {now}, {next} and {last} stand for a semester', !/\{(?!now\}|next\}|last\})/.test(s), s);
+      ok(at + ': the semester before has its name only on a button or heading, "last semester" in a sentence', !/\{last\}/.test(s.replace(/\*\*[^*]+\*\*/g, '')), s);
       ok(at + ': a semester is not typed out', !/\b(Spring|Fall) 20\d\d\b|\b[FS]2\d\b/.test(s), s);
       var bold = [], plain = s.replace(/\*\*([^*]+)\*\*/g, function (m, b) { bold.push(b); return ''; }), links = [];
       plain = plain.replace(/\[([^\]]+)\]\(([^)]+)\)/g, function (m, label, to) {
@@ -120,6 +121,76 @@ function tasks(pg) { return list(pg, '.help-task').filter(shown).map(function (t
 function chips(pg) { return list(pg, '#semester .help-task').map(function (t) { return !!t.querySelector('.chip'); }); }
 function type(pg, text) { pg.$('help-q').value = text; pg.$('help-q').fire('input'); }
 
+// ── The marks of "Start a new semester", with the real text ──
+/** The step -> what its mark says ('Done', what is left, or nothing). */
+function marks(pg) { var out = {}; list(pg, '#semester .help-task').forEach(function (el) { out[el.getAttribute('data-done')] = el.querySelector('.help-state').textContent; }); return out; }
+function real(uid, more, now, refuse) {
+  var db = world(more); if (refuse) db.fails = function (kind, at) { return refuse.indexOf(at.split('/')[0]) !== -1; };
+  return P.open('help', db, uid, { now: now, instead: { 'help-guides': { HelpGuides: GUIDES } }, auth: { NAV: A.NAV, visibleNav: A.visibleNav, isOfficer: A.isOfficer, hasPerm: A.hasPerm } })
+    .then(function (pg) { return P.settle().then(function () { return pg; }); });
+}
+function steps() {
+  var RUN = GUIDES.filter(function (g) { return g.id === 'semester'; })[0].tasks, WINDOW = { S27: { opensAt: '2026-12-20', opensAtMs: Date.parse('2026-12-20T05:00:00Z') } };
+  RUN.forEach(function (t) { ok('semester / ' + t.title + ': has a mark, and its title names no semester but the new one', t.done && !/\{(now|last)\}/.test(t.title)); });
+  var dir = { boss: { name: 'Rowan Example', status: 'active' }, cash: { name: 'Quinn Example', status: 'active' }, hours: { name: 'Sky Example', status: 'active' }, title: { name: 'Alex Example', status: 'active' }, plain: { name: 'Jordan Example', status: 'active' } };
+  var busy = { directory: dir, updateWindows: WINDOW, updates: { S27: { boss: { status: 'active', submittedAt: '2026-12-21T12:00:00Z' } } },
+    service: { F26: { plain: { a: { status: 'pending', hours: 2 }, b: { status: 'approved', hours: 9 } } } }, pdHours: { F26: { cash: { a: { status: 'pending', hours: 1 } } } },
+    events: { F26: { a: { title: 'Chapter 1', date: '2026-09-01', recorded: true }, b: { title: 'Chapter 2', date: '2026-12-29' } } }, minutesDrafts: { F26: { m: { date: '2026-12-01' } } },
+    excuseFlags: { F26: { a: { plain: 'pending' } } }, ledger: { F26: { plain: { dues_F26: { type: 'charge', item: 'Dues', amount: 250, dueDate: '2026-09-15', date: '2026-09-01' } } } } };
+  var S27 = { settings: { currentTerm: 'S27' }, terms: { F26: { status: 'closed', startDate: '2026-08-17' }, S27: { startDate: '2027-01-11', status: 'active' } } };
+  function withNew(more) { return Object.assign({}, busy, S27, more); }
+  var PLEDGES = Object.assign({}, dir, { p1: { name: 'Lane Example', status: 'pnm' }, p2: { name: 'Wren Example', status: 'pnm' } });
+  var LISTED = { S27: { plain: { brotherList: { sentAt: '2027-01-03T12:00:00Z' } } } };
+  var clean = { service: { F26: { plain: { b: { status: 'approved', hours: 9 } } } }, pdHours: null, events: { F26: { a: { title: 'Chapter 1', date: '2026-09-01', recorded: true } } }, minutesDrafts: null, excuseFlags: { F26: { a: { plain: 'approved' } } }, ledger: null };
+  var all = {}; ['boss', 'cash', 'hours', 'title', 'plain'].forEach(function (u) { all[u] = { status: 'active', submittedAt: '2027-01-02T12:00:00Z' }; });
+  return Promise.all([
+    real('boss', { directory: dir, service: busy.service }, '2026-11-20T15:00:00Z').then(function (pg) {
+      eq('in the middle of the semester, before the window: no marks', Object.keys(marks(pg)).filter(function (k) { return marks(pg)[k]; }), []);
+      ok('and the count says so', /^0 of \d+ done$/.test(pg.text('help-count')), pg.text('help-count'));
+    }),
+    real('boss', busy, '2026-12-27T15:00:00Z').then(function (pg) {
+      eq('before the start: what is left of each step', marks(pg), { window: 'Done', updates: '1 of 5 sent', hours: '2 entries waiting', rolls: '1 draft of minutes', excuses: '1 excuse waiting', money: '1 person owes money', accounts: 'Done',
+        start: '', apply: '', events: '', dues: '', pledges: '', backup: '', photos: '' });
+      eq('it only reads', pg.db.get(''), world(busy).get(''));
+    }),
+    real('boss', Object.assign({}, busy, { users: Object.assign({}, world().get('users'), { fresh: { name: 'New Example', role: 'pending', status: 'pending' } }) }), '2026-12-27T15:00:00Z').then(function (pg) { eq('a sign-up waits', marks(pg).accounts, '1 sign-up waiting'); }),
+    real('boss', Object.assign({}, busy, { directory: PLEDGES, minutesDrafts: null }), '2026-12-27T15:00:00Z').then(function (pg) {
+      eq('pledges nobody has made Active yet; an event that is still to come is not a missing roll', [marks(pg).accounts, marks(pg).rolls], ['2 still pledges', '1 event still to come']);
+    }),
+    real('boss', Object.assign({}, busy, { minutesDrafts: null }), '2026-12-30T15:00:00Z').then(function (pg) { eq('the day after it, it is one', marks(pg).rolls, '1 roll missing'); }),
+    real('boss', withNew({ directory: PLEDGES, terms: { F26: { status: 'closed', closedAt: '2026-12-27T14:00:00Z', pnmSaved: true, pnm: { p1: true } }, S27: S27.terms.S27 } }), '2027-02-10T15:00:00Z').then(function (pg) {
+      eq('after the start: what the old semester was closed with is nothing to do, and a pledge of the new class is no leftover', [marks(pg).rolls, marks(pg).excuses, marks(pg).money, marks(pg).accounts, marks(pg).hours],
+        ['Closed with 1 roll missing', 'Closed with 1 excuse waiting', 'Closed with 1 person owes money', '1 still a pledge', '2 entries waiting']);
+      eq('and it leaves the count', pg.text('help-count'), '4 of 13 done');
+    }),
+    real('boss', withNew(clean), '2026-12-27T15:00:00Z').then(function (pg) {
+      eq('right after the start, everything decided before it', marks(pg), { window: 'Done', updates: '1 of 5 sent', hours: 'Done', rolls: 'Done', excuses: 'Done', money: 'Done', accounts: 'Done', start: 'Done',
+        apply: '4 still to answer', events: '', dues: '', pledges: '', backup: '', photos: '' });
+      eq('Preview, reading it and Start are three steps with one mark', pg.text('help-count'), '9 of 16 done');
+    }),
+    real('boss', withNew(Object.assign({}, clean, { updates: { S27: Object.assign({}, all, { plain: { status: 'coop', submittedAt: '2027-01-14T12:00:00Z', statusAt: '2027-01-14T12:00:00Z' } }) } })), '2027-01-15T15:00:00Z').then(function (pg) {
+      eq('everybody has answered, one with a new status: that one is to apply, and the Brother List is to check', [marks(pg).updates, marks(pg).apply], ['Brother List to check', '1 to apply']);
+    }),
+    real('boss', withNew(Object.assign({}, clean, { updates: { S27: Object.assign({}, all, { plain: { status: 'active', earlyAlum: true, submittedAt: '2027-01-14T12:00:00Z' } }) } })), '2027-01-15T15:00:00Z').then(function (pg) {
+      eq('an Early Alumnus request nobody has decided', marks(pg).updates, '1 request to decide');
+    }),
+    real('boss', withNew(Object.assign({}, clean, { updates: { S27: all }, updateMarks: LISTED, terms: { F26: { status: 'closed' }, S27: { startDate: '2027-01-11', duesChargedAt: '2027-02-20T12:00:00Z' } }, pledgeClasses: { x: { termId: 'S27', label: 'Example class' } },
+      events: { F26: clean.events.F26, S27: { a: { title: 'Chapter 1', cal: 'x' } } }, changeLog: { S27: { a: { type: 'backup', where: 'F26' }, b: { type: 'photos', where: 'F26' } } } })), '2027-02-25T15:00:00Z').then(function (pg) {
+      eq('everything done', [Object.keys(marks(pg)).filter(function (k) { return marks(pg)[k] !== 'Done'; }), pg.text('help-count')], [[], '16 of 16 done']);
+    }),
+    real('boss', withNew(Object.assign({}, clean, { changeLog: { S27: { a: { type: 'backup', where: 'S27' }, b: { type: 'photos', where: 'S26' } } }, pledgeClasses: { x: { termId: 'F26' } } })), '2027-01-15T15:00:00Z').then(function (pg) {
+      eq('a backup, photos or a class of another semester do not count', [marks(pg).backup, marks(pg).photos, marks(pg).pledges], ['', '', '']);
+    }),
+    real('boss', withNew(clean), '2027-01-15T15:00:00Z', ['ledger', 'updates', 'minutesDrafts', 'changeLog', 'pdHours']).then(function (pg) {
+      eq('what cannot be read has no mark, never a wrong one', [marks(pg).money, marks(pg).updates, marks(pg).apply, marks(pg).rolls, marks(pg).hours, marks(pg).excuses, marks(pg).start], ['', '', '', '', '', 'Done', 'Done']);
+    }),
+    real('hours', withNew(clean), '2027-01-15T15:00:00Z').then(function (pg) {
+      eq('a chair whose guide this is not: only what every brother can read', Object.keys(marks(pg)).filter(function (k) { return marks(pg)[k]; }), ['window', 'start']);
+      eq('and no count of steps they cannot see', pg.text('help-count'), '');
+    })
+  ]);
+}
+
 Promise.all([
   open('cash').then(function (pg) {
     eq('a Treasurer: the semester and Treasurer guides first', outline(pg), ['Your part: semester, treasurer', 'Other officers: service', 'The site: trouble']);
@@ -161,6 +232,8 @@ Promise.all([
   open('boss', { now: '2027-01-20T15:00:00Z', db: { settings: { currentTerm: 'S27' }, terms: { S27: { startDate: '2027-01-11' } }, events: { S27: { a: { title: '1' }, b: { title: '2' }, c: { title: '3' }, d: { title: '4' }, e: { title: '5' } } } } }).then(function (pg) { eq('five made by hand are', chips(pg)[2], true); }),
   open('boss', { now: '2027-04-20T15:00:00Z', db: { settings: { currentTerm: 'S27' }, terms: { S27: { startDate: '2027-01-11' } } } }).then(function (pg) { eq('later in the semester, past the national invoice, it is about the next one', [pg.$('semester').querySelector('h2').textContent, chips(pg)[1]], ['Start Fall 2027', false]); })
 ]).then(function () {
+  return steps();
+}).then(function () {
   console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'help tests ok, ' + pass + ' checks.');
   process.exit(fail ? 1 : 0);
 }).catch(function (e) { console.log('FAIL: ' + (e && e.stack || e)); process.exit(1); });

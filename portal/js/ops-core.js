@@ -62,7 +62,10 @@
       fundraising_director:      { label: 'Fundraising Director',      group: 'director', order: 42, perms: {} },
       public_relations_director: { label: 'Public Relations Director', group: 'director', order: 43, perms: {} },
       recruitment_director:      { label: 'Recruitment Director',      group: 'director', order: 44, perms: {} },
-      yearbook_director:         { label: 'Yearbook Director',         group: 'director', order: 45, perms: {} }
+      yearbook_director:         { label: 'Yearbook Director',         group: 'director', order: 45, perms: {} },
+      // They help the Marshal with the pledge class and get the same pledge page (owner's decision, December 2026).
+      pledge_aunt:               { label: 'Pledge Aunt',               group: 'director', order: 46, perms: { pledges: true } },
+      pledge_uncle:              { label: 'Pledge Uncle',              group: 'director', order: 47, perms: { pledges: true } }
     },
     statuses: {
       pending:   { label: 'Pending approval', order: 0, countsAsActive: false, chargedDues: false, votes: false },
@@ -1314,8 +1317,7 @@
 
   /**
    * The first and last day Semester Setup fills in for a term, a suggestion to check: { start, end }. Spring: the second
-   * Monday of January to the first Friday of May. Fall: the third Monday of August to the second Friday of December. No day
-   * for the dues: late fees count from it, so it is only ever the real one, from the national invoice.
+   * Monday of January to the first Friday of May. Fall: the third Monday of August to the second Friday of December.
    */
   function termDateDefaults(id) {
     var m = TERM_RE.exec(String(id));
@@ -1326,9 +1328,8 @@
   }
 
   /**
-   * null when these are possible days for a term, else the message that names the wrong one and why. x: { id, start, end,
-   * due (may be ''), today }. The start lies in the semester (January to May, August to December), the end after it in the
-   * same half year; the dues date after today, not before the month the semester starts in, and not after its end.
+   * null when these are possible days for a term, else the message that names the wrong one and why. x: { id, start, end }.
+   * The start lies in the semester (January to May, August to December), the end after it in the same half year.
    */
   function termDatesProblem(x) {
     var m = TERM_RE.exec(String(x.id)), name = termName(x.id);
@@ -1343,11 +1344,6 @@
     if (!isDay(x.end)) return 'Ends is not a date.';
     if (x.end <= x.start) return 'Ends: ' + fmtDate(x.end) + ' is not after the first day, ' + fmtDate(x.start) + '.';
     if (x.end > y + (spring ? '-06-30' : '-12-31')) return 'Ends: ' + fmtDate(x.end) + ' is too late for ' + name + '. Pick a day up to ' + (spring ? 'June 30, ' : 'December 31, ') + y + '.';
-    if (!x.due) return null;
-    if (!isDay(x.due)) return 'Dues due is not a date.';
-    if (x.due <= x.today) return 'Dues due: ' + fmtDate(x.due) + ' is not after today. Pick a later day, so that nobody owes late fees at once.';
-    if (x.due < x.start.slice(0, 8) + '01') return 'Dues due: ' + fmtDate(x.due) + ' is before the month ' + name + ' starts in.';
-    if (x.due > x.end) return 'Dues due: ' + fmtDate(x.due) + ' is after the last day of ' + name + ', ' + fmtDate(x.end) + '.';
     return null;
   }
 
@@ -1479,7 +1475,7 @@
   /**
    * The ONE rule for "has a dues charge": the brother's unreversed dues charge of this kind, from his ledgerSummary
    * (reversed charges are dropped from it). kind: 'brother' (dues, not PNM or late) or 'pnm'. The chapter's own charge
-   * under its fixed key (dues_{term} or pnmdues_{term}, written by Semester Setup and Charge dues) comes first, so a
+   * under its fixed key (dues_{term} or pnmdues_{term}, written by Charge dues) comes first, so a
    * Treasurer fee whose free-text name holds "dues" ("National dues") is never taken for it; with no such key, the
    * first charge whose item reads as dues (the Fall 2026 sheet copy, or a fee charged after the dues were reversed).
    * Returns the charge or null.
@@ -1540,7 +1536,7 @@
     });
     var amount = sum.balance;
     var charge = amount > 0.005 ? {
-      type: 'charge', item: opts.fromLabel + ' balance', amount: amount, dueDate: opts.dueDate || null, date: day,
+      type: 'charge', item: opts.fromLabel + ' balance', amount: amount, dueDate: null, date: day,
       accruesLate: false, demeritsIfLate: 0, carriedFrom: opts.fromTerm
     } : null;
     return { amount: amount, carried: carried, charge: charge };
@@ -1601,7 +1597,7 @@
     var ledger = input.ledger || {};
     Object.keys(ledger).forEach(function (uid) {
       var mine = ledger[uid] || {};
-      var K = carryEntries(mine, input.settings, { asOf: today, date: today, fromTerm: old, fromLabel: input.fromLabel || old, toTerm: id, dueDate: input.dueDate || null });
+      var K = carryEntries(mine, input.settings, { asOf: today, date: today, fromTerm: old, fromLabel: input.fromLabel || old, toTerm: id });
       if (!(K.amount > 0.005)) return;
       safe(uid);
       // A fresh key must miss the ledger AND every other carried key of this brother: charges c and c_2 with a
@@ -2120,29 +2116,12 @@
   }
 
   /**
-   * The uids Start charges brother dues for newTerm, in directory order: his status in newTerm (the `to` of his entry in
-   * changes, else his directory status) pays dues (paysDues: a status with chargedDues, not on pledge rules in newTerm),
-   * and never a brother whose Early Alumnus request for newTerm is approved (earlyAlum/{newTerm}/{uid}.decision,
-   * earlyAlumApproved), even when his status change was left out. changes: startStatusChanges; earlyAlum: by uid; any
-   * may be null.
-   */
-  function startDuesPayers(directory, changes, earlyAlum, newTerm, settings) {
-    var dir = isObj(directory) ? directory : {}, ea = isObj(earlyAlum) ? earlyAlum : {}, to = {};
-    (changes || []).forEach(function (c) { if (isObj(c) && typeof c.uid === 'string' && typeof c.to === 'string') to[c.uid] = c.to; });
-    return Object.keys(dir).filter(function (uid) {
-      var d = dir[uid];
-      if (!isObj(d) || earlyAlumApproved(ea[uid], null)) return false;
-      return paysDues({ status: own(to, uid) ? to[uid] : d.status, pledgedIn: d.pledgedIn }, newTerm, settings);
-    });
-  }
-
-  /**
    * The uids whose service shortfall Start may carry into the new term as a roll-over, in directory order: BOTH his
    * directory status (the closing term's, before Start) and his status in the new term (the `to` of his entry in
    * changes, else his directory status) count as active (isActiveStatus), and never a brother whose Early Alumnus
    * request for the new term is approved (earlyAlumApproved), even when his status change was left out. So a brother
-   * Start makes Co-op, Abroad or Alumni carries none, as when his status was set by hand before Start (the new status,
-   * which dues follow too), and one Start brings back from Co-op or Abroad carries none either (the closing status:
+   * Start makes Co-op, Abroad or Alumni carries none, as when his status was set by hand before Start (the new
+   * status), and one Start brings back from Co-op or Abroad carries none either (the closing status:
    * he owed no service that term, though computeDemerits, which ignores status, would count him short). Who is on
    * pledge rules is computeDemerits' business (it carries nothing for him). changes: startStatusChanges (null: the
    * stored statuses); earlyAlum: by uid; any may be null.
@@ -2242,10 +2221,10 @@
 
   /**
    * The one rule for "an approved Early Alumnus in this term, so he pays the Early Alumnus fee and never brother dues",
-   * shared by Start (startDuesPayers) and the Treasurer's Charge dues: his decision (earlyAlum/{term}/{uid}, when it can
-   * be read; null otherwise) is 'approved', or his ledgerSummary for the term (null when not given) holds an unreversed
-   * Early Alumnus fee (an approval charges it; a denial reverses it). The ledger alone serves a finance holder who
-   * cannot read the decisions.
+   * used by the Treasurer's Charge dues, and by Start for the roll-overs (startCarryUids): his decision
+   * (earlyAlum/{term}/{uid}, when it can be read; null otherwise) is 'approved', or his ledgerSummary for the term (null
+   * when not given) holds an unreversed Early Alumnus fee (an approval charges it; a denial reverses it). The ledger
+   * alone serves a finance holder who cannot read the decisions.
    */
   function earlyAlumApproved(eaRec, summary) {
     if (isObj(eaRec) && eaRec.decision === 'approved') return true;
@@ -2299,7 +2278,7 @@
    * Treasurer what to do), otherDues (earlyAlumEntries': fees named "... dues" that stay), feeReversal,
    * duesStayReversed (a denial after an approval: his dues_{term} charge is reversed in the ledger and stays so),
    * noDuesCharge (a denial after an approval: he has no dues_{term} charge at all, reversed or not, as when he was
-   * approved before Start, which charges no dues to an approved Early Alumnus) }.
+   * approved before the dues were charged: Charge dues leaves out an approved Early Alumnus) }.
    * Throws, so nothing is written, on a bad input, a meeting date after today, approving him twice, earlyAlumEntries'
    * refusals, or a fee to undo that has a payment or carry on it.
    */
@@ -2362,7 +2341,7 @@
       // Read from the ledger, not from the last record: an approval after a denial reverses nothing (the dues are
       // already reversed), so its record holds no duesReversalKey, yet the dues stay reversed.
       out.duesStayReversed = keyReversed(ledger, 'dues_' + term);
-      // Approved before the term started: Start charged him no dues (startDuesPayers), so he may have none at all.
+      // Approved before the dues were charged: Charge dues leaves him out (earlyAlumApproved), so he may have none at all.
       out.noDuesCharge = !out.duesStayReversed && !termDuesCharge(ledgerSummary(ledger, input.settings, { asOf: today }), term);
     }
     return out;
@@ -2580,7 +2559,7 @@
     updateReturnPath: updateReturnPath,
     nextStatus: nextStatus,
     statusChanges: statusChanges,
-    brotherListDiff: brotherListDiff,
+    brotherListDiff: brotherListDiff, sameListCell: sameListCell,
     listText: listText,
     formulaLike: formulaLike,
     listNameMatches: listNameMatches,
@@ -2590,7 +2569,6 @@
     earlyAlumRequests: earlyAlumRequests,
     statusesToApply: statusesToApply,
     startStatusChanges: startStatusChanges,
-    startDuesPayers: startDuesPayers,
     startCarryUids: startCarryUids, startRollovers: startRollovers, startPeople: startPeople, awaySpells: awaySpells,
     earlyAlumApproved: earlyAlumApproved,
     adminsAfter: adminsAfter, lastAdminRefusal: lastAdminRefusal,

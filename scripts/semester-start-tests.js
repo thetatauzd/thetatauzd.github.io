@@ -7,22 +7,23 @@
  * Every write lands in the in-memory store; nothing touches the live database, and Start is never pressed on the site.
  * Checks:
  *   - the preview lists OpsCore.startStatusChanges for the new term (an update, an Early Alumnus approval, a passed
- *     graduation), never a change older than a later change by hand, and counts dues on the NEW statuses;
+ *     graduation), never a change older than a later change by hand;
  *   - an admin's Start: ONE update holding users, directory and statusHistory (PortalOps.userWrites) and
  *     updateMarks/{new}/{uid} appliedAt, appliedBy, appliedByName, appliedStatus for each change, beside the closing
- *     writes; dues by the new statuses, never to an approved Early Alumnus; an earlyalum_* entry is left alone; an
- *     officer's earlier mark (enteredBy) stays;
+ *     writes; an earlyalum_* entry is left alone; an officer's earlier mark (enteredBy) stays;
+ *   - no Start charges dues (the Treasurer does): no dues_* entry, no duesChargedAt, no duesDueDate, no field for them, and
+ *     no amount in the preview or the question; a change in who would pay them does not make a preview stale;
  *   - a non-admin starter (settings, finance, members): while statuses change only an admin can start (no Start
- *     button, and a Start pressed anyway writes nothing), so the statuses, the dues Start charges and the Treasurer page
- *     never disagree; with no status change he starts, with no users, directory, statusHistory or updateMarks path;
+ *     button, and a Start pressed anyway writes nothing); with no status change he starts, with no users, directory,
+ *     statusHistory or updateMarks path;
  *   - a read that is refused or fails (the rules not published, or a settings holder without members): Start is held
  *     for everyone, admin included, with the cause in plain words (no Start button, and a Start pressed anyway writes
- *     nothing), and nobody is sent to charge dues by hand; a read that fails only at Start stops Start (nothing written);
+ *     nothing); a read that fails only at Start stops Start (nothing written);
  *   - roll-overs need the status now and the new status to count as active (OpsCore.startCarryUids): none for a
  *     brother Start makes Co-op or Alumni, an approved Early Alumnus, or one back from Co-op or Abroad (he owed no
  *     service in the closing term); the preview's list is what Start writes;
- *   - Start reads the statuses again and stops (nothing written, Preview again) when the changes, the dues or the
- *     roll-overs differ from the preview, so it never changes what the officer was not shown;
+ *   - Start reads the statuses again and stops (nothing written, Preview again) when the changes or the roll-overs differ
+ *     from the preview, so it never changes what the officer was not shown;
  *   - the hints: a starter without finance is sent to an admin; a graduate is kept by filling in his update while the
  *     window is open, else by opening the window on this page first and then filling it in, or by setting him back on
  *     User Management after Start;
@@ -34,7 +35,7 @@
  *     they were away) and the new Alumni who keep access; what is still open includes events with no roll and the update window;
  *   - Start works everything out again and stops when it differs from the preview; the roll-overs it writes for a chapter
  *     with everybody in it are the ones main wrote before all this;
- *   - the days of the current semester can be changed; five semesters in a row fill themselves in, but never the dues date;
+ *   - the days of the current semester can be changed; five semesters in a row fill themselves in;
  *   - whoever is still away and sent no update is named; an event typed while Create saves stays in the list; a name or a
  *     title with HTML in it is only text; a save the rules refuse can be tried again.
  * Every name and roll is invented.
@@ -50,8 +51,8 @@ function src(rel) { return fs.readFileSync(path.join(root, rel), 'utf8'); }
 var SEM_HTML = src('portal/semester.html');
 var CORE = src('portal/js/ops-core.js'), OPSDB = src('portal/js/ops-db.js'), MEMBERS = src('portal/js/members-db.js'), CALENDAR = src('portal/js/calendar-core.js'), SEM_JS = src('portal/js/semester.js');
 var pass = 0, fail = 0;
-// The clock every page and check here goes by (Start refuses a dues date that has passed, so the real date would break
-// these tests one day). A test of another day sets clock.
+// The clock every page and check here goes by (what the page shows depends on the day, so the real date would break these
+// tests one day). A test of another day sets clock.
 var RealDate = global.Date, NOW = '2026-12-28T17:00:00.000Z', clock = NOW;
 function Date(a, b, c, d, e, f) {
   var n = arguments.length;
@@ -281,16 +282,14 @@ function page(opts) {
     text: function (id) { return $(id) ? $(id).textContent : null; },
     hidden: function (id) { return $(id).classList.contains('hidden'); },
     q: function (sel) { return queryAll(rootEl, sel); },
-    /** Fills the new term's days (starting Jan 11, dues due Feb 1 unless given) and presses Preview. */
+    /** Fills the new term's days (starting Jan 11 unless given) and presses Preview. */
     preview: function (o) {
       o = o || {};
       $('nt-start').value = o.start || '2027-01-11'; $('nt-end').value = o.end || '2027-05-07';
-      $('nt-due').value = o.due === undefined ? '2027-02-01' : o.due;
-      if (o.dues === false) { $('nt-dues').checked = false; }
       $('btn-preview-term').fire('click');
       return flush();
     },
-    start: function () { $('btn-start-term').fire('click'); return flush(); },
+    start: function () { $('btn-start-term').fire('click'); return flush().then(function () { if (pg.startUpdate()) STARTS.push(pg.startUpdate()); }); },
     /** The names under one heading of the preview (nt-zero, nt-pledges, nt-carriers, nt-alumni), in order; [] when it is not there. */
     group: function (id) {
       var box = $(id); if (!box) return [];
@@ -321,7 +320,13 @@ function flush() {
   return new Promise(function (resolve) { (function tick() { if (++n > 12) return resolve(); setImmediate(tick); })(); });
 }
 function keys(u, prefix) { return Object.keys(u || {}).filter(function (k) { return k.indexOf(prefix) === 0; }).sort(); }
-function duesPaths(u) { return keys(u, 'ledger/S27/').filter(function (k) { return /\/dues_S27$/.test(k); }); }
+var STARTS = [];   // the update of every Start in this file that went ahead, looked at once more at the end
+/** Whatever an update holds that charges dues or sets a day for them: Start writes none of it. */
+function duesIn(u) {
+  var out = Object.keys(u || {}).filter(function (k) { return /\/(pnm)?dues_[^/]*$|\/dues(ChargedAt|DueDate)$/.test(k); });
+  keys(u, 'terms/').forEach(function (k) { ['duesChargedAt', 'duesDueDate'].forEach(function (f) { if (u[k] && typeof u[k] === 'object' && f in u[k]) out.push(k + '/' + f); }); });
+  return out;
+}
 function nested(u) {   // pairs where one path holds another (Firebase refuses the whole update)
   var ks = Object.keys(u || {}).sort(), out = [];
   for (var i = 0; i + 1 < ks.length; i++) if (ks[i] === ks[i + 1] || ks[i + 1].indexOf(ks[i] + '/') === 0) out.push(ks[i] + ' > ' + ks[i + 1]);
@@ -341,16 +346,16 @@ function person(nm, roll, status, extra) {
 var EA_FEE = { type: 'charge', item: 'Early Alumnus fee', amount: 90, dueDate: '2027-01-31', date: '2026-12-12', accruesLate: true, demeritsIfLate: 0, createdBy: 'AD1', createdByName: 'Jordan Admin', createdAt: '2026-12-12T15:00:00.000Z' };
 function world() {
   var dir = {
-    U1: person('Avery Quill', '501', 'active'),       // sends Co-op (an officer entered it): Co-op, no dues
-    U2: person('Blake Fenn', '502', 'coop'),          // sends Active: Active, dues
-    U3: person('Casey Dune', '503', 'active'),        // no update, graduated in F26: Alumni, no dues
-    U4: person('Drew Elm', '504', 'active'),          // Early Alumnus approved before Start (his fee is charged): Alumni, no dues
-    U5: person('Emery Gale', '505', 'active'),        // sent Abroad, then an admin set his status by hand: stays Active, dues
-    U6: person('Finley Hart', '506', 'pnm'),          // pledge: no change, no brother dues
+    U1: person('Avery Quill', '501', 'active'),       // sends Co-op (an officer entered it): Co-op
+    U2: person('Blake Fenn', '502', 'coop'),          // sends Active: Active
+    U3: person('Casey Dune', '503', 'active'),        // no update, graduated in F26: Alumni
+    U4: person('Drew Elm', '504', 'active'),          // Early Alumnus approved before Start (his fee is charged): Alumni
+    U5: person('Emery Gale', '505', 'active'),        // sent Abroad, then an admin set his status by hand: stays Active
+    U6: person('Finley Hart', '506', 'pnm'),          // pledge: no change
     U7: person('Gray Isles', '507', 'alumnus'),       // Alumni
-    U8: person('Harper Jun', '508', 'active'),        // graduates in S28, no update; owes F26 dues (carried): dues
-    U9: person('Indigo Kade', '509', 'active'),       // Early Alumnus approved, then set Active by hand: stays Active, still no dues
-    U10: person('Jules Lark', '510', 'active', { pledgedIn: 'F26' })   // initiated in F26: dues in S27
+    U8: person('Harper Jun', '508', 'active'),        // graduates in S28, no update; owes F26 dues (carried)
+    U9: person('Indigo Kade', '509', 'active'),       // Early Alumnus approved, then set Active by hand: stays Active
+    U10: person('Jules Lark', '510', 'active', { pledgedIn: 'F26' })   // initiated in F26
   };
   var users = {};
   Object.keys(dir).forEach(function (uid) {
@@ -387,7 +392,6 @@ function world() {
     }
   };
 }
-var DUES_AT_START = ['ledger/S27/U10/dues_S27', 'ledger/S27/U2/dues_S27', 'ledger/S27/U5/dues_S27', 'ledger/S27/U8/dues_S27'];
 var ROWS = ['Avery Quill -> Co-op | Now Active | Their update Dec 10', 'Blake Fenn -> Active | Now Co-op | Their update Dec 10',
   'Casey Dune -> Alumni | Now Active | Graduation passed', 'Drew Elm -> Alumni | Now Active | Early Alumnus approved Dec 12'];
 
@@ -403,15 +407,15 @@ t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
     eq('admin preview: the lead says Start changes them, and how to keep a graduate\'s status',
       [/^4 statuses change at the start of Spring 2027, .* Start changes them and logs each in the status history\. A graduation comes from the graduation term on their profile: to keep the status, fill in their update on the Brother updates page before Start\.$/.test(p.text('nt-st-line')),
         p.q('#nt-st-line a').map(function (a) { return a.getAttribute('href'); })], [true, ['/portal/brother-updates']]);
-    eq('admin preview: dues go by the new statuses (not to Co-op, a graduate, an Early Alumnus or a pledge)',
-      p.text('nt-duesline').trim(), '4 brothers would be charged dues of $250, due Feb 1, 2027, going by the Spring 2027 statuses.');
+    eq('admin preview: no field or line for the dues and no amount of them; the page says who charges them',
+      [p.$('nt-due'), p.$('nt-dues'), p.$('nt-duesline'), /charged dues|\$250/.test(p.text('nt-preview')), /Start charges no dues\. The Treasurer charges them on the Treasurer page/.test(p.text('card-newterm'))], [null, null, null, false, true]);
     return p.start();
   }).then(function () {
     var u0 = p.startUpdate(), u = u0 || {}, c = p.log.confirms[p.log.confirms.length - 1];
-    eq('admin Start: the question: it cannot be undone, the days, who carries, the dues, the statuses, the balances', c,
+    eq('admin Start: the question: it cannot be undone, the days, who carries, that no dues are charged, the statuses, the balances', c,
       'Close Fall 2026 and start Spring 2027? This cannot be undone.\n\nSpring 2027 runs from Jan 11, 2027 to May 7, 2027.\n2 brothers carry demerits in, everyone else starts at 0.\n' +
-      '4 brothers are charged dues of $250, due Feb 1, 2027.\n4 statuses change as the preview lists.\nUnpaid balances move over from Fall 2026.');
-    eq('admin Start: ONE update, success', [p.db.log.updates.length, !!u0, /^Started Spring 2027\. 4 statuses changed\. Now schedule its events\.$/.test(p.text('nt-status')), p.$('nt-status').className], [1, true, true, 'status-line success']);
+      'No dues are charged: the Treasurer does that on the Treasurer page.\n4 statuses change as the preview lists.\nUnpaid balances move over from Fall 2026.');
+    eq('admin Start: ONE update, success', [p.db.log.updates.length, !!u0, /^Started Spring 2027\. 4 statuses changed\. Now put its events on the site\.$/.test(p.text('nt-status')), p.$('nt-status').className], [1, true, true, 'status-line success']);
     eq('admin Start: no path in the update holds another', nested(u), []);
     eq('admin Start: users, directory and statusHistory for exactly the four changes',
       [keys(u, 'users/'), keys(u, 'directory/'), keys(u, 'statusHistory/').map(function (k) { return k.split('/')[1]; })],
@@ -431,15 +435,16 @@ t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
       ['AD1', 'Jordan Admin', 'coop', true, 'string', 'EX1', 'Riley Exec']);
     eq('admin Start: an applied mark for each change, leaf paths only', keys(u, 'updateMarks/'),
       ['U1', 'U2', 'U3', 'U4'].reduce(function (a, uid) { return a.concat(['appliedAt', 'appliedBy', 'appliedByName', 'appliedStatus'].map(function (f) { return 'updateMarks/S27/' + uid + '/' + f; })); }, []).sort());
-    eq('admin Start: dues by the new statuses, never an approved Early Alumnus (U4, U9)', duesPaths(u), DUES_AT_START);
+    eq('admin Start: no dues: the new semester\'s ledger gets the carried balance and nothing else', [duesIn(u), keys(u, 'ledger/S27/')], [[], ['ledger/S27/U8/balance_F26']]);
     eq('admin Start: the Early Alumnus fee in S27 is left alone, and nothing else is written for him or U9 in the ledger',
       [p.db.read('ledger/S27/U4/earlyalum_S27'), keys(u, 'ledger/S27/U4/'), keys(u, 'ledger/S27/U9/')], [EA_FEE, [], []]);
-    eq('admin Start: the closing writes are still there (F26 closed, the carried balance, the new term with duesChargedAt)',
-      [p.db.read('terms/F26/status'), p.db.read('settings/currentTerm'), !!p.db.read('ledger/S27/U8/balance_F26'), typeof p.db.read('terms/S27/duesChargedAt'), p.db.read('terms/F26/pnm')],
-      ['closed', 'S27', true, 'string', { U6: true, U10: true }]);
+    var bal = u['ledger/S27/U8/balance_F26'] || {};
+    eq('admin Start: the closing writes are still there (F26 closed, the carried balance, with no due date and no late fees)',
+      [p.db.read('terms/F26/status'), p.db.read('settings/currentTerm'), bal.amount >= 250, bal.dueDate, bal.accruesLate, p.db.read('terms/F26/pnm')],
+      ['closed', 'S27', true, null, false, { U6: true, U10: true }]);
     var logged = p.db.read('changeLog/S27'), line = logged && logged[Object.keys(logged)[0]].detail;
-    eq('admin Start: the change log counts the roll-overs, the balances and the statuses', line, 'Started Spring 2027 from Fall 2026: 2 roll-overs, dues charged, 1 balance carried, 4 statuses changed');
-    eq('admin Start: the new semester is stored with its name, which nobody typed', [p.db.read('terms/S27/label'), p.db.read('terms/S27/startDate'), p.db.read('terms/S27/endDate'), p.db.read('terms/S27/duesDueDate')], ['Spring 2027', '2027-01-11', '2027-05-07', '2027-02-01']);
+    eq('admin Start: the change log counts the roll-overs, the balances and the statuses', line, 'Started Spring 2027 from Fall 2026: 2 roll-overs, 1 balance carried, 4 statuses changed');
+    eq('admin Start: the new semester is stored with its name, which nobody typed', [p.db.read('terms/S27/label'), p.db.read('terms/S27/startDate'), p.db.read('terms/S27/endDate')], ['Spring 2027', '2027-01-11', '2027-05-07']);
     // After Start the Brother updates screen (statusesToApply on the same data) has nothing left to apply.
     var C = p.C, d = p.db.read('directory'), ups = p.db.read('updates/S27'), ea = p.db.read('earlyAlum/S27');
     eq('after Start the Brother updates screen has nothing to apply',
@@ -528,7 +533,7 @@ t(function () { return page({ me: EXEC, world: quietWorld() }).then(function (p)
   });
 }); });
 t(function () {
-  // During the confirm (dues unticked, so who pays is not compared): Harper Jun's Early Alumnus is approved with a date
+  // During the confirm: Harper Jun's Early Alumnus is approved with a date
   // before a change by hand, so his status change is left out and the list is the same, but he no longer takes a roll-over.
   var late = function (m, db) {
     var r = db.firebase.database();
@@ -537,7 +542,7 @@ t(function () {
     return true;
   };
   return page({ me: ADMIN, world: world(), confirm: late }).then(function (p) {
-    return p.preview({ dues: false }).then(function () { return p.start(); }).then(function () {
+    return p.preview().then(function () { return p.start(); }).then(function () {
       eq('roll-overs: one in the preview that Start would no longer write stops Start (nothing written, Preview again)',
         [p.db.log.updates.length, p.text('nt-status'), p.db.read('rollover/S27/U8')], [0, 'What Start changes in Spring 2027 is different now from the preview, so nothing was started. Press Preview again.', null]);
     });
@@ -548,7 +553,7 @@ t(function () {
 var SETTINGS_ONLY = { uid: 'TC1', name: 'Tatum Chair', email: 'tc1@example.com', role: 'brother', perms: { settings: true, members: true } };
 t(function () { return page({ me: SETTINGS_ONLY, world: world() }).then(function (p) {
   eq('no finance: the hint asks an admin to start, not the Treasurer', [p.hidden('nt-finance-hint'), p.text('nt-finance-hint')],
-    [false, 'Unpaid balances stay in Fall 2026 and are not carried. If anyone owes, ask an admin to start the semester. The Treasurer can charge dues after you start.']);
+    [false, 'Unpaid balances stay in Fall 2026 and are not carried. If anyone owes, ask an admin to start the semester.']);
 }); });
 var GRAD_OPEN = 'A graduation comes from the graduation term on their profile: to keep the status, fill in their update on the Brother updates page before Start.';
 var GRAD_CLOSED = 'A graduation comes from the graduation term on their profile. The Spring 2027 update window is not open, so nobody can fill in an update for them yet. To keep the status, open the Spring 2027 update window on this page first (the Brother updates card above), then fill in their update with the new graduation term on the Brother updates page before Start, or set them back on User Management after Start.';
@@ -575,9 +580,8 @@ t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
 }); });
 
 // ── 2. A non-admin starter (settings, finance and members). Only an admin may write users, so while statuses change
-// only an admin can start: Start changes them and charges dues by them in one step, and the Treasurer page (which
-// goes by the stored statuses) never disagrees with what Start charged, nor misses a graduation Start left. ──
-var EXEC_HELD = 'Only an admin can change statuses, so only an admin can start Spring 2027: Start changes them and charges dues by them in one step. Ask the Regent, the Vice-Regent or the Standards Chair to start it.';
+// only an admin can start: otherwise a graduation would be left out and listed nowhere afterwards. ──
+var EXEC_HELD = 'Only an admin can change statuses, so only an admin can start Spring 2027. Ask the Regent, the Vice-Regent or the Standards Chair to start it.';
 t(function () { return page({ me: EXEC, world: world() }).then(function (p) {
   return p.preview().then(function () {
     var line = p.text('nt-st-line');
@@ -586,7 +590,7 @@ t(function () { return page({ me: EXEC, world: world() }).then(function (p) {
       [line.slice(line.indexOf('Only an admin'), line.indexOf(' A graduation comes')), p.hidden('btn-start-term')], [EXEC_HELD, true]);
     return p.start();   // the hidden button pressed anyway (a stale page, the console)
   }).then(function () {
-    eq('exec Start pressed anyway: no confirm, nothing written, the reason shown, statuses and dues unchanged',
+    eq('exec Start pressed anyway: no confirm, nothing written, the reason shown, statuses and balances unchanged',
       [p.log.confirms.length, p.db.log.updates.length, p.text('nt-status'), p.$('nt-status').className, p.db.read('settings/currentTerm'), p.db.read('ledger/S27/U2')],
       [0, 0, EXEC_HELD, 'status-line error', 'F26', null]);
   });
@@ -606,9 +610,8 @@ t(function () { return page({ me: EXEC, world: quietWorld() }).then(function (p)
     var u = p.startUpdate();
     eq('exec, no status changes: ONE update, success, no users, directory, statusHistory or updateMarks path',
       [p.db.log.updates.length, !!u, p.text('nt-status'), keys(u, 'users/'), keys(u, 'directory/'), keys(u, 'statusHistory/'), keys(u, 'updateMarks/')],
-      [1, true, 'Started Spring 2027. Now schedule its events.', [], [], [], []]);
-    eq('exec, no status changes: dues to everyone whose status pays, never the approved Early Alumnus (U9)',
-      duesPaths(u), ['ledger/S27/U1/dues_S27', 'ledger/S27/U10/dues_S27', 'ledger/S27/U3/dues_S27', 'ledger/S27/U4/dues_S27', 'ledger/S27/U5/dues_S27', 'ledger/S27/U8/dues_S27']);
+      [1, true, 'Started Spring 2027. Now put its events on the site.', [], [], [], []]);
+    eq('exec, no status changes: the balance is carried and nobody is charged dues', [duesIn(u), keys(u, 'ledger/S27/')], [[], ['ledger/S27/U8/balance_F26']]);
   });
 }); });
 
@@ -622,16 +625,13 @@ t(function () {
 });
 
 // ── 3. A part that cannot be read: Start is held for everyone, admin included. A Start that cannot read the statuses
-// would apply no graduation (listed nowhere afterwards) and charge no dues, and the Treasurer's Charge dues would then
-// go by the stored statuses, so nothing is started until they can be read. ──
-function blind(cause) { return 'The Spring 2027 status changes cannot be read, so Start is held: without them it cannot tell who graduates or who pays dues. ' + cause + ' Press Preview again once that is fixed.'; }
+// would apply no graduation (listed nowhere afterwards), so nothing is started until they can be read. ──
+function blind(cause) { return 'The Spring 2027 status changes cannot be read, so Start is held: without them it cannot tell who graduates, goes on Co-op or comes back. ' + cause + ' Press Preview again once that is fixed.'; }
 var BLIND_RULES = blind('The database rules for brother updates may not be published yet, or the read failed.');
 var BLIND_ACCESS = blind('Your account does not have Member records access (only an admin can give it), or the database rules for brother updates are not published yet.');
-var BLIND_DUES = ' Dues go by the Spring 2027 statuses, which cannot be read, so who pays them is not known yet.';
 function heldBlind(p, want, label) {
   eq(label + ': the preview says why Start is held, with no list and no Start button',
     [p.hidden('btn-start-term'), p.text('nt-st-line'), p.rows()], [true, want, []]);
-  eq(label + ': the dues line does not send anyone to charge dues by hand', p.text('nt-duesline'), BLIND_DUES);
   return p.start().then(function () {   // the hidden button pressed anyway (a stale page, the console)
     eq(label + ': Start pressed anyway: no confirm, nothing written, the reason shown, F26 still current',
       [p.log.confirms.length, p.db.log.updates.length, p.text('nt-status'), p.$('nt-status').className, p.db.read('settings/currentTerm'), p.db.read('users/U3/status')],
@@ -658,7 +658,7 @@ t(function () {
   var w = world(); w.users.TR1 = { name: 'Taylor Ledger', role: 'brother', status: 'active', perms: TREASURER.perms };
   return page({ me: TREASURER, world: w, denied: ['updates/S27', 'updateMarks/S27', 'earlyAlum/S27'] }).then(function (p) {
     return p.preview().then(function () { return heldBlind(p, BLIND_ACCESS, 'settings and finance without members'); }).then(function () {
-      eq('settings and finance without members: no dues charged and no graduation lost', [p.db.read('ledger/S27'), p.db.read('users/U3/status'), p.db.read('directory/U3/status')],
+      eq('settings and finance without members: nothing new in the ledger and no graduation lost', [p.db.read('ledger/S27'), p.db.read('users/U3/status'), p.db.read('directory/U3/status')],
         [{ U4: { earlyalum_S27: EA_FEE } }, 'active', 'active']);
     });
   });
@@ -669,12 +669,11 @@ t(function () { return page({ me: EXEC, world: world(), denied: ['statusHistory'
 }); });
 t(function () { return page({ me: ADMIN, world: (function () { var w = world(); delete w.updates; delete w.earlyAlum; delete w.memberProfiles; delete w.updateMarks; return w; })() }).then(function (p) {
   return p.preview().then(function () {
-    eq('nothing sent and nothing passed (readable, empty): "No status changes", and dues to everyone whose status pays',
-      [p.text('nt-st-line'), p.rows(), p.text('nt-duesline').trim()], ['No status changes at the start of Spring 2027.', [], '7 brothers would be charged dues of $250, due Feb 1, 2027.']);
+    eq('nothing sent and nothing passed (readable, empty): "No status changes"', [p.text('nt-st-line'), p.rows()], ['No status changes at the start of Spring 2027.', []]);
   });
 }); });
 
-// ── 4. Start reads the statuses again and never changes what the officer was not shown: when the changes or the dues
+// ── 4. Start reads the statuses again and never changes what the officer was not shown: when the changes or the roll-overs
 // differ from the preview it stops (nothing written) and asks for a new Preview, which then shows the fresh list ──
 var STALE_PREVIEW = 'What Start changes in Spring 2027 is different now from the preview, so nothing was started. Press Preview again.';
 t(function () {
@@ -701,9 +700,7 @@ t(function () {
       return p.start();
     }).then(function () {
       var u = p.startUpdate();
-      eq('stale preview: after a new Preview, Start applies that list, and dues follow it',
-        [keys(u, 'users/'), p.db.read('users/U8/status'), duesPaths(u)],
-        [['users/U1', 'users/U3', 'users/U4', 'users/U8'], 'abroad', ['ledger/S27/U10/dues_S27', 'ledger/S27/U5/dues_S27']]);
+      eq('stale preview: after a new Preview, Start applies that list', [keys(u, 'users/'), p.db.read('users/U8/status')], [['users/U1', 'users/U3', 'users/U4', 'users/U8'], 'abroad']);
     });
   });
 });
@@ -734,33 +731,37 @@ t(function () {
     });
   });
 });
-// The list is the same but who pays dues is not: an admin set Harper Jun (no update) to Co-op by hand during the confirm.
-function handCoop(db) {
-  var r = db.firebase.database();
-  r.ref('users/U8/status').set('coop'); r.ref('directory/U8/status').set('coop');
-  r.ref('statusHistory/U8/hand').set({ from: 'active', to: 'coop', at: new Date().toISOString() });
-  return true;
+// The list is the same, but an admin set somebody with no update to Co-op by hand during the confirm: they no longer pay
+// dues. That alone does not matter to Start, a roll-over they no longer carry does.
+function handCoop(uid) {
+  return function (m, db) {
+    var r = db.firebase.database();
+    r.ref('users/' + uid + '/status').set('coop'); r.ref('directory/' + uid + '/status').set('coop');
+    r.ref('statusHistory/' + uid + '/hand').set({ from: 'active', to: 'coop', at: new Date().toISOString() });
+    return true;
+  };
 }
 t(function () {
-  return page({ me: ADMIN, world: world(), confirm: function (m, db) { return handCoop(db); } }).then(function (p) {
+  return page({ me: ADMIN, world: world(), confirm: handCoop('U10') }).then(function (p) {
     return p.preview().then(function () { return p.start(); }).then(function () {
-      eq('same changes, different dues: nothing written, Preview again', [p.db.log.updates.length, p.text('nt-status')], [0, STALE_PREVIEW]);
+      eq('only who would pay dues changed (Jules Lark, now Co-op, carried nothing in): the preview is not stale, Start goes ahead',
+        [p.db.log.updates.length, p.db.read('settings/currentTerm'), p.db.read('users/U10/status'), keys(p.startUpdate(), 'rollover/S27/')], [1, 'S27', 'coop', ROLLS]);
     });
   });
 });
 t(function () {
-  return page({ me: ADMIN, world: world(), confirm: function (m, db) { return handCoop(db); } }).then(function (p) {
-    return p.preview({ dues: false }).then(function () { return p.start(); }).then(function () {
-      eq('dues unticked, roll-overs ticked: Harper Jun, now Co-op, was shown a roll-over Start would no longer write: nothing written, Preview again',
+  return page({ me: ADMIN, world: world(), confirm: handCoop('U8') }).then(function (p) {
+    return p.preview().then(function () { return p.start(); }).then(function () {
+      eq('roll-overs ticked: Harper Jun, now Co-op, was shown a roll-over Start would no longer write: nothing written, Preview again',
         [p.db.log.updates.length, p.text('nt-status')], [0, STALE_PREVIEW]);
     });
   });
 });
 t(function () {
-  return page({ me: ADMIN, world: world(), confirm: function (m, db) { return handCoop(db); } }).then(function (p) {
+  return page({ me: ADMIN, world: world(), confirm: handCoop('U8') }).then(function (p) {
     p.$('nt-rollover').checked = false;
-    return p.preview({ dues: false }).then(function () { return p.start(); }).then(function () {
-      eq('dues and roll-overs unticked: a change in who would pay does not stop Start (it charges no dues and carries no roll-over)',
+    return p.preview().then(function () { return p.start(); }).then(function () {
+      eq('roll-overs unticked: the same change does not stop Start (it carries no roll-over)',
         [p.db.log.updates.length, keys(p.startUpdate(), 'users/').length, keys(p.startUpdate(), 'rollover/')], [1, 4, []]);
     });
   });
@@ -825,7 +826,7 @@ t(function () {
       eq('statusAt after the send: the preview leaves Emery Gale out (the change by hand on Dec 8 came after his Dec 5 answer)', p.rows(), ROWS);
       return p.start();
     }).then(function () {
-      eq('statusAt after the send: he stays Active and pays dues', [p.db.read('users/U5/status'), duesPaths(p.startUpdate()).indexOf('ledger/S27/U5/dues_S27') !== -1], ['active', true]);
+      eq('statusAt after the send: he stays Active', [!!p.startUpdate(), p.db.read('users/U5/status')], [true, 'active']);
     });
   });
 });
@@ -854,9 +855,10 @@ t(function () {
   });
 });
 t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
-  return p.preview({ dues: false }).then(function () { return p.start(); }).then(function () {
-    var u = p.startUpdate() || { 'terms/S27': { duesChargedAt: 'no update' } };
-    eq('dues unticked: the statuses are applied, no dues, no duesChargedAt', [keys(u, 'users/').length, duesPaths(u), 'duesChargedAt' in u['terms/S27']], [4, [], false]);
+  p.$('nt-carry').checked = false;
+  return p.preview().then(function () { return p.start(); }).then(function () {
+    var u = p.startUpdate();
+    eq('balances unticked: the statuses are applied, and nothing at all goes into a ledger', [keys(u, 'users/').length, keys(u, 'ledger/')], [4, []]);
   });
 }); });
 t(function () { return page({ me: ADMIN, world: world(), confirm: false }).then(function (p) {
@@ -1114,7 +1116,7 @@ function everybody() {
   });
   return w;
 }
-var AUG = '2027-08-10T16:00:00.000Z', F27_DAYS = { start: '2027-08-19', end: '2027-12-10', due: '2027-09-02' };
+var AUG = '2027-08-10T16:00:00.000Z', F27_DAYS = { start: '2027-08-19', end: '2027-12-10' };
 var WAS = {
   C3: [15, 'Service shortfall: 2h (2 internal, 0 external) in Spring 2027; PD hours: 0 of 5 in Spring 2027'],
   L1: [4, 'Service shortfall: 8h (0 internal, 8 external) in Spring 2027'],
@@ -1157,7 +1159,7 @@ at(AUG, function () { return page({ me: ADMIN, world: everybody() }).then(functi
     var u = p.startUpdate();
     eq('everybody: the roll-overs Start writes: hours and PD hours, with the name of the semester in the note', rollsOf(u, 'F27'), WAS);
     eq('everybody: the closed semester keeps who was on pledge rules', p.db.read('terms/S27/pnm'), { N1: true, P1: true, P2: true });
-    eq('everybody: the log', p.db.read('changeLog/F27/' + Object.keys(p.db.read('changeLog/F27'))[0]).detail, 'Started Fall 2027 from Spring 2027: 6 roll-overs, dues charged, 1 balance carried, 4 statuses changed');
+    eq('everybody: the log', p.db.read('changeLog/F27/' + Object.keys(p.db.read('changeLog/F27'))[0]).detail, 'Started Fall 2027 from Spring 2027: 6 roll-overs, 1 balance carried, 4 statuses changed');
   });
 }); });
 
@@ -1188,7 +1190,7 @@ at(AUG, function () { return page({ me: ADMIN, world: everybody() }).then(functi
     var u = p.startUpdate(), want = JSON.parse(JSON.stringify(WAS)); delete want.C3;
     eq('ticks: Start writes everyone else and nothing for the one left out', rollsOf(u, 'F27'), want);
     eq('ticks: the question says how many were left out', p.log.confirms[0].split('\n')[3], '5 brothers carry demerits in, everyone else starts at 0. You left out 1 person, who carries nothing.');
-    eq('ticks: the log counts them, with no name', p.db.read('changeLog/F27/' + Object.keys(p.db.read('changeLog/F27'))[0]).detail, 'Started Fall 2027 from Spring 2027: 5 roll-overs, 1 left out, dues charged, 1 balance carried, 4 statuses changed');
+    eq('ticks: the log counts them, with no name', p.db.read('changeLog/F27/' + Object.keys(p.db.read('changeLog/F27'))[0]).detail, 'Started Fall 2027 from Spring 2027: 5 roll-overs, 1 left out, 1 balance carried, 4 statuses changed');
   });
 }); });
 at(AUG, function () { return page({ me: ADMIN, world: everybody() }).then(function (p) {
@@ -1212,7 +1214,7 @@ t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
   }).then(function () {
     var line = p.db.read('changeLog/S27'), said = line[Object.keys(line)[0]].detail;
     eq('roll-over box off: the question, the log and what is written', [p.log.confirms[0].split('\n')[3], said, keys(p.startUpdate(), 'rollover/')],
-      ['The roll-over box is not ticked: nobody carries demerits in, everyone starts at 0.', 'Started Spring 2027 from Fall 2026: nobody carried demerits in (box not ticked), dues charged, 1 balance carried, 4 statuses changed', []]);
+      ['The roll-over box is not ticked: nobody carries demerits in, everyone starts at 0.', 'Started Spring 2027 from Fall 2026: nobody carried demerits in (box not ticked), 1 balance carried, 4 statuses changed', []]);
   });
 }); });
 t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
@@ -1315,22 +1317,14 @@ var ASKED_NOBODY = 'The Spring 2027 update window was never opened, so nobody wa
 // ── 14. The semester is the next one, never typed; the days start as a suggestion and wrong ones are refused by name ──
 t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
   eq('next semester: its name and code are shown, and there is no box for either', [p.text('nt-next'), p.$('nt-id'), p.$('nt-label')], ['Spring 2027 (S27)', null, null]);
-  eq('next semester: suggested days, and none for the dues: late fees would count from a guess', [p.$('nt-start').value, p.$('nt-end').value, p.$('nt-due').value], ['2027-01-11', '2027-05-07', '']);
-  return p.preview({ due: '' }).then(function () {
-    eq('no Dues due: the preview says that nobody is charged now, and who does it later', p.text('nt-duesline'), ' Dues due is empty, so no dues are charged at Start. The Treasurer can charge them later.');
-    return p.start();
-  }).then(function () { eq('no Dues due: Start charges nobody and stores no day', [/\nNo dues are charged\./.test(p.log.confirms[0]), duesPaths(p.startUpdate()), p.db.read('terms/S27/duesDueDate')], [true, [], null]); });
+  eq('next semester: suggested days', [p.$('nt-start').value, p.$('nt-end').value], ['2027-01-11', '2027-05-07']);
 }); });
 t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
   eq('before January 1: no reminder on the page', p.hidden('sm-due'), true);
 }); });
 [['the year is wrong', { start: '2026-01-12' }, 'Starts: Jan 12, 2026 is not in Spring 2027. Pick a day from January to May 2027.'],
   ['the end before the start', { end: '2027-01-04' }, 'Ends: Jan 4, 2027 is not after the first day, Jan 11, 2027.'],
-  ['the end in the next half year', { end: '2027-12-10' }, 'Ends: Dec 10, 2027 is too late for Spring 2027. Pick a day up to June 30, 2027.'],
-  ['dues due last year', { due: '2026-02-01' }, 'Dues due: Feb 1, 2026 is not after today. Pick a later day, so that nobody owes late fees at once.'],
-  ['dues due today', { due: '2026-12-28' }, 'Dues due: Dec 28, 2026 is not after today. Pick a later day, so that nobody owes late fees at once.'],
-  ['dues due before the month it starts in', { due: '2026-12-30' }, 'Dues due: Dec 30, 2026 is before the month Spring 2027 starts in.'],
-  ['dues due next year', { due: '2028-02-01' }, 'Dues due: Feb 1, 2028 is after the last day of Spring 2027, May 7, 2027.']
+  ['the end in the next half year', { end: '2027-12-10' }, 'Ends: Dec 10, 2027 is too late for Spring 2027. Pick a day up to June 30, 2027.']
 ].forEach(function (c) {
   t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
     return p.preview().then(function () { return p.preview(c[1]); }).then(function () {
@@ -1380,12 +1374,12 @@ at(AUG, function () { return page({ me: ADMIN, world: everybody(), confirm: betw
 t(function () { return page({ me: ADMIN, world: world(), confirm: between(function (r) { r.ref('settings/policy/dues/amount').set(275); }) }).then(function (p) {
   return p.preview().then(function () { return p.start(); }).then(function () {
     eq('fresh numbers: the dues amount changed in Chapter Settings after the preview: nothing written', [p.db.log.updates.length, p.text('nt-status')], [0, STALE_PREVIEW]);
-    return p.preview();
-  }).then(function () { eq('fresh numbers: the new preview shows the new amount', /dues of \$275,/.test(p.text('nt-duesline')), true); });
+    return p.preview().then(function () { return p.start(); });
+  }).then(function () { eq('fresh numbers: after a new preview Start goes ahead, and the closed semester keeps the new number', [p.db.log.updates.length, p.db.read('terms/F26/policy/policy/dues/amount')], [1, 275]); });
 }); });
 t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
   return p.preview().then(function () { p.$('btn-draft-add').fire('click'); return p.start(); }).then(function () {
-    eq('fresh numbers: working on the event list after the preview changes nothing: Start goes ahead', [p.db.log.updates.length, p.text('nt-status')], [1, 'Started Spring 2027. 4 statuses changed. Now schedule its events.']);
+    eq('fresh numbers: working on the event list after the preview changes nothing: Start goes ahead', [p.db.log.updates.length, p.text('nt-status')], [1, 'Started Spring 2027. 4 statuses changed. Now put its events on the site.']);
   });
 }); });
 t(function () {
@@ -1472,13 +1466,13 @@ t(function () {
 // closing semester starts the next one at 0, however few hours they have ──
 t(function () {
   var w = world(), chainNames = [['S27', 'Spring 2027', '2026-12-28'], ['F27', 'Fall 2027', '2027-08-05'], ['S28', 'Spring 2028', '2028-01-04'], ['F28', 'Fall 2028', '2028-08-02']];
-  var days = { S27: ['2027-01-11', '2027-05-07', ''], F27: ['2027-08-16', '2027-12-10', ''], S28: ['2028-01-10', '2028-05-05', ''], F28: ['2028-08-21', '2028-12-08', ''] };
+  var days = { S27: ['2027-01-11', '2027-05-07'], F27: ['2027-08-16', '2027-12-10'], S28: ['2028-01-10', '2028-05-05'], F28: ['2028-08-21', '2028-12-08'] };
   w.memberProfiles = {}; w.earlyAlum = {}; w.updateWindows = {}; w.updates = {};
   return chainNames.reduce(function (c, s, i) {
     return c.then(function () {
       clock = s[2] + 'T17:00:00.000Z';
       return page({ me: ADMIN, world: w }).then(function (p) {
-        eq('in a row, ' + s[1] + ': the name, the code and the days', [p.text('nt-next'), p.$('nt-start').value, p.$('nt-end').value, p.$('nt-due').value], [s[1] + ' (' + s[0] + ')'].concat(days[s[0]]));
+        eq('in a row, ' + s[1] + ': the name, the code and the days', [p.text('nt-next'), p.$('nt-start').value, p.$('nt-end').value], [s[1] + ' (' + s[0] + ')'].concat(days[s[0]]));
         p.$('btn-preview-term').fire('click');
         return flush().then(function () { return p.start(); }).then(function () {
           var news = p.group('nt-zero'), u = p.startUpdate() || {}, dir = p.db.read('directory'), old = i ? chainNames[i - 1][0] : 'F26';
@@ -1511,7 +1505,7 @@ t(function () { return Promise.all([page({ me: ADMIN, world: away() }), page({ m
       ['Start leaves them as they are. Is somebody back? Fill in their update on Brother updates (the update window has to be open), then press Preview again.', '/portal/brother-updates']);
     eq('still away: no group when there is nobody, or when the updates cannot be read', [ps[1].$('nt-away'), ps[2].$('nt-away')], [null, null]);
     return p.start();
-  }).then(function () { eq('still away: Start leaves them as they are, without dues', [ps[0].db.read('users/U11/status'), ps[0].db.read('users/U12/status'), ps[0].db.read('ledger/S27/U11')], ['coop', 'abroad', null]); });
+  }).then(function () { eq('still away: Start leaves them as they are, with nothing in the ledger', [ps[0].db.read('users/U11/status'), ps[0].db.read('users/U12/status'), ps[0].db.read('ledger/S27/U11')], ['coop', 'abroad', null]); });
 }); });
 
 // ── 20. A sign-up approved just before Start had no way to send hours: said in their row ──
@@ -1585,6 +1579,8 @@ t(function () {
     });
   });
 });
+
+t(function () { eq('every Start that went ahead in this file: no dues entry, no duesChargedAt, no duesDueDate', [STARTS.length > 20, STARTS.map(duesIn).filter(function (x) { return x.length; })], [true, []]); });
 
 chain.then(function () {
   console.log('');

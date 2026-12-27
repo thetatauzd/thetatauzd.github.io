@@ -15,9 +15,10 @@
  *       ledger entries for ONE update; when an admin approves in the current term his status (Alumni) goes in that same
  *       update through PortalOps.saveUser. If his dues were already paid nothing is reversed and the page says what the
  *       Treasurer must do. A denial after an approval says when he has no dues charge in the term at all (approved
- *       before Start, which charges an approved Early Alumnus no dues), so the Treasurer charges them.
+ *       before the dues were charged, which leaves out an approved Early Alumnus), so the Treasurer charges them.
  *       Everyone's status now, what his update says (with a link to change it for him while the window is open), and
  *       what comes next.
+ *   - tab Sent: everybody who sent one, the last one first, with the day, the answer and who entered it for them;
  *   - tab Not sent yet, with a link to fill one in for him while the window is open;
  *   - tab Brother List ("Changes for the Brother List"), read when the tab is first opened: for each brother who sent an
  *     update, OpsCore.brotherListDiff of his record and profile against his Brother List row (PortalRoster.rowsFor,
@@ -43,7 +44,7 @@
   var STALE_STATUS = 'His status changed since this page loaded. Reload the page.';
   var STALE_EA = 'His Early Alumnus request or decision changed since this page loaded. Reload the page.';
   var WHY = { update: 'his update', graduated: 'graduation passed', 'early alumnus': 'Early Alumnus approved' };
-  var TABS = ['status', 'notsent', 'list'];
+  var TABS = ['status', 'sent', 'notsent', 'list'];
 
   var me = null, S = null, current = null;
   var T = null, windows = {}, dir = {}, data = null, history = null, historyDenied = false, ledger = null;
@@ -166,6 +167,7 @@
     renderApply(changes);
     renderEa(reqs);
     renderEveryone(changes);
+    renderSent();
     renderNotSent();
   }
 
@@ -314,6 +316,30 @@
       var k = tr.getAttribute('data-q');
       tr.classList.toggle('hidden', !!q && k !== null && k.indexOf(q) === -1);
     });
+  }
+
+  /** The officer who entered it for them, or ''. The mark stays when they send it again themselves (then it is older than the update) and gets a later time when an officer corrects only a phone number. */
+  function enteredBy(uid) {
+    var mk = data.marks[uid] || {}, up = data.updates[uid] || {};
+    return mk.enteredBy && mk.enteredAt >= up.submittedAt ? mk.enteredByName || 'an officer' : '';
+  }
+
+  /** Who has sent one, the newest first: the status they answered, the day, and what an officer has to know about it. */
+  function renderSent() {
+    var at = {}, list = everyoneUids().filter(function (uid) { return hasUpdate(data.updates[uid]); });
+    list.forEach(function (uid) { var d = Date.parse(data.updates[uid].submittedAt); at[uid] = isNaN(d) ? 0 : d; });
+    list = list.map(function (uid, i) { return { uid: uid, i: i }; })   // the same moment, or none: by name
+      .sort(function (a, b) { return at[b.uid] - at[a.uid] || a.i - b.i; }).map(function (x) { return x.uid; });
+    $('sent-list').innerHTML = list.length ? list.map(function (uid) {
+      var up = data.updates[uid], now = (dir[uid] || {}).status || 'active';
+      var meta = ['Sent ' + (at[uid] ? C.shortDate(up.submittedAt) : 'on a day not recorded')];
+      if (up.earlyAlum === true) meta.push('Asks for Early Alumnus');
+      if (up.status && up.status !== now) meta.push('Now ' + statusLabel(now));
+      if (enteredBy(uid)) meta.push('Entered by ' + enteredBy(uid));
+      return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + who(uid) + '</span><span class="stack-row-key">' + pill(statusLabel(up.status || now)) + '</span></div>' +
+        '<div class="stack-row-meta">' + meta.map(function (m) { return '<span>' + esc(m) + '</span>'; }).join('') +
+        (canChange(uid) ? '<span>' + formLink(uid, 'See or change it') + '</span>' : '') + '</div></li>';
+    }).join('') : '<li class="section-empty">Nobody has sent an update yet.</li>';
   }
 
   function renderNotSent() {
@@ -490,9 +516,8 @@
   }
 
   /**
-   * A denial after an approval, in the current term, and he has no dues charge in it at all: Start charges an approved
-   * Early Alumnus no dues, so one approved before Start owes none now unless the Treasurer charges them. (Before the
-   * term starts, Start charges him by his status.)
+   * A denial after an approval, in the current term, and he has no dues charge in it at all: Charge dues leaves out an
+   * approved Early Alumnus, so one approved before that owes none now unless the Treasurer charges them.
    */
   function noDues(out) { return !!out.noDuesCharge && phase === 'during'; }
 
@@ -514,7 +539,8 @@
     'no column': ['No column for it: not written', 'warn'],
     'bad value': ['Not a value the Brother List takes: not written', 'warn'],
     formula: ['A formula on the Brother List: not written', 'warn'],
-    refused: ['The Brother List refused it: not written', 'warn']
+    refused: ['The Brother List refused it: not written', 'warn'],
+    dropped: ['Not written: the list still shows the old value', 'bad']
   };
   var NO_ROSTER = 'The page could not load its Brother List code. Reload the page and try again.';
   var bl = null;          // the tab, once opened: { state: 'unread'|'loading'|'old'|'error'|'ready'|'sent', items, notes, sent, missing, msg }
@@ -708,6 +734,7 @@
     if (n['no column']) parts.push(plural(n['no column'], 'cell') + ' had no column on the Brother List.');
     if (n['bad value']) parts.push(plural(n['bad value'], 'cell') + ' ' + (n['bad value'] === 1 ? 'was' : 'were') + ' not written: the Brother List does not take that value (empty, over 200 characters, more than one line, or starting like a formula).');
     if (n.refused) parts.push(plural(n.refused, 'cell') + ' ' + (n.refused === 1 ? 'was' : 'were') + ' refused by the Brother List (a rule or protection on the cell) and ' + (n.refused === 1 ? 'was' : 'were') + ' not written.');
+    if (n.dropped) parts.push(plural(n.dropped, 'cell') + ' ' + (n.dropped === 1 ? 'was' : 'were') + ' not written: the Brother List still shows the old value. Most likely the BrotherList tab is locked for regent@thetatauzd.org. In the Sheet, under Data, Protect sheets and ranges, let regent@ edit that tab. Then check the Brother List again here and send once more.');
     if (n.formula) parts.push(plural(n.formula, 'cell') + ' ' + (n.formula === 1 ? 'holds a formula on the Brother List and was' : 'hold a formula on the Brother List and were') + ' not written: change ' + (n.formula === 1 ? 'it' : 'them') + ' there by hand.');
     if (n.rows) parts.push(plural(n.rows, 'brother') + ' no longer matched one row, so nothing was written for ' + (n.rows === 1 ? 'him.' : 'them.'));
     if (n.moved) parts.push('The name on ' + plural(n.moved, 'row') + ' changed since you looked, so nothing was written on ' + (n.moved === 1 ? 'it' : 'them') + ': check the Brother List again.');
@@ -717,7 +744,21 @@
     return parts.join(' ');
   }
 
-  /** Sends every ticked cell in one updateRows call, then shows each cell's result and records what was written. */
+  /**
+   * The rows of every cell the script calls updated, read again: { roll: row }, or null when they cannot be read. A locked
+   * tab drops a write without an error, so only what the Brother List shows now counts as written.
+   */
+  function readBack(results) {
+    var rolls = results.filter(function (r) { return r && r.fields && Object.keys(r.fields).some(function (f) { return r.fields[f] === 'updated'; }); }).map(function (r) { return r.roll; });
+    if (!rolls.length) return Promise.resolve({});
+    return R.rowsFor(rolls).then(function (rows) {
+      var out = {};
+      rows.forEach(function (r) { if (r && r.found === true) out[r.roll] = r; });
+      return out;
+    }, function () { return null; });
+  }
+
+  /** Sends every ticked cell in one updateRows call, reads the rows back, then shows each cell's result and records what is there. */
   function sendList() {
     if (listBusy || !bl || bl.state !== 'ready') return;
     var rows = [], cells = 0;
@@ -731,9 +772,11 @@
     listBusy = true;
     renderList();
     setStatus('list-status', 'Updating the Brother List…');
-    var n = { updated: 0, same: 0, 'changed since': 0, 'no column': 0, 'bad value': 0, formula: 0, refused: 0, rows: 0, moved: 0, unknown: 0 }, marks = {}, people = 0;
+    var n = { updated: 0, same: 0, 'changed since': 0, 'no column': 0, 'bad value': 0, formula: 0, refused: 0, dropped: 0, rows: 0, moved: 0, unknown: 0 }, marks = {}, people = 0;
     R.updateRows(rows).then(function (results) {
-      var byRoll = {};
+      return readBack(results).then(function (now) { return { results: results, now: now }; });
+    }).then(function (got) {
+      var results = got.results, now = got.now, byRoll = {};
       results.forEach(function (r) { if (r && typeof r === 'object' && typeof r.roll === 'string') byRoll[r.roll] = r; });
       bl.items.forEach(function (it) {
         var r = byRoll[it.roll];
@@ -744,6 +787,7 @@
         it.changes.forEach(function (c) {
           if (!c.ticked) return;
           c.result = LIST_RESULT[fields[c.field]] ? fields[c.field] : null;
+          if (c.result === 'updated') c.result = !now || !now[it.roll] ? null : (C.sameListCell(c.field, now[it.roll][c.field], c.to) ? 'updated' : 'dropped');
           if (!c.result) n.unknown++; else n[c.result]++;
           if (c.result === 'updated') { wrote[c.field] = c.to; any = true; }
         });
@@ -752,7 +796,7 @@
       bl.state = 'sent';
       var partErr = results.error || null;
       return saveListMarks(marks).then(function (marksErr) {
-        var bad = marksErr || partErr || n['changed since'] || n['bad value'] || n.formula || n.refused || n.rows || n.moved || n.unknown;
+        var bad = marksErr || partErr || n['changed since'] || n['bad value'] || n.formula || n.refused || n.dropped || n.rows || n.moved || n.unknown;
         setStatus('list-status', listDoneLine(n, people, marksErr, partErr), bad ? 'error' : 'success');
       });
     }).catch(function (err) {
@@ -771,10 +815,10 @@
     var rows = [EXPORT_HEAD.slice()];
     everyoneUids().forEach(function (uid) {
       var d = dir[uid] || {}, up = hasUpdate(data.updates[uid]) ? data.updates[uid] : {}, away = up.away && typeof up.away === 'object' ? up.away : {};
-      var mk = data.marks[uid] || {}, ea = data.earlyAlum[uid] || {}, rec = data.records[uid] || {}, prof = data.profiles[uid] || {};
+      var ea = data.earlyAlum[uid] || {}, rec = data.records[uid] || {}, prof = data.profiles[uid] || {};
       rows.push([name(uid), d.rollNumber || '', statusLabel(d.status), up.submittedAt ? C.ymd(up.submittedAt) : '', up.status ? statusLabel(up.status) : '',
         away.where, away.org, away.leaveDate, away.returnDate, away.distance, up.earlyAlum === true ? 'Yes' : '', ea.decision ? C.cap(ea.decision) : '', ea.meetingDate,
-        mk.enteredByName || (mk.enteredBy ? 'An officer' : ''), prof.major, prof.minor, C.gradText(prof.gradTerm), typeof rec.gpa === 'number' ? rec.gpa : '', rec.phone, rec.schoolEmail,
+        C.cap(enteredBy(uid)), prof.major, prof.minor, C.gradText(prof.gradTerm), typeof rec.gpa === 'number' ? rec.gpa : '', rec.phone, rec.schoolEmail,
         rec.personalEmail, rec.birthday, prof.linkedin, prof.resumeUrl, prof.societies, prof.bio].map(C.sheetCell));
     });
     return rows;

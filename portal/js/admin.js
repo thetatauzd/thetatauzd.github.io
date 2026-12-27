@@ -196,8 +196,8 @@
   }
 
   /**
-   * Said when somebody owes brother dues from now on, in the middle of a semester: Start charged them none, and Charge dues
-   * on the Treasurer page would move everybody's due date. Off pledge rules they always owe them; back from Co-op it depends.
+   * Said when somebody owes brother dues from now on, in the middle of a semester: Charge dues to all active left them out
+   * when it was pressed, and pressing it again would move everybody's due date. Off pledge rules they always owe them; back from Co-op it depends.
    * Before this semester's dues are charged there is nothing to do: Charge dues to all active takes them along.
    */
   function duesText(u, status, pledgedIn) {

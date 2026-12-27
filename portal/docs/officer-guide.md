@@ -141,10 +141,10 @@ This is also where you correct a late service entry approved after the new term 
 not enter a minus adjustment, ask an admin to set **Pledged in** on User Management, which sets the roll-over to 0. If such an adjustment is
 there already, take it back with the opposite one.
 
-**Download term backup (JSON)** at the end of each term, to the exec-only Drive folder, never a folder brothers can open. The file holds every
+**Download the backup of ...** (the semester before this one; the button is there once that one is closed) after each Start, to the exec-only Drive folder, never a folder brothers can open. The file holds every
 excuse reason, demerit and balance, with the names, the semester's record and the chapter settings, but not the photos: an admin downloads those as
 a zip on Semester Setup. If the page says that the backup is not complete, reload and download it again; if the same parts are still missing, ask an
-admin to download it. With the settings capability alone the excuses are always missing.
+admin to download it. With the settings capability alone the excuses are always missing. **Download term backup (JSON)** is the same file for the running semester.
 
 **Before the semester starts**: rule on every pending excuse. Excuses cannot carry over, and this page shows the current
 term only.
@@ -163,7 +163,7 @@ Every exec officer can read excuse reasons; other officers who open this page se
 
 The page shows the **current term only**: settle the old term before Semester Setup starts a new one.
 
-**When the national invoice comes (Oct 15 / Mar 1)**
+**When the national invoice comes (Oct 15 / Mar 1)**: starting the semester charged no dues, you do that here.
 1. Set the due date (the bylaws make dues late one day after). A day that has passed is refused, because everybody would owe late fees at once.
 2. Press **Charge dues to all active** once. Under the buttons, "Already charged this term: X of Y brothers who pay
    dues" tells you where you are. Anyone who already has a dues charge is skipped, including anyone whose dues
@@ -311,6 +311,8 @@ From Spring 2027 every active brother needs 5 PD hours a semester. They send the
 
 ## Marshal: Marshal
 
+The Pledge Aunt and the Pledge Uncle (User Management → positions) have the same page, and nothing else.
+
 1. After bid day, make sure every PNM is approved as **Pledge** on User Management (ask an admin).
 2. **Create class**: label, start date, target initiation, one line per meeting (`Meeting 1, 2026-09-08`). A class name
    must be new: the page refuses a duplicate.
@@ -368,6 +370,8 @@ access": an admin sees it).
   window is open, **Change it** beside an update that was sent opens it filled in, to correct it for them; it is marked as
   entered by you. Alumni have no link: their status is changed on User Management.
 
+**Sent**: who has sent one, the newest first, with the answer and the day. While the window is open, **See or change it** opens it.
+
 **Not sent yet**: who still owes an update. While the window is open, **Fill in for them** opens the update page
 ("Entering for ..."); it is marked as entered by you. Send writes only the boxes you changed. If he (or another
 officer) saved his update after you opened the page, Send saves nothing and asks you to reload.
@@ -381,7 +385,8 @@ both emails), each with a ticked box.
    cannot match, or a roll the script did not answer for) are never sent: fix the roll on User Management or in the
    Brother List, or press **Check the Brother List again**.
 2. Press **Update Brother List (N selected)** and confirm. Do not sort or insert rows in the Brother List while it runs.
-3. Each cell shows its result. "Changed since you looked" (someone edited the cell), "A formula on the Brother List"
+3. The page reads the rows again after writing and believes only what the Brother List shows then. "The list still shows the old value" means
+   that nothing was written: most likely the BrotherList tab is locked for regent@thetatauzd.org (in the Sheet: Data → Protect sheets and ranges). Each cell shows its result. "Changed since you looked" (someone edited the cell), "A formula on the Brother List"
    (change it there by hand), "The Brother List refused it" (a rule or protection on the cell) and "Not a value the
    Brother List takes" are not written. A whole row is not written when it says "Another name on the row now", "Not
    on the list now" or "On 2 rows now" (or more): the Brother List changed since you looked. After an error, press
@@ -407,7 +412,7 @@ page loaded. Reload the page."), nothing is saved: reload and look again.
 - On **Brother updates**, only an admin presses **Apply** on a status change during the semester or changes an Early
   Alumnus decision.
 - **Chapter Settings**: change numbers only after a chapter vote, and write the bylaw section in the note. A change for the next
-  semester is made after that semester is started. New dues: leave **Dues due** empty at Start, change the amount, then the Treasurer charges. A change re-computes the whole current term; closed terms keep their saved numbers. Only an admin can tick
+  semester is made after that semester is started. New dues: change the amount after Start, before the Treasurer charges the dues. A change re-computes the whole current term; closed terms keep their saved numbers. Only an admin can tick
   `settings`, `standards`, `tree` or `members` for a position.
 
 ---
@@ -426,8 +431,7 @@ Open it with the settings capability (step 1) or the attendance capability (step
   so once a semester has started its window can no longer be opened. A new window closes the earlier one. The card
   shows how many have sent; without Member records access it says the number cannot be read.
 - **Start a new semester**: the page knows which one is next and fills in a first and a last day. Check **Starts** and **Ends** against the
-  university calendar. **Dues due** is for you to fill in, only when the Treasurer has the day from the national invoice. Left empty, no
-  dues are charged at Start and the Treasurer charges them later.
+  university calendar. Start charges no dues: the Treasurer does, on the Treasurer page, once the national invoice is there.
 - **Preview** changes nothing. It lists what is still open in the closing semester, each linked to its page, then by name who starts at 0 (they
   pledged in it), who is still a pledge, who carries demerits in and why, whose status changes, who is still Co-op or Abroad and sent no
   update (Start cannot know that they are back: fill in their update first), and which new Alumni still have access.
@@ -438,8 +442,7 @@ Open it with the settings capability (step 1) or the attendance capability (step
   every brother whose graduation term has passed and who did not answer (he becomes Alumni). To keep a graduate's
   status, fill in his update on Brother updates before Start; if the window is not open yet, open it on this page first.
   After Start, an admin can set him back on User Management.
-- **Start the semester** applies those statuses, charges dues by the new statuses (never to an approved Early
-  Alumnus) and writes roll-overs only for brothers active both before and after Start (a brother back from Co-op or
+- **Start the semester** applies those statuses, carries the unpaid balances over and writes roll-overs only for brothers active both before and after Start (a brother back from Co-op or
   Abroad starts at zero; one leaving for Co-op, Abroad or Alumni carries none). It has no undo. When anything is different from the preview
   it starts nothing and asks for a new Preview.
 - After Start, reload the portal pages you have open. One left open refuses whatever is meant for the current semester and says so. Only a
@@ -449,7 +452,7 @@ Open it with the settings capability (step 1) or the attendance capability (step
   Technology Chair once made admin by hand (the page names only the three positions). When the status changes cannot
   be read (the read failed, or an account without Member records), Start is
   held for everyone, admins included, and the preview says why.
-- Without the finance capability the dues and carry boxes are off.
+- Without the finance capability the box for the balances is off.
 - **Change the dates** corrects the first and last day of the semester that is running. Hours dated before the first day are refused.
 - **Get events from the calendar** (step 2) reads the chapter's Google calendar and fills a list. Nothing is on the
   site until you press **Save the ticked events**. A tick means the title says clearly what it is. Without a tick, the line under the title says
