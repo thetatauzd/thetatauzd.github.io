@@ -107,10 +107,13 @@ it to Lock In would credit it twice).
 - Your phone reloaded or locked: open the event again and say **OK** to "Restore it?". Your taps are kept on the phone
   until you save.
 - Wrong mark after saving: open the event, fix it, save again. The latest save wins. Re-opening a recorded event shows
-  exactly the people on that night's roll; brothers who became active later are not added as absent.
+  exactly the people on that night's roll; brothers who became active later are not added as absent. Somebody who was there but is not on
+  the list (approved too late, on co-op, just initiated): open **Somebody missing from this list?** under the names, pick them, press
+  **Add to the roll**, then **Save attendance**. Before saving, **Remove** takes them off again; after saving they stay on the roll.
 - Removing an event also removes its attendance (demerits from it disappear). If excuses were filed for it, the
   confirm says so; the excuses and their photos stay on file.
-- Never take roll for the same event on two phones at once.
+- Never take roll for the same event on two phones at once. When another officer corrects a roll you have open, your page
+  shows the correction and says so; what you marked yourself stays as you marked it.
 
 ---
 
@@ -138,7 +141,9 @@ not enter a minus adjustment, ask an admin to set **Pledged in** on User Managem
 there already, take it back with the opposite one.
 
 **Download term backup (JSON)** at the end of each term, to the exec-only Drive folder, never a folder brothers can open. The file holds every
-excuse reason, demerit and balance, but not the photos: an admin downloads those as a zip on Semester Setup.
+excuse reason, demerit and balance, with the names, the semester's record and the chapter settings, but not the photos: an admin downloads those as
+a zip on Semester Setup. If the page says that the backup is not complete, reload and download it again; if the same parts are still missing, ask an
+admin to download it. With the settings capability alone the excuses are always missing.
 
 **Before the semester starts**: rule on every pending excuse. Excuses cannot carry over, and this page shows the current
 term only.
@@ -175,14 +180,20 @@ reload it and look at **Balances** before you charge again.
 PNM dues ($325) already cover the pinning fee and the $90 national initiation fee: never charge those on their own. Shirts and
 other purchases are not charged on the site: keep them in your own Google Sheet.
 
-**Payments**: open the person, type the amount, pick the method, **Record payment**. A blank box records the full
-amount owed; 0, a negative number or text is refused; amounts are whole cents.
+**Payments**: open the person, type the amount, pick the day they paid under **Paid on** (it starts as today), pick the method,
+**Record payment**. The row then says what was saved. Late fees count up to the day they paid, so money that came on time but is recorded late costs no late fee.
+A blank box records what was owed on that day, late fee included, and shows it. With a payment or waiver after that day on the
+same charge there is no such amount: type it. The first day it takes is the semester's first day, or the charge's due date when that is earlier. 0, a negative number or
+text is refused; amounts are whole cents.
 
 **Late fees** are added automatically by the bylaws ladder ($5, $5, then $10 a week). Never add one by hand.
 A charge marked **Late fee owed** means the dues are paid and only the fee is left. It costs no demerits.
-**Waive** waives everything still owed on that charge, fee included.
+**Waive** opens a form: the amount (blank waives everything still owed on that charge, fee included) and a reason. It says how much
+of what is owed is late fee, so that only the fee can be waived. After any waiver, also of a part, the charge gets no more late fees
+and no demerits for paying late, even while the rest is unpaid. A late fee waived first and a payment on time recorded afterwards
+show as Overpaid: reverse the waiver, do not refund.
 
-**Payment plan**: enter the final due date (YYYY-MM-DD). Late fees pause and payment demerits stop until then. If that day passes
+**Payment plan**: pick the last day to pay and press **Save payment plan**. Late fees pause and payment demerits stop until then. If that day passes
 unpaid, late fees count again from the first due date. A second plan replaces the first, also for the days already past: the late
 fees up to the day you make it come back. A plan does not carry into the next term.
 
@@ -201,14 +212,15 @@ fees up to the day you make it come back. A plan does not carry into the next te
 the demerits. To undo one, three steps: (1) reverse the buy-out payment; (2) **Waive** the buy-out charge (it cannot
 be reversed, so it would stay owed); (3) ask Standards to add the counter-adjustment.
 
-**Balances**: show everyone charged, owing, late, on a plan or paid up. The tiles show Collected, Outstanding, Dues paid
+**Balances**: show everyone listed, or only who is owing, late, on a plan or paid up. Somebody in bad standing without a charge is listed too, with $0,
+for the buy-out (not in the Excel file). The tiles show Collected, Outstanding, Dues paid
 and Late.
 **Dues to fix** (a Balances filter): brothers charged dues whose status no longer pays them (a chip such as "Charged
 dues, now Co-op"). Do it BEFORE Start. Dues for a semester he is Co-op, Abroad or Alumni for (including a status
 applied after the dues were charged, such as an update or Early Alumnus answer applied after Start) are fixed: unpaid,
 press **reverse charge** on the dues; paid, reverse the payment and the dues charge, then refund or record the money. A
 brother who owed the dues as a brother and became Alumni at the end of the semester (he graduated) needs nothing: his row goes away at Start, and unpaid dues carry into the old term's balance as they should. After
-Start the page works on the new term only, and a carried balance cannot be reversed (only waived whole). Nothing
+Start the page works on the new term only, and a carried balance cannot be reversed (only waived). Nothing
 changes until you press those buttons.
 
 **Early Alumnus**: an approval on Brother updates charges his Early Alumnus fee (Chapter Settings, "Early alumnus dues")
@@ -249,6 +261,10 @@ stays owed there.
 - A future date, or one before the term started, cannot be approved: deny it and ask the brother to file again.
 - **Deny** first asks why. Write a line they will read, then press **Deny now**. **Add a note** does the same for an entry
   you approve.
+- Wrong decision? Open **Already decided** under the list, find the entry and press **Review again**: it goes back under
+  **To review**. Approved hours stop counting until you approve them again. The list has this semester's decisions and what
+  was denied last semester; hours approved last semester are not in it. Those are changed on the person's record: pick last
+  semester at the top, set the hours to 0 and press **Save**. Then ask Standards to fix that brother's roll-over.
 - Last term's late entries show in the queue with their term and can still be approved. Then ask Standards to fix that
   brother's roll-over.
 - Event your committee ran: **Credit hours in bulk**, type the event name, hours and date, pick internal or external, tick who came,
@@ -274,6 +290,7 @@ From Spring 2027 every active brother needs 5 PD hours a semester. They send the
   **Deny**, which first asks why. The bar shows the hours that person has, and striped what this entry adds; it follows
   the hours box. "Already approved" names what that person has this semester, so a second entry for the same thing is easy
   to see. You decide whether it counts again.
+- **Already decided**, under the list: **Review again** puts a wrong approval or denial back under **To review**, as on Service hours.
 - **Credit an event**: for a tong talk, workshop or dinner you ran. Pick the kind, name it, tick who came, **Credit
   selected**. Nobody has to send their own. Picked the wrong kind? Credit it again under the right one, for the same date
   and people, and press OK when it asks to replace the first credit.
@@ -346,7 +363,9 @@ access": an admin sees it).
     started yet, otherwise when an admin presses Apply.
   - Denied after an approval (admin): the unpaid fee is reversed, his dues stay reversed (the Treasurer charges them
     again with **Brother dues** under *Charge people you pick*), and his status is set on User Management.
-- **Everyone**: each brother's status now, what his update says and what comes next. Search by name or roll.
+- **Everyone**: each brother's status now, what his update says and what comes next. Search by name or roll. While the
+  window is open, **Change it** beside an update that was sent opens it filled in, to correct it for them; it is marked as
+  entered by you. Alumni have no link: their status is changed on User Management.
 
 **Not sent yet**: who still owes an update. While the window is open, **Fill in for them** opens the update page
 ("Entering for ..."); it is marked as entered by you. Send writes only the boxes you changed. If he (or another
@@ -448,7 +467,8 @@ Open it with the settings capability (step 1) or the attendance capability (step
 
 ## Chapter Settings
 
-Bylaw numbers, Event types, Positions, Member statuses and History. Every save asks why and keeps a history row. After
+Bylaw numbers, Event types, Positions, Member statuses and History. Every save asks why and keeps a history row. Each group
+and table saves on its own; what is typed in the others stays. After
 changing Positions, an admin presses **Recompute permissions from positions** on User Management.
 A **director** works under a chair and is a title only, until you tick something for it. For an area with no director on
 the list: Add position, then set its Group to director.

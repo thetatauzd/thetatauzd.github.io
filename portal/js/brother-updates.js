@@ -16,7 +16,8 @@
  *       update through PortalOps.saveUser. If his dues were already paid nothing is reversed and the page says what the
  *       Treasurer must do. A denial after an approval says when he has no dues charge in the term at all (approved
  *       before Start, which charges an approved Early Alumnus no dues), so the Treasurer charges them.
- *       Everyone's status now, what his update says, and what comes next.
+ *       Everyone's status now, what his update says (with a link to change it for him while the window is open), and
+ *       what comes next.
  *   - tab Not sent yet, with a link to fill one in for him while the window is open;
  *   - tab Brother List ("Changes for the Brother List"), read when the tab is first opened: for each brother who sent an
  *     update, OpsCore.brotherListDiff of his record and profile against his Brother List row (PortalRoster.rowsFor,
@@ -285,6 +286,11 @@
     return (up.status ? statusLabel(up.status) : 'Sent') + (up.submittedAt ? ', ' + C.shortDate(up.submittedAt) : '') + (up.earlyAlum === true ? ' · Early Alumnus asked' : '');
   }
 
+  /** The update form for somebody else, with what they sent in it. */
+  function formLink(uid, label) { return '<a class="tap" href="update?uid=' + esc(encodeURIComponent(uid)) + '">' + label + '</a>'; }
+  /** What was sent can be corrected while the window is open, for the statuses the form asks for an answer (update.js): not for Alumni. */
+  function canChange(uid) { return hasUpdate(data.updates[uid]) && C.mustSendUpdate({ status: (dir[uid] || {}).status || 'active' }, windows[T], null, Date.now()); }
+
   function renderEveryone(changes) {
     var byUid = {};
     (changes || []).forEach(function (c) { byUid[c.uid] = c; });
@@ -297,7 +303,7 @@
       var d = dir[uid] || {}, c = byUid[uid];
       var next = !changes ? '—' : (c ? statusLabel(c.to) + (phase === 'before' ? ' (' + (WHY[c.why] || c.why) + ')' : '') : 'No change');
       return '<tr data-q="' + esc((name(uid) + ' ' + (d.rollNumber || '')).toLowerCase()) + '"><td>' + who(uid) + '</td><td data-label="Now">' + esc(statusLabel(d.status)) + '</td>' +
-        '<td data-label="His update">' + esc(sentText(uid)) + '</td><td data-label="' + esc(nextLabel) + '">' + esc(next) + '</td></tr>';
+        '<td data-label="His update"><span style="white-space:normal;">' + esc(sentText(uid)) + (canChange(uid) ? ' ' + formLink(uid, 'Change it') : '') + '</span></td><td data-label="' + esc(nextLabel) + '">' + esc(next) + '</td></tr>';
     }).join('') : '<tr><td class="section-empty" colspan="4">Nobody is asked for an update.</td></tr>';
     filterEveryone();
   }
@@ -314,7 +320,7 @@
     var list = C.updateNotSent(dir, data.updates), open = windowOpen();
     $('notsent-hint').textContent = !list.length ? '' : (open ? 'Somebody cannot send it? Fill it in for them; it is marked as entered by you.' : 'The window is not open, so these cannot be filled in here yet.');
     $('notsent-list').innerHTML = list.length ? list.map(function (uid) {
-      var link = open ? '<div class="bu-actions"><a class="tap" href="update?uid=' + esc(encodeURIComponent(uid)) + '">Fill in for them</a></div>' : '';
+      var link = open ? '<div class="bu-actions">' + formLink(uid, 'Fill in for them') + '</div>' : '';
       return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + who(uid) + '</span><span class="stack-row-key">' + pill(statusLabel((dir[uid] || {}).status)) + '</span></div>' + link + '</li>';
     }).join('') : '<li class="section-empty">Everyone asked has sent an update.</li>';
   }

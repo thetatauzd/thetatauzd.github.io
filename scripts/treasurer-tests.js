@@ -1,7 +1,8 @@
 /**
  * Charging on the Treasurer page (portal/treasurer.html), above all Charge people you pick, on the small test DOM and an in-memory database that
  * refuses to write a charge twice, as the live rules do: only trips and dues can be charged, dues only to who pays them and
- * has none yet, and nothing twice. Invented names. Never touches the live database. Usage: node scripts/treasurer-tests.js
+ * has none yet, and nothing twice. Then the balances: the day a payment came in, payment plans, waivers, and a buy-out for
+ * somebody without a charge. Invented names. Never touches the live database. Usage: node scripts/treasurer-tests.js
  */
 'use strict';
 var P = require('./lib/open-page.js'), makeDb = require('./lib/memory-db.js');
@@ -45,6 +46,28 @@ async function press(p, kind, who, o) {
   var before = charges(p).length; await p.click('btn-charge-fee'); await P.settle();
   return [p.text('fee-status'), charges(p).length - before];
 }
+/** Dues of $250 that were due February 1: on February 20 that is a $20 late fee ($5, $5, $10). */
+function late(more) { return { A: Object.assign({ d: { type: 'charge', item: 'Dues', amount: 250, date: '2027-01-12', dueDate: '2027-02-01', accruesLate: true, demeritsIfLate: 3, createdBy: 'T', createdAt: 1 } }, more) }; }
+function entry(type, date, more) { return Object.assign({ type: type, chargeId: 'd', date: date, createdBy: 'T', createdAt: 2 }, more); }
+function row(p, uid) { return p.all('.bal-row').filter(function (d) { return d.getAttribute('data-uid') === uid; })[0]; }
+function box(p, cls) { return row(p, 'A').querySelector('.' + cls); }
+function type(p, cls, v) { var el = box(p, cls); el.value = v; el.fire('input'); el.fire('change'); }
+function owes(p) { return box(p, 'pay-amt').getAttribute('placeholder'); }
+/** Fill boxes of Ann's charge, press a button of it (act: payment, plan or waiver): what the page said, and what is new in her ledger. */
+async function act(p, a, fill) {
+  Object.keys(fill || {}).forEach(function (cls) { type(p, cls, fill[cls]); }); p.alert = '';
+  var was = p.world.get('ledger/S27/A'), b = row(p, 'A').querySelectorAll('.act').filter(function (x) { return x.getAttribute('data-a') === a; })[0];
+  await p.click(b); await P.settle();
+  var now = p.world.get('ledger/S27/A'), added = Object.keys(now).filter(function (k) { return !was[k]; }).map(function (k) { var e = now[k]; return [e.type, e.amount === undefined ? e.planDueDate : e.amount, e.date]; });
+  return [p.alert].concat(added);
+}
+/** Ann's row: the balance, how the charge stands, the late fee and the note about money paid too much. */
+function stands(p) { var r = row(p, 'A'), t = function (sel) { var el = r.querySelector(sel); return el ? el.textContent : ''; }; return [t('.bal-row-total'), t('.charge-head .chip'), t('.charge-late'), t('.rd--warn')]; }
+function shown(p) { return row(p, 'A').querySelectorAll('.pay-more').filter(function (f) { return !f.classList.contains('hidden'); }).map(function (f) { return f.getAttribute('data-form'); }).join(); }
+function openRow(p, uid) { row(p, uid).open = true; row(p, uid).fire('toggle'); }
+function rows(p) { return p.all('.bal-row').map(function (d) { return d.getAttribute('data-uid') + (d.open ? ' open' : ''); }); }
+function find(p, text) { p.$('bal-search').value = text; p.$('bal-search').fire('input'); }
+function toggle(p, form) { return p.click(row(p, 'A').querySelectorAll('.pay-toggle').filter(function (b) { return b.getAttribute('data-form') === form; })[0]); }
 var BEWE = { 'fee-item': ' BEWE ', 'fee-amount': '135' };
 
 (async function () {
@@ -168,6 +191,158 @@ var BEWE = { 'fee-item': ' BEWE ', 'fee-amount': '135' };
   eq('Cancel charges nobody', [await press(p, 'trip', ['A'], BEWE), p.$('btn-charge-fee').disabled], [['', 0], false]);
   p = await open(); p.world.fails = function (kind) { return kind === 'update'; }; await press(p, 'trip', ['A'], BEWE);
   eq('a refused write keeps what was typed', [p.$('fee-item').value, p.$('fee-amount').value, p.text('fee-count'), p.$('fee-status').className, p.$('btn-charge-fee').disabled], [' BEWE ', '135', '1 selected', 'status-line error', false]);
+
+  // The semester's dues day is the brothers' day
+  p = await open(); p.$('tr-due').value = '2027-03-15'; await p.click('btn-charge-pnm'); await P.settle();
+  eq('Charge PNM dues: their day is on the charge, and the semester keeps the day of the brothers', [charges(p)[0][4], p.world.get('terms/S27/duesDueDate')], ['2027-03-15', '2027-03-01']);
+  p.$('tr-due').value = '2027-03-10'; await p.click('btn-charge-dues'); await P.settle();
+  eq('... which Charge dues does set', p.world.get('terms/S27/duesDueDate'), '2027-03-10');
+
+  // ── Balances: the day a payment came in ──
+  p = await open(late());
+  eq('Paid on starts as today, and an empty amount is all that is owed today', [box(p, 'pay-date').value, owes(p), stands(p)], ['2027-02-20', '270', ['$270', 'late', '+$20 late fee', '']]);
+  eq('... which is what it records', [await act(p, 'payment'), stands(p)], [['', ['payment', 270, '2027-02-20']], ['$0', 'paid', '+$20 late fee', '']]);
+  p = await open(late()); type(p, 'pay-date', '2027-01-31');
+  eq('paid before the due day, recorded late: the empty amount shows what was owed that day', owes(p), '250');
+  eq('... it records just that, with that day, and there is no late fee', [await act(p, 'payment'), stands(p)], [['', ['payment', 250, '2027-01-31']], ['$0', 'paid', '', '']]);
+  x = p.world.get('ledger/S27/A'); x = x[Object.keys(x).filter(function (k) { return k !== 'd'; })[0]];
+  eq('... when it was typed stays on it, and the log says the day', [/^2027-02-20T/.test(x.createdAt), Object.values(p.world.get('changeLog/S27'))[0].detail], [true, 'Payment $250 from Ann Example, paid Jan 31, 2027']);
+  p = await open(late()); eq('the same with the amount typed', [await act(p, 'payment', { 'pay-date': '2027-01-31', 'pay-amt': '250' }), stands(p)], [['', ['payment', 250, '2027-01-31']], ['$0', 'paid', '', '']]);
+  p = await open(late()); type(p, 'pay-date', '2027-02-05'); eq('paid four days late: the late fee of that day', [owes(p), await act(p, 'payment'), stands(p)], ['255', ['', ['payment', 255, '2027-02-05']], ['$0', 'paid', '+$5 late fee', '']]);
+  p = await open(late());
+  for (x of [['', 'Pick the day they paid under Paid on.'], ['2027-02-30', 'Pick the day they paid under Paid on.'], ['2027-02-21', 'Feb 21, 2027 has not come yet. Pick the day they paid.'], ['2027-01-10', 'Jan 10, 2027 is before this semester. For money that came earlier, pick Jan 11, 2027.']])
+    eq('Paid on "' + x[0] + '": refused, and no amount is shown for it', [await act(p, 'payment', { 'pay-date': x[0] }), owes(p)], [[x[1]], '']);
+  eq('the first day of the semester is fine', await act(p, 'payment', { 'pay-date': '2027-01-11' }), ['', ['payment', 250, '2027-01-11']]);
+  p = await open(late({ d: Object.assign(late().A.d, { dueDate: '2027-02-28' }) }), { startDate: '2027-02-25' }); eq('started, but its first day is still to come: today can be picked, yesterday not', [await act(p, 'payment', { 'pay-date': '2027-02-19' }), await act(p, 'payment', { 'pay-date': '2027-02-20' })], [['Feb 19, 2027 is before this semester. For money that came earlier, pick Feb 20, 2027.'], ['', ['payment', 250, '2027-02-20']]]);
+  // Semester Setup takes a dues day that lies before the first day of the semester
+  p = await open(late(), { startDate: '2027-02-05' }); eq('dues that were due before the first day: their due day can be picked, so who paid on time owes no late fee', [await act(p, 'payment', { 'pay-date': '2027-01-31' }), await act(p, 'payment', { 'pay-date': '2027-02-01' }), stands(p)], [['Jan 31, 2027 is before this semester. For money that came earlier, pick Feb 1, 2027.'], ['', ['payment', 250, '2027-02-01']], ['$0', 'paid', '', '']]);
+  p = await open({ A: { d: Object.assign(charge('BEWE', 135), { dueDate: null }) } }, { startDate: '2027-02-05' }); eq('... a charge without a due day: from the first day', await act(p, 'payment', { 'pay-date': '2027-02-04' }), ['Feb 4, 2027 is before this semester. For money that came earlier, pick Feb 5, 2027.']);
+
+  // ledgerSummary takes off later payments too, so with one there is no "owed on that day" to fill in
+  p = await open(late({ p: entry('payment', '2027-02-15', { amount: 100 }) })); type(p, 'pay-date', '2027-01-31');
+  eq('a payment after that day: an empty amount is not guessed', [owes(p), await act(p, 'payment')], ['', ['This charge has a payment or waiver after Jan 31, 2027, so an empty amount is not clear. Type what they paid.']]);
+  eq('... a typed one is taken; the dues were complete on February 15, so the late fee of that day is left', [await act(p, 'payment', { 'pay-amt': '150' }), stands(p)], [['', ['payment', 150, '2027-01-31']], ['$10', 'late fee owed', '+$10 late fee', '']]);
+  p = await open(late({ p: entry('payment', '2027-02-15', { amount: 100 }), r: reversal('p') })); type(p, 'pay-date', '2027-01-31'); eq('one that was reversed does not count', owes(p), '250');
+  p = await open(late({ p: entry('plan', '2027-02-15', { planDueDate: '2027-03-20' }) })); type(p, 'pay-date', '2027-01-31'); eq('neither does a payment plan', owes(p), '250');
+  p = await open(late()); await act(p, 'payment', { 'pay-amt': '100.005' }); eq('an amount is whole cents', stands(p)[0], '$169.99');
+  for (x of ['0', '-5', '0.001']) eq('a payment of ' + x + ' is refused', await act(p, 'payment', { 'pay-amt': x }), [x === '0.001' ? 'Enter an amount of at least $0.01.' : 'Enter an amount above $0.']);
+
+  // ── Payment plan ──
+  p = await open(late()); eq('both forms start closed', shown(p), '');
+  await toggle(p, 'plan'); x = shown(p); await toggle(p, 'waiver'); eq('one is open at a time', [x, shown(p)], ['plan', 'waiver']);
+  await toggle(p, 'waiver'); x = shown(p); await toggle(p, 'plan'); await p.click(row(p, 'A').querySelectorAll('.pay-close')[0]); eq('the same button closes it, and so does Close', [x, shown(p)], ['', '']);
+  await toggle(p, 'plan');
+  for (x of [['', 'Pick the last day to pay.'], ['2027-02-30', 'Pick the last day to pay.'], ['2027-02-20', 'Pick a day after today.'], ['2026-03-20', 'Pick a day after today.']]) eq('a plan until "' + x[0] + '" is refused', await act(p, 'plan', { 'plan-due': x[0] }), [x[1]]);
+  eq('a plan until a later day is saved, and its form is closed and empty again', [await act(p, 'plan', { 'plan-due': '2027-03-20' }), stands(p).slice(0, 2), shown(p), box(p, 'plan-due').value], [['', ['plan', '2027-03-20', '2027-02-20']], ['$270', 'plan'], '', '']);
+  eq('a second plan says what it does', [/This replaces the plan they have now/.test(row(p, 'A').textContent), /This replaces/.test(row(await open(late()), 'A').textContent)], [true, false]);
+  p = await open(late({ p: entry('plan', '2027-02-02', { planDueDate: '2027-02-20' }) }));
+  eq('the last day of a plan still counts: no late fee is recorded that is not owed', [stands(p).slice(0, 3), await act(p, 'payment'), stands(p)], [['$250', 'plan', ''], ['', ['payment', 250, '2027-02-20']], ['$0', 'paid', '', '']]);
+  for (x of [['2027-02-20', '$250', null], ['2027-02-21', '$270', 'Bad standing · buy-out $50 resets 11 demerits to 0']]) {
+    q = data(late({ p: entry('plan', '2027-02-02', { planDueDate: '2027-02-20' }) })); q.put('adjustments/S27/A/a', { points: 8, reason: 'Fine', date: '2027-02-01', createdBy: 'T', createdAt: 1 });
+    p = await P.open('treasurer', q, 'T', { now: x[0] + 'T15:00:00Z' }); q = row(p, 'A').querySelector('.charge-bad');
+    eq('a plan until February 20, on ' + x[0] + ': the demerits for paying late wait as long as the late fee does', [stands(p)[0], q && q.textContent], [x[1], x[2]]);
+  }
+
+  // ── Waive ──
+  p = await open(late()); await toggle(p, 'waiver');
+  eq('the waiver form says what is owed and how much of it is late fee', /They owe \$270 on this charge, \$20 of it late fee\./.test(row(p, 'A').textContent), true);
+  for (x of [['0', 'Enter an amount above $0.'], ['-5', 'Enter an amount above $0.'], ['270.01', 'They owe $270 on this charge. Enter that or less.'], ['20', 'A reason is required.']]) eq('waive ' + x[0] + (x[0] === '20' ? ' without a reason' : '') + ': refused', await act(p, 'waiver', { 'waive-amt': x[0], 'waive-why': x[0] === '20' ? ' ' : 'Late invoice' }), [x[1]]);
+  type(p, 'waive-amt', ''); box(p, 'waive-amt').validity.badInput = true; eq('junk is not an empty amount', await act(p, 'waiver'), ['Enter an amount above $0.']); box(p, 'waive-amt').validity.badInput = false;
+  eq('only the late fee is waived: the dues are still owed', [await act(p, 'waiver', { 'waive-amt': '20', 'waive-why': 'Late invoice' }), stands(p).slice(0, 2), shown(p)], [['', ['waiver', 20, '2027-02-20']], ['$250', 'late'], '']);
+  eq('... the form then says so', /They owe \$250 on this charge\. \$20 is waived already\./.test(row(p, 'A').textContent), true);
+  eq('... and the plain dues settle it: nothing owed, nothing paid too much', [await act(p, 'payment', { 'pay-amt': '250' }), stands(p)], [['', ['payment', 250, '2027-02-20']], ['$0', 'paid', '+$20 late fee', '']]);
+  p = await open(late()); eq('an empty amount waives all of it, as "the rest"', [await act(p, 'waiver', { 'waive-why': 'Hardship' }), stands(p).slice(0, 2)], [['', ['waiver', 0, '2027-02-20']], ['$0', 'waived']]);
+  p = await open(late()); eq('so does the whole amount typed', await act(p, 'waiver', { 'waive-amt': '270', 'waive-why': 'Hardship' }), ['', ['waiver', 0, '2027-02-20']]);
+  p = await open(late({ p: entry('payment', '2027-02-20', { amount: 250 }) })); eq('only the late fee is left: the form says so', /They owe \$20 on this charge, all of it late fee\./.test(row(p, 'A').textContent), true);
+  p = await open(late({ w: entry('waiver', '2027-02-20', { amount: 20, note: 'x' }) })); await act(p, 'payment', { 'pay-date': '2027-01-31', 'pay-amt': '250' });
+  eq('a waived late fee that turns out not to be owed: the note says to take the waiver back, not to refund', [stands(p)[0], /Overpaid \$20\..*Then reverse the waiver instead\./.test(stands(p)[3])], ['$0', true]);
+
+  // ── Drawing the list again keeps what is open and typed; a press is recorded once ──
+  p = await open(late()); openRow(p, 'A'); await toggle(p, 'waiver'); type(p, 'waive-amt', '20'); type(p, 'waive-why', 'Late invoice'); type(p, 'pay-date', '2027-02-05');
+  find(p, 'ben'); find(p, '');
+  eq('searched for somebody else and back: the row, the form and what was typed are still there', [row(p, 'A').open, shown(p), box(p, 'waive-amt').value, box(p, 'waive-why').value, box(p, 'pay-date').value, owes(p)], [true, 'waiver', '20', 'Late invoice', '2027-02-05', '255']);
+  type(p, 'pay-amt', '250'); await act(p, 'waiver'); eq('a saved waiver empties its own form only, and the row stays open', [row(p, 'A').open, shown(p), box(p, 'waive-amt').value, box(p, 'waive-why').value, box(p, 'pay-amt').value], [true, '', '', '', '250']);
+  for (x of [['payment', { 'pay-amt': '100' }, 'pay-amt', '100'], ['plan', { 'plan-due': '2027-03-20' }, 'plan-due', '2027-03-20'], ['waiver', { 'waive-amt': '20', 'waive-why': 'Late invoice' }, 'waive-why', 'Late invoice']]) {
+    p = await open(late()); p.world.put('settings/currentTerm', 'F27'); eq(x[0] + ', open over Start: nothing is written, and what was typed is still in its box', [await act(p, x[0], x[1]), box(p, x[2]).value], [['Fall 2027 has started. Reload this page, then send it again.'], x[3]]);
+    p = await open(late()); p.world.stalled = function (kind) { return kind === 'set'; }; await act(p, x[0], x[1]); q = row(p, 'A').querySelectorAll('.act').every(function (b) { return b.disabled; });
+    await act(p, x[0]); p.world.resume(); await P.settle(); eq(x[0] + ', pressed twice on a slow connection: locked, and recorded once', [q, Object.keys(p.world.get('ledger/S27/A')).length], [true, 2]);
+  }
+  // The list is sorted by what is owed: who has paid moves down, and the next person comes up to the same place.
+  p = await open(Object.assign(late(), { B: late().A })); openRow(p, 'A'); openRow(p, 'B'); find(p, 'x'); find(p, ''); eq('two rows are open: the search box keeps both', rows(p), ['A open', 'B open']);
+  await act(p, 'payment'); eq('... after a payment only the row it was for is open', rows(p), ['B', 'A open']);
+
+  // ── Saved, but the balances cannot be read again: it is not entered twice ──
+  var SAVED = 'This is saved. The balances could not be loaded again, so reload the page to see it. Do not enter it a second time.';
+  function no(kinds, path) { return function (k, at) { return kinds.indexOf(k) !== -1 && at.indexOf(path) === 0; }; }
+  function locked(p, uid) { return row(p, uid).querySelectorAll('.act, .rev-btn, .rev-charge-btn').map(function (b) { return b.disabled; }).filter(function (d, i, all) { return all.indexOf(d) === i; }); }
+  for (x of [['payment', [['payment', 270, '2027-02-20']], '$0'], ['buyout', [['charge', 75, '2027-02-20'], ['payment', 75, '2027-02-20']], '$270']]) {
+    q = data(Object.assign(late(), { B: late().A })); q.put('adjustments/S27/A/a', { points: 12, reason: 'Fine', date: '2027-02-01', createdBy: 'T', createdAt: 1 }); p = await show(q); q.fails = no(['once'], 'directory');
+    eq(x[0] + ' saved, the list not read again: the page says both', await act(p, x[0]), [SAVED].concat(x[1]));
+    eq('... that row is locked, the others are not', [locked(p, 'A'), locked(p, 'B')], [[true], [false]]);
+    find(p, 'ann'); eq('... also when the list is drawn again, and a second press records nothing', [locked(p, 'A'), await act(p, x[0])], [[true], ['']]);
+    find(p, ''); q.fails = false; await p.click(row(p, 'B').querySelector('.pay-record')); await P.settle(); eq('... it is free again once the balances are read', [locked(p, 'A'), stands(p)[0]], [[false], x[2]]);
+  }
+  p = await open(late()); p.world.fails = no(['once'], 'ledger/'); eq('only the ledger is not read again: the same message', await act(p, 'payment'), [SAVED, ['payment', 270, '2027-02-20']]);
+  p = await open(late()); p.world.fails = no(['set'], 'ledger/'); eq('a payment that was refused: nothing is there, and the button works', [await act(p, 'payment', { 'pay-amt': '100' }), locked(p, 'A')], [['PERMISSION_DENIED: Permission denied'], [false]]);
+  p.world.fails = false; eq('... so the next press records it', await act(p, 'payment'), ['', ['payment', 100, '2027-02-20']]);
+
+  // ── The connection drops after the entry arrived: it is not entered twice ──
+  function line(p) { var s = row(p, 'A').querySelector('.bal-row-body').querySelector('.status-line'); return s ? s.textContent : ''; }
+  function lost(kind, at) { return at.indexOf('ledger/') === 0; }
+  for (x of [['payment', { 'pay-amt': '100' }, ['payment', 100, '2027-02-20'], 'Payment of $100 saved.', '$170'], ['waiver', { 'waive-amt': '20', 'waive-why': 'Late invoice' }, ['waiver', 20, '2027-02-20'], 'Waiver saved.', '$250'],
+    ['plan', { 'plan-due': '2027-03-20' }, ['plan', '2027-03-20', '2027-02-20'], 'Payment plan saved.', '$270']]) {
+    p = await open(late()); openRow(p, 'A'); p.world.loseAnswer = lost;
+    eq(x[0] + ' whose answer was lost: found in the ledger, so it counts as saved', [await act(p, x[0], x[1]), line(p), stands(p)[0], locked(p, 'A'), row(p, 'A').open], [['', x[2]], x[3], x[4], [false], true]);
+    eq('... its form is empty again, and it is in the change log once', [box(p, Object.keys(x[1])[0]).value, Object.keys(p.world.get('changeLog/S27')).length], ['', 1]);
+  }
+  q = data(late()); q.put('adjustments/S27/A/a', { points: 12, reason: 'Fine', date: '2027-02-01', createdBy: 'T', createdAt: 1 }); p = await show(q); p.world.dropped = true; await act(p, 'buyout');
+  eq('the same for a buy-out: paid once, the demerits taken off once, and no button for a second one', [Object.values(q.get('ledger/S27/A')).filter(function (e) { return e.method === 'buyout'; }).length, Object.values(q.get('adjustments/S27/A')).map(function (e) { return e.points; }).join(), line(p), row(p, 'A').querySelectorAll('.act').some(function (b) { return b.getAttribute('data-a') === 'buyout'; }), p.alert], [1, '12,' + Object.values(q.get('adjustments/S27/A'))[1].points, 'Buy-out of $75 saved.', false, '']);
+  p = await open(late()); p.world.loseAnswer = lost; p.world.fails = no(['once'], 'directory'); x = 'It is not clear whether this was saved. Reload the page and look at this person before you enter it again.';
+  eq('the answer was lost and the balances cannot be read: it says so, in the row too, and that row is locked', [await act(p, 'payment', { 'pay-amt': '100' }), line(p), locked(p, 'A')], [[x, ['payment', 100, '2027-02-20']], x, [true]]);
+  p = await open(late()); await act(p, 'payment', { 'pay-amt': '100' }); eq('every save says so in the row', line(p), 'Payment of $100 saved.');
+  p.world.fails = no(['set'], 'ledger/'); await act(p, 'payment', { 'pay-amt': '50' }); eq('... until the next one, here a refused one that keeps what was typed', [line(p), box(p, 'pay-amt').value], ['', '50']);
+
+  // ── The line in the row is about this save, never about the one before ──
+  var SLOW = function (kind, at) { return kind === 'set' && at.indexOf('ledger/') === 0; }, W = {};
+  function has(uid) { return p.all('.bal-row').some(function (d) { return d.getAttribute('data-uid') === uid; }); }
+  function lineOf(uid) { return row(p, uid).querySelector('.bal-row-body').querySelector('.status-line').textContent; }
+  p = await open(late()); p.world.stalled = SLOW; await act(p, 'plan', { 'plan-due': '2027-03-20' }); eq('a save is on its way: the row says so', line(p), 'Saving…'); p.world.resume(); await P.settle();
+  W.first = line(p); p.world.stalled = SLOW; await act(p, 'plan', { 'plan-due': '2027-04-10' }); eq('the second one too, not that the first one is saved', [W.first, line(p)], ['Payment plan saved.', 'Saving…']); p.world.resume(); await P.settle();
+  p.world.fails = function (kind, at) { return kind === 'once' && at === 'settings/currentTerm'; }; W.was = JSON.stringify(p.world.get('ledger')); await act(p, 'plan', { 'plan-due': '2027-04-20' });
+  eq('the semester could not be checked: nothing is written, and the row does not say saved', [!!p.alert, JSON.stringify(p.world.get('ledger')) === W.was, line(p), locked(p, 'A')], [true, true, '', [false]]);
+  // Ann's row is locked and says why; Ben is tried after her, and that goes wrong before anything is written
+  p = await open(Object.assign(late(), { B: late().A })); p.world.fails = no(['once'], 'directory'); await act(p, 'payment'); W.why = line(p);
+  p.world.fails = function (kind, at) { return kind === 'once' && at === 'settings/currentTerm'; }; await p.click(row(p, 'B').querySelector('.pay-record')); await P.settle(); find(p, 'ann');
+  eq('a locked row keeps the line that says why, also after a try with somebody else', [W.why, line(p), locked(p, 'A')], [SAVED, SAVED, [true]]);
+  find(p, ''); p.world.fails = false; await p.click(row(p, 'B').querySelector('.pay-record')); await P.settle(); eq('... and loses it when the balances are read again', [line(p), locked(p, 'A'), lineOf('B')], ['', [false], 'Payment of $270 saved.']);
+  // With the filter on Owing the row would leave the list, and nothing would say that it was saved
+  p = await open(Object.assign(late(), { B: late().A })); p.$('bal-filter').value = 'owing'; p.$('bal-filter').fire('change'); await act(p, 'payment');
+  eq('paid in full with the filter on Owing: the row stays and says so', [has('A') && line(p), has('B')], ['Payment of $270 saved.', true]);
+  p.$('bal-filter').fire('change'); eq('... until the filter is used again', [has('A'), has('B')], [false, true]);
+
+  // ── The page stays open overnight: Paid on is the day of the press, not the day the page was opened ──
+  var NIGHT = 'This page was open overnight, so the late fees and the day under Paid on were brought up to date. Check them, then press again.', DAY = 86400000;
+  function soon() { var l = late(); l.A.d.dueDate = '2027-02-25'; return l; }
+  p = await open(soon()); p.later(8 * DAY); eq('dues due February 25, pressed on February 28 on a page from February 20: nothing is recorded, and it says why', await act(p, 'payment', { 'pay-amt': '250' }), [NIGHT]);
+  eq('... the page is up to date and keeps the amount', [box(p, 'pay-date').value, box(p, 'pay-amt').value, owes(p)], ['2027-02-28', '250', '255']);
+  eq('... the next press records it on that day, with the late fee', [await act(p, 'payment'), stands(p).slice(0, 2)], [['', ['payment', 250, '2027-02-28']], ['$5', 'late fee owed']]);
+  p = await open(soon()); type(p, 'pay-date', '2027-02-19'); p.later(8 * DAY); await act(p, 'payment'); eq('a day that was typed stays', [box(p, 'pay-date').value, await act(p, 'payment')], ['2027-02-19', ['', ['payment', 250, '2027-02-19']]]);
+  p = await open(soon()); p.later(8 * DAY); p.keys.visibilitychange(); eq('back on the page the next morning: up to date before anything is pressed', [box(p, 'pay-date').value, owes(p), await act(p, 'payment')], ['2027-02-28', '255', ['', ['payment', 255, '2027-02-28']]]);
+
+  // ── A buy-out for somebody without a charge ──
+  function badStanding(ledger) { var db = data(ledger); db.put('adjustments/S27', { B: { a: { points: 12, reason: 'Fine', date: '2027-02-01', createdBy: 'T', createdAt: 1 } }, O: { a: { points: 9, reason: 'Fine', date: '2027-02-01', createdBy: 'T', createdAt: 1 } } }); return db; }
+  function tiles(p) { return ['bal-collected', 'bal-outstanding', 'bal-dues-paid', 'bal-late-count'].map(p.text); }
+  function uids(p) { return p.all('.bal-row').map(function (d) { return d.getAttribute('data-uid'); }).join(''); }
+  x = []; q = await P.open('treasurer', badStanding(late()), 'T', { globals: { XLSX: { utils: { book_new: function () { return {}; }, aoa_to_sheet: function (a) { return a; }, book_append_sheet: function (wb, sheet) { x.push(sheet); } }, writeFile: function () {} } } });
+  eq('Balances: who has a charge, and who is in bad standing without one; nobody else', [uids(q), row(q, 'B').querySelector('.bal-row-total').textContent, row(q, 'B').querySelectorAll('.pay-form').length], ['AB', '$0', 0]);
+  p = await open(late()); eq('... the four tiles are the same with and without them', tiles(q), tiles(p));
+  await q.click('btn-export-xlsx'); eq('... and the Excel file has only who has a charge', [x[0].slice(2).map(function (r) { return r[0]; }), x[1].slice(1).map(function (r) { return r[0]; })], [['Ann Example'], ['Ann Example']]);
+  for (x of [['clear', ''], ['owing', 'A']]) { q.$('bal-filter').value = x[0]; q.$('bal-filter').fire('change'); eq('... the filter "' + x[0] + '" leaves them out', uids(q), x[1]); }
+  q.$('bal-filter').value = ''; q.$('bal-filter').fire('change'); await q.click(row(q, 'B').querySelector('.act')); await P.settle();
+  eq('... the buy-out is recorded: charged, paid, demerits back to 0', [Object.values(q.db.get('ledger/S27/B')).map(function (e) { return [e.type, e.amount]; }), Object.values(q.db.get('adjustments/S27/B')).map(function (e) { return e.points; }), row(q, 'B').querySelector('.bal-row-total').textContent], [[['charge', 50], ['payment', 50]], [12, -12], '$0']);
+
+  eq('... the first choice of the filter is called what it lists', q.all('#bal-filter option')[0].textContent, 'Everyone listed');
+  q = badStanding(late()); q.fails = no(['once'], 'ledger/'); eq('the ledger cannot be read: nobody is listed as somebody without a charge', uids(await show(q)), '');
 
   console.log(fail ? fail + ' FAILED, ' + pass + ' passed.' : 'All ' + pass + ' checks passed.');
   process.exit(fail ? 1 : 0);

@@ -183,7 +183,7 @@ portal/
 
 ## Authentication & Roles
 
-Sign-in is **Google only**. After signing in for the first time, brothers complete a self-registration form (name and roll number). Their account is set to `pending` until an admin approves it.
+Sign-in is **Google only**, and Google asks every time which account to use. After signing in for the first time, brothers complete a self-registration form (name and roll number). Their account is set to `pending` until an admin approves it.
 
 | Role | Access |
 |---|---|
@@ -367,8 +367,10 @@ sessionHistory/
 
 timers/
   active/
-    status ('idle' | 'running' | 'paused' | 'stopped')
-    startedAt, duration, pausedAt, elapsed
+    status ('running' | 'paused' | 'stopped')
+    title, duration, switchingTime, repeat    # seconds
+    currentPhase ('main' | 'switching'), round, startedAt, elapsed    # startedAt: when this phase began or was resumed; elapsed: seconds counted before that
+    createdBy
 ```
 
 Chapter Ops, the family tree, the portal home links and the rush page settings have their own nodes. They are listed
@@ -400,7 +402,8 @@ The synchronized event timer at `/portal/timer.html` is controlled by admins and
 - **Start / Pause / Resume / Stop**, admin/rush_chair only.
 - Supports decimal minutes (e.g. `2.5` = 2 minutes 30 seconds).
 - Uses Firebase server time offset to stay synchronized across devices.
-- Audio beeps on phase transitions.
+- Every open page goes on through the switch time and the next rounds by itself, also when no admin or rush chair has the page open.
+- Every open page beeps at each change of phase or round, once somebody has tapped it (browsers block sound before that). A page that finds the change more than 3 seconds late, after sleeping for example, shows the right phase without a beep.
 
 Timer state is stored in `timers/active` in the Realtime Database.
 

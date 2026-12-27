@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brother Portal – PD hours</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=98"></script>
+  <script src="js/wall.js?v=99"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=98">
+  <link rel="stylesheet" href="css/portal.css?v=99">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -46,6 +46,11 @@
       <p class="step-hint">Look at the proof, and change the hours if they should get more or fewer.</p>
       <p class="status-line" id="rv-status"></p>
       <div id="rv-list"></div>
+      <details class="panel-collapse"><summary>Already decided</summary>
+        <p class="step-hint">A wrong decision? <strong>Review again</strong> puts the entry back under To review. Hours approved last semester are not in the list, because that semester is over.</p>
+        <input type="search" id="dn-search" class="field" style="margin-bottom:0.75rem;" placeholder="Find a name or an event…" autocomplete="off" aria-label="Find a decided entry">
+        <ul class="stack-list" id="dn-list"></ul>
+      </details>
     </div>
     <div class="portal-card bk-wide" id="card-credit">
       <div>
@@ -83,13 +88,13 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=98"></script>
-  <script src="js/auth.js?v=98"></script>
-  <script src="js/ops-core.js?v=98"></script>
-  <script src="js/ops-db.js?v=98"></script>
-  <script src="js/ops-photos.js?v=98"></script>
-  <script src="js/family-tree-core.js?v=98"></script>
-  <script src="js/review-card.js?v=98"></script>
-  <script src="js/pd-hours.js?v=98"></script>
+  <script src="js/firebase-config.js?v=99"></script>
+  <script src="js/auth.js?v=99"></script>
+  <script src="js/ops-core.js?v=99"></script>
+  <script src="js/ops-db.js?v=99"></script>
+  <script src="js/ops-photos.js?v=99"></script>
+  <script src="js/family-tree-core.js?v=99"></script>
+  <script src="js/review-card.js?v=99"></script>
+  <script src="js/pd-hours.js?v=99"></script>
 </body>
 </html>

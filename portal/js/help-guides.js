@@ -192,7 +192,7 @@
         ] },
       { title: 'Change a number after a bylaws vote', page: 'settings', steps: [
           'Find the number. What an absence costs is under **Event types**, the rest is under **Bylaw numbers**.',
-          'Change it and press the **Save** button of that group, before you change another group. What is not saved yet in the others is lost.',
+          'Change it and press the **Save** button of that group. What is typed in the other groups stays there, but each group is saved with its own button.',
           'Type why, with the section of the bylaws, and press OK. Cancel saves nothing.'
         ], notes: [
           'A change counts for the whole running semester, also for absences that are already recorded. Dues that are already charged stay as they are.',
@@ -359,7 +359,8 @@
           'Put it in the folder "Portal backups", under Exec in the chapter\'s shared Google Drive. Not there yet? Make it.'
         ], notes: [
           'The file holds every excuse reason, demerit and balance. Never put it in a folder brothers can open.',
-          'The photos are not in it. They are saved on [Semester setup](semester).'
+          'The photos are not in it. They are saved on [Semester setup](semester).',
+          'It says that the backup is not complete? Reload the page and download it again. If the same parts are still missing, ask an admin to download it.'
         ] }
     ] },
 
@@ -464,7 +465,8 @@
           '**Quorum ...** above the names is green when enough Active brothers are there. It is right once the absent are marked.',
           'Only one person takes roll for an event. If two people save it, the last one counts.',
           'Save every roll before {next} is started. After that it cannot be saved any more.',
-          'Somebody is there but not in the list? They are not Active on the portal. Ask an admin to change that, then reload the page before you save. Nobody can be added to a saved roll.'
+          'Somebody is there but not in the list? Open **Somebody missing from this list?** below the names, pick them and press **Add to the roll**, then **Save attendance**.',
+          'Not in there either? An admin has to approve their account first. Then reload the page.'
         ] },
       { title: 'Know what E, L and ? next to a name mean', page: 'attendance', steps: [
           '**E**: Standards approved an excuse. Mark them **Absent** if they are not there. The excuse is counted by itself.',
@@ -479,7 +481,8 @@
           'Tap **Present** or **Absent** next to the name.',
           'Press **Save attendance** and OK. The demerits follow by themselves.'
         ], notes: [
-          'The list shows who was on the roll that night. Someone who became Active later is not on it.'
+          'The list shows who was on the roll that night. Someone who became Active later is not on it. Were they there? Add them under **Somebody missing from this list?** and save.',
+          'Added the wrong person and saved already? Leave them **Present**: that changes no demerits, except at a Lock In. **Absent** counts against anybody on the roll, also somebody on co-op.'
         ] },
       { title: 'Add an event that is missing, or a Lock In', page: 'attendance', steps: [
           'Open **Add an event** below the list of events.',
@@ -564,21 +567,24 @@
       { title: 'Record a payment', page: 'treasurer', steps: [
           'Under **Balances**, find the person and tap the name.',
           'At the charge they paid, type the amount. Leave it empty if they paid everything they owe on it.',
+          'Under **Paid on**, pick the day they paid. It starts as today.',
           'Pick how they paid and press **Record payment**. It saves at once.'
         ], notes: [
-          'Record it the day you get the money. It is saved with today\'s date, and late fees count up to that day.',
-          'Paid in full and on time, but recorded late? Type the amount without the late fee: an empty box records the fee as paid too. Then press **Waive** on the same charge, which takes off the late fee.',
+          'Late fees count up to the day under **Paid on**, not up to the day you record it.',
+          'Paid on time, but recorded late? Pick the day they paid, and there is no late fee. The empty box then shows what they owed on that day.',
+          'Did the money come before {now} started? The page names the first day you can pick.',
           'The site adds late fees by itself. Never charge one yourself.',
-          'Only people with a charge in {now} are listed.'
+          'Only people with a charge in {now} are listed, and people in bad standing, for their buy-out.'
         ] },
       { title: 'Fix a wrong payment, or somebody paid too much', page: 'treasurer', steps: [
           'Under **Balances**, tap the person.',
           'Press **reverse** next to the wrong payment and type a reason.',
-          'On the charge it belongs to, type the right amount and press **Record payment**. Never more than they owed on that charge.',
+          'On the charge it belongs to, type the right amount, pick the day they paid under **Paid on** and press **Record payment**. Never more than they owed on that charge.',
           'Paid too much? Give the rest back, or record it on another charge they owe.'
         ], notes: [
           'The chip **Overpaid** marks everybody who paid too much.',
-          'The new payment has today\'s date. If that adds a late fee they do not owe, press **Waive** once the charge itself is paid. **Waive** takes off everything still open on it.',
+          '**Paid on** starts as today. Leave it like that for an old payment and a late fee is added that they do not owe.',
+          'A late fee was waived first, and then you recorded that they paid on time? The page says **Overpaid**. Press **reverse** next to the waiver.',
           'A wrong waiver or payment plan is taken back with **reverse** too.'
         ] },
       { title: 'Take back a charge (mistake, Co-op, Abroad, Alumnus)', page: 'treasurer', steps: [
@@ -589,14 +595,17 @@
         ], notes: [
           'Somebody who was a brother all semester and became an Alumnus at the end of it still owes the dues. Leave them.',
           'To charge the dues again, use **Charge people you pick**. **Charge dues to all active** skips them.',
-          'A balance from an earlier semester has no **reverse charge**. If it is wrong, press **Waive**.'
+          'A balance from an earlier semester has no **reverse charge**. If it is wrong, press **Waive**, type the reason and press **Save waiver**.'
         ] },
       { title: 'Give somebody more time to pay, or waive a charge', page: 'treasurer', steps: [
           'Under **Balances**, tap the person and find the charge.',
-          'For more time, press **Payment plan** and type the last day to pay as YYYY-MM-DD.',
+          'For more time, press **Payment plan**, pick the **Last day to pay** and press **Save payment plan**.',
           'Record each part they pay with **Record payment**.',
-          'To let them off instead, press **Waive** and type the reason. It waives all that is still owed on that charge, late fee included.'
+          'To let them off instead, press **Waive**. Type the **Amount to waive**, or leave it empty to waive all that is owed on that charge, late fee included.',
+          'Type the **Reason** and press **Save waiver**.'
         ], notes: [
+          'Only the late fee? The form says how much of what they owe is late fee. Type that amount.',
+          'After a waiver the charge gets no more late fees and no demerits for paying late, also when part of it is still unpaid.',
           'Late fees stop on the day you make the plan. Fees from before that day stay.',
           'If the last day passes unpaid, late fees count again from the first due date.',
           'Choose the last day well: a second plan brings back the late fees up to the day you make it.'
@@ -606,13 +615,13 @@
           'Collect the money.',
           'Press **Record buy-out paid**, read the question and press OK. Their demerits are now 0.'
         ], notes: [
-          'The box is there only for somebody in bad standing who has a charge in {now}.',
-          'To undo it, press **reverse** next to the buy-out payment, then **Waive** on the buy-out. Then ask the Standards Chair to add the demerits again on [Demerits](standards-board).'
+          'The box is there only for somebody in bad standing. They are listed under **Balances** without a charge too.',
+          'To undo it, press **reverse** next to the buy-out payment. Then press **Waive** on the buy-out, leave the amount empty, type the reason and press **Save waiver**. Then ask the Standards Chair to add the demerits again on [Demerits](standards-board).'
         ] },
       { title: 'Settle the money before the next semester starts', page: 'treasurer', steps: [
           'Record every payment you have received.',
           'Under **Balances**, choose **Dues to fix** and take back the dues of everybody listed, except brothers who graduate now.',
-          'Choose **Everyone charged** and fix everybody with the chip **Overpaid**. Money paid too much does not move to {next}.',
+          'Choose **Everyone listed** and fix everybody with the chip **Overpaid**. Money paid too much does not move to {next}.',
           'Press **Export to Excel** and put the file in the folder "Portal backups", under Exec in the chapter\'s shared Google Drive.',
           'Tell the admin who starts {next} that the money is settled.'
         ], notes: [
@@ -631,7 +640,7 @@
           'The form comes up only while the update is open. It is opened on [Semester setup](semester), under **Brother updates**.',
           'Have them all before the new semester is started: the answers decide who is Active, Co-op, Abroad or Alumni.',
           '[Email the chapter](email) only writes to whole groups, so message these people yourself.',
-          'Sent, but wrong? They open **Semester update** in their own menu, change it and send it again.'
+          'Sent, but wrong? They open **Semester update** in their own menu, change it and send it again. Or you do it: under **Status**, find them in the **Everyone** table and press **Change it**. It is marked as entered by you.'
         ] },
       { title: 'Fill in the update for somebody', page: 'brother-updates', steps: [
           'Ask them for their status. For Co-op or Abroad also ask where, the company or school, both dates and the distance.',
@@ -757,7 +766,8 @@
           'Press **Approve**.',
           'To turn it down, press **Deny**, type why, and press **Deny now**. They will read what you type.'
         ], notes: [
-          'A denied entry cannot be opened again. If it was a mistake, ask them to send it again.',
+          'Approved or denied by mistake? Open **Already decided**, find the entry and press **Review again**. It goes back under **To review**, where you decide again.',
+          'Hours approved for {last} by mistake are not in that list. Open the person\'s record, pick {last} at the top, set the hours to 0 and press **Save**. Then ask the Standards Chair to correct the demerits that person started {now} with.',
           'A card marked {last} is a late one. If you approve it, ask the Standards Chair to correct the demerits that person started {now} with.'
         ] },
       { title: 'Credit everybody who came to an event', page: 'service', steps: [
@@ -768,7 +778,7 @@
         ], notes: [
           'Did somebody also send this event themselves? Deny that entry, or they get the hours twice.',
           'Wrong hours, or the wrong kind? Credit the same people again with the same event name and date. The new credit replaces the old one.',
-          'Ticked somebody who was not there? Set their hours to 0: see "Correct hours that are already approved".'
+          'Ticked somebody who was not there? Open **Already decided**, find them, press **Review again**, and deny the entry under **To review**.'
         ] },
       { title: 'Correct hours that are already approved', page: 'service', steps: [
           'Under **Progress**, find the person and tap their name. Their record opens.',
@@ -808,7 +818,8 @@
           'Press **Approve**.',
           'To turn it down, press **Deny**, type why, and press **Deny now**. They will read what you type.'
         ], notes: [
-          'A denied entry cannot be opened again. If it was a mistake, ask them to send it again.',
+          'Approved or denied by mistake? Open **Already decided**, find the entry and press **Review again**. It goes back under **To review**, where you decide again.',
+          'Hours approved for {last} by mistake are not in that list. Open the person\'s record, pick {last} at the top, set the hours to 0 and press **Save**. Then ask the Standards Chair to correct the demerits that person started {now} with.',
           'A card marked {last} is a late one. If you approve it, ask the Standards Chair to correct the demerits that person started {now} with.'
         ] },
       { title: 'Credit everybody who came to an event', page: 'pd-hours', steps: [
@@ -820,7 +831,7 @@
           'Pledges are not in the list, because they owe no PD hours. A new brother is not in it either in the semester they pledged.',
           'Did somebody also send this event themselves? Deny that entry, or they get the hours twice.',
           'Wrong kind or wrong hours? Credit the same people again with the same event name and date. Press OK if it asks to replace the first credit.',
-          'Ticked somebody who was not there? Set their hours to 0: see "Correct hours that are already approved".'
+          'Ticked somebody who was not there? Open **Already decided**, find them, press **Review again**, and deny the entry under **To review**.'
         ] },
       { title: 'Correct hours that are already approved', page: 'pd-hours', steps: [
           'Under **Progress**, find the person and tap their name. Their record opens.',
@@ -891,7 +902,8 @@
           'Use **Pause** and **Resume** for a break, and **Stop** at the end.'
         ], notes: [
           'A Recruitment Chair can do this alone. Admins can too. Everybody else can only watch.',
-          'Keep this page open with the screen on. If no Recruitment Chair or admin has it open, the timer stays at 0:00 and the next round does not start.',
+          'The rounds go on by themselves on every open page, also when this one is closed. With **Repeat after each cycle** they go on until somebody presses **Stop**, so press it at the end.',
+          'Every open page beeps when a round or the switch time ends. Tap each page once first: until then the browser plays no sound, and the page says so. A phone that was locked shows the right round, but beeps only at the next change.',
           '**Reset** goes back to round 1 and waits. Press **Resume** to start it.',
           'There is no **Start** button and the boxes are locked? An old timer is still on. Press **Stop** first.'
         ] },
@@ -1007,8 +1019,8 @@
           'To change the account they open thetatauzd.org/portal, press **Sign out** on the waiting page and sign in with that one.',
           'They are in neither list: on the waiting page they tap the Theta Tau logo, fill in the form and press **Submit for approval** on the [sign-in page](login).'
         ], notes: [
-          'The sign-up form shows for somebody who has an account already: they picked another Google account. Do not let them sign up twice, do step 5.',
-          'Google takes the wrong account again without asking? On google.com they tap their picture, add the right account there, then do step 5 again.',
+          'The sign-up form shows for somebody who has an account already: they picked another Google account. Do not let them sign up twice: they press **Use another account** on the [sign-in page](login) and pick the right one.',
+          'Google asks every time which account to use. The right one is not in its list? They tap **Use another account** in the Google window and sign in there.',
           'Still stuck: ask the Technology Chair or write to regent@thetatauzd.org.'
         ] },
       { title: 'A page is missing from the menu', page: 'admin', steps: [

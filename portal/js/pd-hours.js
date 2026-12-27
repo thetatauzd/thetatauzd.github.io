@@ -61,6 +61,9 @@
     if (card.shownTotals !== html) card.querySelector('.rv-total').innerHTML = card.shownTotals = html;   // the same text again would be read out again
   }
 
+  /** Next to a name: a late entry's semester. */
+  function chips(e) { return e.term !== term ? pill(termLabel(e.term), 'warn') : ''; }
+  function dateText(e) { return (isDated(e) ? '' : 'sent ') + fmtDate(e.date); }
   function renderReview() {
     var pending = [];
     function collect(node, t) {
@@ -74,9 +77,9 @@
     $('rv-count').textContent = pending.length ? pending.length + ' pending' : 'nothing pending';
     Card.draw(pending.length ? pending.map(function (e) {
       var proof = [e.kindLabel || e.kind || '', e.vouchedBy ? 'Vouched by ' + e.vouchedBy : '', e.description || ''].filter(Boolean).join(' · ');
-      return Card.html({ term: e.term, uid: e.uid, id: e.id, name: name(e.uid), chips: e.term !== term ? pill(termLabel(e.term), 'warn') : '', date: (isDated(e) ? '' : 'sent ') + fmtDate(e.date), title: e.title || '',
-        facts: [esc(proof), PortalPhotos.photoIdList(e.photoIds).length || e.vouchedBy ? '' : '<span class="rv-missing">No photo or voucher</span>', esc(alreadyText(e))],
-        photos: PortalPhotos.buttonsHtml('pd', e.term, e.uid, e.photoIds), hours: e.hours });
+      return Card.html({ term: e.term, uid: e.uid, id: e.id, name: name(e.uid), chips: chips(e), date: dateText(e), title: e.title || '',
+        facts: [esc(proof), PortalPhotos.photoIdList(e.photoIds).length || e.vouchedBy ? '' : Card.noProof(e.id), esc(alreadyText(e))],
+        photos: PortalPhotos.buttonsHtml('pd', e.term, e.uid, e.photoIds), hours: e.hours, sent: e.requestedHours });
     }).join('') : '<p class="section-empty">All caught up.</p>');
     PortalPhotos.wire($('rv-list'));
     if (pending.length <= 12) PortalPhotos.loadAll($('rv-list'));
@@ -200,7 +203,7 @@
       : 'PD hours are switched off: the first semester on Chapter settings is not a code like ' + term + '.');
     $('btn-bulk').disabled = !on;
     ['card-progress', 'card-credit'].forEach(function (id) { $(id).classList.toggle('hidden', !on); });   // nothing is required yet: nobody is short, and nobody is there to tick
-    renderReview(); renderProgress(); renderKinds(); renderBulkList();
+    renderReview(); Card.showDecided(all.pdHours, prevPd, prev); renderProgress(); renderKinds(); renderBulkList();
   }
 
   function init() {
@@ -214,6 +217,8 @@
       $('bk-date').value = C.ymd(new Date());
       $('bk-date').max = C.ymd(new Date());
       Card.wire($('rv-list'), showTotals, review);
+      Card.wireDecided({ node: 'pdHours', type: 'pd', me: me, term: term, name: name, reload: reload, chips: chips, what: function (e) { return [e.title, e.kindLabel || e.kind].filter(Boolean).join(' · '); },
+        date: dateText, hours: function (e) { return e.hours + ' h'; } });
       $('btn-bulk').addEventListener('click', bulkCredit);
       $('bk-kind').addEventListener('change', kindHours);
       $('bk-search').addEventListener('input', renderBulkList);

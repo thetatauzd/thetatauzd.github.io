@@ -336,11 +336,13 @@
   }
 
   /**
-   * Sign in with Google. Returns promise.
+   * Sign in with Google. Returns promise. Google always asks which account: many have a USC and a personal one, and
+   * the last one used would be taken without a question.
    */
   function signInWithGoogle() {
     setPersistence();
     const provider = new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
     return auth.signInWithPopup(provider);
   }
 

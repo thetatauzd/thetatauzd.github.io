@@ -1,7 +1,9 @@
 /**
  * Synchronized event timer – Firebase-synced countdown with admin/rush_chair controls.
- * All clients listen to timers/active and render locally via requestAnimationFrame.
- * Only admin / rush_chair can write to timers/active.
+ * Every page listens to timers/active and works out by itself where that timer is now (timerAt): the phase, the round and
+ * the seconds left, also when no chair's page is open. It beeps when the phase or the round changes, but not for a change it
+ * finds late (a phone that was locked).
+ * Only admin / rush_chair can write to timers/active. Their pages store each new phase and round (catchUp).
  */
 (function(global) {
   'use strict';
@@ -12,11 +14,45 @@
 
   var serverOffset = 0;
   offsetRef.on('value', function(snap) {
+    if ((snap.val() || 0) === serverOffset) return;
     serverOffset = snap.val() || 0;
+    lastStep = null;   // the clock was set right: what jumps now is no change of phase
   });
 
   function serverNow() {
     return Date.now() + serverOffset;
+  }
+
+  function toMs(seconds) { return Math.max(0, Math.round(Number(seconds) * 1000) || 0); }
+
+  /**
+   * Where a stored timer is at `now` (server time, ms), from what is stored alone: it goes on through the switch time and,
+   * with repeat, the next rounds. Returns { status: 'running', 'paused' or 'stopped', phase, round, left (seconds),
+   * startedAt (ms: when this phase began), changed (ms: when it came to this: that, or the end), step }. step goes up by one or
+   * more with every change of phase or round, the end of a timer without repeat too. It is null for no timer, and for one that
+   * was stopped by hand.
+   * A stopped timer that ran out is stored with the whole length of its last phase as elapsed (catchUp).
+   */
+  function timerAt(data, now) {
+    var d = data || {}, main = toMs(d.duration), sw = toMs(d.switchingTime);
+    var phase = d.currentPhase === 'switching' ? 'switching' : 'main', round = Number(d.round) || 1, live = d.status === 'running' || d.status === 'paused';
+    var into = toMs(d.elapsed) + (d.status === 'running' ? Math.max(0, now - (Number(d.startedAt) || now)) : 0);   // ms into the phase
+    function length() { return phase === 'switching' ? sw : main; }
+    function at(status, step) {
+      var began = d.status === 'stopped' ? Number(d.startedAt) || 0 : now - into;
+      return { status: status, phase: phase, round: round, left: Math.max(0, length() - into) / 1000, startedAt: began, changed: began + (status === 'stopped' ? length() : 0), step: step };
+    }
+    if (!main || (!live && d.status !== 'stopped')) return at('stopped', null);
+
+    if (live && d.repeat) { var cycles = Math.floor(into / (main + sw)); round += cycles; into -= cycles * (main + sw); }
+    while (live && into >= length()) {   // twice at most
+      if (phase === 'main' && sw) { into -= main; phase = 'switching'; }
+      else if (d.repeat) { into -= length(); phase = 'main'; round++; }
+      else break;
+    }
+    var step = round * 2 + (phase === 'switching' ? 1 : 0);
+    if (into >= length()) return at('stopped', step + 1);
+    return live ? at(d.status, step) : at('stopped', null);
   }
 
   // ── DOM refs ──
@@ -40,17 +76,35 @@
   var btnResume = document.getElementById('btn-timer-resume');
   var btnReset  = document.getElementById('btn-timer-reset');
   var btnStop   = document.getElementById('btn-timer-stop');
+  var soundEl   = document.getElementById('timer-sound');
 
   var isAdmin = false;
-  var animFrameId = null;
   var currentData = null;
-  var lastBeepPhase = null;
+  var lastStep = null;   // timerAt's step when the page was last drawn
+  var FRESH_MS = 3000;   // a change found later than this is no news any more: no beep
+  var caughtUp = '';     // the last change this page has stored
+  var RETRY_MS = 5000, retryAt = 0;   // when that did not work: the moment to try it again
   var audioCtx = null;
 
   // ── Audio ──
-  function beep(freq, durationMs) {
+  // Browsers block sound until somebody has tapped the page, and a phone can take it away again (a call, the lock screen).
+  var AudioCtx = global.AudioContext || global.webkitAudioContext;
+
+  function soundOn() { return !!audioCtx && audioCtx.state !== 'suspended' && audioCtx.state !== 'interrupted'; }
+  function showSound() { soundEl.classList.toggle('hidden', !AudioCtx || soundOn()); }
+
+  function unlockSound() {
+    if (!AudioCtx || soundOn()) return;
     try {
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (!audioCtx) { audioCtx = new AudioCtx(); audioCtx.onstatechange = showSound; }
+      if (!soundOn()) audioCtx.resume().then(showSound, function() {});
+    } catch (e) { AudioCtx = null; }   // this browser cannot play it
+    showSound();
+  }
+
+  function beep(freq, durationMs) {
+    if (!soundOn()) return;
+    try {
       var osc = audioCtx.createOscillator();
       var gain = audioCtx.createGain();
       osc.connect(gain);
@@ -76,98 +130,59 @@
     return m + ':' + (sec < 10 ? '0' : '') + sec;
   }
 
-  function renderFrame() {
-    if (!currentData || !currentData.status) {
+  /** Shows where the timer is now, and beeps when it has just gone on. A page that was asleep shows it without a beep. */
+  function draw() {
+    var data = currentData, now = serverNow(), at = timerAt(data, now);
+
+    if (lastStep !== null && at.step !== null && at.step > lastStep && now - at.changed <= FRESH_MS) tripleBeep();
+    lastStep = at.step;
+
+    if (at.status === 'stopped') {
       showIdle();
-      return;
-    }
-
-    var data = currentData;
-    var status = data.status;
-
-    if (status === 'idle' || status === 'stopped') {
-      showIdle();
-      return;
-    }
-
-    showActive();
-
-    titleDisplay.textContent = data.title || 'Event Timer';
-    roundDisplay.textContent = 'Round ' + (data.round || 1);
-
-    var phase = data.currentPhase || 'main';
-    var phaseDuration = (phase === 'switching') ? (data.switchingTime || 0) : (data.duration || 0);
-
-    var remaining;
-    if (status === 'paused') {
-      remaining = phaseDuration - (data.elapsed || 0);
-    } else if (status === 'running') {
-      var elapsedSinceStart = (serverNow() - data.startedAt) / 1000;
-      remaining = phaseDuration - (data.elapsed || 0) - elapsedSinceStart;
     } else {
-      remaining = phaseDuration;
+      showActive();
+      titleDisplay.textContent = data.title || 'Event Timer';
+      roundDisplay.textContent = 'Round ' + at.round;
+      countdownEl.textContent = formatTime(at.left);
+      phaseLabel.textContent = at.phase === 'switching' ? 'Switch Tables!' : 'Main Timer';
+      var look = 'timer-display-area timer-phase-' + at.phase + (at.status === 'paused' ? ' timer-paused' : '');
+      if (displayEl.className !== look) displayEl.className = look;
     }
 
-    if (remaining < 0) remaining = 0;
-    countdownEl.textContent = formatTime(remaining);
-
-    displayEl.className = 'timer-display-area';
-    if (phase === 'switching') {
-      displayEl.classList.add('timer-phase-switching');
-      phaseLabel.textContent = 'Switch Tables!';
-    } else {
-      displayEl.classList.add('timer-phase-main');
-      phaseLabel.textContent = 'Main Timer';
-    }
-
-    if (status === 'paused') displayEl.classList.add('timer-paused');
-
-    // Phase transition beep
-    var beepKey = phase + '-' + data.round;
-    if (beepKey !== lastBeepPhase) {
-      if (lastBeepPhase !== null) tripleBeep();
-      lastBeepPhase = beepKey;
-    }
-
-    // Admin: phase auto-transition
-    if (isAdmin && status === 'running' && remaining <= 0) {
-      handlePhaseEnd(data);
-      return;
-    }
-
-    if (status === 'running' || status === 'paused') {
-      animFrameId = requestAnimationFrame(renderFrame);
-    }
+    if (isAdmin && data && data.status === 'running') catchUp(data, at);
   }
 
-  function handlePhaseEnd(data) {
-    if (animFrameId) { cancelAnimationFrame(animFrameId); animFrameId = null; }
+  /** What the database keeps of where the timer is, or undefined when it says so already. */
+  function stored(data, at) {
+    if (at.status === data.status && at.phase === (data.currentPhase || 'main') && at.round === (data.round || 1)) return undefined;
+    var next = {};
+    Object.keys(data).forEach(function(k) { next[k] = data[k]; });
+    next.status = at.status;
+    next.currentPhase = at.phase;
+    next.round = at.round;
+    next.startedAt = at.startedAt;
+    next.elapsed = at.status === 'stopped' ? (at.phase === 'switching' ? data.switchingTime : data.duration) || 0 : 0;
+    return next;
+  }
 
-    var phase = data.currentPhase || 'main';
-    if (phase === 'main' && data.switchingTime > 0) {
-      timerRef.update({
-        currentPhase: 'switching',
-        elapsed: 0,
-        startedAt: firebase.database.ServerValue.TIMESTAMP
-      });
-    } else if (phase === 'switching' || (phase === 'main' && !data.switchingTime)) {
-      if (data.repeat) {
-        timerRef.update({
-          currentPhase: 'main',
-          elapsed: 0,
-          round: (data.round || 1) + 1,
-          startedAt: firebase.database.ServerValue.TIMESTAMP
-        });
-      } else {
-        timerRef.update({ status: 'stopped', elapsed: 0 });
-      }
-    }
+  /**
+   * A chair's page stores the new phase and round, with the moment it began, so nobody sees a jump. In a transaction, from
+   * what is stored by then: when two chairs' pages do it at the same moment, the second one finds nothing left to change.
+   */
+  function catchUp(data, at) {
+    var change = [at.status, at.phase, at.round, data.startedAt].join(' ');
+    if ((change === caughtUp && !(retryAt && serverNow() >= retryAt)) || !stored(data, at)) return;
+    caughtUp = change;   // asked once; when that fails, again after a few seconds and not on every draw
+    retryAt = 0;
+    timerRef.transaction(function(now) {
+      if (!now) return now;
+      return now.status === 'running' ? stored(now, timerAt(now, serverNow())) : undefined;
+    }).catch(function() { retryAt = serverNow() + RETRY_MS; });
   }
 
   function showIdle() {
     idleEl.classList.remove('hidden');
     activeEl.classList.add('hidden');
-    if (animFrameId) { cancelAnimationFrame(animFrameId); animFrameId = null; }
   }
 
   function showActive() {
@@ -201,9 +216,19 @@
 
   function onPause() {
     if (!currentData || currentData.status !== 'running') return;
-    var elapsedSinceStart = (serverNow() - currentData.startedAt) / 1000;
-    var totalElapsed = (currentData.elapsed || 0) + elapsedSinceStart;
-    timerRef.update({ status: 'paused', elapsed: totalElapsed });
+    var pressed = serverNow();
+    // From what is stored by then, like catchUp: another chair's page may just have stored the next phase.
+    timerRef.transaction(function(now) {
+      if (!now) return now;
+      if (now.status !== 'running') return undefined;
+      var at = timerAt(now, pressed);
+      if (at.status === 'stopped') return stored(now, at);
+      now.status = 'paused';
+      now.currentPhase = at.phase;
+      now.round = at.round;
+      now.elapsed = (pressed - at.startedAt) / 1000;
+      return now;
+    }).catch(function() {});
   }
 
   function onResume() {
@@ -250,8 +275,6 @@
   function startListening() {
     timerRef.on('value', function(snap) {
       currentData = snap.val();
-      if (animFrameId) { cancelAnimationFrame(animFrameId); animFrameId = null; }
-      lastBeepPhase = currentData ? (currentData.currentPhase || 'main') + '-' + (currentData.round || 1) : null;
 
       if (isAdmin) {
         updateControlState(currentData);
@@ -265,8 +288,10 @@
         }
       }
 
-      renderFrame();
+      draw();
     });
+    // Not animation frames: a browser stops those in a tab behind another one, and that page has to beep too.
+    setInterval(draw, 200);
   }
 
   // ── Init ──
@@ -285,9 +310,13 @@
         btnStop.addEventListener('click', onStop);
       }
 
+      ['click', 'touchend', 'keydown'].forEach(function(t) { document.addEventListener(t, unlockSound); });
+      showSound();
       startListening();
     });
   }
+
+  global.EventTimer = { at: timerAt };   // for scripts/timer-tests.js
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);

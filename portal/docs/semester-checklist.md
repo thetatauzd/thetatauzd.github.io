@@ -36,7 +36,7 @@ changes nothing, so press it as often as you like.
 4. Service Chair and Professional Development Chair: approve or deny every pending entry.
 5. Treasurer: record every payment, refund or re-record any Overpaid credit. **Balances → Dues to fix**: reverse or refund the dues of
    every brother who is Co-op, Abroad or Alumni for the closing semester; carried along they become a "Fall 2026 balance" that cannot
-   be reversed, only waived whole. A brother who owed the dues as a brother and became Alumni at the end (he graduated) needs nothing:
+   be reversed, only waived. A brother who owed the dues as a brother and became Alumni at the end (he graduated) needs nothing:
    his row goes away at Start.
 6. Backups, to the Drive folder "Exec/Portal backups/<term>" (shared drive; only exec can open what is under Exec), never a folder brothers can open: Demerits → **Download term
    backup (JSON)** (every excuse reason, demerit and balance; not the photos, those are only in the zip of Semester Setup, step 3) and Treasurer →

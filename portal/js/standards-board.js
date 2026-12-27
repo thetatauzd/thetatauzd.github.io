@@ -323,10 +323,14 @@
     });
   }
 
+  // The parts of the term backup as an officer knows them (PortalOps.exportTermJson names what it could not read).
+  var BACKUP_PARTS = { people: 'the names', termRecord: 'the dates of the semester', settings: 'the chapter settings', events: 'events', attendance: 'attendance', excuses: 'excuse requests', excuseFlags: 'who is excused',
+    adjustments: 'adjustments', rollover: 'roll-over', standing: 'standing overrides', ledger: 'dues and payments', service: 'service hours', pdHours: 'PD hours', changeLog: 'the change log' };
   function exportJson() {
     PortalOps.exportTermJson(term).then(function (obj) {
       var blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
       var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'chapter-ops-' + term + '.json'; a.click();
+      if (obj.notRead) alert('This backup is not complete. These parts could not be read and are missing from the file: ' + obj.notRead.map(function (p) { return BACKUP_PARTS[p] || p; }).join(', ') + '.\n\nReload this page and download it again. If the same parts are still missing, ask an admin to download it.');
     }).catch(function (err) { alert(err.message || 'Export failed.'); });
   }
 

@@ -2235,6 +2235,7 @@ body:has(> .load-line) { padding-bottom: 5.5rem; }   /* the end of the page stay
 .bal-row-chips .chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }   /* a long item name wraps inside its chip */
 /* Open: one box per charge (.rd), the overpaid note (.rd--warn) and the buy-out (.rd--bad), 16px apart */
 .bal-row-body { display: grid; gap: 1rem; padding: 0.5rem var(--card-pad) var(--card-pad); }
+.bal-row-body > .status-line:empty { display: none; }
 #bal-list .rd { min-width: 0; padding: 0.75rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--cream); }
 #bal-list .rd--warn { background: var(--warn-bg); border-color: rgba(122, 79, 0, 0.2); color: var(--warn); font-size: 0.9375rem; font-weight: 600; }
 #bal-list .rd--bad { background: rgba(248, 227, 223, 0.3); border-color: rgba(155, 28, 28, 0.2); }
@@ -2248,17 +2249,22 @@ body:has(> .load-line) { padding-bottom: 5.5rem; }   /* the end of the page stay
 .charge-bad { margin: 0 0 0.75rem; font-size: 0.9375rem; font-weight: 600; color: var(--bad); }
 /* "reverse" and "reverse charge": quiet text buttons, 44px tall at every width */
 #bal-list .btn-text { flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 44px; }
-/* Payment form: amount (a third) and method, Record payment full width, Payment plan and Waive halves. Under 361px the
-   amount and method split the row in halves (a third of a 320px form cuts off the owed amount, its placeholder) and
-   Payment plan and Waive stack. */
+/* Payment form: Amount (a third) next to Paid on, the method and Record payment full width, Payment plan and Waive halves.
+   Those two open a form of their own under it (.pay-more): its boxes and its hint full width, then Save and Close. Under
+   361px everything stacks: a third of a 320px form cuts off the owed amount, its placeholder, and half of it a date. */
 #bal-list .pay-form { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.5rem; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
-#bal-list .pay-amt { grid-column: span 2; font-variant-numeric: tabular-nums lining-nums; }
-#bal-list .pay-method { grid-column: span 4; }
-#bal-list .pay-record { grid-column: span 6; }
+#bal-list .pay-form > * { grid-column: 1 / -1; min-width: 0; margin: 0; }
+#bal-list .pay-form .field-label { margin: 0 0 0.25rem; }
+#bal-list .pay-form .step-hint { font-size: 0.9375rem; }
+#bal-list .pay-amt, #bal-list .waive-amt { font-variant-numeric: tabular-nums lining-nums; }
+#bal-list .pay-amt-cell { grid-column: span 2; }
+#bal-list .pay-date-cell { grid-column: span 4; }
 #bal-list .pay-half { grid-column: span 3; padding-left: 0.5rem; padding-right: 0.5rem; }
+#bal-list .pay-half[aria-expanded="true"] { background: var(--maroon-50); }   /* its form is open */
+#bal-list .pay-save { grid-column: span 4; padding-left: 0.5rem; padding-right: 0.5rem; }
+#bal-list .pay-close { grid-column: span 2; padding-left: 0.5rem; padding-right: 0.5rem; }
 @media (max-width: 360px) {
-  #bal-list .pay-amt, #bal-list .pay-method { grid-column: span 3; }
-  #bal-list .pay-half { grid-column: span 6; }
+  #bal-list .pay-amt-cell, #bal-list .pay-date-cell, #bal-list .pay-method, #bal-list .pay-half, #bal-list .pay-save, #bal-list .pay-close { grid-column: span 6; }
 }
 @media (min-width: 769px) {
   #bal-list .pay-form { grid-template-columns: repeat(6, minmax(0, 4.5rem)); }   /* a 27rem form; its rule still runs the box's width */

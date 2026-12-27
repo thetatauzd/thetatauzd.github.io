@@ -84,14 +84,16 @@
    * Wire two inputs together. Filling one looks up the other and fills it in,
    * but never overwrites something already typed: a brother who goes by a
    * different name than the roll lists keeps what they entered.
+   * Returns a function that drops the lookup that is still running: its answer
+   * is not for the form any more (another account signed in).
    */
   function attachAutofill(opts) {
     var nameInput = opts.nameInput;
     var rollInput = opts.rollInput;
     var statusEl = opts.statusEl;
-    if (!nameInput || !rollInput || !isConfigured()) return;
+    if (!nameInput || !rollInput || !isConfigured()) return function () {};
 
-    var busy = false;
+    var busy = false, run = 0;
 
     function say(msg, kind) {
       if (!statusEl) return;
@@ -112,10 +114,12 @@
       if (!String(query || '').trim()) return;
 
       busy = true;
+      var mine = ++run;
       say('Checking the chapter roll…');
 
       (fromRoll ? byRollNumber(query) : byName(query))
         .then(function (res) {
+          if (mine !== run) return;
           if (res.found) {
             var incoming = fromRoll ? res.name : res.rollNumber;
             var existing = String(target.value || '').trim();
@@ -143,7 +147,7 @@
         .catch(function (err) {
           // Autofill is a convenience; never block someone from registering.
           console.warn('Roster lookup failed', err);
-          say('');
+          if (mine === run) say('');
         })
         .finally(function () { busy = false; });
     }
@@ -153,6 +157,7 @@
     rollInput.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); rollInput.blur(); }
     });
+    return function () { run++; busy = false; };
   }
 
   // ── Brother List sync (RosterGateway version 2: admins and members holders) ──

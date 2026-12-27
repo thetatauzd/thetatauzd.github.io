@@ -171,19 +171,19 @@ async function form(f) {
   function entries() { return Object.values(s.db.get('ledger/S27/A')).slice(1).map(function (e) { return e.type + (e.amount ? ' ' + e.amount : ''); }); }
   function act(a) { return pick(s.p, '.act', { a: a }); }
   function free() { return s.p.all('#bal-list button').every(function (b) { return !b.disabled; }); }
-  var ACTS = [['payment', 'payment 100', ''], ['waiver', 'waiver', 'She was abroad'], ['plan', 'plan', '2027-04-01']], a;
+  var ACTS = [['payment', 'payment 100', 'pay-amt', '100'], ['waiver', 'waiver', 'waive-why', 'She was abroad'], ['plan', 'plan', 'plan-due', '2027-04-01']], a;
   for (a of ACTS) {
-    async function balances() { s = await open('treasurer', 'AD', owes()); s.types = a[2]; s.p.all('.pay-amt')[0].value = '100'; }
+    async function balances() { s = await open('treasurer', 'AD', owes()); s.p.all('.' + a[2])[0].value = a[3]; }
     await balances(); s.db.stalled = asks; await tap(s.p, act(a[0]));
     x = s.p.all('#bal-list .act').every(function (b) { return b.disabled; }); await tap(s.p, act(a[0])); await s.p.click(act(a[0]));
     s.p.$('bal-search').value = 'ann'; s.p.$('bal-search').fire('input');
     eq(a[0] + ': locked while the semester is checked, also when the list is drawn again', [x, act(a[0]).disabled], [true, true]);
-    s.p.all('.pay-amt')[0].value = '100'; s.db.resume(); await settle();
+    s.db.resume(); await settle();
     eq(a[0] + ', pressed three times: recorded once, and the buttons work again', [entries(), free(), s.p.alert], [[a[1]], true, undefined]);
     await balances(); start(s.db); await tap(s.p, act(a[0]));
-    eq(a[0] + ', open over Start: nothing on the old bill, and what was typed is shown', [entries(), s.p.alert, s.p.all('.pay-amt')[0].value, free()], [[], STARTED + (a[2] ? '\n\nYou typed: ' + a[2] : ''), '100', true]);
+    eq(a[0] + ', open over Start: nothing on the old bill, and what was typed is still in its box', [entries(), s.p.alert, s.p.all('.' + a[2])[0].value, free()], [[], STARTED, a[3], true]);
     await balances(); s.db.stalled = asks; await tap(s.p, act(a[0])); await s.ring();
-    eq(a[0] + ', no connection: it says so and can be tried again', [entries(), s.p.alert, free()], [[], SILENT + (a[2] ? '\n\nYou typed: ' + a[2] : ''), true]);
+    eq(a[0] + ', no connection: it says so and can be tried again', [entries(), s.p.alert, free()], [[], SILENT, true]);
   }
   for (a of [['.rev-btn', 'p'], ['.rev-charge-btn', 'd']]) {
     async function paid() { s = await open('treasurer', 'AD', owes(a[1] === 'p' ? { p: { type: 'payment', chargeId: 'd', amount: 50, date: '2027-02-02', createdBy: 'AD', createdAt: 'x' } } : {})); s.types = 'Wrong person'; }
