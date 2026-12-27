@@ -5,7 +5,7 @@ the Technology Chair. No coding needed except where marked **Owner-only**. This 
 roles only, never names, emails, phone numbers or any brother's numbers.
 
 The site (thetatauzd.org/portal) is the chapter's record since December 2026. The old Tracker sheet is retired.
-Details for each officer are in `officer-guide.md`; the start and end of every semester are in
+Short steps for each job are in the portal (Chapter Ops → Officer help); details for each officer are in `officer-guide.md`; the start and end of every semester are in
 `semester-checklist.md`; the data and rules are in `ops-schema.md`.
 
 ---
@@ -81,7 +81,7 @@ only), so set a status by hand only when none of those gives it.
 
 **Chapter Ops menu** (the capability that opens each page; admins pass every check). Its headings: Week to week
 (Attendance, Write minutes, Email the chapter, Demerits, Treasurer, Service hours, PD hours), Pledges and members (Marshal, Brother updates), Semester (Semester
-setup, Chapter settings), Help (Officer guide). A heading shows only with a page under it that you can open.
+setup, Chapter settings), Help (Officer help). A heading shows only with a page under it that you can open.
 
 | Page | Opens with | What it does |
 |---|---|---|
@@ -93,11 +93,11 @@ setup, Chapter settings), Help (Officer guide). A heading shows only with a page
 | Service Hours | service or standards | Review queue (with last term's late entries), progress, week board, credit hours in bulk |
 | PD hours | pd | Review queue (with last term's late entries), who is met or short, credit an event in bulk. Starts Spring 2027 |
 | Marshal | pledges or standards | Create a class (unique name), add PNMs, meeting attendance, exams, readiness, initiated or de-pledged |
-| Brother updates | members | Sent and not sent counts, status changes (Apply: admin), Early Alumnus approve (admin or finance) and deny, Fill in for him, Brother List sync, Export to Excel (holds GPA and contact details: exec devices only) |
+| Brother updates | members | Sent and not sent counts, status changes (Apply: admin), Early Alumnus approve (admin or finance) and deny, Fill in for them, Brother List sync, Export to Excel (holds GPA and contact details: exec devices only) |
 | Semester Setup | settings or attendance | Open the update window (settings); correct the dates of this semester; step 1 Start a new semester: Preview names everyone it changes, then Start (settings; dues and carry need finance; an admin when statuses change; held for everyone while they cannot be read), step 2 schedule events: read in from the chapter calendar, looked over, then saved (needs attendance or standards), step 3 zip and clear old photos (admin) |
 | Chapter Settings | settings | Bylaw numbers, event types, what counts as PD hours, positions, member statuses, history |
-| Officer guide | any officer | This folder's `officer-guide.md` on GitHub |
-| Member Record (no menu entry) | any officer capability | One person's record for any term; opened from names on User Management, Demerits, Service or PD progress |
+| Officer help | any officer | Short steps for every job, the reader's own first, with a search; "Start a new semester" as one list, which ticks off the window, the start, the events and the dues by itself. The text is in `js/help-guides.js` |
+| Member Record (no menu entry) | any officer capability | One person's record for any term; opened from names on User Management, Service or PD progress, and with Member page on Demerits |
 
 **Admin menu** (admin only). Its headings: People (User management), Voting (Standards, Regent view, Session history),
 Site (Website, Newsletters, Portal links).
@@ -157,7 +157,7 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 - **Initiation**: the Marshal presses initiated, an admin sets them Active and picks the semester they pledged (last semester when they are
   initiated late), add the littles on the Family Tree, download the tree backup.
 - **End of semester**: every roll saved; no pending excuses, service or PD hours; balances and credits settled; Demerits term backup (JSON) and
-  Treasurer Excel to the exec-only Drive folder "Portal backups/<term>" (it holds every excuse reason and photo, and
+  Treasurer Excel to the Drive folder "Exec/Portal backups/<term>" (shared drive; only exec can open what is under Exec) (it holds every excuse reason and photo, and
   every brother's demerits and balances), never a folder brothers can open; family tree backup.
 - **Before the Technology Chair graduates**: admin succession in `semester-checklist.md`.
 - **Yearly**: the domain renewal date (registrar); Firebase Owners and GitHub organisation Owners are current.
@@ -181,7 +181,7 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
     Regent account in the chapter's Google Workspace. The Brother List lives in the chapter shared drive, and that
     account must be able to edit it (Contributor or above on the drive, or Editor on the file), because the sync
     writes cells; `?action=ping` must show `"version":2`.
-  - **NewsletterGateway** (the newsletter email list, and the only email the site sends; URL in
+  - **NewsletterGateway** (the newsletter email list; minutes and exec's emails go out through the regent@ script; URL in
     `js/newsletter-config.js`) is owned by the same account, so newsletters come from regent@thetatauzd.org.
   - Both stop if that account is deleted, so it passes from Regent to Regent. Until the December 2026 move both
     belonged to the old chapter Gmail (thetatauusc@gmail.com). Steps, and the move itself:
@@ -245,8 +245,8 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
      "Fall 2026 balance" that cannot be reversed. A brother who owed Fall 2026 dues as a brother and became Alumni at its
      end (he graduated) needs nothing: his row goes away at Start.
   7. Portal Links: nothing to do (checked 2026-12-21: the chapter has never saved its links, so Home shows the
-     built-in Resume bank tile). If it ever saves them, add a Resume bank link (address `resume-bank`, audience
-     Everyone). The menu entry works either way.
+     built-in Resume bank tile). The first save keeps it. If somebody removed it: address `resume-bank`,
+     audience Everyone. The menu entry works either way.
   8. Right after the semester switch is live on the site: paste the regent@ script again, always with `--weekly` (`ops-core.js` changed;
      `portal/apps-script/README.md`).
   9. Start Spring 2027 (Semester Setup, admin; `semester-checklist.md` → Start of semester), then hand the next Regent
@@ -292,7 +292,7 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
     A page that is slow to open says so: a bar after 2 seconds, what it waits for after 4, and after 10 "This is taking
     longer than usual" with **Reload**. That is nearly always the phone's connection: reload, or switch between wifi and
     mobile data. "Part of the page did not load" is a file that did not arrive (reload). "We could not load your account"
-    for one person only, again and again, means the database refused their own record: look at them in User Management.
+    for one person only, again and again, means their own record could not be read: have them sign in in another browser, then look at them in User Management.
     When everybody gets it, open the Firebase console first (the free plan's monthly download limit, or a rules change).
 11. **Brother updates** (the semester update, Early Alumnus, the Brother List sync, the Resume bank) is
     built: `portal/docs/specs/2026-12-14-brother-updates-design.md`, `ops-schema.md` → Brother updates.

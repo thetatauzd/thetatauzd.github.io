@@ -117,7 +117,7 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
   eq('Service Chair: the card, named after the position, with one button', [h.chair, h.title, h.buttons], [true, 'Community Service Chair', [['service', 'Review service hours', '3 to review', true]]]);
   eq('it is there before anything is read, so it does not push the page down later', [h.first.chair, h.first.title, h.first.buttons], [true, 'Community Service Chair', [['service', 'Review service hours', 'Checking\u2026', false]]]);
   eq('this semester and the one before are counted, and nothing he may not read is asked for', h.reads.slice().sort(), ['service/F26', 'service/S27']);
-  eq('one card, not two: the guide is on it and the list is not shown', [h.list, /officer-guide/.test(h.guide)], [false, true]);
+  eq('one card, not two: the guide is on it and the list is not shown', [h.list, h.guide === 'help'], [false, true]);
   eq('nothing waiting', (await home({ positions: ['community_service_chair'] })).buttons, [['service', 'Review service hours', 'Nothing waiting', false]]);
   eq('last semester refused: this semester still counts', (await home({ positions: ['community_service_chair'], refuse: ['service/F26'], data: { 'service/S27': { A: { e1: W } } } })).buttons[0][2], '1 to review');
   eq('this semester could not be read: the button stays and claims nothing', (await home({ positions: ['community_service_chair'], refuse: ['service/S27'], data: { 'service/F26': { A: { e1: W } } } })).buttons, [['service', 'Review service hours', '', false]]);

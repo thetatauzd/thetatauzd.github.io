@@ -48,7 +48,7 @@ function outline(group, profile) { return A.visibleNav(group, profile).map(funct
 function navHrefs(group, profile) {
   return A.visibleNav(group, profile).filter(function (it) { return it.href; }).map(function (it) { return it.href; });
 }
-var GUIDE = 'https://github.com/thetatauzd/thetatauzd.github.io/blob/main/portal/docs/officer-guide.md';
+var GUIDE = 'help';
 var ME = ['/portal', 'voting', 'tracker', 'minutes', 'excuse', 'log-service', 'log-pd', 'service-board', 'brothers', 'family-tree', 'resume-bank', '/'];
 var ME_PLEDGE = ME.filter(function (h) { return h !== 'minutes' && h !== 'log-pd'; });   // no chapter minutes (chapter talks about pledges) and no PD hours (pledges owe none)
 var OPS = ['attendance', 'minutes-edit', 'email', 'standards-board', 'treasurer', 'service', 'pd-hours', 'marshal', 'brother-updates', 'semester', 'settings', GUIDE];
@@ -66,7 +66,7 @@ var h = A.navSheetHtml(brother);
 eq('brother: only his own pages', hrefs(h), ME);
 eq('brother: one section, headed by his name', labels(h), ['Alex Example']);
 ok('brother: no Chapter Ops or Admin heading', folds(h).length === 0 && h.indexOf('Chapter Ops') === -1 && h.indexOf('>Admin<') === -1);
-ok('brother: no Officer guide', h.indexOf('officer-guide') === -1);
+ok('brother: no Officer help', h.indexOf('href="help"') === -1);
 ok('brother: a Sign out button without a second #btn-signout id',
   /<button type="button" class="dd-signout">Sign out<\/button>$/.test(h) && h.indexOf('btn-signout') === -1);
 
@@ -181,11 +181,11 @@ eq('admin: headings in order', labels(h), ['Jordan Admin', 'Week to week', 'Pled
 eq('admin: Chapter Ops and Admin fold, both closed to start', folds(h), [['Chapter Ops', 'false', 'nav-fold-ops'], ['Admin', 'false', 'nav-fold-admin']]);
 ok('admin: a closed group is hidden (Tab skips it)', / hidden>$/.test(panelTag(h, 'nav-fold-ops')) && / hidden>$/.test(panelTag(h, 'nav-fold-admin')));
 eq('Chapter Ops by heading', outline('ops', admin), ['# Week to week', 'Attendance', 'Write minutes', 'Email the chapter', 'Demerits', 'Treasurer', 'Service hours', 'PD hours',
-  '# Pledges and members', 'Marshal', 'Brother updates', '# Semester', 'Semester setup', 'Chapter settings', '# Help', 'Officer guide']);
+  '# Pledges and members', 'Marshal', 'Brother updates', '# Semester', 'Semester setup', 'Chapter settings', '# Help', 'Officer help']);
 eq('Admin by heading', outline('admin', admin), ['# People', 'User management', '# Voting', 'Standards', 'Regent view', 'Session history',
   '# Site', 'Website', 'Newsletters', 'Portal links']);
 eq('the personal menu has no headings', outline('me', admin).filter(function (l) { return l.charAt(0) === '#'; }), []);
-ok('admin: the Officer guide opens in a new tab', h.indexOf('<a href="' + GUIDE + '" target="_blank" rel="noopener">Officer guide</a>') !== -1);
+ok('admin: Officer help opens in the same tab', h.indexOf('<a href="help">Officer help</a>') !== -1);
 eq('every portal page the menus name exists', ['me', 'ops', 'admin'].reduce(function (out, g) {
   return out.concat(navHrefs(g, { role: 'admin', name: 'Jordan Admin', updateTerm: 'S27' }));
 }, []).filter(function (x) { return !/^(\/|https:)/.test(x) && !fs.existsSync(path.join(root, 'portal', x + '.html')); }), []);
@@ -413,6 +413,22 @@ eq('laptop: focus leaving the menu closes it', ddState(), SHUT);
 d1.toggle.fire('click', { stopPropagation: noStop.stopPropagation });
 stubDoc.handlers.click.forEach(function (f) { f({ target: stubNode('main') }); });
 eq('laptop: a click outside closes it', ddState(), SHUT);
+
+// The Help link beside the title: on the officer pages, for officers, once.
+function helpAt(pathname, profile, times, what) {
+  var head = stubNode('div'), old = stubDoc.querySelector;
+  head.querySelector = function () { return head.children[0] || null; };
+  stubDoc.querySelector = function (sel) { return sel === '.page-head' ? head : old(sel); };
+  ctx.location = { pathname: pathname };
+  for (var i = 0; i < (times || 1); i++) A.initNav(profile);
+  delete ctx.location; stubDoc.querySelector = old;
+  return head.children.map(function (a) { return a[what || 'href']; });
+}
+eq('Help link: on Treasurer and User management, about that page', [helpAt('/portal/treasurer', admin), helpAt('/portal/admin.html', admin)], [['help?for=treasurer'], ['help?for=admin']]);
+eq('Help link: in a new tab, so what is typed on the page stays', helpAt('/portal/semester', admin, 1, 'target'), ['_blank']);
+eq('Help link: once, also when the menu is made again', helpAt('/portal/treasurer', admin, 2), ['help?for=treasurer']);
+eq('Help link: not on a page of everybody, nor on the help itself', [helpAt('/portal/tracker', admin), helpAt('/portal/help', admin), helpAt('/portal/', admin)], [[], [], []]);
+eq('Help link: not for a brother who is no officer', helpAt('/portal/service', brother), []);
 
 // PortalAuth.loadFailed: the one message the officer pages show when their first load fails.
 var statusLine = stubNode('p');

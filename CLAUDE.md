@@ -126,7 +126,10 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
 
 ## Docs
 - `portal/docs/ops-schema.md`: data, rules, design decisions.
-- `portal/docs/officer-guide.md`: how each officer uses their page.
+- **Officer help** (`portal/help.html`): the short steps officers follow. The text is `portal/js/help-guides.js`: when you change a button, a
+  heading or what a page does, change it there in the same commit (`scripts/help-tests.js` fails when a named button is gone). Never type
+  a semester or a name in it.
+- `portal/docs/officer-guide.md`: the long version, with the reasons and the odd cases.
 - `portal/docs/semester-checklist.md`: start and end of semester, elections, admin succession.
 - `portal/docs/exec-handover.md`: every page by role, the yearly calendar, owner-only steps, known gaps. Start here.
 - `portal/docs/specs/` and `portal/docs/plans/`: design specs and build plans.

@@ -3,6 +3,9 @@
 File locations (old tracker sheets, Budget, form responses, Apps Script projects): exec Drive →
 "Portal handoff: file locations". Ask the Technology Chair for access.
 
+The same steps, shorter: portal → Chapter Ops → Officer help → Start a new semester. The window, the start, the events and the dues tick
+themselves off there; Preview on Semester Setup shows what else is still open.
+
 Do the first three parts in this order. Semester Setup says by itself when a semester still has to be started (from January 1 and
 August 1), which one is next, and in its preview what is still open and what Start will change. The examples below are the start
 of Spring 2027; the pages name the right semesters themselves.
@@ -15,7 +18,7 @@ of Spring 2027; the pages name the right semesters themselves.
    brother and every pledge is asked when they open the portal; Alumni are not. The voting pages, sign-in, the Event
    timer and Attendance are never taken over (the list is in `js/auth.js` and `OpsCore.UPDATE_EXEMPT`: add any new
    voting or live-event page to both).
-2. **Brother updates** (Chapter Ops): follow up on **Not sent yet** (Fill in for him if he asks), record the Early
+2. **Brother updates** (Chapter Ops): follow up on **Not sent yet** (Fill in for them if somebody cannot send it), record the Early
    Alumnus votes, and check the graduation terms of brothers who will be listed as graduating.
 3. **Brother updates → Brother List**: send the changes to the Drive Brother List (do not sort its rows while it runs).
 4. The window stays open all semester, until the next one opens. An update a brother sends after Start is not applied
@@ -35,7 +38,7 @@ changes nothing, so press it as often as you like.
    every brother who is Co-op, Abroad or Alumni for the closing semester; carried along they become a "Fall 2026 balance" that cannot
    be reversed, only waived whole. A brother who owed the dues as a brother and became Alumni at the end (he graduated) needs nothing:
    his row goes away at Start.
-6. Backups, to the exec-only Drive folder "Portal backups/<term>", never a folder brothers can open: Demerits → **Download term
+6. Backups, to the Drive folder "Exec/Portal backups/<term>" (shared drive; only exec can open what is under Exec), never a folder brothers can open: Demerits → **Download term
    backup (JSON)** (every excuse reason, demerit and balance; not the photos, those are only in the zip of Semester Setup, step 3) and Treasurer →
    **Export to Excel**. Family Tree → Export picture → **Download a backup file** (officers-only Drive folder).
 
@@ -48,7 +51,7 @@ one whenever a status changes, and that is nearly always. Everything else it nee
      Alumnus keeps what a position lets them open until somebody takes it away.
    - **Sign-ups**: check the name and roll, choose the answer under **Approve as**, then **Approve**. For a brother the answer says when
      they pledged ("New brother, pledged Fall 2026"), which decides their hours and dues.
-   - **Pledges who have been initiated**: change their status from Pledge to **Active, pledged Fall 2026** (the semester that is ending). They
+   - **Pledges who have been initiated**: change their status from Pledge to **Active, pledged Fall 2026** (the semester that is ending). Somebody who pledged a semester earlier gets the choice with "(initiated late)". They
      then start the next one at 0 demerits. A pledge who is initiated only after Start stays Pledge: step 6.
    - Leave a brother on Co-op or Abroad as they are: Start brings back whoever says so in their update. The preview names those who sent
      none ("Still Co-op or Abroad: no update sent"). Set Active by hand before Start, they
@@ -62,7 +65,7 @@ one whenever a status changes, and that is nearly always. Everything else it nee
    - Leave the three boxes ticked. Without the first one nobody carries demerits in.
    - Press **Preview** and read it from top to bottom:
      - **Still open in Fall 2026**: settle it on the page each line links to, then press Preview again.
-     - **Start at 0: pledged Fall 2026**: everybody who was initiated in the semester that is ending has to be here.
+     - **Start at 0: pledged Fall 2026**: everybody who pledged in the semester that is ending and is a brother now has to be here.
      - **Still pledges**: only those whose initiation is still to come. Anyone initiated already: step 1, then Preview again.
      - **Carry demerits in**: the brothers who fell short of their service or PD hours. This can be a long list. Those with hours
        still waiting come first: approve or deny them, then press Preview again. Somebody who pledged this semester does not belong here: press
@@ -101,7 +104,7 @@ one whenever a status changes, and that is nearly always. Everything else it nee
    semester's dues have been charged already: Treasurer → **Charge people you pick** → Brother dues. If not, there is nothing to do: **Charge
    dues to all active** includes them. No PNM dues again.
 7. **Semester Setup → 3** (admin): **Download zip** of the closed semester's photos to the exec-only Drive folder
-   "Portal backups/<term>" (the zip is the only copy of the photos), never a folder brothers can open, then **Clear photos**.
+   "Exec/Portal backups/<term>" (the zip is the only copy of the photos), never a folder brothers can open, then **Clear photos**.
 8. **Chapter Settings**: change numbers only if the bylaws changed. Write the bylaw section in the note.
 
 Found out later that somebody pledged last semester, after they started with demerits? User Management → **Pledged in** → last
@@ -117,7 +120,7 @@ semester. That sets what they carried to 0, and last semester then asks them for
   open each big → + Add a little). Export a picture for the chapter Instagram and download a backup file.
 - Public site: put the new officers in `scripts/site-parts/footer.html` and run `node scripts/site-parts.js` (it copies the
   footer into every public page), then ship it.
-- Each new officer reads their section of `portal/docs/officer-guide.md` (Chapter Ops menu → Officer guide).
+- Each new officer opens Chapter Ops → Officer help: their own part comes first. The long version is `portal/docs/officer-guide.md`.
 - When the Standards Chair changes, swap the admin role and the Firebase Owner seat the same week.
 - When the Regent changes, the outgoing Regent hands the new one the sign-in of **regent@thetatauzd.org** (the
   Workspace account that owns the site's Apps Script gateways, the newsletter email and the chapter calendar, and
@@ -148,8 +151,8 @@ semester. That sets what they carried to 0, and last semester then asks them for
    and admin moves with them. Admin can read every excuse reason and photo, so never make anyone else (the Treasurer,
    a friend) admin "just in case".
 3. Firebase console → Project settings → Users and permissions: add the incoming Technology Chair and the Standards
-   Chair as Owner, and remove Owners who left. An Owner can read the whole database in the console, so the same
-   two-person limit applies. When the Standards Chair changes, swap the admin role and the Owner seat the same week.
+   Chair as Owner, and remove Owners who left. An Owner can read the whole database in the console, so there are only
+   three: the Technology Chair, the Standards Chair and regent@thetatauzd.org. When the Standards Chair changes, swap the admin role and the Owner seat the same week.
 4. GitHub → thetatauzd organisation → People: make them Owners. Domain registrar for thetatauzd.org: add them and
    check the renewal date.
 5. Google Drive: move the Budget sheet and the old Tracker archive into the chapter shared drive (the forms the

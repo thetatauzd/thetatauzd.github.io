@@ -312,9 +312,9 @@
 
   function renderNotSent() {
     var list = C.updateNotSent(dir, data.updates), open = windowOpen();
-    $('notsent-hint').textContent = !list.length ? '' : (open ? 'Fill in a brother\'s update for him if he asks; it is marked as entered by you.' : 'The window is not open, so these cannot be filled in here yet.');
+    $('notsent-hint').textContent = !list.length ? '' : (open ? 'Somebody cannot send it? Fill it in for them; it is marked as entered by you.' : 'The window is not open, so these cannot be filled in here yet.');
     $('notsent-list').innerHTML = list.length ? list.map(function (uid) {
-      var link = open ? '<div class="bu-actions"><a class="tap" href="update?uid=' + esc(encodeURIComponent(uid)) + '">Fill in for him</a></div>' : '';
+      var link = open ? '<div class="bu-actions"><a class="tap" href="update?uid=' + esc(encodeURIComponent(uid)) + '">Fill in for them</a></div>' : '';
       return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + who(uid) + '</span><span class="stack-row-key">' + pill(statusLabel((dir[uid] || {}).status)) + '</span></div>' + link + '</li>';
     }).join('') : '<li class="section-empty">Everyone asked has sent an update.</li>';
   }

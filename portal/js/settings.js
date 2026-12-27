@@ -173,7 +173,7 @@
     });
     var note = prompt('Why are positions changing? (kept in the history)', ''); if (note === null) return;
     PortalOps.saveSettings('positions', next, me, note).then(function () {
-      setStatus('pos-status', 'Saved. Now re-save every holder of a changed position on User Management.', 'success'); return reload();
+      setStatus('pos-status', 'Saved. Now press Recompute permissions from positions on User management.', 'success'); return reload();
     }).catch(function (err) { setStatus('pos-status', err.message || 'Failed.', 'error'); });
   }
   function addPosition() {

@@ -676,7 +676,7 @@ anyone with more than four such pages (exec) gets the **Officer tools** card low
 of this semester) and Demerits; the Scribe has Take attendance (no number); the Treasurer has Payment dashboard (the Treasurer
 page). That goes by position because every exec position holds every capability; it only picks the buttons, and each still needs
 its page's capability. Other exec and other admins have the list alone. A chair or director whose
-position opens no page has only the Officer guide there. Brothers have a **Coming up** card (`js/home-next.js`): the next six dates and four forms
+position opens no page has only Officer help there. Brothers have a **Coming up** card (`js/home-next.js`): the next six dates and four forms
 still due, from the newest four minutes of the semester (`MinutesCore.comingUp`, `dueSoon`). It goes by `PortalAuth.canReadMinutes`, so pledges never have it,
 and it stays hidden when there is nothing to come or the minutes cannot be read. The same file and the same read make the
 **Weekly winners** card: `sections.botw` and `sections.cotw` of the newest minutes that name one, for at most 13 days
@@ -761,8 +761,9 @@ Regent View and Standards are admin-only.
 | standards-board (menu: Demerits) | standards, settings (settings holders read-only) | dashboard, excuse queue, adjustments, overrides, roll-over, term backup |
 | treasurer / service / pd-hours / marshal | finance / service, standards / pd / pledges, standards | their domains (the Treasurer and Demerits show the current term only) |
 | member?uid= | any officer capability | Member Record: one person's record, sections limited by rules, a term picker |
-| brother-updates (menu: Brother updates) | members (admin always) | the newest window's updates: counts, status changes (Apply: admin), Early Alumnus approve (admin, or `finance`) and deny, everyone's status, Not sent yet with Fill in for him, the Brother List sync, Export to Excel |
+| brother-updates (menu: Brother updates) | members (admin always) | the newest window's updates: counts, status changes (Apply: admin), Early Alumnus approve (admin, or `finance`) and deny, everyone's status, Not sent yet with Fill in for them, the Brother List sync, Export to Excel |
 | semester | settings, attendance | the update window card (settings: open the next term's window, how many sent), new term (Start needs settings; dues and carry need finance; an admin when statuses change at Start, and nobody while they cannot be read; photos need admin), the current term's dates (admin, settings, finance), bulk event schedule (creating events needs attendance or standards) |
+| help (menu: Officer help) | any officer (`PortalAuth.isOfficer`) | the steps for each job: `js/help-guides.js` is the text, `js/help.js` draws it. The reader's own guides first, a search, `help?for=<page>` (the Help link `auth.js` puts beside the title of every officer page with a `.page-head`, so not on the voting pages; it opens a new tab), `help#<guide>`. "Start a new semester" ticks off the window, the start, the events and the dues from `updateWindows`, `terms` and `events`. It only reads. `scripts/help-tests.js` fails when a button named in the text is not on that page |
 | settings | settings | every bylaw number, event types, positions (only admins grant settings, standards, tree, members), statuses, history |
 | admin, portal-links, newsletters-admin, site-admin | admin | people, home page links, newsletters, public rush page settings |
 | standards, regent, history | admin | voting sessions, projector board, session history |
