@@ -56,11 +56,11 @@ function whole(me, o) {
   doc.body = doc.querySelector('body');
   var none = function () {}, box = { console: { error: none, log: console.log }, document: doc, location: { pathname: '/portal/' }, setTimeout: setTimeout, clearTimeout: clearTimeout, atob: atob, matchMedia: function () { return { matches: false, addEventListener: none }; }, firebase: { auth: function () { return {}; }, database: function () { return {}; } } };
   box.window = box; vm.createContext(box);
-  ['ops-core', 'auth', 'portal-links-core', 'ops-tracker', 'home-lists', 'home-officer'].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
+  ['ops-core', 'auth', 'portal-links-core', 'ops-tracker', 'home-lists', 'home-officer', 'pledge-core', 'pledge-db', 'home-pledge'].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
   var S = box.OpsCore.withDefaults(o.settings || {});
   me = Object.assign({ uid: 'ME', name: 'Riley Sample', role: 'member', status: 'active' }, me);
   if (me.positions) me.perms = box.OpsCore.permsFor(me.positions, S);
-  box.PortalOps = { loadSettings: function () { return Promise.resolve(S); }, currentTerm: function () { return o.term || 'S27'; }, termSettings: function (s) { return s; }, updateSiteNumbers: function () { return Promise.resolve(); },
+  box.PortalOps = { loadDirectory: function () { return Promise.resolve({}); }, loadSettings: function () { return Promise.resolve(S); }, currentTerm: function () { return o.term || 'S27'; }, termSettings: function (s) { return s; }, updateSiteNumbers: function () { return Promise.resolve(); },
     db: { ref: function () { return { once: function () { return Promise.resolve({ val: function () { return null; } }); } }; } },
     loadMyFacts: function () { return Promise.resolve({ settings: S, events: {}, attendance: {}, excuses: {}, service: {}, pdHours: {}, adjustments: {}, ledger: {} }); } };
   box.PortalLinks.load = function () { return Promise.resolve({ sections: o.links || box.PortalLinks.DEFAULT, calendarUrl: '' }); };
@@ -89,15 +89,16 @@ function quick(me, o) {
   box.window = box; vm.createContext(box);
   ['ops-core', 'auth'].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
   var S = box.OpsCore.withDefaults(o.settings || {});
-  box.PortalOps = { loadSettings: function () { return Promise.resolve(S); }, currentTerm: function () { return o.term; }, termSettings: function (s) { return s; }, updateSiteNumbers: function () { return Promise.resolve(); },
+  box.PortalOps = { loadSettings: function () { return Promise.resolve(S); }, currentTerm: function () { return o.term; }, termSettings: function (s) { return s; }, updateSiteNumbers: function () { return Promise.resolve(); }, loadDirectory: function () { return Promise.resolve({}); },
+    db: { ref: function () { return { once: function () { return Promise.resolve({ val: function () { return null; } }); } }; } },
     loadMyFacts: function () { return Promise.resolve({ settings: S, events: {}, attendance: {}, excuses: {}, service: {}, pdHours: {}, adjustments: {}, ledger: {} }); } };
   box.PortalLinks = { load: function () { return Promise.resolve({ sections: {}, calendarUrl: '' }); }, calendarUrl: none, calendarLinks: none, render: none };
   box.PortalHomeOfficer = { render: none }; box.PortalHomeNext = { render: function () { return Promise.resolve(); } };
-  ['ops-tracker', 'home-lists'].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
+  ['ops-tracker', 'home-lists', 'pledge-core', 'pledge-db', 'home-pledge'].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
   box.PortalAuth.requireAuth = function () { return Promise.resolve(me); }; box.PortalAuth.initNav = none;
   vm.runInContext(html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>')), box, { filename: 'index.html' });
   return settle().then(function () {
-    if (doc.getElementById('stat-grid').classList.contains('hidden')) { fail++; console.log('FAIL: Home did not load for ' + JSON.stringify(me) + ': ' + doc.getElementById('stat-status').textContent); }
+    if (doc.getElementById('stat-grid').classList.contains('hidden') && doc.getElementById('pledge-grid').classList.contains('hidden')) { fail++; console.log('FAIL: Home did not load for ' + JSON.stringify(me) + ': ' + doc.getElementById('stat-status').textContent); }
     return DOM.queryAll(root, '.quick-actions a').filter(function (a) { return !a.classList.contains('hidden'); }).map(function (a) { return a.getAttribute('href'); });
   });
 }
@@ -113,7 +114,7 @@ function calendar(o) {
   box.window = box; vm.createContext(box);
   vm.runInContext(src('js/portal-links-core.js'), box, { filename: 'portal-links-core.js' });
   box.PortalLinks.load = function () { return Promise.resolve({ sections: {}, calendarUrl: o.saved || '' }); }; box.PortalLinks.render = none;
-  box.PortalAuth = { requireAuth: function () { return Promise.resolve({ uid: 'ME', name: 'Riley Sample' }); }, initNav: none, canSubmit: none, canLogPd: none };
+  box.PortalAuth = { requireAuth: function () { return Promise.resolve({ uid: 'ME', name: 'Riley Sample' }); }, initNav: none, canSubmit: none, canLogPd: none, isPledge: none };
   box.PortalOpsTracker = { renderHomeStats: none }; box.PortalOps = { updateSiteNumbers: function () { return Promise.resolve(); } }; box.PortalHomeOfficer = { render: none }; box.PortalHomeLists = { render: none }; box.PortalHomeNext = { render: function () { return Promise.resolve(); } };
   var officers = 0, recounts = 0;
   box.PortalHomeOfficer.render = function () { officers++; }; box.PortalOps.updateSiteNumbers = function () { recounts++; return Promise.resolve(); };
@@ -262,7 +263,7 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
   // Two in a row (the CSS below), so the fourth one is under the second: Log PD hours right under Log service hours (the owner's wish).
   eq('quick buttons: two in a row', /\.home-page \.quick-actions \.btn \{ flex: 1 1 calc\(50% - 0\.375rem\);/.test(src('css/portal.css')), true);
   eq('quick buttons: Log PD hours is there before the first PD term too', await pd({}, { term: 'F26' }), ['excuse', 'log-service', 'voting', 'log-pd']);
-  eq('quick buttons: no PD hours for a pledge; a new brother has it as in his menu (the page says he owes none)', [await pd({ status: 'pnm' }, { term: 'S27' }), await pd({ pledgedIn: 'S27' }, { term: 'S27' })], [['excuse', 'log-service', 'voting'], ['excuse', 'log-service', 'voting', 'log-pd']]);
+  eq('quick buttons: a pledge has only his hours, the weekly form is the card above; a new brother has PD hours as in his menu (the page says he owes none)', [await pd({ status: 'pnm' }, { term: 'S27' }), await pd({ pledgedIn: 'S27' }, { term: 'S27' })], [['log-service'], ['excuse', 'log-service', 'voting', 'log-pd']]);
   eq('quick buttons: he has it the term after', await pd({ pledgedIn: 'S27' }, { term: 'F27' }), ['excuse', 'log-service', 'voting', 'log-pd']);
   eq('quick buttons: Co-op has only Voting', await pd({ status: 'coop' }, { term: 'S27' }), ['voting']);
 

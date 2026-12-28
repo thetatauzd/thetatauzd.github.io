@@ -134,7 +134,8 @@
       return PortalOps.loadSettings();
     }).then(function (s) {
       if (!s) return;
-      if (!PortalAuth.canSubmit(me)) { $('page-status').textContent = PortalAuth.cannotSubmitText('send excuse requests', C.statusLabel(me.status, s)); return; }
+      if (PortalAuth.isPledge(me)) { $('page-status').textContent = 'The excuse form is for brothers. Talk to the Marshal, the Pledge Aunt or the Pledge Uncle.'; return; }
+      if (!PortalAuth.canSubmit(me)) { $('page-status').textContent = PortalAuth.cannotSubmitText('send excuse requests', C.statusLabel(me.status, s), true); return; }
       term = PortalOps.currentTerm();
       photoPicker = PortalPhotos.picker($('x-photos'), $('x-preview'), { max: 3, onError: function (m) { setStatus(m, 'error'); } });
       $('x-kind').querySelectorAll('button').forEach(function (b) {

@@ -50,7 +50,7 @@ function navHrefs(group, profile) {
 }
 var GUIDE = 'help';
 var ME = ['tracker', 'excuse', 'log-service', 'log-pd'], CHAPTER = ['voting', 'minutes', 'service-board', 'brothers', 'family-tree', 'resume-bank'];
-var ME_PLEDGE = ['tracker', 'excuse', 'log-service'], CHAPTER_PLEDGE = CHAPTER.filter(function (h) { return h !== 'minutes'; });   // no PD hours (pledges owe none) and no chapter minutes (chapter talks about pledges)
+var ME_PLEDGE = ['pledge-week', 'tracker', 'log-service'], CHAPTER_PLEDGE = CHAPTER.filter(function (h) { return h !== 'minutes' && h !== 'voting'; });   // the weekly form; no excuses, no votes, no PD hours (pledges owe none) and no chapter minutes (chapter talks about pledges)
 /** The phone sheet from top to bottom: Home, his own pages, Chapter, Officer tools, Admin, Back to site. */
 function whole(ops, admin, me, chapter) { return ['/portal'].concat(me || ME, chapter || CHAPTER, ops || [], admin || [], ['/']); }
 var OPS = ['attendance', 'minutes-edit', 'email', 'standards-board', 'treasurer', 'service', 'pd-hours', 'marshal', 'brother-updates', 'semester', 'settings', GUIDE];
@@ -88,7 +88,7 @@ ok('Resume bank: the link reads Resume bank, right after Family tree', A.navShee
 eq('Resume bank: a pledge sees it too (status pnm, or the legacy role pnm), laptop menu and phone sheet alike',
   [navHrefs('chapter', { role: 'member', status: 'pnm' }).indexOf('resume-bank') !== -1, navHrefs('chapter', { role: 'pnm' }).indexOf('resume-bank') !== -1,
     hrefs(A.navSheetHtml({ role: 'member', name: 'Parker Pledge', status: 'pnm' })).indexOf('resume-bank') !== -1], [true, true, true]);
-eq('a pledge has the same pages of his own as a brother, but for the chapter minutes and PD hours', [navHrefs('me', { role: 'member', status: 'pnm' }), navHrefs('chapter', { role: 'member', status: 'pnm' })], [ME_PLEDGE, CHAPTER_PLEDGE]);
+eq('a pledge has the weekly form, his Stats and hours, and no excuses, votes, minutes or PD hours', [navHrefs('me', { role: 'member', status: 'pnm' }), navHrefs('chapter', { role: 'member', status: 'pnm' })], [ME_PLEDGE, CHAPTER_PLEDGE]);
 eq('Resume bank: active, co-op, abroad and alumni see it, and an admin',
   ['active', 'coop', 'abroad', 'alumnus'].map(function (st) { return navHrefs('chapter', { role: 'member', status: st }).indexOf('resume-bank') !== -1; })
     .concat([navHrefs('chapter', { role: 'admin', status: 'pnm' }).indexOf('resume-bank') !== -1]), [true, true, true, true, true]);
@@ -136,7 +136,8 @@ eq('canSubmit: active, no status, pledges and admins; never co-op, abroad, alumn
 eq('canLogPd: the same people but for pledges, old role pnm included', WHO.map(function (p) { return A.canLogPd(p); }),
   [true, true, false, false, true, false, false, false, false, false]);
 eq('the forms: the same people have them in their menu (no PD hours for pledges)', WHO.slice(0, 8).map(function (p) { return navHrefs('me', p).join(' '); }),
-  WHO.slice(0, 8).map(function (p) { return A.canLogPd(p) ? 'tracker excuse log-service log-pd' : A.canSubmit(p) ? 'tracker excuse log-service' : 'tracker'; }));
+  WHO.slice(0, 8).map(function (p) { return A.canLogPd(p) ? 'tracker excuse log-service log-pd' : A.isPledge(p) ? 'pledge-week tracker log-service' : 'tracker'; }));
+eq('isPledge: status or old role pnm; never an admin, a pending sign-up or nobody', [{ role: 'member', status: 'pnm' }, { role: 'pnm' }, { role: 'admin', status: 'pnm' }, { role: 'pending', requestedStatus: 'pnm' }, { role: 'member', status: 'active' }, null].map(A.isPledge), [true, true, false, false, false, false]);
 eq('canReadMinutes: every approved member but a pledge, old role pnm included; admins always; never a pending sign-up or nobody',
   WHO.concat([{ role: 'admin', status: 'pnm' }]).map(function (p) { return A.canReadMinutes(p); }),
   WHO.concat([{ role: 'admin', status: 'pnm' }]).map(function (p) { return !!p && (p.role === 'admin' || (p.role !== 'pending' && p.status !== 'pending' && p.role !== 'pnm' && p.status !== 'pnm')); }));
@@ -187,7 +188,7 @@ eq('admin: headings in order', labels(h), ['Jordan Admin', 'Chapter', 'Week to w
 eq('admin: Officer tools and Admin fold, both closed to start', folds(h), [['Officer tools', 'false', 'nav-fold-ops'], ['Admin', 'false', 'nav-fold-admin']]);
 ok('admin: a closed group is hidden (Tab skips it)', / hidden>$/.test(panelTag(h, 'nav-fold-ops')) && / hidden>$/.test(panelTag(h, 'nav-fold-admin')));
 eq('Officer tools by heading', outline('ops', admin), ['# Week to week', 'Attendance', 'Write minutes', 'Email the chapter', 'Demerits', 'Treasurer', 'Review service hours', 'Review PD hours', 'Event timer',
-  '# Voting', 'Session control', 'Regent display', 'Session history', '# Pledges and members', 'Marshal', 'Brother updates', '# Semester', 'Semester setup', 'Chapter settings', '# Help', 'Officer help']);
+  '# Voting', 'Session control', 'Regent display', 'Session history', '# Pledges and members', 'Pledge dashboard', 'Brother updates', '# Semester', 'Semester setup', 'Chapter settings', '# Help', 'Officer help']);
 eq('Admin by heading', outline('admin', admin), ['# People', 'User management', '# Site', 'Website', 'Newsletters', 'Portal links']);
 eq('his own menu and Chapter have no headings', outline('me', admin).concat(outline('chapter', admin)).filter(function (l) { return l.charAt(0) === '#'; }), []);
 ok('admin: Officer help opens in the same tab', h.indexOf('<a href="help">Officer help</a>') !== -1);
@@ -526,7 +527,7 @@ ok('Demerits: the menu label, page title and header say Demerits', /href: 'stand
 
 // Menu labels are sentence case; "Stats" and "Demerits" are names. Stats says the same in the menu, tab and header.
 var navLabels = all(/label: '([^']*)'/g, src.slice(src.indexOf('var NAV = {'), src.indexOf('function visibleNav')));
-var NAMES = ['Stats', 'Demerits', 'Voting', 'Treasurer', 'Marshal', 'Attendance', 'Newsletters', 'Website'];
+var NAMES = ['Stats', 'Demerits', 'Voting', 'Treasurer', 'Attendance', 'Newsletters', 'Website'];
 var titleCase = navLabels.filter(function (l) { return NAMES.indexOf(l) === -1 && /\s[A-Z]/.test(l.replace(/\bPD\b/, 'pd')); });
 eq('menu labels are sentence case (names aside)', titleCase, []);
 ok('menu labels include the sentence-case ones', ['Family tree', 'Event timer', 'Review service hours', 'Semester setup', 'Chapter settings', 'User management', 'Portal links'].every(function (l) { return navLabels.indexOf(l) !== -1; }));
@@ -542,7 +543,7 @@ eq('the heading of every page in the menu is its name there', ['me', 'chapter', 
   }).map(function (it) { return it.href; }));
 }, []), []);
 // A page in no menu is reached another way. A new page goes into NAV or, with its reason, in here.
-var NO_MENU = { 'index': 'Home', 'login': 'sign-in', 'pending': 'waiting for approval', 'member': 'opened from a name', 'pd-board': 'the other half of Leaderboards', 'chapter-results': 'opened from the vote',
+var NO_MENU = { 'index': 'Home', 'login': 'sign-in', 'join': 'sign-in, for a pledge', 'pending': 'waiting for approval', 'member': 'opened from a name', 'pd-board': 'the other half of Leaderboards', 'chapter-results': 'opened from the vote',
   'tracker-preview': 'an old address', 'ops-tests': 'for whoever changes the code' };
 eq('every page of the portal is in the menu, or on the list of those that are not', fs.readdirSync(path.join(root, 'portal')).filter(function (f) { return /\.html$/.test(f); }).map(function (f) { return f.slice(0, -5); }).filter(function (f) {
   return !NO_MENU[f] && !['me', 'chapter', 'ops', 'admin'].some(function (g) { return A.NAV[g].some(function (it) { return it.href === f; }); });

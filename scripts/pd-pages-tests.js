@@ -121,7 +121,7 @@ function row(pg, key) { return pg.all('#pk-tbody tr').filter(function (t) { retu
   eq('before Spring 2027 the page says when they start, with no list and nothing to credit', [/start in Spring 2027/.test(p.text('pd-off')), p.$('card-progress').classList.contains('hidden'), p.$('card-credit').classList.contains('hidden')], [true, true, true]);
   p = await open('pd-hours', makeDb(world()), 'AD'); eq('a brother of last term\'s class owes them', names(p, '#pg-list a'), ['Ann Example', 'Ben Example']);
   w = world(); w.pledgeClasses = { c1: { name: 'Spring 2027', term: 'S27', startDate: '2027-02-01' } }; w.pledges = { P: { classId: 'c1' } };
-  p = await open('marshal', makeDb(w), 'AD'); eq('Marshal: nothing about PD hours', [p.all('#rd-tbody tr').length, /PD/.test(p.text('rd-rules') + p.text('rd-tbody'))], [1, false]);
+  p = await open('marshal', makeDb(w), 'AD'); eq('Marshal: nothing about PD hours', [p.all('#rd-tbody .pl-row').length, /PD/.test(p.text('rd-rules') + p.text('rd-tbody'))], [1, false]);
 
   console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
   process.exit(fail ? 1 : 0);

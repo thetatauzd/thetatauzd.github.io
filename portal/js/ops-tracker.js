@@ -128,7 +128,8 @@
     var led = C.ledgerSummary(facts.ledger, S, { asOf: asOf });
     var svc = dem.service, pd = dem.pd, next = past ? opts.carried : (owes ? dem.shortfallNext : 0), pdCosts = pd.applies && Number(S.policy.pd.perHourShort) > 0;
     var endedShort = isPnm || next === null || next > 0, noneCarried = 'Nothing was carried to the next term.';
-    ['link-excuse', 'link-service', 'link-pd'].forEach(function (id) { $(id).parentNode.classList.toggle('hidden', !PortalAuth.canSubmit(me)); });
+    var pledge = PortalAuth.isPledge(me);   // brothers' chapters and their excuses are not his: he sees the pledge events and whatever he was marked for
+    ['link-excuse', 'link-service', 'link-pd'].forEach(function (id) { $(id).parentNode.classList.toggle('hidden', !PortalAuth.canSubmit(me) || (pledge && id === 'link-excuse')); });
 
     // Standing
     $('standing-term').textContent = termLabel(term);
@@ -171,9 +172,10 @@
     // Attendance
     var free = C.freeAbsences(dem, S);
     $('att-free').textContent = past ? free.used + ' of ' + free.allowed + ' free chapter absences used' : free.left + ' of ' + free.allowed + ' free chapter absences left';
+    $('att-free').classList.toggle('hidden', pledge);
     var excusesByEvent = {};
     C.values(facts.excuses).forEach(function (x) { if (x.eventId && (x.kind || 'absent') === 'absent' && (!excusesByEvent[x.eventId] || (x.submittedAt || 0) > (excusesByEvent[x.eventId].submittedAt || 0))) excusesByEvent[x.eventId] = x; });
-    var events = C.values(facts.events).sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
+    var events = C.values(facts.events).filter(function (ev) { return !pledge || ev.type === 'pledge' || (facts.attendance[ev.key] || {})[me.uid] || excusesByEvent[ev.key]; }).sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
     var rowsHtml = events.map(function (ev) {
       var mark = facts.attendance[ev.key] && facts.attendance[ev.key][me.uid];
       var x = excusesByEvent[ev.key];
@@ -219,7 +221,7 @@
     $('svc-approved').textContent = !owes ? svc.approvedHours : past ? svc.approvedHours + ' of ' + svc.hoursRequired : C.serviceProgress(svc);   // nothing is left to do in a closed term
     $('svc-pending').textContent = svc.pendingHours ? '+' + svc.pendingHours + ' pending' : '';
     $('svc-pending').classList.toggle('hidden', !svc.pendingHours);
-    $('svc-ledger').classList.toggle('hidden', !svc.eventsRequired);   // only a term that asks for a number of events (Fall 2026) counts them
+    $('svc-ledger').classList.toggle('hidden', !svc.eventsRequired);   // only for somebody who is asked for a number of events: pledges from S27 on
     $('svc-events').textContent = svc.distinctEvents + (owes ? ' of ' + svc.eventsRequired : '');
     $('svc-explain').textContent = (owes && svc.kinds && (!past || endedShort || svc.met) ? C.serviceKindsText(svc) + '. ' : '') + (!owes ? none + 'service hours.' : svc.met ? 'Requirement met.' + (erases > 0 ? ' Each extra approved hour erases ' + demeritsWord(erases) + '.' : '') :
       (past && !endedShort ? noneCarried : past ? 'Ended ' + C.serviceLeftText(svc) + ' short' + (svc.eventsShort ? ' and ' + svc.eventsShort + ' event' + (svc.eventsShort === 1 ? '' : 's') + ' short' : '') + '.' :
@@ -253,9 +255,9 @@
     if (showPledge) {
       PortalOps.db.ref('pledges/' + me.uid).once('value').then(function (s) {
         var pl = s.val() || {}, last = C.prevTerm(term);
-        // Hours from before Start still count for his initiation (OpsCore.pledgeEntries), as on the Marshal page.
+        // Hours from before Start still count for his initiation (OpsCore.pledgeEntries), as on the Pledge dashboard.
         var before = last ? PortalOps.db.ref('service/' + last + '/' + me.uid).once('value').then(function (x) { return x.val(); }).catch(function () { return null; }) : null;
-        return Promise.resolve(before).then(function (b) { return C.pledgeReadiness(pl, C.pledgeEntries(pl, b, facts.service), S); });
+        return Promise.resolve(before).then(function (b) { return C.pledgeReadiness(pl, C.pledgeEntries(pl, b, facts.service), S, { term: term }); });
       }).then(function (pr) {
         $('pledge-checks').innerHTML = pr.checks.map(function (c) {
           return '<li class="ledger-row"><span class="ledger-label">' + esc(c.label) + '</span><span class="ledger-leader"></span><span class="ledger-value">' + (c.value ? esc(c.value) + ' ' : '') + pill(c.ok ? 'Done' : 'Not yet', c.ok ? 'good' : 'warn') + '</span></li>';

@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brother Portal | Pending approval</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=102"></script>
+  <script src="js/wall.js?v=103"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=102">
+  <link rel="stylesheet" href="css/portal.css?v=103">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -28,16 +28,16 @@
     <div class="portal-card pending-message">
       <h2>Waiting for approval</h2>
       <p id="asked-for" class="hidden"></p>
-      <p>Your registration has been submitted. An admin will approve your account soon. You’ll be able to use the chapter portal after that. Voting follows your status: active brothers vote.</p>
-      <p>If you have questions, contact the Regent or Standards.</p>
+      <p id="wait-text">Your registration has been submitted. An admin will approve your account soon. You’ll be able to use the chapter portal after that. Voting follows your status: active brothers vote.</p>
+      <p id="wait-ask">If you have questions, contact the Regent or Standards.</p>
     </div>
   </main>
 
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=102"></script>
-  <script src="js/auth.js?v=102"></script>
+  <script src="js/firebase-config.js?v=103"></script>
+  <script src="js/auth.js?v=103"></script>
   <script>
     (function() {
       PortalAuth.requireAuth({ page: 'pending', redirect: true }).then(function(profile) {
@@ -45,11 +45,18 @@
         PortalAuth.revealPage();
         document.getElementById('user-email').textContent = profile.email || '';
         var kinds = { active: 'an active brother', pnm: 'a pledge (PNM)', alumnus: 'an alumnus' };
-        firebase.database().ref('users/' + profile.uid + '/requestedStatus').once('value').then(function(snap) {
-          if (!Object.prototype.hasOwnProperty.call(kinds, snap.val())) return;
+        firebase.database().ref('users/' + profile.uid).once('value').then(function(snap) {
+          // Signed in with Google but never signed up: there is nothing to wait for. A record that cannot be read is not that.
+          if (!snap.val()) { window.location.replace('login'); return; }
+          var kind = snap.val().requestedStatus;
+          if (!Object.prototype.hasOwnProperty.call(kinds, kind)) return;
           var asked = document.getElementById('asked-for');
-          asked.textContent = 'You asked to join as ' + kinds[snap.val()] + '.';
+          asked.textContent = 'You asked to join as ' + kinds[kind] + '.';
           asked.classList.remove('hidden');
+          if (kind === 'pnm') {
+            document.getElementById('wait-text').textContent = 'You are signed up. The Marshal, the Pledge Aunt or the Pledge Uncle lets you in, and this page then moves on by itself.';
+            document.getElementById('wait-ask').textContent = 'If you have questions, ask them.';
+          }
         }).catch(function() {});
 
         // Watch for role change in real time — redirect as soon as admin approves

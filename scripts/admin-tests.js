@@ -88,6 +88,10 @@ function page(opts) {
       if (at === 'familyTree/members') return { once: function () {
         return opts.treeFail ? Promise.reject(new Error('PERMISSION_DENIED')) : Promise.resolve({ val: function () { return opts.tree || null; } });
       } };
+      if (/^pledges\//.test(at) || at === 'pledgeClasses') return { once: function () {
+        if (at === opts.noRead) return Promise.reject(new Error('PERMISSION_DENIED: Permission denied'));
+        return Promise.resolve({ val: function () { return at === 'pledgeClasses' ? opts.classes || null : at === 'pledges/B2/classId' && opts.classId || null; } });
+      } };
       return { on: function (ev, cb) { listener = cb; }, update: function (u) {
         log.order.push('delete');
         if (opts.deleteFails) return Promise.reject(new Error('PERMISSION_DENIED: Permission denied'));
@@ -338,11 +342,25 @@ page().then(function (render) {
     click.call({ getAttribute: function (a) { return a === 'data-uid' ? 'B2' : 'Jordan Pike'; } });
     return new Promise(function (r) { setTimeout(r, 5); }).then(function () {
       eq('Delete: the confirm names what is removed and what stays', render.log.confirms,
-        ['Delete "Jordan Pike"? Their account, private member record (GPA, phone, emails, birthday), profile, photo and uploaded resume are removed. Ledger, attendance, status history and semester updates stay. This cannot be undone.']);
+        ['Delete "Jordan Pike"? Their account, private member record (GPA, phone, emails, birthday), profile, photo, uploaded resume and weekly forms as a pledge are removed. Ledger, attendance, status history and semester updates stay. This cannot be undone.']);
       eq('Delete: ONE update removes users, directory, memberRecords, memberProfiles and memberPhotos for him, nothing else',
         render.log.updates, [{ 'users/B2': null, 'directory/B2': null, 'memberRecords/B2': null, 'memberProfiles/B2': null, 'memberPhotos/B2': null }]);
       eq('Delete: after it the script is asked for the resume file (it can be there without a link in the profile), and nothing is said', [render.log.order, render.log.alerts], [['delete', 'script B2'], []]);
     });
+  });
+}).then(function () {
+  return page({ classId: 'fall_2027_pc', classes: { spring_2027_pc: { label: 'x' }, fall_2027_pc: { label: 'y' } } }).then(function (render) {
+    render(users('Rowan Vale'));
+    render.deleteButton('B2').call({ getAttribute: function (a) { return a === 'data-uid' ? 'B2' : 'Jordan Pike'; } });
+    return new Promise(function (r) { setTimeout(r, 5); }).then(function () {
+      eq('Delete: the weekly forms go in the same update, also those of a class he was in before', [render.log.updates.length, render.log.updates[0]['pledgeWeeks/spring_2027_pc/B2'], render.log.updates[0]['pledgeWeeks/fall_2027_pc/B2'], Object.keys(render.log.updates[0]).length], [1, null, null, 7]);
+    });
+  });
+}).then(function () {
+  return page({ noRead: 'pledgeClasses' }).then(function (render) {
+    render(users('Rowan Vale'));
+    render.deleteButton('B2').call({ getAttribute: function (a) { return a === 'data-uid' ? 'B2' : 'Jordan Pike'; } });
+    return new Promise(function (r) { setTimeout(r, 5); }).then(function () { eq('Delete: the classes cannot be read: nothing is deleted, and it says so', [render.log.updates.length, render.log.alerts], [0, ['PERMISSION_DENIED: Permission denied']]); });
   });
 }).then(function () {
   // The resume file is in the chapter Drive: the script takes it away, after the account is gone.

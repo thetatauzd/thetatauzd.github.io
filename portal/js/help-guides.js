@@ -132,13 +132,12 @@
         ], notes: [
           'PNM dues come later, once the pledges have an account. See [Treasurer](#treasurer).'
         ] },
-      { title: 'Create the pledge class after bid day', page: 'marshal', by: 'Marshal', done: 'pledges', steps: [
-          'Ask the pledges to sign up on the portal, and an admin to approve each of them as **Pledge** on [User management](admin).',
-          'Fill in **New pledge class** with every meeting and its date: they cannot be added or changed later. How to write them: [Marshal](#marshal).',
-          'Press **Create class**.',
-          'Press **Add** next to each of them under **PNMs in this class**.'
+      { title: 'Set up the pledge class', page: 'marshal', by: 'Marshal', done: 'pledges', steps: [
+          'Open **Set up**, press **New class**, fill in the dates and links, and press **Create the class**.',
+          'At the first meeting, open **Sign-up code** and have every pledge scan it.',
+          'Press **Look again**, tick who is there, and press **Let them in**.'
         ], notes: [
-          'More in the guide [Marshal](#marshal).'
+          'Step by step: [Marshal](#marshal).'
         ] },
       { title: 'Save the backup of the old semester', page: 'standards-board', by: 'Standards Chair', done: 'backup', steps: [
           'Any day after the start, press **Download the backup of ...**, the button with the name of the old semester.',
@@ -637,7 +636,7 @@
     { id: 'corresponding', title: 'Corresponding Secretary', who: ['corresponding_secretary'], tasks: [
       { title: 'See who has not sent the semester update', page: 'brother-updates', steps: [
           'Tap **Not sent yet**. It lists everyone who still owes one, pledges too. **Sent** lists who has done it, the newest first.',
-          'Ask each of them to open the portal. The form comes up by itself.',
+          'Ask each of them to open the portal. For a brother the form comes up by itself. A pledge presses **Semester update** on Home.',
           'Press **Refresh** later to see what came in and who is left.'
         ], notes: [
           'The form comes up only while the update is open. It is opened on [Semester setup](semester), under **Brother updates**.',
@@ -700,46 +699,65 @@
     ] },
 
     { id: 'marshal', title: 'Marshal', who: ['marshal', 'pledge_aunt', 'pledge_uncle'], tasks: [
-      { title: 'Set up the pledge class after bid day', page: 'marshal', steps: [
-          'Have every pledge sign up on the [sign-in page](login): **Sign in with Google**, then **Pledge (PNM)**, then **Submit for approval**.',
-          'Ask an admin to approve them on [User management](admin): **Approve as** Pledge, then **Approve**.',
-          'On [Marshal](marshal), open **New pledge class** and fill in **Label**, **Pledging starts** and **Initiation (target)**.',
-          'Under **Meetings (one per line: title, date)**, write a line for each meeting: the name, a comma, the date as YYYY-MM-DD. No other comma, or the date is lost.',
-          'Check everything and press **Create class**.',
-          'Check that **Pledge class** shows the new class. Then press **Add** next to each name under **PNMs in this class**.'
+      { title: 'Set up the pledge class', page: 'marshal', steps: [
+          'On the [Pledge dashboard](marshal), open **Set up** and press **New class**.',
+          'Fill in **Name**, **Meeting time**, **Meeting place** and **What to wear and bring**.',
+          'Under **Dates**, give each row its day. **Due ($)** is what a pledge pays that day. For a retreat, a test, or a meeting somewhere else, fill in **Time and place, if another**.',
+          'Under **Links for the pledges**, add what they need, such as the handout.',
+          'Press **Create the class**.'
         ], notes: [
-          'The Regent, the Vice-Regent and the Standards Chair are admins, and often the Technology Chair.',
-          'The dates and meetings of a class cannot be changed later. If something is wrong, create a class with another name and add everybody there.',
-          'Attendance you have saved stays with the old class.'
+          'The pledges see all of this on their Home.',
+          'You can change it at any time: change it and press **Save the class**. Only a date with a saved roll cannot be removed.',
+          'The first row is the first meeting. The weekly forms start in its week.',
+          'Tell the Treasurer the total and the last day to pay. Both are shown under the dates.'
+        ] },
+      { title: 'Let the pledges in at the first meeting', page: 'marshal', steps: [
+          'Open **Set up**, then **Sign-up code**, and show it. They scan it or open thetatauzd.org/portal/join.',
+          'They sign in with Google, check their name and press Sign up.',
+          'Press **Look again** until everybody is on the list.',
+          'Tick who is there, or press **Tick all**. Then press **Let them in**.'
+        ], notes: [
+          '**Tick all** leaves out whoever was de-pledged. To take somebody back, tick them yourself.',
+          'Anybody with the link can sign up, so tick only people you know.',
+          'Whoever you let in on the day of the first meeting is marked present for it.',
+          'Somebody is missing because they asked for something else? An admin approves them as Pledge on [User management](admin). Then they are on this list.'
+        ] },
+      { title: 'Look after the weekly form', page: 'marshal', steps: [
+          'A new week opens by itself every Monday and stays open. You do not have to press anything.',
+          'Open **Weekly form** and pick the week. It shows who has not sent it and what they wrote.',
+          'Under **Events of this week**, press **Get events from the calendar**, take the tick off what is not for pledges, and press **Save the ticked ones**. Or type an event with its day and press **Add**.',
+          'You want no more answers for a week? Press **Close**. **Open again** takes it back.'
+        ], notes: [
+          'A pledge can change an answer as long as the week is open.',
+          'A pledge ticks the brothers they had a coffee chat with. Each brother counts once in the semester.'
         ] },
       { title: 'Take attendance at a pledge meeting', page: 'marshal', steps: [
-          'Under **Pledge class**, check that it shows this semester\'s class.',
-          'Under **Meeting attendance**, pick the meeting.',
+          'Open **Meetings**. Today\'s meeting is picked already.',
           'Tap **Present** for everybody who is there. Everybody starts as **Absent**.',
           'Press **Save attendance**.'
         ], notes: [
-          'Save before you pick another meeting or class, or the marks are lost.',
-          'To correct a meeting, pick it again, change the marks and save.'
+          'To correct a meeting, pick it again, change the marks and save.',
+          'Two people can share the roll on two phones. Each of them presses **Save attendance**.'
         ] },
-      { title: 'Record exams and see who is ready for initiation', page: 'marshal', steps: [
-          'Under **Pledge class**, check that it shows this semester\'s class.',
-          'Under **Readiness**, tick **National** or **Chapter** for each person who passed that exam. It saves at once.',
-          'Look at **Hours** and **Weeks**. The site fills them in: what they have, then what they need.',
-          '**Ready** means hours, weeks and exams are done. **Not yet** means something is missing.'
+      { title: 'See how the class is doing and who is ready', page: 'marshal', steps: [
+          'Open **Class**. Each row has the coffee chats, events, hours, meetings and what is paid.',
+          'Press **Open** next to a name to read their weekly forms.',
+          'Tick **National exam passed** or **Chapter exam passed** there. It saves at once.',
+          '**Ready** means hours, service events, weeks and exams are done. **Not yet** means something is missing.'
         ], notes: [
           'Hours count once they are approved on [Review service hours](service).',
-          'Missed meetings do not change **Ready**. Look at **Meetings** yourself.'
+          'Coffee chats and missed meetings do not change **Ready**. Look at them yourself.'
         ] },
       { title: 'Take a pledge who drops out off the list', page: 'marshal', steps: [
-          'Under **Readiness**, press **de-pledge** next to the name and press OK.',
+          'Under **Class**, press **Open** next to the name, then **De-pledge**, and press OK.',
           'Tell the Treasurer, so that their charges are settled while the account is still there.',
           'Ask an admin to press **Delete** next to the name on [User management](admin). This cannot be undone.'
         ], notes: [
           'Until the account is deleted they can sign in as a pledge and are charged PNM dues with the others.',
-          'Pressed **de-pledge** by mistake? Press **Add** next to the name under **PNMs in this class**.'
+          'Pressed **De-pledge** by mistake? Under **Set up**, tick the name and press **Let them in**.'
         ] },
       { title: 'Make the pledges brothers on the night of initiation', page: 'marshal', steps: [
-          'Under **Readiness**, press **initiated** next to each person who was initiated, then OK.',
+          'Under **Class**, press **Open** next to each person who was initiated, then **Initiated**, then OK.',
           'The same night, ask an admin to open [User management](admin) and change each **Status** from Pledge to **Active**, pledged {now}.',
           'The admin also types the new number under **Roll #**.',
           'Add them to the [Family tree](family-tree). Pledge Aunt or Pledge Uncle: ask the Marshal to do it.'
@@ -1035,7 +1053,7 @@
           'The position is there: open **Refresh everyone\'s permissions** and press **Recompute permissions from positions**. The person reloads the portal.',
           'Still missing: the position does not open that page. An admin can change it under **Positions** on [Chapter settings](settings), then reloads User management and does step 5 again.'
         ], notes: [
-          'Only Active brothers and pledges have the forms for excuses and service hours. Only Active brothers have the one for PD hours. Pledges do not see the chapter minutes.',
+          'Only Active brothers have the forms for excuses and PD hours. Active brothers and pledges have the one for service hours. Pledges have the Weekly form, and do not see Voting or the chapter minutes.',
           'The Admin menu is only for admins: the Regent, the Vice-Regent, the Standards Chair and the Technology Chair.'
         ] },
       { title: '"... has started. Reload this page, then send it again."', steps: [

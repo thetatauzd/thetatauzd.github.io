@@ -177,11 +177,11 @@ ok(/var liveStatus = \(pollsMeta\[pid\] \|\| \{\}\)\.status;\s*if \(liveStatus !
 var authSrc = fs.readFileSync(path.join(root, 'portal/js/auth.js'), 'utf8');
 var store = {}, keys = function () { return Object.keys(store); };
 var fakeLs = { get length() { return keys().length; }, key: function (i) { return keys()[i]; }, removeItem: function (k) { delete store[k]; } };
-store = { 'pending_s1_p1': '{}', 'quiz_s1_p2': '{}', voting_session: '{}', 'portal-theme': 'dark' };
+store = { 'pending_s1_p1': '{}', 'quiz_s1_p2': '{}', voting_session: '{}', 'pledge_week_P1_spring_2027_pc_2027-02-08': '{}', 'portal-theme': 'dark' };
 var actx = { window: { localStorage: fakeLs } };
 vm.createContext(actx);
 vm.runInContext(authSrc.slice(authSrc.indexOf('  function clearSavedVotes'), authSrc.indexOf('  /**', authSrc.indexOf('  function clearSavedVotes'))) + '\nclearSavedVotes();', actx);
-eq(keys(), ['portal-theme'], 'signing out removes unsent picks and quiz progress from the phone, nothing else');
+eq(keys(), ['portal-theme'], 'signing out removes unsent picks, quiz progress and an unsent weekly form from the phone, nothing else');
 ok(/function signOut\(\) \{\s*clearSavedVotes\(\);/.test(authSrc), 'sign-out calls it');
 var dbSrc = fs.readFileSync(path.join(root, 'portal/js/db.js'), 'utf8');
 var sec = dbSrc.slice(dbSrc.indexOf('// ── Secret ballot ──'), dbSrc.indexOf('global.PortalDb'));

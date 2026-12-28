@@ -6,7 +6,7 @@
   <title>Brother Portal | Sign In</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=102">
+  <link rel="stylesheet" href="css/portal.css?v=103">
 </head>
 <body>
   <header class="portal-header">
@@ -19,9 +19,9 @@
       <div style="text-align:center; margin-bottom:1rem;">
         <img class="login-crest" src="../Images/ThetaTau.png" alt="Theta Tau" width="52" height="52">
       </div>
-      <h2 style="text-align:center;">Brother Portal</h2>
-      <p class="login-who">For brothers, pledges and alumni of Theta Tau Zeta Delta.</p>
-      <p class="mb-2 login-how">Sign in with your USC email or personal Gmail account. If this is your first time, you’ll complete a short registration and your account will be approved after review.</p>
+      <h2 style="text-align:center;" id="login-title">Brother Portal</h2>
+      <p class="login-who" id="login-who">For brothers, pledges and alumni of Theta Tau Zeta Delta.</p>
+      <p class="mb-2 login-how" id="login-how">Sign in with your USC email or personal Gmail account. If this is your first time, you’ll complete a short registration and your account will be approved after review.</p>
       <button type="button" class="btn-google" id="btn-google">
         Sign in with Google
       </button>
@@ -31,10 +31,10 @@
         <p class="mb-2">Complete your registration:</p>
         <label for="reg-name">Full name</label>
         <input type="text" id="reg-name" placeholder="Your name">
-        <label for="reg-roll">Roll number</label>
-        <input type="text" id="reg-roll" placeholder="Roll number">
+        <label for="reg-roll" class="not-join">Roll number</label>
+        <input type="text" id="reg-roll" class="not-join" placeholder="Roll number">
         <p id="reg-lookup-status" class="hidden" style="font-size:0.85rem; margin:-0.5rem 0 0.75rem;"></p>
-        <fieldset class="reg-kind" id="reg-kind">
+        <fieldset class="reg-kind not-join" id="reg-kind">
           <legend>I am</legend>
           <label class="reg-kind-row"><input type="radio" name="reg-kind" value="active"><span>Active brother</span></label>
           <label class="reg-kind-row"><input type="radio" name="reg-kind" value="pnm"><span>Pledge (PNM)</span></label>
@@ -52,10 +52,10 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=102"></script>
-  <script src="js/auth.js?v=102"></script>
-  <script src="js/ops-core.js?v=102"></script>
-  <script src="js/roster.js?v=102"></script>
+  <script src="js/firebase-config.js?v=103"></script>
+  <script src="js/auth.js?v=103"></script>
+  <script src="js/ops-core.js?v=103"></script>
+  <script src="js/roster.js?v=103"></script>
   <script>
     (function() {
       var btnGoogle = document.getElementById('btn-google');
@@ -67,6 +67,16 @@
       var regLookup = document.getElementById('reg-lookup-status');
       var regKinds = document.querySelectorAll('input[name="reg-kind"]');
 
+      // portal/join, the address of the QR picture: a pledge signs up. Name and Google are all it takes, and nobody is asked who they are.
+      var join = /[?&]join=pledge(?:&|$)/.test(window.location.search);
+      if (join) {
+        document.getElementById('login-title').textContent = 'Pledge sign-up';
+        document.getElementById('login-who').textContent = 'Sign in with Google, then enter your name.';
+        document.getElementById('login-how').textContent = 'Opened this inside GroupMe or Instagram? Open it in Safari or Chrome instead, or Google refuses the sign-in.';
+        btnSubmitReg.textContent = 'Sign up';
+        Array.prototype.forEach.call(document.querySelectorAll('.not-join'), function(e) { e.classList.add('hidden'); });
+      }
+
       var loginError = document.getElementById('login-error');
       var loginWait = document.getElementById('login-wait');
       var btnReload = document.getElementById('btn-reload');
@@ -76,7 +86,7 @@
       // chapter roll. Purely a convenience — the account is still created as
       // pending and an admin still approves it.
       var dropLookup = function() {};   // a lookup still running is not for this form any more
-      if (window.PortalRoster) {
+      if (window.PortalRoster && !join) {
         dropLookup = PortalRoster.attachAutofill({
           nameInput: regName,
           rollInput: regRoll,
@@ -85,13 +95,14 @@
       }
 
       function selectedKind() {
+        if (join) return 'pnm';
         var r = document.querySelector('input[name="reg-kind"]:checked');
         return r ? r.value : '';
       }
       function syncKind() {
         var kind = selectedKind();
         var optional = !!kind && !OpsCore.signupRequest({ requestedStatus: kind }).rollRequired;
-        document.getElementById('reg-kind-hint').classList.toggle('hidden', !optional);
+        document.getElementById('reg-kind-hint').classList.toggle('hidden', !optional || join);
         regRoll.placeholder = optional ? 'Roll number (optional)' : 'Roll number';
       }
       Array.prototype.forEach.call(regKinds, function(r) {
@@ -158,13 +169,14 @@
           if (opening !== user.uid) return;   // signed out meanwhile, or another account
           clearTimeout(slow);
           btnReload.classList.add('hidden');
-          if (profile) { redirectAfterLogin(profile); return; }   // the page leaves: the text stays until it has
+          // Somebody who is waiting and asked to be a brother by mistake can sign up again here as a pledge.
+          if (profile && !(join && profile.role === 'pending' && profile.requestedStatus !== 'pnm')) { redirectAfterLogin(profile); return; }   // the page leaves: the text stays until it has
           showWait('');
           blankForm();
           registerForm.classList.remove('hidden');
           btnGoogle.classList.add('hidden');
           regWho.textContent = 'Signed in as ' + (user.email || 'a Google account') + '. If you already have an account under another address, use that one.';
-          regName.value = user.displayName || '';
+          regName.value = (profile && profile.name) || user.displayName || '';
         }).catch(function(err) {
           console.error('The account could not be read', err);
           if (opening !== user.uid) return;

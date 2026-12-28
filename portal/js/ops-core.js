@@ -109,14 +109,16 @@
       // Internal and external hours count from Spring 2027 (kindsFrom): Fall 2026 was logged without a kind.
       // Nobody has to reach a number of service events any more (eventsRequired 0). Fall 2026 asked brothers for 3 and keeps that in its
       // own numbers (settings/sheetPolicy, then terms/F26/policy): the pages show events only for a term that asks for them.
-      service: { hoursRequired: 12, internalRequired: 4, externalRequired: 8, kindsFrom: 'S27', eventsRequired: 0, perHourShort: 1, perEventShort: 2, pnmHours: 8, extraHourErases: 1 },
+      // Pledges need 8 hours at 3 different events (owner's decision, December 2026), the events from Spring 2027 on (pnmEventsFrom).
+      service: { hoursRequired: 12, internalRequired: 4, externalRequired: 8, kindsFrom: 'S27', eventsRequired: 0, perHourShort: 1, perEventShort: 2, pnmHours: 8, pnmEvents: 3, pnmEventsFrom: 'S27', extraHourErases: 1 },
       // Passed by the chapter in Fall 2026, bylaws text to come: 1 demerit next term for each hour short. Pledges owe none.
       pd:      { fromTerm: 'S27', hoursRequired: 5, perHourShort: 1 },
       buyout:  { base: 50, baseDemerits: 10, step: 25, stepDemerits: 5, cap: 125 },
       dues:    { amount: 250, pnmAmount: 325, earlyAlumAmount: 90, graceDays: 1, lateLadder: [5, 5], lateAfterLadder: 10, demeritsIfLate: 0 },
       attendance: { excuseHoursBefore: 24, sicknessNeedsNote: true, defaultEventTime: '19:00' },
       quorum:  { business: 0.5, membership: 0.6667 },
-      pledge:  { minWeeks: 8, initiationPct: 90, initiationMinActiveFraction: 0.6667, bidPct: 75, depledgePct: 50, flagStdDevs: 2, nationalExam: true, chapterExam: true, pinningFee: 30, initiationFee: 90 },
+      // chats and alumniChats: what the pledge pages count up to (the numbers of the Fall 2026 pledge sheet). Not a condition for initiation.
+      pledge:  { minWeeks: 8, chats: 40, alumniChats: 3, initiationPct: 90, initiationMinActiveFraction: 0.6667, bidPct: 75, depledgePct: 50, flagStdDevs: 2, nationalExam: true, chapterExam: true, pinningFee: 30, initiationFee: 90 },
       gpa:     { member: 2.5, officer: 2.5 }
     }
   };
@@ -879,14 +881,15 @@
    * (pnmHours), and no shortfall demerits, because pledge rules roll nothing into the next term.
    * opts.term: always give it. From policy.service.kindsFrom on a brother needs so many internal and so many external hours
    * (Standards Board procedures: 12 hours, 4 internal and 8 external). Extra hours of one kind do not stand in for the other,
-   * and none erase demerits before both are done. An hour nobody marked counts where he is short. Pledges owe a total only.
-   * eventsRequired is above 0 only in a term that asked brothers for a number of events (Fall 2026).
+   * and none erase demerits before both are done. An hour nobody marked counts where he is short. Pledges owe a total, and from
+   * policy.service.pnmEventsFrom on pnmEvents different events (without opts.term none are asked for).
+   * For a brother eventsRequired is above 0 only in a term that asked for a number of events (Fall 2026).
    */
   function serviceSummary(entries, settings, opts) {
     var p = withDefaults(settings).policy.service;
     opts = opts || {};
     var hoursRequired = opts.pnm ? p.pnmHours : p.hoursRequired;
-    var eventsRequired = opts.pnm ? 0 : Number(p.eventsRequired) || 0;
+    var eventsRequired = Number(opts.pnm ? fromTermOn(p.pnmEventsFrom, opts.term) && p.pnmEvents : p.eventsRequired) || 0;
     var approved = 0, pending = 0, events = {}, byKind = { internal: 0, external: 0 };
     var list = values(entries);
     list.forEach(function (e) {
@@ -894,9 +897,11 @@
       if (e.status === 'approved') {
         approved += h;
         if (serviceKind(e.kind)) byKind[e.kind] += h;
-        // In a term that asks for events the Service Chair ticks "counts as a service event" when approving. Two
-        // entries for the same event on the same day count once.
-        if (e.countsAsEvent) events[nameKey(e.eventName) + '|' + (e.date || '')] = true;
+        // A pledge needs different events: every approved entry counts, the same name once, whatever the day. In a term that asks
+        // brothers for events the Service Chair ticks "counts as a service event" when approving, and only the same event on
+        // the same day counts once.
+        if (opts.pnm) { if (nameKey(e.eventName)) events[nameKey(e.eventName)] = true; }
+        else if (e.countsAsEvent) events[nameKey(e.eventName) + '|' + (e.date || '')] = true;
       }
       else if (e.status === 'pending') pending += h;
     });
@@ -1165,7 +1170,7 @@
     if (charge.waivedAt && toDate(charge.waivedAt) < stop) stop = toDate(charge.waivedAt);
     if (charge.planAt && toDate(charge.planAt) < stop) {
       // Plan pauses accrual from the day it was arranged; resumes if its own due date passes.
-      if (!charge.planDueDate || toDate(charge.planDueDate) >= stop) stop = toDate(charge.planAt);
+      if (!charge.planDueDate || ymd(charge.planDueDate) >= ymd(stop)) stop = toDate(charge.planAt);
     }
     var lateDays = daysBetween(charge.dueDate, stop) - (d.graceDays || 0);
     if (lateDays <= 0) return 0;
@@ -1237,9 +1242,9 @@
       c.remaining = Math.max(0, c.amount - c.paid - c.waived - c.carried);                         // principal left
       c.settled = c.paid + c.waived + c.carried >= c.amount + c.lateFee - 0.005;                   // principal AND fee covered
       c.feeOnly = !c.settled && c.remaining <= 0.005;                                  // principal paid, only the fee left
-      c.onPlan = !!c.planAt && !c.settled && !c.feeOnly && (!c.planDueDate || toDate(c.planDueDate) >= asOf);
+      c.onPlan = !!c.planAt && !c.settled && !c.feeOnly && (!c.planDueDate || ymd(c.planDueDate) >= ymd(asOf));
       // The plan's protection ignores a carry: carrying a charge must not add the demerits the plan was holding off.
-      c.planHeld = !!c.planAt && c.amount - c.paid - c.waived > 0.005 && (!c.planDueDate || toDate(c.planDueDate) >= asOf);
+      c.planHeld = !!c.planAt && c.amount - c.paid - c.waived > 0.005 && (!c.planDueDate || ymd(c.planDueDate) >= ymd(asOf));
       // Money that came in beyond what the charge still needed after waivers and carries (for example a payment
       // written after it was carried). A waiver bigger than the charge is not money, so it is never overpaid.
       c.overpaid = Math.max(0, Math.round((c.paid - Math.max(0, c.amount + c.lateFee - c.waived - c.carried)) * 100) / 100);
@@ -1747,12 +1752,14 @@
   /**
    * What Delete on User Management removes, as ONE multi-path update: his account (users/{uid}), his directory entry,
    * his private member record (GPA, phone, emails, birthday), his profile and his photo. His ledger, attendance, status
-   * history and semester updates stay (money and records are never deleted). {} for a uid that is not a safe key.
+   * history and semester updates stay (money and records are never deleted). classIds: every pledge class there is; his weekly
+   * forms go too (food, what he wrote), also those of a class he was in before. {} for a uid that is not a safe key.
    */
-  function accountDeleteWrites(uid) {
+  function accountDeleteWrites(uid, classIds) {
     if (typeof uid !== 'string' || uid === '' || /[.#$\[\]\/]/.test(uid)) return {};
     var out = {};
     ['users', 'directory', 'memberRecords', 'memberProfiles', 'memberPhotos'].forEach(function (n) { out[n + '/' + uid] = null; });
+    (classIds || []).forEach(function (k) { if (typeof k === 'string' && k && !/[.#$\[\]\/]/.test(k)) out['pledgeWeeks/' + k + '/' + uid] = null; });
     return out;
   }
 
@@ -1781,12 +1788,12 @@
 
   /**
    * Pages the takeover never replaces: the update page itself, sign-in, pending, the voting pages (a live vote must
-   * never be blocked) and the live-event pages, the Event timer and Attendance (the window opens right before the first
-   * chapter: roll call and the timer must never be blocked either). auth.js keeps the same list (UPDATE_EXEMPT_PAGES)
+   * never be blocked), the live-event pages, the Event timer and Attendance (the window opens right before the first
+   * chapter: roll call and the timer must never be blocked either), and Officer help. auth.js keeps the same list (UPDATE_EXEMPT_PAGES)
    * so the voting pages never load this file: change both together; scripts/takeover-tests.js checks they agree on
    * every portal page.
    */
-  var UPDATE_EXEMPT = { update: true, login: true, pending: true, voting: true, standards: true, regent: true, history: true, 'chapter-results': true, timer: true, attendance: true };
+  var UPDATE_EXEMPT = { update: true, login: true, pending: true, voting: true, standards: true, regent: true, history: true, 'chapter-results': true, timer: true, attendance: true, help: true };
 
   /** A page's name from its path: the last path part, lower case, without .html, a query, a hash or a trailing slash. */
   function pageName(pathname) {
@@ -2387,7 +2394,8 @@
   /**
    * The service entries that count for a pledge's initiation, as one map for pledgeReadiness. Start can come between the hours
    * and the initiation: besides this semester's entries (now) those of the semester before (last) count, from the day he began
-   * pledging. What he did after he was marked as initiated does not. pledge: pledges/{uid}.
+   * pledging. What he did after he was marked as initiated does not. pledge: pledges/{uid}. Give pledgeReadiness opts.term, the semester
+   * that is running.
    */
   function pledgeEntries(pledge, last, now) {
     var out = {}, from = (pledge || {}).startDate, until = (pledge || {}).initiatedAt;
@@ -2404,12 +2412,17 @@
   function pledgeReadiness(pledge, serviceEntries, settings, opts) {
     var p = withDefaults(settings).policy.pledge;
     var asOf = toDate((opts || {}).asOf) || new Date();
-    var svc = serviceSummary(serviceEntries, settings, { pnm: true });
+    var began = pledge && toDate(pledge.startDate) ? ymd(pledge.startDate) : '', term = (opts || {}).term;
+    // The semester he began in decides whether events are asked for, not the one that is running: a class is looked at, and finished, after Start too.
+    if (began && began < termStartDay(term)) term = (Number(began.slice(5, 7)) < 8 ? 'S' : 'F') + began.slice(2, 4);
+    var svc = serviceSummary(serviceEntries, settings, { pnm: true, term: term });
     var weeks = pledge && pledge.startDate ? Math.floor(daysBetween(pledge.startDate, asOf) / 7) : 0;
     var checks = [
       { key: 'hours',  label: svc.hoursRequired + ' service hours',  ok: svc.hoursShort === 0, value: svc.approvedHours + '/' + svc.hoursRequired },
+      { key: 'events', label: svc.eventsRequired + ' different service events', ok: svc.eventsShort === 0, value: svc.distinctEvents + '/' + svc.eventsRequired },
       { key: 'weeks',  label: p.minWeeks + ' weeks pledging',        ok: weeks >= p.minWeeks, value: weeks + '/' + p.minWeeks }
     ];
+    if (!svc.eventsRequired) checks = checks.filter(function (c) { return c.key !== 'events'; });
     if (p.nationalExam) checks.push({ key: 'nationalExam', label: 'National exam', ok: !!(pledge && pledge.nationalExam && pledge.nationalExam.passed), value: '' });
     if (p.chapterExam)  checks.push({ key: 'chapterExam',  label: 'Chapter exam',  ok: !!(pledge && pledge.chapterExam && pledge.chapterExam.passed), value: '' });
     return { checks: checks, ready: checks.every(function (c) { return c.ok; }), weeks: weeks, service: svc };

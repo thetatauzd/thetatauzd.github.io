@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Brother Portal – Marshal</title>
+  <title>Brother Portal – Pledge dashboard</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=102"></script>
+  <script src="js/wall.js?v=103"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=102">
+  <link rel="stylesheet" href="css/portal.css?v=103">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -34,60 +34,122 @@
     </div>
   </header>
 
-  <main class="portal-container ops-section">
+  <!-- One page for the Marshal, the Pledge Aunt and the Pledge Uncle. js/marshal.js: Class, Weekly form, Meetings; js/marshal-setup.js: Set up. -->
+  <main class="portal-container ops-section pl-page">
     <div class="page-head">
-      <h1 class="page-title">Marshal</h1>
+      <h1 class="page-title">Pledge dashboard</h1>
       <span class="title-rule" aria-hidden="true"></span>
     </div>
     <p class="status-line error hidden" id="page-status" role="alert"></p>
-    <div class="live-grid live-grid--forms-left">
-    <div class="live-side">
-      <div class="portal-card">
-        <h2>Pledge class</h2>
-        <select id="pc-select" class="field"></select>
-        <details class="panel-collapse"><summary>New pledge class</summary>
-          <label class="field-label" for="pc-label">Label</label><input id="pc-label" class="field">
-          <div class="add-row">
-            <div style="flex:0 0 170px;"><label class="field-label" for="pc-start">Pledging starts</label><input id="pc-start" class="field" type="date"></div>
-            <div style="flex:0 0 170px;"><label class="field-label" for="pc-init">Initiation (target)</label><input id="pc-init" class="field" type="date"></div>
-          </div>
-          <label class="field-label" for="pc-meetings">Meetings (one per line: title, date)</label>
-          <textarea id="pc-meetings" class="field" rows="5"></textarea>
-          <button type="button" class="btn btn-primary btn-small" id="btn-pc-create">Create class</button>
-          <p class="status-line" id="pc-status"></p>
-        </details>
-        <div id="pc-info" class="step-hint"></div>
+    <div class="pl-bar">
+      <div class="seg pl-tabs" id="pl-tabs" role="tablist" aria-label="Pledge dashboard">
+        <button type="button" role="tab" id="tab-class" aria-controls="panel-class" aria-selected="true" class="selected">Class</button>
+        <button type="button" role="tab" id="tab-form" aria-controls="panel-form" aria-selected="false" tabindex="-1">Weekly form</button>
+        <button type="button" role="tab" id="tab-roll" aria-controls="panel-roll" aria-selected="false" tabindex="-1">Meetings</button>
+        <button type="button" role="tab" id="tab-setup" aria-controls="panel-setup" aria-selected="false" tabindex="-1">Set up <span class="count-pill hidden" id="su-waiting"></span></button>
       </div>
-      <div class="portal-card">
-        <h2>PNMs in this class</h2>
-        <p class="step-hint">Accounts approved as Pledge on User management. Add them to the class to track them.</p>
-        <ul class="brother-list" id="pnm-pool"></ul>
-      </div>
+      <label class="visually-hidden" for="pc-select">Pledge class</label>
+      <select id="pc-select" class="field"></select>
     </div>
-    <div class="live-main">
+
+    <section id="panel-class" role="tabpanel" aria-labelledby="tab-class">
       <div class="portal-card">
-        <h2>Readiness <span class="count-pill" id="rd-count"></span></h2>
+        <h2>Class <span class="count-pill" id="rd-count"></span></h2>
         <p class="step-hint" id="rd-rules"></p>
-        <div class="table-scroll"><table class="admin-table stack-table"><thead><tr><th>PNM</th><th>Hours</th><th>Weeks</th><th>National</th><th>Chapter</th><th>Meetings</th><th>Ready</th><th></th></tr></thead><tbody id="rd-tbody"></tbody></table></div>
+        <div class="table-scroll"><table class="admin-table stack-table pl-table"><thead><tr><th>Pledge</th><th>Brothers</th><th>Exec</th><th>Alumni</th><th>Events</th><th>Hours</th><th>Meetings</th><th>Paid</th><th>Ready</th><th></th></tr></thead><tbody id="rd-tbody"></tbody></table></div>
+        <p class="status-line" id="rd-status" role="status"></p>
+      </div>
+    </section>
+
+    <section id="panel-form" role="tabpanel" aria-labelledby="tab-form" class="hidden">
+      <div class="portal-card">
+        <div class="connected-head"><h2 style="margin:0;">Weekly form</h2><label class="visually-hidden" for="pf-week">Week</label><select id="pf-week" class="field" style="max-width:260px;"></select></div>
+        <div class="pf-state"><p id="pf-state"></p><button type="button" class="btn secondary btn-small hidden" id="btn-pf-toggle"></button></div>
+        <p class="status-line" id="pf-status" role="status"></p>
+        <p id="pf-sent"></p>
+        <ul class="stack-list" id="pf-notes"></ul>
       </div>
       <div class="portal-card">
-        <div class="connected-head"><h2 style="margin:0;">Meeting attendance</h2><select id="ma-meeting" class="field" style="max-width:260px;"></select></div>
+        <h2>Events of this week</h2>
+        <ul class="brother-list" id="pf-events"></ul>
+        <div class="add-row">
+          <div style="flex:1 1 200px;"><label class="field-label" for="pf-title">Event</label><input id="pf-title" class="field" maxlength="120" autocomplete="off"></div>
+          <div style="flex:0 0 170px;"><label class="field-label" for="pf-date">Day</label><input id="pf-date" class="field" type="date"></div>
+          <button type="button" class="btn secondary btn-small" id="btn-pf-add">Add</button>
+        </div>
+        <button type="button" class="btn secondary btn-small" id="btn-pf-cal">Get events from the calendar</button>
+        <p class="status-line" id="pf-cal-status" role="status"></p>
+        <div class="hidden" id="pf-cal">
+          <ul class="pick-list" id="pf-cal-list"></ul>
+          <button type="button" class="btn btn-primary btn-small" id="btn-pf-cal-save">Save the ticked ones</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-roll" role="tabpanel" aria-labelledby="tab-roll" class="hidden">
+      <div class="portal-card">
+        <div class="connected-head"><h2 style="margin:0;">Meeting attendance</h2><label class="visually-hidden" for="ma-meeting">Meeting</label><select id="ma-meeting" class="field" style="max-width:260px;"></select></div>
         <ul class="brother-list" id="ma-list"></ul>
         <div class="add-row" style="align-items:center; margin-top:0.5rem;">
           <button type="button" class="btn btn-primary btn-small" id="btn-ma-save" style="margin:0;">Save attendance</button>
           <span class="status-line" id="ma-status" style="margin:0;"></span>
         </div>
       </div>
-    </div>
-    </div>
+    </section>
+
+    <section id="panel-setup" role="tabpanel" aria-labelledby="tab-setup" class="hidden">
+      <div class="portal-card">
+        <h2>Waiting to be let in</h2>
+        <p class="step-hint" id="su-class"></p>
+        <ul class="pick-list" id="su-list"></ul>
+        <div class="add-row" style="align-items:center; margin-top:0.75rem;">
+          <button type="button" class="btn btn-primary btn-small" id="btn-su-in" style="margin:0;">Let them in</button>
+          <button type="button" class="btn secondary btn-small" id="btn-su-all" style="margin:0;">Tick all</button>
+          <button type="button" class="btn-text" id="btn-su-again">Look again</button>
+          <span class="status-line" id="su-status" role="status" style="margin:0;"></span>
+        </div>
+        <details class="panel-collapse"><summary>Sign-up code</summary>
+          <div class="su-qr">
+            <img src="../Images/pledge-sign-up.svg" alt="QR code for thetatauzd.org/portal/join" width="260" height="260" loading="lazy">
+            <p><strong>thetatauzd.org/portal/join</strong></p>
+            <p>If Google does not let them sign in, they opened it inside another app: use Safari or Chrome.</p>
+          </div>
+        </details>
+      </div>
+      <div class="portal-card">
+        <div class="connected-head"><h2 style="margin:0;" id="pc-title">The class</h2><button type="button" class="btn secondary btn-small" id="btn-pc-new" style="margin:0;">New class</button></div>
+        <label class="field-label" for="pc-label">Name</label><input id="pc-label" class="field" maxlength="60" autocomplete="off">
+        <div class="field-pair">
+          <div><label class="field-label" for="pc-time">Meeting time</label><input id="pc-time" class="field" maxlength="60" autocomplete="off"></div>
+          <div><label class="field-label" for="pc-place">Meeting place</label><input id="pc-place" class="field" maxlength="120" autocomplete="off"></div>
+        </div>
+        <label class="field-label" for="pc-note">What to wear and bring</label><textarea id="pc-note" class="field" rows="2" maxlength="500"></textarea>
+        <h3 class="sub-head">Dates</h3>
+        <ul class="pc-rows" id="pc-dates"></ul>
+        <button type="button" class="btn secondary btn-small" id="btn-pc-date">Add a date</button>
+        <p class="step-hint" id="pc-pay"></p>
+        <h3 class="sub-head">Links for the pledges</h3>
+        <ul class="pc-rows" id="pc-links"></ul>
+        <button type="button" class="btn secondary btn-small" id="btn-pc-link">Add a link</button>
+        <div class="cta-block">
+          <button type="button" class="btn btn-block" id="btn-pc-save">Save the class</button>
+          <p class="status-line" id="pc-status" role="status"></p>
+        </div>
+      </div>
+    </section>
   </main>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=102"></script>
-  <script src="js/auth.js?v=102"></script>
-  <script src="js/ops-core.js?v=102"></script>
-  <script src="js/ops-db.js?v=102"></script>
-  <script src="js/marshal.js?v=102"></script>
+  <script src="js/firebase-config.js?v=103"></script>
+  <script src="js/auth.js?v=103"></script>
+  <script src="js/ops-core.js?v=103"></script>
+  <script src="js/ops-db.js?v=103"></script>
+  <script src="js/calendar-core.js?v=103"></script>
+  <script src="js/pledge-core.js?v=103"></script>
+  <script src="js/portal-links-core.js?v=103"></script>
+  <script src="js/regent-mail.js?v=103"></script>
+  <script src="js/marshal-setup.js?v=103"></script>
+  <script src="js/marshal.js?v=103"></script>
 </body>
 </html>

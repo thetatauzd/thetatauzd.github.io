@@ -15,8 +15,8 @@ of Spring 2027; the pages name the right semesters themselves.
    the day in **Opens on** (filled in with today in December and July; pick a later day if you want). Once it is open the box shows its day and the button says **Change the
    opening day**: never move an open window to a later day, it stops the window until then. Do it BEFORE Start: the card opens only the window of the semester after
    the current one, so once a semester has started its window can no longer be opened. Every Active, Co-op and Abroad
-   brother and every pledge is asked when they open the portal; Alumni are not. The voting pages, sign-in, the Event
-   timer and Attendance are never taken over (the list is in `js/auth.js` and `OpsCore.UPDATE_EXEMPT`: add any new
+   brother is asked when they open the portal, a pledge by a button on Home; Alumni are not. The voting pages, sign-in, the Event
+   timer, Attendance and Officer help are never taken over (the list is in `js/auth.js` and `OpsCore.UPDATE_EXEMPT`: add any new
    voting or live-event page to both).
 2. **Brother updates** (Officer tools): follow up on **Not sent yet** (Fill in for them if somebody cannot send it), record the Early
    Alumnus votes, and check the graduation terms of brothers who will be listed as graduating.
@@ -98,7 +98,7 @@ one whenever a status changes, and that is nearly always. Everything else it nee
 4. **Treasurer**, when the national invoice arrives: set the due date from it and press **Charge dues to all active**. It goes by everybody's
    status that day and leaves out an approved Early Alumnus. Dues charged with a wrong day have to be reversed one person at a time. Whoever is approved or made Active after
    the dues were charged has not been charged yet: **Charge people you pick**. **Charge PNM dues** leaves out a pledge of last semester, who paid them then.
-5. **Marshal**: create the pledge class after bid day.
+5. **Marshal**: before the first pledge meeting, Pledge dashboard → Set up → **New class**. At the meeting: **Sign-up code**, then **Let them in**.
 6. **Pledges of last semester who are initiated only now**: once they are initiated, User Management → status → **Active, pledged ...
    (initiated late)**. They start at 0 demerits and are regular brothers from now on: all service hours, PD hours, brother dues. If this
    semester's dues have been charged already: Treasurer → **Charge people you pick** → Brother dues. If not, there is nothing to do: **Charge

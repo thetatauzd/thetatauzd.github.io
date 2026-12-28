@@ -330,6 +330,11 @@
     return isMember(profile) && (profile.role === 'admin' || (profile.role !== 'pnm' && profile.status !== 'pnm'));
   }
 
+  /** A pledge: also with the old role alone. An admin is never treated as one. */
+  function isPledge(profile) {
+    return !!profile && profile.role !== 'admin' && (profile.role === 'pnm' || profile.status === 'pnm');
+  }
+
   /** What a form says when someone who may not send opens it. what: 'send excuse requests'; label: his status's name; brothersOnly: pledges may not either. */
   function cannotSubmitText(what, label, brothersOnly) {
     return 'Only Active brothers ' + (brothersOnly ? '' : 'and pledges ') + 'can ' + what + '. You are listed as ' + label + '. If that is wrong, ask an admin to change your status.';
@@ -359,15 +364,16 @@
 
   /**
    * Secret ballot on a shared phone: the Voting page keeps unsent picks and scorecard progress
-   * on the phone (pending_*, quiz_*) and the joined session (voting_session). Sign-out removes
-   * them so the next person who signs in never sees them.
+   * on the phone (pending_*, quiz_*) and the joined session (voting_session), the Weekly form of a pledge
+   * what has not been sent yet (pledge_week_*). Sign-out removes them so the next person who signs in never
+   * sees them.
    */
   function clearSavedVotes() {
     try {
       var ls = window.localStorage, drop = [];
       for (var i = 0; i < ls.length; i++) {
         var k = ls.key(i);
-        if (k && (k.indexOf('pending_') === 0 || k.indexOf('quiz_') === 0 || k === 'voting_session')) drop.push(k);
+        if (k && (k.indexOf('pending_') === 0 || k.indexOf('quiz_') === 0 || k.indexOf('pledge_week_') === 0 || k === 'voting_session')) drop.push(k);
       }
       drop.forEach(function(k) { ls.removeItem(k); });
     } catch (e) {}
@@ -506,6 +512,7 @@
    *   sends: a form only Active brothers and pledges may send (canSubmit)
    *   pd: the PD hours form, Active brothers only (canLogPd)
    *   minutes: brothers only, no pledges (canReadMinutes)
+   *   pledge: true for a page only pledges have, false for one they do not (isPledge)
    *   button: the id of its big button on Home, so the lists there leave it out (each page is on Home once)
    *   home: what the maroon card on Home calls it, when that says more than the label
    *   also: another page this entry stands for (the PD leaderboard, reached from the service one)
@@ -514,13 +521,14 @@
   var NAV = {
     me: [
       { href: 'update', label: 'Semester update', button: 'qa-update', updateOpen: true },
+      { href: 'pledge-week', label: 'Weekly form', button: 'qa-week', pledge: true },
       { href: 'tracker', label: 'Stats', button: 'open-stats' },
-      { href: 'excuse', label: 'Request an excuse', button: 'qa-excuse', sends: true },
+      { href: 'excuse', label: 'Request an excuse', button: 'qa-excuse', sends: true, pledge: false },
       { href: 'log-service', label: 'Log service hours', button: 'qa-service', sends: true },
       { href: 'log-pd', label: 'Log PD hours', button: 'qa-pd', pd: true }
     ],
     chapter: [
-      { href: 'voting', label: 'Voting', button: 'qa-voting' },
+      { href: 'voting', label: 'Voting', button: 'qa-voting', pledge: false },
       { href: 'minutes', label: 'Chapter minutes', minutes: true },
       { href: 'service-board', label: 'Leaderboards', approved: true, also: 'pd-board' },
       { href: 'brothers', label: 'Brothers', approved: true },
@@ -542,7 +550,7 @@
       { href: 'regent', label: 'Regent display', roles: ['admin'] },
       { href: 'history', label: 'Session history', roles: ['admin'] },
       { section: 'Pledges and members' },
-      { href: 'marshal', label: 'Marshal', perm: ['pledges', 'standards'] },
+      { href: 'marshal', label: 'Pledge dashboard', perm: ['pledges', 'standards'] },
       { href: 'brother-updates', label: 'Brother updates', perm: ['members'] },
       { section: 'Semester' },
       { href: 'semester', label: 'Semester setup', perm: ['settings', 'attendance'] },
@@ -573,6 +581,7 @@
       if (it.sends && !canSubmit(profile)) return false;
       if (it.pd && !canLogPd(profile)) return false;
       if (it.minutes && !canReadMinutes(profile)) return false;
+      if (typeof it.pledge === 'boolean' && it.pledge !== isPledge(profile)) return false;
       return true;
     }).filter(function(it, i, seen) {
       return !it.section || !!(seen[i + 1] && seen[i + 1].href);
@@ -870,9 +879,9 @@
   }
 
   // ── Semester update takeover ──
-  // A brother (active, co-op, abroad) or pledge who has not sent this semester's update is sent to the update page
-  // before any other portal page (OpsCore.mustSendUpdate). It never locks anyone out: an exempt page (the update
-  // page, sign-in, pending, the voting pages, the Event timer and Attendance) is left alone before anything is
+  // A brother (active, co-op, abroad) who has not sent this semester's update is sent to the update page before any other
+  // portal page (OpsCore.mustSendUpdate). A pledge is asked too, but only by the button on his Home. It never locks anyone out: an exempt page (the update
+  // page, sign-in, pending, the voting pages, the Event timer, Attendance and Officer help) is left alone before anything is
   // fetched, an account whose record holds no status is not asked, and a read that fails, is refused (the rules not
   // yet published), returns junk or takes longer than UPDATE_WAIT_MS lets the page load.
   // Times are the database server's (.info/serverTimeOffset): the rules judge his own send by that clock.
@@ -881,7 +890,7 @@
   var LEAVE_WAIT_MS = 10000;     // after location.replace, the page loads anyway if the browser has not left
   // The exempt pages, checked before ops-core.js loads, so the voting pages (which do not load it) fetch nothing.
   // OpsCore.isUpdateExempt is the rule and has the same list; scripts/takeover-tests.js keeps the two in step.
-  var UPDATE_EXEMPT_PAGES = ['update', 'login', 'pending', 'voting', 'standards', 'regent', 'history', 'chapter-results', 'timer', 'attendance'];
+  var UPDATE_EXEMPT_PAGES = ['update', 'login', 'pending', 'voting', 'standards', 'regent', 'history', 'chapter-results', 'timer', 'attendance', 'help'];
   var VOTING_PAGES = ['voting', 'standards', 'regent', 'history', 'chapter-results'];
   var SKIP_KEY = 'updateSkip:';
   var SKIP_MS = 12 * 3600 * 1000;   // a let-through lasts this long, for its term only
@@ -979,7 +988,7 @@
         if (done || !open.term || C.isUpdateExempt(global.location.pathname)) return null;
         if (!C.mustSendUpdate(profile, open.windowRec, null, open.nowMs)) return null;   // not asked (alumni)
         profile.updateTerm = open.term;
-        if (letThrough(profile.uid, open.term)) return null;
+        if (profile.status === 'pnm' || letThrough(profile.uid, open.term)) return null;   // a pledge has the button on Home, nothing more
         return db.ref('updates/' + open.term + '/' + profile.uid).once('value').then(function (s) {
           return C.mustSendUpdate(profile, open.windowRec, s.val(), open.nowMs) ? open.term : null;
         });
@@ -1005,6 +1014,7 @@
     canSubmit: canSubmit,
     canLogPd: canLogPd,
     canReadMinutes: canReadMinutes,
+    isPledge: isPledge,
     cannotSubmitText: cannotSubmitText,
     NAV: NAV,
     visibleNav: visibleNav,

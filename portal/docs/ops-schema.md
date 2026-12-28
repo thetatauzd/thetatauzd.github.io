@@ -50,12 +50,12 @@ brother dues, no PD hours and no roll-over: whoever pledged in the last term sta
 decision, December 2026). The next term they are regular actives, with no status change. A pledge who is initiated after
 Start ("initiated late") pledged in the last term, so they are on brother rules from the day they are made active. `OpsCore.pledgeRules(entry, term)` is the one rule: true when `entry.status === 'pnm'` or
 `entry.pledgedIn === term`. It decides requirements, dues and roll-over only; voting, links, roster membership and
-the Marshal's pledge list still go by status.
+the Pledge dashboard still go by status.
 - A pending sign-up carries `requestedStatus` (`active`, `pnm` or `alumnus`; the sign-up page makes the person choose). It is a request, not a status: the rules only let a self-written record carry `status: 'pending'`, and they accept the extra field. `OpsCore.signupRequest(record)` maps it (missing or unknown means `active`; a pledge may leave the roll number blank). **Approve as** starts on it for a pledge or an alumnus; for a brother it starts on
   "Choose…", because only an officer knows when they pledged, and Approve saves nothing without an answer. Approve saves
   `requestedStatus: null`, so it is gone once approved.
 - `pledgedIn` lives on `users/{uid}` and is copied to `directory/{uid}` (the officer pages read the directory; the
-  Marshal's `pledges` capability cannot write users, and the Treasurer and Service Chair cannot read `pledges/`).
+  Marshal's `pledges` capability writes users only to let a waiting pledge in, and the Treasurer and Service Chair cannot read `pledges/`).
 - `saveUser` stores what `OpsCore.pledgedInAfter(cur, patch, currentTerm)` gives: the current term when the status
   goes from `pnm` to `active` (or to Co-op or Abroad, so that who comes back in the same term is still a new brother) and the patch does not set it; none for a pending sign-up (the rules let a pending user
   write his own record, so a `pledgedIn` there is his own, and Approve drops it); the stored value otherwise, dropped
@@ -237,7 +237,7 @@ serviceBoard/{term}             { hours, owing, met, tied, split, updatedAt, top
 ```
 There is no list of service events on the site: the event name is typed (`log-service.html`, and the chair's bulk credit). The Service Chair may change the hours when approving. Brothers and PNMs may create, edit and take back their own entries only while `pending`. `OpsCore.serviceSummary` gives approved/pending hours, shortfall and the extra hours that erase demerits.
 
-**Service events.** `policy.service.eventsRequired` is 0: nobody owes a number of events, pledges included, and no page mentions them. Fall 2026 asked brothers for 3, 2 demerits next term for each one short; the owner dropped that too on 2026-12-26, before the term was closed, so `eventsRequired` in its own numbers (`settings/sheetPolicy`, then `terms/F26/policy` once it is closed) is 0 as well. No F26 total changed: a service shortfall only counts in the next term. `OpsCore.withDefaults` ignores an `eventsRequired` stored in `settings/policy` (Chapter Settings saves every number at once, so an old 3 could sit there): only a term's own numbers count (`termSettings`). Only for a term whose own `eventsRequired` is above 0 do the pages show events, and does the Service Chair tick `countsAsEvent` (approving, bulk credit, Member Record); distinct events = approved entries with it, de-duplicated by name + date. Entries of any other term are saved without a new value for it.
+**Service events.** `policy.service.eventsRequired` is 0: no brother owes a number of events. A pledge does: 8 hours at 3 different events from Spring 2027 on (`pnmEvents`, `pnmEventsFrom`; owner's decision, 2026-12-26). The same event name counts once, whatever the day, and every approved entry counts. Fall 2026 asked brothers for 3, 2 demerits next term for each one short; the owner dropped that too on 2026-12-26, before the term was closed, so `eventsRequired` in its own numbers (`settings/sheetPolicy`, then `terms/F26/policy` once it is closed) is 0 as well. No F26 total changed: a service shortfall only counts in the next term. `OpsCore.withDefaults` ignores an `eventsRequired` stored in `settings/policy` (Chapter Settings saves every number at once, so an old 3 could sit there): only a term's own numbers count (`termSettings`). Only for a term whose own `eventsRequired` is above 0 do the pages show events, and does the Service Chair tick `countsAsEvent` (approving, bulk credit, Member Record); distinct events = approved entries with it, de-duplicated by name + date. Entries of any other term are saved without a new value for it.
 
 - One entry is at most 24 hours (`OpsCore.MAX_SERVICE_HOURS`; the rules allow 200). Blank hours are refused and approving 0 approves 0 hours (`serviceHoursProblem`).
 - Dates: a future date is refused, and a date before the term's `startDate` is refused when the term has one (F26 has none; `serviceDateProblem`). The check runs in log-service, bulk credit and approve, never in `serviceSummary`, so F26 totals do not change.
@@ -264,7 +264,7 @@ Design and reasons: `specs/2026-12-22-pd-hours-design.md`. The chapter passed th
 - `OpsCore.pdSummary(entries, settings, { pnm, term })` is the only place PD hours are added up. `applies` is false before `fromTerm` (`pdApplies`), so Fall 2026 shows and totals exactly what it did, and false on pledge rules (`pnm`), so every page leaves PD hours out for a pledge.
 - `perHourShort` is 1 (owner's decision, December 2026): a brother carries `hoursShort × perHourShort` into the next term together with the service shortfall, in one `rollover` entry whose note names both (`shortfallNote`). 4 of 5 hours is 1 demerit next term.
 - Pledges owe no PD hours (the Marshal gives them a PD project of their own), nor does a new brother in the term he pledged: `OpsCore.owesPd` is the list Progress and Credit an event use.
-- Extra PD hours erase nothing. PD hours are not on the initiation checklist (`pledgeReadiness`) or on the Marshal page.
+- Extra PD hours erase nothing. PD hours are not on the initiation checklist (`pledgeReadiness`) or on the Pledge dashboard.
 - A closed term on Stats shows what Start really carried (`rollover/{next term}/{uid}`), not a new calculation, and says "short" only when that was above 0 or he was a pledge: his status back then is not known. Demerits and Member Record leave the "of 5" and the carry out for people who owe no hours (`owesHours`).
 - `pdHours` is not in `PortalOps.DEMERIT_NODES`: it never changes a total. Semester Setup asks for it by name (`requireReadable(all, ['pdHours'])`) when `perHourShort` is above 0.
 - **Leaderboard** (`pd-board.html`): the service one over PD hours, with the same rules about who is named (`OpsCore.serviceBoard` and `OpsCore.pdBoard` count them, `js/hours-board.js` shows both). It starts with `policy.pd.fromTerm`. Only brothers who owe PD hours (`owesPd`) are in the averages and in "have all their PD hours", so pledges have no average. `PortalOps.updateBoard('pd', …)` counts it in the browser of whoever holds `pd`: when Review PD hours opens, after every approval, credit or Member Record edit, and for the closed term after a late entry.
@@ -276,12 +276,31 @@ Design and reasons: `specs/2026-12-22-pd-hours-design.md`. The chapter passed th
 ## Pledges
 
 ```
-pledgeClasses/{id}                          { label, termId, startDate, targetInitiation, meetings: { m0: { title, date } ... }, ...audit }
+pledgeClasses/{id}                          { label, termId, startDate, targetInitiation, time, place, note, meetings: { m0 | init: { title, date, order, pay, where } },
+                                              links: { l0: { label, url, order } }, ...audit }   -- init is the initiation
 pledges/{uid}                               { classId, startDate, nationalExam: { passed, date, enteredBy }, chapterExam, pinnedAt, initiatedAt, depledgedAt, notes, updatedBy, updatedAt }
 pledgeAttendance/{classId}/{meetingId}/{uid} { present, markedBy, markedAt }
+pledgeForms/{classId}/{monday}              { closed, events: { {yyyy-mm-dd}_{nameKey}: { title, date } }, updatedBy, updatedAt }   -- no record: the week is open
+pledgeWeeks/{classId}/{uid}/{monday}        { chats: { uid: true | 'exec' }, alumni, events: { key: true }, other, note, diet, sentAt }
 ```
-`OpsCore.pledgeReadiness` checks hours, weeks and exams against `policy.pledge`. A pledge initiated after Start did his hours in the semester
-before: the Marshal page and Stats count last term's entries too, from the pledge's `startDate` on, and none dated after `initiatedAt` (`OpsCore.pledgeEntries`). `createClass` refuses a label whose key already exists.
+Design and reasons: `specs/2026-12-27-pledge-page-design.md`. `js/pledge-core.js` (`PledgeCore`) works out what both a pledge's Home and the Pledge
+dashboard show; `js/pledge-db.js` reads it for a pledge.
+- A weekly form belongs to a week, Monday to Sunday, from the week of `startDate` to the one before the initiation (`PledgeCore.weeks`). It opens by
+  itself and stays open; `closed: true` is the only thing that shuts it, and the rules refuse an answer for such a week.
+- Each brother and each alumnus counts once in the semester. A chat with somebody on exec is stored as `'exec'`, so it stays one after elections.
+- `startDate` is the first of the dates and `targetInitiation` the day of the row `init` (`PledgeCore.classDays`). A new first day is written to the
+  pledges of the class who had the old one. A date with a saved roll cannot be removed.
+- **Let them in** (Set up) approves a waiting sign-up that asked for Pledge: `PortalOps.saveUser` with the class in the same update. The rules let a
+  holder of `pledges` do only that, never for himself. Anything else about an account stays with admins.
+- A pledge reads his own class, its forms, his own answers and marks. `pledges/{uid}/notes` is readable by him: no remark about a pledge goes there.
+- Deleting an account deletes the weekly forms too, those of every class (`OpsCore.accountDeleteWrites(uid, classIds)`).
+- `termId` is the semester of the first day (`PledgeCore.termOf`), whichever semester is running: a class can be made before Start. Every save writes it again.
+- A weekly form is saved as a whole, so Send reads all the weeks of that pledge first and saves with a transaction. What was sent from another phone or tab since is
+  shown together with what was changed here, and the next press sends both. The draft on the phone holds only the changes (`diff` and `put` in `js/pledge-week.js`). The food answer that was sent last counts.
+- Saving a class reads it and its rolls first: it refuses when somebody else changed the class since the form was filled in, or when a date to be removed has a roll by now.
+
+`OpsCore.pledgeReadiness` checks hours, different service events, weeks and exams against `policy.service` and `policy.pledge`. A pledge initiated after Start did his hours in the semester
+before: the Pledge dashboard and Stats count last term's entries too, from the pledge's `startDate` on, and none dated after `initiatedAt` (`OpsCore.pledgeEntries`). A new class (`save` in `js/marshal-setup.js`) refuses a name whose key already exists.
 
 ## Brother updates (member records)
 
@@ -343,11 +362,11 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   read `updates/{term}`, so the count says it cannot be read; members holders and admins see it. When
   `updateWindows` itself cannot be read (the read is refused, for example when the rules are missing), Open the window is off and the line says why.
 - **The takeover** (`requireAuth` in `js/auth.js`): on every page that is not exempt (`OpsCore.isUpdateExempt`: the
-  update page, sign-in, pending, the voting pages, and the live-event pages, the Event timer and Attendance, whatever
+  update page, sign-in, pending, the voting pages, Officer help, and the live-event pages, the Event timer and Attendance, whatever
   the query; checked before anything is fetched, so the voting pages never load `ops-core.js`; `auth.js`
   `UPDATE_EXEMPT_PAGES` holds the same list), for an account whose `users/{uid}` record holds a status (one with none
   is not asked, though `getUserProfile` calls it active), it reads `updateWindows` and the server clock, picks the
-  newest open window (`OpsCore.openUpdateTerm`) and, for a brother or pledge it asks, his `updates/{term}/{uid}`. When
+  newest open window (`OpsCore.openUpdateTerm`) and, for a brother it asks, his `updates/{term}/{uid}` (a pledge is asked by the button on his Home, never taken). When
   `OpsCore.mustSendUpdate` says so it calls `location.replace('/portal/update?return=' + encodeURIComponent(path))`.
   Any error, refused read, junk value or a wait over 4 s lets the page load. Pages without `ops-core.js` load it on demand
   with the page's own `?v=` (read from its `auth.js` tag). The update page follows `?return=` only to a portal page on
@@ -574,7 +593,11 @@ imports/...                retired Refresh-from-sheet reports (F26): old mismatc
 | site/stats | **anyone, signed in or not** (the public pages read `/site/stats.json`, under 1 KB) | admin, `members`. Totals only, each a number in a sane range (activeMembers 20 to 1000, brothersAllTime 500 to 5000, serviceHoursSince2026, serviceHoursLatest, averageGpa 2 to 4), `serviceHoursLatestTerm` a term name, `updatedAt`; any other child is refused. |
 | ledger entries | | never overwritten (`!data.exists()`), must carry createdBy = auth.uid. The whole-term `.write` (`ledger/$termId`) was removed in Phase 7 (live 2026-12-16), so an admin cannot delete a whole term |
 | adjustments entries | | admin, standards, finance. Append-only like the ledger (Phase 7, live 2026-12-16), a new key only (`adjustments/$termId/$uid/$id` with `!data.exists()`); no overwrite or delete, admins included. Like a ledger entry, each must carry `points` (a number), `createdAt` and `createdBy` equal to the writer |
-| pledge nodes | pledges, standards, settings holders; self reads own pledge | pledges |
+| pledges, pledgeClasses, pledgeAttendance | pledges, standards, settings holders; self reads own pledge and own marks; a pledge reads his class | pledges |
+| pledgeForms | admin, pledges, standards; a pledge of that class | admin, pledges |
+| pledgeWeeks | admin, pledges, standards; self | self, for a week that is not closed, while he is a pledge of that class; an admin only deletes |
+| users, directory, statusHistory: a waiting sign-up that asked for Pledge | as above | also pledges, only into `pnm`, never himself |
+| ledger/{term}/{uid} of a pledge | also pledges, while his status is `pnm` | as above |
 | votes / hasVoted / progress | | only `status === 'active'` (or legacy records without a status); a `.validate` refuses any value once the session's `meta/status` is `ended`, admins included (secret ballot: End session deletes them all) |
 
 ## Numbers on the public pages (site/stats)
@@ -771,7 +794,10 @@ The Admin group is empty for everyone else.
 | service-board, pd-board (menu: Leaderboards; two tabs) | every approved member | the ten people with the most hours, pledge class averages, his own hours; "Show on the big screen" fills the screen for chapter (from 900px wide), with a QR code to Log service hours or Log PD hours (`Images/portal/log-service-qr.svg`, `log-pd-qr.svg`) |
 | attendance | attendance, standards | events, roll call with excuse badges. Re-opening a recorded event shows only the roster saved that day. Anybody else in the directory can be added by hand (present, saved with the rest; the draft on the phone keeps them under `_added`) and taken off again until it is saved. The quorum pill counts Active people only |
 | standards-board (menu: Demerits) | standards, settings (settings holders read-only) | dashboard, excuse queue, adjustments, overrides, roll-over, term backup (`PortalOps.exportTermJson`: the term's nodes plus `people`, `termRecord` and `settings`; parts that could not be read are null and named in `notRead`), for the running semester and, once it is closed, for the one before; a complete download adds a `changeLog` line of type `backup`, `where` the term |
-| treasurer / service / pd-hours / marshal | finance / service, standards / pd / pledges, standards | their domains (the Treasurer and Demerits show the current term only) |
+| treasurer / service / pd-hours | finance / service, standards / pd | their domains (the Treasurer and Demerits show the current term only) |
+| marshal (menu: Pledge dashboard) | pledges; standards (read only) | tabs Class, Weekly form, Meetings, Set up (`js/marshal.js`, `js/marshal-setup.js`) |
+| pledge-week (menu: Weekly form) | pledges in a class | the form of a week; `pledge-week?week=2027-02-08` opens one |
+| join | anyone | the short address of the sign-up code: forwards to `login?join=pledge` |
 | member?uid= | any officer capability | Member Record: one person's record, sections limited by rules, a term picker |
 | brother-updates (menu: Brother updates) | members (admin always) | the newest window's updates: counts, status changes (Apply: admin), Early Alumnus approve (admin, or `finance`) and deny, everyone's status with Change it for an update that was sent (while the window is open), Not sent yet with Fill in for them, the Brother List sync, Export to Excel |
 | semester | settings, attendance | the update window card (settings: open the next term's window, how many sent), new term (Start needs settings; the carry needs finance; an admin when statuses change at Start, and nobody while they cannot be read; photos need admin), the current term's dates (admin, settings, finance), bulk event schedule (creating events needs attendance or standards) |

@@ -234,7 +234,7 @@ test(function () {
 });
 test(function () {
   var pg = page({ path: '/portal/tracker', data: mustSend(), user: { name: 'Pat Pledge', rollNumber: '', role: 'member', status: 'pnm' } });
-  return pg.start({}).then(function () { eq('must send: a pledge is asked', pg.log.replace.length, 1); });
+  return pg.start({}).then(function () { eq('a pledge is not sent to the update page, but knows it is open', [pg.log.replace.length, pg.log.profile && pg.log.profile.updateTerm], [0, 'S27']); });
 });
 test(function () {
   var pg = page({ path: '/portal/tracker', data: mustSend({ updateWindows: { F26: { opensAtMs: Date.UTC(2026, 7, 1), closesAtMs: OPEN.S27.opensAtMs }, S27: OPEN.S27 } }) });
