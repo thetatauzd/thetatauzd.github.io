@@ -73,8 +73,7 @@ function snap(v) {
   };
   return s;
 }
-var PRELUDE = 'String.prototype.matches = function (re) { return re.test(String(this)); };' +
-  'String.prototype.beginsWith = function (x) { return String(this).indexOf(x) === 0; };';
+var PRELUDE = require('./lib/rules.js').PRELUDE;
 /**
  * Evaluates one rule. ctx: { uid, email, root, data, newData, vars: { $uid: ... } }. A boolean rule is itself.
  * A missing rule fails the check that asked for it (whatever the check expected).
@@ -122,10 +121,12 @@ if (M) {
 }
 var GUARD = "newData.child('role').val() === 'pending'";   // the text scripts/publish-rules.sh looks for
 ok('users/$uid/.validate keeps the guard text the publish script requires', has(at(R, ['users', '$uid', '.validate']), GUARD));
-if (M) {
-  ok('users/$uid/.write is unchanged (admin writes stay as today)', at(R, ['users', '$uid', '.write']) === at(M.rules, ['users', '$uid', '.write']));
-  ok('users/$uid/.validate is unchanged', at(R, ['users', '$uid', '.validate']) === at(M.rules, ['users', '$uid', '.validate']));
-}
+// Besides a sign-up for himself and an admin, only one more may write an account: a holder of pledges lets a waiting pledge in (section 15).
+var LETS_IN = "(root.child('users').child(auth.uid).child('perms').child('pledges').val() === true && auth.uid !== $uid && ";
+['.write', '.validate'].forEach(function (k) {
+  var rule = String(at(R, ['users', '$uid', k])), i = rule.indexOf(' || ' + LETS_IN);
+  ok('users/$uid/' + k + ': what a holder of pledges may is one part of its own, at the end', i !== -1 && rule.indexOf(LETS_IN, i + 5) === -1 && !/perms'\)\.child\('(?!pledges)/.test(rule));
+});
 
 // ── 3. Sign-up self-writes: only the sign-up fields, strings at most 200, email = the signed-in email ──
 var U = at(R, ['users', '$uid']) || {};
@@ -216,8 +217,10 @@ if (M) {
 var L = at(R, ['ledger', '$termId']) || {};
 ok('ledger/$termId has no .write (the whole-term clear is gone)', !('.write' in L));
 ok('ledger entries stay append-only (!data.exists())', has(at(L, ['$uid', '$id', '.write']), '!data.exists()'));
-if (M) ok('ledger entry rules are unchanged', JSON.stringify(L.$uid) === JSON.stringify(at(M.rules, ['ledger', '$termId', '$uid'])) &&
+if (M) ok('ledger entry rules are unchanged', JSON.stringify(at(L, ['$uid', '$id'])) === JSON.stringify(at(M.rules, ['ledger', '$termId', '$uid', '$id'])) &&
   L['.read'] === at(M.rules, ['ledger', '$termId', '.read']));
+ok('one person\'s ledger: himself, and a holder of pledges while that person is a pledge', at(L, ['$uid', '.read']) ===
+  "auth != null && (auth.uid === $uid || (root.child('users').child(auth.uid).child('perms').child('pledges').val() === true && root.child('users').child($uid).child('status').val() === 'pnm'))");
 
 // ── 7. Adjustments: append-only like the ledger ──
 var A = at(R, ['adjustments', '$termId']) || {};
@@ -271,110 +274,9 @@ var OpsCore = (function () {
   vm.runInNewContext(fs.readFileSync(path.join(repo, 'portal', 'js', 'ops-core.js'), 'utf8'), box, { filename: 'ops-core.js' });
   return box.OpsCore;
 })();
-function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
-function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
-function segs(p) { return String(p).split('/').filter(Boolean); }
-function getAt(tree, ps) {
-  var cur = tree;
-  for (var i = 0; i < ps.length; i++) { if (!isObj(cur)) return undefined; cur = cur[ps[i]]; }
-  return cur === null ? undefined : cur;
-}
-function prune(v) {   // the database keeps no null and no empty object, and a list as an object with the keys 0, 1, 2
-  if (v === null || v === undefined) return undefined;
-  if (typeof v !== 'object') return v;
-  var out = {}, any = false;
-  Object.keys(v).forEach(function (k) { var c = prune(v[k]); if (c !== undefined) { out[k] = c; any = true; } });
-  return any ? out : undefined;
-}
-function setAt(tree, ps, value) {
-  var top = clone(tree) || {}, cur = top;
-  for (var i = 0; i < ps.length - 1; i++) { if (!isObj(cur[ps[i]])) cur[ps[i]] = {}; cur = cur[ps[i]]; }
-  cur[ps[ps.length - 1]] = clone(value);
-  return prune(top) || {};
-}
-/** A snapshot of `tree` at path ps that also has parent(). */
-function tsnap(tree, ps) {
-  var v = getAt(tree, ps), present = v !== undefined;
-  var s = {
-    val: function () { return present ? clone(v) : null; },
-    exists: function () { return present; },
-    child: function (p) { return tsnap(tree, ps.concat(segs(p))); },
-    parent: function () { return tsnap(tree, ps.slice(0, -1)); },
-    hasChild: function (p) { return s.child(p).exists(); },
-    hasChildren: function (ks) {
-      if (!isObj(v)) return false;
-      for (var i = 0; ks && i < ks.length; i++) if (!s.child(ks[i]).exists()) return false;
-      return true;
-    },
-    isString: function () { return typeof v === 'string'; },
-    isNumber: function () { return typeof v === 'number'; },
-    isBoolean: function () { return typeof v === 'boolean'; }
-  };
-  return s;
-}
-/** The server time rules see as `now` (ms). Fixed so the update window checks do not depend on the clock. */
-var NOW = Date.parse('2026-12-15T12:00:00.000Z');
-function evalAt(rule, auth, oldRoot, newRoot, ps, vars) {
-  if (typeof rule === 'boolean') return rule;
-  var box = { auth: auth, now: NOW, root: tsnap(oldRoot, []), data: tsnap(oldRoot, ps), newData: tsnap(newRoot, ps) };
-  Object.keys(vars).forEach(function (k) { box[k] = vars[k]; });
-  try { return vm.runInNewContext(PRELUDE + '\n(' + rule + ')', box) === true; } catch (e) { return false; }   // an error refuses
-}
-function ruleChild(node, key) {   // a named key wins over a $wildcard sibling
-  if (!isObj(node)) return null;
-  if (key.charAt(0) !== '$' && Object.prototype.hasOwnProperty.call(node, key)) return { node: node[key], bind: null };
-  var w = Object.keys(node).filter(function (k) { return k.charAt(0) === '$'; })[0];
-  return w ? { node: node[w], bind: w } : null;
-}
-/** Would the database take this update? writes: { path: value } at the root; who: a uid of db.users or null.
- * Returns { ok, why: the rules that refused it }. */
-function judge(db, who, writes) {
-  var auth = who ? { uid: who, token: { email: who.toLowerCase() + '@example.com' } } : null;
-  var newRoot = db, why = [];
-  Object.keys(writes).forEach(function (p) { newRoot = setAt(newRoot, segs(p), writes[p]); });
-  function refuse(r) { if (why.indexOf(r) === -1) why.push(r); }
-  function below(node, vars, ps) {
-    var v = getAt(newRoot, ps);
-    if (!isObj(v)) return;
-    Object.keys(v).forEach(function (k) {
-      var m = ruleChild(node, k); if (!m || !isObj(m.node)) return;
-      var cv = vars, cps = ps.concat([k]);
-      if (m.bind) { cv = clone(vars); cv[m.bind] = k; }
-      if (m.node['.validate'] !== undefined && !evalAt(m.node['.validate'], auth, db, newRoot, cps, cv)) refuse('/' + cps.join('/') + ' .validate');
-      below(m.node, cv, cps);
-    });
-  }
-  Object.keys(writes).forEach(function (p) {
-    var ps = segs(p), node = R, vars = {}, granted = false;
-    for (var i = 0; i <= ps.length && isObj(node); i++) {
-      var here = ps.slice(0, i);
-      if (!granted && node['.write'] !== undefined && evalAt(node['.write'], auth, db, newRoot, here, vars)) granted = true;
-      if (node['.validate'] !== undefined && getAt(newRoot, here) !== undefined && !evalAt(node['.validate'], auth, db, newRoot, here, vars)) refuse('/' + here.join('/') + ' .validate');
-      if (i === ps.length) { below(node, vars, here); break; }
-      var m = ruleChild(node, ps[i]);
-      if (!m) break;
-      if (m.bind) { vars = clone(vars); vars[m.bind] = ps[i]; }
-      node = m.node;
-    }
-    if (!granted) refuse('no .write grants /' + ps.join('/'));
-  });
-  return { ok: why.length === 0, why: why };
-}
-/** Would the database let `who` read path p? Like Firebase: the first .read on the way down from the root that grants
- * it allows it (a grant cascades to everything below); a rule further down never grants a read of its parent. */
-function canRead(db, who, p) {
-  var auth = who ? { uid: who, token: { email: who.toLowerCase() + '@example.com' } } : null;
-  var ps = segs(p), node = R, vars = {};
-  for (var i = 0; i <= ps.length && isObj(node); i++) {
-    if (node['.read'] !== undefined && evalAt(node['.read'], auth, db, db, ps.slice(0, i), vars)) return true;
-    if (i === ps.length) break;
-    var m = ruleChild(node, ps[i]);
-    if (!m) break;
-    if (m.bind) { vars = clone(vars); vars[m.bind] = ps[i]; }
-    node = m.node;
-  }
-  return false;
-}
+// The evaluator of whole writes and reads (judge, canRead) is shared with the page tests: scripts/lib/rules.js.
+var RULES = require('./lib/rules.js'), clone = RULES.clone, isObj = RULES.isObj, segs = RULES.segs, setAt = RULES.setAt, judge = RULES.judge, canRead = RULES.canRead, NOW = RULES.NOW;
+
 /** ok() for a write that must pass. */
 function allows(name, db, who, writes) { var r = judge(db, who, writes); ok(name, r.ok, r.why.join('; ')); }
 /** ok() for a write that must be refused, by the rule named (so a refusal for another reason does not count). */
@@ -723,6 +625,9 @@ refuses('Photos: by another uid is refused', BW, 'BR1', one('memberPhotos/BR1', 
   ok('Delete: the update holds users, directory, memberRecords, memberProfiles and memberPhotos of BR2',
     Object.keys(del).sort().join(',') === 'directory/BR2,memberPhotos/BR2,memberProfiles/BR2,memberRecords/BR2,users/BR2' && Object.keys(del).every(function (k) { return del[k] === null; }));
   allows('Delete: an admin removes the account, the private record, the profile and the photo in one update', BW, 'AD1', del);
+  var pl = OpsCore.accountDeleteWrites('BR2', ['spring_2027_pc', 'fall_2027_pc']);
+  ok('Delete: of somebody in a pledge class, the weekly forms too', pl['pledgeWeeks/spring_2027_pc/BR2'] === null && pl['pledgeWeeks/fall_2027_pc/BR2'] === null && Object.keys(pl).length === Object.keys(del).length + 2 && Object.keys(OpsCore.accountDeleteWrites('BR2', ['a/b'])).length === Object.keys(del).length);
+  allows('Delete: and an admin may', BW, 'AD1', pl);
   refuses('Delete: a members holder (not an admin) cannot (users is admin only)', BW, 'MB1', del, 'no .write grants /users/BR2');
   refuses('Delete: the brother himself cannot', BW, 'BR2', del, 'no .write grants /users/BR2');
 })();
@@ -1137,6 +1042,101 @@ refuses('Early Alumnus: a key that is not a term code is refused, admins include
   ['internal', 'external'].forEach(function (k) { allows('Service: a brother says ' + k, w, 'BR1', one('service/S27/BR1/n', entry({ kind: k }))); });
   allows('Service: an entry without a kind, as in Fall 2026', w, 'BR1', one('service/S27/BR1/n', entry()));
   refuses('Service: any other kind is refused', w, 'SV1', one('service/S27/BR1/n', entry({ kind: 'both' })), '/service/S27/BR1/n .validate');
+})();
+
+// ── 15. Pledges. The Marshal, Pledge Aunt and Pledge Uncle hold pledges and nothing else: they let a waiting sign-up that asked for
+//        Pledge in, and open and close the weekly form. A pledge reads his own class and sends his own weeks. ──
+(function () {
+  var PortalOps = (function () {
+    var n = 0, box = { console: console, Date: Date, JSON: JSON, Math: Math, Object: Object, Array: Array, String: String, Number: Number, RegExp: RegExp, isFinite: isFinite, isNaN: isNaN, parseFloat: parseFloat, parseInt: parseInt, Promise: Promise };
+    box.window = box; box.firebase = { database: function () { return { ref: function () { return { push: function () { return { key: 'h' + (++n) }; } }; } }; } };
+    vm.createContext(box);
+    ['ops-core.js', 'ops-db.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(repo, 'portal', 'js', f), 'utf8'), box, { filename: f }); });
+    return box.PortalOps;
+  })();
+  function account(name, o) { var u = { name: name, email: name.toLowerCase().replace(' ', '.') + '@example.com', rollNumber: '', createdAt: STAMP }; Object.keys(o).forEach(function (k) { u[k] = o[k]; }); return u; }
+  var w = {
+    users: {
+      AD1: ROOT.users.AD1, BR1: ROOT.users.BR1, SB1: ROOT.users.SB1,
+      AUNT: account('Indigo Aunt', { role: 'user', status: 'active', perms: { pledges: true }, positions: { pledge_aunt: true } }),
+      P1: account('Pat Pledge', { role: 'pnm', status: 'pnm' }), P2: account('Quinn Pledge', { role: 'pnm', status: 'pnm' }), GONE: account('Dana Dropped', { role: 'pnm', status: 'pnm' }), DONE: account('Nico New', { role: 'user', status: 'active' }),
+      W1: account('Wren Waiting', { role: 'pending', requestedStatus: 'pnm' }), W2: account('Val Visitor', { role: 'pending', requestedStatus: 'active' })
+    },
+    directory: { BR1: { name: 'Bo Brother', status: 'active' }, AD1: { name: 'Ada Admin', status: 'active' }, P1: { name: 'Pat Pledge', status: 'pnm' }, P2: { name: 'Quinn Pledge', status: 'pnm' } },
+    pledgeClasses: { s27: { label: 'Spring 2027 PC', startDate: '2027-02-04' }, f26: { label: 'Fall 2026 PC', startDate: '2026-09-17' } },
+    pledges: { P1: { classId: 's27' }, P2: { classId: 'f26' }, GONE: { classId: 's27', depledgedAt: '2027-02-20' }, DONE: { classId: 's27' }, DEL: { classId: 's27' } },
+    pledgeAttendance: { s27: { m0: { P1: { present: true }, P2: { present: true } } } },
+    pledgeForms: { s27: { '2027-02-01': { closed: true, events: { a: { title: 'Bowling', date: '2027-02-05' } } }, '2027-02-08': { events: { b: { title: 'Trivia', date: '2027-02-10' } } } } },
+    pledgeWeeks: { s27: { P1: { '2027-02-08': { chats: { AD1: 'exec', LEFT: true }, sentAt: STAMP } } } },
+    ledger: { S27: { P1: { x: withAudit({ type: 'charge', amount: 1, date: '2027-02-01' }, 'AD1') }, BR1: { x: withAudit({ type: 'charge', amount: 1, date: '2027-02-01' }, 'AD1') } } }
+  };
+  function letIn(who, uid, patch, more) {   // what Let them in sends: the real userWrites, and the class in the same update
+    var all = PortalOps.userWrites(uid, clone(w.users[uid]), Object.assign({ status: 'pnm', rollNumber: '' }, patch), { uid: who, name: 'x' }, OpsCore.withDefaults({}));
+    all['pledges/' + uid + '/classId'] = 's27'; all['pledges/' + uid + '/startDate'] = '2027-02-04'; all['pledges/' + uid + '/depledgedAt'] = null;
+    all['pledgeAttendance/s27/m0/' + uid] = { present: true, markedBy: who, markedAt: STAMP };
+    Object.keys(more || {}).forEach(function (k) { all[k] = more[k]; });
+    return all;
+  }
+  function changed(path, change) { var all = letIn('AUNT', 'W1'); Object.keys(all).forEach(function (p) { if (p.indexOf(path) === 0) all[p] = change(clone(all[p])); }); return all; }
+  function set(k, v) { return function (o) { o[k] = v; return o; }; }
+  ['AUNT', 'AD1'].forEach(function (who) { allows('Let in: ' + who + ' lets a waiting pledge in, into the class and present, in one update', w, who, letIn(who, 'W1')); });
+  refuses('Let in: a plain brother cannot', w, 'BR1', letIn('BR1', 'W1'), 'no .write grants /users/W1');
+  refuses('Let in: nor who only holds standards', w, 'SB1', letIn('SB1', 'W1'), 'no .write grants /users/W1');
+  refuses('Let in: nor the sign-up itself', w, 'W1', { 'users/W1': letIn('W1', 'W1')['users/W1'] }, '/users/W1 .validate');
+  refuses('Let in: not somebody who asked to be a brother', w, 'AUNT', letIn('AUNT', 'W2'), 'no .write grants /users/W2');
+  refuses('Let in: not as an active brother', w, 'AUNT', letIn('AUNT', 'W1', { status: 'active' }), 'no .write grants /users/W1');
+  refuses('Let in: a member is not touched', w, 'AUNT', { 'users/BR1/status': 'pnm' }, 'no .write grants /users/BR1/status');
+  refuses('Let in: nor a pledge who is in already', w, 'AUNT', letIn('AUNT', 'P1'), 'no .write grants /users/P1');
+  refuses('Let in: no position comes with it', w, 'AUNT', changed('users/', set('positions', { regent: true })), '/users/W1 .validate');
+  refuses('Let in: no capability either', w, 'AUNT', changed('users/', set('perms', { finance: true })), '/users/W1 .validate');
+  refuses('Let in: not as an admin', w, 'AUNT', changed('users/', set('role', 'admin')), 'no .write grants /users/W1');
+  refuses('Let in: not under another name', w, 'AUNT', changed('users/', set('name', 'Somebody Else')), '/users/W1 .validate');
+  refuses('Let in: nor another email', w, 'AUNT', changed('users/', set('email', 'aunt@example.com')), '/users/W1 .validate');
+  refuses('Let in: signed by whoever did it', w, 'AUNT', changed('users/', set('updatedBy', 'AD1')), '/users/W1/updatedBy .validate');
+  refuses('Let in: nothing else can be stored with it', w, 'AUNT', changed('users/', set('adminVia', 'x')), '/users/W1/adminVia .validate');
+  refuses('Directory: only together with the account', w, 'AUNT', { 'directory/W1': letIn('AUNT', 'W1')['directory/W1'] }, 'no .write grants /directory/W1');
+  refuses('Directory: with the same name', w, 'AUNT', changed('directory/', set('name', 'Somebody Else')), 'no .write grants /directory/W1');
+  refuses('Directory: without a position', w, 'AUNT', changed('directory/', set('positions', { regent: true })), 'no .write grants /directory/W1');
+  refuses('Directory: nobody else\'s entry', w, 'AUNT', letIn('AUNT', 'W1', null, { 'directory/BR1/status': 'alumnus' }), 'no .write grants /directory/BR1/status');
+  refuses('Status history: only to pledge', w, 'AUNT', changed('statusHistory/', set('to', 'active')), 'no .write grants /statusHistory/W1/' + Object.keys(changed('statusHistory/', set('to', 'active'))).filter(function (p) { return /^statusHistory/.test(p); })[0].split('/').pop().replace(/\d+$/, function (n) { return +n - 1; }));
+  refuses('Status history: not on its own', w, 'AUNT', { 'statusHistory/P1/z': { from: null, to: 'pnm', by: 'AUNT', at: STAMP } }, 'no .write grants /statusHistory/P1/z');
+
+  // What a pledge reads.
+  ['pledgeClasses/s27', 'pledgeForms/s27', 'pledgeWeeks/s27/P1', 'pledges/P1', 'pledgeAttendance/s27/m0/P1', 'directory', 'ledger/S27/P1', 'service/S27/P1'].forEach(function (p) { ok('A pledge reads ' + p, canRead(w, 'P1', p)); });
+  ['pledgeClasses', 'pledgeClasses/f26', 'pledgeForms', 'pledgeForms/f26', 'pledgeWeeks/s27', 'pledgeWeeks/s27/P2', 'pledges', 'pledges/P2', 'pledgeAttendance/s27', 'pledgeAttendance/s27/m0', 'pledgeAttendance/s27/m0/P2', 'users', 'ledger/S27/BR1'].forEach(function (p) { ok('... but not ' + p, !canRead(w, 'P1', p)); });
+  ['P2', 'GONE', 'DONE', 'DEL', 'W1', 'BR1', null].forEach(function (who) { ok('The class and its forms: not for ' + (who || 'someone signed out') + ' (another class, de-pledged, a brother by now, a deleted account, waiting)', !canRead(w, who, 'pledgeClasses/s27') && !canRead(w, who, 'pledgeForms/s27') && !canRead(w, who, 'pledgeWeeks/s27')); });
+  ['pledgeClasses', 'pledges', 'pledgeAttendance', 'pledgeForms', 'pledgeWeeks', 'ledger/S27/P1'].forEach(function (p) { ok('The Pledge Aunt reads ' + p, canRead(w, 'AUNT', p)); });
+  ['ledger', 'ledger/S27', 'ledger/S27/BR1', 'ledger/S27/DONE', 'memberRecords', 'excuses/S27'].forEach(function (p) { ok('... but not ' + p, !canRead(w, 'AUNT', p)); });
+
+  // The weekly form.
+  function week(o) { var a = { chats: { BR1: true, AD1: 'exec' }, events: { b: true }, alumni: 'Alex Older', other: 'Movie night', note: 'x', diet: 'No nuts', sentAt: STAMP }; Object.keys(o || {}).forEach(function (k) { a[k] = o[k]; }); return a; }
+  var at8 = 'pledgeWeeks/s27/P1/2027-02-08';
+  allows('Weekly form: a pledge sends his week, and again', w, 'P1', one(at8, week()));
+  allows('Weekly form: a week nobody made a record for', w, 'P1', one('pledgeWeeks/s27/P1/2027-02-15', week({ events: null })));
+  allows('Weekly form: a quiet week', w, 'P1', one('pledgeWeeks/s27/P1/2027-02-15', { sentAt: STAMP }));
+  allows('Weekly form: a brother who has left the chapter since stays ticked', w, 'P1', one(at8, week({ chats: { LEFT: true } })));
+  refuses('Weekly form: a closed week', w, 'P1', one('pledgeWeeks/s27/P1/2027-02-01', week()), 'no .write grants /pledgeWeeks/s27/P1/2027-02-01');
+  refuses('Weekly form: nobody takes one back', w, 'P1', one(at8, null), 'no .write grants /' + at8);
+  refuses('Weekly form: another class', w, 'P1', one('pledgeWeeks/f26/P1/2027-02-08', week()), 'no .write grants /pledgeWeeks/f26/P1/2027-02-08');
+  ['P2', 'AUNT', 'AD1', 'BR1'].forEach(function (who) { refuses('Weekly form: ' + who + ' cannot send for somebody else', w, who, one(at8, week()), 'no .write grants /' + at8); });
+  ['GONE', 'DONE', 'DEL'].forEach(function (who) { refuses('Weekly form: ' + who + ' (de-pledged, a brother by now, a deleted account) cannot send', w, who, one('pledgeWeeks/s27/' + who + '/2027-02-08', week()), 'no .write grants /pledgeWeeks/s27/' + who + '/2027-02-08'); });
+  [['a day that is not one', 'pledgeWeeks/s27/P1/week-2', week(), '/pledgeWeeks/s27/P1/week-2 .validate'], ['no time', at8, week({ sentAt: null }), '/' + at8 + ' .validate'], ['somebody who does not exist', at8, week({ chats: { NOBODY: true } }), '/' + at8 + '/chats/NOBODY .validate'],
+    ['any other mark', at8, week({ chats: { BR1: 5 } }), '/' + at8 + '/chats/BR1 .validate'], ['a long note', at8, week({ note: new Array(2002).join('x') }), '/' + at8 + '/note .validate'], ['a long list of alumni', at8, week({ alumni: new Array(1002).join('x') }), '/' + at8 + '/alumni .validate'], ['anything else', at8, week({ photo: 'x' }), '/' + at8 + '/photo .validate']
+  ].forEach(function (c) { refuses('Weekly form: ' + c[0] + ' is refused', w, 'P1', one(c[1], c[2]), c[3]); });
+  var form8 = 'pledgeForms/s27/2027-02-08';
+  ['AUNT', 'AD1'].forEach(function (who) {
+    allows('Weekly form: ' + who + ' closes a week', w, who, { 'pledgeForms/s27/2027-02-08/closed': true, 'pledgeForms/s27/2027-02-08/updatedBy': who, 'pledgeForms/s27/2027-02-08/updatedAt': STAMP });
+    allows('Weekly form: ' + who + ' opens one again', w, who, one('pledgeForms/s27/2027-02-01/closed', null));
+    allows('Weekly form: ' + who + ' puts events on it, and takes one off', w, who, { 'pledgeForms/s27/2027-02-08/events/c': { title: 'Kickball', date: '2027-02-12' }, 'pledgeForms/s27/2027-02-08/events/b': null });
+  });
+  ['P1', 'BR1', 'SB1'].forEach(function (who) { refuses('Weekly form: ' + who + ' cannot open or close it', w, who, one(form8 + '/closed', true), 'no .write grants /' + form8 + '/closed'); });
+  refuses('Weekly form: an event needs its day', w, 'AUNT', one(form8 + '/events/c', { title: 'Kickball' }), '/' + form8 + '/events/c .validate');
+  refuses('Weekly form: nothing else fits on it', w, 'AUNT', one(form8 + '/x', 'y'), '/' + form8 + '/x .validate');
+  allows('Weekly form: Delete on User Management takes the answers along', w, 'AD1', one('pledgeWeeks/s27/P1', null));
+  refuses('Weekly form: only an admin does', w, 'AUNT', one('pledgeWeeks/s27/P1', null), 'no .write grants /pledgeWeeks/s27/P1');
+  allows('Pledge class: a link', w, 'AUNT', one('pledgeClasses/s27/links/a', { label: 'Handbook', url: 'https://example.org', order: 0 }));
+  refuses('Pledge class: a link that runs something', w, 'AUNT', one('pledgeClasses/s27/links/a', { label: 'x', url: 'javascript:alert(1)' }), '/pledgeClasses/s27/links/a/url .validate');
+  refuses('Pledge class: a pledge changes nothing in it', w, 'P1', one('pledgeClasses/s27/place', 'x'), 'no .write grants /pledgeClasses/s27/place');
 })();
 
 console.log('');

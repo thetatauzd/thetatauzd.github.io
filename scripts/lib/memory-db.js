@@ -3,7 +3,7 @@
  * Firebase does them (a transaction asks with null first, then again with what is really there).
  *   db.live        true: on() goes on hearing of every write a page makes, as the real one does. Without it only the first answer comes
  *   db.stalled     true, or a function (kind, path): those calls wait until db.resume()
- *   db.fails       true, or a function (kind, path): those calls are refused
+ *   db.fails       true, or a function (kind, path, value): those calls are refused (scripts/lib/rules.js, guard: by the real rules)
  *   db.loseAnswer  true, or a function (kind, path): the next such write arrives, but the page is told it did not, once.
  *                  That is what Firebase does to a transaction when the connection drops before the answer. For one tick
  *                  after that it still answers a read there from what it knew before the write, and so does this.
@@ -14,7 +14,7 @@ function copy(v) { return v === undefined || v === null ? null : JSON.parse(JSON
 function makeDb(world) {
   var store = copy(world) || {}, n = 0, waiting = [], ears = [], old = null, db = { live: false, stalled: false, fails: false, loseAnswer: false };
   function parts(p) { return String(p || '').split('/').filter(Boolean); }
-  function is(rule, kind, path) { return typeof rule === 'function' ? rule(kind, path) : !!rule; }
+  function is(rule, kind, path, value) { return typeof rule === 'function' ? rule(kind, path, value) : !!rule; }
   function strip(v) {   // no null, no empty object or list
     if (v === undefined) throw new Error('undefined in a write (Firebase refuses it)');
     if (v === null || typeof v !== 'object') return v;
@@ -30,9 +30,9 @@ function makeDb(world) {
     if (!old || (p + '/').indexOf(old.path + '/') !== 0) return db.get(p);
     var o = old.was; parts(p.slice(old.path.length)).forEach(function (k) { o = o && typeof o === 'object' ? o[k] : undefined; }); return copy(o);
   }
-  function when(kind, path, run) {
+  function when(kind, path, run, value) {
     return new Promise(function (ok) { if (is(db.stalled, kind, path)) waiting.push(ok); else ok(); }).then(function () {
-      if (is(db.fails, kind, path)) throw new Error('PERMISSION_DENIED: Permission denied');
+      if (is(db.fails, kind, path, typeof value === 'function' ? value() : value)) throw new Error('PERMISSION_DENIED: Permission denied');
       var was = db.get(path), out = run();
       if (kind !== 'once' && is(db.loseAnswer, kind, path)) {
         db.loseAnswer = false;
@@ -46,7 +46,7 @@ function makeDb(world) {
   db.resume = function () { db.stalled = false; waiting.splice(0).forEach(function (f) { f(); }); };
   db.ref = function (p) {
     p = parts(p).join('/');
-    function set(v) { return when('set', p, function () { db.put(p, v); }); }
+    function set(v) { return when('set', p, function () { db.put(p, v); }, v); }
     return {
       limitToLast: function () { return db.ref(p); },   // a test holds few enough rows
       orderByChild: function (child) {
@@ -58,8 +58,8 @@ function makeDb(world) {
       on: function (type, f, no) { db.ref(p).once(type).then(function (s) { if (db.live) ears.push({ path: p, hear: f }); f(s); }, no || function () {}); return f; }, off: function () {},
       push: function (v) { var key = 'new' + (++n), r = db.ref(p + '/' + key), done = v === undefined ? null : r.set(v); return { key: key, set: r.set, then: function (a, b) { return done.then(a, b); }, catch: function (f) { return done.catch(f); } }; },
       set: set, remove: function () { return set(null); },
-      update: function (u) { return when('update', p, function () { Object.keys(u).forEach(function (k) { db.put(p + '/' + k, u[k]); }); }); },
-      transaction: function (f) { return when('transaction', p, function () { var real = db.get(p), v = f(null); if (v !== undefined && real !== null) v = f(real); if (v !== undefined) db.put(p, v); return { committed: v !== undefined, snapshot: { exists: function () { return db.get(p) !== null; } } }; }); }
+      update: function (u) { return when('update', p, function () { Object.keys(u).forEach(function (k) { db.put(p + '/' + k, u[k]); }); }, u); },
+      transaction: function (f) { return when('transaction', p, function () { var real = db.get(p), v = f(null); if (v !== undefined && real !== null) v = f(real); if (v !== undefined) db.put(p, v); return { committed: v !== undefined, snapshot: { exists: function () { return db.get(p) !== null; } } }; }, function () { var real = db.get(p), v = f(null); if (v !== undefined && real !== null) v = f(real); return v === undefined ? real : v; }); }
     };
   };
   return db;

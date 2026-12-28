@@ -156,7 +156,12 @@
     var svcEv = C.serviceSummary({ a: { hours: 2, eventName: 'Habitat', date: '2026-09-19', status: 'approved', countsAsEvent: true }, b: { hours: 2, eventName: 'habitat ', date: '2026-09-19', status: 'approved', countsAsEvent: true }, c: { hours: 1, eventName: 'Tabling', date: '2026-09-01', status: 'approved' } }, EV);
     eq('service: only entries the chair ticks count as events, same event once', svcEv.distinctEvents, 1);
     var pnmSvc = C.serviceSummary({}, S, { pnm: true });
-    eq('PNM service requirement: 8 hours and no events, also in a term that asks brothers for events', [pnmSvc.hoursRequired, pnmSvc.eventsRequired, C.serviceSummary({}, EV, { pnm: true }).eventsRequired], [8, 0, 0]);
+    eq('PNM service requirement: 8 hours, and 3 different events from Spring 2027 on, whatever brothers are asked for', [pnmSvc.hoursRequired, pnmSvc.eventsRequired, ['F26', 'S27', 'F27', null].map(function (t) { return C.serviceSummary({}, EV, { pnm: true, term: t }).eventsRequired; })], [8, 0, [0, 3, 3, 0]]);
+    var pnmEv = { a: { hours: 4, eventName: 'Habitat', date: '2027-02-06', status: 'approved' }, b: { hours: 3, eventName: 'habitat ', date: '2027-02-13', status: 'approved' }, c: { hours: 1, eventName: 'Tabling', date: '2027-02-13', status: 'approved' }, d: { hours: 1, eventName: 'Bake sale', date: '2027-02-14', status: 'pending' } };
+    function pnmGot(es) { var x = C.serviceSummary(es, S, { pnm: true, term: 'S27' }); return [x.approvedHours, x.distinctEvents, x.eventsShort, x.met, x.shortfallDemerits]; }
+    eq('PNM events: one event on two days is one, nobody ticks anything, what waits does not count, and none cost demerits', pnmGot(pnmEv), [8, 2, 1, false, 0]);
+    pnmEv.d.status = 'approved'; eq('... with the third one approved it is met', pnmGot(pnmEv), [9, 3, 0, true, 0]);
+    eq('PNM events: a chapter that asks for none, or from a term that is none', [{ pnmEvents: 0 }, { pnmEventsFrom: 'x' }].map(function (v) { return C.serviceSummary({}, C.withDefaults({ policy: { service: v } }), { pnm: true, term: 'S27' }).eventsRequired; }), [0, 0]);
     // Task 7d: pledge rules roll nothing into the next term (Semester Setup's Start rolls over only what computeDemerits carries).
     var pnmShort = C.serviceSummary({ s1: { hours: 2, eventName: 'Habitat', date: '2026-09-19', status: 'approved' } }, S, { pnm: true });
     eq('service: pledge rules still show the hours short, but carry no shortfall demerits', [pnmShort.hoursShort, pnmShort.eventsShort, pnmShort.met, pnmShort.shortfallDemerits], [6, 0, false, 0]);
@@ -188,7 +193,7 @@
     }
     eq('review card: a row for each kind, before and after; the entry itself stays as it was', preview({ hours: 3, kind: 'internal' }), ['Internal 0 > 3 of 4 | External 6 > 6 of 8', 'pending', 3]);
     eq('review card: it goes by what is on the card, not by what he sent', preview({ hours: 1.5, kind: 'external' })[0], 'Internal 0 > 0 of 4 | External 6 > 7.5 of 8');
-    eq('review card: Fall 2026 and pledges have the total only; events only where they are asked for', [preview({ hours: 3, kind: 'internal' }, { term: 'F26' })[0], preview({ hours: 3, kind: 'internal', countsAsEvent: true }, { term: 'F26', settings: EV })[0], preview({ hours: 3 }, { pnm: true, settings: EV })[0]], ['Hours 6 > 9 of 12', 'Hours 6 > 9 of 12 | Events 1 > 2 of 3', 'Hours 6 > 9 of 8 | done']);
+    eq('review card: Fall 2026 and pledges have the total only; events where they are asked for, and for a pledge without a tick', [preview({ hours: 3, kind: 'internal' }, { term: 'F26' })[0], preview({ hours: 3, kind: 'internal', countsAsEvent: true }, { term: 'F26', settings: EV })[0], preview({ hours: 3 }, { pnm: true, settings: EV })[0]], ['Hours 6 > 9 of 12', 'Hours 6 > 9 of 12 | Events 1 > 2 of 3', 'Hours 6 > 9 of 8 | Events 1 > 2 of 3 | done']);
     function almost(kind) { return said(C.approvalPreview({ a: { hours: 4, kind: 'internal', status: 'approved' }, w: { hours: 8, status: 'pending' } }, 'w', { hours: 8, kind: kind }, function (l) { return C.serviceSummary(l, S, { term: 'S27' }); }, true)); }
     eq('review card: says when that is everything, and asks for the kind before it shows where the hours go', ['external', 'internal', ''].map(almost), ['Internal 4 > 4 of 4 | External 0 > 8 of 8 | done', 'Internal 4 > 12 of 4 | External 0 > 0 of 8', 'Internal 4 of 4 | External 0 of 8 | pick']);
     eq('review card: someone who owes none has hours and no goal', preview({ hours: 3, kind: 'internal' }, { owes: false })[0], 'Hours 6 > 9');
@@ -314,6 +319,8 @@
     eq('first late day: no settings use the default grace (1), junk grace counts as 0', [C.firstLateDay({}), C.firstLateDay(null), C.firstLateDay({ policy: { dues: { graceDays: 'x' } } })], [2, 2, 1]);
     eq('late fee: no accrual flag', C.lateFeeFor({ accruesLate: false, dueDate: '2026-10-15' }, S, '2026-12-01'), 0);
     eq('late fee: settled in week 1 stays $5', C.lateFeeFor(Object.assign({ settledAt: '2026-10-20' }, charge), S, '2026-12-01'), 5);
+    var lastDay = { c: { type: 'charge', item: 'Dues', amount: 250, dueDate: '2026-10-01', date: '2026-09-01', demeritsIfLate: 3 }, p: { type: 'plan', chargeId: 'c', date: '2026-09-20', planDueDate: '2026-12-01' } };
+    eq('payment plan: it counts through its whole last day, and not a day longer', [new Date(2026, 11, 1, 21, 30), new Date(2026, 11, 2, 0, 5)].map(function (t) { var x = C.ledgerSummary(lastDay, S, { asOf: t }).charges[0]; return [x.onPlan, x.planHeld, x.lateFee > 0]; }), [[true, true, false], [false, false, true]]);
     eq('late fee: plan arranged before due → 0', C.lateFeeFor(Object.assign({ planAt: '2026-10-10', planDueDate: '2026-12-01' }, charge), S, '2026-11-15'), 0);
 
     // Ledger summary.
@@ -344,8 +351,12 @@
     // Pledge readiness.
     var pr = C.pledgeReadiness({ startDate: '2026-09-17', nationalExam: { passed: true }, chapterExam: { passed: true } },
       { a: { hours: 4, eventName: 'Habitat', date: '2026-09-19', status: 'approved' }, b: { hours: 4, eventName: 'Habitat', date: '2026-09-19', status: 'approved' } }, EV, { asOf: '2026-11-13' });
-    eq('pledge: 8 weeks + 8 h + exams → ready; nobody counts his events', [pr.ready, pr.checks.map(function (c) { return c.key; }).indexOf('events')], [true, -1]);
+    eq('pledge: 8 weeks + 8 h + exams → ready; in Fall 2026 nobody counts his events', [pr.ready, pr.checks.map(function (c) { return c.key; }).indexOf('events')], [true, -1]);
+    var prS = function (es) { return C.pledgeReadiness({ startDate: '2027-02-04', nationalExam: { passed: true }, chapterExam: { passed: true } }, es, S, { asOf: '2027-04-05', term: 'S27' }); };
+    var prTwo = { a: { hours: 6, eventName: 'Habitat', date: '2027-02-06', status: 'approved' }, b: { hours: 2, eventName: 'Tabling', date: '2027-02-13', status: 'approved' } };
+    eq('pledge: from Spring 2027 on the same hours at 2 events are not enough, at 3 they are', [prS(prTwo).ready, prS(prTwo).checks[1], prS(Object.assign({ c: { hours: 1, eventName: 'Bake sale', date: '2027-02-20', status: 'approved' } }, prTwo)).ready], [false, { key: 'events', label: '3 different service events', ok: false, value: '2/3' }, true]);
     var pr2 = C.pledgeReadiness({ startDate: '2026-09-17' }, {}, S, { asOf: '2026-10-01' });
+    eq('pledge: who began in Fall 2026 is not asked for events, also after Start', C.pledgeReadiness({ startDate: '2026-09-10', nationalExam: { passed: true }, chapterExam: { passed: true } }, { a: { hours: 9, eventName: 'Fall 2026 total', status: 'approved' } }, S, { term: 'S27', asOf: '2027-01-15' }).ready, true);
     eq('pledge: fresh PNM not ready', pr2.ready, false);
     var peLast = { a: { date: '2026-09-16' }, b: { date: '2026-09-17' }, c: {} }, peNow = { a: { date: '2027-01-08' }, b: { date: '2027-01-12' }, c: {} };
     eq('pledge entries: last semester from his first day on, this semester all of it, one key in both kept twice', Object.keys(C.pledgeEntries({ startDate: '2026-09-17' }, peLast, peNow)), ['last_b', 'now_a', 'now_b', 'now_c']);

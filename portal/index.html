@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brother Portal | Home</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=102"></script>
+  <script src="js/wall.js?v=103"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=102">
+  <link rel="stylesheet" href="css/portal.css?v=103">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -54,8 +54,22 @@
           <a class="chair-guide chair-jump hidden" id="chair-jump" href="#officer-title">All officer tools</a>
         </section>
 
+        <!-- Pledges only (js/home-pledge.js): the weekly form, the next day of the class, and further down their numbers, the dates and the links. -->
+        <section class="chair-card hidden" id="week-form-card">
+          <h2>Weekly form</h2>
+          <div class="chair-pages">
+            <a class="chair-page" id="qa-week" href="pledge-week"><span id="week-now">Weekly form</span><span class="chair-page-note" id="week-now-note"></span><span class="chair-page-arrow" aria-hidden="true"></span></a>
+            <div class="chair-pages" id="week-missed"></div>
+          </div>
+        </section>
+        <section class="portal-card hidden" id="class-next-card">
+          <h2>Next</h2>
+          <div id="class-next"></div>
+        </section>
+
         <section class="portal-card" id="greeting-card">
           <h2>Your standing</h2>
+          <ul class="ledger hidden" id="pledge-grid"></ul>
           <ul class="ledger hidden" id="stat-grid">
             <li class="ledger-row" id="stat-demerits"><span class="ledger-label">Demerits</span><span class="ledger-leader"></span><span class="ledger-value stat-value">—</span></li>
             <li class="ledger-row" id="stat-standing"><span class="ledger-label">Standing</span><span class="ledger-leader"></span><span class="ledger-value stat-value">—</span></li>
@@ -95,6 +109,14 @@
       <!-- Every other page, in the groups of the header menus (js/home-lists.js), then the links that leave the portal
            (js/portal-links-core.js, edited at portal-links by admins). -->
       <div class="home-col">
+        <section class="portal-card hidden" id="class-dates-card">
+          <h2>Dates</h2>
+          <ul class="ledger" id="class-dates"></ul>
+        </section>
+        <section class="portal-card hidden" id="class-links-card">
+          <h2>For your pledge class</h2>
+          <div class="link-list" id="class-links"></div>
+        </section>
         <section class="portal-card hidden" id="officer-card">
           <h2 id="officer-title" tabindex="-1">Officer tools</h2>
           <div id="officer-links"></div>
@@ -111,7 +133,7 @@
       </div>
     </div>
 
-    <section class="portal-card calendar-card">
+    <section class="portal-card calendar-card" id="calendar-card">
       <h2>Chapter calendar</h2>
       <!-- The links come from the embed address (PortalLinks.calendarLinks). -->
       <details class="panel-collapse cal-add hidden" id="cal-add"><summary>Add to your calendar</summary>
@@ -139,17 +161,20 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=102"></script>
-  <script src="js/auth.js?v=102"></script>
-  <script src="js/ops-core.js?v=102"></script>
-  <script src="js/ops-db.js?v=102"></script>
-  <script src="js/portal-links-core.js?v=102"></script>
-  <script src="js/ops-tracker.js?v=102"></script>
-  <script src="js/home-lists.js?v=102"></script>
-  <script src="js/home-officer.js?v=102"></script>
-  <script src="js/minutes-core.js?v=102"></script>
-  <script src="js/ops-photos.js?v=102"></script>
-  <script src="js/home-next.js?v=102"></script>
+  <script src="js/firebase-config.js?v=103"></script>
+  <script src="js/auth.js?v=103"></script>
+  <script src="js/ops-core.js?v=103"></script>
+  <script src="js/ops-db.js?v=103"></script>
+  <script src="js/portal-links-core.js?v=103"></script>
+  <script src="js/ops-tracker.js?v=103"></script>
+  <script src="js/home-lists.js?v=103"></script>
+  <script src="js/home-officer.js?v=103"></script>
+  <script src="js/minutes-core.js?v=103"></script>
+  <script src="js/ops-photos.js?v=103"></script>
+  <script src="js/home-next.js?v=103"></script>
+  <script src="js/pledge-core.js?v=103"></script>
+  <script src="js/pledge-db.js?v=103"></script>
+  <script src="js/home-pledge.js?v=103"></script>
   <script>
     (function() {
       'use strict';
@@ -158,6 +183,7 @@
         if (!profile) return;
         PortalAuth.initNav(profile);
 
+        var pledge = PortalAuth.isPledge(profile);
         var fullName = (profile.name || '').replace(/\s+/g, ' ').trim();
         document.getElementById('greeting').textContent = 'Hi, ' + (fullName.split(' ')[0] || 'Brother');
 
@@ -166,11 +192,12 @@
 
         PortalLinks.load().then(function(cfg) {
           PortalLinks.render(document.getElementById('link-sections'), cfg.sections, profile);
-          setCalendar(PortalLinks.calendarUrl(cfg));
+          if (!pledge) setCalendar(PortalLinks.calendarUrl(cfg));
         });
 
+        // A pledge: his class instead of the standing and the calendar, which has the days of the brothers too (js/home-pledge.js).
         // Balance, service hours, demerits and standing come from the site (js/ops-tracker.js).
-        PortalOpsTracker.renderHomeStats(profile);
+        if (pledge) PortalHomePledge.render(profile); else PortalOpsTracker.renderHomeStats(profile);
 
         // Brothers: what is coming up, from the chapter minutes.
         var next = window.PortalHomeNext ? PortalHomeNext.render(profile) : Promise.resolve();

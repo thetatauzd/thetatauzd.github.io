@@ -131,6 +131,7 @@ portal/
 ├── attendance, standards-board (menu: Demerits), treasurer, service, pd-hours, marshal, member, semester, settings .html
 │                         # Officer tools (member = Member Record, opened from names)
 ├── brothers.html         # Everyone in the chapter now, with photos, search and name practice
+├── pledge-week.html      # A pledge's weekly form; join.html: the short address of the pledge sign-up code
 ├── service-board.html, pd-board.html   # The leaderboards (service hours, PD hours), with a big-screen view for chapter
 ├── family-tree.html      # Big/little family tree
 ├── update.html           # The semester update (the takeover sends brothers here while a window is open)
@@ -167,6 +168,8 @@ portal/
     ├── resume-card.js      # The card for one member's resume, on the Resume bank and the update page
     ├── attendance.js, standards-board.js, treasurer.js, service.js, pd-hours.js, marshal.js, semester.js, settings.js,
     │   member.js, excuse.js, log-service.js, log-pd.js    # one script per Chapter Ops page
+    ├── pledge-core.js, pledge-db.js, home-pledge.js, pledge-week.js   # Pledges: pure code, reads, their Home, the weekly form
+    ├── marshal-setup.js    # Set up tab of the Pledge dashboard (marshal.js has the other three)
     ├── minutes-core.js, minutes.js, minutes-edit.js   # Chapter minutes: pure code, the page, the Scribe's page
     ├── minutes-import.js, minutes-qr.js   # The chapter slides sorted into minutes (closed parts left out), and their QR codes
     ├── brothers.js         # The Brothers page (PortalBrothers)
@@ -206,8 +209,8 @@ the site, a card with a big button to it; the Regent, Vice-Regent, Standards Cha
 Menus and Home are built from `NAV` in `js/auth.js`, under headings; on a phone Officer tools and Admin fold open in the Menu list.
 
 **The update takeover** (`requireAuth` in `js/auth.js`): while a semester update window is open, an Active, Co-op or
-Abroad brother or a pledge who has not sent his update is sent to `update.html` from every page except the exempt
-ones (update, login, pending, the voting pages, timer, attendance; the same list as `OpsCore.UPDATE_EXEMPT`). Any read
+Abroad brother who has not sent his update is sent to `update.html` from every page except the exempt
+ones (update, login, pending, the voting pages, timer, attendance, help; the same list as `OpsCore.UPDATE_EXEMPT`). A pledge is asked too, but only by the button on his Home. Any read
 that fails lets the page load: nobody is ever locked out. Details: [`docs/ops-schema.md`](docs/ops-schema.md) →
 Brother updates.
 

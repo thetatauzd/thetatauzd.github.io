@@ -75,6 +75,10 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
 - Resumes: `js/resume-card.js` (Resume bank and update page) saves by itself, never through Send. Upload: first the regent@ script
   (file), then the database (link). Remove: first the database, then the file. "Saved" only after both. The script's Drive permission
   is `drive.file`, only files it made itself: never ask for more. A change to both sides: paste and deploy the script first, then merge.
+- Pledges: 8 service hours at 3 different events (owner's decision, December 2026). `js/pledge-core.js` works out every number on their Home, the
+  Weekly form (`pledgeWeeks`) and the Pledge dashboard (`marshal.html`; Marshal, Pledge Aunt, Pledge Uncle). A week opens by itself and stays open: nothing
+  a pledge needs may wait for an officer. Holders of `pledges` may let a waiting pledge sign-up in, and nothing else on an account; the rules, `letIn` in
+  `marshal-setup.js` and section 15 of `rules-check.js` must agree. Pledges never see the chapter calendar, Voting, minutes, or anything about the vote on them.
 - Service hours: from S27 a brother's 12 hours are 4 internal and 8 external (`policy.service.kindsFrom`; owner's decision,
   December 2026), 1 demerit next term per hour short of either; F26 and pledges count the total only. Always pass `term` to
   `computeDemerits`, `demeritTimeline` and `serviceSummary`. No number of service events is asked for (same decision), F26
@@ -88,7 +92,7 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
   `earlyAlum` are readable only by the brother, `members` holders and admins; `memberProfiles`, `memberPhotos` and
   `updateWindows` by every approved member, pledges included. Keep it that way.
 - Brother updates: while a window is open, `requireAuth` in `auth.js` sends a brother who has not sent to
-  `update.html`. Its exempt pages (update, login, pending, the voting pages, timer, attendance) are in both `auth.js`
+  `update.html`. Its exempt pages (update, login, pending, the voting pages, timer, attendance, help) are in both `auth.js`
   `UPDATE_EXEMPT_PAGES` and `OpsCore.UPDATE_EXEMPT`: keep them in step. Start applies the statuses and needs an admin
   when they change. The Brother List sync (RosterGateway, exec only) is an approved write to the Drive Brother List,
   not the retired Tracker sheet sync the hard rules ban.

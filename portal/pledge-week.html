@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brother Portal – Weekly form</title>
+  <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
+  <script src="js/wall.js?v=103"></script>
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="css/portal.css?v=103">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <style id="auth-wall">.auth-pending>header,.auth-pending>main,.auth-pending>.portal-container{display:none!important}.auth-spinner{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f5f5f5;z-index:9999}.auth-spinner .sp{width:40px;height:40px;border:4px solid #eee;border-top-color:#8B0000;border-radius:50%;animation:authspin .7s linear infinite}@keyframes authspin{to{transform:rotate(360deg)}}</style>
+</head>
+<body class="auth-pending">
+  <div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div>
+  <header class="portal-header">
+    <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>ΘΤ ΖΔ Brother Portal</h1></div>
+    <div class="user-info">
+      <div class="nav-dropdown hidden" id="ops-dropdown">
+        <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--ops" id="ops-dd-toggle">Officer tools</button>
+        <div class="nav-dropdown-menu" id="ops-dd-menu"></div>
+      </div>
+      <div class="nav-dropdown hidden" id="admin-dropdown">
+        <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--admin" id="admin-dd-toggle">Admin</button>
+        <div class="nav-dropdown-menu" id="admin-dd-menu"></div>
+      </div>
+      <div class="nav-dropdown" id="nav-dropdown">
+        <button type="button" class="nav-dropdown-toggle" id="dd-toggle"><span id="user-name">Menu</span></button>
+        <div class="nav-dropdown-menu" id="dd-menu"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- One reading column, for pledges only. js/pledge-week.js fills and sends it. -->
+  <main class="portal-container ops-section update-page pw-page">
+    <div class="page-head">
+      <h1 class="page-title">Weekly form</h1>
+      <p class="page-title-term" id="pw-class"></p>
+      <span class="title-rule" aria-hidden="true"></span>
+    </div>
+    <p id="page-status" class="step-hint" role="status">Loading…</p>
+
+    <div id="page-body" class="hidden">
+      <div class="pw-week">
+        <label class="field-label" for="pw-week">Week</label>
+        <select id="pw-week" class="field"></select>
+        <p class="step-hint" id="pw-state"></p>
+      </div>
+
+      <section class="portal-card" aria-labelledby="pw-chats-h">
+        <h2 id="pw-chats-h">Coffee chats <span class="count-pill" id="pw-count"></span></h2>
+        <p class="card-sub">Tick every brother you had one with this week.</p>
+        <label class="visually-hidden" for="pw-search">Find a brother</label>
+        <input id="pw-search" class="field" type="search" placeholder="Find a brother" autocomplete="off">
+        <ul class="pick-list pw-people" id="pw-people"></ul>
+        <label class="field-label" for="pw-alumni">Alumni, one name per line</label>
+        <textarea id="pw-alumni" class="field" rows="2" maxlength="1000"></textarea>
+      </section>
+
+      <section class="portal-card" aria-labelledby="pw-events-h">
+        <h2 id="pw-events-h">Events you went to</h2>
+        <ul class="pick-list" id="pw-events"></ul>
+        <label class="field-label" for="pw-other" id="pw-other-label">Others, one per line</label>
+        <textarea id="pw-other" class="field" rows="2" maxlength="1000"></textarea>
+        <p class="step-hint"><span id="pw-service"></span> <a href="log-service" class="tap">Log service hours</a></p>
+      </section>
+
+      <section class="portal-card" aria-labelledby="pw-more-h">
+        <h2 id="pw-more-h">Anything else</h2>
+        <label class="field-label" for="pw-note">Anything we should know?</label>
+        <textarea id="pw-note" class="field" rows="3" maxlength="2000"></textarea>
+        <label class="field-label" for="pw-diet">Dietary restrictions</label>
+        <input id="pw-diet" class="field" maxlength="300" autocomplete="off">
+        <div class="cta-block">
+          <button type="button" class="btn btn-block" id="btn-send">Send</button>
+          <p class="status-line" id="pw-status" role="status"></p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+  <script src="js/firebase-config.js?v=103"></script>
+  <script src="js/auth.js?v=103"></script>
+  <script src="js/ops-core.js?v=103"></script>
+  <script src="js/ops-db.js?v=103"></script>
+  <script src="js/pledge-core.js?v=103"></script>
+  <script src="js/pledge-db.js?v=103"></script>
+  <script src="js/pledge-week.js?v=103"></script>
+</body>
+</html>

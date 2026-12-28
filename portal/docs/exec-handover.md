@@ -69,19 +69,20 @@ only), so set a status by hand only when none of those gives it.
 | Home | Every page in a person's menu, once, under the same name. At the top one "Your standing" card (Demerits, Standing, Balance due, Service hours, PD hours from Spring 2027); big buttons (Request an excuse, Log service hours, Voting, Log PD hours: only the ones he may use, and Semester update while the form is open); Coming up (the next dates and the forms still due, from the chapter minutes; not for pledges); then the lists of the menu: Officer tools, Chapter, Admin; the forms and resources outside the portal (Portal links); Weekly winners (Brother and Chair of the Week, from the same minutes); chapter calendar; a chair who runs one part of the site has a big button to it at the top; the Regent, Vice-Regent and Standards Chair have Review excuses and Demerits there, the Scribe Take attendance, the Treasurer Payment dashboard |
 | Stats | Standing, demerit history, attendance, dues and fees, service hours, PD hours, pledge progress, **Past terms** (read-only, opens as `tracker?term=F26`; appears once a term has closed) |
 | Chapter minutes | What is coming up, forms due soon, every form and link by week, and each meeting's minutes. Brothers only: a pledge does not see it |
-| Request an excuse | Absent, arriving late or leaving early; send 24 hours before; sickness: the bylaws ask for a doctor's note, a photo of it is optional; take it back while pending. Active and Pledge only |
+| Request an excuse | Absent, arriving late or leaving early; send 24 hours before; sickness: the bylaws ask for a doctor's note, a photo of it is optional; take it back while pending. Active only: a pledge does not see it |
 | Leaderboards | Service hours and PD hours (PD from Spring 2027): the ten people with the most approved hours, the average of each pledge class (left out when it would give one or two people's hours away), and a big-screen view for chapter. Pledges see it too |
 | Log service hours | Event name typed, internal or external (from S27 a brother needs 4 internal and 8 external of his 12), up to 24 hours, not a future date, not before the term started, a photo or who vouches. Active and Pledge only |
 | Log PD hours | From Spring 2027. Pick what it was (it sets the hours), the company or event, a photo or who vouches. Active only: pledges owe none |
-| Voting | Enter the session code; only Active brothers vote |
+| Voting | Enter the session code; only Active brothers vote. A pledge does not see it |
+| Weekly form | Pledges only. The brothers he had a coffee chat with and the events he went to, one form for each week; it opens on Monday and stays open until an officer closes it. His Home shows this week, the next date of the class, his numbers and the links instead of the brothers' card and the calendar |
 | Brothers | Everyone in the chapter now with photo, class, major, graduation and position; search, sort, and name practice (every approved member, pledges included) |
 | Family Tree | Search, families, PNG export, backup; each card shows the brother's profile from his update. Editing needs `tree`; standing and notes are for exec (admin or the `tree` capability) |
-| Semester update | While a window is open, every Active, Co-op, Abroad brother and pledge is taken here until he sends: status (brothers), away details, Early Alumnus request, profile, photo, GPA, phone, emails, birthday; and the resume, which saves by itself. Alumni are not asked. Menu entry only while he is asked |
+| Semester update | While a window is open, every Active, Co-op and Abroad brother is taken here until he sends; a pledge is asked by a button on Home: status (brothers), away details, Early Alumnus request, profile, photo, GPA, phone, emails, birthday; and the resume, which saves by itself. Alumni are not asked. Menu entry only while he is asked |
 | Resume bank | Your own resume (upload a PDF, replace it, remove it) and the ones members chose to share (every approved member, pledges included) |
 | Event timer | Everyone who has the address views it; in the menu and on Home of admins and Recruitment Chairs, who control it |
 
 **Officer tools menu** (the capability that opens each page; admins pass every check). Its headings: Week to week
-(Attendance, Write minutes, Email the chapter, Demerits, Treasurer, Review service hours, Review PD hours, Event timer), Voting (admins only: Session control, Regent display, Session history), Pledges and members (Marshal, Brother updates),
+(Attendance, Write minutes, Email the chapter, Demerits, Treasurer, Review service hours, Review PD hours, Event timer), Voting (admins only: Session control, Regent display, Session history), Pledges and members (Pledge dashboard, Brother updates),
 Semester (Semester setup, Chapter settings), Help (Officer help). A heading shows only with a page under it that you can open.
 
 | Page | Opens with | What it does |
@@ -93,7 +94,7 @@ Semester (Semester setup, Chapter settings), Help (Officer help). A heading show
 | Treasurer | finance | Charge dues and PNM dues, trips (no shirts or other purchases), payments, plans, waivers, **reverse** and **reverse charge**, buy-outs, Overpaid note, balances, Export to Excel. Current term only |
 | Review service hours | service or standards | Review queue (with last term's late entries), Already decided (Review again takes a decision back), progress, week board, credit hours in bulk |
 | Review PD hours | pd | Review queue (with last term's late entries), Already decided (Review again takes a decision back), who is met or short, credit an event in bulk. Starts Spring 2027 |
-| Marshal | pledges or standards | Create a class (unique name), add PNMs, meeting attendance, exams, readiness, initiated or de-pledged |
+| Pledge dashboard | pledges (Marshal, Pledge Aunt, Pledge Uncle, exec); standards reads | The class (dates, links), letting pledges in, the weekly form (who sent it, events, Close), meeting attendance, exams, readiness, Initiated or De-pledge |
 | Brother updates | members | Sent and not sent counts, status changes (Apply: admin), Early Alumnus approve (admin or finance) and deny, Fill in for them, Change it (an update that was sent), Refresh (what came in since the page opened), Brother List sync, Export to Excel (holds GPA and contact details: exec devices only) |
 | Semester Setup | settings or attendance | Open the update window (settings); correct the dates of this semester; step 1 Start a new semester: Preview names everyone it changes, then Start (settings; carrying balances needs finance; an admin when statuses change; held for everyone while they cannot be read), step 2 schedule events: read in from the chapter calendar, looked over, then saved (needs attendance or standards), step 3 zip and clear old photos (admin) |
 | Chapter Settings | settings | Bylaw numbers, event types, what counts as PD hours, positions, member statuses, history |
@@ -116,9 +117,9 @@ adjustment for it (that would credit it twice). A lock-in held before the new te
 The September 2026 lock-in was credited by hand from the old sheet; leave its event type as Other (changing it to Lock
 In would credit it twice).
 
-**The update takeover**: while a window is open, a brother or pledge who has not sent his update is taken to the update
+**The update takeover**: while a window is open, a brother who has not sent his update is taken to the update
 page from any portal page except the update page, sign-in, pending, the voting pages (voting, standards, regent,
-history, chapter-results), the Event timer and Attendance, so a live vote or roll call is never blocked. If his window
+history, chapter-results), the Event timer, Attendance and Officer help (a pledge is never taken there: he has the button on Home), so a live vote or roll call is never blocked. If his window
 or record cannot be read, or his send is refused, the page lets him go on. The exempt list is in both `js/auth.js`
 (`UPDATE_EXEMPT_PAGES`) and `OpsCore.UPDATE_EXEMPT`: a new voting or live-event page must be added to both
 (`scripts/takeover-tests.js` checks they agree).
@@ -153,8 +154,8 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
   Dues are late the day after the due date, then $5, $5, then $10 a week.
 - **Weekly**: the Scribe takes roll and publishes the minutes; Standards rules on excuses; the Service Chair and the Professional Development Chair approve hours.
 - **Rush** (each semester): Admin → Website open, then closed. The next semester fills itself in; read it before you save.
-- **Bid day**: PNMs approved as Pledge; the Marshal creates the class.
-- **Initiation**: the Marshal presses initiated, an admin sets them Active and picks the semester they pledged (last semester when they are
+- **First pledge meeting**: the Marshal makes the class on the Pledge dashboard before it. The pledges sign up with the code there and are let in.
+- **Initiation**: the Marshal presses Initiated, an admin sets them Active and picks the semester they pledged (last semester when they are
   initiated late), add the littles on the Family Tree, download the tree backup.
 - **End of semester**: every roll saved; no pending excuses, service or PD hours; balances and credits settled. After Start, the Demerits backup of the old
   semester to the Drive folder "Exec/Portal backups/<term>" (shared drive; only exec can open what is under Exec) (it holds every excuse reason, but not the photos, and
@@ -279,8 +280,6 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 4. Buy-outs and carried balances ("{term} balance") cannot be reversed on the Treasurer page. Undoing a buy-out takes
    three steps: reverse the payment, **Waive** the buy-out charge, and a Standards counter-adjustment.
 5. A reversed dues charge is not charged again by **Charge dues**: use **Charge people you pick** and choose Brother dues.
-   On the last day of a payment plan, Stats and Member Record already show the late fee and its demerits again; the
-   Treasurer page is right for that day (`onPlan` and `planHeld` in `ops-core.js` compare the hour, not the day).
 6. **Database rules hardening (Phase 7) and the Brother updates rules are live (published 2026-12-16).** Positions and
    capabilities are guarded in the rules as well as the page, adjustments are append-only, and no one can delete a
    whole term's ledger. See `ops-schema.md` → Locked nodes. The old Apps Script Gateway web app was archived on

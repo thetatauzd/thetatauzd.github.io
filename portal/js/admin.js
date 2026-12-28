@@ -337,11 +337,13 @@
         gone[uid] = null;
         var refused = (users[uid] || {}).role === 'admin' ? C.lastAdminRefusal(users, gone) : null;   // saveUser checks every other save
         if (refused) return alert(refused);
-        if (!confirm('Delete "' + name + '"? Their account, private member record (GPA, phone, emails, birthday), profile, photo and uploaded resume are removed. Ledger, attendance, status history and semester updates stay. This cannot be undone.')) return;
+        if (!confirm('Delete "' + name + '"? Their account, private member record (GPA, phone, emails, birthday), profile, photo, uploaded resume and weekly forms as a pledge are removed. Ledger, attendance, status history and semester updates stay. This cannot be undone.')) return;
         var pending = (users[uid] || {}).role === 'pending';   // a sign-up that waits for approval cannot have a resume
         // One update (OpsCore.accountDeleteWrites): the account with the member record, profile and photo, so none is
-        // left readable by members after the person is gone.
-        db.ref().update(C.accountDeleteWrites(uid)).then(function() {
+        // left readable by members after the person is gone. The weekly forms are kept under the pledge class, and somebody can have been in two.
+        Promise.all([db.ref('pledges/' + uid + '/classId').once('value'), db.ref('pledgeClasses').once('value')]).then(function(r) {
+          return db.ref().update(C.accountDeleteWrites(uid, Object.keys(r[1].val() || {}).concat(r[0].val() || [])));
+        }).then(function() {
           // The file itself is in the chapter Drive, and only the regent@ script can take it away. It is asked for every member:
           // a file can be there without a link in the profile (js/resume-card.js).
           if (!pending) RegentMail.removeResume(uid).catch(function() { alert('The account of "' + name + '" is deleted. If there was an uploaded resume, the file may still be in the folder "Resume bank" in the Drive of regent@thetatauzd.org. Stop sharing it there first, then delete it: a file in the trash still opens for whoever has its link.'); });

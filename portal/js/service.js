@@ -145,7 +145,7 @@
     var met = rows.filter(function (r) { return r.s.met; }).length;
     var kinds = rows.some(function (r) { return r.s.kinds; });   // from the first term that asks for 4 internal and 8 external on
     var hours = Math.round(rows.reduce(function (t, r) { return t + r.s.approvedHours; }, 0) * 100) / 100;
-    $('pg-sum').innerHTML = Card.sum(met, rows.length, (f === 'pnm' ? 'Each pledge needs ' + sv.pnmHours + ' hours.'
+    $('pg-sum').innerHTML = Card.sum(met, rows.length, (f === 'pnm' ? 'Each pledge needs ' + sv.pnmHours + ' hours' + (rows[0] && rows[0].s.eventsRequired ? ' at ' + rows[0].s.eventsRequired + ' different events' : '') + '.'
       : 'Each brother needs ' + sv.hoursRequired + ' hours' + (kinds ? ', ' + sv.internalRequired + ' internal and ' + sv.externalRequired + ' external' : '') + (events ? ', and ' + sv.eventsRequired + ' service events' : '') + '. Falling short adds demerits next semester: ' + sv.perHourShort + ' per hour' + (events ? ', ' + sv.perEventShort + ' per event' : '') + '.') +
       ' Approved so far: ' + hours + ' h.');
     var shown = rows.filter(function (r) {

@@ -174,9 +174,9 @@ function saved(o) { return Object.assign({ isOpen: false, nextSemester: 'Spring 
   // ── Gray examples in the officer forms ──
   async function marshal(term) {
     var p = await P.open('marshal', makeDb({ users: { AD: { name: 'Ada Example', role: 'admin' } }, directory: { AD: { name: 'Ada Example', status: 'active' } }, settings: { currentTerm: term } }), 'AD');
-    return ['pc-label', 'pc-meetings'].map(function (id) { return p.$(id).getAttribute('placeholder'); });
+    return p.$('pc-label').value;
   }
-  eq('Marshal: the examples name the semester that is running', [await marshal('S27'), await marshal('F28')], [['Spring 2027 PC', 'Meeting 0, 2027-02-17\nMeeting 1, 2027-02-24'], ['Fall 2028 PC', 'Meeting 0, 2028-09-17\nMeeting 1, 2028-09-24']]);
+  eq('Pledge dashboard: a new class is named after the semester that is running', [await marshal('S27'), await marshal('F28')], ['Spring 2027 PC', 'Fall 2028 PC']);
   eq('no gray example names a year', ['marshal', 'update', 'newsletters-admin', 'site-admin'].map(function (p) { return (read('portal/' + p + '.html').match(/placeholder="[^"]*\b20\d\d\b[^"]*"/g) || []).join(); }), ['', '', '', '']);
 
   console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');

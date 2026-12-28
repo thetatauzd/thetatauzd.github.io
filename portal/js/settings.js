@@ -59,7 +59,7 @@
     { key: 'service', title: 'Service', source: 'Standards Board procedures XI–XIII; hours set by the chapter', fields: [
       ['service.hoursRequired', 'Brother hours per term', 'num'], ['service.internalRequired', 'Of those, internal', 'num'], ['service.externalRequired', 'Of those, external', 'num'],
       ['service.kindsFrom', 'First term internal and external count (like S27)', 'term'],
-      ['service.pnmHours', 'PNM hours', 'num'], ['service.perHourShort', 'Demerits per hour short (next term)', 'num'],
+      ['service.pnmHours', 'PNM hours', 'num'], ['service.pnmEvents', 'PNM different service events', 'int'], ['service.pnmEventsFrom', 'First term PNM events count (like S27)', 'term'], ['service.perHourShort', 'Demerits per hour short (next term)', 'num'],
       ['service.extraHourErases', 'Demerits erased per extra hour', 'num']] },
     { key: 'pd', title: 'PD hours', source: 'Passed by the chapter; not in the bylaws text yet. Pledges owe none.', fields: [
       ['pd.fromTerm', 'First term they count (like S27)', 'term'], ['pd.hoursRequired', 'Brother hours per term', 'num'],
@@ -75,7 +75,7 @@
     { key: 'quorum', title: 'Quorum', source: 'Bylaws Art. III Sec. 13', fields: [
       ['quorum.business', 'Business (fraction of active)', 'num'], ['quorum.membership', 'Membership / elections / bylaws (fraction)', 'num']] },
     { key: 'pledge', title: 'Pledging', source: 'Bylaws Art. II Sec. 5–8', fields: [
-      ['pledge.minWeeks', 'Minimum weeks', 'int'], ['pledge.bidPct', 'Bid: % favorable', 'num'], ['pledge.initiationPct', 'Initiation: % favorable', 'num'], ['pledge.initiationMinActiveFraction', 'Initiation: fraction of active brothers voting', 'num'],
+      ['pledge.minWeeks', 'Minimum weeks', 'int'], ['pledge.chats', 'Coffee chats with brothers (goal)', 'int'], ['pledge.alumniChats', 'Coffee chats with alumni (goal)', 'int'], ['pledge.bidPct', 'Bid: % favorable', 'num'], ['pledge.initiationPct', 'Initiation: % favorable', 'num'], ['pledge.initiationMinActiveFraction', 'Initiation: fraction of active brothers voting', 'num'],
       ['pledge.depledgePct', 'De-pledge: % favorable', 'num'], ['pledge.flagStdDevs', 'Flag PNMs this many std. dev. below mean', 'num'],
       ['pledge.nationalExam', 'National exam required', 'bool'], ['pledge.chapterExam', 'Chapter exam required', 'bool'], ['pledge.pinningFee', 'Pinning fee ($, for information: inside PNM dues)', 'num'], ['pledge.initiationFee', 'Initiation fee ($, for information: inside PNM dues)', 'num']] },
     { key: 'gpa', title: 'GPA', source: 'Bylaws Art. II Sec. 2, Art. III Sec. 1', fields: [['gpa.member', 'Members', 'num'], ['gpa.officer', 'Officers', 'num']] }

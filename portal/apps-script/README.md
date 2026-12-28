@@ -497,14 +497,14 @@ Admins are checked by reading the caller's own record: the script reads
 # Regent gateway
 
 `RegentGateway.gs`, for **Write minutes**, **Email the chapter** and the calendar on **Semester Setup**, and `RegentResumes.gs`, for the **Resume bank**. The first three
-actions are for admins and officers with the attendance capability (the Scribe and exec; `readCalendar` also with standards), the next two for admins and the members
+actions are for admins and officers with the attendance capability (the Scribe and exec; `readCalendar` also with standards or pledges), the next two for admins and the members
 capability (exec), the last two for every approved member. Each is checked against the database with the caller's own sign-in:
 
 - `readSlides`: the text of a chapter deck, without closed chapter. The oath, ritual review, decoding, nominations and voting
   codes are dropped inside the script, so that text never leaves Google. It also gives the addresses of the slide pictures,
   so the page can read the QR codes.
 - `readCalendar`: the public file of the chapter calendar (Google does not let a web page fetch it). Only an id is taken, never an address, and only
-  titles, days, repeats and entry ids go on to the page: no descriptions, places or guests. The calendar has to be public. Used by Semester Setup.
+  titles, days, repeats and entry ids go on to the page: no descriptions, places or guests. The calendar has to be public. Used by Semester Setup and the Pledge dashboard.
 - `sendMinutes`: emails published minutes to every Active, Co-op and Abroad brother, one message each. It reads the minutes
   and the addresses from the database itself, so nobody can make it send other text or write to anyone else. It keeps
   who got which version in the script's properties (account ids, no names or addresses).

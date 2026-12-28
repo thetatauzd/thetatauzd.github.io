@@ -43,7 +43,7 @@ if (inline.length !== 1) { console.error('Expected one inline <script> in portal
  */
 function page(opts) {
   var els = {};
-  var timers = [], shown = {}, reads = 0, reloads = 0;
+  var timers = [], shown = {}, reads = 0, reloads = 0, sent = [], notJoin = [{ gone: false, classList: { add: function () { notJoin[0].gone = true; } } }];
   function el(id) {
     if (els[id]) return els[id];
     var hidden = new RegExp('class="[^"]*\\bhidden\\b[^"]*"[^>]*id="' + id + '"|id="' + id + '"[^>]*class="[^"]*\\bhidden\\b').test(HTML);
@@ -65,7 +65,7 @@ function page(opts) {
     Math: Math, Date: Date, Error: Error, isFinite: isFinite, decodeURIComponent: decodeURIComponent, encodeURIComponent: encodeURIComponent,
     location: loc, addEventListener: function (t, fn) { shown[t] = fn; },
     setTimeout: function (fn, ms) { return timers.push({ at: ms, fn: fn }); }, clearTimeout: function (i) { if (i) timers[i - 1].fn = null; },
-    document: { getElementById: el, querySelector: function () { return radios.filter(function (r) { return r.checked; })[0] || null; }, querySelectorAll: function () { return radios; } },
+    document: { getElementById: el, querySelector: function () { return radios.filter(function (r) { return r.checked; })[0] || null; }, querySelectorAll: function (sel) { return sel === '.not-join' ? notJoin : radios; } },
     PortalAuth: {
       getUserProfile: function (uid) {
         reads++;
@@ -76,7 +76,7 @@ function page(opts) {
       },
       signInWithGoogle: function () { return Promise.resolve().then(function () { signIn(picks); return { user: picks }; }); },
       signOut: function () { if (opts.signOut === 'refuse') return Promise.reject(new Error('')); signIn(null); return Promise.resolve(); },
-      registerBrother: function () { return Promise.resolve(); }
+      registerBrother: function (uid, email, name, roll, kind) { sent.push([uid, name, roll, kind]); return Promise.resolve(); }
     },
     firebase: { auth: function () { return { currentUser: user, onAuthStateChanged: function (fn) { authCb = fn; } }; } }
   };
@@ -94,7 +94,7 @@ function page(opts) {
   return settle().then(function () {
     timers.forEach(function (t) { if (t.fn && t.at <= (opts.ms || 0)) t.fn(); });
     if (opts.back) shown.pageshow({ persisted: true });
-    return opts.then && opts.then({ el: el, see: see, radios: radios, settle: settle, late: late, signIn: function (u) { signIn(u); return settle(); },
+    return opts.then && opts.then({ el: el, sent: sent, notJoin: notJoin, href: function () { return loc.href; }, see: see, radios: radios, settle: settle, late: late, signIn: function (u) { signIn(u); return settle(); },
       click: function (id, as) { if (as) picks = as; el(id).listeners.click[0](); return settle(); }, clock: function () { timers.forEach(function (t) { if (t.fn) t.fn(); }); } });
   }).then(function () {
     return { href: loc.href, reads: reads, reloads: reloads, see: see() };
@@ -229,6 +229,22 @@ chain = chain.then(function () {
   c.window = c; vm.createContext(c); vm.runInContext(fs.readFileSync(path.join(root, 'portal/js/auth.js'), 'utf8'), c, { filename: 'portal/js/auth.js' });
   return c.PortalAuth.signInWithGoogle().then(function () { eq('Google always asks which account to use', asked, [{ prompt: 'select_account' }]); });
 });
+
+// ── portal/join: a pledge signs up with Google and a name, and is asked nothing else ──
+var JOIN = '?join=pledge', WAITS = { name: 'Rowan V.', role: 'pending', status: 'pending', requestedStatus: 'active' };
+chain = chain.then(function () {
+  return page({ search: JOIN, profile: null, then: function (h) {
+    eq('join: its own heading and button, no roll number and no question who they are', [h.el('login-title').textContent, h.el('btn-submit-register').textContent, h.notJoin[0].gone, h.see()[1], h.el('reg-name').value], ['Pledge sign-up', 'Sign up', true, true, 'Rowan Vale']);
+    return h.click('btn-submit-register').then(function () { eq('join: signs up as a pledge', [h.sent, h.href()], [[['U1', 'Rowan Vale', '', 'pnm']], 'pending']); });
+  } });
+}).then(function () { return page({ search: JOIN, profile: WAITS, then: function (h) {
+  eq('join: somebody who waits as a brother by mistake gets the form, with the name', [h.see()[1], h.el('reg-name').value], [true, 'Rowan V.']);
+  return h.click('btn-submit-register').then(function () { eq('join: and now waits as a pledge', h.sent, [['U1', 'Rowan V.', '', 'pnm']]); });
+} }); }).then(function () { return page({ search: JOIN, profile: { name: 'R', role: 'pending', status: 'pending', requestedStatus: 'pnm' } }); }).then(function (r) { eq('join: already waiting as a pledge: to the waiting page', r.href, 'pending'); })
+  .then(function () { return page({ search: JOIN }); }).then(function (r) { eq('join: a brother who scans it goes to the portal', r.href, '/portal'); })
+  .then(function () { return page({ search: JOIN, profile: { name: 'P', role: 'pnm', status: 'pnm' } }); }).then(function (r) { eq('join: a pledge who is in already goes to Home', r.href, '/portal'); })
+  .then(function () { return page({ profile: WAITS }); }).then(function (r) { eq('without join a waiting person stays on the waiting page', r.href, 'pending'); })
+  .then(function () { eq('portal/join goes there, and its picture on the dashboard says the address', [/location\.replace\('login\?join=pledge'\)/.test(fs.readFileSync(path.join(root, 'portal/join.html'), 'utf8')), /pledge-sign-up\.svg/.test(fs.readFileSync(path.join(root, 'portal/marshal.html'), 'utf8'))], [true, true]); });
 
 chain.then(function () {
   // The page script stays plain ES5 (no arrow functions, let, const, classes or template strings).

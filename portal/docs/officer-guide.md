@@ -309,18 +309,22 @@ From Spring 2027 every active brother needs 5 PD hours a semester. They send the
 
 ---
 
-## Marshal: Marshal
+## Marshal, Pledge Aunt and Pledge Uncle: Pledge dashboard
 
-The Pledge Aunt and the Pledge Uncle (User Management → positions) have the same page, and nothing else.
+All three work on the same page and can do the same things on it. The Aunt and the Uncle have no other officer page.
 
-1. After bid day, make sure every PNM is approved as **Pledge** on User Management (ask an admin).
-2. **Create class**: label, start date, target initiation, one line per meeting (`Meeting 1, 2026-09-08`). A class name
-   must be new: the page refuses a duplicate.
-3. Each meeting: pick it under *Meeting attendance*, mark people, **Save attendance**.
-4. Tick the national and chapter exams as they pass. *Readiness* shows hours (from the day they began pledging, last semester's too), weeks and exams. **De-pledge**
-   removes someone from the class. The account stays a Pledge, can sign in and is still charged PNM dues with the others, until an
-   admin deletes it.
-5. At initiation press **initiated**, then ask an admin to make them **Active** on User Management the same night. Until
+1. Before the first meeting: **Set up** → **New class**. It starts with the dates of the class before, without their days. Fill in the days, the time,
+   the place, what to bring, what is due on which date, and the links. The pledges see all of it on their Home. Change it whenever you like.
+2. At the first meeting: **Set up** → **Sign-up code**. Everybody scans it, signs in with Google and presses Sign up. Press **Look again**, tick who is
+   there, **Let them in**. No admin is needed. Let in on that day, they are marked present too. Tick only people you know: the address is public.
+3. Every week: the **Weekly form** opens by itself on Monday and stays open. Put the week's events on it (**Get events from the calendar**, or type
+   them), and look at who has not sent it. **Close** stops answers for a week, **Open again** takes it back. Nothing breaks when nobody does this: a pledge
+   can still send the form and type the events.
+4. Each meeting: **Meetings** → mark people → **Save attendance**. **Class** → **Open** next to a name: the weekly forms and the two exam ticks. *Ready* means
+   hours (from the day they began pledging, last semester's too), 3 different service events, weeks and exams. Coffee chats and missed meetings
+   are shown, and do not change it. **De-pledge** removes someone from the class. The account stays a Pledge, can sign in and is still charged PNM dues
+   with the others, until an admin deletes it.
+5. At initiation press **Initiated**, then ask an admin to make them **Active** on User Management the same night. Until
    then they aren't on roll call, don't pay brother dues and can't vote. The admin picks the semester they pledged:
    - **Active, pledged Spring 2027** (this semester): they vote and are on roll call from then on, but keep the pledge service requirement (8
      hours), owe no brother dues this semester (pledge dues already charged while they were pledges stand; **Charge PNM dues** reaches only current pledges, so the
@@ -336,8 +340,8 @@ The Pledge Aunt and the Pledge Uncle (User Management → positions) have the sa
 Each semester every Active, Co-op and Abroad brother and every pledge sends a short update: his status for the
 semester (brothers only), an Early Alumnus request if he wants one, and his info (profile, photo, GPA, phone, emails,
 birthday). Alumni are not asked. The window opens on **Semester Setup** (see below). Once it is open, a brother who has
-not sent his update is taken to the update page when he opens the portal, and back to where he was after Send. The
-voting pages, sign-in, the Event timer and Attendance are never taken over. If the page cannot load or his send is
+not sent his update is taken to the update page when he opens the portal, and back to where he was after Send. A pledge has the button
+**Semester update** on Home instead. The voting pages, sign-in, the Event timer, Attendance and Officer help are never taken over. If the page cannot load or his send is
 refused, it says so and offers **Go on to the portal**, so nobody is ever locked out.
 
 Who sees what: every member, pledges included, sees a brother's profile (photo, bio, LinkedIn, societies, major,
@@ -573,9 +577,10 @@ and the sections follow what your capability may read.
 - **Stats**: standing, demerits with a dated history, free chapter absences left,
   attendance, dues and fees, service hours, PD hours, pledge progress for PNMs, and **Past terms** (from Spring 2027). **Home**
   shows one "Your standing" card: Demerits, Standing, Balance due, Service hours and, from Spring 2027, PD hours. Every page in
-  your menu is on Home too.
+  your menu is on Home too. A pledge's Home is another one: this week's form, the next date of the class, their numbers and the links.
+- **Weekly form** (pledges): tick the brothers you had a coffee chat with and the events you went to, one form for each week. You can send it again to change it.
 - **Chapter minutes** (brothers): what is coming up, the forms due soon, what happened at each chapter, and every form and link by week.
-- **Request an excuse**: tick every event it covers. For partial absences choose *Arriving late* or *Leaving early*
+- **Request an excuse** (brothers): tick every event it covers. For partial absences choose *Arriving late* or *Leaving early*
   (you'll be marked present). Send it 24 h ahead. For sickness the bylaws ask for a doctor's note; a photo of it is optional. Take it back while it is pending. Only you,
   the exec officers and admins can read your reason.
 - **Log service hours**: type the event name, hours (up to 24), internal or external, and date (not in the future, not before the term
@@ -587,7 +592,7 @@ and the sections follow what your capability may read.
 - **Family Tree**: find anyone, tap a name for their big, littles and family, press **Me** for your own line.
   Wrong or missing? Tell any exec officer; they can fix it on the spot.
 - **Semester update**: while the window is open the portal asks you once a semester (it opens the update page for
-  you; voting is never blocked, and **Go to voting** sits at the top). Choose your status (brothers), ask for Early
+  you, and a pledge has a button on Home; voting is never blocked, and **Go to voting** sits at the top). Choose your status (brothers), ask for Early
   Alumnus if you need it, and check your info. You can come back and change it while the window is open. Your
   profile shows on your Family Tree card; only you, exec and admins see your GPA, phone, emails and birthday. Your
   resume is a card of its own there: it saves right away, without Send.

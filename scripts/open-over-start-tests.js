@@ -57,7 +57,7 @@ var FORMS = [
   { name: 'Treasurer, dues for everyone', page: 'treasurer', uid: 'AD', v: { 'tr-due': '2027-03-05' }, button: 'btn-charge-dues', status: 'tr-status', done: 'Charged 3.', at: 'ledger/S27' , count: 3 },
   { name: 'Service hours, credit an event', page: 'service', uid: 'AD', v: { 'bk-event': 'Build day', 'bk-hours': '3', 'bk-kind': 'internal', 'bk-date': '2027-02-14' }, more: function (p) { tickBox(p, '.bk-cb', 'A'); }, button: 'btn-bulk', status: 'bk-status', done: 'Credited 1.', at: 'service/S27/A' },
   { name: 'PD hours, credit an event', page: 'pd-hours', uid: 'AD', v: { 'bk-event': 'Acme talk', 'bk-hours': '1', 'bk-kind': 'workshop', 'bk-date': '2027-02-14' }, more: function (p) { tickBox(p, '.bk-cb', 'A'); }, button: 'btn-bulk', status: 'bk-status', done: 'Credited 1.', at: 'pdHours/S27/A' },
-  { name: 'Marshal, a new pledge class', page: 'marshal', uid: 'AD', v: { 'pc-label': 'Spring 2027 PC', 'pc-start': '2027-02-01', 'pc-meetings': 'Meeting 0, 2027-02-03' }, button: 'btn-pc-create', status: 'pc-status', done: 'Created.', at: 'pledgeClasses' }
+  { name: 'Marshal, a new pledge class', page: 'marshal', uid: 'AD', v: { 'pc-label': 'Spring 2027 PC', 'pc-time': 'Sundays 7 PM' }, more: function (p) { pick(p, '.pc-d', { i: '0', f: 'date' }).value = '2027-02-04'; }, button: 'btn-pc-save', status: 'pc-status', done: 'Created.', at: 'pledgeClasses' }
 ];
 
 async function form(f) {
@@ -113,7 +113,7 @@ async function form(f) {
     w.pledgeClasses = { f: { label: 'Fall 2026 PC', termId: 'F26', startDate: '2026-09-17' } }; w.pledges = { P: { classId: 'f', startDate: '2026-09-17', nationalExam: { passed: true }, chapterExam: { passed: true } } };
     w.service = { F26: { P: hours(3, '2026-10-03') }, S27: { P: hours(1, '2027-02-06') } }; return w;   // h0 in both: one is not taken for the other
   }
-  function ready(p) { return /(\d\/8)(?!.*events?)/.exec(p.text('rd-tbody'))[1]; }
+  function ready(p) { return /(\d+\/8)/.exec(p.all('#rd-tbody td').filter(function (c) { return c.getAttribute('data-label') === 'Hours'; })[0].textContent)[1]; }
   s = await open('marshal', 'AD', late('pnm')); eq('Marshal: the hours of both semesters', ready(s.p), '8/8');
   w = late('active'); w.pledges.P.initiatedAt = '2027-01-10'; s = await open('marshal', 'AD', w); eq('... initiated January 10: what he does as a brother afterwards does not count', ready(s.p), '6/8');
   w = late('pnm'); w.pledgeClasses.f.termId = 'S27'; s = await open('marshal', 'AD', w); eq('... a class typed in only after Start: his first day decides, as on Stats', ready(s.p), '8/8');
