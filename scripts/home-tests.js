@@ -185,7 +185,8 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
     h = await home({ positions: [ex[0]], data: EXC });
     eq(ex[1] + ': excuses with what waits, and demerits', [h.chair, h.title, h.buttons], [true, ex[1], [['standards-board#excuses', 'Review excuses', '2 to review', true], ['standards-board', 'Demerits', '', false]]]);
     eq(ex[1] + ': only this semester is read, excuses never carry over', h.reads, ['excuses/S27']);
-    eq(ex[1] + ': the whole list is still there, and the guide is on it once', [h.list, h.rows.length, h.rows.indexOf('treasurer') !== -1, h.guide], [true, 13, true, '']);
+    eq(ex[1] + ': the whole list is still there, and the guide is on it once', [h.list, h.rows.length, h.rows.indexOf('treasurer') !== -1, h.guide], [true, 16, true, '']);
+    eq(ex[1] + ': the voting pages are among the officer tools', ['standards', 'regent', 'history'].filter(function (x) { return h.rows.indexOf(x) === -1; }), []);
   }
   eq('exec: the buttons are there before anything is read', [h.first.chair, h.first.title, h.first.buttons.map(function (b) { return b[2]; })], [true, 'Standards Chair', ['Checking\u2026', '']]);
   eq('exec with nothing open', (await home({ positions: ['regent'] })).buttons.map(function (b) { return b.slice(2); }), [['Nothing waiting', false], ['', false]]);
@@ -199,11 +200,11 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
     eq(none + ': the list alone', [h.chair, h.buttons.length, h.list, h.rows.length, h.reads], [false, 0, true, 12, []]);
   }
   h = await home({ positions: ['technology_chair'], role: 'admin' });
-  eq('an admin without one of those positions: the list alone', [h.chair, h.buttons.length, h.list, h.rows.length], [false, 0, true, 13]);
+  eq('an admin without one of those positions: the list alone', [h.chair, h.buttons.length, h.list, h.rows.length], [false, 0, true, 16]);
   h = await home({ positions: ['scribe', 'treasurer', 'marshal', 'community_service_chair'] });
   eq('more than one of those jobs, a chair\'s too: a button for each, named after the positions they belong to', [h.title, h.buttons.map(function (b) { return b[1]; })], ['Scribe and Treasurer and Community Service Chair', ['Take attendance', 'Payment dashboard', 'Review service hours']]);
   h = await home({ positions: ['professional_development_chair'], role: 'admin', data: { 'pdHours/S27': { A: { e1: W } } } });
-  eq('a chair who is also an admin: his button with what waits, and the whole list', [h.title, h.buttons, h.list, h.rows.length], ['Professional Development Chair', [['pd-hours', 'Review PD hours', '1 to review', true]], true, 13]);
+  eq('a chair who is also an admin: his button with what waits, and the whole list', [h.title, h.buttons, h.list, h.rows.length], ['Professional Development Chair', [['pd-hours', 'Review PD hours', '1 to review', true]], true, 16]);
   h = await home({ positions: ['regent'], settingsFail: true });
   eq('exec: settings could not be read: the buttons still work', [h.title, h.buttons.map(function (b) { return b[0] + b[2]; })], ['Regent', ['standards-board#excuses', 'standards-board']]);
   h = await home({});
@@ -284,7 +285,7 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
     if (h.me.role !== 'admin') eq('nothing of Admin is in the page, ' + kind[0], [h.admin, h.drop('admin-dd-menu')], ['', []]);
   }
   h = await whole({ role: 'admin', positions: pos('regent') });
-  eq('Home has the headings of the menu', h.heads, [['Week to week', 'Pledges and members', 'Semester', 'Help'], [], ['People', 'Voting', 'Site']]);
+  eq('Home has the headings of the menu', h.heads, [['Week to week', 'Voting', 'Pledges and members', 'Semester', 'Help'], [], ['People', 'Site']]);
   eq('the Chapter menu holds its six pages, and making the menus again adds no second Home or Chapter', [h.drop('chapter-dd-menu'), h.again()], [['voting', 'minutes', 'service-board', 'brothers', 'family-tree', 'resume-bank'], 2]);
   h = await whole({});
   eq('All officer tools leads to the list', [/id="chair-jump" href="#officer-title"/.test(src('index.html')), /id="officer-card">\s*<h2 id="officer-title"/.test(src('index.html'))], [true, true]);

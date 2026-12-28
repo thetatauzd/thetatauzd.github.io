@@ -49,7 +49,11 @@
   var me = null, S = null, current = null;
   var T = null, windows = {}, dir = {}, data = null, history = null, historyDenied = false, ledger = null;
   var phase = null;   // 'before': T has not started; 'during': T is the current term; 'after': a later term has started
-  var busy = false;
+  var busy = false;         // a decision, an Apply or a refresh is running
+  var refreshing = false;   // a refresh: the Brother List is neither read nor sent until it is done
+  var WAIT = 'Refreshing. Try again in a moment.';
+  var SAVING = 'Something is still being saved. Try again in a moment.';
+  var untick = {};          // the boxes of the Brother List tab that were unticked by hand, by listKey: they stay so when the list is read again
 
   function $(id) { return document.getElementById(id); }
   function show(id, on) { $(id).classList.toggle('hidden', !on); }
@@ -116,7 +120,8 @@
 
   // ── Loading ──
 
-  function load() {
+  /** Reads everything and draws it. before: called when it is all in, just before the lists are drawn again. */
+  function load(before) {
     return Promise.all([P.loadDirectory(), readOrDenied('updateWindows')]).then(function (r) {
       dir = r[0] || {};
       if (r[1].denied) return unreadable('The Brother updates cannot be read yet, so there is nothing to show here. Everything else in the portal works as usual.');
@@ -137,9 +142,57 @@
         historyDenied = !!(r2[1] && r2[1].denied);
         ledger = r2[2] && !r2[2].denied ? (r2[2].val || {}) : null;
         if (!canRead('updates')) return unreadable('The ' + C.termName(T) + ' updates cannot be read yet, so there is nothing to show here. Everything else in the portal works as usual.');
+        if (before) before();
         render();
       });
     });
+  }
+
+  /** When each update was sent, by uid. */
+  function sentTimes() {
+    var out = {};
+    Object.keys((data && data.updates) || {}).forEach(function (uid) { if (hasUpdate(data.updates[uid])) out[uid] = String(data.updates[uid].submittedAt || ''); });
+    return out;
+  }
+
+  /**
+   * Refresh, and "Check the Brother List again": reads the updates again, so what was sent since the page opened is there. The tab, the
+   * search and a meeting date that is being filled in stay. The Brother List is worked out from the updates, so it is read again too: now
+   * when its tab is open, else when it opens. `line`: the status line that says what came in. The semester is asked first, because that
+   * alone gives up without a connection (requireSameTerm); one that has started meanwhile is no reason to stop here.
+   */
+  function refresh(line) {
+    if (busy || listBusy) return setStatus(line, SAVING);
+    var btn = $('btn-refresh'), old = sentTimes(), dates = {};
+    busy = refreshing = true;
+    btn.textContent = 'Refreshing\u2026';
+    setStatus(line, '');
+    renderListBar();
+    sameTermNow().then(null, function (err) { if (!err || !err.started) throw err; }).then(function () { return P.loadSettings(true); }).then(function (s) {
+      S = s;
+      current = P.currentTerm();
+      return load(function () { $('ea-list').querySelectorAll('.ea-date').forEach(function (d) { if (d.value) dates[d.getAttribute('data-uid')] = d.value; }); });
+    }).then(function () {
+      $('ea-list').querySelectorAll('.ea-date').forEach(function (d) { var v = dates[d.getAttribute('data-uid')]; if (v) d.value = v; });
+      var now = sentTimes(), n = Object.keys(now).filter(function (uid) { return now[uid] !== old[uid]; }).length;
+      if (bl && bl.items) bl.items.forEach(function (it) { if (it.nameOk) it.changes.forEach(function (c) { untick[listKey(it.uid, c)] = !c.ticked; }); });
+      bl = null;
+      setStatus(line, n ? plural(n, 'new update') + '.' : 'No new updates.', 'success');
+    }).catch(function () { setStatus(line, 'Could not refresh. Check your connection and try again.', 'error'); })
+      .then(function () {
+        busy = refreshing = false;
+        btn.textContent = 'Refresh';
+        ['apply-status', 'ea-status'].forEach(function (id) { if ($(id).textContent === WAIT) setStatus(id, ''); });
+        // Also after a refresh that failed: its tab can have been opened for the first time meanwhile.
+        if (!bl && $('tab-list').getAttribute('aria-selected') === 'true') loadList(line === 'list-status');
+        renderListBar();
+      });
+  }
+
+  /** An Apply or a decision is over, saved or not. */
+  function free() {
+    busy = false;
+    ['export-status', 'list-status'].forEach(function (id) { if ($(id).textContent === SAVING) setStatus(id, ''); });
   }
 
   /**
@@ -235,7 +288,7 @@
 
   function eaForm(i, uid, buttons) {
     return '<div class="ea-form"><label class="field-label" for="ea-date-' + i + '">Meeting date</label>' +
-      '<input type="date" class="field ea-date" id="ea-date-' + i + '" max="' + today() + '">' +
+      '<input type="date" class="field ea-date" id="ea-date-' + i + '" data-uid="' + esc(uid) + '" max="' + today() + '">' +
       '<div class="bu-actions">' + buttons.map(function (b) {
         return '<button type="button" class="btn ' + b.cls + ' ea-act" data-uid="' + esc(uid) + '" data-i="' + i + '" data-d="' + b.d + '">' + b.label + '</button>';
       }).join('') + '</div></div>';
@@ -375,6 +428,7 @@
   }
 
   function applyChange(uid) {
+    if (refreshing) return setStatus('apply-status', WAIT);
     if (busy || !isAdmin() || phase !== 'during') return;
     var listed = (changeList() || []).filter(function (x) { return x.uid === uid; })[0];
     if (!listed) return;
@@ -399,7 +453,7 @@
         });
       });
     }).catch(function (err) { setStatus('apply-status', failMsg(err), 'error'); })
-      .then(function () { busy = false; });
+      .then(free);
   }
 
   // ── Early Alumnus decisions ──
@@ -419,6 +473,7 @@
   }
 
   function decide(uid, decision, i) {
+    if (refreshing) return setStatus('ea-status', WAIT);
     if (busy || phase === 'after') return;
     var row = (eaRows() || []).filter(function (x) { return x.uid === uid; })[0];
     if (!row) return;
@@ -477,7 +532,7 @@
         });
       });
     }).catch(function (err) { setStatus('ea-status', failMsg(err), 'error'); })
-      .then(function () { busy = false; });
+      .then(free);
   }
 
   /** The confirm's line on his chapter dues when they are reversed: what he owed on them, late fees and waivers named. */
@@ -545,6 +600,7 @@
   var NO_ROSTER = 'The page could not load its Brother List code. Reload the page and try again.';
   var bl = null;          // the tab, once opened: { state: 'unread'|'loading'|'old'|'error'|'ready'|'sent', items, notes, sent, missing, msg }
   var listBusy = false;
+  function listKey(uid, c) { return [uid, c.field, c.to].join('|'); }
 
   function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
   function byName(a, b) { var x = name(a.uid).toLowerCase(), y = name(b.uid).toLowerCase(); return x < y ? -1 : x > y ? 1 : (a.uid < b.uid ? -1 : 1); }
@@ -560,11 +616,11 @@
    * asked as OpsCore.rollKey (its first number, as the rest of the portal reads it). Rolls that cannot be matched to
    * one row (none on his account, one the Brother List cannot hold, one another portal account also has, none or 2+
    * rows on the list) are listed as notes and never sent. A row whose name is not his (OpsCore.listNameMatches) is
-   * offered with its boxes unticked and a warning.
+   * offered with its boxes unticked and a warning. keepLine: what the status line says stays.
    */
-  function loadList() {
-    if (listBusy) return;
-    setStatus('list-status', '');
+  function loadList(keepLine) {
+    if (listBusy || refreshing) return;
+    if (!keepLine) setStatus('list-status', '');
     if (['records', 'profiles', 'marks'].some(function (p) { return !canRead(p); })) {
       bl = { state: 'unread', msg: 'Part of the updates cannot be read yet, so the changes for the Brother List cannot be worked out.' };
       return renderList();
@@ -608,7 +664,7 @@
           var listName = typeof row.name === 'string' ? row.name : String(row.name == null ? '' : row.name);
           var his = C.listNameMatches(name(x.uid), listName);   // another brother's name: a mistyped roll, so nothing starts ticked
           bl.items.push({ uid: x.uid, roll: x.roll, listName: listName, nameOk: his, mark: mark, result: null, count: 0,
-            changes: diff.map(function (d) { return { field: d.field, from: d.from, to: d.to, ticked: his, result: null }; }) });
+            changes: diff.map(function (d) { return { field: d.field, from: d.from, to: d.to, ticked: his && !untick[listKey(x.uid, d)], result: null }; }) });
         } else if (mark) {
           bl.sent.push({ uid: x.uid, mark: mark });
         }
@@ -633,7 +689,9 @@
   function renderListBar() {
     var st = bl ? bl.state : '', n = ticked(), send = $('btn-list-send');
     send.textContent = 'Update Brother List (' + n + ' selected)';
-    send.disabled = listBusy || st !== 'ready' || !n;
+    send.disabled = listBusy || refreshing || st !== 'ready' || !n;
+    $('btn-refresh').disabled = listBusy || refreshing;
+    $('btn-list-load').disabled = refreshing;
     show('btn-list-send', st === 'ready' && bl.items.length > 0);
     show('btn-list-load', !listBusy && (st === 'ready' || st === 'sent' || st === 'error' || st === 'old'));
   }
@@ -760,7 +818,7 @@
 
   /** Sends every ticked cell in one updateRows call, reads the rows back, then shows each cell's result and records what is there. */
   function sendList() {
-    if (listBusy || !bl || bl.state !== 'ready') return;
+    if (listBusy || refreshing || !bl || bl.state !== 'ready') return;
     var rows = [], cells = 0;
     bl.items.forEach(function (it) {
       var fields = {}, k = 0;
@@ -870,7 +928,8 @@
     $('btn-export').addEventListener('click', exportXlsx);
     $('list-body').addEventListener('change', onTick);
     $('btn-list-send').addEventListener('click', sendList);
-    $('btn-list-load').addEventListener('click', loadList);
+    $('btn-refresh').addEventListener('click', function () { refresh('export-status'); });
+    $('btn-list-load').addEventListener('click', function () { refresh('list-status'); });
   }
 
   function init() {

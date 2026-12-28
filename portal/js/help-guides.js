@@ -424,7 +424,7 @@
           'Already on the next position? **← Previous** brings the closed one back.'
         ] },
       { title: 'Show the vote on the projector', page: 'regent', steps: [
-          'On the laptop at the projector, sign in to the portal and open **Regent display** from the Admin menu.',
+          'On the laptop at the projector, sign in to the portal and open **Regent display** from the Officer tools menu.',
           'Type the code of the vote and press **Connect**.'
         ], notes: [
           'It shows how many voted and who is missing, never a result.',
@@ -638,7 +638,7 @@
       { title: 'See who has not sent the semester update', page: 'brother-updates', steps: [
           'Tap **Not sent yet**. It lists everyone who still owes one, pledges too. **Sent** lists who has done it, the newest first.',
           'Ask each of them to open the portal. The form comes up by itself.',
-          'Reload the page later to see who is left.'
+          'Press **Refresh** later to see what came in and who is left.'
         ], notes: [
           'The form comes up only while the update is open. It is opened on [Semester setup](semester), under **Brother updates**.',
           'Have them all before the new semester is started: the answers decide who is Active, Co-op, Abroad or Alumni.',
@@ -663,7 +663,7 @@
           'The name is not there? They have to ask for it in their semester update first.'
         ] },
       { title: 'Send the changes to the Brother List', page: 'brother-updates', steps: [
-          'Tap **Brother List** and wait until the changes are listed.',
+          'Tap **Brother List** and wait until the changes are listed. Page open for a while? Press **Refresh** first, so the newest updates are in.',
           'Untick what should not go there.',
           'Press **Update Brother List (... selected)** and OK.',
           'Read the result next to each change. If one was **not written**, press **Check the Brother List again** and look at it once more.'

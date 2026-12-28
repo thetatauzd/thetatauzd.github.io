@@ -347,7 +347,8 @@ by the brother, exec (the `members` capability, "Member records") and admins.
 Open **Officer tools → Brother updates**. It works on the newest window's semester. The tiles show who sent, who has
 not, the Early Alumnus requests to decide and the status changes. A count the page cannot read shows a dash instead
 of a number, and the list under it says why ("cannot be read yet", or for the status history "cannot be read with your
-access": an admin sees it).
+access": an admin sees it). **Refresh** reads everything again and says how many new updates came in; the Brother List tab
+is worked out again from them.
 
 **Status tab**
 - **Status changes**: before the semester starts, this is exactly the list Start will apply (nothing to do here). Once

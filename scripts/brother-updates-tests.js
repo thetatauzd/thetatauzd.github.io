@@ -87,6 +87,7 @@ function makeDb(world, denied, refuseWrites) {
       once: function () {
         log.reads.push(parts(p).join('/'));
         if (isDenied(p)) { var e = new Error('PERMISSION_DENIED: Permission denied'); e.code = 'PERMISSION_DENIED'; return Promise.reject(e); }
+        if (log.hold) return log.hold.then(function () { var h = read(p); return { val: function () { return h; }, exists: function () { return h !== null; } }; });   // a slow connection
         var v = read(p); return Promise.resolve({ val: function () { return v; }, exists: function () { return v !== null; } });
       },
       push: function (v) {
@@ -118,7 +119,7 @@ function makeDb(world, denied, refuseWrites) {
  * Loads a page for real. opts.html, opts.scripts (page scripts after ops-core, ops-db and members-db), opts.me (the
  * signed-in profile), opts.world (the database), opts.denied (paths whose read the rules refuse), opts.confirm (the
  * answer to every confirm, or a function (message, db) that answers it, to change the database while it is open),
- * opts.refuseWrites (paths whose writes the rules refuse), opts.fetch (the browser's fetch: the Brother List script)
+ * opts.refuseWrites (paths whose writes the rules refuse), opts.setTimeout (the page's own clock; log.hold, a promise, holds every read), opts.fetch (the browser's fetch: the Brother List script)
  * and opts.idToken (the signed-in user's token). Every fetch is kept in log.fetches. Resolves once the page has loaded.
  */
 function page(opts) {
@@ -138,7 +139,7 @@ function page(opts) {
   var ctx = {
     console: { log: function () {}, error: function () {}, warn: function () {} }, Promise: Promise, JSON: JSON, Object: Object, Array: Array, String: String,
     Number: Number, RegExp: RegExp, Math: Math, Date: Date, Error: Error, isFinite: isFinite, isNaN: isNaN, parseFloat: parseFloat, parseInt: parseInt,
-    encodeURIComponent: encodeURIComponent, document: doc, firebase: db.firebase, setTimeout: setTimeout, clearTimeout: clearTimeout,
+    encodeURIComponent: encodeURIComponent, document: doc, firebase: db.firebase, setTimeout: opts.setTimeout || setTimeout, clearTimeout: clearTimeout,
     fetch: function (url, o) {
       var body = null;
       try { body = JSON.parse(o && o.body); } catch (e) { body = null; }
@@ -253,6 +254,40 @@ function stamped(u) {   // every ledger entry in an update carries the audit fie
 
 var chain = Promise.resolve();
 function t(fn) { chain = chain.then(fn); }
+
+// ── Refresh: what was sent since the page opened ──
+t(function () {
+  var w = world('S27'), key = 'updates/S27/U6';
+  return buPage(MEMBERS_ONLY, w).then(function (p) {
+    function press(id) { p.$(id).fire('click'); return flush().then(flush); }
+    function sentNames() { return p.q('#sent-list .stack-row-title').map(function (x) { return x.textContent; }); }
+    function put(path, v) { return p.db.firebase.database().ref(path).set(v); }
+    p.$('tab-sent').fire('click');
+    p.$('everyone-search').value = 'Finley';
+    p.eaRow('U2').querySelector('.ea-date').value = '2027-01-17';
+    return press('btn-refresh').then(function () {
+      eq('Refresh: nothing came in', [p.text('export-status'), p.text('bu-sent'), p.text('btn-refresh'), !!p.$('btn-refresh').disabled], ['No new updates.', '7', 'Refresh', false]);
+      put(key, { submittedAt: '2027-01-15T15:00:00.000Z' }); put('updates/S27/U8/submittedAt', '2027-01-16T15:00:00.000Z');
+      return press('btn-refresh');
+    }).then(function () {
+      eq('Refresh: one new and one sent again, on top of Sent, and the counts follow', [p.text('export-status'), p.text('bu-sent'), p.text('bu-notsent'), sentNames().slice(0, 2)], ['2 new updates.', '8', '0', ['Harper <b>Jun</b> #508', 'Finley Hart #506']]);
+      eq('Refresh: the tab, the search and a meeting date being filled in stay', [p.$('tab-sent').getAttribute('aria-selected'), p.hidden('panel-sent'), p.$('everyone-search').value, p.eaRow('U2').querySelector('.ea-date').value, p.eaRow('U1').querySelector('.ea-date').value || ''], ['true', false, 'Finley', '2027-01-17', '']);
+      eq('Refresh: writes nothing, and asks the Brother List nothing while its tab is closed', [p.db.log.updates.length, p.log.fetches.length], [0, 0]);
+      p.$('btn-refresh').fire('click'); var n = p.db.log.reads.length; p.$('btn-refresh').fire('click');
+      eq('Refresh: pressed twice, read once', [p.db.log.reads.length - n, p.text('btn-refresh'), p.$('btn-refresh').disabled], [0, 'Refreshing\u2026', true]);
+      return flush().then(flush);
+    });
+  });
+});
+t(function () {
+  var off = false;
+  return page({ html: BU_HTML, scripts: BU_SCRIPTS, me: MEMBERS_ONLY, world: world('S27'), denied: function (q) { return off && q === 'directory'; } }).then(function (p) {
+    off = true; p.$('btn-refresh').fire('click');
+    return flush().then(flush).then(function () {
+      eq('Refresh: no connection: it says so, what was there stays, and it can be pressed again', [p.text('export-status'), p.text('bu-sent'), p.hidden('bu-body'), p.$('btn-refresh').disabled], ['Could not refresh. Check your connection and try again.', '7', false, false]);
+    });
+  });
+});
 
 // ── 1. An admin in the current term (S27 started) ──
 t(function () { return buPage(ADMIN, world('S27')).then(function (p) {
@@ -935,6 +970,13 @@ t(function () {
         ['Emery Gale #505', ['Phone', '803-555-0199', '803-555-0115']]]);
       eq('checked again: the brothers sent show as sent', p.q('#list-body .bl-sent li .stack-row-title').map(function (x) { return x.textContent; }),
         ['Avery Quill #501', 'Harper <b>Jun</b> #508', 'Indigo Kade #509']);
+      // Avery sends the update again while the page is open: checking again brings the new answer in, without a reload.
+      p.db.firebase.database().ref('memberProfiles/U1/major').set('Nuclear Engineering');
+      p.db.firebase.database().ref('updates/S27/U1/submittedAt').set('2027-01-20T15:00:00.000Z');
+      p.$('btn-list-load').fire('click');
+      return flush().then(flush);
+    }).then(function () {
+      eq('checked again: an update that came in meanwhile is on the list', [listRows(p)[0], p.text('list-status'), p.$('btn-list-load').disabled], [['Avery Quill #501', ['Major', 'Civil Engineering', 'Nuclear Engineering']], '1 new update.', false]);
       // He edits his update again later: he comes back with only the new difference.
       var w2 = listWorld();
       w2.updateMarks = p.db.read('updateMarks');
@@ -960,6 +1002,75 @@ t(function () {
       eq('a cancelled confirm: no updateRows, nothing written, boxes still open', [actions(p), gw.snapshot() === snap, p.db.log.updates.length, boxes(p).every(function (b) { return !b.disabled; })],
         [['ping', 'rowsFor'], true, 0, true]);
     });
+  });
+});
+// ── Refresh and the Brother List at the same moment ──
+t(function () {
+  var w = listWorld(), gw = gatewayFor(w, MEMBERS_ONLY), open = null, snap = null;
+  return listPage(MEMBERS_ONLY, w, gw).then(function (p) {
+    p.db.log.hold = new Promise(function (ok) { open = ok; }); snap = gw.snapshot();
+    p.$('btn-refresh').fire('click');
+    eq('a refresh is running: the Brother List cannot be sent', [p.$('btn-list-send').disabled, p.$('btn-refresh').disabled, p.$('btn-list-load').disabled], [true, true, true]);
+    p.$('btn-list-send').fire('click');
+    p.db.log.hold = null; open();
+    return flush().then(flush).then(function () {
+      eq('... nothing was sent, and afterwards the list is there again and can be sent', [p.log.confirms.length, gw.snapshot() === snap, actions(p), listRows(p).length > 0, p.$('btn-list-send').disabled, p.$('btn-refresh').disabled, p.text('export-status')],
+        [0, true, ['ping', 'rowsFor', 'ping', 'rowsFor'], true, false, false, 'No new updates.']);
+    });
+  });
+});
+t(function () {
+  var w = listWorld(), gw = gatewayFor(w, MEMBERS_ONLY), open = null;
+  return page({ html: BU_HTML, scripts: BU_SCRIPTS, me: MEMBERS_ONLY, world: w, fetch: gwFetch(gw), idToken: gw.tok }).then(function (p) {
+    p.db.log.hold = new Promise(function (ok) { open = ok; });
+    p.$('btn-refresh').fire('click'); p.$('tab-list').fire('click');
+    eq('the Brother List tab is opened during a refresh: nothing is asked yet', actions(p), []);
+    p.db.log.hold = null; open();
+    return flush().then(flush).then(function () { eq('... and the list comes up when the refresh is done', [actions(p), listRows(p).length > 0, p.hidden('btn-list-load')], [['ping', 'rowsFor'], true, false]); });
+  });
+});
+t(function () {
+  var w = listWorld(), gw = gatewayFor(w, MEMBERS_ONLY), open = null, wait = new Promise(function (ok) { open = ok; }), real = gwFetch(gw);
+  return listPage(MEMBERS_ONLY, w, gw, { fetch: function (u, o) { return wait.then(function () { return real(u, o); }); } }).then(function (p) {
+    eq('the Brother List is still being read: Refresh waits', [p.$('btn-refresh').disabled, p.$('btn-list-send').disabled], [true, true]);
+    open();
+    return flush().then(flush).then(function () { eq('... until it is there', [p.$('btn-refresh').disabled, listRows(p).length > 0], [false, true]); });
+  });
+});
+t(function () {
+  var w = listWorld(), gw = gatewayFor(w, MEMBERS_ONLY);
+  function ticks(p) { return boxes(p).filter(function (b) { return b.checked; }).length; }
+  return listPage(MEMBERS_ONLY, w, gw).then(function (p) {
+    var all = ticks(p), b = boxes(p)[0]; b.checked = false; p.$('list-body').fire('change', { target: b });
+    eq('one box is unticked by hand', p.text('btn-list-send'), 'Update Brother List (' + (all - 1) + ' selected)');
+    p.$('btn-refresh').fire('click');
+    return flush().then(flush).then(function () {
+      eq('... and stays so after Refresh', [ticks(p), boxes(p)[0].checked, p.text('btn-list-send')], [all - 1, false, 'Update Brother List (' + (all - 1) + ' selected)']);
+      gw.lock.fail = true; p.$('btn-list-send').fire('click'); return flush();
+    }).then(function () {
+      var said = p.text('list-status'); gw.lock.fail = false; p.$('btn-refresh').fire('click');
+      return flush().then(flush).then(function () { eq('a send that failed: its line goes when Refresh has read the list again', [/Check the Brother List again/.test(said), p.text('list-status')], [true, '']); });
+    });
+  });
+});
+t(function () {
+  var late = [];
+  return page({ html: BU_HTML, scripts: BU_SCRIPTS, me: ADMIN, world: world('S27'), setTimeout: function (fn, ms) { if (ms < 5000) return setTimeout(fn, ms); late.push(fn); return 0; } }).then(function (p) {
+    p.db.log.hold = new Promise(function () {}); late = [];
+    p.$('btn-refresh').fire('click');
+    return p.decide('U2', 'denied').then(function () {
+      eq('no connection: a decision pressed during the refresh is told to wait', [p.text('ea-status'), p.log.confirms.length], ['Refreshing. Try again in a moment.', 0]);
+      late.forEach(function (fn) { fn(); });
+      return flush();
+    }).then(function () {
+      eq('... the refresh gives up after a while, says so, and the page can be used again', [late.length, p.text('export-status'), p.text('btn-refresh'), p.$('btn-refresh').disabled, p.text('bu-sent')],
+        [1, 'Could not refresh. Check your connection and try again.', 'Refresh', false, '7']);
+      eq('... and nobody is told to wait any more', p.text('ea-status'), '');
+      p.decide('U2', 'denied'); p.$('btn-refresh').fire('click');
+      eq('Refresh while a decision is being checked: it says why nothing happens', p.text('export-status'), 'Something is still being saved. Try again in a moment.');
+      p.db.log.hold = null; late.forEach(function (fn) { fn(); });
+      return flush().then(flush);
+    }).then(function () { eq('... and stops saying so when that is over', p.text('export-status'), ''); });
   });
 });
 t(function () {

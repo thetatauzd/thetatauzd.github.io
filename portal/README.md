@@ -381,7 +381,7 @@ with their rules in [`docs/ops-schema.md`](docs/ops-schema.md).
 
 ## Session History & Export
 
-Session history is saved automatically when Standards clicks **End session**. It is under **Admin → Session history** (admin only).
+Session history is saved automatically when Standards clicks **End session**. It is under **Officer tools → Session history** (admin only).
 
 **History page features:**
 - Sessions are grouped by year: one dropdown per year, newest first, and the newest year starts open.

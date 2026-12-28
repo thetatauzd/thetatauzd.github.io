@@ -440,7 +440,8 @@ earlyAlum/{term}/{uid}    { requestedAt, decision: approved|denied, meetingDate 
   "Brother updates" in Officer tools) works on the newest window's term. It reads that term through
   `PortalMembers.loadTerm`, whose `denied` list names every part it could not read: a refused read shows a plain
   "cannot be read yet" line, never a count or a list. Tabs: Status (the status changes, the Early Alumnus requests,
-  everyone's status), Sent (the newest first), Not sent yet and Brother List; Export to Excel (every update with his info; `OpsCore.sheetCell` puts an
+  everyone's status), Sent (the newest first), Not sent yet and Brother List; Refresh (`refresh`: everything read again, the tab, the search and typed meeting dates
+  stay, the Brother List is worked out again; **Check the Brother List again** does the same); Export to Excel (every update with his info; `OpsCore.sheetCell` puts an
   apostrophe before text that starts with `= + - @`).
   - Status changes: before the term starts, exactly the changes Start applies (`startStatusChanges`, the Start
     preview's list: one already applied or older than a later change by hand is left out), nothing to do on the page.
@@ -745,7 +746,7 @@ site's menus and to Home by adding one line there. Item keys:
   Everywhere else the menu, Home and the page heading use the same name (Session control's heading starts with "Standards:"; Leaderboards opens on
   Service leaderboard).
 - `section: 'Label'`: a heading for the links after it. It shows only when the person can see one of them. Officer tools:
-  Week to week, Pledges and members, Semester, Help. Admin: People, Voting, Site. The other two have none.
+  Week to week, Voting (admins only), Pledges and members, Semester, Help. Admin: People, Site. The other two have none.
 - `updateOpen: true`: only while a semester update window is open and he is asked (`profile.updateTerm`, set by the
   takeover; the Semester update link). Not shown on the exempt pages, which read nothing.
 - `approved: true`: not for a pending sign-up (`PortalAuth.isMember`: role or status `pending`; pledges are members;
