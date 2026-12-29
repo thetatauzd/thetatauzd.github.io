@@ -210,7 +210,7 @@
     if ($('btn-charge-fee').disabled || noLedger('fee-status')) return;
     if (!item) return setStatus('fee-status', 'Name the trip.', 'error');
     // A name with "dues" in it would count as his dues (OpsCore.duesCharge), and an Early Alumnus fee as an approval.
-    if (kind.trip && /dues|early alum/i.test(item)) return setStatus('fee-status', 'That is not a trip. This semester\'s dues are in the list, and approving an Early Alumnus charges his fee. For money from an earlier semester, use a name like "' + C.termName(C.prevTerm(term)) + ' balance" and untick Late fees apply.', 'error');
+    if (kind.trip && /dues|early alum/i.test(item)) return setStatus('fee-status', 'That is not a trip. This semester\'s dues are in the list, and approving an Early Alumnus charges the fee. For money from an earlier semester, use a name like "' + C.termName(C.prevTerm(term)) + ' balance" and untick Late fees apply.', 'error');
     if (kind.trip && /initiation|pinning|national fee|shirt/i.test(item)) return setStatus('fee-status', 'That is not a trip. PNM dues already cover the pinning and initiation fees, and shirts stay in the Google Sheet.', 'error');
     if (!(amount > 0)) return setStatus('fee-status', 'Enter the amount.', 'error');
     if (kind.dues && !due) return setStatus('fee-status', 'Set the due date first.', 'error');
@@ -347,10 +347,10 @@
       (r.led.charges.some(function (c) { return c.overpaid && c.waived; }) ? ' Was a late fee waived that they do not owe any more? Then reverse the waiver instead.' : '') + '</div>' : '';
     // Dues charged, but the status no longer pays them: what to do (no money changes here; the buttons below do it)
     // Dues for a term he is Co-op, Abroad or Alumni for are fixed; dues he owed before graduating at the term's end stand.
-    var flagNote = !r.flag ? '' : '<div class="rd rd--warn">Status is now ' + esc(statusLabel(r.status)) + ', which does not pay dues. If he is ' +
+    var flagNote = !r.flag ? '' : '<div class="rd rd--warn">Status is now ' + esc(statusLabel(r.status)) + ', which does not pay dues. If they are ' +
       esc(statusLabel(r.status)) + ' for this semester, ' +
       (r.flag === 'refund' ? 'reverse the payment and the dues charge, then refund or record it.' : 'reverse the dues charge (reverse charge, below).') +
-      ' If he paid or owed them as a brother and became Alumni at the end of the semester, leave them: this row goes away at Start. Settle it before Start either way.</div>';
+      ' If they paid or owed dues as a brother and became Alumni at the end of the semester, leave the charges: this row goes away at Start. Settle it before Start either way.</div>';
     var buyout = r.dem.standing === 'bad' && r.dem.buyout ? '<div class="rd rd--bad"><p class="charge-bad">Bad standing · buy-out ' + money(r.dem.buyout) + ' resets ' + r.dem.total + ' demerits to 0</p><button type="button" class="btn secondary btn-block act" data-a="buyout" data-uid="' + esc(r.uid) + '" data-amount="' + r.dem.buyout + '" data-total="' + r.dem.total + '">Record buy-out paid</button></div>' : '';
     var line = said[r.uid] || ['', ''];
     return '<details class="cand bal-row" data-uid="' + esc(r.uid) + '"><summary>' +

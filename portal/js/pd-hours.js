@@ -127,7 +127,7 @@
     var rows = people(function (d) { return C.owesPd(d, term, S); }).map(function (uid) { return { uid: uid, name: name(uid), s: summary(uid) }; });
     var met = rows.filter(function (r) { return r.s.met; }).length;
     $('pg-sum').innerHTML = Card.sum(met, rows.length, 'Each brother needs ' + p.hoursRequired + ' hours. ' + (short > 0 ? 'A brother who falls short gets ' + short + (short === 1 ? ' demerit' : ' demerits') + ' per missing hour next term.'
-      : 'Falling short gives no demerits: the number on Chapter settings is 0.') + ' Pledges owe no PD hours, and neither does a new brother in the semester he pledged. Approved so far: ' + Math.round(rows.reduce(function (t, r) { return t + r.s.approvedHours; }, 0) * 100) / 100 + ' h.');
+      : 'Falling short gives no demerits: the number on Chapter settings is 0.') + ' Pledges owe no PD hours, and neither do new brothers in the semester they pledged. Approved so far: ' + Math.round(rows.reduce(function (t, r) { return t + r.s.approvedHours; }, 0) * 100) / 100 + ' h.');
     var shown = rows.filter(function (r) {
       if (q && r.name.toLowerCase().indexOf(q) === -1) return false;
       return f === 'short' ? !r.s.met : (f === 'met' ? r.s.met : true);

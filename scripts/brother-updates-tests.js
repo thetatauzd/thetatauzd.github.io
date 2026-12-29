@@ -326,7 +326,7 @@ t(function () { return buPage(ADMIN, world('S27')).then(function (p) {
       [true, ['ledger/S27/U1/' + rk, 'ledger/S27/U1/earlyalum_S27'].sort(), 'alumnus', true, 'alumnus']);
     eq('unpaid: every ledger entry carries createdBy (the admin), createdByName and createdAt', [stamped(u), led.earlyalum_S27.createdBy, led[rk].createdBy], [true, 'AD1', 'AD1']);
     var c = p.log.confirms[p.log.confirms.length - 1];
-    eq('unpaid: the confirm names the fee, the dues reversed and the status', [/\$90/.test(c), /reverses his unpaid Spring 2027 dues of \$250/.test(c), /becomes Alumni now/.test(c)], [true, true, true]);
+    eq('unpaid: the confirm names the fee, the dues reversed and the status', [/\$90/.test(c), /reverses the unpaid Spring 2027 dues of \$250/.test(c), /becomes Alumni now/.test(c)], [true, true, true]);
     eq('unpaid: no Treasurer instruction (nothing paid)', [p.hidden('ea-treasurer'), (p.eaRow('U1').querySelector('.ea-note') || null)], [true, null]);
     eq('unpaid: the row now reads Approved; the admin can change it', [p.eaRow('U1').querySelector('.stack-row-key').textContent, p.eaButtons('U1')], ['Approved', ['denied:Deny instead']]);
     n0 = p.db.log.updates.length;
@@ -368,8 +368,8 @@ t(function () { return buPage(ADMIN, world('S27')).then(function (p) {
     // approved Early Alumnus): after the denial he owes none until the Treasurer charges them, so the officer is told.
     eq('change to denied with no dues charge in the term: the confirm and the line after say to charge his dues on the Treasurer page',
       [p.log.confirms[p.log.confirms.length - 1].split('\n').slice(-1)[0], p.text('ea-status')],
-      ['He has no Spring 2027 dues charge: if he owes dues, charge them on the Treasurer page once his status pays them.',
-        'Recorded: Drew Elm is denied Early Alumnus. His Early Alumnus fee is reversed. He has no Spring 2027 dues charge: charge them on the Treasurer page if he owes them.']);
+      ['There is no Spring 2027 dues charge: if dues are owed, charge them on the Treasurer page once the status pays them.',
+        'Recorded: Drew Elm is denied Early Alumnus. The Early Alumnus fee is reversed. There is no Spring 2027 dues charge: charge the dues on the Treasurer page if they are owed.']);
     // Apply U5's co-op update.
     n0 = p.db.log.updates.length;
     p.q('#apply-list .apply-btn')[0].fire('click');
@@ -395,7 +395,7 @@ t(function () {
   w.ledger.S27.U1.earlyalum_S27 = { type: 'charge', item: 'Early Alumnus fee', amount: 90, dueDate: DUE, date: '2027-01-10', accruesLate: true, createdBy: 'TR1', createdAt: SENT };
   return buPage(ADMIN, w).then(function (p) {
     return p.decide('U1', 'approved').then(function () {
-      eq('a second fee: the OpsCore message is shown and nothing is written', [p.db.log.updates.length, p.text('ea-status'), p.log.confirms.length], [0, 'He already has an Early Alumnus fee in Spring 2027.', 0]);
+      eq('a second fee: the OpsCore message is shown and nothing is written', [p.db.log.updates.length, p.text('ea-status'), p.log.confirms.length], [0, 'There is already an Early Alumnus fee in Spring 2027.', 0]);
       return p.decide('U2', 'approved', '2999-01-01');
     }).then(function () {
       eq('a meeting date after today: refused, nothing written', [p.db.log.updates.length, p.text('ea-status')], [0, 'The meeting date cannot be after today.']);
@@ -432,7 +432,7 @@ t(function () { return buPage(EXEC, world('S27')).then(function (p) {
       [p.db.log.updates.length - n0, u['earlyAlum/S27/U1'].decidedBy, ledgerPaths(u).length, stamped(u), u['ledger/S27/U1/earlyalum_S27'].createdBy,
         Object.keys(u).some(function (k) { return /^(users|directory|statusHistory)\//.test(k); })],
       [1, 'EX1', 2, true, 'EX1', false]);
-    eq('exec approval: the confirm says an admin applies the status', /An admin applies his status/.test(p.log.confirms[p.log.confirms.length - 1]), true);
+    eq('exec approval: the confirm says an admin applies the status', /An admin applies the status/.test(p.log.confirms[p.log.confirms.length - 1]), true);
     eq('exec approval: the status now waits under Status changes to apply, with no button for him',
       [p.applyRows().filter(function (r) { return /Avery/.test(r); }), p.applyButtons(), /An admin applies them/.test(p.text('apply-hint'))], [['Avery Quill #501 -> Alumni'], [], true]);
     eq('exec: a recorded decision has no change button for him', p.eaButtons('U1'), []);
@@ -489,7 +489,7 @@ t(function () {
     var li = queryAll(p.$('apply-list'), 'li.stack-row')[0];
     eq('before Start: "Graduating" before his profile\'s graduation term is flagged, as in the Start preview',
       [li.querySelectorAll('.chip--warn').length, li.querySelectorAll('.stack-row-meta span').length, (li.querySelector('.stack-row-note') || { textContent: '' }).textContent],
-      [1, 2, 'His profile says he graduates in Spring 2028. Leaving before graduation is an Early Alumnus vote with its fee: check with him before Start.']);
+      [1, 2, 'The profile says graduation is in Spring 2028. Leaving before graduation is an Early Alumnus vote with its fee: check with the brother before Start.']);
     eq('before Start: no other row is flagged', queryAll(p.$('apply-list'), 'li.stack-row').slice(1).map(function (x) { return !!x.querySelector('.stack-row-note') || x.querySelectorAll('.chip--warn').length > 0; }), [false]);
   });
 });
@@ -500,8 +500,8 @@ t(function () { return buPage(MEMBERS_ONLY, world('F26'), ['ledger', 'statusHist
 
 // ── 5b. A page left open (a phone, two officers): Apply and the decisions read his data again, before the confirm and
 // again before the write, and refuse when it changed since the page loaded ──
-var STALE_STATUS = 'His status changed since this page loaded. Reload the page.';
-var STALE_EA = 'His Early Alumnus request or decision changed since this page loaded. Reload the page.';
+var STALE_STATUS = 'This status changed since the page loaded. Reload the page.';
+var STALE_EA = 'This Early Alumnus request or decision changed since the page loaded. Reload the page.';
 function handChange(db) {   // another admin sets U5 Abroad on User Management (saveUser: users, directory, a history row)
   return db.firebase.database().ref().update({ 'users/U5/status': 'abroad', 'directory/U5/status': 'abroad',
     'statusHistory/U5/h9': { from: 'active', to: 'abroad', at: new Date().toISOString(), by: 'AD2', byName: 'Other Admin' } });
@@ -594,7 +594,7 @@ t(function () {
 // ── 5b2. The semester or his money changed since the page read them: a tab opened before Start and used after it, or a
 // payment recorded while the confirm is open, stops the decision with nothing written ──
 var STALE_TERM = 'Spring 2027 has started. Reload this page, then send it again.';
-var STALE_LEDGER = 'His Spring 2027 charges or payments changed since this page read them. Reload the page.';
+var STALE_LEDGER = 'The Spring 2027 charges or payments changed since this page read them. Reload the page.';
 function startS27(db) { return db.firebase.database().ref().update({ 'settings/currentTerm': 'S27' }); }
 t(function () { return buPage(ADMIN, world('F26')).then(function (p) {
   return startS27(p.db).then(function () {
@@ -656,7 +656,7 @@ t(function () {
     return p.decide('U1', 'approved').then(function () {
       var led = p.db.read('ledger/S27/U1'), rec = p.db.read('earlyAlum/S27/U1'), c = p.log.confirms[p.log.confirms.length - 1];
       eq('a fee named "National dues": the approval reverses his chapter dues (dues_S27), never the fee',
-        [led[rec.duesReversalKey] && led[rec.duesReversalKey].reverses, /reverses his unpaid Spring 2027 dues of \$250\./.test(c), led.fee_national_dues_x.amount], ['dues_S27', true, 45]);
+        [led[rec.duesReversalKey] && led[rec.duesReversalKey].reverses, /reverses the unpaid Spring 2027 dues of \$250\./.test(c), led.fee_national_dues_x.amount], ['dues_S27', true, 45]);
       eq('a fee named "National dues": the confirm says it stays; his row has no Treasurer note',
         [/National dues \(\$45 owed\) stays/.test(c), !!p.eaRow('U1').querySelector('.ea-note')], [true, false]);
     });
@@ -670,7 +670,7 @@ t(function () {
     return p.decide('U1', 'approved').then(function () {
       var c = p.log.confirms[p.log.confirms.length - 1];
       eq('late dues: the confirm names what he owed on them, the late fee included',
-        [d.lateFee > 0, c.split('\n')[2]], [true, 'It reverses his unpaid Spring 2027 dues of ' + C.money(d.owed) + ' (' + C.money(250) + ' plus ' + C.money(d.lateFee) + ' in late fees).']);
+        [d.lateFee > 0, c.split('\n')[2]], [true, 'It reverses the unpaid Spring 2027 dues of ' + C.money(d.owed) + ' (' + C.money(250) + ' plus ' + C.money(d.lateFee) + ' in late fees).']);
     });
   });
 });
@@ -681,7 +681,7 @@ t(function () {
   w.ledger.S27.U4 = { dues_S27: dues() };
   return buPage(ADMIN, w).then(function (p) {
     eq('approved, his dues charged since and unpaid: the row says they are still charged, not that they were paid',
-      p.eaRow('U4').querySelector('.ea-note').textContent, 'His Spring 2027 dues are still charged: reverse them on the Treasurer page if he no longer owes them.');
+      p.eaRow('U4').querySelector('.ea-note').textContent, 'Spring 2027 dues are still charged: reverse them on the Treasurer page if they are no longer owed.');
   });
 });
 
@@ -925,9 +925,9 @@ t(function () {
       ['On the Brother List as <img src=x onerror=alert(1)>Harper Jun', 0, 0]);
     eq('not matched: a roll on 2 rows, a roll not on the list, no roll number (nothing offered for them)',
       p.q('#list-body .bl-notes li').map(function (li) { return li.querySelector('.stack-row-title').textContent + ': ' + li.querySelector('.stack-row-note').textContent; }),
-      ['Casey Dune #503: Roll #503 is on 2 rows of the Brother List, so nothing is sent for him. Fix the roll numbers there.',
+      ['Casey Dune #503: Roll #503 is on 2 rows of the Brother List, so nothing is sent. Fix the roll numbers there.',
         'Drew Elm #504: Roll #504 is not on the Brother List.',
-        'Jordan Lake: No roll number on his portal account, so he cannot be matched to a Brother List row.']);
+        'Jordan Lake: No roll number on the portal account, so it cannot be matched to a Brother List row.']);
     var sent = p.q('#list-body .bl-sent li');
     eq('already sent, nothing new: listed with the officer and the fields', [sent.length, sent[0].querySelector('.stack-row-title').textContent, /by Jordan Admin/.test(sent[0].textContent), /Graduation/.test(sent[0].textContent)],
       [1, 'Indigo Kade #509', true, true]);
@@ -1152,7 +1152,7 @@ t(function () {
     eq('a sender whose portal roll number the Brother List cannot hold: named under Not matched and never asked; the others are offered',
       [rowsAsked(p), p.text('list-msg'), boxes(p).length, listNotes(p).filter(function (x) { return /Jordan Lake/.test(x); })],
       [[['501', '502', '503', '504', '505', '508', '509']], '', 5,
-        ['Jordan Lake #12345678: The roll number on his portal account is not one the Brother List can hold, so nothing is sent for him. Fix it on User Management.']]);
+        ['Jordan Lake #12345678: The roll number on the portal account is not one the Brother List can hold, so nothing is sent. Fix it on User Management.']]);
   });
 });
 t(function () {
@@ -1172,7 +1172,7 @@ t(function () {
   return listPage(MEMBERS_ONLY, w, gw).then(function (p) {
     eq('a sender whose roll number another portal account also has (one that sent nothing): not asked, not offered, named',
       [rowsAsked(p)[0].indexOf('502'), listRows(p).map(function (r) { return r[0]; }).indexOf('Blake Fenn #502'), listNotes(p).filter(function (x) { return /Blake/.test(x); })],
-      [-1, -1, ['Blake Fenn #502: Another portal account has roll number 502, so nothing is sent for him. Fix it on User Management.']]);
+      [-1, -1, ['Blake Fenn #502: Another portal account has roll number 502, so nothing is sent. Fix it on User Management.']]);
   });
 });
 t(function () {
@@ -1184,7 +1184,7 @@ t(function () {
     eq('a Brother List row with another name: flagged, its boxes start unticked, the count leaves them out',
       [li.querySelector('.stack-row-title').textContent, li.querySelector('.stack-row-key').textContent, li.querySelector('.stack-row-meta').textContent, li.querySelector('.bl-warn').textContent,
         li.querySelectorAll('.bl-tick').map(function (b) { return b.checked; }), p.text('btn-list-send')],
-      ['Avery Quill #501', 'Another name on the list', 'On the Brother List as Quinn Other', 'His Brother List row has another name. Its boxes start unticked: tick a box only if this row is his.',
+      ['Avery Quill #501', 'Another name on the list', 'On the Brother List as Quinn Other', 'This Brother List row has another name. Its boxes start unticked: tick a box only if it is the right brother.',
         [false, false, false, false], 'Update Brother List (3 selected)']);
     var others = p.q('#list-items li.bl-row').slice(1);
     eq('... the other brothers (names that match) are not flagged and stay ticked',

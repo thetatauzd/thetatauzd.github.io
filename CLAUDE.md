@@ -152,4 +152,4 @@ Member, service hour and GPA numbers come from `site/stats`, counted by the port
 ## Look
 The portal's Collegiate heritage tokens (maroon, gold only on maroon, cream and paper surfaces) are the `:root` block at
 the top of `portal/css/portal.css`; fonts are Libre Baskerville and Source Sans 3. Phones: inputs 16px, taps 44px, no
-sideways scroll at 375px, wide tables use `.stack-table`. Money shows as $1,234 (cents only when not whole).
+sideways scroll at 375px, wide tables use `.stack-table`. Text on a page never calls a brother or pledge he, his or him: say "the update", "they" or the name. Money shows as $1,234 (cents only when not whole).
