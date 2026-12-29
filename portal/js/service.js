@@ -143,10 +143,10 @@
     var uids = people(function (d) { return f === 'pnm' ? d.status === 'pnm' : C.isActiveStatus(d.status, S); });
     var rows = uids.map(function (uid) { var s = C.serviceSummary((all.service || {})[uid], S, { pnm: C.pledgeRules(all.directory[uid], term), term: term }); return { uid: uid, name: name(uid), s: s }; });
     var met = rows.filter(function (r) { return r.s.met; }).length;
-    var kinds = rows.some(function (r) { return r.s.kinds; });   // from the first term that asks for 4 internal and 8 external on
+    var asks = C.serviceSummary({}, S, { pnm: f === 'pnm', term: term }), kinds = C.serviceKindsAsked(asks);   // '' in a term that asks for no kind
     var hours = Math.round(rows.reduce(function (t, r) { return t + r.s.approvedHours; }, 0) * 100) / 100;
-    $('pg-sum').innerHTML = Card.sum(met, rows.length, (f === 'pnm' ? 'Each pledge needs ' + sv.pnmHours + ' hours' + (rows[0] && rows[0].s.eventsRequired ? ' at ' + rows[0].s.eventsRequired + ' different events' : '') + '.'
-      : 'Each brother needs ' + sv.hoursRequired + ' hours' + (kinds ? ', ' + sv.internalRequired + ' internal and ' + sv.externalRequired + ' external' : '') + (events ? ', and ' + sv.eventsRequired + ' service events' : '') + '. Falling short adds demerits next semester: ' + sv.perHourShort + ' per hour' + (events ? ', ' + sv.perEventShort + ' per event' : '') + '.') +
+    $('pg-sum').innerHTML = Card.sum(met, rows.length, (f === 'pnm' ? 'Each pledge needs ' + asks.hoursRequired + ' hours' + (kinds ? ', ' + kinds : '') + (asks.eventsRequired ? ' at ' + asks.eventsRequired + ' different events' : '') + '.'
+      : 'Each brother needs ' + sv.hoursRequired + ' hours' + (kinds ? ', ' + kinds : '') + (events ? ', and ' + sv.eventsRequired + ' service events' : '') + '. Falling short adds demerits next semester: ' + sv.perHourShort + ' per hour' + (events ? ', ' + sv.perEventShort + ' per event' : '') + '.') +
       ' Approved so far: ' + hours + ' h.');
     var shown = rows.filter(function (r) {
       if (q && r.name.toLowerCase().indexOf(q) === -1) return false;

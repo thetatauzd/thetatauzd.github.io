@@ -703,12 +703,14 @@
           'On the [Pledge dashboard](marshal), open **Set up** and press **New class**.',
           'Fill in **Name**, **Meeting time**, **Meeting place** and **What to wear and bring**.',
           'Under **Dates**, give each row its day. **Due ($)** is what a pledge pays that day. For a retreat, a test, or a meeting somewhere else, fill in **Time and place, if another**.',
-          'Under **Links for the pledges**, add what they need, such as the handout.',
+          'Under **Text for the pledges**, write the **Semester overview** (the main tasks, one on each line) and describe the **PD project**.',
+          'Under **Links for the pledges**, paste the address of the handout and the contact sheet. Add others with **Add a link**.',
           'Press **Create the class**.'
         ], notes: [
           'The pledges see all of this on their Home.',
           'You can change it at any time: change it and press **Save the class**. Only a date with a saved roll cannot be removed.',
           'The first row is the first meeting. The weekly forms start in its week.',
+          'A link only opens for people the file is shared with. Share the contact sheet with the pledges, not with everybody who has the link.',
           'Tell the Treasurer the total and the last day to pay. Both are shown under the dates.'
         ] },
       { title: 'Let the pledges in at the first meeting', page: 'marshal', steps: [
@@ -733,17 +735,18 @@
         ] },
       { title: 'Take attendance at a pledge meeting', page: 'marshal', steps: [
           'Open **Meetings**. Today\'s meeting is picked already.',
-          'Tap **Present** for everybody who is there. Everybody starts as **Absent**.',
+          'Tap **Present** or **Late** for everybody who is there, and **Excused** for whoever told you in time. Everybody starts as **Unexcused**.',
           'Press **Save attendance**.'
         ], notes: [
           'To correct a meeting, pick it again, change the marks and save.',
+          'Late counts as there. **Class** shows how often somebody was late or excused, and so does their own Home.',
           'Two people can share the roll on two phones. Each of them presses **Save attendance**.'
         ] },
       { title: 'See how the class is doing and who is ready', page: 'marshal', steps: [
           'Open **Class**. Each row has the coffee chats, events, hours, meetings and what is paid.',
           'Press **Open** next to a name to read their weekly forms.',
           'Tick **National exam passed** or **Chapter exam passed** there. It saves at once.',
-          '**Ready** means hours, service events, weeks and exams are done. **Not yet** means something is missing.'
+          '**Ready** means hours, internal hours, weeks and exams are done. **Not yet** means something is missing.'
         ], notes: [
           'Hours count once they are approved on [Review service hours](service).',
           'Coffee chats and missed meetings do not change **Ready**. Look at them yourself.'

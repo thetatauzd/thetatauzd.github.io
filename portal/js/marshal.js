@@ -85,8 +85,8 @@
   // ── Class ──
 
   function renderClass() {
-    var members = classMembers(), p = S.policy, ready = 0, mts = meetings();
-    $('rd-rules').textContent = 'Ready means ' + p.service.pnmHours + ' service hours' + (C.serviceSummary({}, S, { pnm: true, term: term }).eventsRequired ? ' at ' + p.service.pnmEvents + ' different events' : '') + ', ' + p.pledge.minWeeks + ' weeks' + (p.pledge.nationalExam ? ', the national exam' : '') + (p.pledge.chapterExam ? ', the chapter exam' : '') +
+    var members = classMembers(), p = S.policy, ready = 0, mts = meetings(), asks = C.serviceSummary({}, S, { pnm: true, term: term });
+    $('rd-rules').textContent = 'Ready means ' + asks.hoursRequired + ' service hours' + (C.serviceKindsAsked(asks) ? ' (' + C.serviceKindsAsked(asks) + ')' : '') + (asks.eventsRequired ? ' at ' + asks.eventsRequired + ' different events' : '') + ', ' + p.pledge.minWeeks + ' weeks' + (p.pledge.nationalExam ? ', the national exam' : '') + (p.pledge.chapterExam ? ', the chapter exam' : '') +
       '. Initiation needs ' + p.pledge.initiationPct + '% favorable with at least ' + Math.round(p.pledge.initiationMinActiveFraction * 100) + '% of active brothers voting.';
     $('rd-tbody').innerHTML = members.length ? members.map(function (uid) {
       var pl = pledges[uid] || {}, t = totalsOf(uid), d = dues[uid], open = !!opened[uid], id = 'pl-' + esc(uid);
@@ -94,11 +94,13 @@
       if (r.ready) ready++;
       mts.forEach(function (m) { var x = (pledgeAtt[m.key] || {})[uid]; if (x) mine[m.key] = x; });
       var met = P.meetings(classes[classId], mine);
+      function sub(text) { return text ? '<span class="pl-ev">' + esc(text) + '</span>' : ''; }
+      function val(key, unit) { var c = r.checks.filter(function (x) { return x.key === key; })[0]; return c ? c.value + unit : ''; }
       function chk(key) { var c = r.checks.filter(function (x) { return x.key === key; })[0]; return c ? pill(c.value || (c.ok ? '✓' : '·'), c.ok ? 'good' : 'warn') : ''; }
       function of(x) { return x.need ? pill(x.have + '/' + x.need, x.have >= x.need ? 'good' : '') : String(x.have); }
       return '<tr class="pl-row"><td><strong>' + esc(name(uid)) + '</strong>' + (pl.initiatedAt ? ' ' + pill('initiated', 'good') : '') + (t.diet ? '<span class="pl-food">Food: ' + esc(t.diet) + '</span>' : '') + '</td>' +
         '<td class="stack-meta" data-label="Brothers">' + of(t.brothers) + '</td><td class="stack-meta" data-label="Exec">' + of(t.exec) + '</td><td class="stack-meta" data-label="Alumni">' + of(t.alumni) + '</td><td class="stack-meta" data-label="Events">' + t.events.have + '</td>' +
-        '<td class="stack-meta" data-label="Hours"><span>' + chk('hours') + (chk('events') ? '<span class="pl-ev">' + esc(r.checks.filter(function (x) { return x.key === 'events'; })[0].value) + ' events</span>' : '') + '</span></td><td class="stack-meta" data-label="Meetings">' + met.have + '/' + met.of + '</td>' +
+        '<td class="stack-meta" data-label="Hours"><span>' + chk('hours') + sub(val('internal', ' internal')) + sub(val('events', ' events')) + '</span></td><td class="stack-meta" data-label="Meetings">' + '<span>' + met.have + '/' + met.of + sub(met.text) + '</span></td>' +
         '<td class="stack-meta" data-label="Paid">' + (d && d.charged ? pill(C.money(d.paid) + '/' + C.money(d.amount), d.paid >= d.amount ? 'good' : d.late ? 'bad' : '') : '—') + '</td><td class="stack-key">' + (r.ready ? pill('Ready', 'good') : pill('Not yet', 'warn')) + '</td>' +
         '<td><button type="button" class="btn-text pl-open" data-uid="' + esc(uid) + '" aria-expanded="' + open + '" aria-controls="' + id + '">' + (open ? 'Close' : 'Open') + '</button></td></tr>' +
         '<tr class="pl-more' + (open ? '' : ' hidden') + '" id="' + id + '"><td colspan="10">' + moreHtml(uid, pl, t, chk('weeks')) + '</td></tr>';
@@ -230,7 +232,7 @@
     if (!byHand && !Object.keys(typed).length && meetingId !== next) { if (meetingId) setStatus('ma-status', ''); meetingId = next; }
     $('ma-meeting').value = meetingId || '';
     var existing = (pledgeAtt[meetingId] || {});
-    marks = {}; classMembers().forEach(function (u) { marks[u] = u in typed ? typed[u] : existing[u] ? !!existing[u].present : false; });
+    marks = {}; classMembers().forEach(function (u) { marks[u] = u in typed ? typed[u] : P.mark(existing[u]) || 'absent'; });
     renderMarks();
   }
 
@@ -238,29 +240,30 @@
   function renderMarks() {
     $('btn-ma-save').classList.toggle('hidden', !may());   // Standards reads the roll, the rules let only pledges write it
     $('ma-list').innerHTML = Object.keys(marks).sort(byName).map(function (u) {
-      return '<li><span class="bro-name">' + esc(name(u)) + '</span><span class="option-presets" style="margin:0; gap:0.3rem;">' +
-        (!may() ? (marks[u] ? pill('Present', 'good') : pill('Absent', 'warn')) + '</span></li>' : '<button type="button" class="option-preset-btn good mk mark-btn' + (marks[u] ? ' selected' : '') + '" data-uid="' + esc(u) + '" data-v="1" style="padding:0.3rem 0.7rem;">Present</button>' +
-        '<button type="button" class="option-preset-btn bad mk mark-btn' + (!marks[u] ? ' selected' : '') + '" data-uid="' + esc(u) + '" data-v="0" style="padding:0.3rem 0.7rem;">Absent</button></span></li>');
+      return '<li><span class="bro-name">' + esc(name(u)) + '</span>' + (may() ? '<span class="pl-marks" role="group" aria-label="' + esc(name(u)) + '">' : '') + P.MARKS.map(function (m) {
+        var on = marks[u] === m[0];
+        return !may() ? (on ? pill(m[1], m[2]) : '') : '<button type="button" class="option-preset-btn ' + m[2] + ' mk' + (on ? ' selected' : '') + '" aria-pressed="' + on + '" data-uid="' + esc(u) + '" data-v="' + m[0] + '">' + m[1] + '</button>';
+      }).join('') + (may() ? '</span>' : '') + '</li>';
     }).join('') || '<li class="section-empty">Nobody is in this class yet.</li>';
-    each('#ma-list .mk', function (b) { b.addEventListener('click', function () { var u = this.getAttribute('data-uid'); marks[u] = typed[u] = this.getAttribute('data-v') === '1'; renderMarks(); }); });
+    each('#ma-list .mk', function (b) { b.addEventListener('click', function () { var u = this.getAttribute('data-uid'); marks[u] = typed[u] = this.getAttribute('data-v'); renderMarks(); }); });
   }
   function saveMeeting() {
-    // Before a class is loaded everybody in it would be saved as Absent.
+    // Before a class is loaded everybody in it would be saved as Unexcused.
     if (attOf !== classId) return setStatus('ma-status', failed === classId ? NOT_LOADED : 'This class is still loading. Try again in a moment.', 'error');
     var btn = $('btn-ma-save'), at = classId, meeting = meetingId, sent = Object.assign({}, marks), tapped = Object.assign({}, typed), path = 'pledgeAttendance/' + at + '/' + meeting;
     if (!meeting || btn.disabled) return;
     btn.disabled = true; setStatus('ma-status', 'Saving…');
-    // Two people can take the roll on two phones: only what was tapped on this one is written, and Absent for whoever has no mark at all.
+    // Two people can take the roll on two phones: only what was tapped on this one is written, and Unexcused for whoever has no mark at all.
     read(path).then(function (there) {
       var updates = {}, now = new Date().toISOString();
       Object.keys(sent).forEach(function (u) {
-        if (!(u in tapped) && there && there[u]) { sent[u] = !!there[u].present; return; }
-        updates[path + '/' + u] = { present: !!sent[u], markedBy: me.uid, markedAt: now };
+        if (!(u in tapped) && there && there[u]) { sent[u] = P.mark(there[u]) || 'absent'; return; }
+        updates[path + '/' + u] = Object.assign(P.markOf(sent[u]), { markedBy: me.uid, markedAt: now });
       });
       return Object.keys(updates).length ? PortalOps.db.ref().update(updates) : null;
     }).then(function () {
       // Without a signal this can come much later: what was marked, or picked, in the meantime stays. What was sent is what is stored now.
-      if (attOf === at) { pledgeAtt[meeting] = Object.assign({}, pledgeAtt[meeting]); Object.keys(sent).forEach(function (u) { pledgeAtt[meeting][u] = { present: !!sent[u] }; }); }
+      if (attOf === at) { pledgeAtt[meeting] = Object.assign({}, pledgeAtt[meeting]); Object.keys(sent).forEach(function (u) { pledgeAtt[meeting][u] = P.markOf(sent[u]); }); }
       if (classId === at && meetingId === meeting) Object.keys(sent).forEach(function (u) { if (typed[u] === sent[u]) delete typed[u]; });
       if (classId === at && meetingId === meeting) byHand = 'saved';   // it stays on the page until somebody comes back to it
       setStatus('ma-status', 'Saved.', 'success');

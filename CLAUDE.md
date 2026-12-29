@@ -75,12 +75,12 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
 - Resumes: `js/resume-card.js` (Resume bank and update page) saves by itself, never through Send. Upload: first the regent@ script
   (file), then the database (link). Remove: first the database, then the file. "Saved" only after both. The script's Drive permission
   is `drive.file`, only files it made itself: never ask for more. A change to both sides: paste and deploy the script first, then merge.
-- Pledges: 8 service hours at 3 different events (owner's decision, December 2026). `js/pledge-core.js` works out every number on their Home, the
+- Pledges: 12 service hours, at least 4 internal, like the brothers (the Marshal's decision, December 2026; no number of events; Fall 2026 keeps its 8). `js/pledge-core.js` works out every number on their Home, the
   Weekly form (`pledgeWeeks`) and the Pledge dashboard (`marshal.html`; Marshal, Pledge Aunt, Pledge Uncle). A week opens by itself and stays open: nothing
   a pledge needs may wait for an officer. Holders of `pledges` may let a waiting pledge sign-up in, and nothing else on an account; the rules, `letIn` in
   `marshal-setup.js` and section 15 of `rules-check.js` must agree. Pledges never see the chapter calendar, Voting, minutes, or anything about the vote on them.
 - Service hours: from S27 a brother's 12 hours are 4 internal and 8 external (`policy.service.kindsFrom`; owner's decision,
-  December 2026), 1 demerit next term per hour short of either; F26 and pledges count the total only. Always pass `term` to
+  December 2026), 1 demerit next term per hour short of either; F26 counts the total only, and from S27 on a pledge's 12 need 4 internal and no number of external. Always pass `term` to
   `computeDemerits`, `demeritTimeline` and `serviceSummary`. No number of service events is asked for (same decision), F26
   included (its own `eventsRequired` was set to 0 on 2026-12-26); pages show events only where a term's `eventsRequired` is above 0. `js/review-card.js` draws the cards of
   Review service hours and Review PD hours: change both pages.

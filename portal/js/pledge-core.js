@@ -21,7 +21,9 @@
  *   food(text)                   the answer to the food question, '' for None and the like
  *   totals(o)                    one pledge's numbers, and each week for the dashboard
  *   dues(ledger, settings)       { charged, amount, paid, late } of the PNM dues, from OpsCore.ledgerSummary
- *   meetings(cls, marks)         { have, of }: of the days with a roll where this pledge has a mark
+ *   mark(m)                      a stored mark: 'present', 'late' (there, but late), 'excused' or 'absent'; '' without one. markOf(v): what is stored for it
+ *   meetings(cls, marks)         { have, of, late, excused, text }: of the days with a roll where this pledge has a mark. Late counts as there, excused
+ *                                does not. text: '1 late, 2 excused', or ''
  *   say(day), span(week)         'Sun, Feb 14' and 'Feb 8 to 14'
  *   fromCalendar(o)              the calendar entries that may go on the lists of events
  * Days are 'YYYY-MM-DD'.
@@ -226,10 +228,17 @@
     return c ? { charged: true, amount: c.amount, paid: Math.round((c.paid + c.waived) * 100) / 100, late: c.settled ? 0 : c.lateFee } : { charged: false, amount: Number(C.withDefaults(settings).policy.dues.pnmAmount) || 0, paid: 0, late: 0 };
   }
 
-  /** marks: { meeting key: { present } } of one pledge. */
+  /** The four marks of a meeting, in the order of the buttons. A mark from before there were four is Present or Unexcused. */
+  var MARKS = [['present', 'Present', 'good'], ['late', 'Late', 'warn'], ['excused', 'Excused', 'warn'], ['absent', 'Unexcused', 'bad']];
+  function mark(m) { return !isObj(m) ? '' : m.present === true ? (m.late === true ? 'late' : 'present') : m.excused === true ? 'excused' : 'absent'; }
+  function markOf(v) { return v === 'present' ? { present: true } : v === 'late' ? { present: true, late: true } : v === 'excused' ? { present: false, excused: true } : { present: false }; }
+
+  /** marks: { meeting key: mark } of one pledge. */
   function meetings(cls, marks) {
-    var mine = roll(cls).map(function (r) { return (marks || {})[r.key]; }).filter(isObj);
-    return { have: mine.filter(function (m) { return m.present === true; }).length, of: mine.length };
+    var mine = roll(cls).map(function (r) { return mark((marks || {})[r.key]); }).filter(Boolean);
+    function n(v) { return mine.filter(function (m) { return m === v; }).length; }
+    var late = n('late'), excused = n('excused');
+    return { have: n('present') + late, of: mine.length, late: late, excused: excused, text: [late ? late + ' late' : '', excused ? excused + ' excused' : ''].filter(Boolean).join(', ') };
   }
 
   // ── The events of the calendar ──
@@ -258,6 +267,6 @@
 
   global.PledgeCore = {
     INITIATION: INITIATION, dates: dates, roll: roll, nextDate: nextDate, about: about, nextPayment: nextPayment, lastPayDay: lastPayDay, takesIn: takesIn, termOf: termOf, newestClass: newestClass, links: links, weeks: weeks, classDays: classDays,
-    firstRows: firstRows, state: state, fillable: fillable, lines: lines, answer: answer, food: food, exec: exec, totals: totals, dues: dues, meetings: meetings, say: say, span: span, fromCalendar: fromCalendar, isDay: isDay
+    firstRows: firstRows, state: state, fillable: fillable, lines: lines, answer: answer, food: food, exec: exec, totals: totals, dues: dues, MARKS: MARKS, mark: mark, markOf: markOf, meetings: meetings, say: say, span: span, fromCalendar: fromCalendar, isDay: isDay
   };
 })(typeof window !== 'undefined' ? window : this);

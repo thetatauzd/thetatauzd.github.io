@@ -43,7 +43,7 @@ function goals(c) { return c.querySelectorAll('.rv-total .hb').map(function (e) 
   var sent = Object.values(db.get('service/S27/A')).filter(function (e) { return e.status === 'pending'; })[0];
   eq('it is saved with its kind, and the box is empty for the next one', [sent.kind, sent.hours, sent.eventName, p.$('sv-kind').value], ['internal', 2, 'Rush tabling', '']);
   eq('a brother never writes the leaderboard', db.get('serviceBoard') || null, null);
-  has('the page says what the semester asks for', p.text('sv-rule'), /12 hours \(4 internal, 8 external\)\. /); eq('and nothing about events', [/event/i.test(p.text('sv-rule') + p.text('sv-explain')), p.$('sv-events-tile').classList.contains('hidden'), 'countsAsEvent' in sent], [false, true, false]);
+  has('the page says what the semester asks for', p.text('sv-rule'), /12 hours \(4 internal and 8 external\)\. /); eq('and nothing about events', [/event/i.test(p.text('sv-rule') + p.text('sv-explain')), p.$('sv-events-tile').classList.contains('hidden'), 'countsAsEvent' in sent], [false, true, false]);
   eq('an old entry nobody marked counts where he is short', p.text('sv-kinds'), 'Approved so far: 0 of 4 internal, 0 of 8 external, 5 not marked. You still need 7 external hours.');
 
   // ── The chair approves ──
@@ -72,7 +72,7 @@ function goals(c) { return c.querySelectorAll('.rv-total .hb').map(function (e) 
   w.directory.B.status = 'coop'; w.service.S27.B.b2 = done(1, { status: 'pending', kind: 'internal', date: '2027-02-03', submittedAt: 2 }); w.service.S27.P = { p1: done(2, { status: 'pending', kind: 'external', submittedAt: 3 }) };
   q = await open('service', makeDb(w), 'SV'); var cs = q.all('#rv-list .rv-item');
   eq('the card says what he has and what he gets to', goals(cs[0]), 'Internal 0 > 3 of 4 | External 5 of 8');
-  eq('a brother on Co-op owes none: the hours only', goals(cs[1]), 'Hours 2 > 3 h'); eq('a pledge has his own total, without the kinds', goals(cs[2]), 'Hours 0 > 2 of 8 | Events 0 > 1 of 3');
+  eq('a brother on Co-op owes none: the hours only', goals(cs[1]), 'Hours 2 > 3 h'); eq('a pledge has 4 internal and the total, no goal for external', goals(cs[2]), 'Internal 0 of 4 | All hours 0 > 2 of 12');
   setHours(cs[0], '1.5'); eq('it follows the hours box, and the note box says what they sent', [goals(cs[0]), cs[0].querySelector('.rv-why-label').textContent], ['Internal 0 > 1.5 of 4 | External 5 of 8', 'They sent 3 h. Why the change? (optional, they will read it)']);
   pickKind(cs[0], 'external'); eq('and the kind', [goals(cs[0]), cs[0].querySelectorAll('.rv-k').map(function (b) { return b.getAttribute('aria-pressed'); })], ['Internal 0 of 4 | External 5 > 6.5 of 8', ['false', 'true']]);
   ['', '-1', '25'].forEach(function (v) { setHours(cs[0], v); eq('hours that cannot be approved (' + v + ') promise nothing', goals(cs[0]), 'Internal 0 of 4 | External 5 of 8'); });
@@ -91,7 +91,7 @@ function goals(c) { return c.querySelectorAll('.rv-total .hb').map(function (e) 
   // who was a pledge then is on the closed semester's own list, whatever he is now
   w = world(); w.settings.currentTerm = 'F27'; w.terms.S27 = { label: 'Spring 2027', startDate: '2027-01-01', status: 'closed', closedAt: '2027-05-10T12:00:00.000Z', pnmSaved: true, pnm: { A: true } }; w.terms.F27 = { label: 'Fall 2027', startDate: '2027-02-15' };
   w.service.S27.A.l = done(1, { status: 'pending', kind: 'external', date: '2027-02-02', submittedAt: 1 }); w.service.S27.B.l = done(1, { status: 'pending', kind: 'external', date: '2027-02-02', submittedAt: 2 }); w.service.S27.GONE = { l: done(1, { status: 'pending', kind: 'external', date: '2027-02-02', submittedAt: 3 }) }; var pl = C.withDefaults({}).policy.service;
-  var r = await open('service', makeDb(w), 'SV'); eq('a pledge of a closed semester has the pledge goal, a brother his own, a deleted account none', r.all('#rv-list .rv-item').map(function (c) { return goals(c).split(' | ').slice(0, 2).join(' | '); }), ['Hours 5 > 6 of ' + pl.pnmHours + ' | Events 1 of 3', 'Internal 0 of ' + pl.internalRequired + ' | External 0 > 1 of ' + pl.externalRequired, 'Hours 0 > 1 h']);
+  var r = await open('service', makeDb(w), 'SV'); eq('a pledge of a closed semester has the pledge goal, a brother his own, a deleted account none', r.all('#rv-list .rv-item').map(function (c) { return goals(c).split(' | ').slice(0, 2).join(' | '); }), ['Internal 0 of ' + pl.pnmInternal + ' | All hours 5 > 6 of ' + pl.pnmHours, 'Internal 0 of ' + pl.internalRequired + ' | External 0 > 1 of ' + pl.externalRequired, 'Hours 0 > 1 h']);
   // an account that was deleted leaves its entries behind
   w = world(); delete w.directory.A; delete w.users.A; w.service.S27.A.a2 = done(3, { status: 'pending', kind: 'internal', submittedAt: 1 }); r = await open('service', makeDb(w), 'SV'); var dc = r.all('#rv-list .rv-item')[0]; eq('someone whose account was deleted has hours and no goal', goals(dc), 'Hours 5 > 8 h');
   var was = dc.querySelector('.hb'); dc.querySelector('.rv-hours').fire('change'); eq('the same goals are not written twice (they are read out)', dc.querySelector('.hb') === was, true); setHours(dc, '1'); eq('new ones are', goals(dc), 'Hours 5 > 6 h');
