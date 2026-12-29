@@ -113,8 +113,11 @@ eq('dues: not charged, in part, waived, late', [{}, { c: ['charge', 325, 'PNM du
   return P.dues(O.ledgerSummary(led, {}, { asOf: '2027-02-10' }), {});
 }), [{ charged: false, amount: 325, paid: 0, late: 0 }, { charged: true, amount: 325, paid: 30, late: 0 }, { charged: true, amount: 325, paid: 325, late: 0 }]);
 eq('... past its due day', P.dues(O.ledgerSummary({ pnmdues_S27: { type: 'charge', item: 'PNM dues', amount: 325, dueDate: '2027-02-14', date: '2027-02-04' } }, {}, { asOf: '2027-02-20' }), {}).late > 0, true);
-eq('meetings: only those with a mark, and none of another class', P.meetings(CLS, { m0: { present: true }, m1: { present: false }, m2: { present: true }, zz: { present: true } }), { have: 2, of: 3 });
-eq('... no marks yet', P.meetings(CLS, null), { have: 0, of: 0 });
+eq('meetings: only those with a mark, and none of another class', P.meetings(CLS, { m0: { present: true }, m1: { present: false }, m2: { present: true }, zz: { present: true } }), { have: 2, of: 3, late: 0, excused: 0, text: '' });
+eq('... late counts as there, excused does not, and both are said', P.meetings(CLS, { m0: { present: true, late: true }, m1: { present: false, excused: true }, m2: { present: true } }), { have: 2, of: 3, late: 1, excused: 1, text: '1 late, 1 excused' });
+eq('marks: what is stored for each button reads back as that button', P.MARKS.map(function (m) { return P.mark(P.markOf(m[0])) === m[0]; }), [true, true, true, true]);
+eq('marks: older ones, a broken one, none', [P.mark({ present: true }), P.mark({ present: false }), P.mark({ present: false, late: true }), P.mark({ present: true, excused: true }), P.mark(null)], ['present', 'absent', 'absent', 'present', '']);
+eq('... no marks yet', P.meetings(CLS, null), { have: 0, of: 0, late: 0, excused: 0, text: '' });
 
 // ── The events of the calendar ──
 function ics(list) { return ['BEGIN:VCALENDAR'].concat([].concat.apply([], list.map(function (e, i) { return ['BEGIN:VEVENT', 'UID:' + i, (e[0].length === 8 ? 'DTSTART;VALUE=DATE:' : 'DTSTART;TZID=America/New_York:') + e[0], 'SUMMARY:' + e[1], 'END:VEVENT']; })), ['END:VCALENDAR']).join('\r\n'); }

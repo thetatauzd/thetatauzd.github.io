@@ -249,14 +249,14 @@ stays owed there.
 - **Review service hours** at the top of Home opens this page and shows how many entries wait for you.
 - Each entry has a bar for internal and one for external hours. The solid part is what that person already has, the
   striped part is what this entry adds, and the numbers say the same: 5 → 8.5 of 8. It follows the hours box and the
-  internal or external pick as you change them. Other entries still waiting are not in it. A pledge has one bar. A late
+  internal or external pick as you change them. Other entries still waiting are not in it. A pledge has one bar for internal hours and one for all hours. A late
   entry from last semester shows last semester's hours.
 - Approve entries as they come in. **Approve** takes 0 to 24 hours: type 0 to approve 0, and a blank box is refused.
   To give fewer hours than claimed, lower the hours box first.
 - Pick **Internal** (helps the fraternity: rush, a philanthropy build day) or **External** (helps the community). The
   brother's pick is filled in; change it if it is wrong. Approve asks for it when nobody picked. From
   Spring 2027 it counts: a brother needs 4 internal and 8 external hours, and each hour short of either is 1 demerit next
-  semester. Progress shows both kinds and what is left. Pledges only need their total (8 hours).
+  semester. Progress shows both kinds and what is left. Pledges need 12 hours too, at least 4 of them internal.
 - Nobody needs a number of service events any more, only hours. That holds for Fall 2026 too: events missed in it cost nothing
   next semester.
 - A future date, or one before the term started, cannot be approved: deny it and ask the brother to file again.
@@ -314,20 +314,20 @@ From Spring 2027 every active brother needs 5 PD hours a semester. They send the
 All three work on the same page and can do the same things on it. The Aunt and the Uncle have no other officer page.
 
 1. Before the first meeting: **Set up** → **New class**. It starts with the dates of the class before, without their days. Fill in the days, the time,
-   the place, what to bring, what is due on which date, and the links. The pledges see all of it on their Home. Change it whenever you like.
+   the place, what to bring, what is due on which date, the semester overview, the PD project and the links (handout, contact sheet). The pledges see all of it on their Home. Change it whenever you like.
 2. At the first meeting: **Set up** → **Sign-up code**. Everybody scans it, signs in with Google and presses Sign up. Press **Look again**, tick who is
    there, **Let them in**. No admin is needed. Let in on that day, they are marked present too. Tick only people you know: the address is public.
 3. Every week: the **Weekly form** opens by itself on Monday and stays open. Put the week's events on it (**Get events from the calendar**, or type
    them), and look at who has not sent it. **Close** stops answers for a week, **Open again** takes it back. Nothing breaks when nobody does this: a pledge
    can still send the form and type the events.
-4. Each meeting: **Meetings** → mark people → **Save attendance**. **Class** → **Open** next to a name: the weekly forms and the two exam ticks. *Ready* means
-   hours (from the day they began pledging, last semester's too), 3 different service events, weeks and exams. Coffee chats and missed meetings
+4. Each meeting: **Meetings** → Present, Late, Excused or Unexcused → **Save attendance**. **Class** → **Open** next to a name: the weekly forms and the two exam ticks. *Ready* means
+   hours (from the day they began pledging, last semester's too), at least 4 of them internal, weeks and exams. Coffee chats and missed meetings
    are shown, and do not change it. **De-pledge** removes someone from the class. The account stays a Pledge, can sign in and is still charged PNM dues
    with the others, until an admin deletes it.
 5. At initiation press **Initiated**, then ask an admin to make them **Active** on User Management the same night. Until
    then they aren't on roll call, don't pay brother dues and can't vote. The admin picks the semester they pledged:
-   - **Active, pledged Spring 2027** (this semester): they vote and are on roll call from then on, but keep the pledge service requirement (8
-     hours), owe no brother dues this semester (pledge dues already charged while they were pledges stand; **Charge PNM dues** reaches only current pledges, so the
+   - **Active, pledged Spring 2027** (this semester): they vote and are on roll call from then on, but keep the pledge service requirement (12
+     hours, at least 4 internal), owe no brother dues this semester (pledge dues already charged while they were pledges stand; **Charge PNM dues** reaches only current pledges, so the
      Treasurer charges a new brother who has none with *Charge people you pick*), and start the next semester at 0 demerits.
    - **Active, pledged Fall 2026 (initiated late)** (last semester): they start at 0 demerits and are regular brothers now, with all service hours, PD
      hours and brother dues. If this semester's dues have been charged already, the Treasurer charges theirs with *Charge people you

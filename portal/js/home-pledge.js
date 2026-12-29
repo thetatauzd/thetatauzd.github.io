@@ -1,6 +1,6 @@
 /**
  * Home for a pledge (index.html): the weekly form with every week that is open and not sent, the next day of the class, his numbers,
- * all dates and the links the Marshal set. In place of the brothers' standing and the chapter calendar. The numbers come from
+ * what the Marshal wrote about the semester and the PD project, all dates and the links. In place of the brothers' standing and the chapter calendar. The numbers come from
  * PledgeCore, the same as on the Pledge dashboard.
  */
 (function (global) {
@@ -40,6 +40,7 @@
       line(next.title, 'class-next-title');
       line(P.about(d.cls, next).when);
       line(P.about(d.cls, next).note);
+      line('Can\u2019t come, or coming late? Tell the Marshal as soon as you know.');
     }
     if (pay) line(next && pay.date === next.date ? 'Bring ' + C.money(pay.amount) + '.' : C.money(pay.amount) + (pay.date < today ? ' was due ' : ' is due ') + P.say(pay.date) + '.', 'class-next-pay');
     show('class-next-card', true);
@@ -56,10 +57,18 @@
       row(grid, 'Events', String(t.events.have));
     }
     row(grid, 'Service hours', svc.approvedHours + ' of ' + svc.hoursRequired + (svc.pendingHours ? ', ' + svc.pendingHours + ' waiting' : ''));
+    if (svc.internalRequired) row(grid, 'Internal service hours', svc.internalHours + ' of ' + svc.internalRequired);
     if (svc.eventsRequired) row(grid, 'Different service events', svc.distinctEvents + ' of ' + svc.eventsRequired);
-    if (met.of) row(grid, 'Meetings', met.have + ' of ' + met.of);
+    if (met.of) row(grid, 'Meetings', met.have + ' of ' + met.of + (met.text ? ', ' + met.text : ''));
     if (due) row(grid, 'Paid', C.money(due.paid) + ' of ' + C.money(due.amount) + (due.late ? ', ' + C.money(due.late) + ' late fee' : ''), due.late ? 'stat-owing' : '');
     grid.classList.remove('hidden');
+  }
+
+  function renderTexts(d) {
+    ['overview', 'project'].forEach(function (k) {
+      var text = d.cls && typeof d.cls[k] === 'string' ? d.cls[k].trim() : '';
+      $('class-' + k).textContent = text; show('class-' + k + '-card', !!text);
+    });
   }
 
   function renderDates(d, today) {
@@ -78,7 +87,7 @@
       var C = global.OpsCore, P = global.PledgeCore, today = C.ymd(new Date());
       var t = P.totals({ cls: d.cls, forms: d.forms, answers: d.answers, directory: d.directory, settings: d.settings, today: today });
       var due = d.cls && d.ledger ? P.dues(C.ledgerSummary(d.ledger, d.settings), d.settings) : null;
-      renderWeeks(d, t, today); renderNext(d, due, today); renderNumbers(d, t, due); renderDates(d, today);
+      renderWeeks(d, t, today); renderNext(d, due, today); renderNumbers(d, t, due); renderTexts(d); renderDates(d, today);
       $('greeting-term').textContent = (d.cls && d.cls.label) || C.termName(d.term) + ' \u00b7 Pledge';
       status.textContent = '';
     }).catch(function (err) {

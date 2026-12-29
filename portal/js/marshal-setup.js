@@ -1,6 +1,6 @@
 /**
  * Set up, the last tab of the Pledge dashboard (marshal.html): who is waiting to be let in, and the class itself (name, time and place,
- * dates with what is due, links). Uses what js/marshal.js has read (global.PledgeDash).
+ * dates with what is due, the overview and the PD project in words, links). Uses what js/marshal.js has read (global.PledgeDash).
  */
 (function (global) {
   'use strict';
@@ -8,7 +8,7 @@
   var C = global.OpsCore, P = global.PledgeCore, esc = C.esc;
   var D = null, $ = null;
   var waiting = [], letting = false;                             // waiting: [{ uid, name, email, sub, pending }]
-  var form = null, formOf = null, dirty = false, saving = false; // form: what is typed, { isNew, label, time, place, note, rows, links }; formOf: its class
+  var form = null, formOf = null, dirty = false, saving = false; // form: what is typed, { isNew, label, time, place, note, overview, project, rows, links }; formOf: its class
   var version = '';                                              // updatedAt of the class as the form shows it
 
   // ── Waiting to be let in ──
@@ -101,6 +101,11 @@
 
   // ── The class ──
 
+  /** The boxes with one text each: [id, field]. A class keeps them under the same names. */
+  var BOXES = [['pc-label', 'label'], ['pc-time', 'time'], ['pc-place', 'place'], ['pc-note', 'note'], ['pc-overview', 'overview'], ['pc-project', 'project']];
+  /** What the first class starts with: a name without an address is not shown to the pledges. */
+  var FIRST_LINKS = ['PNM handout', 'Contact sheet'];
+
   function rowsOf(cls) { return P.dates(cls).map(function (r) { return { key: r.key, title: r.title, date: r.date, pay: r.pay, where: r.where }; }); }
   function withInit(rows) { return rows.some(function (r) { return r.key === P.INITIATION; }) ? rows : rows.concat([{ key: P.INITIATION, title: 'Initiation', date: '', pay: 0, where: '' }]); }
   function linksOf(cls, addresses) {
@@ -119,8 +124,9 @@
     var d = D.get(), cls = d.classes[isNew ? P.newestClass(d.classes) : d.classId] || null;
     dirty = false; formOf = isNew ? '' : d.classId; version = isNew ? '' : String(cls.updatedAt || '');
     form = isNew
-      ? { isNew: true, asked: !!asked, label: C.termName(newTerm(d)) + ' PC', time: (cls && cls.time) || '', place: (cls && cls.place) || '', note: (cls && cls.note) || '', rows: P.firstRows(cls), links: linksOf(cls, false) }
-      : { isNew: false, label: cls.label || '', time: cls.time || '', place: cls.place || '', note: cls.note || '', rows: withInit(rowsOf(cls)), links: linksOf(cls, true) };
+      ? { isNew: true, asked: !!asked, label: C.termName(newTerm(d)) + ' PC', time: (cls && cls.time) || '', place: (cls && cls.place) || '', note: (cls && cls.note) || '', overview: (cls && cls.overview) || '', project: (cls && cls.project) || '', rows: P.firstRows(cls),
+        links: cls ? linksOf(cls, false) : FIRST_LINKS.map(function (l) { return { label: l, url: '' }; }) }
+      : { isNew: false, label: cls.label || '', time: cls.time || '', place: cls.place || '', note: cls.note || '', overview: cls.overview || '', project: cls.project || '', rows: withInit(rowsOf(cls)), links: linksOf(cls, true) };
     drawClass();
   }
 
@@ -128,7 +134,7 @@
     $('pc-title').textContent = form.isNew ? 'New class' : 'The class';
     $('btn-pc-new').classList.toggle('hidden', form.isNew || !D.may());
     $('btn-pc-save').textContent = form.isNew ? 'Create the class' : 'Save the class';
-    [['pc-label', 'label'], ['pc-time', 'time'], ['pc-place', 'place'], ['pc-note', 'note']].forEach(function (x) { $(x[0]).value = form[x[1]]; });
+    BOXES.forEach(function (x) { $(x[0]).value = form[x[1]]; });
     drawRows(); drawLinks(); drawPay();
     ['btn-pc-save', 'btn-pc-date', 'btn-pc-link'].forEach(function (id) { $(id).classList.toggle('hidden', !D.may()); });
   }
@@ -158,7 +164,7 @@
 
   /** What is in the boxes now: filling in by the browser does not always say so. */
   function collect() {
-    [['pc-label', 'label'], ['pc-time', 'time'], ['pc-place', 'place'], ['pc-note', 'note']].forEach(function (x) { form[x[1]] = $(x[0]).value; });
+    BOXES.forEach(function (x) { form[x[1]] = $(x[0]).value; });
     D.each('#pc-dates .pc-d', function (e) { form.rows[Number(e.getAttribute('data-i'))][e.getAttribute('data-f')] = e.value; });
     D.each('#pc-links .pc-l', function (e) { form.links[Number(e.getAttribute('data-i'))][e.getAttribute('data-f')] = e.value; });
   }
@@ -198,7 +204,7 @@
       if (r.pay) m.pay = r.pay;
       if (r.where) m.where = r.where;
     });
-    return { termId: P.termOf(days.startDate), label: label, time: form.time.trim() || null, place: form.place.trim() || null, note: form.note.trim() || null, startDate: days.startDate, targetInitiation: days.targetInitiation || null, meetings: meetings, links: n ? links : null };
+    return { termId: P.termOf(days.startDate), label: label, time: form.time.trim() || null, place: form.place.trim() || null, note: form.note.trim() || null, overview: form.overview.trim() || null, project: form.project.trim() || null, startDate: days.startDate, targetInitiation: days.targetInitiation || null, meetings: meetings, links: n ? links : null };
   }
 
   function save() {
@@ -260,7 +266,7 @@
     // Whoever was de-pledged goes back into a class only when they are ticked one by one.
     $('btn-su-all').addEventListener('click', function () { D.each('#su-list .su-cb', function (c) { c.checked = c.checked || !waiting.some(function (w) { return w.gone && w.uid === c.value; }); }); });
     $('btn-su-again').addEventListener('click', function () { D.setStatus('su-status', ''); loadWaiting(); });
-    [['pc-label', 'label'], ['pc-time', 'time'], ['pc-place', 'place'], ['pc-note', 'note']].forEach(function (x) { $(x[0]).addEventListener('input', function () { form[x[1]] = this.value; dirty = true; }); });
+    BOXES.forEach(function (x) { $(x[0]).addEventListener('input', function () { form[x[1]] = this.value; dirty = true; }); });
     $('btn-pc-date').addEventListener('click', function () {
       // Never the key of a day that was removed: its roll would be there already.
       var d = D.get(), used = form.rows.map(function (r) { return r.key; }).concat(form.isNew ? [] : Object.keys((d.classes[d.classId] || {}).meetings || {}), form.isNew ? [] : Object.keys(d.marks || {}));

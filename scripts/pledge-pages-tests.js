@@ -67,13 +67,17 @@ function texts(p, sel) { return p.all(sel).map(function (e) { return e.textConte
   eq('Home: the rules let him read all of it', s.no, []);
   eq('Home: this week, and nothing about a week that was sent; the first week was not', [p.text('week-now'), p.text('week-now-note'), texts(p, '#week-missed a')], ['This week, Feb 15 to 21', 'Not sent yet', ['Feb 1 to 7Not sent yet']]);
   eq('Home: a week that was missed opens itself', p.all('#week-missed a')[0].href, 'pledge-week?week=2027-02-01');
-  eq('Home: the next day, its own place and what to bring', p.text('class-next'), 'Meeting 2Sun, Feb 21, 6 PM, Room 5Bring a pen.Bring $160.');
-  eq('Home: his numbers', rows(p, 'pledge-grid'), ['Coffee chats with brothers2 of 40', 'Coffee chats with exec1 of 1', 'Coffee chats with alumni1 of 3', 'Events1', 'Service hours3 of 8, 2 waiting', 'Different service events1 of 3', 'Meetings1 of 2', 'Paid$30 of $325']);
+  eq('Home: the next day, its own place and what to bring', p.text('class-next'), 'Meeting 2Sun, Feb 21, 6 PM, Room 5Bring a pen.Can\u2019t come, or coming late? Tell the Marshal as soon as you know.Bring $160.');
+  eq('Home: his numbers', rows(p, 'pledge-grid'), ['Coffee chats with brothers2 of 40', 'Coffee chats with exec1 of 1', 'Coffee chats with alumni1 of 3', 'Events1', 'Service hours3 of 12, 2 waiting', 'Internal service hours0 of 4', 'Meetings1 of 2', 'Paid$30 of $325']);
   eq('Home: all the dates, and only links with an address', [rows(p, 'class-dates'), texts(p, '#class-links a')], [['First meetingThu, Feb 4', 'Meeting 1 ($30)Sun, Feb 7', 'Meeting 2 ($160)Sun, Feb 21', 'Initiation ($135)Fri, Apr 9'], ['Packet']]);
   eq('Home: no calendar, no standing of a brother, no votes and excuses', [p.hidden('calendar-card'), p.hidden('stat-grid'), p.hidden('qa-voting'), p.hidden('qa-excuse'), p.hidden('qa-service'), p.text('greeting-term')], [true, true, true, true, false, 'Spring 2027 PC']);
   ok('Home: nothing about the vote on pledges', !/vote|favorable|ballot/i.test(p.text('week-form-card') + p.text('class-next-card') + p.text('greeting-card')));
   s = await homeAs('B1'); eq('Home of a brother: none of it, and the calendar', [s.p.hidden('week-form-card'), s.p.hidden('class-next-card'), s.p.hidden('class-dates-card'), s.p.hidden('pledge-grid'), s.p.hidden('calendar-card')], [true, true, true, true, false]);
   s = await homeAs('GONE'); eq('Home: de-pledged: no class, and nothing of it', [s.no, /not in a pledge class/.test(s.p.text('class-next')), s.p.hidden('class-dates-card'), rows(s.p, 'pledge-grid').length], [[], true, true, 2]);
+  eq('Home: nothing written about the semester or the PD project: no empty card', [p.hidden('class-overview-card'), p.hidden('class-project-card')], [true, true]);
+  w = world(); w.pledgeClasses[CLS].overview = 'Coffee chats\nPD project <b>'; w.pledgeClasses[CLS].project = '  Pick one topic.  '; w.pledgeAttendance[CLS].m1.P1 = { present: false, excused: true }; w.pledgeAttendance[CLS].m0.P1 = { present: true, late: true }; s = await homeAs('P1', w);
+  eq('Home: what the Marshal wrote, as typed, and never as markup', [s.p.hidden('class-overview-card'), s.p.text('class-overview'), s.p.hidden('class-project-card'), s.p.text('class-project')], [false, 'Coffee chats\nPD project <b>', false, 'Pick one topic.']);
+  eq('Home: late and excused are said', rows(s.p, 'pledge-grid').filter(function (r) { return /^Meetings/.test(r); }), ['Meetings1 of 2, 1 late, 1 excused']);
   s = await homeAs('P1', null, { now: '2027-01-25T12:00:00' }); eq('Home before the first week: when it starts', [s.p.text('week-now'), s.p.text('week-now-note'), s.p.all('#week-missed a').length], ['Weekly form', 'Starts Mon, Feb 1', 0]);
   s = await homeAs('P1', null, { now: '2027-02-23T12:00:00' }); ok('Home: money that is late', /\$160 was due Sun, Feb 21\./.test(s.p.text('class-next')));
   s = await homeAs('P1', null, { off: function (k, p) { return /^ledger/.test(p); } }); eq('Home: the payments cannot be read: nothing is said about them', [rows(s.p, 'pledge-grid').some(function (r) { return /Paid/.test(r); }), /\$/.test(s.p.text('class-next'))], [false, false]);
@@ -183,7 +187,7 @@ function texts(p, sel) { return p.all(sel).map(function (e) { return e.textConte
   s = await open('marshal', 'AUNT'); p = s.p;
   eq('Dashboard: everything is read with pledges alone', s.no, []);
   function row(p, uid) { var r = p.all('#rd-tbody .pl-row').filter(function (t) { return by({ all: function () { return t.querySelectorAll('.pl-open'); } }, '', { uid: uid }); })[0]; return r && r.children.slice(0, 9).map(function (c) { return c.textContent; }); }
-  eq('Dashboard: a pledge\'s numbers are the ones on his Home', row(p, 'P1'), ['Pat PledgeFood: No nuts', '2/40', '1/1', '1/3', '1', '3/81/3 events', '1/2', '$30/$325', 'Not yet']);
+  eq('Dashboard: a pledge\'s numbers are the ones on his Home', row(p, 'P1'), ['Pat PledgeFood: No nuts', '2/40', '1/1', '1/3', '1', '3/120/4 internal', '1/2', '$30/$325', 'Not yet']);
   eq('Dashboard: somebody who is Active already: no payment, and the page works; de-pledged: not on it', [row(p, 'DONE')[7], row(p, 'GONE'), p.all('.pl-row').length], ['\u2014', undefined, 3]);
   await p.click(by(p, '.pl-open', { uid: 'P1' })); x = p.text('pl-P1');
   ok('Dashboard: opened: each week with who, what and when', /Feb 8 to 14Sent Sun, Feb 14Brothers: Bo Brother, Rory RegentAlumni: Old TimerEvents: TriviaWrote: I work on Mondays/.test(x) && /Feb 15 to 21Not sent/.test(x));
@@ -211,8 +215,9 @@ function texts(p, sel) { return p.all(sel).map(function (e) { return e.textConte
   s = await open('marshal', 'AUNT'); p = s.p; function mk(uid, v) { return p.click(by(p, '.mk', { uid: uid, v: v })); }
   eq('Roll: the last meeting that has been', p.$('ma-meeting').value, 'm1');
   w = world(); w.pledgeClasses[CLS].meetings.m2.date = '2027-02-17'; x = await open('marshal', 'AUNT', w); eq('Roll: today\'s meeting', x.p.$('ma-meeting').value, 'm2');
-  s.db.put('pledgeAttendance/' + CLS + '/m1/P2', { present: false, markedBy: 'AD' }); await mk('P1', '1'); await p.click('btn-ma-save');
-  eq('Roll: only what was marked here is written, Absent for whoever has no mark; what another phone saved stays', [s.no, s.db.get('pledgeAttendance/' + CLS + '/m1/P1/present'), s.db.get('pledgeAttendance/' + CLS + '/m1/P2'), s.db.get('pledgeAttendance/' + CLS + '/m1/DONE/present')], [[], true, { present: false, markedBy: 'AD' }, false]);
+  s.db.put('pledgeAttendance/' + CLS + '/m1/P2', { present: false, markedBy: 'AD' }); eq('Roll: four marks for each pledge, everybody starts as Unexcused', [p.all('.mk').filter(function (b) { return b.getAttribute('data-uid') === 'P2'; }).map(function (b) { return b.textContent; }), p.all('.mk').filter(function (b) { return b.getAttribute('data-uid') === 'DONE' && b.getAttribute('aria-pressed') === 'true'; }).map(function (b) { return b.textContent; })], [['Present', 'Late', 'Excused', 'Unexcused'], ['Unexcused']]);
+  await mk('P1', 'present'); await p.click('btn-ma-save');
+  eq('Roll: only what was marked here is written, Unexcused for whoever has no mark; what another phone saved stays', [s.no, s.db.get('pledgeAttendance/' + CLS + '/m1/P1/present'), s.db.get('pledgeAttendance/' + CLS + '/m1/P2'), s.db.get('pledgeAttendance/' + CLS + '/m1/DONE/present')], [[], true, { present: false, markedBy: 'AD' }, false]);
 
   // ── Set up: letting them in ──
   s = await open('marshal', 'AUNT'); p = s.p;
@@ -267,7 +272,19 @@ function texts(p, sel) { return p.all(sel).map(function (e) { return e.textConte
   s = await open('marshal', 'AUNT'); p = s.p; await p.click(by(p, '.pc-drop', { i: '2' })); s.db.put('pledgeAttendance/' + CLS + '/m2', { P1: { present: true, markedBy: 'AD' } }); await p.click('btn-pc-save');
   eq('Class: a date whose roll was saved on another phone meanwhile is not removed', [p.text('pc-status'), s.db.get('pledgeClasses/' + CLS + '/meetings/m2/title')], ['"Meeting 2" has a saved roll, so it cannot be removed. Reload the page.', 'Meeting 2']);
   s = await open('marshal', 'AUNT'); p = s.p; await p.click(by(p, '.pc-drop', { i: '2' })); await p.click('btn-pc-date'); await f('.pc-d', 2, 'title', 'Retreat'); await f('.pc-d', 2, 'date', '2027-02-26'); await p.click('btn-pc-save'); eq('Class: a new date never gets the key of one that was removed', [p.text('pc-status'), Object.keys(s.db.get('pledgeClasses/' + CLS + '/meetings')).sort()], ['Saved.', ['init', 'm0', 'm1', 'm3']]);
-  s = await open('marshal', 'AUNT'); p = s.p; await p.click(by(p, '.mk', { uid: 'P1', v: '1' })); await type(p, 'pc-place', 'Room 9'); await p.click('btn-pc-save'); eq('Class: saving it leaves the marks of the roll that are not saved yet', [p.text('pc-status'), by(p, '.mk', { uid: 'P1', v: '1' }).classList.contains('selected')], ['Saved.', true]);
+  // Late and excused: what is stored, and what the class table says. Standards sees the word and no buttons.
+  s = await open('marshal', 'AUNT'); p = s.p; await p.click(by(p, '.mk', { uid: 'P1', v: 'late' })); await p.click(by(p, '.mk', { uid: 'P2', v: 'excused' })); await p.click('btn-ma-save');
+  eq('Roll: late is there, excused is not, and both are stored', [s.no, ['P1/present', 'P1/late', 'P2/present', 'P2/excused', 'DONE/present', 'DONE/excused'].map(function (k) { return s.db.get('pledgeAttendance/' + CLS + '/m1/' + k); })], [[], [true, true, false, true, false, null]]);
+  eq('Roll: ... and the class says so', [row(p, 'P1')[6], row(p, 'P2')[6]], ['2/21 late', '1/21 excused']);
+  await p.click(by(p, '.mk', { uid: 'P1', v: 'present' })); await p.click('btn-ma-save'); eq('Roll: corrected to Present, the late is gone', [s.db.get('pledgeAttendance/' + CLS + '/m1/P1/present'), s.db.get('pledgeAttendance/' + CLS + '/m1/P1/late'), row(p, 'P1')[6]], [true, null, '2/2']);
+  w = world(); w.pledgeAttendance[CLS].m1.P1 = { present: false, excused: true }; s = await open('marshal', 'ST', w); eq('Roll: Standards reads it', [s.p.all('.mk').length, texts(s.p, '#ma-list li').filter(function (r) { return /^Pat/.test(r); })], [0, ['Pat PledgeExcused']]);
+  // The two texts of the class.
+  s = await open('marshal', 'AUNT'); p = s.p; await type(p, 'pc-overview', ' Coffee chats\nNational exam '); await type(p, 'pc-project', 'Pick one topic.'); await p.click('btn-pc-save');
+  eq('Class: the overview and the PD project are saved', [s.no, p.text('pc-status'), s.db.get('pledgeClasses/' + CLS + '/overview'), s.db.get('pledgeClasses/' + CLS + '/project')], [[], 'Saved.', 'Coffee chats\nNational exam', 'Pick one topic.']);
+  await type(p, 'pc-overview', ''); await p.click('btn-pc-save'); eq('Class: emptied, it is gone', [s.db.get('pledgeClasses/' + CLS + '/overview'), s.db.get('pledgeClasses/' + CLS + '/project')], [null, 'Pick one topic.']);
+  await p.click('btn-pc-new'); eq('New class: starts with the texts of the one before', [p.$('pc-overview').value, p.$('pc-project').value], ['', 'Pick one topic.']);
+  w = world(); w.pledgeClasses = {}; w.pledges = {}; s = await open('marshal', 'AUNT', w); eq('The very first class: a row for the handout and one for the contact sheet', [0, 1].map(function (i) { return [by(s.p, '.pc-l', { i: String(i), f: 'label' }).value, by(s.p, '.pc-l', { i: String(i), f: 'url' }).value]; }), [['PNM handout', ''], ['Contact sheet', '']]);
+  s = await open('marshal', 'AUNT'); p = s.p; await p.click(by(p, '.mk', { uid: 'P1', v: 'present' })); await type(p, 'pc-place', 'Room 9'); await p.click('btn-pc-save'); eq('Class: saving it leaves the marks of the roll that are not saved yet', [p.text('pc-status'), by(p, '.mk', { uid: 'P1', v: 'present' }).classList.contains('selected')], ['Saved.', true]);
   s = await open('marshal', 'AUNT'); p = s.p; await f('.pc-d', 2, 'date', '2027-02-17'); await p.click('btn-pc-save'); eq('Class: a day moved to today: Meetings is on it', [p.text('pc-status'), p.$('ma-meeting').value], ['Saved.', 'm2']);
   s = await open('marshal', 'AUNT'); p = s.p; await pick(p, 'ma-meeting', 'm0'); await f('.pc-d', 2, 'date', '2027-02-17'); await p.click('btn-pc-save'); eq('Class: ... but one that was picked stays', p.$('ma-meeting').value, 'm0');
   s = await open('marshal', 'AUNT'); p = s.p; p.later(4 * 86400000); await p.click('tab-roll'); eq('Roll: the page was open since the last meeting: today\'s is picked', p.$('ma-meeting').value, 'm2');

@@ -59,7 +59,7 @@
     { key: 'service', title: 'Service', source: 'Standards Board procedures XI–XIII; hours set by the chapter', fields: [
       ['service.hoursRequired', 'Brother hours per term', 'num'], ['service.internalRequired', 'Of those, internal', 'num'], ['service.externalRequired', 'Of those, external', 'num'],
       ['service.kindsFrom', 'First term internal and external count (like S27)', 'term'],
-      ['service.pnmHours', 'PNM hours', 'num'], ['service.pnmEvents', 'PNM different service events', 'int'], ['service.pnmEventsFrom', 'First term PNM events count (like S27)', 'term'], ['service.perHourShort', 'Demerits per hour short (next term)', 'num'],
+      ['service.pnmHours', 'PNM hours', 'num'], ['service.pnmInternal', 'Of those, internal (PNM)', 'num'], ['service.pnmEvents', 'PNM different service events', 'int'], ['service.pnmEventsFrom', 'First term PNM events count (like S27)', 'term'], ['service.perHourShort', 'Demerits per hour short (next term)', 'num'],
       ['service.extraHourErases', 'Demerits erased per extra hour', 'num']] },
     { key: 'pd', title: 'PD hours', source: 'Passed by the chapter; not in the bylaws text yet. Pledges owe none.', fields: [
       ['pd.fromTerm', 'First term they count (like S27)', 'term'], ['pd.hoursRequired', 'Brother hours per term', 'num'],
@@ -134,6 +134,7 @@
     });
     var sv = next.service || {};
     if (!problem && gkey === 'service' && sv.internalRequired + sv.externalRequired > sv.hoursRequired) problem = 'Internal and external hours together are more than the hours per term.';
+    if (!problem && gkey === 'service' && sv.pnmInternal > sv.pnmHours) problem = 'The internal hours of a PNM are more than the PNM hours.';
     if (problem) return setStatus('pol-status-' + gkey, problem, 'error');
     if (!changes.length) return setStatus('pol-status-' + gkey, 'Nothing changed.');
     store('policy', next, gkey, 'pol-status-' + gkey, 'Why is this changing? (kept in the history)\n\n' + changes.join('\n'), 'Saved.');

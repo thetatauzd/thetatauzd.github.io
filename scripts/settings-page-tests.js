@@ -168,6 +168,7 @@ function history(db) { return Object.values(db.get('settings/history') || {}).ma
   eq('a typed 0 is a number, and a number that was never stored counts as 0', [p.text('et-status'), db.get('settings/eventTypes/chapter/unexcused'), db.get('settings/eventTypes/lockin/attended'), db.get('settings/eventTypes/car_wash/excused'), p.text('pk-status'), db.get('settings/pdKinds/workshop/hours')], ['Saved.', 0, -2, 0, 'Saved. Entries already sent keep their hours.', 0]);
   p = await open(makeDb(world())); p.box('service.internalRequired').value = '0'; p.box('service.externalRequired').value = '0.5'; await p.save('service');
   eq('0 and a part of an hour are numbers', [p.says('service'), p.db.get('settings/policy/service/internalRequired'), p.db.get('settings/policy/service/externalRequired')], ['Saved.', 0, 0.5]);
+  p = await open(makeDb(world())); p.box('service.pnmInternal').value = '13'; await p.save('service'); eq('more internal hours than a PNM owes at all: not saved', [p.says('service'), p.db.get('settings/policy/service/pnmInternal')], ['The internal hours of a PNM are more than the PNM hours.', null]);
 
   // ── Two saves right after each other, and saves that do not work ──
   db = makeDb(world()); p = await open(db); p.box('warningThreshold').value = '6'; p.box('dues.amount').value = '275';

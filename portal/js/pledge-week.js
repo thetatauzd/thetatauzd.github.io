@@ -188,7 +188,7 @@
       weeks = P.fillable(d.cls, d.forms, today()); first = P.weeks(d.cls)[0];
       if (!weeks.length) return no(first && today() < first.from ? 'The first weekly form opens on ' + P.say(first.from) + '.' : 'No week is open right now.');
       svc = C.serviceSummary(d.service, d.settings, { pnm: true, term: d.term });
-      $('pw-service').textContent = 'Service hours: ' + svc.approvedHours + ' of ' + svc.hoursRequired + (svc.pendingHours ? ', ' + svc.pendingHours + ' waiting' : '') + '.';
+      $('pw-service').textContent = 'Service hours: ' + svc.approvedHours + ' of ' + svc.hoursRequired + (svc.internalRequired ? ', ' + svc.internalHours + ' of ' + svc.internalRequired + ' internal' : '') + (svc.pendingHours ? ', ' + svc.pendingHours + ' waiting' : '') + '.';
       open(weeks.filter(function (w) { return w.key === asked; })[0] || weeks[0]);
       no(''); $('page-body').classList.remove('hidden');
       $('pw-week').addEventListener('change', function () { var v = this.value; open(weeks.filter(function (w) { return w.key === v; })[0]); });

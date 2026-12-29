@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brother Portal – Pledge dashboard</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=103"></script>
+  <script src="js/wall.js?v=104"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=103">
+  <link rel="stylesheet" href="css/portal.css?v=104">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -128,6 +128,9 @@
         <ul class="pc-rows" id="pc-dates"></ul>
         <button type="button" class="btn secondary btn-small" id="btn-pc-date">Add a date</button>
         <p class="step-hint" id="pc-pay"></p>
+        <h3 class="sub-head">Text for the pledges</h3>
+        <label class="field-label" for="pc-overview">Semester overview</label><textarea id="pc-overview" class="field" rows="6" maxlength="4000"></textarea>
+        <label class="field-label" for="pc-project">PD project</label><textarea id="pc-project" class="field" rows="6" maxlength="4000"></textarea>
         <h3 class="sub-head">Links for the pledges</h3>
         <ul class="pc-rows" id="pc-links"></ul>
         <button type="button" class="btn secondary btn-small" id="btn-pc-link">Add a link</button>
@@ -141,15 +144,15 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=103"></script>
-  <script src="js/auth.js?v=103"></script>
-  <script src="js/ops-core.js?v=103"></script>
-  <script src="js/ops-db.js?v=103"></script>
-  <script src="js/calendar-core.js?v=103"></script>
-  <script src="js/pledge-core.js?v=103"></script>
-  <script src="js/portal-links-core.js?v=103"></script>
-  <script src="js/regent-mail.js?v=103"></script>
-  <script src="js/marshal-setup.js?v=103"></script>
-  <script src="js/marshal.js?v=103"></script>
+  <script src="js/firebase-config.js?v=104"></script>
+  <script src="js/auth.js?v=104"></script>
+  <script src="js/ops-core.js?v=104"></script>
+  <script src="js/ops-db.js?v=104"></script>
+  <script src="js/calendar-core.js?v=104"></script>
+  <script src="js/pledge-core.js?v=104"></script>
+  <script src="js/portal-links-core.js?v=104"></script>
+  <script src="js/regent-mail.js?v=104"></script>
+  <script src="js/marshal-setup.js?v=104"></script>
+  <script src="js/marshal.js?v=104"></script>
 </body>
 </html>

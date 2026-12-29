@@ -15,7 +15,7 @@ It replaces the Google Form of each week and the spreadsheet the answers were ty
 ## What a pledge sees
 **Home** (`index.html`, `js/home-pledge.js`), instead of the brother cards: the **Weekly form** card (this week first, then every open week that was
 not sent), **Next** (day, time, place, what to bring, what to pay), their numbers (coffee chats with brothers, exec and alumni, events, service
-hours, different service events, meetings, paid), all dates, the links of the class, then the pages of their menu. Not in a class yet: one
+hours with how many are internal, meetings with late and excused, paid), the semester overview and the PD project in the Marshal's words, all dates, the links of the class, then the pages of their menu. Not in a class yet: one
 line says who puts them in it.
 
 **Weekly form** (`pledge-week.html`, `js/pledge-week.js`): one week at a time, Monday to Sunday. Tick the brothers they had a coffee chat with
@@ -35,17 +35,17 @@ nobody can send, and whoever was ill is locked out.
 For holders of `pledges`; `standards` holders see the same and change nothing.
 - **Class**: one row per pledge. **Open** shows each week (who, what, when sent), the exam ticks, **Initiated** and **De-pledge**.
 - **Weekly form**: who has sent it, what they wrote, **Close** / **Open again**, the events of the week, and **Get events from the calendar**.
-- **Meetings**: the roll. Two people can take it on two phones: only what was tapped on a phone is written from it.
-- **Set up**: who waits to be let in, the sign-up code, and the class: name, time, place, note, dates with what to pay, links. **New class** starts
+- **Meetings**: the roll, Present, Late, Excused or Unexcused. Late counts as there. Two people can take it on two phones: only what was tapped on a phone is written from it.
+- **Set up**: who waits to be let in, the sign-up code, and the class: name, time, place, note, dates with what to pay, the semester overview, the PD project, links. **New class** starts
   with the rows of the class before, without their days. Everything can be changed later, except that a date with a saved roll stays.
 
 ## Data
 | Path | Holds | Read | Write |
 |---|---|---|---|
-| `pledgeClasses/{id}` | plus `time`, `place`, `note`, `links/{key}: { label, url, order }`; a meeting gains `pay`, `where`, `order`; `init` is the initiation | plus a pledge of that class | as before |
+| `pledgeClasses/{id}` | plus `time`, `place`, `note`, `overview`, `project`, `links/{key}: { label, url, order }`; a meeting gains `pay`, `where`, `order`; `init` is the initiation | plus a pledge of that class | as before |
 | `pledgeForms/{classId}/{monday}` | `closed`, `events/{key}: { title, date }`, `updatedBy`, `updatedAt`. No record: the week is open and has no list | `pledges`, `standards`, admin; a pledge of that class | `pledges`, admin |
 | `pledgeWeeks/{classId}/{uid}/{monday}` | `chats/{uid}: true or 'exec'`, `alumni`, `events/{key}: true`, `other`, `note`, `diet`, `sentAt` | `pledges`, `standards`, admin; self | self while a pledge of that class and the week is not closed; an admin deletes them with the account |
-| `pledgeAttendance/{classId}/{m}/{uid}` | as before | plus self | as before |
+| `pledgeAttendance/{classId}/{m}/{uid}` | plus `late` (with `present: true`) and `excused` (with `present: false`) | plus self | as before |
 | `ledger/{term}/{uid}` | as before | plus `pledges` holders, while that person's status is `pnm` | as before |
 | `users/{uid}`, `directory/{uid}`, `statusHistory/{uid}/{id}` | as before | as before | plus `pledges` holders: only a waiting sign-up that asked for Pledge, only into `pnm`, same name and email, no positions, no capabilities, never themselves |
 
@@ -55,7 +55,7 @@ For holders of `pledges`; `standards` holders see the same and change nothing.
 - `js/pledge-core.js` (`PledgeCore`, pure) works out everything both sides show, so a pledge and the Marshal always see the same number.
 - Each brother and each alumnus counts once in the semester. `'exec'` is stored with the chat, so it still counts as one after elections.
 - Goals: `policy.pledge.chats` 40 and `alumniChats` 3 (the numbers of the Fall 2026 sheet); exec is everybody who holds one of the seven positions.
-- **Ready** stays the bylaws' list: hours, now at 3 different events (`policy.service.pnmEvents`, from S27), weeks, exams. Coffee chats are not in it.
+- **Ready** stays the bylaws' list: hours (12, at least 4 internal: `policy.service.pnmHours`, `pnmInternal`, from S27), weeks, exams. Coffee chats are not in it.
 - The next payment is the first date by which the sums to pay add up to more than what was paid or waived.
 
 ## Calendar list

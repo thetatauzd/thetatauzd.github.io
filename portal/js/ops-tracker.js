@@ -145,7 +145,7 @@
     // The extra-hour credit comes from the settings for this term, which may give none (0).
     var erases = Number((p.service || {}).extraHourErases) || 0;
     $('st-explain').textContent = 'Warning at ' + p.warningThreshold + ', bad standing at ' + p.badStandingThreshold + '.' +
-      (erases > 0 ? ' Each service hour past ' + svc.hoursRequired + (svc.kinds ? ' erases ' + demeritsWord(erases) + ' once your ' + svc.internalRequired + ' internal and ' + svc.externalRequired + ' external hours are done.' : ' erases ' + demeritsWord(erases) + '.') : '') +
+      (erases > 0 ? ' Each service hour past ' + svc.hoursRequired + (svc.kinds ? ' erases ' + demeritsWord(erases) + ' once your ' + C.serviceKindsAsked(svc).replace('at least ', '') + ' hours are done.' : ' erases ' + demeritsWord(erases) + '.') : '') +
       ' A buy-out fine resets you to 0.' + (past || isPnm || !owes ? '' : (pdCosts ? ' Service and PD shortfalls are added next term.' : ' Service shortfalls are added next term.'));   // pledge rules carry none
     var kv = [['Carried in from last term', dem.rolloverPoints]];
     Object.keys(dem.perType).forEach(function (t) {
