@@ -194,7 +194,7 @@
 
   /** An update saved since the page loaded it (another tab, an officer, the brother): nothing is written. */
   function stale(officer) {
-    var e = new Error(officer ? 'His update was saved again since this page opened (by him or another officer). Reload the page to see it. Nothing was saved.'
+    var e = new Error(officer ? 'This update was saved again since the page opened (by the brother or another officer). Reload the page to see it. Nothing was saved.'
       : 'Your update was saved again since this page opened (in another tab, or by an officer). Reload the page to see it. Nothing was saved.');
     e.stale = true;
     throw e;

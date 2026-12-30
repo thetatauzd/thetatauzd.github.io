@@ -41,9 +41,9 @@
   var C = global.OpsCore, A = global.PortalAuth, P = global.PortalOps, M = global.PortalMembers, R = global.PortalRoster;
   var esc = C.esc;
   var TREASURER = 'Dues already paid: reverse the payment and the charge on the Treasurer page, then refund or record it.';
-  var STALE_STATUS = 'His status changed since this page loaded. Reload the page.';
-  var STALE_EA = 'His Early Alumnus request or decision changed since this page loaded. Reload the page.';
-  var WHY = { update: 'his update', graduated: 'graduation passed', 'early alumnus': 'Early Alumnus approved' };
+  var STALE_STATUS = 'This status changed since the page loaded. Reload the page.';
+  var STALE_EA = 'This Early Alumnus request or decision changed since the page loaded. Reload the page.';
+  var WHY = { update: 'from the update', graduated: 'graduation passed', 'early alumnus': 'Early Alumnus approved' };
   var TABS = ['status', 'sent', 'notsent', 'list'];
 
   var me = null, S = null, current = null;
@@ -259,15 +259,15 @@
       ? 'The status history cannot be read with your access, so the ' + (phase === 'before' ? 'changes at Start' : 'changes to apply') + ' cannot be listed here. An admin sees them.'
       : 'Part of the updates cannot be read yet, so the status changes cannot be worked out.';
     else if (phase === 'before') hint = 'Start on Semester Setup applies these when ' + C.termName(T) + ' starts. Nothing to do here.';
-    else hint = 'Each one comes from an update sent, or an Early Alumnus approval, after his status last changed.' +
-      (isAdmin() ? ' Apply changes his status and logs it in his status history.' : ' An admin applies them.');
+    else hint = 'Each one comes from an update sent, or an Early Alumnus approval, after the last status change.' +
+      (isAdmin() ? ' Apply changes the status and logs it in the status history.' : ' An admin applies them.');
     $('apply-hint').textContent = hint;
     if (!changes) { $('apply-list').innerHTML = ''; return; }
     $('apply-list').innerHTML = changes.length ? changes.map(function (c) {
       // "Graduating" before the graduation term on his profile: leaving early is an Early Alumnus vote (as the Start preview shows it)
       var grad = C.alumniBeforeGrad(c, data.profiles[c.uid], T);
       var meta = '<span>Now ' + esc(statusLabel(c.from)) + '</span><span>' + esc(C.cap(WHY[c.why] || c.why)) + (c.since ? ' ' + esc(C.shortDate(c.since)) : '') + '</span>';
-      var note = grad ? '<p class="stack-row-note">His profile says he graduates in ' + esc(C.termName(grad)) + '. Leaving before graduation is an Early Alumnus vote with its fee: check with him before ' + (phase === 'before' ? 'Start' : 'you apply it') + '.</p>' : '';
+      var note = grad ? '<p class="stack-row-note">The profile says graduation is in ' + esc(C.termName(grad)) + '. Leaving before graduation is an Early Alumnus vote with its fee: check with the brother before ' + (phase === 'before' ? 'Start' : 'you apply it') + '.</p>' : '';
       var btn = phase === 'during' && isAdmin() ? '<div class="bu-actions"><button type="button" class="btn apply-btn" data-uid="' + esc(c.uid) + '">Apply</button></div>' : '';
       return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + who(c.uid) + '</span><span class="stack-row-key">' + pill(statusLabel(c.to), grad ? 'warn' : 'info') + '</span></div>' +
         '<div class="stack-row-meta">' + meta + '</div>' + note + btn + '</li>';
@@ -283,7 +283,7 @@
     var c = ledger ? C.termDuesCharge(C.ledgerSummary(ledger[uid] || {}, S), T) : null;
     if (!c) return '';
     if ((Number(c.paid) || 0) > 0.005 || (Number(c.carried) || 0) > 0.005) return TREASURER;
-    return 'His ' + C.termName(T) + ' dues are still charged: reverse them on the Treasurer page if he no longer owes them.';
+    return C.termName(T) + ' dues are still charged: reverse them on the Treasurer page if they are no longer owed.';
   }
 
   function eaForm(i, uid, buttons) {
@@ -298,7 +298,7 @@
     var hint;
     if (!reqs) hint = 'The Early Alumnus decisions cannot be read yet, so the requests are not listed.';
     else if (phase === 'after') hint = 'A later semester has started, so these can no longer be decided here.';
-    else hint = 'After the chapter votes, enter the meeting date and record the result. Approving charges the Early Alumnus fee and reverses his unpaid ' +
+    else hint = 'After the chapter votes, enter the meeting date and record the result. Approving charges the Early Alumnus fee and reverses the unpaid ' +
       C.termName(T) + ' dues in the same step.' + (canApprove() ? '' : ' It writes money, so only admins and finance holders can approve. You can record a denial.');
     $('ea-hint').textContent = hint;
     if (!reqs) { $('ea-list').innerHTML = ''; return; }
@@ -311,7 +311,7 @@
       if (r) meta.push('Meeting ' + C.fmtDate(r.meetingDate));
       if (r && r.decidedByName) meta.push('By ' + r.decidedByName);
       var notes = '';
-      if (r && !row.asked) notes += '<p class="stack-row-note">His update no longer asks for Early Alumnus.</p>';
+      if (r && !row.asked) notes += '<p class="stack-row-note">The update no longer asks for Early Alumnus.</p>';
       var dn = approved ? duesNote(uid) : '';
       if (dn) notes += '<p class="banner ea-note">' + esc(dn) + '</p>';
       var form = '';
@@ -358,7 +358,7 @@
       var d = dir[uid] || {}, c = byUid[uid];
       var next = !changes ? '—' : (c ? statusLabel(c.to) + (phase === 'before' ? ' (' + (WHY[c.why] || c.why) + ')' : '') : 'No change');
       return '<tr data-q="' + esc((name(uid) + ' ' + (d.rollNumber || '')).toLowerCase()) + '"><td>' + who(uid) + '</td><td data-label="Now">' + esc(statusLabel(d.status)) + '</td>' +
-        '<td data-label="His update"><span style="white-space:normal;">' + esc(sentText(uid)) + (canChange(uid) ? ' ' + formLink(uid, 'Change it') : '') + '</span></td><td data-label="' + esc(nextLabel) + '">' + esc(next) + '</td></tr>';
+        '<td data-label="Update"><span style="white-space:normal;">' + esc(sentText(uid)) + (canChange(uid) ? ' ' + formLink(uid, 'Change it') : '') + '</span></td><td data-label="' + esc(nextLabel) + '">' + esc(next) + '</td></tr>';
     }).join('') : '<tr><td class="section-empty" colspan="4">Nobody is asked for an update.</td></tr>';
     filterEveryone();
   }
@@ -438,7 +438,7 @@
     // after it (it may have stayed open), and refuse when the change is gone or different.
     freshChange(uid).then(function (c) {
       if (!sameChange(c, listed)) throw new Error(STALE_STATUS);
-      if (!global.confirm('Change ' + name(uid) + ' from ' + statusLabel(c.from) + ' to ' + statusLabel(c.to) + '? It is logged in his status history.')) { setStatus('apply-status', ''); return null; }
+      if (!global.confirm('Change ' + name(uid) + ' from ' + statusLabel(c.from) + ' to ' + statusLabel(c.to) + '? It is logged in the status history.')) { setStatus('apply-status', ''); return null; }
       setStatus('apply-status', 'Applying…');
       return freshChange(uid).then(function (c2) {
         if (!sameChange(c2, listed)) throw new Error(STALE_STATUS);
@@ -516,7 +516,7 @@
       setStatus('ea-status', 'Saving…');
       return Promise.all([freshEa(uid), sameTermNow(), needLedger ? readNow(['ledger/' + T + '/' + uid]) : null]).then(function (r) {
         if (!sameEa(r[0], row)) throw new Error(STALE_EA);
-        if (needLedger && canon(r[2][0] || null) !== seenLedger) throw new Error('His ' + C.termName(T) + ' charges or payments changed since this page read them. Reload the page.');
+        if (needLedger && canon(r[2][0] || null) !== seenLedger) throw new Error('The ' + C.termName(T) + ' charges or payments changed since this page read them. Reload the page.');
         var write = statusNow ? P.saveUser(uid, { status: 'alumnus' }, me, out.writes) : P.db.ref().update(out.writes);
         return write.then(function () {
           P.logChange(current, 'earlyAlum', uid, name(uid) + ': Early Alumnus ' + decision + ' (' + C.termName(T) + ', meeting ' + meeting + ')', me);
@@ -537,11 +537,11 @@
 
   /** The confirm's line on his chapter dues when they are reversed: what he owed on them, late fees and waivers named. */
   function duesLine(d, t) {
-    if (!(d.owed > 0.005)) return 'It reverses his ' + t + ' dues charge of ' + C.money(d.amount) + ', which was waived, so what he owes does not change.';
+    if (!(d.owed > 0.005)) return 'It reverses the ' + t + ' dues charge of ' + C.money(d.amount) + ', which was waived, so the amount owed does not change.';
     var parts = [];
     if (d.lateFee > 0.005) parts.push('plus ' + C.money(d.lateFee) + ' in late fees');
     if (d.waived > 0.005) parts.push('less ' + C.money(d.waived) + ' waived');
-    return 'It reverses his unpaid ' + t + ' dues of ' + C.money(d.owed) + (parts.length ? ' (' + C.money(d.amount) + ' ' + parts.join(', ') + ')' : '') + '.';
+    return 'It reverses the unpaid ' + t + ' dues of ' + C.money(d.owed) + (parts.length ? ' (' + C.money(d.amount) + ' ' + parts.join(', ') + ')' : '') + '.';
   }
 
   /** What the confirm says: the decision, the money and the status. */
@@ -552,20 +552,20 @@
       lines.push(out.fee ? 'This charges the Early Alumnus fee of ' + C.money(out.fee.amount) + ', due ' + C.fmtDate(out.fee.dueDate) + '.' : 'The Early Alumnus fee is $0, so no fee is charged.');
       if (out.duesReversal && out.dues) lines.push(duesLine(out.dues, t));
       else if (out.duesKept) lines.push(TREASURER);
-      else lines.push('He has no ' + t + ' dues charge, so nothing is reversed.');
+      else lines.push('There is no ' + t + ' dues charge, so nothing is reversed.');
       var others = out.otherDues || [];
       if (others.length) {
-        lines.push('His ' + (others.length === 1 ? 'charge ' : 'charges ') + others.map(function (o) { return o.item + ' (' + C.money(o.owed) + ' owed)'; }).join(', ') +
-          (others.length === 1 ? ' stays' : ' stay') + ': only his ' + t + ' chapter dues are reversed here. Reverse ' + (others.length === 1 ? 'it' : 'them') +
-          ' on the Treasurer page if he no longer owes ' + (others.length === 1 ? 'it' : 'them') + '.');
+        lines.push('The ' + (others.length === 1 ? 'charge ' : 'charges ') + others.map(function (o) { return o.item + ' (' + C.money(o.owed) + ' owed)'; }).join(', ') +
+          (others.length === 1 ? ' stays' : ' stay') + ': only the ' + t + ' chapter dues are reversed here. Reverse ' + (others.length === 1 ? 'it' : 'them') +
+          ' on the Treasurer page if ' + (others.length === 1 ? 'it is' : 'they are') + ' no longer owed.');
       }
-      lines.push(statusNow ? 'His status becomes Alumni now.' : (phase === 'before' ? 'His status becomes Alumni when ' + t + ' starts.' : 'An admin applies his status (Alumni) under Status changes to apply.'));
+      lines.push(statusNow ? 'The status becomes Alumni now.' : (phase === 'before' ? 'The status becomes Alumni when ' + t + ' starts.' : 'An admin applies the status (Alumni) under Status changes to apply.'));
     } else {
       lines.push('Record a denial for ' + name(uid) + ' (meeting ' + C.fmtDate(meeting) + ')?');
-      if (out.feeReversal) lines.push('This reverses his unpaid Early Alumnus fee.');
-      if (out.duesStayReversed) lines.push('His ' + t + ' dues charge is reversed and stays reversed: charge his dues again on the Treasurer page if he owes them.');
-      if (prior && prior.decision === 'approved') lines.push('If his status was changed to Alumni, set it again on User Management.');
-      if (noDues(out)) lines.push('He has no ' + t + ' dues charge: if he owes dues, charge them on the Treasurer page once his status pays them.');
+      if (out.feeReversal) lines.push('This reverses the unpaid Early Alumnus fee.');
+      if (out.duesStayReversed) lines.push('The ' + t + ' dues charge is reversed and stays reversed: charge the dues again on the Treasurer page if they are owed.');
+      if (prior && prior.decision === 'approved') lines.push('If the status was changed to Alumni, set it again on User Management.');
+      if (noDues(out)) lines.push('There is no ' + t + ' dues charge: if dues are owed, charge them on the Treasurer page once the status pays them.');
     }
     return lines;
   }
@@ -577,10 +577,10 @@
   function noDues(out) { return !!out.noDuesCharge && phase === 'during'; }
 
   function doneLine(uid, decision, out, statusNow) {
-    if (decision === 'denied') return 'Recorded: ' + name(uid) + ' is denied Early Alumnus.' + (out.feeReversal ? ' His Early Alumnus fee is reversed.' : '') +
-      (noDues(out) ? ' He has no ' + C.termName(T) + ' dues charge: charge them on the Treasurer page if he owes them.' : '');
+    if (decision === 'denied') return 'Recorded: ' + name(uid) + ' is denied Early Alumnus.' + (out.feeReversal ? ' The Early Alumnus fee is reversed.' : '') +
+      (noDues(out) ? ' There is no ' + C.termName(T) + ' dues charge: charge the dues on the Treasurer page if they are owed.' : '');
     return 'Recorded: ' + name(uid) + ' is approved for Early Alumnus.' + (out.fee ? ' The fee of ' + C.money(out.fee.amount) + ' is charged.' : '') +
-      (out.duesReversal ? ' His unpaid dues are reversed.' : '') + (statusNow ? ' He is now Alumni.' : '') +
+      (out.duesReversal ? ' The unpaid dues are reversed.' : '') + (statusNow ? ' The status is now Alumni.' : '') +
       (phase === 'before' && (out.fee || out.duesReversal) ? ' The ' + C.termName(T) + ' entries show on the Treasurer page once ' + C.termName(T) + ' starts.' : '');
   }
 
@@ -636,9 +636,9 @@
     });
     listSenders().forEach(function (uid) {
       var roll = String((dir[uid] || {}).rollNumber || '').trim(), key = C.rollKey(roll);
-      if (!roll) return notes.push({ uid: uid, text: 'No roll number on his portal account, so he cannot be matched to a Brother List row.' });
-      if (!/^[0-9]{1,6}$/.test(key)) return notes.push({ uid: uid, text: 'The roll number on his portal account is not one the Brother List can hold, so nothing is sent for him. Fix it on User Management.' });
-      if (accounts[key] > 1) return notes.push({ uid: uid, text: 'Another portal account has roll number ' + key + ', so nothing is sent for him. Fix it on User Management.' });
+      if (!roll) return notes.push({ uid: uid, text: 'No roll number on the portal account, so it cannot be matched to a Brother List row.' });
+      if (!/^[0-9]{1,6}$/.test(key)) return notes.push({ uid: uid, text: 'The roll number on the portal account is not one the Brother List can hold, so nothing is sent. Fix it on User Management.' });
+      if (accounts[key] > 1) return notes.push({ uid: uid, text: 'Another portal account has roll number ' + key + ', so nothing is sent. Fix it on User Management.' });
       ask.push({ uid: uid, roll: key });
     });
     bl = { state: 'loading', items: [], notes: notes, sent: [], missing: [] };
@@ -653,8 +653,8 @@
       ask.forEach(function (x) {
         var row = byRoll[x.roll];
         if (!row) return notes.push({ uid: x.uid, text: 'The Brother List script did not answer for roll #' + x.roll + '. Check the Brother List again.' });
-        if (row.result === 'ambiguous') return notes.push({ uid: x.uid, text: 'Roll #' + x.roll + ' is on ' + (Number(row.count) || 2) + ' rows of the Brother List, so nothing is sent for him. Fix the roll numbers there.' });
-        if (row.result === 'bad roll') return notes.push({ uid: x.uid, text: 'The Brother List script cannot match roll #' + x.roll + ', so nothing is sent for him.' });
+        if (row.result === 'ambiguous') return notes.push({ uid: x.uid, text: 'Roll #' + x.roll + ' is on ' + (Number(row.count) || 2) + ' rows of the Brother List, so nothing is sent. Fix the roll numbers there.' });
+        if (row.result === 'bad roll') return notes.push({ uid: x.uid, text: 'The Brother List script cannot match roll #' + x.roll + ', so nothing is sent.' });
         if (row.found !== true) return notes.push({ uid: x.uid, text: 'Roll #' + x.roll + ' is not on the Brother List.' });
         (Array.isArray(row.missing) ? row.missing : []).forEach(function (f) { if (LIST_LABEL[f] && bl.missing.indexOf(f) === -1) bl.missing.push(f); });
         var mark = (data.marks[x.uid] || {}).brotherList;
@@ -716,21 +716,21 @@
     if (it.mark) meta.push('Last sent ' + C.shortDate(it.mark.sentAt) + (it.mark.sentByName ? ' by ' + it.mark.sentByName : ''));
     return '<li class="stack-row bl-row" data-uid="' + esc(it.uid) + '"><div class="stack-row-head"><span class="stack-row-title">' + who(it.uid) + '</span>' +
       (key ? '<span class="stack-row-key">' + key + '</span>' : '') + '</div><div class="stack-row-meta">' + meta.map(function (m) { return '<span>' + esc(m) + '</span>'; }).join('') + '</div>' +
-      (it.nameOk ? '' : '<p class="stack-row-note bl-warn">His Brother List row has another name. Its boxes start unticked: tick a box only if this row is his.</p>') +
+      (it.nameOk ? '' : '<p class="stack-row-note bl-warn">This Brother List row has another name. Its boxes start unticked: tick a box only if it is the right brother.</p>') +
       '<ul class="bl-fields">' + it.changes.map(function (c, j) { return changeHtml(it, i, c, j); }).join('') + '</ul></li>';
   }
 
   function renderList() {
     var st = bl.state, body = '';
     $('list-hint').textContent = st === 'loading' ? 'Reading the Brother List…' : (st === 'ready' || st === 'sent'
-      ? 'Each change compares his update with his row on the Brother List. Untick anything that should not go there, then update. Only the ticked cells are written, and only where the Brother List still shows what you see here.'
+      ? 'Each change compares the update with the row on the Brother List. Untick anything that should not go there, then update. Only the ticked cells are written, and only where the Brother List still shows what you see here.'
       : '');
     $('list-msg').textContent = st === 'unread' || st === 'old' || st === 'error' ? bl.msg : '';
     show('list-msg', st === 'unread' || st === 'old' || st === 'error');
     if (st === 'ready' || st === 'sent') {
       if (bl.missing.length) body += '<p class="card-note">The Brother List has no column for ' + esc(bl.missing.map(function (f) { return LIST_LABEL[f]; }).join(', ')) + ', so it is left out.</p>';
       body += bl.items.length ? '<ul class="stack-list bl-list" id="list-items">' + bl.items.map(itemHtml).join('') + '</ul>'
-        : '<p class="section-empty">Nothing to change: every brother who sent an update matches his Brother List row' + (bl.notes.length ? ', apart from those below.' : '.') + '</p>';
+        : '<p class="section-empty">Nothing to change: every update sent matches the Brother List' + (bl.notes.length ? ', apart from those below.' : '.') + '</p>';
       if (bl.notes.length) {
         body += '<h3 class="bl-sub">Not matched</h3><ul class="stack-list bl-notes">' + bl.notes.map(function (n) {
           return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + who(n.uid) + '</span></div><p class="stack-row-note">' + esc(n.text) + '</p></li>';
@@ -794,7 +794,7 @@
     if (n.refused) parts.push(plural(n.refused, 'cell') + ' ' + (n.refused === 1 ? 'was' : 'were') + ' refused by the Brother List (a rule or protection on the cell) and ' + (n.refused === 1 ? 'was' : 'were') + ' not written.');
     if (n.dropped) parts.push(plural(n.dropped, 'cell') + ' ' + (n.dropped === 1 ? 'was' : 'were') + ' not written: the Brother List still shows the old value. Most likely the BrotherList tab is locked for regent@thetatauzd.org. In the Sheet, under Data, Protect sheets and ranges, let regent@ edit that tab. Then check the Brother List again here and send once more.');
     if (n.formula) parts.push(plural(n.formula, 'cell') + ' ' + (n.formula === 1 ? 'holds a formula on the Brother List and was' : 'hold a formula on the Brother List and were') + ' not written: change ' + (n.formula === 1 ? 'it' : 'them') + ' there by hand.');
-    if (n.rows) parts.push(plural(n.rows, 'brother') + ' no longer matched one row, so nothing was written for ' + (n.rows === 1 ? 'him.' : 'them.'));
+    if (n.rows) parts.push(plural(n.rows, 'brother') + ' no longer matched one row, so nothing was written for ' + (n.rows === 1 ? 'that brother.' : 'them.'));
     if (n.moved) parts.push('The name on ' + plural(n.moved, 'row') + ' changed since you looked, so nothing was written on ' + (n.moved === 1 ? 'it' : 'them') + ': check the Brother List again.');
     if (n.unknown) parts.push(plural(n.unknown, 'cell') + ' got no answer: check the Brother List again.');
     if (partErr) parts.push('The rest was not sent: ' + ((partErr && partErr.message) || 'the Brother List script did not answer.'));

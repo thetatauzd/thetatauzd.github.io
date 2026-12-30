@@ -2013,7 +2013,7 @@
     amount = Math.round(amount * 100) / 100;
     var entries = ledgerEntries || {};
     var sum = ledgerSummary(entries, settings, { asOf: date });
-    if (sum.charges.some(function (c) { return c.item === EARLY_ALUM_ITEM; })) throw new Error('He already has an Early Alumnus fee in ' + termName(term) + '.');
+    if (sum.charges.some(function (c) { return c.item === EARLY_ALUM_ITEM; })) throw new Error('There is already an Early Alumnus fee in ' + termName(term) + '.');
     var c = termDuesCharge(sum, term);
     var reversal = c && canReverseCharge(c) ? { type: 'reversal', reverses: c.key, date: date, note: 'Early Alumnus approved ' + fmtDate(opts.meetingDate) } : null;
     var otherDues = sum.charges.filter(function (x) { return x !== c && isDuesItem(x.item, 'brother'); })
@@ -2309,7 +2309,7 @@
     if (typeof now !== 'string' || !now) throw new Error('Early Alumnus entries need the time (now).');
     if (!isDay(input.meetingDate)) throw new Error('Enter the meeting date.');
     if (input.meetingDate > today) throw new Error('The meeting date cannot be after today.');
-    if (input.decision === 'approved' && prior && prior.decision === 'approved') throw new Error('He is already approved.');
+    if (input.decision === 'approved' && prior && prior.decision === 'approved') throw new Error('This request is already approved.');
     var ledger = isObj(input.ledger) ? input.ledger : {};
     var who = me.name ? String(me.name).slice(0, 200) : '';
     function stamped(entry) {
@@ -2347,9 +2347,9 @@
     // A denial. After an approval (only an admin may change a recorded decision) the fee is undone in the same update.
     if (prior && prior.decision === 'approved') {
       var fees = ledgerSummary(ledger, input.settings, { asOf: today }).charges.filter(function (c) { return c.item === EARLY_ALUM_ITEM; });
-      if (fees.length > 1) throw new Error('He has more than one Early Alumnus fee in ' + termName(term) + '. Fix it on the Treasurer page first, then change the decision.');
+      if (fees.length > 1) throw new Error('There is more than one Early Alumnus fee in ' + termName(term) + '. Fix it on the Treasurer page first, then change the decision.');
       if (fees.length) {
-        if (!canReverseCharge(fees[0])) throw new Error('Something was paid or carried on his Early Alumnus fee. Fix it on the Treasurer page first, then change the decision.');
+        if (!canReverseCharge(fees[0])) throw new Error('Something was paid or carried on the Early Alumnus fee. Fix it on the Treasurer page first, then change the decision.');
         out.feeReversal = { type: 'reversal', reverses: fees[0].key, date: today, note: 'Early Alumnus denied ' + fmtDate(input.meetingDate) };
         writes[base + revKey()] = stamped(out.feeReversal);
       }

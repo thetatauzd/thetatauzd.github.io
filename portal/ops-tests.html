@@ -1196,7 +1196,7 @@
     eq('earlyAlumEntries: refuses a second fee, a bad term, a bad day and a fee setting that is not an amount of 0 or more, each with its own message',
       [eaThrows({ earlyalum_S27: eaFee() }, eaOpts), eaThrows({ fee_ea: eaFee() }, eaOpts), eaThrows({}, { term: 'S2.7', date: '2027-01-20', meetingDate: '2027-01-18' }), eaThrows({}, { term: 'S27', date: '2027-02-30', meetingDate: '2027-01-18' }),
         eaThrows({}, { term: 'S27', date: '2027-01-20', meetingDate: '' }), eaThrows({}, { term: 'S27', date: '2027-01-20', meetingDate: '2027-01-18', dueDate: 'soon' }), eaThrows({}, eaOpts, eaFeeSetting('ninety')), eaThrows({}, eaOpts, eaFeeSetting(-5)), eaThrows({}, eaOpts)],
-      ['He already has an Early Alumnus fee in Spring 2027.', 'He already has an Early Alumnus fee in Spring 2027.', 'Early Alumnus entries need the term code, like S27.', 'Early Alumnus entries need the decision day as YYYY-MM-DD.',
+      ['There is already an Early Alumnus fee in Spring 2027.', 'There is already an Early Alumnus fee in Spring 2027.', 'Early Alumnus entries need the term code, like S27.', 'Early Alumnus entries need the decision day as YYYY-MM-DD.',
         'Early Alumnus entries need the meeting date as YYYY-MM-DD.', 'Early Alumnus entries need the due date as YYYY-MM-DD.', 'The Early Alumnus fee in Chapter Settings is not a number.', 'The Early Alumnus fee in Chapter Settings must be 0 or more.', '']);
     // A $0 fee (Chapter Settings allows 0): a $0 charge is never paid, so it never settles and the late ladder would run on it.
     var eaZero = C.earlyAlumEntries({ dues_S27: eaDues() }, eaFeeSetting(0), eaOpts);
@@ -1539,10 +1539,10 @@
         edThrows({ reversalKey: '' }), edThrows({ today: '2027-1-20' }), edThrows({ now: '' }), edThrows({ settings: eaFeeSetting('ninety') }),
         edThrows({ decision: 'denied', prior: edPrior, ledger: { dues_S27: eaDues(), earlyalum_S27: eaFee(), p1: { type: 'payment', chargeId: 'earlyalum_S27', amount: 20, date: '2027-01-19' } } }),
         edThrows({ decision: 'denied', prior: edPrior, ledger: edLedApproved, reversalKey: '' })],
-      ['The meeting date cannot be after today.', 'Enter the meeting date.', 'Enter the meeting date.', 'He is already approved.',
-        'He already has an Early Alumnus fee in Spring 2027.', 'The decision must be approved or denied.', 'Sign in again to record the decision.', 'That brother was not found.', 'Early Alumnus entries need the term code, like S27.',
+      ['The meeting date cannot be after today.', 'Enter the meeting date.', 'Enter the meeting date.', 'This request is already approved.',
+        'There is already an Early Alumnus fee in Spring 2027.', 'The decision must be approved or denied.', 'Sign in again to record the decision.', 'That brother was not found.', 'Early Alumnus entries need the term code, like S27.',
         'The ledger key for the reversal is missing.', 'Early Alumnus entries need the decision day as YYYY-MM-DD.', 'Early Alumnus entries need the time (now).', 'The Early Alumnus fee in Chapter Settings is not a number.',
-        'Something was paid or carried on his Early Alumnus fee. Fix it on the Treasurer page first, then change the decision.', 'The ledger key for the reversal is missing.']);
+        'Something was paid or carried on the Early Alumnus fee. Fix it on the Treasurer page first, then change the decision.', 'The ledger key for the reversal is missing.']);
     eq('sheetCell: text a spreadsheet could run (= + - @, a tab or a return first) gets a leading apostrophe; other values pass, blanks are empty',
       ['=1+1', '+1 803 555 0101', '-5', '@SUM(A1)', '\tx', '\rx', 'plain', ' =x', 3.5, null, undefined, true].map(C.sheetCell),
       ["'=1+1", "'+1 803 555 0101", "'-5", "'@SUM(A1)", "'\tx", "'\rx", 'plain', ' =x', 3.5, '', '', true]);
