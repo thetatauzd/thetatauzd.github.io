@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chapter Results | Brother Portal</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=106"></script>
+  <script src="js/wall.js?v=107"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=106">
+  <link rel="stylesheet" href="css/portal.css?v=107">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -54,9 +54,9 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=106"></script>
-  <script src="js/auth.js?v=106"></script>
-  <script src="js/db.js?v=106"></script>
+  <script src="js/firebase-config.js?v=107"></script>
+  <script src="js/auth.js?v=107"></script>
+  <script src="js/db.js?v=107"></script>
   <script>
   (function() {
     'use strict';
@@ -105,9 +105,10 @@
     function isYesNoPoll(poll) {
       var agg = poll.aggregation || {};
       if (agg.candidateOptions) return false;   // per-candidate quiz: shown as a table
+      if (poll.election) return false;          // more than half of all ballots, not 75%, also when the choices are Yes and No
       var oc = agg.optionCounts || {};
-      var keys = Object.keys(oc).map(function(k) { return k.toLowerCase(); });
-      return keys.indexOf('yes') !== -1 && keys.indexOf('no') !== -1;
+      var voted = Object.keys(oc).filter(function(k) { return oc[k] > 0; });
+      return voted.some(function(k) { return /^(yes|no)$/i.test(k); }) && PortalDb.isYesNo(voted.concat(poll.options || []));
     }
 
     function getYesNoFromRegular(agg) {
@@ -299,7 +300,7 @@
         var p = polls[pid];
         if (p.type === 'ranked' || p.type === 'rush_prelim') rankedPolls.push({ pid: pid, poll: p });
         else if (p.type === 'regular') {
-          if (isYesNoPoll(p)) {
+          if (isYesNoPoll(PortalDb.withChoices(p, s))) {
             yesNoPolls.push({ pid: pid, poll: p });
           } else {
             regularPolls.push({ pid: pid, poll: p });

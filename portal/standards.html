@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Standards: Session control</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=106"></script>
+  <script src="js/wall.js?v=107"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=106">
+  <link rel="stylesheet" href="css/portal.css?v=107">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -36,6 +36,12 @@
 
   <main class="portal-container standards-main">
     <div id="reconnect-banner" class="reconnect-banner hidden">Reconnecting…</div>
+
+    <!-- A vote started on this computer and not ended (js/running-vote.js) -->
+    <div class="banner running-vote hidden" id="running-vote">
+      <span id="running-vote-text"></span>
+      <button type="button" class="btn" id="btn-running-vote">Go back to it</button>
+    </div>
 
     <!-- ── Setup: hidden while a session is live ── -->
     <div class="portal-card standards-section" id="panel-setup">
@@ -302,10 +308,11 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
   <script async src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="js/firebase-config.js?v=106"></script>
-  <script src="js/auth.js?v=106"></script>
-  <script src="js/db.js?v=106"></script>
-  <script src="js/slides.js?v=106"></script>
-  <script src="js/standards.js?v=106"></script>
+  <script src="js/firebase-config.js?v=107"></script>
+  <script src="js/auth.js?v=107"></script>
+  <script src="js/db.js?v=107"></script>
+  <script src="js/slides.js?v=107"></script>
+  <script src="js/running-vote.js?v=107"></script>
+  <script src="js/standards.js?v=107"></script>
 </body>
 </html>

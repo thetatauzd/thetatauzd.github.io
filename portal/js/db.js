@@ -709,7 +709,32 @@
     return { kind: 'options', counts: named, options: sh.rows.map(function (r) { return r.option; }) };
   }
 
+  /**
+   * Is this a yes or no vote? words: its choices, and whatever got votes. With Yes and No it is; with one of them alone
+   * only when nothing but Abstain stands beside it (saved totals leave out what nobody picked, so a unanimous vote has just
+   * the Yes). Yes and Not yet is not one.
+   */
+  function isYesNo(words) {
+    var l = words.map(function (w) { return String(w).toLowerCase(); }), yes = l.indexOf('yes') !== -1, no = l.indexOf('no') !== -1;
+    return (yes && no) || ((yes || no) && l.every(function (w) { return w === 'yes' || w === 'no' || w === 'abstain'; }));
+  }
+
+  /**
+   * A saved poll of that session with the choices people had. A vote typed by hand keeps none itself, and neither do the
+   * decks before September 2026, but the session does. Without them nobody can tell that No was a choice nobody picked.
+   */
+  function withChoices(poll, session) {
+    var all = (session || {}).voteOptions;
+    if (poll.type !== POLL_TYPES.REGULAR || poll.options || !all) return poll;
+    var out = {};
+    Object.keys(poll).forEach(function (k) { out[k] = poll[k]; });
+    out.options = all;
+    return out;
+  }
+
   global.PortalDb = {
+    isYesNo: isYesNo,
+    withChoices: withChoices,
     SCORE_STEPS: SCORE_STEPS,
     scoreKey: scoreKey,
     savedTotals: savedTotals,

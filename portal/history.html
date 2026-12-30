@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Session History | Brother Portal</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=106"></script>
+  <script src="js/wall.js?v=107"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=106">
+  <link rel="stylesheet" href="css/portal.css?v=107">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -46,9 +46,9 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
   <script async src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
-  <script src="js/firebase-config.js?v=106"></script>
-  <script src="js/auth.js?v=106"></script>
-  <script src="js/db.js?v=106"></script>
+  <script src="js/firebase-config.js?v=107"></script>
+  <script src="js/auth.js?v=107"></script>
+  <script src="js/db.js?v=107"></script>
   <script>
   (function() {
     'use strict';
@@ -99,7 +99,7 @@
       var m = String(p.name || '').match(/^#(\d+)/);
       return m ? m[1] : null;
     }
-    // hasYN only when someone actually voted Yes or No: a poll nobody answered (or only Abstain)
+    // hasYN only when it is a yes or no vote and someone actually voted Yes or No: a poll nobody answered (or only Abstain)
     // gets a neutral chip, not a red 0%.
     function yesNoStats(counts) {
       var yes = 0, no = 0, other = 0, total = 0;
@@ -109,8 +109,10 @@
         else if (l === 'no') no += counts[k];
         else other += counts[k];
       });
-      return { yes: yes, no: no, other: other, total: total, hasYN: (yes + no) > 0, pct: (yes + no) ? Math.round(100 * yes / (yes + no)) : 0 };
+      return { yes: yes, no: no, other: other, total: total, hasYN: (yes + no) > 0 && PortalDb.isYesNo(Object.keys(counts)), pct: (yes + no) ? Math.round(100 * yes / (yes + no)) : 0 };
     }
+    /** The share of yes a vote needs: its own, or 75%, as on Session control and Chapter results. */
+    function passMark(p) { return p.threshold != null ? p.threshold : 75; }
     function pctOf(n, total) { return total ? Math.round(100 * n / total) : 0; }
     function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
 
@@ -118,7 +120,7 @@
       var polls = s.polls || {};
       var byName = {}, others = [], maxBallots = 0;
       Object.keys(polls).forEach(function(pid) {
-        var p = polls[pid] || {};
+        var p = PortalDb.withChoices(polls[pid] || {}, s);
         var agg = PortalDb.savedTotals(p);
         maxBallots = Math.max(maxBallots, PortalDb.ballotCount(p, agg));
         if (!isCandidatePoll(p)) { others.push({ pid: pid, p: p, agg: agg }); return; }
@@ -140,6 +142,7 @@
             r.counts = t.counts;
             r.options = t.options;
             r.stats = yesNoStats(t.counts);
+            r.need = passMark(p);
           }
           entry.rounds.push(r);
         });
@@ -155,6 +158,17 @@
       });
       // Furthest round first, then best result, then name.
       candidates.sort(function(a, b) { return (b.maxRound - a.maxRound) || (b.sortKey - a.sortKey) || a.name.localeCompare(b.name); });
+      // Only the last round decides. What a round before it asked for is not saved (the cutoff of Build next round), so it
+      // says who went on. A round nobody voted in does not count: it was added and never held.
+      function held(r) { return (r.kind === 'score' ? r.count : r.stats.total) > 0; }
+      var lastHeld = 0;
+      candidates.forEach(function(c) { c.rounds.forEach(function(r) { if (held(r)) lastHeld = Math.max(lastHeld, r.round); }); });
+      candidates.forEach(function(c) {
+        c.rounds.forEach(function(r) {
+          r.early = r.round < lastHeld;
+          r.wentOn = c.rounds.some(function(o) { return o.round > r.round; });
+        });
+      });
       var roundCount = candidates.reduce(function(m, c) { return Math.max(m, c.maxRound); }, candidates.length ? 1 : 0);
       return { candidates: candidates, others: others, roundCount: roundCount, maxBallots: maxBallots };
     }
@@ -166,7 +180,10 @@
     }
     function roundOutcome(r) {           // 'pass' | 'fail' | ''
       if (r.kind === 'score') return r.passes ? 'pass' : 'fail';
-      return r.stats.hasYN ? (r.stats.pct >= 50 ? 'pass' : 'fail') : '';
+      if (!r.stats.hasYN) return '';
+      if (r.type === 'pnm_depledge') return r.stats.pct > 50 ? 'fail' : 'pass';   // yes is for de-pledging, as on Session control
+      if (r.early) return r.wentOn ? 'pass' : '';
+      return r.stats.pct >= r.need ? 'pass' : 'fail';
     }
     function roundChipText(r) {
       if (r.kind === 'score') return signed(r.total);
@@ -178,7 +195,10 @@
           (r.minScore ? ' · cutoff ' + esc(r.minScore) : '');
       }
       if (!r.stats.total) return 'No votes';
-      if (r.stats.hasYN) return r.stats.pct + '% yes · ' + plural(r.stats.total, 'ballot');
+      if (r.stats.hasYN) {
+        return r.stats.pct + '% yes · ' + plural(r.stats.total, 'ballot') +
+          (r.type === 'pnm_depledge' ? '' : r.early ? (r.wentOn ? ' · went on to the next round' : ' · not in the next round') : ' · needed ' + esc(r.need) + '%');
+      }
       return r.options.map(function(o) { return esc(o) + ' ' + pctOf(r.counts[o] || 0, r.stats.total) + '%'; }).join(' · ') +
         ' · ' + plural(r.stats.total, 'ballot');
     }

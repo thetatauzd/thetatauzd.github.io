@@ -3,7 +3,8 @@
  * a maroon card at the top of the page with a big button to it and how many entries are waiting. Exec and admins open
  * most or all officer pages: the whole list is lower on the page (Officer tools, js/home-lists.js), and the Regent,
  * Vice-Regent, Standards Chair, Scribe and Treasurer also get the card, with their own job on it. A brother gets neither.
- * Above all of it, for whoever may start a semester: one line while the new one is due and has not been started.
+ * Above all of it, for whoever may start a semester: one line while the new one is due and has not been started; and for an
+ * admin, a button back into a vote started on this computer that is still running.
  */
 (function (global) {
   'use strict';
@@ -92,9 +93,23 @@
     }).catch(function () {});   // without the settings nobody knows which semester is running, so nothing is said
   }
 
+  /** Whoever left Session control during a vote. Only admins can open that page. */
+  function remindVote(profile) {
+    if (profile.role !== 'admin') return;
+    global.PortalRunningVote.find(global.PortalOps.db).then(function (vote) {
+      $('running-vote').classList.toggle('hidden', !vote);
+      if (!vote) return;
+      $('running-vote-text').textContent = global.PortalRunningVote.text(vote);
+      $('running-vote-link').setAttribute('href', 'standards#vote=' + vote.sid);
+    }).catch(function () {});
+  }
+
   function render(profile) {
     if (!PortalAuth.isOfficer(profile)) return;
     remindStart(profile);
+    remindVote(profile);
+    // The Back button can bring Home back as it was left: a vote may have started or ended since.
+    global.addEventListener('pageshow', function (e) { if (e.persisted) remindVote(profile); });
     var items = PortalAuth.visibleNav('ops', profile).filter(function (it) { return it.href; }), pages = PortalAuth.chairPages(profile);
     if (pages.length) { renderCard(profile.positions, pages, items.filter(function (it) { return it.officer; })[0]); return; }
     pages = PortalAuth.execPages(profile);
