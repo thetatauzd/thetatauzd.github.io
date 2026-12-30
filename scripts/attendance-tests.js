@@ -94,7 +94,7 @@ function late(what) { return function (kind, path) { return kind === 'once' && p
   phone = {}; p = await open2(roll()); await p.click(row('chapter_1')); await mark('AD', '1'); await mark('B', '0'); next('F27'); was = db.get(''); await p.click('btn-save-att');
   eq('a roll saved from a page left open over Start: nothing is written, also not in the change log', db.get(''), was);
   eq('it says why, and what to do before the reload, with the names', p.text('take-status'), 'Fall 2027 has started, so the roll of "Chapter 1" was not saved. It stays on this phone, under Spring 2027. If the event counts for Fall 2027: write down who was absent, reload this page, add the event and mark it again. Absent: Ann Example, Ben Sample.');
-  eq('the marks are still on the screen and on the phone, and the button works again', [on('AD'), on('B'), JSON.parse(phone[KEY]), !!p.$('btn-save-att').disabled], ['Present', 'Absent', { AD: true, A: null, B: false }, false]);
+  eq('the marks are still on the screen and on the phone, and the button works again', [on('AD'), on('B'), JSON.parse(phone[KEY]), !!p.$('btn-save-att').disabled], ['Present', 'Absent', { AD: true, B: false }, false]);
   p.asked.length = 0; await p.click(row('rush_1')); await p.click(row('chapter_1'));
   eq('it can be opened again on the old page', [p.asked, on('AD'), on('B')], [['This phone has an unsaved roll for "Chapter 1". Restore it?'], 'Present', 'Absent']);
   was = roll(); was.events.F27 = { chapter_1: { title: 'Chapter 1', type: 'chapter', date: '2027-08-22', recorded: false } }; p = await open2(was, 'F27'); await p.click(row('chapter_1'));
@@ -154,7 +154,7 @@ function late(what) { return function (kind, path) { return kind === 'once' && p
   await add('L'); await mark('L', '0'); eq('they can be marked absent like anybody else', [on('L'), on('C')], ['Absent', 'Present']);
   eq('only who was added now can be taken off', off(), ['L', 'C']);
   await add('P'); await p.click(p.all('.off-btn').filter(function (b) { return b.getAttribute('data-uid') === 'P'; })[0]);
-  eq('taken off again: gone from the list and the phone, and can be picked again', [shown(), JSON.parse(phone[CH]), missing(), p.text('add-status')], [['AD', 'A', 'L', 'C'], { _added: ['C', 'L'], AD: true, A: false, C: true, L: false }, ['Pick a name', 'Pia Pledge (Pledge)'], 'Pia Pledge taken off the roll.']);
+  eq('taken off again: gone from the list and the phone, and can be picked again', [shown(), JSON.parse(phone[CH]), missing(), p.text('add-status')], [['AD', 'A', 'L', 'C'], { C: true, L: false }, ['Pick a name', 'Pia Pledge (Pledge)'], 'Pia Pledge taken off the roll.']);
 
   p = await open2(who()); await p.click(row('chapter_1'));
   eq('the page was closed: the phone brings them back with their marks, and they can still be taken off', [p.asked, shown(), on('C'), on('L'), off()], [['This phone has an unsaved roll for "Chapter 1". Restore it?'], ['AD', 'A', 'L', 'C'], 'Present', 'Absent', ['L', 'C']]);
@@ -162,6 +162,75 @@ function late(what) { return function (kind, path) { return kind === 'once' && p
   eq('saved with the rest: the roll and their own copy', [p.asked, p.text('take-status'), ['AD', 'A', 'L', 'C'].map(function (u) { return [db.get('attendance/S27/chapter_1/' + u + '/present'), db.get('myAttendance/S27/' + u + '/chapter_1/present')]; }), phone], [['Save: 2 present, 2 absent.\n\nAbsent: Ann Example, Lena Late'], 'Saved.', [[true, true], [false, false], [false, false], [true, true]], {}]);
   eq('from then on they are on the roll for good', [off(), p.text('add-status')], [[], '']);
   p = await open2(db.get('')); await p.click(row('chapter_1')); eq('also after a reload', [shown(), on('C'), off(), p.asked], [['AD', 'A', 'L', 'C'], 'Present', [], []]);
+
+  // Marked absent by hand although they are not Active: the demerits count for them too, so the question before the save says so
+  phone = {}; p = await open2(who()); await p.click(row('chapter_1')); await add('C'); await mark('C', '0'); await add('P'); await mark('P', '0'); p.answer = function () { return false; }; was = db.get(''); await p.click('btn-save-att');
+  eq('a Co-op brother added and marked absent: said by name, and how to leave them out; a pledge is not named. Cancel saves nothing', [p.asked.slice(-1)[0].split('\n\n').slice(1), JSON.stringify(db.get('')) === JSON.stringify(was)],
+    [['Absent: Ann Example, Cole Sample, Pia Pledge', 'Not Active, but the absence counts for them too: Cole Sample (Co-op). If they did not have to come, press Cancel, then Remove next to the name.'], true]);
+  p.answer = null; await p.click('btn-save-att'); await mark('AD', '0'); await p.click('btn-save-att');
+  eq('saved like that: not said again with every later save', p.asked.slice(-1)[0], 'Save: 0 present, 4 absent.\n\nAbsent: Ada Admin, Ann Example, Cole Sample, Pia Pledge');
+  all = who(); all.directory.A.status = 'abroad'; all.attendance.S27.chapter_1.A.present = true; phone = {}; p = await open2(all); await p.click(row('chapter_1')); await mark('A', '0'); await p.click('btn-save-att');
+  eq('somebody on the saved roll who has gone Abroad since: said, without a Remove that is not there', p.asked.slice(-1)[0].split('\n\n')[2], 'Not Active, but the absence counts for them too: Ann Example (Abroad).');
+  all = who(); all.events.S27.chapter_1.type = 'lockin'; phone = {}; p = await open2(all); await p.click(row('chapter_1')); await add('C'); await mark('C', '0'); await p.click('btn-save-att');
+  eq('an event that costs nothing to miss: nothing to say', p.asked.slice(-1)[0].split('\n\n').length, 2);
+
+  // ── A roll kept on the phone while another officer corrected the stored one ──
+  phone = {}; all = who(); p = await open2(all); await p.click(row('chapter_1')); await add('L'); all = who(); all.attendance.S27.chapter_1.A.present = true; p = await open2(all); await p.click(row('chapter_1'));
+  eq('the page was closed, and Ann was corrected to present meanwhile: she stays present, and who was added here comes back', [p.asked, on('AD'), on('A'), on('L')], [['This phone has an unsaved roll for "Chapter 1". Restore it?'], 'Present', 'Present', 'Present']);
+  await p.click('btn-save-att'); eq('... and saving keeps the correction', ['AD', 'A', 'L'].map(function (u) { return db.get('attendance/S27/chapter_1/' + u + '/present'); }), [true, true, true]);
+  phone = {}; p = await open2(who()); await p.click(row('chapter_1')); await mark('AD', '0'); all = who(); all.attendance.S27.chapter_1.A.present = true; p = await open2(all); await p.click(row('chapter_1'));
+  eq('what was marked on this phone still comes back', [on('AD'), on('A')], ['Absent', 'Present']);
+  phone = {}; p = await open2(who()); await p.click(row('chapter_1')); await mark('A', '1'); all = who(); all.attendance.S27.chapter_1.A.present = true; p = await open2(all); await p.click(row('chapter_1'));
+  eq('the other officer saved the same mark: nothing is left to save, and the phone forgets it', [on('A'), phone], ['Present', {}]);
+  phone = {}; p = await open2(who()); await p.click(row('rush_1')); await mark('AD', '1'); all = who(); all.events.S27.rush_1.recorded = true; all.attendance.S27.rush_1 = { AD: { present: false }, A: { present: true }, L: { present: false } }; p = await open2(all); await p.click(row('rush_1'));
+  eq('a roll that was not taken yet, and another officer took it meanwhile: only the marks made here are put over theirs', [on('AD'), on('A'), on('L')], ['Present', 'Present', 'Absent']);
+  phone = {}; phone[CH] = JSON.stringify({ AD: false, A: true }); p = await open2(who()); await p.click(row('chapter_1'));
+  eq('a roll kept by the page from before this change: every mark of it comes back, as then', [on('AD'), on('A')], ['Absent', 'Present']);
+  phone = {}; phone['ops-roll:S27:rush_1'] = JSON.stringify({ AD: true, A: null, L: null }); all = who(); all.events.S27.rush_1.recorded = true; all.attendance.S27.rush_1 = { AD: { present: false }, A: { present: true }, L: { present: true } }; p = await open2(all); await p.click(row('rush_1'));
+  eq('... but whoever was not marked in it keeps the mark that is stored', [on('AD'), on('A'), on('L')], ['Present', 'Present', 'Present']);
+
+  // ── A mark made while Save is still answering, and an event opened again meanwhile ──
+  function updates(kind) { return kind === 'update'; }
+  phone = {}; p = await open2(who(), '', true); await p.click(row('chapter_1')); await mark('A', '1'); db.stalled = updates; await p.click('btn-save-att'); await mark('A', '0'); db.resume(); await settle(); all = db.get('');
+  p = await open2(all); await p.click(row('chapter_1'));
+  eq('marked back while it was saving, and the page closed: the last mark comes back, not the saved one', [db.get('attendance/S27/chapter_1/A/present'), on('A'), KEY in phone], [true, 'Absent', true]);
+  phone = {}; p = await open2(who(), '', true); await p.click(row('chapter_1')); await mark('A', '1'); db.stalled = updates; await p.click('btn-save-att'); await mark('AD', '0'); db.resume(); await settle(); all = db.get(''); all.attendance.S27.chapter_1.A.present = false;
+  p = await open2(all); await p.click(row('chapter_1')); eq('Ann was saved, and another officer corrected her since: only the mark made after the save comes back', [on('AD'), on('A')], ['Absent', 'Absent']);
+  for (all of ['rush_1', 'chapter_1']) {
+    phone = {}; p = await open2(who(), '', true); db.early = true; await p.click(row('rush_1')); await mark('AD', '1'); await mark('A', '0'); await add('C'); db.stalled = updates; await p.click('btn-save-att'); await p.click(row(all)); await p.click(row('rush_1'));
+    eq('opened again while its save is on its way (' + all + '): the roll as it was left, without a question', [p.asked.length, on('AD'), on('A'), on('L'), on('C'), p.text('take-status'), 'ops-roll:S27:rush_1' in phone], [1, 'Present', 'Absent', '', 'Present', 'Saving…', true]);
+    await mark('L', '1'); was = Object.assign({}, phone); p = await open2(who()); await p.click(row('rush_1'));
+    eq('... the connection was gone and the page is closed: the whole roll is still on this phone', [on('AD'), on('A'), on('L'), on('C')], ['Present', 'Absent', 'Present', 'Present']);
+  }
+  phone = {}; p = await open2(who(), '', true); db.early = true; await p.click(row('chapter_1')); await mark('A', '1'); db.stalled = updates; await p.click('btn-save-att'); await p.click(row('rush_1')); await p.click(row('chapter_1')); db.fails = updates; db.resume(); await settle();
+  eq('... refused: the marks stay on the screen and on the phone, and nobody else is said to have changed the roll', [on('A'), db.get('attendance/S27/chapter_1/A/present'), p.text('take-status'), KEY in phone], ['Present', false, 'PERMISSION_DENIED: Permission denied. The roll is still on this phone.', true]);
+  db.fails = false; await p.click('btn-save-att'); eq('... and Save again saves it', [p.text('take-status'), db.get('attendance/S27/chapter_1/A/present'), phone], ['Saved.', true, {}]);
+  phone = {}; p = await open2(who(), '', true); db.early = true; await p.click(row('chapter_1')); await mark('A', '1'); db.stalled = updates; await p.click('btn-save-att'); await p.click(row('rush_1')); await p.click(row('chapter_1')); db.resume(); await settle();
+  eq('... and saved: nothing is left', [on('A'), p.text('take-status'), phone], ['Present', 'Saved.', {}]);
+  function leaves() { var e = { preventDefault: function () { this.stopped = true; } }; p.keys.beforeunload(e); return !!e.stopped; }
+  for (all of ['chapter_1', 'rush_1', 'btn-ed-save']) {
+    phone = {}; p = await open2(who(), '', true); db.early = true; await p.click(row('chapter_1')); await mark('A', '1'); db.stalled = function (kind, path) { return kind === 'update' && !path; }; await p.click('btn-save-att'); await mark('A', '0');
+    await p.click(all === 'btn-ed-save' ? all : row(all)); if (all === 'rush_1') await p.click(row('chapter_1')); was = leaves(); db.resume(); await settle();
+    eq('marked back while it was saving, then ' + all + ': it says that the last mark is not saved', [was, on('A'), db.get('attendance/S27/chapter_1/A/present'), p.text('take-status'), leaves()], [true, 'Absent', true, 'Saved, but not what you marked since. Press Save again.', true]);
+  }
+  phone = {}; p = await open2(who()); await p.click(row('chapter_1')); await mark('A', '1'); db.stalled = updates; await p.click('btn-save-att'); await mark('A', '0'); all = who(); all.attendance.S27.chapter_1.A.present = true; p = await open2(all); await p.click(row('chapter_1'));
+  eq('marked back while it was saving, and the page closed before the answer: the last mark comes back', [p.asked.length, on('A'), leaves()], [1, 'Absent', true]);
+  phone = {}; p = await open2(who()); await p.click(row('chapter_1')); await mark('A', '1'); all = who(); all.attendance.S27.chapter_1.AD.present = false; p = await open2(all, '', true); await p.click(row('chapter_1')); await p.click('btn-save-att');
+  eq('restored over the correction of another officer and saved: nothing stays on the phone that could undo it later', [p.text('take-status'), db.get('attendance/S27/chapter_1/AD/present'), db.get('attendance/S27/chapter_1/A/present'), phone], ['Saved.', false, true, {}]);
+  phone = {}; p = await open2(who()); await p.click(row('rush_1')); await mark('A', '1'); await p.click('btn-ed-delete');
+  eq('an event removed with marks on it that were not saved: they go with it', [Object.keys(db.get('events/S27')), leaves(), phone], [['chapter_1'], false, {}]);
+
+  // ── Who was marked and is not on the list any more ──
+  phone = {}; p = await open2(who()); await p.click(row('rush_1')); await mark('L', '1'); all = who(); all.directory.L.status = 'coop'; p = await open2(all); await p.click(row('rush_1'));
+  eq('marked, and Co-op before the page is opened again: still on the roll, and can be taken off', [on('L'), off(), leaves()], ['Present', ['L'], true]);
+  phone = {}; phone['ops-roll:S27:rush_1'] = JSON.stringify({ GONE: true, _added: ['GONE'] }); p = await open2(who()); await p.click(row('rush_1'));
+  eq('... an account that was deleted: nothing to restore', [p.asked, shown(), phone], [[], ['AD', 'A', 'L'], {}]);
+
+  // ── Nothing is unsaved: no warning, nothing on the phone, no question later ──
+  phone = {}; p = await open2(who(), '', true); await p.click(row('chapter_1')); await mark('A', '1'); was = leaves(); await mark('A', '0');
+  eq('a mark put back', [was, leaves(), phone], [true, false, {}]);
+  await p.click('btn-all-present'); await p.click('btn-save-att'); await p.click('btn-all-present'); eq('Everyone present on a saved roll of everyone present: still saved', [p.text('take-status'), leaves(), phone], ['Saved.', false, {}]);
+  await mark('A', '0'); db.ref('attendance/S27/chapter_1/A').set({ present: false }); await settle(); eq('another officer saved the same mark', [on('A'), leaves(), phone], ['Absent', false, {}]);
 
   phone = {}; p = await open2(who()); await p.click(row('rush_1')); eq('a roll not saved yet lists the Active brothers, and the rest can be picked', [shown(), missing()], [['AD', 'A', 'L'], ['Pick a name', 'Cole Sample (Co-op)', 'Pia Pledge (Pledge)']]);
   await mark('AD', '1'); eq('one of three Active brothers: no quorum', [p.text('take-quorum'), p.$('take-quorum').className], ['Quorum 2 (half of 3 active)', 'count-pill warn']);
@@ -225,7 +294,7 @@ function late(what) { return function (kind, path) { return kind === 'once' && p
   await offFirst(); eq('taken off: no warning, and nothing on the phone', [leaves(), phone], [false, {}]);
   await add('C'); await p.ops.saveAttendance('S27', 'chapter_1', { A: true }, { uid: 'L' }); await settle(); await offFirst(); p.asked.length = 0; await p.click(row('chapter_1'));
   eq('another officer corrected the roll meanwhile: opened again it asks nothing and shows the correction', [p.asked, on('A')], [[], 'Present']);
-  await mark('A', '0'); await add('C'); await offFirst(); eq('something else was marked too: that is kept', [leaves(), JSON.parse(phone[CH])], [true, { AD: true, A: false }]);
+  await mark('A', '0'); await add('C'); await offFirst(); eq('something else was marked too: that is kept', [leaves(), JSON.parse(phone[CH])], [true, { A: false }]);
   phone = {}; p = await open2(who(), null, true); await p.click(row('rush_1')); await add('C'); await offFirst(); eq('the same for a roll not saved yet', [leaves(), phone], [false, {}]);
   phone = {}; p = await open2(who(), null, true); await p.click(row('rush_1')); await mark('AD', '1'); db.stalled = function (kind) { return kind === 'update'; }; await p.click('btn-save-att'); await add('C'); db.resume(); await settle();
   all = p.text('take-status'); await offFirst();
@@ -252,7 +321,7 @@ function late(what) { return function (kind, path) { return kind === 'once' && p
   eq('Ann was corrected to Present on another page: this one shows it and says so', [on('A'), line('take-status')], ['Present', ['Another officer just changed this roll, and the list shows it: Ann Example.', 'status-line']]);
   await add('C'); p.asked.length = 0; await p.click('btn-save-att'); eq('... and saving here does not undo it', [p.asked, db.get('attendance/S27/chapter_1/A/present'), db.get('myAttendance/S27/A/chapter_1/present')], [['Save: 3 present, 0 absent.\n\nAbsent: nobody'], true, true]);
   phone = {}; p = await open2(who(), null, true); await p.click(row('chapter_1')); await mark('AD', '0'); await other({ A: true, AD: true, P: false });
-  eq('what was marked here stays, and nobody is put into the list under the finger', [on('AD'), on('A'), shown(), JSON.parse(phone[CH])], ['Absent', 'Present', ['AD', 'A'], { AD: false, A: true }]);
+  eq('what was marked here stays, and nobody is put into the list under the finger', [on('AD'), on('A'), shown(), JSON.parse(phone[CH])], ['Absent', 'Present', ['AD', 'A'], { AD: false }]);
   await p.click('btn-save-att'); eq('... it is saved, and who they added is left as they are', ['AD', 'A', 'P'].map(function (u) { return db.get('attendance/S27/chapter_1/' + u + '/present'); }), [false, true, false]);
   phone = {}; p = await open2(who(), null, true); await p.click(row('chapter_1')); await add('C'); await other({ C: true }); eq('somebody added here was saved by them too: on the roll for good', [shown(), off()], [['AD', 'A', 'C'], []]);
   phone = {}; p = await open2(who(), null, true); await p.click(row('chapter_1')); await add('C'); db.stalled = asks; await p.click('btn-save-att'); db.stalled = false; await other({ A: true }); all = on('A'); db.resume(); await settle();

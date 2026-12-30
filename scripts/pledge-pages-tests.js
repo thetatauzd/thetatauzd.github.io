@@ -192,6 +192,9 @@ function texts(p, sel) { return p.all(sel).map(function (e) { return e.textConte
   await p.click(by(p, '.pl-open', { uid: 'P1' })); x = p.text('pl-P1');
   ok('Dashboard: opened: each week with who, what and when', /Feb 8 to 14Sent Sun, Feb 14Brothers: Bo Brother, Rory RegentAlumni: Old TimerEvents: TriviaWrote: I work on Mondays/.test(x) && /Feb 15 to 21Not sent/.test(x));
   x = by(p, '.exam', { uid: 'P1', e: 'nationalExam' }); x.checked = true; x.fire('change'); await settle(); eq('Dashboard: an exam is saved, and the row stays open', [s.no, s.db.get('pledges/P1/nationalExam/passed'), p.$('pl-P1').classList.contains('hidden')], [[], true, false]);
+  await p.click(by(p, '.act', { uid: 'P2', a: 'initiate' })); x = [s.db.get('pledges/P2/initiatedAt'), /initiated/.test(row(p, 'P2')[0]), !!by(p, '.act', { uid: 'P2', a: 'initiate' }), p.asked.length];
+  await p.click(by(p, '.act', { uid: 'P2', a: 'undo' })); eq('Dashboard: initiated by mistake: marked, taken back after a question, and it can be pressed again', [x, s.no, s.db.get('pledges/P2/initiatedAt'), s.db.get('pledges/P2/classId'), row(p, 'P2')[0], by(p, '.act', { uid: 'P2', a: 'initiate' }).textContent, p.asked.slice(-1)[0]],
+    [['2027-02-17', true, false, 1], [], null, CLS, 'Quinn Pledge', 'Initiated', 'Take back that Quinn Pledge was initiated? Their status on User management stays as it is.']);
   await p.click(by(p, '.act', { uid: 'P2', a: 'depledge' })); eq('Dashboard: de-pledged: gone from the class', [s.no, s.db.get('pledges/P2/depledgedAt'), row(p, 'P2')], [[], '2027-02-17', undefined]);
 
   // The weekly form tab.

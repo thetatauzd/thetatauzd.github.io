@@ -122,7 +122,7 @@
         return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + esc(P.span(w)) + '</span><span class="stack-row-key">' + (w.sent === null ? pill('Not sent', 'warn') : esc('Sent ' + P.say(w.sent))) + '</span></div>' +
           line('Brothers:', w.chats.map(name).sort().join(', ')) + line('Alumni:', w.alumni.join(', ')) + line('Events:', w.events.join(', ')) + line('Wrote:', w.note) + '</li>';
       }).join('') || '<li class="section-empty">No weekly form yet.</li>') + '</ul>' +
-      (may() ? '<div class="pl-last"><button type="button" class="btn secondary btn-small act" data-a="initiate" data-uid="' + esc(uid) + '">Initiated</button> <button type="button" class="btn secondary btn-small act" data-a="depledge" data-uid="' + esc(uid) + '">De-pledge</button></div>' : '') + '</div>';
+      (may() ? '<div class="pl-last"><button type="button" class="btn secondary btn-small act" data-a="' + (pl.initiatedAt ? 'undo' : 'initiate') + '" data-uid="' + esc(uid) + '">' + (pl.initiatedAt ? 'Undo initiated' : 'Initiated') + '</button> <button type="button" class="btn secondary btn-small act" data-a="depledge" data-uid="' + esc(uid) + '">De-pledge</button></div>' : '') + '</div>';
   }
 
   function saveExam(uid, e, passed) {
@@ -130,8 +130,8 @@
     PortalOps.db.ref('pledges/' + uid + '/' + e).set(passed ? { passed: true, date: today(), enteredBy: me.uid } : null).then(function () { setStatus('rd-status', 'Saved.', 'success'); return reload().catch(function () {}); }, function (err) { setStatus('rd-status', said(err), 'error'); renderClass(); });
   }
   function mark(uid, a) {
-    if (!confirm(a === 'initiate' ? 'Mark ' + name(uid) + ' as initiated? An admin then makes them Active on User management.' : 'Mark ' + name(uid) + ' as de-pledged? They leave the class, and you can let them in again under Set up.')) return;
-    var upd = { updatedBy: me.uid, updatedAt: new Date().toISOString() }; upd[a === 'initiate' ? 'initiatedAt' : 'depledgedAt'] = today();
+    if (!confirm(a === 'initiate' ? 'Mark ' + name(uid) + ' as initiated? An admin then makes them Active on User management.' : a === 'undo' ? 'Take back that ' + name(uid) + ' was initiated? Their status on User management stays as it is.' : 'Mark ' + name(uid) + ' as de-pledged? They leave the class, and you can let them in again under Set up.')) return;
+    var upd = { updatedBy: me.uid, updatedAt: new Date().toISOString() }; upd[a === 'depledge' ? 'depledgedAt' : 'initiatedAt'] = a === 'undo' ? null : today();
     setStatus('rd-status', 'Saving…');
     PortalOps.db.ref('pledges/' + uid).update(upd).then(function () { setStatus('rd-status', 'Saved.', 'success'); return reload().catch(function () {}); }, function (err) { setStatus('rd-status', said(err), 'error'); });
   }

@@ -71,14 +71,12 @@
       ['dues.graceDays', 'Days after due date before late', 'int'], ['dues.lateLadder', 'Late fee per week, first weeks ($, comma-separated)', 'list'], ['dues.lateAfterLadder', 'Late fee per week after that ($)', 'num'],
       ['dues.demeritsIfLate', 'Demerits for unpaid dues past due', 'int']] },
     { key: 'attendance', title: 'Attendance', source: 'Bylaws Art. II Sec. 11', fields: [
-      ['attendance.excuseHoursBefore', 'Excuse must arrive (hours before)', 'int'], ['attendance.sicknessNeedsNote', "Sickness needs a doctor's note", 'bool']] },
+      ['attendance.excuseHoursBefore', 'Excuse must arrive (hours before)', 'int']] },
     { key: 'quorum', title: 'Quorum', source: 'Bylaws Art. III Sec. 13', fields: [
       ['quorum.business', 'Business (fraction of active)', 'num'], ['quorum.membership', 'Membership / elections / bylaws (fraction)', 'num']] },
     { key: 'pledge', title: 'Pledging', source: 'Bylaws Art. II Sec. 5–8', fields: [
-      ['pledge.minWeeks', 'Minimum weeks', 'int'], ['pledge.chats', 'Coffee chats with brothers (goal)', 'int'], ['pledge.alumniChats', 'Coffee chats with alumni (goal)', 'int'], ['pledge.bidPct', 'Bid: % favorable', 'num'], ['pledge.initiationPct', 'Initiation: % favorable', 'num'], ['pledge.initiationMinActiveFraction', 'Initiation: fraction of active brothers voting', 'num'],
-      ['pledge.depledgePct', 'De-pledge: % favorable', 'num'], ['pledge.flagStdDevs', 'Flag PNMs this many std. dev. below mean', 'num'],
-      ['pledge.nationalExam', 'National exam required', 'bool'], ['pledge.chapterExam', 'Chapter exam required', 'bool'], ['pledge.pinningFee', 'Pinning fee ($, for information: inside PNM dues)', 'num'], ['pledge.initiationFee', 'Initiation fee ($, for information: inside PNM dues)', 'num']] },
-    { key: 'gpa', title: 'GPA', source: 'Bylaws Art. II Sec. 2, Art. III Sec. 1', fields: [['gpa.member', 'Members', 'num'], ['gpa.officer', 'Officers', 'num']] }
+      ['pledge.minWeeks', 'Minimum weeks', 'int'], ['pledge.chats', 'Coffee chats with brothers (goal)', 'int'], ['pledge.alumniChats', 'Coffee chats with alumni (goal)', 'int'], ['pledge.initiationPct', 'Initiation: % favorable', 'num'], ['pledge.initiationMinActiveFraction', 'Initiation: fraction of active brothers voting', 'num'],
+      ['pledge.nationalExam', 'National exam required', 'bool'], ['pledge.chapterExam', 'Chapter exam required', 'bool'], ['pledge.pinningFee', 'Pinning fee ($, for information: inside PNM dues)', 'num'], ['pledge.initiationFee', 'Initiation fee ($, for information: inside PNM dues)', 'num']] }
   ];
 
   function get(obj, path) { return path.split('.').reduce(function (o, k) { return o == null ? undefined : o[k]; }, obj); }

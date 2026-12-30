@@ -47,7 +47,7 @@ function history(db) { return Object.values(db.get('settings/history') || {}).ma
   db = makeDb(world()); p = await open(db); dues = p.box('dues.amount').value;
   /** Types something in every group and table but Standing. */
   async function typeEverywhere() {
-    p.box('dues.amount').value = '275'; p.box('dues.lateLadder').value = '7, 8'; p.box('pd.fromTerm').value = 'F27'; p.box('attendance.sicknessNeedsNote').checked = !p.box('attendance.sicknessNeedsNote').checked;
+    p.box('dues.amount').value = '275'; p.box('dues.lateLadder').value = '7, 8'; p.box('pd.fromTerm').value = 'F27'; p.box('pledge.chapterExam').checked = !p.box('pledge.chapterExam').checked;
     p.box('pledge.minWeeks').value = '';   // half typed
     p.cell('et-tbody', 'chapter', 'et-un').value = '9'; p.cell('pk-tbody', 'workshop', 'pk-hours').value = '3'; p.cell('pk-tbody', 'workshop', 'pk-on').checked = false;
     p.cell('pos-tbody', 'scribe', 'pos-label').value = 'The Scribe'; p.cell('pos-tbody', 'scribe', 'pos-group').value = 'board'; p.cell('st-tbody', 'coop', 'st-votes').checked = true;
@@ -55,7 +55,7 @@ function history(db) { return Object.values(db.get('settings/history') || {}).ma
     p.$('pos-new').value = 'Historian'; await p.click('btn-pos-add');
   }
   function typed() {
-    return [p.box('dues.amount').value, p.box('dues.lateLadder').value, p.box('pd.fromTerm').value, p.box('attendance.sicknessNeedsNote').checked, p.box('pledge.minWeeks').value,
+    return [p.box('dues.amount').value, p.box('dues.lateLadder').value, p.box('pd.fromTerm').value, p.box('pledge.chapterExam').checked, p.box('pledge.minWeeks').value,
       p.cell('et-tbody', 'chapter', 'et-un').value, p.cell('pk-tbody', 'workshop', 'pk-hours').value, p.cell('pk-tbody', 'workshop', 'pk-on').checked,
       p.cell('pos-tbody', 'scribe', 'pos-label').value, p.cell('pos-tbody', 'scribe', 'pos-group').value, p.cell('st-tbody', 'coop', 'st-votes').checked,
       p.row('et-tbody', 'retreat') && p.cell('et-tbody', 'retreat', 'et-un').value, !!p.row('pos-tbody', 'historian'), p.$('et-new').value];
@@ -188,6 +188,16 @@ function history(db) { return Object.values(db.get('settings/history') || {}).ma
   db = makeDb(world()); p = await open(db, 'AD', null); p.box('dues.amount').value = '275'; await p.save('dues');
   eq('Cancel at the question: nothing is saved, what is typed stays, and nothing is left saying it is', [p.says('dues'), p.box('dues.amount').value, history(db)], ['', '275', []]);
   await p.save('dues'); eq('... and Save asks again', p.why.length, 2);
+
+  // ── Every number on the page does something ──
+  // A box that nothing reads looks like a rule: somebody changes it and wonders why nothing happens.
+  var fs = require('fs'), path = require('path'), JS = path.join(__dirname, '..', 'portal', 'js');
+  // Only in the scripts that read these numbers at all: elsewhere .member or .amount is something else.
+  var code = fs.readdirSync(JS).filter(function (f) { return /\.js$/.test(f) && f !== 'settings.js' && f !== 'help-guides.js'; }).map(function (f) { return fs.readFileSync(path.join(JS, f), 'utf8'); }).filter(function (t) { return /\.policy\b/.test(t); }).join('\n');
+  var boxes = p.all('[id]').map(function (e) { return e.getAttribute('id'); }).filter(function (id) { return /^pf-/.test(id); }).map(function (id) { return id.split('-').pop(); });
+  eq('every box is read by a page, but for the two fees that say they are for information', [boxes.length > 30, boxes.filter(function (k) { return !new RegExp('\\.' + k + '\\b').test(code); }).sort()], [true, ['initiationFee', 'pinningFee']]);
+  stored = world(); stored.settings.policy.pledge = { bidPct: 80 }; db = makeDb(stored); p = await open(db); p.box('pledge.minWeeks').value = '9'; await p.save('pledge');
+  eq('a stored number that has no box any more is left alone by a save', [db.get('settings/policy/pledge/minWeeks'), db.get('settings/policy/pledge/bidPct')], [9, 80]);
 
   console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
   process.exit(fail ? 1 : 0);

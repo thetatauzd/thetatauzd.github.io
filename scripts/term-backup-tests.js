@@ -45,9 +45,9 @@ var NODES = ['events', 'attendance', 'excuses', 'excuseFlags', 'adjustments', 'r
 
 /** The page of this officer, the button pressed: { file, name, said (the alert), page, db }. broken(path): a read that fails although it is allowed. */
 async function backup(uid, broken, w) {
-  var db = makeDb(w || world()), out = { files: [], db: db }, on = false;
+  var db = makeDb(w || world()), out = { files: [], db: db, timers: [] }, on = false;
   db.fails = function (kind, at) { return kind === 'once' && (!mayRead(db, uid, at) || (on && !!broken && broken(at))); };
-  out.page = await Page.open('standards-board', db, uid, { before: function (box) {
+  out.page = await Page.open('standards-board', db, uid, { globals: { setTimeout: function (f, ms) { return out.timers.push({ f: f, ms: ms }); }, clearTimeout: function (n) { if (n) out.timers[n - 1] = null; } }, before: function (box) {
     var make = box.document.createElement;
     box.Blob = function (parts) { this.text = parts.join(''); };
     box.URL = { createObjectURL: function (b) { return b.text; } };
@@ -95,6 +95,16 @@ async function backup(uid, broken, w) {
   eq('an incomplete file is not logged as a backup', [b.file.notRead, logged(b.db)], [['excuses'], []]);
   w = world(); w.terms.F26 = { status: 'active' }; b = await backup('ST', null, w);
   eq('no such button while that semester is not closed', b.page.hidden('btn-export-last'), true);
+
+  // Without a connection a read waits for good: the button says so, a second press starts nothing, and the file still comes.
+  function button(b) { return [b.page.text('btn-export-json'), !!b.page.$('btn-export-json').disabled]; }
+  b = await backup('AD'); eq('done: the button is as before', button(b), ['Download term backup (JSON)', false]);
+  b.db.stalled = function (kind) { return kind === 'once'; }; await b.press();
+  eq('no answer yet: the button says what it is doing and is locked, and there is no file', [button(b), b.files.length], [['Getting the backup…', true], 0]);
+  b.timers.filter(function (t) { return t && t.ms === 12000; }).forEach(function (t) { t.f(); }); await b.press();
+  eq('still none after 12 seconds: it says what to check', [button(b), b.files.length, b.said], [['No answer yet. Check your connection.', true], 0, null]);
+  b.db.resume(); await Page.settle();
+  eq('the connection is back: one file, one line in the log, and the button is as before', [b.files.length, logged(b.db), button(b)], [1, ['S27', 'S27'], ['Download term backup (JSON)', false]]);
 
   console.log(fail ? fail + ' FAILED, ' + pass + ' passed.' : 'All ' + pass + ' checks passed.');
   process.exit(fail ? 1 : 0);

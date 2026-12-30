@@ -327,6 +327,12 @@ var BEWE = { 'fee-item': ' BEWE ', 'fee-amount': '135' };
   eq('paid in full with the filter on Owing: the row stays and says so', [has('A') && line(p), has('B')], ['Payment of $270 saved.', true]);
   p.$('bal-filter').fire('change'); eq('... until the filter is used again', [has('A'), has('B')], [false, true]);
 
+  // Whose only charge is reversed has nothing left in the list: the row stays until the next step, or nothing would say that it worked
+  p = await open(Object.assign({ A: { d: { type: 'charge', item: 'National dues', amount: 90, dueDate: '2027-03-30', date: '2027-02-01', createdBy: 'T', createdAt: 1 } } }, { B: late().A }));
+  await p.click(row(p, 'A').querySelector('.rev-charge-btn')); await P.settle();
+  eq('the only charge of somebody is reversed: the row stays, says so, and owes nothing', [has('A') && lineOf('A'), row(p, 'A').querySelector('.bal-row-total').textContent, row(p, 'A').querySelectorAll('.pay-form').length, row(p, 'A').open], ['Reversed.', '$0', 0, true]);
+  p.$('bal-filter').fire('change'); eq('... until the next step', [has('A'), has('B')], [false, true]);
+
   // ── The page stays open overnight: Paid on is the day of the press, not the day the page was opened ──
   var NIGHT = 'This page was open overnight, so the late fees and the day under Paid on were brought up to date. Check them, then press again.', DAY = 86400000;
   function soon() { var l = late(); l.A.d.dueDate = '2027-02-25'; return l; }
