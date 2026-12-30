@@ -766,6 +766,7 @@
           'Add them to the [Family tree](family-tree). Pledge Aunt or Pledge Uncle: ask the Marshal to do it.'
         ], notes: [
           'Until an admin has changed the status they are not on roll call and cannot vote.',
+          'Pressed **Initiated** by mistake? Press **Undo initiated** in the same place.',
           'Somebody who pledged last semester and is initiated only now: on [User management](admin) the admin takes the choice marked **(initiated late)**. Tell the Treasurer, because they owe brother dues now.'
         ] },
       { title: 'Add the new class to the Family Tree', page: 'family-tree', steps: [

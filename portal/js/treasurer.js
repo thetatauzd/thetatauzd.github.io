@@ -233,8 +233,9 @@
   // ── Balances ──
 
   /**
-   * Everybody with a charge, and whoever is in bad standing without one: their buy-out is recorded here too. When the ledger
-   * could not be read nobody is known to be without a charge, so nobody is listed.
+   * Everybody with a charge, and whoever is in bad standing without one: their buy-out is recorded here too. And whose only
+   * charge was just reversed: the row is the only place that says so. When the ledger could not be read nobody is known to be
+   * without a charge, so nobody is listed.
    */
   function summaries() {
     var out = [], asOf = today();   // the day, not the hour: the last day of a payment plan still counts
@@ -242,7 +243,7 @@
       var led = C.ledgerSummary(all.ledger[uid], S, { asOf: asOf });
       var d = all.directory[uid];
       var dem = C.computeDemerits(uid, PortalOps.factsFor(term, uid, all), S, { pnm: C.pledgeRules(d, term), term: term, asOf: asOf });   // a pledge, or a new brother in the term he pledged, owes the pledge hours, as on Stats
-      if (!led.charges.length && (ledgerDenied() || !(dem.standing === 'bad' && dem.buyout))) return;
+      if (!led.charges.length && (ledgerDenied() || !(said[uid] || (dem.standing === 'bad' && dem.buyout)))) return;
       // flag: brother dues charged while his status no longer pays them ('reverse' or 'refund', OpsCore.duesStatusFlag)
       out.push({ uid: uid, name: name(uid), roll: C.rollKey(d.rollNumber), status: d.status, pays: pays(uid), isNew: newBrother(d), led: led, dem: dem, flag: C.duesStatusFlag(led, d.status, S) });
     });

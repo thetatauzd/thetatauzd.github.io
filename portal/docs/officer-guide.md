@@ -324,7 +324,7 @@ All three work on the same page and can do the same things on it. The Aunt and t
    hours (from the day they began pledging, last semester's too), at least 4 of them internal, weeks and exams. Coffee chats and missed meetings
    are shown, and do not change it. **De-pledge** removes someone from the class. The account stays a Pledge, can sign in and is still charged PNM dues
    with the others, until an admin deletes it.
-5. At initiation press **Initiated**, then ask an admin to make them **Active** on User Management the same night. Until
+5. At initiation press **Initiated** (by mistake: **Undo initiated**), then ask an admin to make them **Active** on User Management the same night. Until
    then they aren't on roll call, don't pay brother dues and can't vote. The admin picks the semester they pledged:
    - **Active, pledged Spring 2027** (this semester): they vote and are on roll call from then on, but keep the pledge service requirement (12
      hours, at least 4 internal), owe no brother dues this semester (pledge dues already charged while they were pledges stand; **Charge PNM dues** reaches only current pledges, so the

@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brother Portal – User management</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=105"></script>
+  <script src="js/wall.js?v=106"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=105">
+  <link rel="stylesheet" href="css/portal.css?v=106">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -30,6 +30,10 @@
     .pos-chip { background: var(--maroon-50); border: 1px solid var(--line); color: var(--maroon); border-radius: var(--radius-pill); padding: 0.05rem 0.625rem; font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
     .pos-edit { background: none; border: 1px solid var(--line); border-radius: var(--radius); padding: 0.15rem 0.5rem; font-size: 0.8125rem; cursor: pointer; color: var(--text); }
     .pos-panel { position: absolute; z-index: 20; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: 0 6px 20px rgba(42, 13, 13, 0.15); padding: 0.75rem; min-width: 260px; max-height: 360px; overflow-y: auto; }
+    .pos-panel .btn { min-height: 36px; padding: 0.35rem 0.9rem; border: 1px solid var(--maroon); border-radius: var(--radius); background: var(--maroon); color: var(--cream); font: inherit; font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
+    .pos-panel .btn:hover { background: var(--maroon-700); }
+    .pos-panel .btn.secondary { background: var(--paper); color: var(--maroon); }
+    .pos-panel .btn.secondary:hover { background: var(--maroon-50); }
     .pos-panel h5 { margin: 0.4rem 0 0.2rem; font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
     .pos-panel label { display: flex; gap: 0.4rem; align-items: center; font-size: 0.85rem; padding: 0.15rem 0; cursor: pointer; }
     .access-cell { font-size: 0.8125rem; color: var(--muted); }
@@ -42,7 +46,7 @@
       .pos-panel .admin-note { font-size: 0.9375rem; color: var(--muted); margin: 0.25rem 0 0.5rem; max-width: 260px; }
     .btn-delete-user { background: var(--bad); color: #fff; border: 0; border-radius: var(--radius); padding: 0.3rem 0.75rem; font: inherit; font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
     .btn-delete-user:hover { background: var(--maroon-700); }
-    @media (max-width: 768px) { .btn-delete-user, .pos-edit, .admin-table select.status-select, .admin-table select.pledged-select, .admin-table select.approve-as, .admin-table input.roll-input { min-height: 44px; } }
+    @media (max-width: 768px) { .btn-delete-user, .pos-edit, .pos-panel .btn, .admin-table select.status-select, .admin-table select.pledged-select, .admin-table select.approve-as, .admin-table input.roll-input { min-height: 44px; } }
   </style>
   <style id="auth-wall">.auth-pending>header,.auth-pending>main,.auth-pending>.portal-container{display:none!important}.auth-spinner{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f5f5f5;z-index:9999}.auth-spinner .sp{width:40px;height:40px;border:4px solid #eee;border-top-color:#8B0000;border-radius:50%;animation:authspin .7s linear infinite}@keyframes authspin{to{transform:rotate(360deg)}}</style>
 </head>
@@ -120,12 +124,12 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=105"></script>
-  <script src="js/auth.js?v=105"></script>
-  <script src="js/ops-core.js?v=105"></script>
-  <script src="js/family-tree-core.js?v=105"></script>
-  <script src="js/ops-db.js?v=105"></script>
-  <script src="js/regent-mail.js?v=105"></script>
-  <script src="js/admin.js?v=105"></script>
+  <script src="js/firebase-config.js?v=106"></script>
+  <script src="js/auth.js?v=106"></script>
+  <script src="js/ops-core.js?v=106"></script>
+  <script src="js/family-tree-core.js?v=106"></script>
+  <script src="js/ops-db.js?v=106"></script>
+  <script src="js/regent-mail.js?v=106"></script>
+  <script src="js/admin.js?v=106"></script>
 </body>
 </html>

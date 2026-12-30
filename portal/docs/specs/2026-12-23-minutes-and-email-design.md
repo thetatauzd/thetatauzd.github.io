@@ -62,7 +62,7 @@ Wednesday leaves three days to fix a Sunday roll call. The days are settings.
 - The script remembers what it told each person. The first run only takes a starting point, so nobody is emailed about old entries.
 - **Test mode first**: every email goes to one test address until the owner turns it on. Each kind has its own on and off switch.
 - A run that would send far more than usual stops and tells regent@ instead.
-- About 90 people; the account allows about 1,500 emails a day.
+- About 90 people; the script sends at most 400 in 24 hours.
 
 ## Access
 
