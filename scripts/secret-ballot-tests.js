@@ -163,7 +163,7 @@ ok(/Reload this page to try again/.test(endFn), 'if ending does not finish, Stan
 var endOnce = std.slice(std.indexOf('function endSession()'), std.indexOf('function finishEnding'));
 ok(/finishEnding\(checkSid, checkCode\)\.then\(function\(\) \{\s*clearSavedSessionFor\(checkSid\);/.test(endOnce) && std.indexOf('dropLeftoverBallots') === -1,
   'End session on an already-ended session finishes whatever did not complete');
-ok(/else if \(snap\.val\(\) === 'ended'\) \{[\s\S]*?finishEnding\(saved\.sid, saved\.code\)\.then\(function\(\) \{ clearSavedSessionFor\(saved\.sid\); \},/.test(std),
+ok(/if \(status === 'ended'\) \{[\s\S]*?finishEnding\(saved\.sid, saved\.code\)\.then\(function\(\) \{\s*clearSavedSessionFor\(saved\.sid\);/.test(std),
   'reloading the Standards page finishes a session this tab ended but could not finish');
 ok(/if \(statusSnap\.val\(\) === 'ended'\) \{[\s\S]*?return finishEnding\(existingSid, code\)\.then\(function\(\) \{\s*return createNewSession\(code, uid\);\s*\}, function\(err\) \{/.test(std),
   'entering the code of an unfinished ended session finishes it first, and reuses the code only if that worked');

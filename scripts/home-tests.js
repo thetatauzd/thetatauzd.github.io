@@ -21,7 +21,9 @@ function home(o) {
   doc.getElementById = function (id) { return DOM.queryAll(root, '#' + id)[0] || null; };
   doc.createElement = function (t) { var e = new DOM.El(doc, t, {}); ['href', 'target', 'rel'].forEach(function (a) { Object.defineProperty(e, a, { set: function (v) { e.setAttribute(a, v); }, get: function () { return e.getAttribute(a); } }); }); return e; };
   var box = { console: { error: function () {}, log: console.log }, document: doc, setTimeout: setTimeout, clearTimeout: clearTimeout, firebase: { auth: function () { return {}; }, database: function () { return {}; } } };
-  box.window = box; vm.createContext(box);
+  var shown = [];
+  box.addEventListener = function (type, fn) { if (type === 'pageshow') shown.push(fn); };
+  box.window = box; if (!box.addEventListener) box.addEventListener = function () {}; vm.createContext(box);
   if (o.day) vm.runInContext('Date = (function (R) { function D(a, b, c) { return arguments.length > 1 ? new R(a, b, c) : arguments.length ? new R(a) : new R("' + o.day + 'T12:00:00"); } D.prototype = R.prototype; D.parse = R.parse; return D; })(Date);', box);
   ['ops-core', 'auth'].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
   var C = box.OpsCore, settings = C.withDefaults(o.settings || {}), positions = {};
@@ -31,17 +33,25 @@ function home(o) {
     loadSettings: function () { return o.settingsFail ? Promise.reject(new Error('offline')) : Promise.resolve(settings); }, currentTerm: function () { return o.term || 'S27'; },
     db: { ref: function (p) { return { once: function () { reads.push(p); return (o.refuse || []).indexOf(p) !== -1 ? Promise.reject(new Error('PERMISSION_DENIED')) : Promise.resolve({ val: function () { return (o.data || {})[p] || null; } }); } }; } }
   };
-  ['home-lists', 'home-officer'].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
+  if (o.vote) box.localStorage = { getItem: function () { return JSON.stringify([o.vote]); }, setItem: function () {}, removeItem: function () {} };
+  ['home-lists', 'running-vote', 'home-officer'].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
   var user = { status: o.status || 'active', positions: positions }, me = Object.assign({ uid: 'ME', name: 'Riley Sample', perms: C.permsFor(positions, settings) }, user, { role: o.role || C.roleFor({}, user).role });
   box.PortalHomeLists.render(me); box.PortalHomeOfficer.render(me);
   function look() {
     function shown(id) { return !doc.getElementById(id).classList.contains('hidden'); }
-    return { due: shown('term-due') ? doc.getElementById('term-due-text').textContent : '', chair: shown('chair-card'), list: shown('officer-card'), title: doc.getElementById('chair-title').textContent, reads: reads,
+    return { vote: shown('running-vote') ? doc.getElementById('running-vote-text').textContent + ' ' + doc.getElementById('running-vote-link').getAttribute('href') : '', due: shown('term-due') ? doc.getElementById('term-due-text').textContent : '', chair: shown('chair-card'), list: shown('officer-card'), title: doc.getElementById('chair-title').textContent, reads: reads,
       buttons: DOM.queryAll(doc.getElementById('chair-pages'), 'a').map(function (a) { var s = a.children; return [a.getAttribute('href'), s[0].textContent, s[1].textContent, s[1].classList.contains('waiting')]; }),
       jump: shown('chair-jump'), guide: shown('chair-guide') ? doc.getElementById('chair-guide').getAttribute('href') || 'NO ADDRESS' : '', rows: DOM.queryAll(doc.getElementById('officer-links'), 'a').map(function (a) { return a.getAttribute('href'); }) };
   }
   var first = look();
-  return settle().then(function () { var l = look(); l.first = first; return l; });
+  return settle().then(function () {
+    var l = look(); l.first = first;
+    if (!('back' in o)) return l;
+    // The browser kept Home, the vote is o.back by now, and the Back button shows the kept page again.
+    o.data['sessions/S1/meta'] = o.back;
+    shown.forEach(function (fn) { fn({ persisted: true }); });
+    return settle().then(look);
+  });
 }
 
 /** The whole of Home for one person, as the page draws it, and his menus. me: the profile, o: term, settings, links (saved portal links). */
@@ -55,8 +65,8 @@ function whole(me, o) {
   doc.createElement = function (t) { var e = new DOM.El(doc, t, {}); ['href', 'target', 'rel', 'type'].forEach(function (a) { Object.defineProperty(e, a, { set: function (v) { e.setAttribute(a, v); }, get: function () { return e.getAttribute(a); } }); }); return e; };
   doc.body = doc.querySelector('body');
   var none = function () {}, box = { console: { error: none, log: console.log }, document: doc, location: { pathname: '/portal/' }, setTimeout: setTimeout, clearTimeout: clearTimeout, atob: atob, matchMedia: function () { return { matches: false, addEventListener: none }; }, firebase: { auth: function () { return {}; }, database: function () { return {}; } } };
-  box.window = box; vm.createContext(box);
-  ['ops-core', 'auth', 'portal-links-core', 'ops-tracker', 'home-lists', 'home-officer', 'pledge-core', 'pledge-db', 'home-pledge'].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
+  box.window = box; if (!box.addEventListener) box.addEventListener = function () {}; vm.createContext(box);
+  ['ops-core', 'auth', 'portal-links-core', 'ops-tracker', 'home-lists', 'running-vote', 'home-officer', 'pledge-core', 'pledge-db', 'home-pledge'].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
   var S = box.OpsCore.withDefaults(o.settings || {});
   me = Object.assign({ uid: 'ME', name: 'Riley Sample', role: 'member', status: 'active' }, me);
   if (me.positions) me.perms = box.OpsCore.permsFor(me.positions, S);
@@ -86,7 +96,7 @@ function quick(me, o) {
   doc.getElementById = function (id) { return DOM.queryAll(root, '#' + id)[0] || null; };
   doc.createElement = function (t) { return new DOM.El(doc, t, {}); };
   var none = function () {}, box = { console: { error: none, log: console.log }, document: doc, setTimeout: setTimeout, clearTimeout: clearTimeout, matchMedia: function () { return { matches: false }; }, firebase: { auth: function () { return {}; }, database: function () { return {}; } } };
-  box.window = box; vm.createContext(box);
+  box.window = box; if (!box.addEventListener) box.addEventListener = function () {}; vm.createContext(box);
   ['ops-core', 'auth'].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
   var S = box.OpsCore.withDefaults(o.settings || {});
   box.PortalOps = { loadSettings: function () { return Promise.resolve(S); }, currentTerm: function () { return o.term; }, termSettings: function (s) { return s; }, updateSiteNumbers: function () { return Promise.resolve(); }, loadDirectory: function () { return Promise.resolve({}); },
@@ -111,7 +121,7 @@ function calendar(o) {
   doc.createElement = function (t) { return new DOM.El(doc, t, {}); };
   var box = { console: console, document: doc, atob: atob, matchMedia: function () { return { matches: !!o.phone }; },
     navigator: o.old ? {} : { clipboard: { writeText: function (t) { copied.push(t); return o.refuse ? Promise.reject(new Error('no')) : Promise.resolve(); } } } };
-  box.window = box; vm.createContext(box);
+  box.window = box; if (!box.addEventListener) box.addEventListener = function () {}; vm.createContext(box);
   vm.runInContext(src('js/portal-links-core.js'), box, { filename: 'portal-links-core.js' });
   box.PortalLinks.load = function () { return Promise.resolve({ sections: {}, calendarUrl: o.saved || '' }); }; box.PortalLinks.render = none;
   box.PortalAuth = { requireAuth: function () { return Promise.resolve({ uid: 'ME', name: 'Riley Sample' }); }, initNav: none, canSubmit: none, canLogPd: none, isPledge: none };
@@ -137,7 +147,7 @@ function board(hash) {
   doc.getElementById('adj-uid').options = [{}];   // the small DOM has no select.options; one there means the list is filled
   doc.getElementById('excuses').scrollIntoView = function () { out.jumps.push('excuses: ' + doc.getElementById('exc-count').textContent); };
   var box = { console: console, document: doc, location: { pathname: '/portal/standards-board', search: '', hash: hash }, history: { replaceState: function (a, b, url) { out.address.push(url); } }, setTimeout: setTimeout };
-  box.window = box; vm.createContext(box);
+  box.window = box; if (!box.addEventListener) box.addEventListener = function () {}; vm.createContext(box);
   vm.runInContext(src('js/ops-core.js'), box, { filename: 'ops-core.js' });
   var S = box.OpsCore.withDefaults({}), none = function () {};
   box.PortalAuth = { requirePerm: function () { return Promise.resolve({ uid: 'ME', name: 'Riley Sample' }); }, initNav: none, loadFailed: function (e) { fail++; console.log('FAIL: the Demerits page did not load: ' + (e && e.stack || e)); } };
@@ -247,6 +257,16 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
   eq('the reminder: nothing on a guess when the settings cannot be read', await due({ positions: ['regent'], term: 'F26', day: '2027-01-05', settingsFail: true }), '');
   eq('the reminder leads to Semester setup', /id="term-due"[^>]*>.*<a href="semester">Open Semester setup<\/a><\/p>/.test(src('index.html')), true);
 
+  // A vote started on this computer and not ended (js/running-vote.js): only admins can open Session control.
+  async function vote(o, meta) { var h = await home(Object.assign({ vote: 'S1', data: { 'sessions/S1/meta': meta } }, o)); return [h.vote, h.reads.indexOf('sessions/S1/meta') !== -1]; }
+  var LIVE = { accessCode: 'ABCD', status: 'active', sessionTitle: 'Fall bids' }, TO = ' standards#vote=S1', SAYS = 'A vote is still running: Fall bids (code ABCD).' + TO;
+  eq('a vote that still runs: an admin gets the way back', [await vote({ role: 'admin' }, LIVE), await vote({ role: 'admin', positions: ['regent'] }, LIVE), await vote({ role: 'admin' }, { accessCode: 'ABCD', status: 'active' })], [[SAYS, true], [SAYS, true], ['A vote is still running (code ABCD).' + TO, true]]);
+  eq('nobody else does, and nothing is read for it', [await vote({}, LIVE), await vote({ positions: ['treasurer'] }, LIVE)], [['', false], ['', false]]);
+  eq('an ended vote, one that is gone, one that cannot be read: nothing', [await vote({ role: 'admin' }, { accessCode: 'ABCD', status: 'ended' }), await vote({ role: 'admin' }, null), await vote({ role: 'admin', refuse: ['sessions/S1/meta'] }, LIVE)], [['', true], ['', true], ['', true]]);
+  var OVER = { accessCode: 'ABCD', status: 'ended' };
+  eq('the Back button shows Home as it was left: the way back comes and goes with the vote', [await vote({ role: 'admin', back: OVER }, LIVE), await vote({ role: 'admin', back: LIVE }, LIVE), await vote({ role: 'admin', back: LIVE }, OVER)], [['', true], [SAYS, true], [SAYS, true]]);
+  eq('no vote was started here: nothing is read', await vote({ role: 'admin', vote: '' }, LIVE), ['', false]);
+
   // Review excuses opens Demerits at the excuse queue, once, after the roster above it is drawn.
   var jump = await board('#excuses');
   eq('the excuses button lands at the queue, after it is filled', [jump.jumps, jump.address], [['excuses: 1 to decide'], ['/portal/standards-board']]);
@@ -314,7 +334,7 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
   function next(me, all, refuse, noDir) {
     var html = src('index.html'), doc = { readyState: 'complete', addEventListener: function () {}, createElement: function (t) { return new DOM.El(doc, t, {}); } }, root = new DOM.El(doc, 'html', {}), asked = [];
     DOM.parseInto(doc, root, html.slice(html.indexOf('<body'), html.lastIndexOf('</body>'))); doc.getElementById = function (id) { return DOM.queryAll(root, '#' + id)[0] || null; };
-    var box = { console: { error: function () {} }, document: doc, firebase: { auth: function () { return {}; }, database: function () { return {}; } } }; box.window = box; vm.createContext(box);
+    var box = { console: { error: function () {} }, document: doc, firebase: { auth: function () { return {}; }, database: function () { return {}; } } }; box.window = box; if (!box.addEventListener) box.addEventListener = function () {}; vm.createContext(box);
     vm.runInContext('Date = (function (R) { function D(a) { return arguments.length ? new R(a) : new R("2027-01-20T12:00:00"); } D.prototype = R.prototype; D.parse = R.parse; return D; })(Date);', box);
     ['ops-core', 'auth', 'minutes-core', 'ops-photos', 'home-next'].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
     box.PortalOps = { loadSettings: function () { return Promise.resolve({}); }, currentTerm: function () { return 'S27'; }, loadDirectory: function () { asked.push(['directory']); if (noDir === 'throws') throw new Error('broken'); return noDir ? Promise.reject(new Error('denied')) : Promise.resolve(DIR); }, db: { ref: function (p) { var q = { orderByKey: function () { return q; }, limitToLast: function (n) { q.n = n; return q; }, once: function () { asked.push([p, q.n]); if (/^memberPhotos/.test(p)) return Promise.resolve({ val: function () { return PHOTOS[p.split('/')[1]] || null; } }); return refuse ? Promise.reject(new Error('PERMISSION_DENIED')) : Promise.resolve({ val: function () { return all; } }); } }; return q; } } };

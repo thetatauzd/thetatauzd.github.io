@@ -39,6 +39,7 @@
       sessionStorage.setItem('standards_session', JSON.stringify({
         sid: sessionId, code: accessCode, type: sessionType, opts: voteOptions
       }));
+      PortalRunningVote.save(sessionId);   // for the button back, in any tab
     }
   }
 
@@ -93,6 +94,7 @@
 
     // The whole setup flow goes away while a session is live.
     $('panel-setup').classList.add('hidden');
+    $('running-vote').classList.add('hidden');
     $('bar-title').textContent = typeLabel(sessionType) + ' session';
     db.ref('sessions/' + sessionId + '/meta/sessionTitle').once('value').then(function(snap) {
       if (snap.val()) $('bar-title').textContent = snap.val();
@@ -680,6 +682,79 @@
     startListeners();
   }
 
+  // ── Back into a running vote ──
+
+  /** A vote is on the screen or being opened: an answer that comes in late must not put another one there. */
+  function busy() { return !!sessionId || $('btn-create-session').disabled; }
+
+  function goBackTo(vote) {
+    if (!busy()) rejoinSession(vote.sid, vote.code, vote.type, vote.options);
+  }
+
+  var offeredVote = null;
+
+  /** A vote this computer opened and that still runs: a button back into it (js/running-vote.js). */
+  function offerRunningVote() {
+    PortalRunningVote.find(db).then(function(vote) {
+      if (!vote || busy()) return;
+      offeredVote = vote.sid;
+      $('running-vote-text').textContent = PortalRunningVote.text(vote);
+      $('btn-running-vote').classList.remove('hidden');
+      $('running-vote').classList.remove('hidden');
+    }).catch(function() {});
+  }
+
+  /** Read again when the button is pressed: the vote may have ended in another tab or on another computer. */
+  function pressRunningVote() {
+    PortalRunningVote.find(db, offeredVote).then(function(vote) {
+      if (vote) { goBackTo(vote); return; }
+      $('running-vote-text').textContent = 'That vote has ended.';
+      $('btn-running-vote').classList.add('hidden');
+    }).catch(function(err) {
+      alert('Could not open the vote: ' + err.message);
+    });
+  }
+
+  /** The button on Home names its vote in the address (#vote=...). Used once, so a reload stays in the vote of this tab. */
+  function voteFromHome() {
+    var m = /^#vote=([\w-]+)$/.exec(window.location.hash || '');
+    if (m && window.history && window.history.replaceState) window.history.replaceState(null, '', window.location.pathname);
+    return m ? m[1] : null;
+  }
+
+  function openOrOffer(sid) {
+    if (!sid) { offerRunningVote(); return; }
+    PortalRunningVote.find(db, sid).then(function(vote) {
+      if (vote) goBackTo(vote); else offerRunningVote();
+    }).catch(function() { offerRunningVote(); });
+  }
+
+  /** When the page opens: back into the vote of this tab, or the one Home named, or the button. */
+  function resume() {
+    var saved = getSavedSession(), asked = voteFromHome();
+    if (!saved || !saved.sid) { openOrOffer(asked); return; }
+    db.ref('sessions/' + saved.sid + '/meta/status').once('value').then(function(snap) {
+      var status = snap.val();
+      if (status === 'ended') {
+        // Ended in this tab but not finished (history or ballots): finish it now.
+        finishEnding(saved.sid, saved.code).then(function() {
+          clearSavedSessionFor(saved.sid);
+          openOrOffer(asked);
+        }, function(err) {
+          alert('The last session is ended, but ' + err.message + '. ' +
+            'Its history is not saved yet and its ballots are still there. Reload this page to try again.');
+        });
+        return;
+      }
+      if (!status) clearSavedSession();
+      if (status && (!asked || asked === saved.sid)) {
+        if (!busy()) rejoinSession(saved.sid, saved.code, saved.type, saved.opts);
+      } else {
+        openOrOffer(asked);
+      }
+    }).catch(function() { offerRunningVote(); });   // not read: the tab keeps its session, so a reload tries again
+  }
+
   function createSession() {
     var code = ($('session-code').value || '').toUpperCase().replace(/\s/g, '');
     if (!code) { alert('Enter an access code.'); return; }
@@ -945,6 +1020,7 @@
 
   // Clears this tab's saved session only if it is still the session that was just finished.
   function clearSavedSessionFor(sid) {
+    PortalRunningVote.clear(sid);
     var saved = getSavedSession();
     if (saved && saved.sid === sid) clearSavedSession();
   }
@@ -2028,25 +2104,8 @@
       $('btn-save-threshold').addEventListener('click', saveThreshold);
       $('btn-export-excel').addEventListener('click', exportExcel);
 
-      // Rejoin saved session
-      var saved = getSavedSession();
-      if (saved && saved.sid) {
-        db.ref('sessions/' + saved.sid + '/meta/status').once('value').then(function(snap) {
-          if (snap.val() && snap.val() !== 'ended') {
-            rejoinSession(saved.sid, saved.code, saved.type, saved.opts);
-          } else if (snap.val() === 'ended') {
-            // Ended in this tab but not finished (history or ballots): finish it now.
-            finishEnding(saved.sid, saved.code).then(function() { clearSavedSessionFor(saved.sid); }, function(err) {
-              alert('The last session is ended, but ' + err.message + '. ' +
-                'Its history is not saved yet and its ballots are still there. Reload this page to try again.');
-            });
-          } else {
-            clearSavedSession();
-          }
-        }).catch(function() {
-          clearSavedSession();
-        });
-      }
+      $('btn-running-vote').addEventListener('click', pressRunningVote);
+      resume();
     });
   }
 

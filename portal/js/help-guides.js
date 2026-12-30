@@ -438,8 +438,8 @@
           'If their vote is refused, look at their **Status** on [User management](admin). Only Active brothers can vote.'
         ], notes: [
           'A new account cannot open Voting until it is approved under **Pending approval** on [User management](admin).',
-          'You closed Session control during a vote? Pick **Ranked Scorecard**, then **Add polls by hand**, type the same code and press **Open the session**.',
-          'That brings back the running vote, whatever kind it is. A mistyped code starts a new, empty vote.'
+          'You closed Session control during a vote? Press **Go back to it** on Home or on [Session control](standards), on the computer that started the vote.',
+          'On another computer: pick **Ranked Scorecard**, then **Add polls by hand**, type the same code and press **Open the session**. A mistyped code starts a new, empty vote.'
         ] },
       { title: 'End the vote', page: 'standards', steps: [
           'Press **Close poll** if one is still open.',
@@ -452,7 +452,8 @@
           'Press **Show chapter** for a page to put on the projector, or **Export Excel** for a file.',
           'Press **Edit** to give it a name you will find again, then **Save**.'
         ], notes: [
-          '**Show chapter** counts a yes or no vote as passed from 75% yes. If yours needs another share, read the percent here.',
+          'With a slide deck, a yes or no vote is green here from 75% yes. In a round before the last one, green means the person went on. If yours needs another share, read the percent.',
+          '**Show chapter** lists who passed and who did not, from 75% yes too. A deck everybody went through at their own speed is a table with the percents there.',
           '**Delete** removes a vote for good.'
         ] }
     ] },
