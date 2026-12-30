@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chapter Results | Brother Portal</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=107"></script>
+  <script src="js/wall.js?v=108"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=107">
+  <link rel="stylesheet" href="css/portal.css?v=108">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -54,9 +54,9 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=107"></script>
-  <script src="js/auth.js?v=107"></script>
-  <script src="js/db.js?v=107"></script>
+  <script src="js/firebase-config.js?v=108"></script>
+  <script src="js/auth.js?v=108"></script>
+  <script src="js/db.js?v=108"></script>
   <script>
   (function() {
     'use strict';
@@ -253,8 +253,8 @@
         } else {
           var countsRow = document.createElement('div');
           countsRow.className = 'option-counts-row ledger';
-          Object.keys(oc).forEach(function(opt) {
-            countsRow.appendChild(countRow(opt, oc[opt]));
+          PortalDb.optionShares(oc, poll.options).rows.forEach(function(r) {   // the words people voted on, not their safe keys
+            countsRow.appendChild(countRow(r.option, r.votes));
           });
           card.appendChild(countsRow);
         }
@@ -297,10 +297,10 @@
       var polls = s.polls || {};
       var rankedPolls = [], regularPolls = [], yesNoPolls = [];
       Object.keys(polls).forEach(function(pid) {
-        var p = polls[pid];
+        var p = PortalDb.withChoices(polls[pid], s);
         if (p.type === 'ranked' || p.type === 'rush_prelim') rankedPolls.push({ pid: pid, poll: p });
         else if (p.type === 'regular') {
-          if (isYesNoPoll(PortalDb.withChoices(p, s))) {
+          if (isYesNoPoll(p)) {
             yesNoPolls.push({ pid: pid, poll: p });
           } else {
             regularPolls.push({ pid: pid, poll: p });

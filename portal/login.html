@@ -6,7 +6,7 @@
   <title>Brother Portal | Sign In</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=107">
+  <link rel="stylesheet" href="css/portal.css?v=108">
 </head>
 <body>
   <header class="portal-header">
@@ -30,9 +30,9 @@
         <button type="button" class="btn-text" id="btn-other-account" style="min-height:44px; margin-bottom:0.5rem; padding:0; border:0; background:none; color:var(--maroon); font:600 1rem/1.2 var(--font-sans); text-decoration:underline; cursor:pointer;">Use another account</button>
         <p class="mb-2">Complete your registration:</p>
         <label for="reg-name">Full name</label>
-        <input type="text" id="reg-name" placeholder="Your name">
+        <input type="text" id="reg-name" maxlength="120" placeholder="Your name">
         <label for="reg-roll" class="not-join">Roll number</label>
-        <input type="text" id="reg-roll" class="not-join" placeholder="Roll number">
+        <input type="text" id="reg-roll" class="not-join" maxlength="20" placeholder="Roll number">
         <p id="reg-lookup-status" class="hidden" style="font-size:0.85rem; margin:-0.5rem 0 0.75rem;"></p>
         <fieldset class="reg-kind not-join" id="reg-kind">
           <legend>I am</legend>
@@ -52,10 +52,10 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=107"></script>
-  <script src="js/auth.js?v=107"></script>
-  <script src="js/ops-core.js?v=107"></script>
-  <script src="js/roster.js?v=107"></script>
+  <script src="js/firebase-config.js?v=108"></script>
+  <script src="js/auth.js?v=108"></script>
+  <script src="js/ops-core.js?v=108"></script>
+  <script src="js/roster.js?v=108"></script>
   <script>
     (function() {
       var btnGoogle = document.getElementById('btn-google');

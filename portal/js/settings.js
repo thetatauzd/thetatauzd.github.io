@@ -257,7 +257,8 @@
       var perms = C.positionPermsToSave((((S.rawPositions || {})[k]) || {}).perms, checked, locked);
       next[k] = { label: tr.querySelector('.pos-label').value.trim() || k, group: tr.querySelector('.pos-group').value, order: parseInt(tr.querySelector('.pos-order').value, 10) || 0, perms: perms };
     });
-    store('positions', next, 'positions', 'pos-status', 'Why are positions changing? (kept in the history)', 'Saved. Now press Recompute permissions from positions on User management.');
+    store('positions', next, 'positions', 'pos-status', 'Why are positions changing? (kept in the history)', 
+      me.role === 'admin' ? 'Saved. Now press Recompute permissions from positions on User management.' : 'Saved. It counts once an admin presses Recompute permissions from positions on User management: ask one.');
   }
   function addPosition() {
     var label = $('pos-new').value.trim(); if (!label) return;
@@ -288,7 +289,7 @@
     PortalOps.db.ref('settings/history').limitToLast(40).once('value').then(function (s) {
       var list = C.values(s.val() || {}).sort(function (a, b) { return String(b.changedAt).localeCompare(String(a.changedAt)); });
       $('hist-list').innerHTML = list.length ? list.map(function (h) {
-        return '<details class="cand"><summary><span class="cand-name">' + esc(C.fmtDate(h.changedAt)) + ' · ' + esc(h.group) + ' · ' + esc(h.changedByName || '') + (h.note ? ' — ' + esc(h.note) : '') + '</span></summary><div class="rd"><pre style="white-space:pre-wrap; font-size:0.78rem; margin:0;">' + esc(JSON.stringify(h.after, null, 1)) + '</pre></div></details>';
+        return '<details class="cand"><summary><span class="cand-name">' + esc(C.fmtDate(new Date(h.changedAt))) + ' · ' + esc(h.group) + ' · ' + esc(h.changedByName || '') + (h.note ? ' — ' + esc(h.note) : '') + '</span></summary><div class="rd"><pre style="white-space:pre-wrap; font-size:0.78rem; margin:0;">' + esc(JSON.stringify(h.after, null, 1)) + '</pre></div></details>';
       }).join('') : '<p class="section-empty">No changes recorded yet.</p>';
     }).catch(function () { $('hist-list').innerHTML = '<p class="section-empty">History not readable.</p>'; });
   }

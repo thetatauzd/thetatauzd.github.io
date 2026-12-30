@@ -82,9 +82,9 @@
     }).catch(function () { pages.forEach(function (it) { setNote(notes[it.href], ''); }); });
   }
 
-  /** Until the new semester is started everything still counts for the old one. Only for those Semester Setup lets start it (settings, admins). */
+  /** Until the new semester is started everything still counts for the old one. Only for those Semester Setup lets start it: settings together with members, or an admin. */
   function remindStart(profile) {
-    if (!PortalAuth.hasPerm(profile, 'settings')) return;
+    if (!PortalAuth.hasPerm(profile, 'settings') || !PortalAuth.hasPerm(profile, 'members')) return;
     global.PortalOps.loadSettings().then(function () {
       var C = global.OpsCore, due = C.termDue(global.PortalOps.currentTerm(), new Date());
       if (!due) return;

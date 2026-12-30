@@ -662,7 +662,7 @@
       var withPrivate = isOfficer && privState === 'ok';
       var out = T.backupFile({ members: members, photos: photos, classes: classes, includePrivate: withPrivate, exportedAt: new Date().toISOString() });
       var blob = new Blob([JSON.stringify(out)], { type: 'application/json' });
-      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'family-tree-backup-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove();
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'family-tree-backup-' + C.ymd(new Date()) + '.json'; document.body.appendChild(a); a.click(); a.remove();
       if (withPrivate) setStatus('fx-status', 'Backup saved. It has standing and private notes, so keep it where only officers can open it.', 'success');
       else setStatus('fx-status', 'Backup saved without standing or notes. ' + (isOfficer ? 'They could not be loaded on this account.' : 'Only officers can read those.'), isOfficer ? 'error' : 'success');
     });
@@ -735,7 +735,7 @@
   function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 
   function deliver(blob) {
-    var name = 'theta-tau-family-tree-' + new Date().toISOString().slice(0, 10) + '.png';
+    var name = 'theta-tau-family-tree-' + C.ymd(new Date()) + '.png';
     var file = null;
     try { file = new File([blob], name, { type: 'image/png' }); } catch (e) { file = null; }
     if (file && navigator.canShare && navigator.canShare({ files: [file] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)) {

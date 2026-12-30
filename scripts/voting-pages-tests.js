@@ -9,7 +9,7 @@
  * Usage: node scripts/voting-pages-tests.js
  */
 'use strict';
-var fs = require('fs'), path = require('path'), vm = require('vm'), OP = require('./lib/open-page.js'), makeDb = require('./lib/memory-db.js');
+var fs = require('fs'), path = require('path'), vm = require('vm'), OP = require('./lib/open-page.js'), makeDb = require('./lib/memory-db.js'), DOM = require('./lib/tiny-dom.js');
 function src(rel) { return fs.readFileSync(path.join(__dirname, '..', 'portal', rel), 'utf8'); }
 var pass = 0, fail = 0;
 function eq(name, got, want) { var a = JSON.stringify(got), b = JSON.stringify(want); if (a === b) pass++; else { fail++; console.log('FAIL: ' + name + '\n  got  ' + a + '\n  want ' + b); } }
@@ -205,15 +205,22 @@ var SETUP = { offered: false, setup: true, live: false, code: '' }, LIVE = { off
     [true, true, true, true, false, false, false, false, false]);
 
   eq('an election with the choices Yes and No is not on it: it needs more than half of all ballots', [{ Yes: 9, Abstain: 11 }, { Yes: 12, No: 8 }].map(function (c) { return ctx.isYesNoPoll({ election: true, options: ['Yes', 'No', 'Abstain'], aggregation: { optionCounts: c } }); }), [false, false]);
-  // Votes typed by hand keep no choices themselves.
-  function chapter(choices, votes) {
-    var polls = {}, meta = { voteOptions: choices, polls: polls, endedAt: 1 };
-    votes.forEach(function (v, i) { polls['p' + i] = { name: v[0], type: 'regular', aggregation: { totalVoters: 20, optionCounts: v[1] } }; });
-    return Object.keys(polls).filter(function (k) { return ctx.isYesNoPoll(ctx.PortalDb.withChoices(polls[k], meta)); }).map(function (k) { return polls[k].name; });
+  // The real page. Votes typed by hand keep no choices themselves, only the session does. -> [passed, did not pass, { card: rows }]
+  async function chapter(choices, votes) {
+    var polls = {}, db = makeDb({ users: { ADM: { name: 'Ada Admin', role: 'admin' } } });
+    votes.forEach(function (v, i) { var counts = {}; Object.keys(v[1]).forEach(function (k) { counts[ctx.PortalDb.ballotKey(k)] = v[1][k]; }); polls['p' + i] = Object.assign({ name: v[0], type: 'regular', aggregation: { totalVoters: 20, optionCounts: counts } }, v[2]); });
+    db.put('sessionHistory/H', { endedAt: 1, sessionType: 'regular', voteOptions: choices, polls: polls });
+    var p = await OP.open('chapter-results', db, 'ADM', { search: '?sid=H', globals: { URL: URL } }), cards = {};
+    function texts(s) { return p.all(s).map(function (e) { return e.textContent; }); }
+    p.all('.regular-poll-card').forEach(function (c) { cards[DOM.queryAll(c, 'h4')[0].textContent] = DOM.queryAll(c, '.ledger-row').map(function (r) { return r.children[0].textContent + ' ' + r.children[2].textContent; }).join(', '); });
+    return [texts('.name-pass'), texts('.name-fail'), cards];
   }
-  eq('typed by hand, nobody said No and somebody did not know: on the list with the others', chapter(IDK, [['Robin', { Yes: 19, "I Don't Know": 1 }], ['Kit', { Yes: 17, No: 3 }], ['Sam', { No: 18, "I Don't Know": 2 }], ['Lee', { "I Don't Know": 4 }]]), ['Robin', 'Kit', 'Sam']);
-  eq('typed by hand with Yes and Not yet: none of them, also when everybody said Yes', chapter(['Yes', 'Not yet'], [['Robin', { Yes: 20 }], ['Kit', { Yes: 3, 'Not yet': 17 }]]), []);
-  eq('and the page asks with the choices of the session', /isYesNoPoll\(PortalDb\.withChoices\(p, s\)\)/.test(cr), true);
+  eq('typed by hand, nobody said No and somebody did not know: on the list with the others', await chapter(IDK, [['Robin', { Yes: 19, "I Don't Know": 1 }], ['Kit', { Yes: 17, No: 3 }], ['Sam', { No: 18, "I Don't Know": 2 }], ['Lee', { "I Don't Know": 4 }]]),
+    [['Robin', 'Kit'], ['Sam'], { Lee: "Yes 0, No 0, I Don't Know 4" }]);
+  eq('typed by hand with Yes and Not yet: none of them, also when everybody said Yes', await chapter(['Yes', 'Not yet'], [['Robin', { Yes: 20 }], ['Kit', { Yes: 3, 'Not yet': 17 }]]), [[], [], { Robin: 'Yes 20, Not yet 0', Kit: 'Yes 3, Not yet 17' }]);
+  eq('choices with a period or a slash read as they were typed, and one nobody picked is there too', await chapter(['Raleigh, N.C.', 'Both / either', 'Neither'], [['Where do we go', { 'Raleigh, N.C.': 12, 'Both / either': 5 }]]),
+    [[], [], { 'Where do we go': 'Raleigh, N.C. 12, Both / either 5, Neither 0' }]);
+  eq('an election with Yes and No on the page: its own card', await chapter(null, [['Regent (Robin Hale)', { Yes: 9, Abstain: 11 }, { election: true, options: ['Yes', 'No', 'Abstain'] }]]), [[], [], { 'Regent (Robin Hale)': 'Yes 9, No 0, Abstain 11' }]);
 
   // The three places that say whether a yes or no vote passed use the same mark when a vote has none of its own.
   eq('Session control, Chapter results and Session history: 75% each', [/p\.threshold != null \? p\.threshold : 75/.test(src('js/standards.js')), /isNaN\(threshold\)\) threshold = 75/.test(cr), /p\.threshold != null \? p\.threshold : 75/.test(html)], [true, true, true]);

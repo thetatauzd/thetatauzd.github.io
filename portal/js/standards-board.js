@@ -177,7 +177,7 @@
       '<div class="req-stakes">' + stakes + '</div>' +
       '<div class="req-body req-reason">' + esc(x.reason || '') + '</div>' +
       PortalPhotos.buttonsHtml('excuse', term, x.uid, x.photoIds) +
-      (decided ? '<p class="req-decided">' + esc(cap(x.status)) + (x.reviewedByName ? ' by ' + esc(x.reviewedByName) : '') + (x.reviewedAt ? ' · ' + esc(day(x.reviewedAt)) : '') + (x.reviewNote ? ' · “' + esc(x.reviewNote) + '”' : '') + '</p>' : '') +
+      (decided ? '<p class="req-decided">' + esc(cap(x.status)) + (x.reviewedByName ? ' by ' + esc(x.reviewedByName) : '') + (x.reviewedAt ? ' · ' + esc(day(new Date(x.reviewedAt))) : '') + (x.reviewNote ? ' · “' + esc(x.reviewNote) + '”' : '') + '</p>' : '') +
       (!canEdit ? '</div></div>' :
       '<div class="req-actions">' + linkSel +
       '<input class="field exc-note" data-k="' + esc(k) + '" placeholder="Note back to them (optional)" aria-label="Note back to ' + esc(name(x.uid)) + ' (optional)" value="' + (decided ? esc(x.reviewNote || '') : '') + '">' +
