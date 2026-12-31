@@ -24,7 +24,7 @@ function eq(name, got, want) {
 
 // ── An in-memory firebase.database(): once, push, update and set on plain paths. Like Firebase, it refuses
 // undefined and a key path longer than 768 bytes, drops nulls and empty objects, drops empty path segments
-// ('rosterByName/' is 'rosterByName'), and refuses an update where one path is an ancestor of another. ──
+// ('users/' is 'users'), and refuses an update where one path is an ancestor of another. ──
 var store = {};
 var pushes = 0;
 var denied = [];      // paths whose read the rules refuse

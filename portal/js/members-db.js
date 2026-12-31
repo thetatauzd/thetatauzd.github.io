@@ -350,9 +350,9 @@
    * window that has not opened yet, a window set to close at its old opening time closes at the new one instead, so
    * the earlier window stays open until this one opens (a closing time already passed is never moved: that would
    * open the earlier window again). opensAtMs and closesAtMs are numbers because the rules compare them with the
-   * server clock.
+   * server clock. more: other { path: value } writes that belong in the same update (finalizing a semester).
    */
-  function openWindow(term, opensAt, me) {
+  function openWindow(term, opensAt, me, more) {
     try {
       if (!TERM_RE.test(String(term))) bug('Term must be a code like F26.');
       var day = date('Opening day', opensAt);
@@ -376,6 +376,7 @@
           // Moving a window that has not opened yet: the earlier window it was going to close follows the new day.
           if (typeof oldMs === 'number' && w.closesAtMs === oldMs && oldMs > now && ms !== oldMs) u['updateWindows/' + t + '/closesAtMs'] = ms;
         });
+        Object.keys(more || {}).forEach(function (p) { u[p] = more[p]; });
         return db().ref().update(u).then(function () { return { paths: Object.keys(u) }; });
       });
     } catch (e) { return Promise.reject(e); }

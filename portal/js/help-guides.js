@@ -17,13 +17,21 @@
   'use strict';
   global.HelpGuides = [
     { id: 'semester', title: 'Start a new semester', who: ['regent', 'vice_regent', 'standards_chair', 'treasurer', 'scribe', 'marshal', 'corresponding_secretary'], tasks: [
-      { title: 'Open the update window for {next}', page: 'semester', by: 'Regent', done: 'window', steps: [
-          'In December (for a spring semester) or July (for a fall semester), go to the card **Brother updates**.',
-          'Under **Opens on** pick the day it should open, press **Open the window** and confirm.',
-          'Tell the chapter: from that day the portal asks everybody for their update first, officers too.'
+      { title: 'Decide all service and PD hours', page: 'service', by: 'Service and PD chairs', done: 'hours', steps: [
+          'Tell the chapter in good time which day is the last one to send hours for the old semester.',
+          'Approve or deny every entry under **To review**.',
+          'Do the same on [Review PD hours](pd-hours).'
         ], notes: [
-          'This only works before {next} is started. Afterwards it is too late.',
-          'Opening it early closes the window of the old semester for good. Once it is open, never move it to a later day: nobody can send until then.'
+          'Hours that still wait at the start count as missing: the brother carries demerits into {next}.'
+        ] },
+      { title: 'Finalize the old semester', page: 'semester', by: 'Regent', done: 'window', steps: [
+          'Once every service and PD hour is decided, go to the card **Finalize {last}**. It can be done from two weeks before the last day on.',
+          'Press **Finalize the semester** and confirm. Nobody can send hours for the old semester any more, and the update window for {next} opens.',
+          'Tell the chapter: the portal now asks everybody for their update first, officers too.'
+        ], notes: [
+          'It does not start {next}. That is a later step.',
+          'An hour was forgotten? Press **Let brothers send hours again**, or add it yourself under **Credit hours in bulk** on [Review service hours](service).',
+          'Nothing opened the window and {next} is about to start? Open it by hand under **Brother updates**. After the start it is too late.'
         ] },
       { title: 'Get an update from everybody', page: 'brother-updates', by: 'Corresponding Secretary', done: 'updates', steps: [
           'Remind everybody under **Not sent yet** each week. For somebody who cannot do it, press **Fill in for them**.',
@@ -31,13 +39,6 @@
           'Under **Brother List**, check the changes and press **Update Brother List (...)**.'
         ], notes: [
           'Most important: everybody who is on Co-op or Abroad. The start only brings back people whose update says so.'
-        ] },
-      { title: 'Decide all service and PD hours', page: 'service', by: 'Service and PD chairs', done: 'hours', steps: [
-          'Tell the chapter in good time which day is the last one to send hours for the old semester.',
-          'Approve or deny every entry under **To review**.',
-          'Do the same on [Review PD hours](pd-hours).'
-        ], notes: [
-          'Hours that still wait at the start count as missing: the brother carries demerits into {next}.'
         ] },
       { title: 'Save the last rolls and publish the minutes', page: 'attendance', by: 'Scribe', done: 'rolls', steps: [
           'Open every event that says **not taken**, mark it and press **Save attendance**.',
@@ -71,8 +72,8 @@
           'Each step in detail: [People joining, leaving and changing](#people).'
         ] },
       { title: 'Check the dates and press Preview', page: 'semester', by: 'An admin', done: 'start', steps: [
-          'In the week before the first chapter, go to **Start a new semester**.',
-          'Check **Starts** and **Ends**, and the year of each, against the university calendar.',
+          'From January 1 or August 1 on, go to **Start a new semester**.',
+          'Leave **Starts** as it is: hours from the break then count. Check **Ends** against the university calendar.',
           'Leave both boxes ticked and press **Preview**. It changes nothing.',
           'Settle what it lists under **Still open in {last}**. Each line links to its page. Then press **Preview** again.'
         ], notes: [
@@ -280,7 +281,7 @@
           'The officers named on the public pages do not change by this. See [Technology Chair](#tech).'
         ] },
       { title: 'Take somebody out who resigned or was removed', page: 'admin', steps: [
-          'Settle their money on [Treasurer](treasurer) first. Somebody whose account is deleted is no longer listed there.',
+          'Settle their money on [Treasurer](treasurer) first. Somebody whose account is deleted is no longer listed there, so **Delete** refuses while they owe something this semester.',
           'Under **Positions**, press **Edit**, take off every tick and press **Save**. Open it once more: if **Remove admin** is there, press it.',
           'To let them keep a sign-in, set **Status** to **Alumni**. To end their access, press **Delete**, which cannot be undone.',
           'On the [Family tree](family-tree), tap them, press **Edit**, pick their **Standing (officers only)** and press **Save**.'
@@ -445,7 +446,8 @@
           'Press **Close poll** if one is still open.',
           'Press **End session** and confirm. [Session history](history) opens by itself, with this vote in it.'
         ], notes: [
-          'An ended session cannot be opened again. To vote once more, start a new one.'
+          'An ended session cannot be opened again. To vote once more, start a new one.',
+          'The slide deck and its photos are deleted too. To vote on it again, upload the file again.'
         ] },
       { title: 'See the result of a vote, or show it to the chapter', page: 'history', steps: [
           'Tap the vote to see every result.',
@@ -973,7 +975,7 @@
           'For code read [CLAUDE.md](https://github.com/thetatauzd/thetatauzd.github.io/blob/main/CLAUDE.md), above all "Every change", then [portal/README.md](https://github.com/thetatauzd/thetatauzd.github.io/blob/main/portal/README.md).',
           'Copy the repository to your computer, which needs Git, Node and Python, and make a branch. Never work on main: main is the live site.',
           'Make the change, open the site on your computer and run the tests, as "Every change" says.',
-          'Changed a script or a style of the portal: raise the ?v= number on every portal page, or phones keep the old file.',
+          'Changed a script or a style of the portal: run node scripts/site-parts.js. It raises the ?v= number on every portal page, or phones would keep the old file.',
           'Open a pull request on GitHub and merge it when the tests are ok.',
           'Wait a few minutes, then check the live page on a phone, also with an account that is not an admin.'
         ], notes: [

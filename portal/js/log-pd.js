@@ -30,19 +30,21 @@
     var owes = C.owesPd(me, term, S);   // an admin can be here while on Co-op, Abroad or Alumni
     var pd = C.pdSummary(facts.pdHours, S, { term: term }), short = Number(S.policy.pd.perHourShort) || 0;
     $('pd-term').textContent = C.termName(term);
+    PortalOps.showHoursClosed(facts.termRecord, term, $('pd-closed'), $('pd-form'));
     $('pd-rule').textContent = !owes ? C.statusLabel(me.status, S) + ' members owe no PD hours.' : 'This term: ' + hoursWord(pd.hoursRequired) + '. The PD chair approves each entry, so add a photo or name someone who can vouch.';
     $('pd-approved').textContent = pd.approvedHours + (pd.pendingHours ? ' (+' + pd.pendingHours + ')' : '');
     $('pd-left').textContent = owes ? pd.hoursShort : 0;
     $('pd-explain').textContent = !owes ? '' : pd.met ? 'Requirement met.'
       : (pd.pendingHours ? hoursWord(pd.pendingHours) + (pd.pendingHours === 1 ? ' is' : ' are') + ' waiting for approval. ' : '') +
         (short > 0 ? 'Falling short adds demerits next term: ' + short + ' per hour.' : '');
+    var closed = C.hoursClosedText(facts.termRecord, term);   // finalized: a waiting one cannot be taken back any more either
     var mine = pd.entries.sort(function (a, b) { return (b.submittedAt || 0) - (a.submittedAt || 0); });
     $('pd-mine').innerHTML = mine.length ? mine.map(function (e) {
       return '<div class="req-card"><div class="req-head"><strong>' + esc(e.title || e.kindLabel || '') + '</strong> ' + pill(e.hours + ' h', '') + ' ' + pill(e.status, statusCls(e.status)) + '</div>' +
         '<div class="pick-sub">' + esc([e.kindLabel, fmtDate(e.date), e.vouchedBy ? 'vouched by ' + e.vouchedBy : '', e.requestedHours && e.requestedHours !== e.hours ? 'you asked for ' + e.requestedHours + ' h' : ''].filter(Boolean).join(' · ')) + '</div>' +
         (e.reviewNote ? '<div class="req-note">PD chair: ' + esc(e.reviewNote) + '</div>' : '') +
         PortalPhotos.buttonsHtml('pd', term, me.uid, e.photoIds) +
-        (e.status === 'pending' ? '<button type="button" class="btn-text pd-withdraw" data-id="' + esc(e.key) + '">Take this back</button>' : '') + '</div>';
+        (e.status === 'pending' && !closed ? '<button type="button" class="btn-text pd-withdraw" data-id="' + esc(e.key) + '">Take this back</button>' : '') + '</div>';
     }).join('') : '<p class="section-empty">Nothing logged yet this term.</p>';
     PortalPhotos.wire($('pd-mine'));
     $('pd-mine').querySelectorAll('.pd-withdraw').forEach(function (b) {
@@ -52,7 +54,9 @@
         var id = this.getAttribute('data-id'), entry = mine.filter(function (e) { return e.key === id; })[0] || {}, gone = {};
         gone['pdHours/' + term + '/' + me.uid + '/' + id] = null;
         PortalPhotos.photoIdList(entry.photoIds).forEach(function (p) { gone['proof/pd/' + term + '/' + me.uid + '/' + p] = null; });
-        PortalOps.db.ref().update(gone).then(reload).catch(function (err) { alert(err.message || 'Could not remove it.'); });
+        PortalOps.db.ref().update(gone).then(reload, function (err) {   // refused: decided or finalized since this page was opened
+          return reload().then(function () { throw new Error(C.hoursClosedText(facts.termRecord, term) || err.message); });
+        }).catch(function (err) { alert(err.message || 'Could not remove it.'); });
       });
     });
   }
@@ -84,7 +88,7 @@
     if (!photos.length && !vouch) return setStatus('Add a photo, or name who can vouch for you.', 'error');
     var hours = parseFloat(raw), notes = $('pd-notes').value.trim(), btn = $('btn-send'); if (btn.disabled) return;
     btn.disabled = true; setStatus('Submitting…');
-    PortalOps.requireSameTerm(term).then(function () { return PortalPhotos.save('pd', term, me.uid, photos); }).then(function (ids) {
+    PortalOps.requireHoursOpen(term).then(function () { return PortalPhotos.save('pd', term, me.uid, photos); }).then(function (ids) {
       return PortalOps.db.ref('pdHours/' + term + '/' + me.uid).push({
         kind: k.key, kindLabel: k.label || k.key, title: title, hours: hours, requestedHours: hours, date: date, photoIds: ids.length ? ids : null,
         vouchedBy: vouch, description: notes, name: me.name || '',

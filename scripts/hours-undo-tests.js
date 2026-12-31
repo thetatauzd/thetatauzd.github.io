@@ -133,6 +133,26 @@ var NOW = '2027-10-20T15:00:00Z';
     await again('F27/A/a1'); card = p.all('#rv-list .rv-item').filter(function (c) { return c.getAttribute('data-uid') === 'A'; })[0];
     eq(t('the card is as sent'), [card.querySelector('.rv-hours').value, card.querySelectorAll('.rv-act')[1].textContent, card.querySelector('.rv-why').classList.contains('hidden')], ['4', 'Deny', true]);
 
+    // ── An entry belongs to the person it is stored under, whatever is written inside it ──
+    await start({ F27: { A: { a1: entry('pending', { uid: 'B', id: 'zz', key: 'zz', term: 'S27' }) } } }); card = p.all('#rv-list .rv-item')[0];
+    eq(t('a waiting entry that says it is somebody else\'s is shown under whoever sent it'), [waiting(), card.querySelector('.rv-name').textContent.trim()], [['F27/A/a1'], 'Ann Example']);
+    card.querySelector('.rv-note').value = 'Not yours'; await p.click(card.querySelectorAll('.rv-act')[1]);
+    eq(t('and can be denied'), [db.get(K.node + '/F27/A/a1/status'), db.get(K.node + '/F27/B'), waiting(), logged().length], ['denied', null, [], 1]);
+
+    // ── Approve is pressed on a phone that was asleep ──
+    // The page may keep its hours live, so they are read from the phone: the site is asked for something first, and then they are up to date.
+    await start({ F27: { A: { a1: entry('pending') } } }); db.stalled = function (kind, path) { return path === 'settings/currentTerm'; }; await p.click(p.all('#rv-list .rv-act')[0]);
+    eq(t('nothing is written before the site has answered'), [db.get(K.node + '/F27/A/a1/status'), p.all('#rv-list .rv-act')[0].disabled], ['pending', true]);
+    db.put(K.node + '/F27/A/a1', null); db.resume(); await settle();
+    eq(t('and one that was taken back meanwhile stays away'), [db.get(K.node + '/F27/A/a1'), logged(), /^Ann Example's entry was taken back/.test(p.text('rv-status'))], [null, [], true]);
+
+    // ── The hours cannot be read ──
+    var unread = (K.page === 'service' ? 'Service' : 'PD') + ' hours could not be read.', refuse = function (kind, path) { return kind === 'once' && path === K.node + '/F27'; };
+    w = world(); w[K.node] = { F27: { A: { a1: entry('pending') } } }; db = makeDb(w); db.fails = refuse; var why = ''; await open(K.page, db, K.chair, { now: NOW }).catch(function (err) { why = err.message; });
+    eq(t('a refused read is an error, not "All caught up"'), why, unread);
+    await start({ F27: { A: { a1: entry('pending') }, B: { b1: entry('pending') } } }); db.fails = refuse; await p.click(p.all('#rv-list .rv-act')[0]);
+    eq(t('also after a decision: the list stays, and the card says why'), [db.get(K.node + '/F27/A/a1/status'), waiting().length, p.all('#rv-list .rv-msg')[0].textContent], ['approved', 2, unread]);
+
     // ── The photos of a semester that is over may be cleared (Semester setup) ──
     await start({ S27: { A: { l1: entry('denied', { photoIds: ['p1'], vouchedBy: '' }) } } }); await again('S27/A/l1'); card = p.all('#rv-list .rv-item')[0];
     eq(t('a cleared photo says it was removed, not that there was none'), [card.querySelectorAll('.photo-btn').map(function (b) { return b.textContent; }), card.querySelectorAll('.rv-missing').length], [['Photo removed'], 0]);

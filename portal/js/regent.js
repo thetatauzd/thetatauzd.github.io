@@ -6,11 +6,12 @@
 (function(global) {
   'use strict';
 
-  var sessionId = null;
   var currentPollId = null;
+  var currentPoll = null;         // what is on the board: { name, type, rosterIndex, status }
   var currentPollType = null;
   var currentPollWaiting = false; // upcoming or closed: the board shows the waiting card, not the live tally
   var roster = [];
+  var unsubPollStatus = null;
   var unsubHasVoted = null;
   var unsubConnected = null;
   var idxRef = null;
@@ -21,11 +22,7 @@
   var userNames = {};
 
   // Names and other text go into the board's markup as text, never as HTML
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"]/g, function(ch) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch];
-    });
-  }
+  var esc = PortalDb.esc;
 
   function loadUserNames(uids, cb) {
     if (!firebase.database) return cb();
@@ -64,7 +61,9 @@
     if (l) l.classList.add('hidden');
   }
 
+  var drawing = 0;   // counts the drawings: one that waited for names must not end up over a newer one
   function renderBoard(connectedUids, hasVotedMap, connMap) {
+    var mine = ++drawing;
     showLiveBoard();
     connMap = connMap || {};
     function offline(uid) { var v = connMap[uid]; return v && typeof v === 'object' && v.online === false; }
@@ -74,6 +73,7 @@
       return !(hasVotedMap || {})[uid];
     });
     loadUserNames(notVoted, function() {
+      if (mine !== drawing) return;
       var listEl = document.getElementById('regent-not-voted');
       var counterEl = document.getElementById('regent-counter');
       var bannerEl = document.getElementById('regent-banner-complete');
@@ -211,16 +211,26 @@
         var ended = document.getElementById('regent-session-ended');
         if (board) board.classList.add('hidden');
         if (ended) ended.classList.remove('hidden');
+        stopListening();
       }
     });
   }
 
-  function startListening(sid) {
-    sessionId = sid;
+  function stopPollStatus() {
+    if (unsubPollStatus) { unsubPollStatus(); unsubPollStatus = null; }
+  }
 
+  /** Everything about the polls: before a session is opened, and when it has ended. */
+  function stopListening() {
+    updateGeneration++;   // answers still on their way are for nothing now
     if (idxRef && idxCb) idxRef.off('value', idxCb);
     if (pollOrderRef && orderCb) pollOrderRef.off('value', orderCb);
+    stopPollStatus();
+    if (unsubHasVoted) { unsubHasVoted(); unsubHasVoted = null; }
+  }
 
+  function startListening(sid) {
+    stopListening();
     listenForSessionEnd(sid);
 
     pollOrderRef = PortalDb.sessionPollOrderRef(sid);
@@ -235,11 +245,13 @@
 
         var idx = results[0].val();
         var order = results[1].val();
+        stopPollStatus();
         if (typeof idx !== 'number' || !Array.isArray(order) || !order[idx]) {
           document.getElementById('regent-poll-name').textContent = '—';
           document.getElementById('regent-type-label').textContent = '';
           if (unsubHasVoted) { unsubHasVoted(); unsubHasVoted = null; }
           currentPollId = null;
+          currentPoll = null;
           currentPollType = null;
           currentPollWaiting = false;
           clearBoard();
@@ -247,35 +259,50 @@
         }
 
         currentPollId = order[idx];
-        PortalDb.pollRef(sid, currentPollId).on('value', function(snap) {
+        currentPoll = null;   // not known yet: until then nothing is drawn about who has voted
+        // Only what the board draws: name, type and rosterIndex once (they never change), and the status live. The whole
+        // poll holds everybody's ballots, and none of those may reach the computer at the projector.
+        var pollRef = PortalDb.pollRef(sid, currentPollId);
+        Promise.all(['name', 'type', 'rosterIndex'].map(function(f) {
+          return pollRef.child(f).once('value').then(function(s) { return s.val(); });
+        })).then(function(vals) {
           if (gen !== updateGeneration) return;
-
-          var p = snap.val();
-          document.getElementById('regent-poll-name').textContent = (p && p.name) || '—';
-          currentPollType = (p && p.type) || '';
-          renderRegentCandidate(p);
-
-          var headingEl = document.getElementById('regent-heading');
-          currentPollWaiting = !!(p && p.status !== 'open');
-          if (currentPollWaiting) {
-            var closed = p.status === 'closed';
-            if (headingEl) headingEl.textContent = closed ? 'Current poll' : 'Next poll';
-            if (unsubHasVoted) { unsubHasVoted(); unsubHasVoted = null; }
-            showWaitingForOpen(closed);
-            return;
-          }
-          if (headingEl) headingEl.textContent = 'Current poll';
-
-          if (currentPollType === 'pnm_depledge') {
-            if (unsubHasVoted) { unsubHasVoted(); unsubHasVoted = null; }
-            showLiveBoard();
-            renderClosedVoteBoard();
-            return;
-          }
-
-          listenToHasVoted(sid);
+          var statusRef = pollRef.child('status');
+          var statusCb = statusRef.on('value', function(snap) {
+            if (gen !== updateGeneration) return;
+            var found = vals[0] !== null || vals[1] !== null;
+            showPoll(found ? { name: vals[0], type: vals[1], rosterIndex: vals[2], status: snap.val() } : null);
+          });
+          unsubPollStatus = function() { statusRef.off('value', statusCb); };
         });
       });
+    }
+
+    function showPoll(p) {
+      currentPoll = p;
+      document.getElementById('regent-poll-name').textContent = (p && p.name) || '—';
+      currentPollType = (p && p.type) || '';
+      renderRegentCandidate(p);
+
+      var headingEl = document.getElementById('regent-heading');
+      currentPollWaiting = !!(p && p.status !== 'open');
+      if (currentPollWaiting) {
+        var closed = p.status === 'closed';
+        if (headingEl) headingEl.textContent = closed ? 'Current poll' : 'Next poll';
+        if (unsubHasVoted) { unsubHasVoted(); unsubHasVoted = null; }
+        showWaitingForOpen(closed);
+        return;
+      }
+      if (headingEl) headingEl.textContent = 'Current poll';
+
+      if (currentPollType === 'pnm_depledge') {
+        if (unsubHasVoted) { unsubHasVoted(); unsubHasVoted = null; }
+        showLiveBoard();
+        renderClosedVoteBoard();
+        return;
+      }
+
+      listenToHasVoted(sid);
     }
 
     idxCb = idxRef.on('value', updateCurrentPoll);
@@ -284,14 +311,14 @@
 
     if (unsubConnected) unsubConnected();
     unsubConnected = PortalDb.onConnectedBrothers(sid, function() {
-      if (currentPollType === 'pnm_depledge') return;
+      if (!currentPoll || currentPollType === 'pnm_depledge') return;
       // A phone locking or joining must not swap the waiting card for the live tally
       if (currentPollWaiting) return;
       if (currentPollId && PortalDb.hasVotedRef(sid, currentPollId)) {
         PortalDb.hasVotedRef(sid, currentPollId).once('value', function(snap) {
           var voted = snap.val() || {};
           PortalDb.connectedBrothersRef(sid).once('value', function(cSnap) {
-            if (currentPollWaiting) return;
+            if (!currentPoll || currentPollWaiting || currentPollType === 'pnm_depledge') return;
             var conn = cSnap.val() || {};
             renderBoard(Object.keys(conn), voted, conn);
           });
@@ -310,13 +337,13 @@
       var hash = (window.location.hash || '').replace(/^#/, '');
 
       function connectToSession(sid) {
-        sessionId = sid;
         if (board) board.classList.remove('hidden');
         if (joinBox) joinBox.classList.add('hidden');
 
         // Candidate photos live on the session roster; load once up front.
         PortalDb.getRoster(sid).then(function(list) {
           roster = list || [];
+          if (currentPoll) renderRegentCandidate(currentPoll);   // it can arrive after the poll is on the board
         }).catch(function() {
           roster = [];
         });

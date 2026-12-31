@@ -16,7 +16,8 @@
  *
  * WHAT IT DELIBERATELY WILL NOT DO
  *   - lookup returns a name and a roll number only, one exact match at a time. It never returns contact details,
- *     and there is no "list everyone" action, so it cannot be used to pull the roll down in bulk.
+ *     there is no "list everyone" action, and it answers only so many times: each Google account, and everybody
+ *     together, has a limit (countLookup), so asking for one number after another does not pull the roll down.
  *   - rowsFor and updateRows answer only portal admins and officers with the members capability (Member records),
  *     which every exec position holds. rowsFor returns contact details (phone, school and personal email) to them
  *     only, only for roll numbers that belong to portal accounts, and never PC or Executive Roles.
@@ -27,7 +28,7 @@
  *     than one line, or one that starts like a formula) is refused for that cell alone. It never writes over a cell
  *     that holds a formula, and a cell the Sheet itself refuses (a validation rule, a protected range) is reported
  *     for that cell alone while the other cells are still written.
- *   - rowsFor and updateRows refuse GET: a GET would put the sign-in token in the URL and in Google's logs.
+ *   - lookup, rowsFor and updateRows refuse GET: a GET would put the sign-in token in the URL and in Google's logs.
  *
  * HOW IT KNOWS THE CALLER IS REAL
  *   Every signed-in action checks the Firebase ID token with Google's Identity Toolkit (lookup needs nothing more:
@@ -43,8 +44,9 @@
 
 // -- Config -------------------------------------------------------------------
 
-// Version 2 (2026-12) added rowsFor and updateRows. The portal checks it with ping before it uses them.
-var ROSTER_GATEWAY_VERSION = 2;
+// Version 2 (2026-12) added rowsFor and updateRows. The portal checks it with ping before it uses them. Version 3
+// (2026-12) limits lookup and takes it by POST only.
+var ROSTER_GATEWAY_VERSION = 3;
 
 // Firebase Web API key, used only to ask Google whether a sign-in token is real.
 // Safe to keep here: it is a public client key, already shipped in the site.
@@ -79,6 +81,15 @@ var MAX_ROWS = 200;           // roll numbers in one rowsFor, rows in one update
 var MAX_VALUE_CHARS = 200;    // a value to write (the portal's own limit for these fields)
 var MAX_FROM_CHARS = 2000;    // what the officer saw in the cell
 var LOCK_WAIT_MS = 10000;
+
+// How often lookup answers in LOOKUP_SPAN_S seconds (6 hours, the longest a script cache keeps anything). A sign-up
+// asks one to four times, once each time somebody leaves the name or the roll number box. The total is 40 people who
+// each use up all of theirs, so a full room signing up in one evening never goes over it. Over the limit nothing
+// breaks: the boxes are filled in by hand.
+var LOOKUPS_PER_ACCOUNT = 10;
+var LOOKUPS_IN_ALL = 400;
+var LOOKUP_SPAN_S = 21600;
+
 // Characters that show nothing: a value made only of these (and spaces) is empty and never written.
 var INVISIBLE = /[\s\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u206a-\u206f\ufeff]/g;
 // The same characters at the start of a value, and after a leading + - or @ (with more signs), for formulaLike.
@@ -108,14 +119,12 @@ function handle(e, method) {
         rows: found ? found.rows.length : 0,
         tab: found ? found.tabName : null,
         headerRow: found ? found.headerRow : null,
-        tabsSeen: SpreadsheetApp.getActiveSpreadsheet().getSheets().map(function (s) {
-          return s.getName();
-        }),
         brotherList: listReport()
       });
     }
     if (action === 'lookup') {
-      requireValidToken(req.idToken);
+      if (method !== 'POST') return json(fail('use-post', 'Send this as a POST request.'));
+      countLookup(requireValidToken(req.idToken).localId);
       return json(lookup(req.rollNumber, req.name));
     }
     return json({ ok: false, error: 'Unknown action: ' + action });
@@ -355,11 +364,31 @@ function rollTable() {
   var found = locateRoll();
   if (!found) {
     throw new Error('No tab has both a roll-number column and a name column. ' +
-      'Call ?action=ping to see which tabs were checked.');
+      'Check the header row of the Brother List.');
   }
 
   cache.put('rollTable', JSON.stringify(found.rows), 900);   // 15 minutes
   return found.rows;
+}
+
+/**
+ * Counts one lookup for this Google account and one for everybody, and throws once either has reached its limit. The
+ * counts start again every LOOKUP_SPAN_S, by the clock. Under the lock: calls sent all at once would read the same count.
+ */
+function countLookup(account) {
+  var over = codedError('busy', 'Too many lookups. Type your roll number and name yourself.');
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(LOCK_WAIT_MS)) throw over;
+  try {
+    var cache = CacheService.getScriptCache();
+    var all = 'lookups:' + Math.floor(Date.now() / (LOOKUP_SPAN_S * 1000)), mine = all + ':' + account;
+    var asked = Number(cache.get(mine)) || 0, askedInAll = Number(cache.get(all)) || 0;
+    if (asked >= LOOKUPS_PER_ACCOUNT || askedInAll >= LOOKUPS_IN_ALL) throw over;
+    cache.put(mine, String(asked + 1), LOOKUP_SPAN_S);
+    cache.put(all, String(askedInAll + 1), LOOKUP_SPAN_S);
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /**
@@ -370,14 +399,12 @@ function rollTable() {
 function lookup(rollNumber, name) {
   var rows = rollTable();
 
-  // rollNumber is the plain number the portal stores; rollAsListed keeps the
-  // sheet's own notation, status letters and all.
+  // rollNumber is the plain number the portal stores, without the sheet's status letters.
   function result(row) {
     return {
       ok: true,
       found: true,
       rollNumber: rollCore(row.roll) || row.roll,
-      rollAsListed: row.roll,
       name: row.name
     };
   }

@@ -149,14 +149,21 @@ function steps() {
       ok('and the count says so', /^0 of \d+ done$/.test(pg.text('help-count')), pg.text('help-count'));
     }),
     real('boss', busy, '2026-12-27T15:00:00Z').then(function (pg) {
-      eq('before the start: what is left of each step', marks(pg), { window: 'Done', updates: '1 of 5 sent', hours: '2 entries waiting', rolls: '1 draft of minutes', excuses: '1 excuse waiting', money: '1 person owes money', accounts: 'Done',
+      eq('before the start: what is left of each step', marks(pg), { hours: '2 entries waiting', window: 'not finalized yet', updates: '1 of 5 sent', rolls: '1 draft of minutes', excuses: '1 excuse waiting', money: '1 person owes money', accounts: 'Done',
         start: '', apply: '', events: '', dues: '', pledges: '', backup: '', photos: '' });
       eq('it only reads', pg.db.get(''), world(busy).get(''));
+    }),
+    // the second one is for an event that is not listed, so it has no flag
+    Promise.all([undefined, ['excuses']].map(function (refuse) { return real('boss', Object.assign({}, busy, { excuses: { F26: { plain: { x: { eventId: 'a', status: 'pending' }, y: { eventText: 'Retreat', status: 'pending' } } } } }), '2026-12-27T15:00:00Z', refuse); })).then(function (pgs) {
+      eq('excuses: one for an event that is not listed counts too, and without the requests the flags do', pgs.map(function (pg) { return marks(pg).excuses; }), ['2 excuses waiting', '1 excuse waiting']);
     }),
     real('boss', Object.assign({}, busy, { users: Object.assign({}, world().get('users'), { fresh: { name: 'New Example', role: 'pending', status: 'pending' } }) }), '2026-12-27T15:00:00Z').then(function (pg) { eq('a sign-up waits', marks(pg).accounts, '1 sign-up waiting'); }),
     real('boss', Object.assign({}, busy, { directory: PLEDGES, minutesDrafts: null }), '2026-12-27T15:00:00Z').then(function (pg) {
       eq('pledges nobody has made Active yet; an event that is still to come is not a missing roll', [marks(pg).accounts, marks(pg).rolls], ['2 still pledges', '1 event still to come']);
     }),
+    real('boss', Object.assign({}, busy, { terms: { F26: { status: 'active', endDate: '2026-12-11', finalizedAt: '2026-12-20T12:00:00Z' } } }), '2026-12-27T15:00:00Z').then(function (pg) { eq('the old semester is finalized', marks(pg).window, 'Done'); }),
+    real('boss', Object.assign({}, busy, { updateWindows: null, terms: { F26: { status: 'active', endDate: '2026-12-11' } } }), '2026-11-26T15:00:00Z').then(function (pg) { eq('three weeks before the last day: no marks', marks(pg).hours, ''); }),
+    real('boss', Object.assign({}, busy, { updateWindows: null, terms: { F26: { status: 'active', endDate: '2026-12-11' } } }), '2026-11-27T15:00:00Z').then(function (pg) { eq('two weeks before the last day the marks are there', [marks(pg).hours, marks(pg).window], ['2 entries waiting', '']); }),
     real('boss', Object.assign({}, busy, { minutesDrafts: null }), '2026-12-30T15:00:00Z').then(function (pg) { eq('the day after it, it is one', marks(pg).rolls, '1 roll missing'); }),
     real('boss', withNew({ directory: PLEDGES, terms: { F26: { status: 'closed', closedAt: '2026-12-27T14:00:00Z', pnmSaved: true, pnm: { p1: true } }, S27: S27.terms.S27 } }), '2027-02-10T15:00:00Z').then(function (pg) {
       eq('after the start: what the old semester was closed with is nothing to do, and a pledge of the new class is no leftover', [marks(pg).rolls, marks(pg).excuses, marks(pg).money, marks(pg).accounts, marks(pg).hours],
@@ -164,7 +171,7 @@ function steps() {
       eq('and it leaves the count', pg.text('help-count'), '4 of 13 done');
     }),
     real('boss', withNew(clean), '2026-12-27T15:00:00Z').then(function (pg) {
-      eq('right after the start, everything decided before it', marks(pg), { window: 'Done', updates: '1 of 5 sent', hours: 'Done', rolls: 'Done', excuses: 'Done', money: 'Done', accounts: 'Done', start: 'Done',
+      eq('right after the start, everything decided before it', marks(pg), { hours: 'Done', window: 'Done', updates: '1 of 5 sent', rolls: 'Done', excuses: 'Done', money: 'Done', accounts: 'Done', start: 'Done',
         apply: '4 still to answer', events: '', dues: '', pledges: '', backup: '', photos: '' });
       eq('Preview, reading it and Start are three steps with one mark', pg.text('help-count'), '9 of 16 done');
     }),

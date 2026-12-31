@@ -28,7 +28,6 @@ eq('next payment: the sums add up in the order of the days', [0, 30, 50, 190, 32
 eq('... paid by someone who missed the first day: both sums by the second', P.nextPayment({ meetings: { a: { date: '2027-02-07', pay: 30 }, b: { date: '2027-02-21', pay: 160 } } }, 10), { amount: 20, date: '2027-02-07', title: 'Meeting' });
 eq('... a sum on a day that is not set yet is not asked for, and is not lost', [P.nextPayment({ meetings: { a: { title: 'A', pay: 30 }, b: { title: 'B', date: '2027-02-21', pay: 160 } } }, 0), P.nextPayment({ meetings: { a: { pay: 30 } } }, 0)], [{ amount: 160, date: '2027-02-21', title: 'B' }, null]);
 
-eq('the last day something is to be paid', [P.lastPayDay(CLS), P.lastPayDay({ meetings: { a: { date: '2027-02-07' }, b: { pay: 5 } } }), P.lastPayDay(null)], ['2027-04-09', '', '']);
 eq('without a day for the initiation: until the semester after it has started', [['S27', 'S27'], ['S27', 'F27'], ['S27', 'F26'], ['', 'F27']].map(function (x) { return P.takesIn({ termId: x[0], startDate: '2027-02-04' }, '2027-09-01', x[1]); }), [true, false, true, true]);
 eq('the semester of a class is that of its first day', ['2027-01-10', '2027-07-31', '2027-08-01', '2026-12-31', '', 'soon'].map(P.termOf), ['S27', 'S27', 'F27', 'F26', '', '']);
 eq('a class takes people in through the day of its initiation', ['2027-02-04', '2027-04-09', '2027-04-10'].map(function (d) { return P.takesIn(CLS, d); }).concat(P.takesIn({ startDate: '2027-02-04' }, '2027-09-01'), P.takesIn(null, '2027-02-04')), [true, true, false, true, false]);

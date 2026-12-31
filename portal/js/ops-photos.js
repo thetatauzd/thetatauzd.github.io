@@ -119,13 +119,8 @@
     return db().ref('proof/' + kind + '/' + term + '/' + uid + '/' + id).once('value').then(function (s) { return s.val(); });
   }
 
-  // Photo ids and request fields are written by the brother, so everything put into HTML is escaped here
-  // (this file may load on a page without OpsCore).
-  function esc(s) {
-    return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
+  // Photo ids and request fields are written by the brother, so everything put into HTML is escaped here.
+  var esc = global.OpsCore.esc;
 
   // A stored photo is shown only when it is a plain JPEG data URL (what compress() makes): no quotes, spaces or
   // other types, so nothing in it can act as markup or script.

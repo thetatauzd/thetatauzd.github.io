@@ -10,8 +10,10 @@ Do the first three parts in this order. Semester Setup says by itself when a sem
 August 1), which one is next, and in its preview what is still open and what Start will change. The examples below are the start
 of Spring 2027; the pages name the right semesters themselves.
 
-## Brother updates (a month before: December for spring, July for fall)
-1. **Semester Setup → Brother updates** card (settings capability): press **Open the window**. Brothers are asked from
+## Finalize the old semester, then the brother updates
+1. **Semester Setup → Finalize** card (settings capability): from two weeks before the last day on, once every service and PD hour is decided, press
+   **Finalize the semester**. Nobody can send hours for the old semester any more, and the update window opens. The new semester is started later.
+   Only to open the updates on another day, use the **Brother updates** card: **Open the window**. Brothers are asked from
    the day in **Opens on** (filled in with today in December and July; pick a later day if you want). Once it is open the box shows its day and the button says **Change the
    opening day**: never move an open window to a later day, it stops the window until then. Do it BEFORE Start: the card opens only the window of the semester after
    the current one, so once a semester has started its window can no longer be opened. Every Active, Co-op and Abroad
@@ -29,7 +31,7 @@ After Start the Treasurer, Demerits and Attendance pages show the new semester o
 (the Treasurer can only charge the money again: officer guide, Treasurer, Mistakes). Service and PD hours that were already sent can still be
 approved, but the roll-over does not follow: Standards corrects it on Demerits. **Preview** on Semester Setup lists most of what is open. It
 changes nothing, so press it as often as you like.
-1. Everybody: tell the chapter a last day to send service and PD hours. After Start nobody can send hours from the old semester.
+1. Everybody: tell the chapter a last day to send service and PD hours. Once the semester is finalized nobody can send hours for it.
 2. Scribe: **Save attendance** for every event that has passed, and remove an event that did not take place. After Start its roll can never
    be saved. Publish the last chapter's minutes.
 3. Standards: rule on every pending excuse (they cannot carry).
@@ -42,7 +44,7 @@ changes nothing, so press it as often as you like.
    Family Tree → Export picture → **Download a backup file**, to the Drive folder "Exec/Portal backups" (shared drive; only exec can open what is under
    Exec), never a folder brothers can open.
 
-## Start of semester (the week before the first chapter)
+## Start of semester (from January 1 or August 1 on, before the first chapter)
 Who: an admin, so the Regent, the Vice-Regent or the Standards Chair (or the Technology Chair, once made admin by hand). Start needs
 one whenever a status changes, and that is nearly always. Everything else it needs, every exec position has.
 
@@ -58,8 +60,8 @@ one whenever a status changes, and that is nearly always. Everything else it nee
      would carry demerits for hours they did not owe. Set by hand only a status that no update, Early Alumnus approval or passed
      graduation gives.
 2. **Semester Setup → 1 Start a new semester**. The page shows the next semester ("Spring 2027 (S27)"); nobody types it.
-   - Check **Starts** and **Ends**, and the year of each, against the university calendar: the days filled in are only a suggestion. Hours
-     dated before Starts are refused.
+   - Leave **Starts** on January 1 or August 1: hours dated before it are refused, so a later day would lose the hours from the break. Check **Ends**
+     against the university calendar.
    - Start charges no dues. The Treasurer does that later: step 4.
    - Leave both boxes ticked. Without the first one nobody carries demerits in.
    - Press **Preview** and read it from top to bottom:
@@ -113,6 +115,7 @@ semester. That sets what they carried to 0, and last semester then asks them for
 **none**: last semester no longer counts them as a pledge, but their roll-over stays 0. The question says what it was: Standards types it in again on Demerits.
 
 ## Officer change (elections)
+- Before the vote ask people to close other portal tabs: the free plan allows 100 open connections, and every open tab is one.
 - User Management → **Edit**: give the new officers their positions first, then take the old ones away. A change that would
   leave the portal without an admin is refused. Permissions update the next time each person loads a page.
 - Only an admin can give a position `settings`, `standards`, `tree` or `members` (Chapter Settings → Positions). If the chapter
@@ -128,21 +131,6 @@ semester. That sets what they carried to 0, and last semester then asks them for
   manages the chapter shared drive) and changes its password and recovery details to the new Regent's.
 - Chapter calendar: signed in as regent@, open the calendar's settings → Shared with, add the new exec with "Make changes and
   manage sharing" and remove the ones who left: that level can also delete the calendar.
-
-## Before Spring 2027 (steps for the owner)
-- Done: the rules (published 2026-12-16); **Member records** on the seven exec positions and **Recompute permissions
-  from positions** (2026-12-21); both Apps Script gateways moved to regent@thetatauzd.org (2026-12-21); the Fall 2026
-  import (2026-12-21: 67 brothers, 29 resume files shared); PD hours and chapter minutes, with the Spring 2027 chairs
-  entered on User Management (2026-12-22).
-- Still to do, in order: open the Spring 2027 window (Opens on today) and do the Brother List first-send check on your
-  own row (it starts with your own update sent with your phone written with `+1`, then you clear your own Phone cell in
-  the Brother List by hand, because a phone that differs only in format is never listed). The details are in
-  `exec-handover.md` → Owner-only steps. Then the parts above, in order.
-- Right after this version of the site is live: `ops-core.js` changed, so paste the script at regent@ again
-  (`node scripts/regent-script.js --weekly | pbcopy`, steps in `portal/apps-script/README.md`). Until then the script there works with its old copy.
-- Every brother initiated this fall has to show **Pledged in** Fall 2026 on User Management, also anyone approved after
-  initiation. The preview lists them under "Start at 0: pledged Fall 2026". Fall pledges whose initiation is in January stay
-  Pledge until then (Start of semester, step 6).
 
 ## Admin succession (do this BEFORE the Technology Chair graduates)
 1. The incoming Technology Chair signs in to the portal once (creates their account) and is approved.

@@ -49,21 +49,8 @@
     PNM_DEPLEDGE: 'pnm_depledge'
   };
 
-  function getDb() {
-    return db;
-  }
-
-  function sessionByCodeRef(code) {
-    return db && code ? db.ref('sessionByCode/' + code.toUpperCase().replace(/\s/g, '')) : null;
-  }
-
   function sessionRef(sessionId) {
     return db && sessionId ? db.ref('sessions/' + sessionId) : null;
-  }
-
-  function sessionMetaRef(sessionId) {
-    var r = sessionRef(sessionId);
-    return r ? r.child('meta') : null;
   }
 
   function sessionPollOrderRef(sessionId) {
@@ -81,19 +68,9 @@
     return r && pollId ? r.child('polls').child(pollId) : null;
   }
 
-  function votesRef(sessionId, pollId) {
-    var p = pollRef(sessionId, pollId);
-    return p ? p.child('votes') : null;
-  }
-
   function hasVotedRef(sessionId, pollId) {
     var p = pollRef(sessionId, pollId);
     return p ? p.child('hasVoted') : null;
-  }
-
-  function aggregationRef(sessionId, pollId) {
-    var p = pollRef(sessionId, pollId);
-    return p ? p.child('aggregation') : null;
   }
 
   function connectedBrothersRef(sessionId) {
@@ -154,147 +131,6 @@
     });
   }
 
-  function getSessionIdByCode(code) {
-    return new Promise(function(resolve, reject) {
-      var ref = sessionByCodeRef(code);
-      if (!ref) {
-        resolve(null);
-        return;
-      }
-      ref.once('value')
-        .then(function(snap) {
-          resolve(snap.val() || null);
-        })
-        .catch(reject);
-    });
-  }
-
-  function getCurrentPoll(sessionId) {
-    return new Promise(function(resolve, reject) {
-      var idxRef = sessionCurrentPollIndexRef(sessionId);
-      var orderRef = sessionPollOrderRef(sessionId);
-      if (!idxRef || !orderRef) {
-        resolve(null);
-        return;
-      }
-      Promise.all([idxRef.once('value'), orderRef.once('value')])
-        .then(function(results) {
-          var idx = results[0].val();
-          var order = results[1].val();
-          if (typeof idx !== 'number' || !Array.isArray(order) || !order[idx]) {
-            resolve(null);
-            return;
-          }
-          var pollId = order[idx];
-          return pollRef(sessionId, pollId).once('value').then(function(snap) {
-            var p = snap.val();
-            if (!p) {
-              resolve(null);
-              return;
-            }
-            resolve({
-              pollId: pollId,
-              name: p.name,
-              type: p.type,
-              candidates: p.candidates || [],
-              threshold: p.threshold != null ? p.threshold : 75,
-              minimumScore: p.minimumScore != null ? p.minimumScore : 0,
-              status: p.status || 'open'
-            });
-          });
-        })
-        .then(function(r) {
-          if (r !== undefined) resolve(r);
-        })
-        .catch(reject);
-    });
-  }
-
-  function onCurrentPoll(sessionId, callback) {
-    var orderRef = sessionPollOrderRef(sessionId);
-    var idxRef = sessionCurrentPollIndexRef(sessionId);
-    if (!orderRef || !idxRef) return function() {};
-
-    var orderSnap, idxSnap;
-    function update() {
-      if (orderSnap == null || idxSnap == null) return;
-      var order = orderSnap.val();
-      var idx = idxSnap.val();
-      if (!Array.isArray(order) || typeof idx !== 'number' || !order[idx]) {
-        callback(null);
-        return;
-      }
-      var pollId = order[idx];
-      pollRef(sessionId, pollId).once('value').then(function(snap) {
-        var p = snap.val();
-        callback(p ? {
-          pollId: pollId, name: p.name, type: p.type,
-          candidates: p.candidates || [],
-          threshold: p.threshold != null ? p.threshold : 75,
-          minimumScore: p.minimumScore != null ? p.minimumScore : 0,
-          status: p.status || 'open'
-        } : null);
-      });
-    }
-    var offOrder = orderRef.on('value', function(s) {
-      orderSnap = s;
-      update();
-    });
-    var offIdx = idxRef.on('value', function(s) {
-      idxSnap = s;
-      update();
-    });
-    return function() {
-      offOrder();
-      offIdx();
-    };
-  }
-
-  function submitVote(sessionId, pollId, uid, vote) {
-    var vRef = votesRef(sessionId, pollId);
-    var hRef = hasVotedRef(sessionId, pollId);
-    if (!vRef || !hRef) return Promise.reject(new Error('Invalid session or poll'));
-    var payload = { vote: vote, votedAt: firebase.database.ServerValue.TIMESTAMP };
-    var updates = {};
-    updates['sessions/' + sessionId + '/polls/' + pollId + '/votes/' + uid] = payload;
-    updates['sessions/' + sessionId + '/polls/' + pollId + '/hasVoted/' + uid] = true;
-    return db.ref().update(updates);
-  }
-
-  function getMyVote(sessionId, pollId, uid) {
-    var ref = votesRef(sessionId, pollId);
-    if (!ref) return Promise.resolve(null);
-    return ref.child(uid).once('value').then(function(s) {
-      return s.val();
-    });
-  }
-
-  function onHasVoted(sessionId, pollId, callback) {
-    var ref = hasVotedRef(sessionId, pollId);
-    if (!ref) return function() {};
-    return ref.on('value', function(snap) {
-      callback(snap.val() || {});
-    });
-  }
-
-  function onAggregation(sessionId, pollId, callback) {
-    var ref = aggregationRef(sessionId, pollId);
-    if (!ref) return function() {};
-    return ref.on('value', function(snap) {
-      callback(snap.val() || {});
-    });
-  }
-
-  function setConnected(sessionId, uid, connected) {
-    var ref = connectedBrothersRef(sessionId);
-    if (!ref) return Promise.resolve();
-    if (connected) {
-      return ref.child(uid).set(firebase.database.ServerValue.TIMESTAMP);
-    } else {
-      return ref.child(uid).remove();
-    }
-  }
-
   function onConnectedBrothers(sessionId, callback) {
     var ref = connectedBrothersRef(sessionId);
     if (!ref) return function() {};
@@ -314,17 +150,6 @@
    */
   function ballotKey(name) {
     return String(name == null ? '' : name).replace(/[.#$\[\]\/]/g, '_');
-  }
-
-  function decodeBallot(ballot, candidates) {
-    if (!ballot || typeof ballot !== 'object') return ballot;
-    var byKey = {};
-    (candidates || []).forEach(function(c) { byKey[ballotKey(c)] = c; });
-    var out = {};
-    Object.keys(ballot).forEach(function(k) {
-      out[byKey[k] || k] = ballot[k];
-    });
-    return out;
   }
 
   /**
@@ -353,10 +178,26 @@
     return copy;
   }
 
+  /** Typed text for innerHTML and attributes: the one copy of the voting pages (they do not load ops-core.js). */
   function escapeHtml(s) {
-    return String(s == null ? '' : s).replace(/[&<>"]/g, function(ch) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch];
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
     });
+  }
+
+  /** The name of a type of vote, for Session control, its Excel file and Session history. */
+  function typeLabel(t) {
+    if (!t) return '';
+    return {
+      ranked: 'Ranked Scorecard',
+      regular: 'Regular Vote',
+      election: 'Election',
+      rush_prelim: 'Rush Prelim',
+      rush_bid: 'Rush Bid',
+      motion: 'Motion',
+      pnm_vote: 'PNM Vote',
+      pnm_depledge: 'PNM De-pledge'
+    }[t] || t;
   }
 
   /**
@@ -457,7 +298,7 @@
             candidateScores[key].total += score;
             candidateScores[key].count++;
             // Only a real scorecard step gets a spread key: 's1.5' would be an illegal Firebase key
-            // and would stop the poll from closing (ballots are not validated by the rules).
+            // and would stop the poll from closing (the rules keep scores from -2 to 2, halves included).
             if (SCORE_STEPS.indexOf(score) !== -1) {
               var sk = scoreKey(score);
               candidateScores[key].dist[sk] = (candidateScores[key].dist[sk] || 0) + 1;
@@ -733,10 +574,11 @@
   }
 
   global.PortalDb = {
+    esc: escapeHtml,
+    typeLabel: typeLabel,
     isYesNo: isYesNo,
     withChoices: withChoices,
     SCORE_STEPS: SCORE_STEPS,
-    scoreKey: scoreKey,
     savedTotals: savedTotals,
     ballotCount: ballotCount,
     optionShares: optionShares,
@@ -745,32 +587,15 @@
     parseSlate: parseSlate,
     electionTally: electionTally,
     runoffChoices: runoffChoices,
-    POLL_TYPES: POLL_TYPES,
-    getDb: getDb,
-    sessionByCodeRef: sessionByCodeRef,
-    sessionRef: sessionRef,
-    sessionMetaRef: sessionMetaRef,
     sessionPollOrderRef: sessionPollOrderRef,
     sessionCurrentPollIndexRef: sessionCurrentPollIndexRef,
     pollRef: pollRef,
-    votesRef: votesRef,
     hasVotedRef: hasVotedRef,
-    aggregationRef: aggregationRef,
     connectedBrothersRef: connectedBrothersRef,
-    rosterRef: rosterRef,
     saveRoster: saveRoster,
     getRoster: getRoster,
-    getSessionIdByCode: getSessionIdByCode,
-    getCurrentPoll: getCurrentPoll,
-    onCurrentPoll: onCurrentPoll,
-    submitVote: submitVote,
-    getMyVote: getMyVote,
-    onHasVoted: onHasVoted,
-    onAggregation: onAggregation,
-    setConnected: setConnected,
     onConnectedBrothers: onConnectedBrothers,
     ballotKey: ballotKey,
-    decodeBallot: decodeBallot,
     decodeAggregation: decodeAggregation,
     candidateOptionRows: candidateOptionRows,
     candidateOptionTableHtml: candidateOptionTableHtml,

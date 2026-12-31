@@ -7,7 +7,9 @@
  *
  * Checks (Review Focus 3: the Brother List button never writes an unticked cell, a roll that matches 0 or 2+ rows,
  * or a cell that changed since the officer looked):
- *   - ping: the version and the BrotherList header, never a name; lookup (sign-up autofill) exactly as before;
+ *   - ping: the version and the BrotherList header, never a name of a person or of a tab; lookup (sign-up autofill): a
+ *     name and a roll number, POST only, and only so many times for one Google account and for everybody together, so
+ *     nobody walks through the roll, while 40 people can sign up at once;
  *   - rowsFor and updateRows: POST only (a GET is refused before the token is used), admins and members holders only;
  *   - rowsFor: the six fields and the name, as the Sheet shows them, only for portal accounts' roll numbers; a roll
  *     the list cannot hold is 'bad roll' for that roll alone; rolls match on their first number (text 396.0 is 396);
@@ -18,7 +20,7 @@
  *     never Roll Number, Name, PC or Executive Roles; never a row added or deleted; plain-text writes; the lock, and a
  *     flush before it is released;
  *   - the sign-in token never reaches the log (a database URL that fails names it: redacted);
- *   - house rules: the database URL and key match firebase-config.js, version 2, the README, ES5, no em dashes.
+ *   - house rules: the database URL and key match firebase-config.js, version 3, the README, ES5, no em dashes.
  * Every name, roll, phone and email is invented. Usage: node scripts/roster-gateway-tests.js
  */
 'use strict';
@@ -37,6 +39,7 @@ function eq(actual, expected, label) {
   ok(a === e, label + (a === e ? '' : '  (got ' + a + ', expected ' + e + ')'));
 }
 function section(name) { lines.push(''); lines.push('# ' + name); }
+var later = [];   // checks that have to wait for a promise: run after the others, before the report
 /** A section that throws stops there and counts as one failure; the next section still runs. */
 function stopped(err) { ok(false, 'this section stopped: ' + String(err && err.stack || err).split('\n').slice(0, 2).join(' ')); }
 
@@ -108,28 +111,113 @@ section('ping');
 try {
 var w = world();
 var pg = w.get({ action: 'ping' });
-eq([pg.ok, pg.version, pg.rows, pg.tab, pg.headerRow], [true, 2, 7, 'BrotherList', 2], 'GET ping: version 2, the roll count, the tab and its header row');
+eq([pg.ok, pg.version, pg.rows, pg.tab, pg.headerRow], [true, 3, 7, 'BrotherList', 2], 'GET ping: version 3, the roll count, the tab and its header row');
 eq(pg.brotherList, { tab: 'BrotherList', headerRow: 2, missing: [] }, 'ping reports the BrotherList header: all six columns found');
 ok(!/Avery|Quill|example|803/.test(JSON.stringify(pg)), 'ping returns no name, email or phone');
-eq(w.post({ action: 'ping' }).version, 2, 'POST ping works too, with no sign-in');
+ok(JSON.stringify(world({ tabs: { 'Private notes': [['x']] } }).get({ action: 'ping' })).indexOf('Private notes') === -1, 'ping does not name the other tabs of the spreadsheet');
+eq(w.post({ action: 'ping' }).version, 3, 'POST ping works too, with no sign-in');
 var noPersonal = W.brotherList().map(function (r) { return r.slice(0, 9); });   // no Personal Email column
 eq(world({ brotherList: noPersonal }).get({ action: 'ping' }).brotherList.missing, ['personalEmail'], 'ping names a missing column');
 eq(world({ noBrotherList: true, tabs: { Sheet1: W.brotherList() } }).get({ action: 'ping' }).brotherList, null, 'ping without a BrotherList tab: brotherList is null (lookup still finds the roll elsewhere)');
 
 } catch (err) { stopped(err); }
-section('lookup: sign-up autofill exactly as before');
+section('lookup: sign-up autofill');
 try {
 w = world();
 var sign = w.user('NEW1');   // a Google sign-in with no portal account
-eq(w.post({ action: 'lookup', idToken: sign, rollNumber: '501' }), { ok: true, found: true, rollNumber: '501', rollAsListed: '501', name: 'Avery Quill' },
+eq(w.post({ action: 'lookup', idToken: sign, rollNumber: '501' }), { ok: true, found: true, rollNumber: '501', name: 'Avery Quill' },
   'by roll: name and roll only (no phone, no email)');
-eq(w.post({ idToken: sign, rollNumber: '415' }), { ok: true, found: true, rollNumber: '415', rollAsListed: '415X!', name: 'Casey Dune' }, 'no action means lookup; office letters ignored');
-eq(w.post({ idToken: sign, name: '  blake   FENN ' }), { ok: true, found: true, rollNumber: '502', rollAsListed: '502', name: 'Blake Fenn' }, 'by name');
-eq(w.get({ action: 'lookup', idToken: sign, rollNumber: '505' }), { ok: true, found: true, rollNumber: '505', rollAsListed: '505', name: 'Gray Isles' }, 'GET lookup still works as it did (0505 listed as 505, as before)');
+eq(w.post({ idToken: sign, rollNumber: '415' }), { ok: true, found: true, rollNumber: '415', name: 'Casey Dune' }, 'no action means lookup; office letters ignored');
+eq(w.post({ idToken: sign, name: '  blake   FENN ' }), { ok: true, found: true, rollNumber: '502', name: 'Blake Fenn' }, 'by name');
+eq(w.post({ idToken: sign, rollNumber: '505' }), { ok: true, found: true, rollNumber: '505', name: 'Gray Isles' }, 'a roll the sheet writes as 0505 is found as 505');
+var asked0 = w.fetches.length;
+[{ action: 'lookup', idToken: sign, rollNumber: '505' }, { idToken: sign, name: 'Avery Quill' }].forEach(function (q) {
+  var g = w.get(q);
+  eq([g.ok, g.code, 'name' in g, 'rollNumber' in g, w.fetches.length - asked0], [false, 'use-post', false, false, 0], 'GET lookup is refused before the token is used (' + (q.action || 'no action') + ')');
+});
 eq(w.post({ action: 'lookup', rollNumber: '501' }), { ok: false, error: 'Sign in first.' }, 'lookup without a token: the old reply');
 eq(w.post({ action: 'lookup', idToken: 'forged', rollNumber: '501' }), { ok: false, error: 'Your sign-in has expired. Sign in again.' }, 'lookup with a bad token: the old reply');
 eq(w.post({ action: 'nope', idToken: sign }), { ok: false, error: 'Unknown action: nope' }, 'an unknown action: the old reply');
 eq(w.writes.length, 0, 'lookup and ping write nothing');
+
+} catch (err) { stopped(err); }
+section('lookup: only so many times');
+try {
+var BUSY = { ok: false, error: 'Too many lookups. Type your roll number and name yourself.' };
+var clock = 1800000000000;
+/** A world whose script reads the time from clock. */
+function timed() { var t = world(); t.ctx.Date = { now: function () { return clock; } }; return t; }
+function lookUp(on, token, roll) { return on.post({ action: 'lookup', idToken: token, rollNumber: String(roll) }); }
+w = timed();
+var walker = w.user('WALK1'), walked = [], answered = 0;
+for (var n = 1; n <= 600; n++) {
+  var step = lookUp(w, walker, n);
+  if (step.ok) answered++;
+  if (step.name) walked.push(step.name);
+}
+eq([answered, walked], [10, []], 'a Google account that asks for the roll numbers 1 to 600 gets 10 answers, and none of the names on the list');
+eq(lookUp(w, walker, 501), BUSY, 'after that: no name, only that there were too many');
+eq(w.post({ idToken: walker, name: 'Avery Quill' }), BUSY, 'asking by name counts the same');
+eq(lookUp(w, w.user('NEW2'), 501).name, 'Avery Quill', 'another account is still answered');
+eq([w.lock.held, w.lock.taken > 0], [0, true], 'the count is read and raised under the lock, and the lock is let go');
+
+w = timed();
+var room = [], wrong = 0, a, b;
+for (a = 0; a < 40; a++) room.push(w.user('ROOM' + a));
+for (b = 0; b < 10; b++) for (a = 0; a < 40; a++) if (lookUp(w, room[a], 501).name !== 'Avery Quill') wrong++;
+eq(wrong, 0, '40 people signing up in one evening, 10 lookups each: every one is answered');
+eq(lookUp(w, w.user('LATE1'), 501), BUSY, 'more than that and the total is reached: many accounts together cannot walk through the roll either');
+eq([w.post({ action: 'rowsFor', idToken: w.tok.members, rolls: ['501'] }).ok, w.get({ action: 'ping' }).ok], [true, true], 'the Brother List sync and ping have no such limit');
+clock += 6 * 3600 * 1000;
+eq([lookUp(w, w.user('LATE2'), 501).name, lookUp(w, room[0], 501).name], ['Avery Quill', 'Avery Quill'], 'six hours later the counts have started again');
+
+w = timed();
+var free = w.user('NEW3');
+for (n = 0; n < 30; n++) { lookUp(w, 'forged', 501); w.get({ action: 'lookup', idToken: free, rollNumber: '501' }); }
+eq(lookUp(w, free, 501).name, 'Avery Quill', 'calls with a bad token and refused GETs use up nobody\'s lookups');
+w.lock.fail = true;
+eq(lookUp(w, free, 501), BUSY, 'the lock cannot be had (the Brother List is being written): no answer, never one that is not counted');
+
+/** The real roster.js on two boxes and a status line, its fetch answered by reply(body). leave(box, text) types and leaves the box. */
+function signUp(reply) {
+  function box() {
+    var on = {};
+    return { value: '', textContent: '', style: {}, classList: { toggle: function () {} }, addEventListener: function (t, f) { on[t] = f; }, fire: function (t) { on[t]({}); } };
+  }
+  var user = { getIdToken: function () { return Promise.resolve('T'); } };
+  var win = { console: { warn: function () {} }, Promise: Promise,
+    firebase: { auth: function () { return { currentUser: user }; }, database: function () { return { ref: function () { return { once: function () { return Promise.reject(new Error('PERMISSION_DENIED')); } }; } }; } },
+    fetch: function (url, o) { return Promise.resolve({ json: function () { return Promise.resolve(reply(JSON.parse(o.body))); } }); } };
+  win.window = win;
+  vm.createContext(win);
+  ['portal/js/ops-core.js', 'portal/js/roster.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), win, { filename: f }); });
+  var p = { name: box(), roll: box(), status: box() };
+  win.PortalRoster.attachAutofill({ nameInput: p.name, rollInput: p.roll, statusEl: p.status });
+  p.leave = function (which, text) {
+    p[which].value = text;
+    p[which].fire('blur');
+    return new Promise(function (done) { setTimeout(done, 5); });
+  };
+  return p;
+}
+later.push(function () {
+  section('The sign-up boxes (roster.js) with this script, with version 2, and over the limit');
+  var gw = timed(), tok = gw.user('NEW4');
+  var now = signUp(function (b) { b.idToken = tok; return gw.post(b); });
+  // what version 2 answers: the roll as the sheet writes it is in the reply too, and there is no limit
+  var old = signUp(function () { return { ok: true, found: true, rollNumber: '415', rollAsListed: '415X!', name: 'Casey Dune' }; });
+  return now.leave('roll', '415').then(function () {
+    eq([now.name.value, now.status.textContent], ['Casey Dune', 'Matched Casey Dune (roll #415).'], 'this script: the roll number fills in the name');
+    return old.leave('roll', '415');
+  }).then(function () {
+    eq([old.name.value, old.status.textContent], ['Casey Dune', 'Matched Casey Dune (roll #415).'], 'version 2, not swapped yet: the same');
+    for (var i = 0; i < 12; i++) lookUp(gw, tok, 501);
+    now.name.value = '';
+    return now.leave('roll', '502');
+  }).then(function () {
+    eq([now.name.value, now.roll.value, now.status.textContent], ['', '502', ''], 'over the limit: what was typed stays, no error, and the name can be typed by hand');
+  });
+});
 
 // -- POST only, and who may call ------------------------------------------------------------------------------------
 
@@ -555,12 +643,13 @@ var gsSrc = fs.readFileSync(path.join(root, W.GS_PATH), 'utf8');
 var fbConfig = fs.readFileSync(path.join(root, 'portal/js/firebase-config.js'), 'utf8');
 eq(G.FIREBASE_DB_URL, (/databaseURL:\s*'([^']+)'/.exec(fbConfig) || [])[1], 'FIREBASE_DB_URL matches databaseURL in portal/js/firebase-config.js');
 eq(G.FIREBASE_API_KEY, (/apiKey:\s*'([^']+)'/.exec(fbConfig) || [])[1], 'FIREBASE_API_KEY matches apiKey in portal/js/firebase-config.js');
-eq([G.ROSTER_GATEWAY_VERSION, G.WRITE_SHEET_NAME], [2, 'BrotherList'], 'version 2, writes go to the BrotherList tab');
+eq([G.ROSTER_GATEWAY_VERSION, G.WRITE_SHEET_NAME], [3, 'BrotherList'], 'version 3, writes go to the BrotherList tab');
 var readme = fs.readFileSync(path.join(root, 'portal/apps-script/README.md'), 'utf8');
 var rStart = readme.indexOf('# Chapter roll gateway'), rEnd = readme.indexOf('# Newsletter sign-up gateway');
 var rosterReadme = rStart === -1 ? '' : readme.slice(rStart, rEnd === -1 ? undefined : rEnd);
 ok(rosterReadme.length > 0, 'the README has the Chapter roll gateway section');
-ok(rosterReadme.indexOf('ROSTER_GATEWAY_VERSION') !== -1 && rosterReadme.indexOf('"version":2') !== -1, 'the README names ROSTER_GATEWAY_VERSION and shows the version 2 ping');
+ok(rosterReadme.indexOf('ROSTER_GATEWAY_VERSION') !== -1 && rosterReadme.indexOf('"version":3') !== -1, 'the README names ROSTER_GATEWAY_VERSION and shows the version 3 ping');
+ok(rosterReadme.indexOf(G.LOOKUPS_PER_ACCOUNT + ' times for one Google account and ' + G.LOOKUPS_IN_ALL + ' times for everybody') !== -1, 'the README gives the script\'s limits on lookups');
 ok(/Version: \*\*New version\*\*/.test(rosterReadme) && /Manage deployments/.test(rosterReadme), 'the README has the redeploy steps (Manage deployments, New version)');
 ok(/rowsFor/.test(rosterReadme) && /exec only/i.test(rosterReadme), 'the README says rowsFor returns contact details to exec only');
 ok(/There are \*\*three\*\*/.test(readme.slice(0, rStart === -1 ? readme.length : rStart)), 'the README intro says there are three gateways');
@@ -581,7 +670,9 @@ eq(stray, [], 'no real email addresses besides the chapter ones');
 
 // -- Report -------------------------------------------------------------------------------------------------------------
 
-lines.forEach(function (l) { console.log(l); });
-console.log('');
-console.log(failCount ? failCount + ' FAILED, ' + pass + ' passed' : 'All ' + pass + ' tests passed');
-process.exit(failCount ? 1 : 0);
+later.reduce(function (before, check) { return before.then(check); }, Promise.resolve()).then(null, stopped).then(function () {
+  lines.forEach(function (l) { console.log(l); });
+  console.log('');
+  console.log(failCount ? failCount + ' FAILED, ' + pass + ' passed' : 'All ' + pass + ' tests passed');
+  process.exit(failCount ? 1 : 0);
+});

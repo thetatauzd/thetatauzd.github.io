@@ -62,8 +62,9 @@ Firebase has no built-in admin bootstrap. Set up the first admin manually:
 
 1. Open the portal and sign in with Google. Submit the registration form with your name and roll number, this creates your user record in the database with `role: "pending"`.
 2. In the Firebase console, go to **Realtime Database → users → {your-uid}**.
-3. Change `role` from `"pending"` to `"admin"`.
+3. Change `role` from `"pending"` to `"admin"`, and add `status` with the value `"active"`.
 4. Refresh the portal, you will be redirected to the portal home with full admin access.
+5. On **User management**, open **Refresh everyone's permissions** and press **Recompute permissions from positions** once: it puts you in the directory, which the other pages read.
 
 From there you can approve other brothers and assign roles from the **Admin** panel.
 
@@ -73,16 +74,17 @@ From there you can approve other brothers and assign roles from the **Admin** pa
 
 Rules are in `firebase-database.rules.json` at the repo root. Key principles:
 
-- Only authenticated users (`auth != null`) can read session data.
-- Brothers can only write their own vote (`auth.uid === $uid`).
-- Only `admin` and `standards` roles can create/close polls.
+- Only approved members who are not pledges can find, read or join a voting session.
+- Brothers can only write their own vote (`auth.uid === $uid`), in a session that exists and has not ended. A ballot is a
+  choice of at most 220 characters without line breaks, or scores from -2 to 2.
+- Only `admin` can create and close polls. The Regent, the Vice-Regent and the Standards Chair are admins.
 - Only `admin` and `rush_chair` roles can control the event timer.
 - `sessionHistory` is readable and writable only by `admin`.
-- Connected brothers presence node (`connectedBrothers/$uid`) is writable only by that UID, readable only by that UID, used for kick detection.
+- Connected brothers presence node (`connectedBrothers/$uid`) is written and read by that person and by `admin`, used for the list of who is here and for kick detection.
 - `newsletters` is publicly readable (powers the public `/newsletter` page) but writable only by `admin`.
 - Chapter Ops, family tree and site nodes check capabilities (`users/{uid}/perms`), not roles: see
   [`docs/ops-schema.md`](docs/ops-schema.md) → Rules summary and Locked nodes. The Phase 7 hardening (locked
-  `settings/mode`, `sheetPolicy`, `sheetAliases` and `imports`; append-only adjustments; no whole-term ledger delete;
+  `settings/mode`, `sheetPolicy` and `sheetAliases`; append-only adjustments; no whole-term ledger delete;
   a rules guard on who may grant settings, standards, tree and members) is **live (published 2026-12-16)**.
 - The Brother updates nodes (`memberRecords`, `memberProfiles`, `memberPhotos`, `updates`, `updateMarks`,
   `updateWindows`, `earlyAlum`) are **live (published 2026-12-16)**. GPA, phone, emails and birthday
@@ -92,6 +94,8 @@ Rules are in `firebase-database.rules.json` at the repo root. Key principles:
   `scripts/publish-rules.sh "users,settings,terms,imports,ledger,adjustments,proof,memberRecords,memberProfiles,memberPhotos,updates,updateMarks,updateWindows,earlyAlum"`,
   and the script reported that the live rules match the file. After any later publish, check them again with
   `firebase database:get "/.settings/rules"`.
+- `terms` are written one at a time; a closed one only by `admin`. Once a term is finalized (`finalizedAt`) brothers and pledges can no
+  longer send, change or take back its service and PD hours. The change log only grows, and each line is signed by its writer.
 
 **Publish the rules only with `scripts/publish-rules.sh`.** The live rules must never lose a node: an older copy of
 this file (for example from before Chapter Ops) silently removes rules and can let any Google account make itself admin.
@@ -105,6 +109,26 @@ scripts/publish-rules.sh "site,familyTree"  # name every top-level node you mean
 It stops without publishing if the file would remove a live node, touch a node you did not name, or drop the
 `users/$uid` guard that keeps new sign-ups from making themselves admin. It prints every changed rule, asks before
 publishing, and checks afterwards that the live rules equal the file. Never paste the file into the console instead.
+Nodes the site no longer uses are named in `RETIRED` at the top of the script: their rules may go, but only once they hold no data. The order
+matters, because a page that still uses such a node is refused as a whole:
+
+1. Put the site that no longer uses the node live, and wait a day, so nobody has an old page open.
+2. Back up the database, outside this repository. Delete the node (Firebase console).
+3. Publish, not while a vote is running, and name every node whose rules change (without the names the script stops and lists them); for
+   the rules of December 2026: `scripts/publish-rules.sh "users,sessionByCode,sessions,sessionHistory,terms,service,pdHours,changeLog"`.
+   Then hold a short test vote with a brother who is not an admin: Yes, No, Abstain and a choice
+   typed by hand with an accent.
+4. Some weeks later, take the name out of `RETIRED`.
+
+**The way back**, when something that worked is refused: take the rules file from before the change and publish it, naming every node that
+differs, the retired ones too. For the rules of December 2026 (votes, terms, change log):
+
+```
+git show b94f06d:firebase-database.rules.json > firebase-database.rules.json
+scripts/publish-rules.sh "users,sessionByCode,sessions,sessionHistory,terms,service,pdHours,changeLog,roster,rosterByName,imports"
+git checkout firebase-database.rules.json
+```
+
 It needs the Firebase CLI logged in as a Firebase project Owner (see `docs/exec-handover.md` → Owner-only steps).
 
 ---
@@ -141,7 +165,7 @@ portal/
 ├── resume-bank.html      # A member's own resume (upload, replace, remove) and the ones members share (every approved member)
 ├── portal-links.html, site-admin.html   # Admin: home page links, public rush page
 ├── ops-tests.html       # Test page (pure code, invented names)
-├── docs/                 # exec-handover.md, officer-guide.md, semester-checklist.md, ops-schema.md, specs/, plans/ (not served)
+├── docs/                 # exec-handover.md, officer-guide.md, semester-checklist.md, ops-schema.md, specs/ (not served)
 ├── apps-script/          # RosterGateway.gs (sign-up autofill, Brother List sync), NewsletterGateway.gs, RegentGateway.gs (slides in, minutes and exec's emails out), RegentResumes.gs (the resumes in regent@'s Drive), RegentWeekly.gs (weekly emails: built, not live), setup README
 │
 ├── css/
@@ -174,7 +198,7 @@ portal/
     ├── minutes-import.js, minutes-qr.js   # The chapter slides sorted into minutes (closed parts left out), and their QR codes
     ├── brothers.js         # The Brothers page (PortalBrothers)
     ├── hours-board.js      # Both leaderboard pages
-    ├── review-card.js      # The review cards and the Progress rows of Review service hours and Review PD hours
+    ├── review-card.js      # What Review service hours and Review PD hours both do: the hours, the cards, the decisions, Progress
     ├── home-lists.js       # The page lists and big buttons on Home, from NAV in auth.js (PortalHomeLists)
     ├── home-next.js        # Coming up on Home, from the chapter minutes (PortalHomeNext)
     ├── message-core.js, email.js   # Email the chapter: who gets it and the email (pure, also in the regent@ script), the page
@@ -192,7 +216,7 @@ Sign-in is **Google only**, and Google asks every time which account to use. Aft
 | Role | Access |
 |---|---|
 | `pending` | Waiting screen only. Auto-redirects to Home the instant an admin approves. |
-| `brother` (and `pnm`, `standards`, `regent`) | Home, voting, results, Stats, family tree. |
+| `brother` (and `pnm`, `standards`, `regent`) | Home, voting, results, Stats, family tree. A pledge (`pnm`) who opens the voting page only reads that voting is for brothers. |
 | `rush_chair` | All above + Event Timer controls. |
 | `admin` | Full access: all pages, Session control and Regent display, session history, user management, timer controls. The Regent, Vice-Regent and Standards Chair are admins while they hold the position; the Technology Chair is made admin by hand. |
 
@@ -213,6 +237,10 @@ Abroad brother who has not sent his update is sent to `update.html` from every p
 ones (update, login, pending, the voting pages, timer, attendance, help; the same list as `OpsCore.UPDATE_EXEMPT`). A pledge is asked too, but only by the button on his Home. Any read
 that fails lets the page load: nobody is ever locked out. Details: [`docs/ops-schema.md`](docs/ops-schema.md) →
 Brother updates.
+
+**Tools from other sites** (`PortalAuth.loadTool` in `js/auth.js`): the Excel, zip and QR code tools load from their CDN when a button
+needs them, never with the page, and the browser runs a file only when it matches the hash in `TOOLS` there. A new version needs a new
+hash. Session control alone has the zip tool in the page, for the slide import: its tag comes from `CDN` in `scripts/site-parts.js`, with the same hash.
 
 ---
 
@@ -269,9 +297,12 @@ Every vote is a secret ballot, not only elections. The portal never shows or sav
 - While a poll is open, Standards sees only how many ballots are in. The results show when the poll closes
   (next to the live "waiting on" list, moving totals would show how each brother voted).
 - There is no "Who voted what" table, and the exports hold totals and percentages only.
+- The Regent display reads the name, type, `rosterIndex` and status of the poll that is up and who has voted
+  (`hasVoted`), never the whole poll: the ballots are in it.
 - When Standards ends the session, voting stops at once (`meta/status` = `ended`, `meta/endedAt`). Then one atomic
   write (`finishEnding` in `portal/js/standards.js`) saves the totals to history (`aggregation`, `ballots`) and
-  deletes every poll's `votes`, `hasVoted` and `progress`, so the record and the deletion never come apart. If the
+  deletes every poll's `votes`, `hasVoted` and `progress`, so the record and the deletion never come apart. The same
+  write deletes the slide deck (`roster`: photos, grades, test results), which only a running vote shows. If the
   session cannot be read, nothing is written. The access code is released after that write, and only while it
   still points at the session; until then pressing End session again, reloading Session control, or entering
   the code again finishes the job (a new session takes the code only once the old one is finished). A saved
@@ -306,7 +337,7 @@ Thresholds are **not adjustable during an active vote**. They are fixed at poll 
 3. Add polls to the queue (name + type). Hit **Enter** or the Add button.
 4. Click **Open poll** to start voting. Brothers see the poll live.
 5. Click **Close poll**, votes are locked, aggregation is saved and the results show, next poll auto-advances (an election poll stays on screen to show who has a majority and offer a runoff; press **Next poll** to move on).
-6. Click **End session**, all brothers are disconnected, the totals are saved to history and every ballot (and who voted) is deleted.
+6. Click **End session**, all brothers are disconnected, the totals are saved to history, and every ballot (and who voted) and the slide deck with its photos are deleted.
 
 If the page is accidentally refreshed, the session auto-reconnects using the same code.
 
@@ -344,6 +375,8 @@ sessions/
       accessCode, createdBy, createdAt, status ('active' | 'ended'), endedAt, sessionType
     currentPollIndex            # Index into pollOrder array
     pollOrder                   # Array of poll IDs in queue order
+    roster/                     # Only with a slide deck: { number, name, photo, gpa, ... } per candidate.
+                                # Deleted when the session ends.
     polls/
       {pollId}/
         name, type, status ('upcoming' | 'open' | 'closed')
@@ -448,7 +481,7 @@ Chapter newsletters are published by admins from `/portal/newsletters-admin.html
 **Admin publish flow** (`portal/newsletters-admin.html` + `portal/js/newsletters.js`):
 1. Admin uploads the PDF to Drive and sets sharing to "Anyone with the link" (Viewer).
 2. Admin pastes the Drive link into the form, along with a title, issue date, optional description, and the photo for the email (a list of photos already on the website).
-3. A metadata record is written to Realtime Database under `newsletters/{pushId}`: `title`, `date`, `description`, `fileURL` (the Drive link), `photo` (a key of `EMAIL_PHOTOS`, for the email; older issues have none and get the chapter group photo), `uploadedBy`, `uploadedAt`. Each row of the table can change its email photo, which saves `photo` straight away.
+3. A metadata record is written to Realtime Database under `newsletters/{pushId}`: `title`, `date`, `description`, `fileURL` (the Drive link), `photo` (a key of `EMAIL_PHOTOS`, for the email; older issues have none and get the chapter group photo), `uploadedAt`. Who published it is not stored: anyone can read this node. Each row of the table can change its email photo, which saves `photo` straight away.
 4. **Delete** removes the database record (the file itself stays in Drive, delete it there separately if you want it fully gone).
 
 **Public page** (`/newsletter.html`, repo root): reads the `newsletters` node directly (public read, no auth) and lists newsletters newest-first with a link to each PDF. Each issue has `id="issue-<pushId>"`; a newsletter email's button links to `/newsletter#issue-<pushId>`, and the page scrolls to that issue and outlines it once the list loads.
@@ -474,6 +507,6 @@ If you'd rather have one-click file uploads instead of a Drive-link paste step, 
 | New semester | **Semester Setup** (see `docs/semester-checklist.md`) |
 | Positions and what they may do | **Chapter Settings → Positions** (only an admin grants settings, standards, tree), then **User Management → Recompute permissions from positions** |
 | Member statuses, "Pledged in" | **User Management** |
-| Cache number after any JS or CSS change | `?v=` on every `portal/*.html` (see CLAUDE.md → Every change) |
+| Cache number after any JS or CSS change | `node scripts/site-parts.js` raises it on every page (see CLAUDE.md → Every change) |
 | Apps Script web app URLs | `ROSTER_GATEWAY_URL` in `portal/js/roster.js`, `NEWSLETTER_GATEWAY_URL` in `js/newsletter-config.js`, `REGENT_GATEWAY_URL` in `portal/js/regent-mail.js` |
 | Authorized sign-in domains | Firebase console → Authentication → Authorized domains |

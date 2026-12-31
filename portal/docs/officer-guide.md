@@ -111,6 +111,7 @@ it to Lock In would credit it twice).
   exactly the people on that night's roll; brothers who became active later are not added as absent. Somebody who was there but is not on
   the list (approved too late, on co-op, just initiated): open **Somebody missing from this list?** under the names, pick them, press
   **Add to the roll**, then **Save attendance**. Before saving, **Remove** takes them off again; after saving they stay on the roll.
+- "Another officer removed ...": the event is gone, so its roll cannot be saved. If it was a mistake, add the event again and take the roll.
 - Removing an event also removes its attendance (demerits from it disappear). If excuses were filed for it, the
   confirm says so; the excuses and their photos stay on file.
 - Never take roll for the same event on two phones at once. When another officer corrects a roll you have open, your page
@@ -129,6 +130,7 @@ The page is called **Demerits** in the menu. ("Standards Board" still means the 
 3. Tick routine requests and press **Approve** (or **Deny**) in the bar at the bottom, or approve and deny one at a time. Add a note when you deny.
 4. Sickness: the "no doctor's note" pill means the bylaws want a note.
 5. "Unlisted event": pick the real event in **Link to an event…** before approving, or the approval can't count.
+6. "... was taken back or already decided": the page was old. That request was left as it is, and the list is up to date again.
 
 **Adjustments**: always give a reason. Credits are negative (sober monitoring), hearing demerits positive. Halves work (4.5), here and
 for the roll-over. Do not enter
@@ -426,7 +428,9 @@ page loaded. Reload the page."), nothing is saved: reload and look again.
 
 Open it with the settings capability (step 1) or the attendance capability (step 2). The full steps, in order, are in
 `semester-checklist.md`: follow them, also when you have done it before.
-- **Brother updates** card (settings): press **Open the window** for the next semester (it is worked out, so there is
+- **Finalize** card (settings): from two weeks before the last day on, once every service and PD hour is decided, press **Finalize the semester**. Brothers can then
+  send no more hours for it, and the update window of the next semester opens. It starts nothing. **Let brothers send hours again** takes it back; the updates stay open.
+- **Brother updates** card (settings): finalizing opens the window by itself. To open it on another day, press **Open the window** for the next semester (it is worked out, so there is
   nothing to type). **Opens on** starts on today in the month before the semester (December for spring, July for
   fall), else on the semester's first day: earlier than that month a press only schedules it, and from the first day
   until Start it opens at once. An early open that would close a window brothers are still answering asks first. Once the semester has a window
@@ -435,7 +439,7 @@ Open it with the settings capability (step 1) or the attendance capability (step
   it BEFORE Start: the card offers only the semester after the current one,
   so once a semester has started its window can no longer be opened. A new window closes the earlier one. The card
   shows how many have sent; without Member records access it says the number cannot be read.
-- **Start a new semester**: the page knows which one is next and fills in a first and a last day. Check **Starts** and **Ends** against the
+- **Start a new semester**: the page knows which one is next and fills in a first and a last day. **Starts** is January 1 or August 1, so that hours from the break count: leave it. Check **Ends** against the
   university calendar. Start charges no dues: the Treasurer does, on the Treasurer page, once the national invoice is there.
 - **Preview** changes nothing. It lists what is still open in the closing semester, each linked to its page, then by name who starts at 0 (they
   pledged in it), who is still a pledge, who carries demerits in and why, whose status changes, who is still Co-op or Abroad and sent no
@@ -546,11 +550,12 @@ and the sections follow what your capability may read.
   change it on the Family Tree. A brother whose roll number is missing or mistyped shows no class. You can search a class.
 - **Portal links**: change the links on Home that leave the portal (the Suggestion Box, the Standards forms, the bylaws, CMT).
   The portal's own pages are on Home by themselves and are not added here.
-- **Delete** (User Management) removes the account, his directory entry, his private member record (GPA, phone,
-  emails, birthday), his profile, his photo and the uploaded resume. If the resume file could not be removed, the page
+- **Delete** (User Management) refuses while a member owes money this semester and names the amount (a waiting sign-up can always be deleted): record or waive it on the
+  Treasurer page first, since a deleted account is no longer listed there. Then it removes the account, the directory entry, the
+  private member record (GPA, phone, emails, birthday), the profile, the photo and the uploaded resume. If the resume file could not be removed, the page
   says so: in the folder "Resume bank" in regent@'s Drive, stop sharing the file first, then delete it (a file in the trash still
   opens for whoever has its link). Everything else stays: his ledger, attendance, status history, semester updates,
-  officer marks (`updateMarks`), Early Alumnus decisions and sign-up autofill entries (`roster`, `rosterByName`). There is no undo.
+  officer marks (`updateMarks`) and Early Alumnus decisions. There is no undo.
 - After changing what a position can do on Chapter Settings, press **Recompute permissions from positions** on User
   Management (or re-save each holder). Until then they keep their old permissions.
 - **Newsletters**: publish an issue (Drive link), **Send me a test**, then **Email subscribers** (at most 90 emails
@@ -559,7 +564,8 @@ and the sections follow what your capability may read.
   the public page closes itself a month later). Its **Chapter numbers** card shows the member, service hour
   and GPA totals on the public pages; they recount once a day when exec opens the portal, or press **Update now**. The voting pages (**Session control**, **Regent
   display**, **Session history**) are admin only. Left Session control during a vote? **Go back to it** on Home or on Session control, on the
-  computer that started it. With a slide deck, Session history shows a yes or no vote in green from 75% yes; in a round before the last
+  computer that started it. **End session** keeps the names and results and deletes the slide deck with its photos, grades and test
+  results. With a slide deck, Session history shows a yes or no vote in green from 75% yes; in a round before the last
   one, green means the person went on. **Show chapter** lists who passed from 75% yes too, and shows a self-paced deck as a table.
 - **Family Tree, if it is ever emptied**: open Family Tree and press **Restore from a backup file** (admin, empty tree
   only), and pick the private backup from the officers-only Drive folder. Never put that file, or any file with
@@ -568,8 +574,8 @@ and the sections follow what your capability may read.
   the Standards Chair are admins through their positions (assign the position on User Management; removing it
   removes admin). The only other admin should be the Technology Chair, made admin by hand: User Management → Edit
   → **Make admin** (any admin can make or remove an admin there, but not remove their own).
-- If you change code or CSS, bump the `?v=` cache number on every portal page (CLAUDE.md → Every change), and ship it
-  through a GitHub pull request.
+- If you change code or CSS, run `node scripts/site-parts.js` (it raises the `?v=` cache number on every portal page, CLAUDE.md → Every
+  change), and ship it through a GitHub pull request.
 - Follow `semester-checklist.md` each semester, and its admin-succession section before you graduate.
 
 ---
@@ -583,7 +589,7 @@ and the sections follow what your capability may read.
 - **Weekly form** (pledges): tick the brothers you had a coffee chat with and the events you went to, one form for each week. You can send it again to change it.
 - **Chapter minutes** (brothers): what is coming up, the forms due soon, what happened at each chapter, and every form and link by week.
 - **Request an excuse** (brothers): tick every event it covers. For partial absences choose *Arriving late* or *Leaving early*
-  (you'll be marked present). Send it 24 h ahead. For sickness the bylaws ask for a doctor's note; a photo of it is optional. Take it back while it is pending. Only you,
+  (you'll be marked present). Send it 24 h ahead. For sickness the bylaws ask for a doctor's note; a photo of it is optional. Take it back while it is pending; its photos are deleted with it. Only you,
   the exec officers and admins can read your reason.
 - **Log service hours**: type the event name, hours (up to 24), internal or external, and date (not in the future, not before the term
   started), add a photo or who can vouch for you. Take it back while it is pending.

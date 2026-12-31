@@ -86,7 +86,7 @@ var firebase = {
 var sandbox = { console: console, document: document, firebase: firebase, Promise: Promise, JSON: JSON, String: String, Math: Math, Array: Array, Object: Object, RegExp: RegExp };
 sandbox.window = sandbox;
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync(path.join(root, 'portal/js/ops-photos.js'), 'utf8'), sandbox, { filename: 'portal/js/ops-photos.js' });
+['ops-core', 'ops-photos'].forEach(function (n) { vm.runInContext(fs.readFileSync(path.join(root, 'portal/js/' + n + '.js'), 'utf8'), sandbox, { filename: n + '.js' }); });
 var P = sandbox.PortalPhotos;
 
 var GOOD = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';

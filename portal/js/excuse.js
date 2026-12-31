@@ -81,7 +81,7 @@
       b.addEventListener('click', function () {
         var id = this.getAttribute('data-id');
         if (!confirm('Take this request back? Standards will no longer see it.')) return;
-        PortalOps.withdrawExcuse(term, me.uid, id, facts.excuses[id]).then(reload).catch(function (err) { alert(err.message || 'Could not remove it.'); });
+        PortalOps.withdrawExcuse(term, me.uid, id).then(reload).catch(function (err) { alert(err.message || 'Could not remove it.'); });
       });
     });
     renderTiming();

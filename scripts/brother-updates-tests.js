@@ -84,6 +84,7 @@ function makeDb(world, denied, refuseWrites) {
   function ref(p) {
     p = p || '';
     return {
+      on: function () {},   // PortalOps.keepLive: it draws nothing
       once: function () {
         log.reads.push(parts(p).join('/'));
         if (isDenied(p)) { var e = new Error('PERMISSION_DENIED: Permission denied'); e.code = 'PERMISSION_DENIED'; return Promise.reject(e); }
@@ -133,7 +134,7 @@ function page(opts) {
   doc.createElement = function (tag) { return new El(doc, tag, {}); };
   doc.addEventListener = function () {};
   var db = makeDb(opts.world, opts.denied, opts.refuseWrites);
-  var log = { confirms: [], files: [], alerts: [], fetches: [] };
+  var log = { confirms: [], files: [], alerts: [], fetches: [], tools: [] };
   db.firebase.auth = function () { return { currentUser: { uid: opts.me.uid, getIdToken: function () { return Promise.resolve(opts.idToken || 'no-token'); } } }; };
   var me = opts.me;
   var ctx = {
@@ -155,6 +156,7 @@ function page(opts) {
       },
       initNav: function () {},
       loadFailed: function (err) { eq('the page loaded', String(err), ''); },
+      loadTool: function (key, btn) { log.tools.push([key, btn && btn.id]); return opts.noTool ? Promise.reject(new Error('The Excel tool could not be loaded. Check your connection and try again.')) : Promise.resolve(ctx.XLSX); },
       hasPerm: function (p, perm) { return !!p && (p.role === 'admin' || !!(p.perms && p.perms[perm])); }
     },
     XLSX: {
@@ -458,6 +460,8 @@ t(function () { return buPage(MEMBERS_ONLY, world('S27'), ['ledger', 'statusHist
       [['earlyAlum/S27/U1'], 'denied', 'MB1', false]);
     eq('members only: no change button after the decision', p.eaButtons('U1'), []);
     p.$('btn-export').fire('click');
+    return flush();
+  }).then(function () {
     eq('members only: Export works for him (the page is members and admins only)', [p.log.files.length, p.log.files[0] && p.log.files[0].name], [1, 'brother-updates_S27.xlsx']);
   });
 }); });
@@ -699,7 +703,7 @@ t(function () { return buPage(ADMIN, world('S27'), ['earlyAlum']).then(function 
   eq('the Early Alumnus decisions refused: no list and no count that look real',
     [/cannot be read yet/.test(p.text('ea-hint')), p.q('#ea-list li').length, p.text('bu-ea-open'), p.text('bu-changes')], [true, 0, '—', '—']);
   p.$('btn-export').fire('click');
-  eq('... and the export is refused rather than missing data', [p.log.files.length, /Nothing was exported/.test(p.text('export-status'))], [0, true]);
+  return flush().then(function () { eq('... and the export is refused rather than missing data', [p.log.files.length, /Nothing was exported/.test(p.text('export-status'))], [0, true]); });
 }); });
 t(function () { var w = world('S27'); delete w.updateWindows; return buPage(ADMIN, w).then(function (p) {
   eq('no window opened yet: says so plainly', [p.hidden('bu-unread'), /No update window has been opened yet/.test(p.text('bu-unread'))], [false, true]);
@@ -727,8 +731,15 @@ t(function () { var w = world('F27'); delete w.updateWindows.S27.opensAtMs; retu
 }); });
 
 // ── 7. The export ──
-t(function () { return buPage(ADMIN, world('S27')).then(function (p) {
+t(function () { return page({ html: BU_HTML, scripts: BU_SCRIPTS, me: ADMIN, world: world('S27'), noTool: true }).then(function (p) {
+  eq('the Excel tool is not loaded with the page', p.log.tools, []);
   p.$('btn-export').fire('click');
+  return flush().then(function () {
+    eq('export: the tool is asked for with the button that waits for it, and when it does not come the page says what to do', [p.log.tools, p.log.files.length, p.text('export-status')],
+      [[['xlsx', 'btn-export']], 0, 'The Excel tool could not be loaded. Check your connection and try again.']);
+  });
+}); });
+t(function () { return buPage(ADMIN, world('S27')).then(function (p) { p.$('btn-export').fire('click'); return flush().then(function () { return p; }); }).then(function (p) {
   var f = p.log.files[0], aoa = f && f.sheets[0].aoa, head = aoa && aoa[0];
   var row = aoa && aoa.filter(function (r) { return /^Harper/.test(r[0]); })[0];
   function col(nm) { return row[head.indexOf(nm)]; }

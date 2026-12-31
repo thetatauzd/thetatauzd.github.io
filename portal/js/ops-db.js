@@ -82,6 +82,21 @@
     });
   }
 
+  /** requireSameTerm for hours a brother sends: it also rejects when the semester has been finalized since the page was opened. */
+  function requireHoursOpen(term) {
+    return requireSameTerm(term).then(function () { return db.ref('terms/' + term).once('value'); }).then(function (s) {
+      var closed = C.hoursClosedText(s.val(), term);
+      if (closed) throw new Error(closed);
+    });
+  }
+
+  /** The two pages where a brother sends hours: once the semester is finalized a sentence takes the place of the form. */
+  function showHoursClosed(rec, term, note, form) {
+    note.textContent = C.hoursClosedText(rec, term);
+    note.classList.toggle('hidden', !note.textContent);
+    form.classList.toggle('hidden', !!note.textContent);
+  }
+
   /**
    * Hours sent from a page left open while the semester `started` began (requireSameTerm: err.started): true when they are
    * dated before its first day, so that a reloaded page refuses them too (OpsCore.serviceDateProblem). Never rejects: when the
@@ -141,7 +156,7 @@
    *   directory/{uid}                the public part (directoryEntry), or null for a pending record
    * cur: users/{uid} as stored now (null or {} when there is none); patch and profile: as saveUser (the effective day of
    * a status change is patch.statusEffective, 'YYYY-MM-DD', never stored; else today); settings: loadSettings(). saveUser
-   * sends these with the sign-up autofill and its extra paths; Semester Setup's Start puts them in its own update.
+   * sends these with its extra paths; Semester Setup's Start puts them in its own update.
    * Throws a refused pledgedIn (OpsCore.pledgedInAfter).
    */
   function userWrites(uid, cur, patch, profile, settings) {
@@ -196,8 +211,6 @@
    * A pending record was written by the person signing up, so only its name, email, roll, created time
    * and requested category are kept, and only as text (OpsCore.pendingBase): approving him gives only what
    * the admin chose. The requested category is dropped once he is no longer pending.
-   * The sign-up autofill (roster/, rosterByName/) follows OpsCore.rosterUpdates: it reads the entries first
-   * and never replaces or removes another brother's entry.
    * extra (optional): more { path: value } writes that go in the SAME update, all or nothing (the Brother updates
    * screen sends an Early Alumnus decision with its ledger entries, or the applied mark, with the status change).
    * A path saveUser writes itself is refused.
@@ -207,54 +220,17 @@
       var cur = r[1].val() || {};
       var updates = userWrites(uid, cur, patch, profile, r[0]);
       var next = updates['users/' + uid], losesAdmin = cur.role === 'admin' && next.role !== 'admin';
-      // Roster lookup for sign-up autofill: read the entries this save would touch, then write only his own.
-      var reads = C.rosterReads(cur, next);
-      return Promise.all([losesAdmin ? loadUsers() : null].concat(reads.map(function (p) { return db.ref(p).once('value').then(function (s) { return s.val(); }); }))).then(function (vals) {
-        var everyone = vals.shift(), found = {}, mine = {};
+      return (losesAdmin ? loadUsers() : Promise.resolve(null)).then(function (everyone) {
+        var mine = {};
         mine[uid] = next;
         var refused = losesAdmin ? C.lastAdminRefusal(everyone, mine) : null;
         if (refused) throw new Error(refused);
-        reads.forEach(function (p, i) { found[p] = vals[i]; });
-        Object.assign(updates, C.rosterUpdates(cur, next, found));
         Object.keys(extra || {}).forEach(function (k) {
           if (Object.prototype.hasOwnProperty.call(updates, k)) throw new Error('saveUser: ' + k + ' is written by saveUser itself.');
           updates[k] = extra[k];
         });
         return db.ref().update(updates).then(function () { return next; });
       });
-    });
-  }
-
-  /**
-   * True for a legacy record (role only) that migrateUsers would upgrade. A record with a status is done:
-   * saveUser and upgradeUser always write status, while an empty positions or perms map is never stored
-   * by the database, so a brother with no position has neither and still counts as upgraded.
-   */
-  function needsUpgrade(u) { return !(u && u.status); }
-
-  /** One-time upgrade of legacy user records (role only) to status/positions/perms. Idempotent. */
-  function migrateUsers(profile) {
-    return Promise.all([loadSettings(), loadUsers()]).then(function (r) {
-      var settings = r[0], users = r[1];
-      var updates = {}, count = 0;
-      Object.keys(users).forEach(function (uid) {
-        var u = users[uid];
-        if (!needsUpgrade(u)) return;
-        var up = C.upgradeUser(u, settings);
-        up.updatedBy = profile.uid; up.updatedAt = new Date().toISOString();
-        updates['users/' + uid] = up;
-        // An old member record adds its directory and autofill entries. A pending sign-up adds neither: his
-        // name and roll are whatever he typed, and saveUser adds them when an admin approves him.
-        if (up.status !== 'pending') {
-          updates['directory/' + uid] = directoryEntry(up);
-          var rk = C.rollKey(up.rollNumber), nk = C.rosterNameKey(up.name);
-          if (rk && up.name) updates['roster/' + rk] = { name: up.name };
-          if (rk && nk) updates['rosterByName/' + nk] = { roll: rk, name: up.name };
-        }
-        count++;
-      });
-      updates['meta/schemaVersion'] = C.SCHEMA_VERSION;
-      return db.ref().update(updates).then(function () { return count; });
     });
   }
 
@@ -317,6 +293,17 @@
     });
   }
 
+  /**
+   * For a page that reads the same things again after every action. A path with a listener is kept up to date in the browser, and
+   * Firebase answers once() from there, so only what changed is downloaded. It draws nothing. Call it before the first read. Not for
+   * the ledger: the Treasurer page reads that to find out whether a lost write arrived. Without a connection such a read is answered
+   * too, from what was last known: whoever has to be sure asks for something that is not kept first (requireSameTerm, save in review-card.js).
+   * A refused path stays silent here: the page's own read says so.
+   */
+  function keepLive(paths) {
+    paths.forEach(function (p) { db.ref(p).on('value', function () {}, function () {}); });
+  }
+
   /** Call before WRITING anything derived from a demerit total (rollover, buy-out). Throws if a fact is missing. */
   function requireReadable(all, nodes) {
     var missing = (nodes || DEMERIT_NODES).filter(function (n) { return !(n in all) || (all.denied || []).indexOf(n) !== -1; });
@@ -337,17 +324,19 @@
 
   // ── Writes used by more than one page ──
 
-  /** Mark attendance for one event: writes the event map and each brother's mirror in one update. */
-  function saveAttendance(term, eventId, marks, profile) {
+  /**
+   * Mark attendance for one event: writes the event map and each brother's mirror in one update. A mark holds nothing else, because
+   * these are the biggest nodes of a semester; who saved the roll and when is in the change log.
+   */
+  function saveAttendance(term, eventId, marks) {
     var updates = {};
-    var now = new Date().toISOString();
     Object.keys(marks).forEach(function (uid) {
-      var m = { present: !!marks[uid], markedBy: profile.uid, markedAt: now };
+      var m = { present: !!marks[uid] };
       updates['attendance/' + term + '/' + eventId + '/' + uid] = m;
       updates['myAttendance/' + term + '/' + uid + '/' + eventId] = m;
     });
     updates['events/' + term + '/' + eventId + '/recorded'] = true;
-    updates['events/' + term + '/' + eventId + '/recordedAt'] = now;
+    updates['events/' + term + '/' + eventId + '/recordedAt'] = new Date().toISOString();
     return db.ref().update(updates);
   }
 
@@ -394,22 +383,39 @@
     return db.ref().update(updates);
   }
 
-  /** The brother takes back a request Standards has not ruled on yet. */
-  function withdrawExcuse(term, uid, id, x) {
-    var updates = {};
-    updates['excuses/' + term + '/' + uid + '/' + id] = null;
-    if (x && x.eventId) updates['excuseFlags/' + term + '/' + x.eventId + '/' + uid] = null;
-    return db.ref().update(updates);
+  /**
+   * The brother takes back a request Standards has not ruled on yet. Its photos go with it, but not one that another request of
+   * theirs still names: submitExcuses gives every event that was ticked together the same ones.
+   */
+  function withdrawExcuse(term, uid, id) {
+    return db.ref('excuses/' + term + '/' + uid).once('value').then(function (s) {
+      var theirs = s.val() || {}, x = theirs[id] || {}, updates = {}, used = {};
+      function photos(k) { return global.PortalPhotos.photoIdList((theirs[k] || {}).photoIds); }
+      Object.keys(theirs).forEach(function (k) { if (k !== id) photos(k).forEach(function (p) { used[p] = true; }); });
+      updates['excuses/' + term + '/' + uid + '/' + id] = null;
+      if (x.eventId) updates['excuseFlags/' + term + '/' + x.eventId + '/' + uid] = null;
+      photos(id).forEach(function (p) { if (!used[p]) updates['proof/excuse/' + term + '/' + uid + '/' + p] = null; });
+      return db.ref().update(updates);
+    });
   }
 
-  /** Standards rules on (or re-rules on) a request. patch may carry eventId to link an unlisted event. */
+  /**
+   * Standards rules on (or re-rules on) a request. patch may carry eventId to link an unlisted event. x: the request as the page
+   * shows it, with uid and id. The page may be old, so the request is read first: one that was taken back, or that somebody else
+   * decided, is left as it is. Resolves with true when it saved, else false.
+   */
   function decideExcuse(term, x, decision, note, profile, patch) {
-    var eventId = (patch && patch.eventId) || x.eventId;
-    var upd = Object.assign({}, patch || {}, { status: decision, reviewedBy: profile.uid, reviewedByName: profile.name || '', reviewedAt: new Date().toISOString(), reviewNote: note || '' });
-    var updates = {};
-    Object.keys(upd).forEach(function (k) { updates['excuses/' + term + '/' + x.uid + '/' + x.id + '/' + k] = upd[k]; });
-    if (eventId) updates['excuseFlags/' + term + '/' + eventId + '/' + x.uid] = flagValue(x.kind, decision);
-    return db.ref().update(updates);
+    var at = 'excuses/' + term + '/' + x.uid + '/' + x.id;
+    return db.ref(at).once('value').then(function (s) {
+      var now = s.val();
+      if (!now || now.status !== x.status) return false;
+      var eventId = (patch && patch.eventId) || x.eventId;
+      var upd = Object.assign({}, patch || {}, { status: decision, reviewedBy: profile.uid, reviewedByName: profile.name || '', reviewedAt: new Date().toISOString(), reviewNote: note || '' });
+      var updates = {};
+      Object.keys(upd).forEach(function (k) { updates[at + '/' + k] = upd[k]; });
+      if (eventId) updates['excuseFlags/' + term + '/' + eventId + '/' + x.uid] = flagValue(x.kind, decision);
+      return db.ref().update(updates).then(function () { return true; });
+    });
   }
 
   function addLedgerEntry(term, uid, entry, profile, key) {
@@ -435,7 +441,10 @@
       });
       return db.ref((part === 'termRecord' ? 'terms' : part) + '/' + term).once('value').then(function (s) { return s.val(); });
     }
-    return Promise.all(parts.map(function (p) { return read(p).catch(function () { notRead.push(p); return null; }); })).then(function (r) {
+    function tryRead(p) { return read(p).catch(function () { notRead.push(p); return null; }); }
+    // The settings first: once they are in, the connection is back, and what keepLive holds is up to date again.
+    var first = tryRead('settings');
+    return first.then(function () { return Promise.all(parts.map(function (p) { return p === 'settings' ? first : tryRead(p); })); }).then(function (r) {
       var out = { schemaVersion: C.SCHEMA_VERSION, term: term, exportedAt: new Date().toISOString() };
       if (notRead.length) out.notRead = notRead;
       parts.forEach(function (p, i) { out[p] = r[i]; });
@@ -505,10 +514,10 @@
 
   global.PortalOps = {
     db: db,
-    loadSettings: loadSettings, saveSettings: saveSettings, currentTerm: currentTerm, requireSameTerm: requireSameTerm, datedBefore: datedBefore, termSettings: termSettings,
+    loadSettings: loadSettings, saveSettings: saveSettings, currentTerm: currentTerm, requireSameTerm: requireSameTerm, requireHoursOpen: requireHoursOpen, showHoursClosed: showHoursClosed, datedBefore: datedBefore, termSettings: termSettings,
     audit: audit, logChange: logChange,
-    loadUsers: loadUsers, loadDirectory: loadDirectory, userWrites: userWrites, saveUser: saveUser, migrateUsers: migrateUsers, needsUpgrade: needsUpgrade, hasPerm: hasPerm,
-    loadMyFacts: loadMyFacts, loadTermFacts: loadTermFacts, DEMERIT_NODES: DEMERIT_NODES, requireReadable: requireReadable, factsFor: factsFor,
+    loadUsers: loadUsers, loadDirectory: loadDirectory, userWrites: userWrites, saveUser: saveUser, hasPerm: hasPerm,
+    loadMyFacts: loadMyFacts, loadTermFacts: loadTermFacts, keepLive: keepLive, DEMERIT_NODES: DEMERIT_NODES, requireReadable: requireReadable, factsFor: factsFor,
     saveAttendance: saveAttendance, submitExcuses: submitExcuses, withdrawExcuse: withdrawExcuse, decideExcuse: decideExcuse, flagValue: flagValue, eventKey: eventKey,
     addLedgerEntry: addLedgerEntry, exportTermJson: exportTermJson, updateSiteNumbers: updateSiteNumbers, updateBoard: updateBoard
   };

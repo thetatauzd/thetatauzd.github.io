@@ -1,5 +1,6 @@
 /**
  * Semester Setup — the start-of-semester checklist in one place:
+ *   0. finalize the current one once its hours are decided: no more hours can be sent, and the next semester's update window opens
  *   1. start the next semester, always the one after the current one (clean slate; carries service and PD shortfalls and
  *      unpaid balances, saves the closing term's numbers and who was a pledge; Start also applies the new term's statuses
  *      from the brothers' updates, Early Alumnus approvals and passed graduations; only an admin can start a term whose
@@ -41,7 +42,7 @@
       var t = termRec = v && typeof v === 'object' ? v : {};
       var list = C.values(events), recorded = list.filter(function (e) { return e.recorded; }).length;
       $('sm-summary').textContent = [t.startDate ? 'From ' + fmtDate(t.startDate) + (t.endDate ? ' to ' + fmtDate(t.endDate) : ', no last day set') : 'No dates set', t.duesDueDate ? 'dues due ' + fmtDate(t.duesDueDate) : '',
-        list.length + ' events scheduled, attendance taken for ' + recorded].filter(Boolean).join(' · ') + '.';
+        list.length + (list.length === 1 ? ' event' : ' events') + ' scheduled, attendance taken for ' + recorded].filter(Boolean).join(' · ') + '.';
       if ($('sm-dates').classList.contains('hidden')) showDates(false);   // the button, now that the days are in
     }).catch(function () {});
   }
@@ -423,6 +424,7 @@
     if (o.pendingExcuses) parts.push('<a href="standards-board">' + o.pendingExcuses + (o.pendingExcuses === 1 ? ' excuse' : ' excuses') + ' waiting</a> (Demerits)');
     if (o.pendingService) parts.push('<a href="service">' + o.pendingService + (o.pendingService === 1 ? ' service entry' : ' service entries') + ' waiting</a> (Review service hours)');
     if (o.pendingPd) parts.push('<a href="pd-hours">' + o.pendingPd + (o.pendingPd === 1 ? ' PD entry' : ' PD entries') + ' waiting</a> (Review PD hours)');
+    if (o.notFinal) parts.push('it is not finalized, so brothers can still send hours for it: see the card Finalize above');
     if (o.window) parts.push(o.window);
     if (o.unpaidPeople) parts.push('<a href="treasurer">' + brothers(o.unpaidPeople) + (o.unpaidPeople === 1 ? ' owes ' : ' owe ') + esc(C.money(o.unpaidAmount)) + '</a> (Treasurer)');
     if (o.creditPeople) parts.push('<a href="treasurer">' + brothers(o.creditPeople) + (o.creditPeople === 1 ? ' has a credit of ' : ' have a credit of ') + esc(C.money(o.creditAmount)) + '</a> (Treasurer): refund it, or reverse the payment and record it again on what they owe');
@@ -563,7 +565,10 @@
       // Held: the statuses cannot be read (everyone), or they change and only an admin may write users (heldText).
       var heldWhy = !x.statuses ? blindText(id) : (!isAdmin() && x.statuses.length > 0 ? heldText(id) : null);
       var open = C.openItems({ ledger: all.ledger, excuseFlags: all.excuseFlags, service: all.service, pdHours: all.pdHours, events: all.events }, all.settings, { asOf: C.ymd(new Date()) });
+      // A request for an event that is not listed has no flag (submitExcuses): whoever may read the requests counts those themselves.
+      if (all.denied.indexOf('excuses') === -1) open.pendingExcuses = Math.max(open.pendingExcuses, C.pendingCount(all.excuses));
       open.minutesDrafts = got[2];
+      open.notFinal = !all.termRecord.finalizedAt;
       open.window = facts ? windowOpenItem(windows, id, C.updateCounts(dir, facts.updates).sent) : '';
       var who = C.startPeople(dir, x.statuses, x.users, term, facts ? facts.updates : null);
       preview = { id: id, carry: x.carry, statuses: x.statuses, numbers: numbersOf(x.S), open: open, held: !!heldWhy, heldWhy: heldWhy };
@@ -717,6 +722,71 @@
     }).catch(function (err) { setStatus('nt-status', err.message || 'Failed.', 'error'); lock(false); });
   }
 
+  // ── Finalize the semester ──
+
+  /** Shows what finalizing waits for, or that it is done; resolves with OpsCore.finalizeState. Everything is read now. */
+  function loadFinalize() {
+    return Promise.all([read('terms/' + term), read('service/' + term), read('pdHours/' + term)]).then(function (r) {
+      var rec = r[0] || {}, st = C.finalizeState(rec, r[1], r[2], new Date()), name = C.termName(term), done = st.state === 'done';
+      function waits(n, what, page) { return '<li>' + what + ': ' + (n ? '<a href="' + page + '">' + n + ' waiting</a>' : 'none waiting') + '</li>'; }
+      $('fz-list').innerHTML = done
+        ? '<li>Finalized on ' + esc(C.fmtDate(new Date(rec.finalizedAt))) + (rec.finalizedByName ? ' by ' + esc(rec.finalizedByName) : '') + '. Nobody can send hours for ' + esc(name) + ' any more.</li>'
+        : waits(st.service, 'Service hours', 'service') + waits(st.pd, 'PD hours', 'pd-hours') +
+          (st.state === 'early' ? '<li>' + esc(name) + ' ends on ' + esc(C.fmtDate(rec.endDate)) + '. It can be finalized from ' + esc(C.fmtDate(st.from)) + ' on.</li>' : '');
+      $('btn-finalize').classList.toggle('hidden', done); $('btn-unfinalize').classList.toggle('hidden', !done);
+      $('btn-finalize').disabled = st.state !== 'ready';
+      return st;
+    });
+  }
+
+  /** One update: the mark on the semester, and the next semester's update window unless it is open already. */
+  function finalize() {
+    var name = C.termName(term), next = C.termName(buTerm), btn = $('btn-finalize'), now = new Date().toISOString(), marks = {};
+    if (btn.disabled) return;
+    if (!confirm('Finalize ' + name + '?\n\nNobody can send service or PD hours for it any more, and brothers are asked for their ' + next + ' update the next time they sign in.')) return;
+    btn.disabled = true; setStatus('fz-status', 'Saving…');
+    marks['terms/' + term + '/finalizedAt'] = now; marks['terms/' + term + '/finalizedBy'] = me.uid; marks['terms/' + term + '/finalizedByName'] = myName();
+    PortalOps.requireSameTerm(term).then(loadFinalize).then(function (st) {
+      if (st.state === 'done') throw new Error(name + ' has been finalized already.');
+      if (st.state !== 'ready') throw new Error('New hours came in just now. Decide them first.');
+      btn.disabled = true;
+      return read('updateWindows');
+    }).then(function (all) {
+      var w = (all || {})[buTerm];
+      return w && C.windowState(w, Date.now()) === 'open now' ? PortalOps.db.ref().update(marks) : PortalMembers.openWindow(buTerm, localToday(), { uid: me.uid, name: me.name || '' }, marks);
+    }).then(function () {
+      PortalOps.logChange(term, 'term', term, 'Finalized ' + name + ': no more hours, and the ' + next + ' update window is open', me);
+      setStatus('fz-status', name + ' is finalized. The ' + next + ' updates are open.', 'success');
+      renderWindow();
+      return loadFinalize();
+    }).catch(function (err) {
+      setStatus('fz-status', (err && err.message) || 'Could not finalize the semester.', 'error');
+      return loadFinalize().catch(function () { btn.disabled = false; });   // the button follows what is stored now
+    });
+  }
+
+  /** Takes the mark off again. The update window stays open: brothers may have answered already. */
+  function unfinalize() {
+    var name = C.termName(term), btn = $('btn-unfinalize'), gone = {};
+    if (!confirm('Let brothers send hours for ' + name + ' again?\n\nThe updates stay open. Finalize ' + name + ' again once the hours are decided.')) return;
+    ['finalizedAt', 'finalizedBy', 'finalizedByName'].forEach(function (k) { gone['terms/' + term + '/' + k] = null; });
+    btn.disabled = true; setStatus('fz-status', 'Saving…');
+    PortalOps.requireSameTerm(term).then(function () { return PortalOps.db.ref().update(gone); }).then(function () {
+      PortalOps.logChange(term, 'term', term, 'Opened ' + name + ' for hours again after it had been finalized', me);
+      setStatus('fz-status', 'Brothers can send hours for ' + name + ' again.', 'success');
+      return loadFinalize();
+    }).catch(function (err) { setStatus('fz-status', (err && err.message) || 'Failed.', 'error'); }).then(function () { btn.disabled = false; });
+  }
+
+  function initFinalize() {
+    if (!PortalOps.hasPerm(me, 'settings') || !C.nextTerm(term)) return;
+    $('fz-term').textContent = C.termName(term); $('fz-next').textContent = C.termName(C.nextTerm(term));
+    $('btn-finalize').addEventListener('click', finalize);
+    $('btn-unfinalize').addEventListener('click', unfinalize);
+    $('card-finalize').classList.remove('hidden');
+    loadFinalize().catch(function () { $('fz-list').innerHTML = '<li>The hours could not be read. Reload the page.</li>'; });
+  }
+
   // ── Brother updates (the update window) ──
 
   var buTerm = null, windowsUnread = null;   // windowsUnread: why Open the window is off (the windows cannot be read), or null
@@ -852,22 +922,14 @@
     }).catch(function () { $('ph-list').innerHTML = '<p class="section-empty">Could not check stored photos.</p>'; });
   }
 
-  function loadScript(src) {
-    return new Promise(function (resolve, reject) {
-      if (global.JSZip) return resolve();
-      var s = document.createElement('script'); s.src = src; s.onload = resolve; s.onerror = function () { reject(new Error('Could not load the zip library.')); };
-      document.head.appendChild(s);
-    });
-  }
-
   function zipTerm(t, btn) {
     btn.disabled = true; setStatus('ph-status', 'Collecting photos for ' + C.termName(t) + '… this can take a minute.');
     Promise.all([
-      loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'),
+      PortalAuth.loadTool('jszip'),
       PortalOps.loadDirectory(),
       PortalOps.db.ref('proof/excuse/' + t).once('value'), PortalOps.db.ref('proof/service/' + t).once('value'), PortalOps.db.ref('proof/pd/' + t).once('value').catch(function () { return null; })   // refused while the rules for PD photos are not published: the other two still download
     ]).then(function (r) {
-      var dir = r[1], zip = new global.JSZip(), n = 0, noPd = !r[4] ? ' PD photos are not in it: the database rules for them are not published yet (scripts/publish-rules.sh).' : '';
+      var dir = r[1], zip = new r[0](), n = 0, noPd = !r[4] ? ' PD photos are not in it: the database rules for them are not published yet (scripts/publish-rules.sh).' : '';
       [['excuses', r[2].val()], ['service', r[3].val()], ['pd', r[4] && r[4].val()]].forEach(function (pair) {
         Object.keys(pair[1] || {}).forEach(function (uid) {
           var who = C.nameKey((dir[uid] || {}).name || uid);
@@ -933,7 +995,7 @@
       $('btn-preview-term').addEventListener('click', previewTerm);
       ['nt-rollover', 'nt-carry'].forEach(function (k) { $(k).addEventListener('change', renderPreviewLine); });
       $('btn-start-term').addEventListener('click', startTerm);
-      renderDrafts(); renderPhotos(); initUpdates();
+      renderDrafts(); renderPhotos(); initUpdates(); initFinalize();
       PortalOps.db.ref('excuseFlags/' + term).on('value', function (s) { flags = s.val() || {}; }, function () {});
       PortalOps.db.ref('events/' + term).on('value', function (snap) { events = snap.val() || {}; haveEvents = true; renderEvents(); markOthers(); }, PortalAuth.loadFailed);
       $('page-status').classList.add('hidden'); $('page-body').classList.remove('hidden');

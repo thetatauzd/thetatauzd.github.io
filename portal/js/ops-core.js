@@ -402,63 +402,6 @@
     return out;
   }
 
-  /**
-   * The sign-up autofill: roster/{roll} gives a name, rosterByName/{key} gives a roll. PortalOps.saveUser reads
-   * the entries rosterReads(cur, next) lists, then writes rosterUpdates(cur, next, found), found[path] being
-   * what is stored there now (null when empty).
-   *  - Only a member the admin has approved is added: a record that stays pending adds nothing.
-   *  - An entry is written when it is empty, already says the same thing, or is this member's own (it holds his
-   *    stored name and roll, and his record is not pending: a pending record's name and roll are whatever he
-   *    typed). A rename drops his old name entry only when it is his.
-   *  - So a sign-up that copies another brother's name or roll never replaces or removes that brother's entry.
-   *  - A name with no a-z or 0-9, or one too long for a database key, gets no name entry (rosterNameKey ''):
-   *    the path would be rosterByName itself, the whole index.
-   */
-  var ROSTER_KEY_MAX = 200;   // characters; a real name's key is far shorter, Firebase refuses a path over 768 bytes
-  function rosterNameKey(name) {
-    var k = nameKey(name);
-    return k.length <= ROSTER_KEY_MAX ? k : '';
-  }
-  function sameName(a, b) {
-    function norm(v) { return String(v == null ? '' : v).toLowerCase().replace(/\s+/g, ' ').trim(); }
-    var x = norm(a);
-    return !!x && x === norm(b);
-  }
-  function rosterPaths(cur, next) {
-    var c = cur || {}, n = next || {};
-    if ((n.status || 'pending') === 'pending') return { roll: '', name: '', oldName: '' };
-    var rk = rollKey(n.rollNumber), nk = rosterNameKey(n.name), ok = rosterNameKey(c.name);
-    return {
-      roll: rk && n.name ? 'roster/' + rk : '',
-      name: rk && nk ? 'rosterByName/' + nk : '',
-      oldName: ok && ok !== nk ? 'rosterByName/' + ok : ''
-    };
-  }
-  function rosterReads(cur, next) {
-    var p = rosterPaths(cur, next);
-    return [p.roll, p.name, p.oldName].filter(Boolean);
-  }
-  function rosterUpdates(cur, next, found) {
-    var c = cur || {}, n = next || {}, f = found || {}, out = {};
-    var p = rosterPaths(c, n);
-    var rk = rollKey(n.rollNumber), nk = rosterNameKey(n.name);
-    var member = c.role !== 'pending';
-    var ownRoll = member ? rollKey(c.rollNumber) : '', ownKey = member ? rosterNameKey(c.name) : '';
-    if (p.roll) {
-      var byRoll = f[p.roll];
-      if (!byRoll || sameName(byRoll.name, n.name) || (ownRoll === rk && sameName(byRoll.name, c.name))) out[p.roll] = { name: n.name };
-    }
-    if (p.name) {
-      var byName = f[p.name];
-      if (!byName || rollKey(byName.roll) === rk || (ownRoll && ownKey === nk && rollKey(byName.roll) === ownRoll)) out[p.name] = { roll: rk, name: n.name };
-    }
-    if (p.oldName) {
-      var old = f[p.oldName];
-      if (old && ownRoll && rollKey(old.roll) === ownRoll) out[p.oldName] = null;
-    }
-    return out;
-  }
-
   function isActiveStatus(status, settings) {
     var s = withDefaults(settings);
     var def = s.statuses[status || 'active'];
@@ -576,28 +519,6 @@
     var m = isObj(ro) && Number(ro.points) === 0 ? /^Set to 0: pledged in .* \(was (-?[\d.]+)\)$/.exec(String(ro.note || '')) : null;
     if (m) out.was = Number(m[1]);
     return out;
-  }
-
-  /**
-   * Upgrade a legacy users/{uid} record (role only) to status + positions + perms. A stored setAdmin is dropped:
-   * it is only ever an instruction in an admin's save (saveUser), and the database rules refuse it in any write,
-   * admins included, so writing it back would fail the whole Upgrade records update.
-   */
-  function upgradeUser(user, settings) {
-    var u = clone(user || {});
-    delete u.setAdmin;
-    var role = u.role || 'pending';
-    if (!u.status) u.status = role === 'pending' ? 'pending' : 'active';
-    if (!u.positions) {
-      u.positions = {};
-      if (role === 'standards') u.positions.standards_chair = true;
-      if (role === 'regent') u.positions.regent = true;
-      if (role === 'rush_chair') u.positions.recruitment_chair = true;
-    }
-    u.perms = permsFor(u.positions, settings);
-    if (role === 'admin') u.perms.admin = true;
-    u.role = role === 'admin' ? 'admin' : legacyRole(u);
-    return u;
   }
 
   // ── Demerits & standing ──
@@ -1329,15 +1250,41 @@
   }
 
   /**
-   * The first and last day Semester Setup fills in for a term, a suggestion to check: { start, end }. Spring: the second
-   * Monday of January to the first Friday of May. Fall: the third Monday of August to the second Friday of December.
+   * The first and last day Semester Setup fills in for a term: { start, end }. It starts with the new year or on August 1
+   * (termStartDay; owner's decision, December 2026), so that hours done over the break count. The last day is a suggestion to
+   * check: the first Friday of May, the second Friday of December.
    */
   function termDateDefaults(id) {
     var m = TERM_RE.exec(String(id));
     if (!m) return { start: '', end: '' };
     var y = '20' + m[2], spring = m[1] === 'S';
     function nth(month, weekday, n) { return ymd(new Date(+y, month, 1 + (weekday - new Date(+y, month, 1).getDay() + 7) % 7 + (n - 1) * 7)); }
-    return { start: spring ? nth(0, 1, 2) : nth(7, 1, 3), end: spring ? nth(4, 5, 1) : nth(11, 5, 2) };
+    return { start: termStartDay(id), end: spring ? nth(4, 5, 1) : nth(11, 5, 2) };
+  }
+
+  var FINALIZE_DAYS = 14;   // how long before its last day a semester can be finalized
+
+  /**
+   * Finalizing a semester (Semester Setup): nobody can send hours for it any more, and the next semester's update window
+   * opens. rec: terms/{term}; service, pdHours: those nodes of the term. { state, from, service, pd }: from is the first day it
+   * can be done ('' without a last day), service and pd how many entries still wait. state: 'done', 'early' (before from),
+   * 'waiting' (entries to decide) or 'ready'.
+   */
+  function finalizeState(rec, service, pdHours, today) {
+    rec = rec || {};
+    var out = { from: isDay(rec.endDate) ? addDays(rec.endDate, -FINALIZE_DAYS) : '', service: pendingCount(service), pd: pendingCount(pdHours) };
+    out.state = rec.finalizedAt ? 'done' : ymd(today) < out.from ? 'early' : out.service + out.pd ? 'waiting' : 'ready';
+    return out;
+  }
+
+  /** True after a term's last day while nobody has finalized it: Home then reminds exec. */
+  function finalizeDue(rec, today) { return !!rec && !rec.finalizedAt && isDay(rec.endDate) && ymd(today) > rec.endDate; }
+
+  /** Why a brother cannot send hours for the term any more, or ''. */
+  function hoursClosedText(rec, term) {
+    if (!rec || !rec.finalizedAt) return '';
+    var next = nextTerm(term);
+    return termName(term) + ' is finalized, so no more hours can be sent for it.' + (next ? ' You can send hours for ' + termName(next) + ' once it has started.' : '');
   }
 
   /**
@@ -1523,13 +1470,10 @@
       var byUid = all.excuseFlags[eid] || {};
       Object.keys(byUid).forEach(function (uid) { if (/pending$/.test(String(byUid[uid]))) pendingExcuses++; });
     });
-    function waiting(node) {
-      return Object.keys(node || {}).reduce(function (n, uid) { return n + values(node[uid]).filter(function (e) { return e && e.status === 'pending'; }).length; }, 0);
-    }
     var today = ymd((opts || {}).asOf || new Date());
     var noRoll = values(all.events).filter(function (e) { return isObj(e) && !e.recorded && isDay(e.date) && e.date <= today; })
       .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).map(function (e) { return { title: e.title || '', date: e.date }; });
-    return { unpaidPeople: unpaidPeople, unpaidAmount: Math.round(unpaidAmount * 100) / 100, creditPeople: creditPeople, creditAmount: Math.round(creditAmount * 100) / 100, pendingExcuses: pendingExcuses, pendingService: waiting(all.service), pendingPd: waiting(all.pdHours), noRoll: noRoll };
+    return { unpaidPeople: unpaidPeople, unpaidAmount: Math.round(unpaidAmount * 100) / 100, creditPeople: creditPeople, creditAmount: Math.round(creditAmount * 100) / 100, pendingExcuses: pendingExcuses, pendingService: pendingCount(all.service), pendingPd: pendingCount(all.pdHours), noRoll: noRoll };
   }
 
   /**
@@ -2516,14 +2460,10 @@
     adminByPosition: adminByPosition,
     roleFor: roleFor,
     pendingBase: pendingBase,
-    rosterNameKey: rosterNameKey,
-    rosterReads: rosterReads,
-    rosterUpdates: rosterUpdates,
     isActiveStatus: isActiveStatus,
     isChargedStatus: isChargedStatus,
     pledgeRules: pledgeRules,
     pledgedInAfter: pledgedInAfter, pledgedLastTerm: pledgedLastTerm, pledgedLastTermBack: pledgedLastTermBack,
-    upgradeUser: upgradeUser,
     computeDemerits: computeDemerits,
     demeritTimeline: demeritTimeline,
     freeAbsences: freeAbsences,
@@ -2549,6 +2489,7 @@
     prevTerm: prevTerm, pledgeEntries: pledgeEntries,
     nextTerm: nextTerm,
     termStartDay: termStartDay, termDateDefaults: termDateDefaults, termDatesProblem: termDatesProblem,
+    finalizeState: finalizeState, finalizeDue: finalizeDue, hoursClosedText: hoursClosedText,
     termDue: termDue,
     updateCounts: updateCounts,
     termSettings: termSettings,

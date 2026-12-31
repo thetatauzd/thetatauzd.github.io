@@ -96,7 +96,7 @@ Semester (Semester setup, Chapter settings), Help (Officer help). A heading show
 | Review PD hours | pd | Review queue (with last term's late entries), Already decided (Review again takes a decision back), who is met or short, credit an event in bulk. Starts Spring 2027 |
 | Pledge dashboard | pledges (Marshal, Pledge Aunt, Pledge Uncle, exec); standards reads | The class (dates, links), letting pledges in, the weekly form (who sent it, events, Close), meeting attendance, exams, readiness, Initiated or De-pledge |
 | Brother updates | members | Sent and not sent counts, status changes (Apply: admin), Early Alumnus approve (admin or finance) and deny, Fill in for them, Change it (an update that was sent), Refresh (what came in since the page opened), Brother List sync, Export to Excel (holds GPA and contact details: exec devices only) |
-| Semester Setup | settings or attendance | Open the update window (settings); correct the dates of this semester; step 1 Start a new semester: Preview names everyone it changes, then Start (settings; carrying balances needs finance; an admin when statuses change; held for everyone while they cannot be read), step 2 schedule events: read in from the chapter calendar, looked over, then saved (needs attendance or standards), step 3 zip and clear old photos (admin) |
+| Semester Setup | settings or attendance | Finalize the semester (settings): no more hours, and the next update window opens; open the update window (settings); correct the dates of this semester; step 1 Start a new semester: Preview names everyone it changes, then Start (settings; carrying balances needs finance; an admin when statuses change; held for everyone while they cannot be read), step 2 schedule events: read in from the chapter calendar, looked over, then saved (needs attendance or standards), step 3 zip and clear old photos (admin) |
 | Chapter Settings | settings | Bylaw numbers, event types, what counts as PD hours, positions, member statuses, history |
 | Session control, Regent display, Session history | admin | Under Voting: secret-ballot voting sessions, the projector board, past results and Excel export |
 | Officer help | any officer | Short steps for every job, the reader's own first, with a search; "Start a new semester" as one list, in which every step ticks itself off or says what is left. The text is in `js/help-guides.js` |
@@ -106,7 +106,7 @@ Semester (Semester setup, Chapter settings), Help (Officer help). A heading show
 
 | Page | What it does |
 |---|---|
-| User Management | Approve sign-ups (with when a brother pledged); status, positions, rename, roll number, **Pledged in**; Make or Remove admin; Recompute permissions from positions; Delete (also removes his member record, profile, photo and uploaded resume). Members are listed in sections by roll number |
+| User Management | Approve sign-ups (with when a brother pledged); status, positions, rename, roll number, **Pledged in**; Make or Remove admin; Recompute permissions from positions; Delete (also removes his member record, profile, photo and uploaded resume; refused while money is owed this semester). Members are listed in sections by roll number |
 | Website | The public rush page: open or close, titles, GroupMe and interest form, poster and event cards. The chapter numbers on the public pages: what they are now, and **Update now** (they recount by themselves once a day when exec opens the portal) |
 | Newsletters | Publish an issue (Drive link), **Send me a test**, **Email subscribers** (at most 90 emails in 24 hours) |
 | Portal links | The links on Home that leave the portal, such as the forms and the bylaws (label, address, who sees them, hide), the chapter calendar link. The portal's own pages are on Home by themselves |
@@ -144,8 +144,8 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 - **Elections**: once a year in late November. An election session (Session control), then new positions on User
   Management. The new exec takes over in December. Admin moves with the Regent, Vice-Regent and Standards Chair
   positions (give the new ones first, then take the old ones away); swap the Firebase Owner seat for the Standards Chair the same week.
-- **Before each semester** (December for spring, July for fall): open the next semester's update window on Semester
-  Setup, BEFORE Start: a semester started without its window never gets one. Brothers are asked when they open the portal. Exec follows up on Not sent yet, decides Early
+- **End of each semester**: once every service and PD hour is decided, finalize it on Semester Setup. That stops new hours and opens the next semester's
+  update window, which has to be open BEFORE Start: a semester started without its window never gets one. Brothers are asked when they open the portal. Exec follows up on Not sent yet, decides Early
   Alumnus requests after the chapter vote, and sends the changes to the Brother List.
 - **Week before the first chapter of each semester**: follow `semester-checklist.md` step by step: settle the old semester, backups, User
   Management, Semester Setup Preview then Start (an admin; no undo; it charges no dues), events, photos, Chapter Settings only if the bylaws changed. From January 1 and
@@ -174,14 +174,14 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
   `firebase.json` present. Name every changed top-level node, for example `scripts/publish-rules.sh "settings,adjustments"`.
   It refuses to drop a live node, asks first and checks afterwards. Then compare with
   `firebase database:get "/.settings/rules"`. Never paste the file into the console. Commit and publish together.
-- **Shipping code**: through a GitHub pull request; only `main` deploys. Bump the `?v=` number on every portal page after
-  any JS or CSS change (CLAUDE.md → Every change).
+- **Shipping code**: through a GitHub pull request; only `main` deploys. After any JS or CSS change run
+  `node scripts/site-parts.js`: it raises the `?v=` number on every portal page (CLAUDE.md → Every change).
 - **Apps Script deployments** (Manage deployments → edit → New version keeps the URL; never "New deployment"):
   - **RosterGateway** (sign-up autofill from the Brother List, and the Brother List sync on Brother updates, exec only:
     it returns and writes contact details; URL in `portal/js/roster.js`) is owned by **regent@thetatauzd.org**, the
     Regent account in the chapter's Google Workspace. The Brother List lives in the chapter shared drive, and that
     account must be able to edit it (Contributor or above on the drive, or Editor on the file), because the sync
-    writes cells; `?action=ping` must show `"version":2`.
+    writes cells; `?action=ping` must show `"version":3`.
   - **NewsletterGateway** (the newsletter email list; minutes and exec's emails go out through the regent@ script; URL in
     `js/newsletter-config.js`) is owned by the same account, so newsletters come from regent@thetatauzd.org.
   - Both stop if that account is deleted, so it passes from Regent to Regent. Until the December 2026 move both
@@ -288,7 +288,7 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
    in December 2026: when it is written, check the numbers on Chapter settings against it.
 8. Photos count against the database's 1 GB (about 30 to 40 MB a semester): clear them each semester.
 9. There is no Firebase emulator: write paths are tested on the live database with "test" entries reversed after.
-10. Phones cache old files: every JS or CSS change needs the `?v=` bump on every `portal/*.html`.
+10. Phones cache old files: every JS or CSS change needs a new `?v=` number (`node scripts/site-parts.js`).
     A page that is slow to open says so: a bar after 2 seconds, what it waits for after 4, and after 10 "This is taking
     longer than usual" with **Reload**. That is nearly always the phone's connection: reload, or switch between wifi and
     mobile data. "Part of the page did not load" is a file that did not arrive (reload). "We could not load your account"

@@ -1,20 +1,20 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <!-- part:portal-head Standards: Session control -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Standards: Session control</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=108"></script>
+  <script src="js/wall.js?v=116"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=108">
-  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-  <meta http-equiv="Pragma" content="no-cache">
-  <meta http-equiv="Expires" content="0">
+  <link rel="stylesheet" href="css/portal.css?v=116">
   <style id="auth-wall">.auth-pending>header,.auth-pending>main,.auth-pending>.portal-container{display:none!important}.auth-spinner{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f5f5f5;z-index:9999}.auth-spinner .sp{width:40px;height:40px;border:4px solid #eee;border-top-color:#8B0000;border-radius:50%;animation:authspin .7s linear infinite}@keyframes authspin{to{transform:rotate(360deg)}}</style>
+  <!-- /part:portal-head -->
 </head>
 <body class="auth-pending page-standards">
+  <!-- part:portal-header Standards: Session control -->
   <div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div>
   <header class="portal-header">
     <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>Standards: Session control</h1></div>
@@ -33,6 +33,7 @@
       </div>
     </div>
   </header>
+  <!-- /part:portal-header -->
 
   <main class="portal-container standards-main">
     <div id="reconnect-banner" class="reconnect-banner hidden">Reconnecting…</div>
@@ -213,7 +214,7 @@
         <textarea id="runoff-names" rows="3" class="field"></textarea>
         <button type="button" class="btn btn-primary btn-small" id="btn-add-runoff">Add it next in the queue</button>
       </div>
-      <p class="step-hint">Secret ballot: the portal never shows or saves who voted what. The results show when you close a poll, and every ballot is deleted when the session ends.</p>
+      <p class="step-hint">Secret ballot: the portal never shows or saves who voted what. The results show when you close a poll, and every ballot is deleted when the session ends, the slide deck too.</p>
       <button type="button" class="btn secondary btn-small" id="btn-export-excel">Export session to Excel</button>
     </div>
 
@@ -303,16 +304,17 @@
     </div>
   </main>
 
+  <!-- part:portal-scripts jszip db slides running-vote standards -->
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script async src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="js/firebase-config.js?v=108"></script>
-  <script src="js/auth.js?v=108"></script>
-  <script src="js/db.js?v=108"></script>
-  <script src="js/slides.js?v=108"></script>
-  <script src="js/running-vote.js?v=108"></script>
-  <script src="js/standards.js?v=108"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
+  <script src="js/firebase-config.js?v=116"></script>
+  <script src="js/auth.js?v=116"></script>
+  <script src="js/db.js?v=116"></script>
+  <script src="js/slides.js?v=116"></script>
+  <script src="js/running-vote.js?v=116"></script>
+  <script src="js/standards.js?v=116"></script>
+  <!-- /part:portal-scripts -->
 </body>
 </html>

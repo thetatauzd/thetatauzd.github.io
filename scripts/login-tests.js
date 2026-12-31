@@ -7,7 +7,8 @@
  * to pending and admins to admin. While the account is read the page says so; an account that could not be read is not a
  * new sign-up: no form, a message and Reload. The sign-up form says which Google account it is for, and "Use another
  * account" signs out and starts over without a reload, and an answer for the first account that comes late changes nothing
- * (that part with the real roster.js, on the small test DOM); auth.js has Google ask which account every time.
+ * (that part with the real roster.js, on the small test DOM). The chapter roll is asked at the script, by roll number and
+ * by name, and the form works typed by hand when it does not answer; auth.js has Google ask which account every time.
  * Every name is invented. Never touches the live database.
  * Usage: node scripts/login-tests.js
  */
@@ -156,16 +157,29 @@ function who(email) { return 'Signed in as ' + email + '. If you already have an
 function form(h) { return [h.el('reg-who').textContent, h.el('reg-name').value, h.el('reg-roll').value, h.el('reg-lookup-status').hidden() ? '' : h.el('reg-lookup-status').textContent, h.radios.filter(function (r) { return r.checked; }).length]; }
 /** Fills the form in, with what the chapter roll said. */
 function fillIn(h) { h.el('reg-roll').value = '501'; h.el('reg-lookup-status').textContent = 'Matched Rowan Vale (roll #501).'; h.el('reg-lookup-status').classList.remove('hidden'); h.radios[1].checked = true; }
-/** The whole page with the real roster.js. The first account is signed in; the Google button gives the second. submits: { yes, no } of each sign-up. */
-function wholePage(db) {
-  var user = USC, tell = null, submits = [];
+/** The Brother List script, pretended: asked (what it got), waits (the answers held back while hold is on), down (it cannot be reached). */
+function rollScript() {
+  var s = { asked: [], waits: [], hold: false, down: false }, ROLL = [['501', 'Rowan Vale'], ['502', 'R. V.']];
+  s.fetch = function (url, o) {
+    var q = JSON.parse(o.body); s.asked.push(q);
+    var hit = ROLL.filter(function (r) { return r[0] === q.rollNumber || (!q.rollNumber && r[1] === q.name); })[0];
+    if (s.down) return Promise.reject(new Error('Failed to fetch'));
+    var answer = { json: function () { return Promise.resolve(hit ? { ok: true, found: true, rollNumber: hit[0], rollAsListed: hit[0], name: hit[1] } : { ok: true, found: false }); } };
+    return new Promise(function (ok) { if (s.hold) s.waits.push(function () { ok(answer); }); else ok(answer); });
+  };
+  s.resume = function () { s.hold = false; s.waits.splice(0).forEach(function (f) { f(); }); return Page.settle(); };
+  return s;
+}
+/** The whole page with the real roster.js. The first account is signed in; the Google button gives the second. submits: { yes, no } of each sign-up, sent: what each one had in it. */
+function wholePage(script) {
+  var user = USC, tell = null, submits = [], sent = [], db = makeDb({});
   function be(u) { user = u; tell(u); }
   return Page.open('login', db, 'U1', {
     auth: { getUserProfile: function () { return Promise.resolve(null); }, signOut: function () { be(null); return Promise.resolve(); }, signInWithGoogle: function () { be(HOME); return Promise.resolve({ user: HOME }); },
-      registerBrother: function () { return new Promise(function (yes, no) { submits.push({ yes: yes, no: no }); }); } },
-    before: function (b) { b.firebase.auth = function () { return { currentUser: user, onAuthStateChanged: function (f) { tell = f; f(user); } }; }; }
+      registerBrother: function (uid, email, name, roll) { sent.push([name, roll]); return new Promise(function (yes, no) { submits.push({ yes: yes, no: no }); }); } },
+    before: function (b) { b.fetch = script.fetch; b.firebase.auth = function () { return { currentUser: user && Object.assign({ getIdToken: function () { return Promise.resolve('token of ' + user.uid); } }, user), onAuthStateChanged: function (f) { tell = f; f(user); } }; }; }
   }).then(function (p) {
-    p.submits = submits;
+    p.submits = submits; p.sent = sent;
     p.state = function () { return [p.text('reg-who').split(' ')[3], p.$('reg-name').value, p.$('reg-roll').value, p.hidden('reg-lookup-status') ? '' : p.text('reg-lookup-status'), p.hidden('login-error') ? '' : p.text('login-error'), p.went]; };
     p.submit = function () { p.$('reg-roll').value = '501'; p.all('input[name="reg-kind"]')[0].checked = true; return p.click('btn-submit-register'); };
     p.other = function () { return p.click('btn-other-account').then(function () { return p.click('btn-google'); }); };
@@ -173,21 +187,30 @@ function wholePage(db) {
   });
 }
 async function lateAnswers() {
-  var db = makeDb({ roster: { 501: { name: 'Rowan Vale' }, 502: { name: 'R. V.' } }, rosterByName: { rowan_vale: { roll: '501', name: 'Rowan Vale' }, r_v: { roll: '502', name: 'R. V.' } } }), second = ['rv', 'R. V.', '', '', '', []];
-  var p = await wholePage(db);
+  var s = rollScript(), second = ['rv', 'R. V.', '', '', '', []];
+  var p = await wholePage(s);
   p.$('reg-name').fire('blur'); await Page.settle();
   eq('the chapter roll fills in the roll number', p.state(), ['rowan@school.example.', 'Rowan Vale', '501', 'Matched Rowan Vale (roll #501).', '', []]);
-  p = await wholePage(db); db.stalled = true;
+  eq('... asked at the script with the sign-in, and nothing read from the database', [s.asked, p.reads], [[{ action: 'lookup', name: 'Rowan Vale', idToken: 'token of U1' }], []]);
+  p = await wholePage(s); s.asked = []; p.$('reg-name').value = ''; p.$('reg-roll').value = '502'; p.$('reg-roll').fire('blur'); await Page.settle();
+  eq('and the name by the roll number', [p.state().slice(1, 4), s.asked, p.reads], [['R. V.', '502', 'Matched R. V. (roll #502).'], [{ action: 'lookup', rollNumber: '502', idToken: 'token of U1' }], []]);
+  p = await wholePage(s); p.$('reg-roll').value = '999'; p.$('reg-roll').fire('blur'); await Page.settle();
+  eq('a roll number that is not on the chapter roll: said, and the name stays', p.state().slice(1, 4), ['Rowan Vale', '999', "That roll number isn't on the chapter roll. Check it, or just type your name."]);
+  s = rollScript(); s.down = true; p = await wholePage(s); p.$('reg-name').fire('blur'); await Page.settle();
+  eq('the script does not answer: nothing is filled in and nothing is said', p.state(), ['rowan@school.example.', 'Rowan Vale', '', '', '', []]);
+  p.$('reg-name').value = 'Rowan Q Vale'; await p.submit();
+  eq('... and the form typed by hand is sent as it is', p.sent, [['Rowan Q Vale', '501']]);
+  s = rollScript(); p = await wholePage(s); s.hold = true;
   p.$('reg-name').fire('blur'); await p.other();   // tapping the button takes the focus off the name
   eq('Use another account while the chapter roll is asked: the second form', p.state(), second);
   p.$('reg-name').fire('blur'); await Page.settle(); eq('... which can ask too', p.state()[3], 'Checking the chapter roll…');
-  db.resume(); await Page.settle();
+  await s.resume();
   eq('... and gets its own answer, not the one for the first account', p.state(), ['rv', 'R. V.', '502', 'Matched R. V. (roll #502).', '', []]);
-  p = await wholePage(db); db.stalled = true; p.$('reg-name').fire('blur'); await p.other(); db.resume(); await Page.settle();
+  p = await wholePage(s); s.hold = true; p.$('reg-name').fire('blur'); await p.other(); await s.resume();
   eq('an answer for the first account alone: nothing of it in the second form', p.state(), second);
-  p = await wholePage(db); await p.submit(); await p.other(); p.submits[0].no(new Error('PERMISSION_DENIED')); await Page.settle();
+  p = await wholePage(s); await p.submit(); await p.other(); p.submits[0].no(new Error('PERMISSION_DENIED')); await Page.settle();
   eq('a sign-up of the first account refused later: not said on the second form', p.state(), second);
-  p = await wholePage(db); await p.submit(); await p.other(); p.submits[0].yes(); await Page.settle();
+  p = await wholePage(s); await p.submit(); await p.other(); p.submits[0].yes(); await Page.settle();
   eq('... or taken later: the second form stays', p.state(), second);
   await p.submit(); p.submits[1].no(new Error('No connection.')); await Page.settle(); eq('its own sign-up: refused is said', p.state().slice(4), ['No connection.', []]);
   await p.submit(); p.submits[2].yes(); await Page.settle(); eq('... and taken goes on to pending', p.state().slice(4), ['', ['pending']]);

@@ -8,7 +8,6 @@
  *   about(cls, row)              { when: day, time and place in one line, note }. The meeting time, place and note belong to the rows named meeting;
  *                                a retreat or a test has only what its own row says
  *   nextPayment(cls, paid)       { amount, date, title } of the first day by which more is to be paid than paid is, or null
- *   lastPayDay(cls)              the last day something is to be paid, or ''
  *   takesIn(cls, today, term)    false once its initiation is over, or, without a day for it, once the semester after it has started: nobody
  *                                is put into last semester's class by mistake
  *   termOf(day)                  the semester a class belongs to, by its first day: 'S27' until the end of July, then 'F27'
@@ -90,8 +89,6 @@
     });
     return hit;
   }
-
-  function lastPayDay(cls) { return dates(cls).reduce(function (last, r) { return r.pay && r.date > last ? r.date : last; }, ''); }
 
   function takesIn(cls, today, term) {
     if (!isObj(cls)) return false;
@@ -266,7 +263,7 @@
   }
 
   global.PledgeCore = {
-    INITIATION: INITIATION, dates: dates, roll: roll, nextDate: nextDate, about: about, nextPayment: nextPayment, lastPayDay: lastPayDay, takesIn: takesIn, termOf: termOf, newestClass: newestClass, links: links, weeks: weeks, classDays: classDays,
+    INITIATION: INITIATION, dates: dates, roll: roll, nextDate: nextDate, about: about, nextPayment: nextPayment, takesIn: takesIn, termOf: termOf, newestClass: newestClass, links: links, weeks: weeks, classDays: classDays,
     firstRows: firstRows, state: state, fillable: fillable, lines: lines, answer: answer, food: food, exec: exec, totals: totals, dues: dues, MARKS: MARKS, mark: mark, markOf: markOf, meetings: meetings, say: say, span: span, fromCalendar: fromCalendar, isDay: isDay
   };
 })(typeof window !== 'undefined' ? window : this);

@@ -87,8 +87,15 @@
     if (!PortalAuth.hasPerm(profile, 'settings') || !PortalAuth.hasPerm(profile, 'members')) return;
     global.PortalOps.loadSettings().then(function () {
       var C = global.OpsCore, due = C.termDue(global.PortalOps.currentTerm(), new Date());
-      if (!due) return;
-      $('term-due-text').textContent = C.termName(due) + ' has not been started yet.';
+      if (due) return C.termName(due) + ' has not been started yet.';
+      var term = global.PortalOps.currentTerm();
+      return global.PortalOps.db.ref('terms/' + term).once('value').then(function (s) {
+        var rec = s.val();
+        return C.finalizeDue(rec, new Date()) ? C.termName(term) + ' ended on ' + C.fmtDate(rec.endDate) + '. Finalize it once all service and PD hours are decided.' : '';
+      });
+    }).then(function (text) {
+      if (!text) return;
+      $('term-due-text').textContent = text;
       $('term-due').classList.remove('hidden');
     }).catch(function () {});   // without the settings nobody knows which semester is running, so nothing is said
   }

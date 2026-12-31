@@ -21,7 +21,6 @@
   var sessionMeta = null;       // holds sessionType, voteOptions
   var unloadHandlerAdded = false;
   var roster = [];              // candidates parsed from an uploaded slide deck
-  var rosterLoaded = false;
 
   var STORAGE_KEY = 'voting_session';
 
@@ -208,11 +207,7 @@
   function clearPending(pollId) { try { store().removeItem(pendingKey(pollId)); } catch (e) {} }
 
   function capitalize(v) { return String(v).charAt(0).toUpperCase() + String(v).slice(1); }
-  function escapeHtml(s) {
-    return String(s == null ? '' : s).replace(/[&<>"]/g, function(c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
-    });
-  }
+  var escapeHtml = PortalDb.esc;
 
   function isSingleChoice(poll) {
     return !(poll && poll.candidates && poll.candidates.length > 1);
@@ -1165,11 +1160,10 @@
 
     // Load the slide-deck roster once per session, if this session has one.
     // Photos live here, so it is fetched a single time rather than per poll.
-    rosterLoaded = false;
     roster = [];
     PortalDb.getRoster(sid).then(function(list) {
+      if (sid !== sessionId || disconnected) return;   // another session by now
       roster = list || [];
-      rosterLoaded = true;
       // The roster (with photos) can arrive well after the poll rendered on a
       // slow connection — a 170-candidate deck is a few MB. Bring the photos
       // in WITHOUT resetting anything the brother has already done.
@@ -1180,19 +1174,20 @@
         if (document.getElementById('quiz-host')) {
           renderQuizStep();          // redraw the current step in place
         } else {
+          var pid = currentPoll.pollId;
           var myUid = firebase.auth().currentUser && firebase.auth().currentUser.uid;
-          var votedRef = myUid && db.ref('sessions/' + sid + '/polls/' + currentPoll.pollId + '/hasVoted/' + myUid);
+          var votedRef = myUid && db.ref('sessions/' + sid + '/polls/' + pid + '/hasVoted/' + myUid);
           (votedRef ? votedRef.once('value') : Promise.resolve(null)).then(function(s) {
             if (s && s.val()) return;   // already voted; never show fresh options
+            // Moved on meanwhile: the next poll is drawn by itself, and must not get its options before it opens
+            if (sid !== sessionId || disconnected || trackedPollId !== pid || currentPoll.pollId !== pid || currentPoll.status !== 'open') return;
             voteUIRendered = false;
             renderVoteOptions(currentPoll, false, null);
             voteUIRendered = true;
           }).catch(function() {});
         }
       }
-    }).catch(function() {
-      rosterLoaded = true;
-    });
+    }).catch(function() {});
 
     if (uid) {
       setupPresence(sid, uid);
@@ -1295,6 +1290,10 @@
       if (!profile || profile.role === 'pending') return;
       PortalAuth.initNav(profile);
       readTerm();
+      if (PortalAuth.isPledge(profile)) {   // the address typed by hand: a pledge has no Voting in the menu
+        document.getElementById('step-enter-code').innerHTML = '<p>Voting is for brothers.</p>';
+        return;
+      }
 
       document.getElementById('btn-join').addEventListener('click', function() {
         joinSession(document.getElementById('access-code').value);

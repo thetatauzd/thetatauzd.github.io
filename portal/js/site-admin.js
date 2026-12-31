@@ -26,7 +26,10 @@
   // The semester of the next rush, worked out from the date. The public pages use the same (js/rush-config.js).
   var NEXT = global.RUSH_DATES.next();
 
+  var FIELDS = ['f-open', 'f-closed', 'f-title', 'f-next', 'f-subtitle', 'f-cta', 'f-groupme', 'f-interest', 'f-hero-alt'];
+
   var state = blank();
+  var waiting = 'Still loading what is saved. Wait a moment.';   // why nothing can be saved: '' once the saved content is in
   var dirty = false;
   var openTitle = '';   // the title of the rush that is saved as open, else ''
   var moved = null;     // { from, to }: what onClosed did to the next semester, until it is saved
@@ -50,11 +53,7 @@
   function $(id) { return document.getElementById(id); }
 
   /** Escape text for HTML, quotes included, so it is safe inside attribute values too. */
-  function esc(str) {
-    return String(str == null ? '' : str).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
+  var esc = global.OpsCore.esc;
 
   /** Put a saved picture into a box, only if it is a real JPEG data URL. */
   function showPicture(box, src) {
@@ -78,6 +77,9 @@
     var b = $('btn-save');
     if (b) b.textContent = 'Save changes';
   }
+
+  /** Off until the saved content is in: a save before that would write empty boxes over it, and it would replace what was typed. */
+  function lock(on) { FIELDS.concat(['f-hero', 'btn-add-event', 'btn-save', 'btn-clear']).forEach(function (id) { $(id).disabled = on; }); }
 
   // ------------------------------------------------------------ pictures
 
@@ -297,6 +299,7 @@
   }
 
   function save() {
+    if (waiting) { say(waiting, 'error'); return; }
     readForm();
     var problem = validate();
     if (problem) { say(problem, 'error'); return; }
@@ -440,12 +443,13 @@
     PortalAuth.requireAdmin().then(function (profile) {
       if (!profile) return;
       PortalAuth.initNav(profile);
+      lock(true); say('Loading…');
       initNumbers(profile);
       $('f-title').setAttribute('placeholder', NEXT + ' Rush');
       $('f-next').setAttribute('placeholder', NEXT);
       $('f-hero-alt').setAttribute('placeholder', 'Theta Tau ' + NEXT + ' Rush poster');
 
-      ['f-open', 'f-closed', 'f-title', 'f-next', 'f-subtitle', 'f-cta', 'f-groupme', 'f-interest', 'f-hero-alt'].forEach(function (id) {
+      FIELDS.forEach(function (id) {
         $(id).addEventListener('input', markDirty);
         $(id).addEventListener('change', markDirty);
       });
@@ -471,7 +475,11 @@
       $('btn-clear').addEventListener('click', clearSaved);
       window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
-      load().then(render).catch(function (err) { say(err.message || 'Could not load the saved settings.', 'error'); render(); });
+      load().then(function () { waiting = ''; lock(false); say(''); render(); }).catch(function (err) {
+        console.error('Website settings', err);
+        waiting = 'Could not load what is saved. Reload the page to try again.';
+        say(waiting, 'error');
+      });
     });
   }
 

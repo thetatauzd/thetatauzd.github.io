@@ -60,17 +60,6 @@
     });
     return out;
   }
-  /** 'UUXX' (as typed after a roll number) → { outer_guard: 'past', regent: 'past' }. */
-  function parseSigns(text) {
-    var out = {}, runs = String(text || '').toUpperCase().replace(/[^A-Z]/g, '').match(/(.)\1*/g) || [];
-    runs.forEach(function (run) {
-      var o = OFFICES.filter(function (x) { return x.sign === run.charAt(0); })[0];
-      if (!o) return;
-      var level = Object.keys(OFFICE_LEVELS).filter(function (k) { return OFFICE_LEVELS[k][0] === Math.min(run.length, 4); })[0];
-      out[o.key] = level;
-    });
-    return out;
-  }
   function signText(offices) { return signs(offices).map(function (s) { return s.sign; }).join(' '); }
 
   /** Standing in the chapter. Anyone not a brother any more stays in the tree (their littles keep their big) but is drawn in black. */
@@ -582,7 +571,7 @@
   global.FamilyTreeCore = {
     WHEEL: WHEEL, wheelZoom: wheelZoom,
     GREEK: GREEK, DEFAULT_CLASSES: DEFAULT_CLASSES, LIMITS: LIMITS, OFFICES: OFFICES, OFFICE_LEVELS: OFFICE_LEVELS, STATUSES: STATUSES,
-    classList: classList, nextClass: nextClass, classIndex: classIndex, signs: signs, signText: signText, parseSigns: parseSigns,
+    classList: classList, nextClass: nextClass, classIndex: classIndex, signs: signs, signText: signText,
     index: index, descendants: descendants, rootOf: rootOf, wouldCycle: wouldCycle, families: families, isSingle: isSingle, singles: singles, relations: relations,
     layout: layout, search: search, validate: validate, cleanRecord: cleanRecord, stats: stats,
     PRIVATE_FIELDS: PRIVATE_FIELDS, splitMember: splitMember, mergeMember: mergeMember, splitAll: splitAll, mergeAll: mergeAll,

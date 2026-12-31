@@ -296,6 +296,18 @@ var DA = 'minutesDrafts/S27/a', DB = 'minutesDrafts/S27/b', L1 = 'minutes/S27/li
   w = world(); w.minutesDrafts.S27.a.business = [{ what: 'New shirts', result: 'tabled' }, { what: 'Old shirts', result: 'discussed' }]; p = await editor({ world: w }); await p.open('a'); p.all('.me-biz').forEach(function (n) { move(n, 'service'); }); await settle();
   eq('a tabled vote that becomes a line still says so', p.$('s-service').value.split('\n'), ['New shirts', 'Tabled', 'Old shirts']);
 
+  // ── The reader of QR codes itself (js/minutes-qr.js): its tool comes from PortalAuth.loadTool, and only for a deck with pictures ──
+  var asks = [], there = false, seen = [], qr = { console: console, setTimeout: setTimeout, clearTimeout: clearTimeout };
+  qr.PortalAuth = { loadTool: function (k) { asks.push(k); return there ? Promise.resolve(function () { return qr.hits.shift() || null; }) : Promise.reject(new Error('no tool')); } };
+  qr.Image = function () { var i = this; i.naturalWidth = i.naturalHeight = 100; Object.defineProperty(i, 'src', { set: function () { setImmediate(function () { i.onload(); }); } }); };
+  qr.document = { createElement: function () { return { getContext: function () { var g = { getImageData: function () { return {}; } }; ['drawImage', 'beginPath', 'lineTo', 'moveTo', 'closePath', 'fill', 'stroke'].forEach(function (f) { g[f] = function () {}; }); return g; } }; } };
+  qr.hits = [{ data: 'https://example.com/form', location: { topLeftCorner: { x: 40, y: 10 }, topRightCorner: { x: 60, y: 10 }, bottomRightCorner: { x: 60, y: 30 }, bottomLeftCorner: { x: 40, y: 30 } } }];
+  qr.window = qr; vm.createContext(qr); vm.runInContext(src('js/minutes-qr.js'), qr, { filename: 'minutes-qr.js' });
+  function readQr(pics) { return qr.MinutesQr.read(pics, function (n, c) { seen.push([n, c.data, c.x, c.y]); }).then(copy, function (e) { return e.message; }); }
+  eq('no pictures: the tool is not loaded', [await readQr([]), asks], [{ codes: 0, unread: 0 }, []]);
+  eq('the tool does not come: the page is told', [await readQr([{ page: 1, url: 'a' }]), asks, seen], ['no tool', ['jsqr'], []]);
+  there = true; eq('and with it a code is read, with its place on the slide', [await readQr([{ page: 3, url: 'a' }]), seen], [{ codes: 1, unread: 0 }, [[3, 'https://example.com/form', 0.5, 0.2]]]);
+
   // ── The page brothers read ──
   w = world(); w.minutes.S27.live1.dates = [{ day: '2027-01-24', text: 'Over' }, { day: '2027-01-30', text: 'Cleanup' }, { day: '2027-01-30', text: 'Retreat' }]; p = await load({ page: 'minutes', world: w });
   eq('what is still to come is first, a day said once', [p.hidden('card-next'), p.text('mn-next')], [false, 'Sat Jan 30CleanupSat Jan 30Retreat']); has('the meeting shows all of its dates', p.text('mn-list'), /Coming upSun Jan 24OverSat Jan 30Cleanup/);

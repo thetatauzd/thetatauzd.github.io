@@ -6,7 +6,7 @@
 (function (global) {
   'use strict';
   var C = global.OpsCore, esc = C.esc, GUIDES = global.HelpGuides, me = null, only = '', filtered = false;
-  var RUN_DAYS = 75;   // how long after its first day a semester still counts as the one being started: past the national invoice (March 1, October 15)
+  var RUN_DAYS = 90;   // how long after its first day a semester still counts as the one being started: past the national invoice (March 1, October 15)
   function $(id) { return document.getElementById(id); }
   function show(el, on) { el.classList.toggle('hidden', !on); }
   function each(sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); }
@@ -33,12 +33,13 @@
    * come, is left out and shows nothing. got: what load read, undefined for what was refused.
    */
   function progress(run, got) {
-    var out = { window: !!(got.window && got.window.opensAtMs <= Date.now()), start: run.started, events: run.started && scheduled(got.events), dues: run.started && !!run.rec.duesChargedAt };
+    var opened = !!(got.window && got.window.opensAtMs <= Date.now()), from = C.finalizeState(run.rec, null, null, new Date()).from;
+    var out = { window: opened && (run.started || !!(run.rec || {}).finalizedAt || 'not finalized yet'), start: run.started, events: run.started && scheduled(got.events), dues: run.started && !!run.rec.duesChargedAt };
     function set(step, left) { out[step] = left || true; }
     function n(count, one, more) { return count ? count + ' ' + (count === 1 ? one : more) : ''; }
     function list(node) { return Object.keys(node || {}).map(function (k) { return node[k]; }); }
     function before(step, left) { out[step] = left ? (run.started ? { late: left } : left) : true; }   // only possible before Start
-    if (!out.window && !run.started) return out;   // nobody has begun: the old semester is still in full swing
+    if (!opened && !run.started && !(from && C.ymd(new Date()) >= from)) return out;   // nobody has begun: the old semester is still in full swing
     if (got.facts) {
       var f = got.facts, open = C.openItems(f, f.settings, { asOf: C.ymd(new Date()) });
       var can = function (nodes) { return nodes.every(function (x) { return f.denied.indexOf(x) === -1; }); };
@@ -47,7 +48,8 @@
         var none = list(f.events).filter(function (e) { return e && !e.recorded; }).length;
         before('rolls', n(run.started ? none : open.noRoll.length, 'roll missing', 'rolls missing') || n(list(got.drafts).length, 'draft of minutes', 'drafts of minutes') || n(none, 'event still to come', 'events still to come'));
       }
-      if (can(['excuseFlags'])) before('excuses', n(open.pendingExcuses, 'excuse waiting', 'excuses waiting'));
+      // One for an event that is not listed has no flag, so the requests count too, for whoever may read them.
+      if (can(['excuseFlags'])) before('excuses', n(Math.max(open.pendingExcuses, C.pendingCount(f.excuses)), 'excuse waiting', 'excuses waiting'));
       if (can(['ledger'])) before('money', n(open.unpaidPeople, 'person owes money', 'people owe money') || n(open.creditPeople, 'credit to sort out', 'credits to sort out'));
     }
     if (got.dir && (run.started ? got.facts : got.users)) {   // after Start a sign-up is somebody of the new class; the old pledges are those the closed term has on its list
@@ -79,7 +81,7 @@
     if (me.role === 'admin' || GUIDES.some(function (g) { return g.id === 'semester' && g.who.some(function (p) { return (me.positions || {})[p]; }); })) {
       got.all = true;
       jobs = jobs.concat([
-        PortalOps.loadTermFacts(run.last, ['events', 'excuseFlags', 'service', 'pdHours', 'ledger']).then(function (f) { got.facts = f; }, function () {}),
+        PortalOps.loadTermFacts(run.last, ['events', 'excuses', 'excuseFlags', 'service', 'pdHours', 'ledger']).then(function (f) { got.facts = f; }, function () {}),
         PortalOps.loadDirectory().then(function (d) { got.dir = d; }),
         get('drafts', 'minutesDrafts/' + run.last), get('updates', 'updates/' + run.next), get('earlyAlum', 'earlyAlum/' + run.next), get('marks', 'updateMarks/' + run.next),
         get('profiles', 'memberProfiles'), get('history', 'statusHistory'), get('classes', 'pledgeClasses'), get('log', 'changeLog/' + now), run.started ? null : get('users', 'users')

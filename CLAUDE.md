@@ -82,8 +82,9 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
 - Service hours: from S27 a brother's 12 hours are 4 internal and 8 external (`policy.service.kindsFrom`; owner's decision,
   December 2026), 1 demerit next term per hour short of either; F26 counts the total only, and from S27 on a pledge's 12 need 4 internal and no number of external. Always pass `term` to
   `computeDemerits`, `demeritTimeline` and `serviceSummary`. No number of service events is asked for (same decision), F26
-  included (its own `eventsRequired` was set to 0 on 2026-12-26); pages show events only where a term's `eventsRequired` is above 0. `js/review-card.js` draws the cards of
-  Review service hours and Review PD hours: change both pages.
+  included (its own `eventsRequired` was set to 0 on 2026-12-26); pages show events only where a term's `eventsRequired` is above 0. `js/review-card.js` holds
+  everything Review service hours and Review PD hours both do (reading the hours, the cards, Approve and Deny, Review again, Progress, the names to tick):
+  change it there, once. The pages (`service.js`, `pd-hours.js`) keep their own words and checks.
 - Leaderboards: `serviceBoard/{term}` and `pdBoard/{term}` hold only the finished result (ten people, class averages) and
   every member reads them. Never put anyone else's hours in them, or an average that gives one person's hours away
   (`OpsCore.serviceBoard` and `pdBoard`). `service-board.html` and `pd-board.html` are one page (`js/hours-board.js`): change both.
@@ -103,6 +104,8 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
   sign-out) still names the same person. `getUserProfile` rejects when the record cannot be read; null means there is none.
 - A save meant for the current term calls `PortalOps.requireSameTerm(term)` right before the write (a page can stay open over a Start), and
   locks its button until that has settled. A save for a record's own term does not.
+- A semester starts on January 1 or August 1 (`OpsCore.termDateDefaults`). **Finalize** on Semester Setup ends the old one first: no more hours from brothers and
+  the update window for the next one opens, in one write; it starts nothing (owner's decisions, December 2026).
 - Semester Setup: Start charges no dues, the Treasurer does (owner's decision, December 2026). Preview and Start read with `readAll` and work out with `figures` (`semester.js`), nothing else, so Start never writes what
   the officer was not shown. Nobody types a term: `OpsCore.nextTerm`, `termName`, `termLabel`; people read names (Fall 2026), never codes.
 - A page that saves from what it read (a roll, a list of new events) must not let anyone save before that data is in: an empty
@@ -118,9 +121,8 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
 ## Every change
 1. Work on a branch. One pull request for each finished piece of work, with few commits; small fixes and docs wait for the next one
    (owner's decision, December 2026). GitHub Pages deploys `main` only.
-2. If any portal JS or CSS changed, bump the cache number on every page. Pages can carry different numbers, so set
-   them all to one new number above the highest: `grep -oh '?v=[0-9]*' portal/*.html | sort -t= -k2 -n | tail -1`,
-   then `sed -i '' -E 's/\?v=[0-9]+/?v=NEW/g' portal/*.html` with NEW as that number. Also check `grep -n "?v=" portal/js/*.js`: if a script loads another one with a `?v=`, bump that too.
+2. If any portal JS or CSS changed, run `node scripts/site-parts.js`: it raises the cache number (`scripts/site-parts/portal-version.txt`)
+   and writes it into every page. Never type a `?v=` by hand. `--check` fails while a script or style changed and the number did not.
    Without this, phones keep the old files and the fix looks broken.
 3. Run locally: `python3 dev-server.py 8080` → http://localhost:8080/portal/ and
    http://localhost:8080/portal/ops-tests.html. Local pages use the live database. Also run
@@ -139,7 +141,13 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
 - `portal/docs/officer-guide.md`: the long version, with the reasons and the odd cases.
 - `portal/docs/semester-checklist.md`: start and end of semester, elections, admin succession.
 - `portal/docs/exec-handover.md`: every page by role, the yearly calendar, owner-only steps, known gaps. Start here.
-- `portal/docs/specs/` and `portal/docs/plans/`: design specs and build plans.
+- `portal/docs/specs/`: design specs with the reasons (what is built; not work orders).
+
+## Page parts
+What pages share is kept once in `scripts/site-parts/` and copied into every page by `node scripts/site-parts.js`. A portal page names its own
+parts in comments: `part:portal-head TITLE`, `part:portal-header HEADING` and `part:portal-scripts ops-core ops-db NAME` (Firebase, the config and
+`auth.js` come first by themselves). To load another script, add its name there and run the tool; never type the tags. A new page copies the three
+comments from a page like it.
 
 ## Public pages
 The eight pages in the root share one stylesheet (`css/design.css`). Their head, header, footer and rush facts live in

@@ -119,7 +119,7 @@ function run(profile, world) {
   vm.createContext(ctx);
   vm.runInContext(AUTH, ctx, { filename: 'auth.js' });
   vm.runInContext(CORE, ctx, { filename: 'ops-core.js' });
-  // As the real one: a pending sign-up is sent to the pending page (redirectByRole), and the profile still comes back.
+  // As the real one: a pending sign-up is sent to the pending page, and the profile still comes back.
   ctx.PortalAuth.requireAuth = function () { if (profile && profile.role === 'pending') loc.href = 'pending'; return Promise.resolve(profile); };
   ctx.PortalAuth.initNav = function (p) { navs.push(p); };
   ctx.ResumeCard = { mount: function (host, o) { cards.push({ host: host && host.id, uid: o.uid, me: o.me.uid, changed: o.changed }); return { busy: function () { return false; } }; } };

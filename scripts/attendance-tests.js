@@ -5,13 +5,14 @@
  * the real one, and a new event could take the place of one with the same title. Semester Setup's list of new events
  * waits the same way. And a roll that is saved from a page left open while Semester Setup starts the next semester: nothing is
  * written, no mark is lost, and the page says what to do. And somebody who was there but is not on the list: added by hand, also
- * to a saved roll, and taken off again before it is saved. Real pages and scripts on the small test DOM and an in-memory database; invented names. Never touches
+ * to a saved roll, and taken off again before it is saved. And an event another officer removes while its roll is open: it is not brought
+ * back by a save. Real pages and scripts on the small test DOM and an in-memory database; invented names. Never touches
  * the live database.
  * Usage: node scripts/attendance-tests.js
  */
 'use strict';
 process.env.TZ = 'America/New_York';
-var makeDb = require('./lib/memory-db.js'), Page = require('./lib/open-page.js'), open = Page.open, settle = Page.settle, pass = 0, fail = 0;
+var makeDb = require('./lib/memory-db.js'), Page = require('./lib/open-page.js'), Rules = require('./lib/rules.js'), open = Page.open, settle = Page.settle, pass = 0, fail = 0;
 function eq(name, got, want) { var a = JSON.stringify(got), b = JSON.stringify(want); if (a === b) { pass++; console.log('OK: ' + name); } else { fail++; console.log('FAIL: ' + name + '\n  got  ' + a + '\n  want ' + b); } }
 process.on('unhandledRejection', function (e) { process.exitCode = 1; fail++; console.log('FAIL: an unhandled rejection: ' + (e && e.stack || e)); });
 
@@ -292,7 +293,7 @@ function late(what) { return function (kind, path) { return kind === 'once' && p
   function leaves() { var e = { preventDefault: function () { this.stopped = true; } }; p.keys.beforeunload(e); return !!e.stopped; }
   phone = {}; p = await open2(who(), null, true); await p.click(row('chapter_1')); await add('C'); eq('added: the browser warns before the page is left', leaves(), true);
   await offFirst(); eq('taken off: no warning, and nothing on the phone', [leaves(), phone], [false, {}]);
-  await add('C'); await p.ops.saveAttendance('S27', 'chapter_1', { A: true }, { uid: 'L' }); await settle(); await offFirst(); p.asked.length = 0; await p.click(row('chapter_1'));
+  await add('C'); await p.ops.saveAttendance('S27', 'chapter_1', { A: true }); await settle(); await offFirst(); p.asked.length = 0; await p.click(row('chapter_1'));
   eq('another officer corrected the roll meanwhile: opened again it asks nothing and shows the correction', [p.asked, on('A')], [[], 'Present']);
   await mark('A', '0'); await add('C'); await offFirst(); eq('something else was marked too: that is kept', [leaves(), JSON.parse(phone[CH])], [true, { A: false }]);
   phone = {}; p = await open2(who(), null, true); await p.click(row('rush_1')); await add('C'); await offFirst(); eq('the same for a roll not saved yet', [leaves(), phone], [false, {}]);
@@ -316,7 +317,7 @@ function late(what) { return function (kind, path) { return kind === 'once' && p
   await p.click(row('chapter_1')); await mark('A', '0'); await p.click('btn-save-att'); all = p.text('take-status'); await p.click('btn-all-present'); eq('Everyone present after it was saved: the same', [all, line('take-status')], ['Saved.', ['', 'status-line']]);
 
   // Another officer corrects the roll that is open here
-  function other(set) { return p.ops.saveAttendance('S27', 'chapter_1', set, { uid: 'L' }).then(settle); }
+  function other(set) { return p.ops.saveAttendance('S27', 'chapter_1', set).then(settle); }
   phone = {}; p = await open2(who(), null, true); await p.click(row('chapter_1')); await other({ A: true });
   eq('Ann was corrected to Present on another page: this one shows it and says so', [on('A'), line('take-status')], ['Present', ['Another officer just changed this roll, and the list shows it: Ann Example.', 'status-line']]);
   await add('C'); p.asked.length = 0; await p.click('btn-save-att'); eq('... and saving here does not undo it', [p.asked, db.get('attendance/S27/chapter_1/A/present'), db.get('myAttendance/S27/A/chapter_1/present')], [['Save: 3 present, 0 absent.\n\nAbsent: nobody'], true, true]);
@@ -328,7 +329,7 @@ function late(what) { return function (kind, path) { return kind === 'once' && p
   eq('the correction comes while a save is on its way: that save wins, and the list shows what is stored', [all, on('A') === (db.get('attendance/S27/chapter_1/A/present') ? 'Present' : 'Absent'), off()], ['Absent', true, []]);
   phone = {}; p = await open2(who(), null, true); await p.click(row('chapter_1')); await mark('AD', '0'); db.stalled = asks; await p.click('btn-save-att'); db.stalled = false; await other({ A: true }); next('F27'); db.resume(); await settle();
   eq('the same, but the save is refused: the correction is shown, the mark made here stays, and so does what went wrong', [on('AD'), on('A'), /^Fall 2027 has started/.test(p.text('take-status'))], ['Absent', 'Present', true]);
-  phone = {}; p = await open2(who(), null, true); await p.click(row('rush_1')); await mark('AD', '1'); await p.ops.saveAttendance('S27', 'rush_1', { AD: false, A: true, L: false }, { uid: 'L' }); await settle();
+  phone = {}; p = await open2(who(), null, true); await p.click(row('rush_1')); await mark('AD', '1'); await p.ops.saveAttendance('S27', 'rush_1', { AD: false, A: true, L: false }); await settle();
   eq('a new roll that somebody else saved first: theirs, with what was marked here', [on('AD'), on('A'), on('L')], ['Present', 'Present', 'Absent']);
 
   phone = {}; p = await open2(who(), null, true); await p.click(row('rush_1')); await mark('AD', '1'); await p.click('btn-save-att');
@@ -338,6 +339,26 @@ function late(what) { return function (kind, path) { return kind === 'once' && p
   phone = {}; p = await open2(who(), null, true); await p.click(row('chapter_1')); await other({ A: true }); await p.click(row('rush_1')); eq('another event is opened: what somebody changed on the roll before is not said there', line('take-status'), ['', 'status-line']);
   await p.click(row('chapter_1')); await p.click('btn-save-att'); await other({ A: false }); all = p.text('take-status'); await mark('AD', '0');
   eq('saved, corrected by somebody else, then marked here: "Saved." goes', [all, line('take-status')], ['Saved. Another officer just changed this roll, and the list shows it: Ann Example.', ['', 'status-line']]);
+
+  // Another officer removes the event while its roll is open here
+  var GONE = 'Another officer removed "Rush 1", so it cannot be saved here.', w;
+  async function removed(id) { var u = {}; u['events/S27/' + id] = null; u['attendance/S27/' + id] = null; await db.ref().update(u); return settle(); }
+  phone = {}; p = await open2(who(), null, true); await p.click(row('rush_1')); await mark('AD', '1'); p.asked.length = 0; await removed('rush_1'); was = JSON.stringify(db.get('')); await p.click('btn-save-att');
+  eq('the roll of an event that was removed: nothing is written, so it does not come back without a title', [line('take-status'), p.asked, JSON.stringify(db.get('')) === was, !!p.$('btn-save-att').disabled], [[GONE, 'status-line error'], [], true, false]);
+  p.$('ed-title').value = 'Rush night'; await p.click('btn-ed-save'); eq('nor by Save changes', [line('ed-status'), JSON.stringify(db.get('')) === was, !!p.$('btn-ed-save').disabled], [[GONE, 'status-line error'], true, false]);
+  p.asked.length = 0; await p.click('btn-ed-delete'); eq('nor is it removed a second time: said, no question, nothing written', [line('ed-status'), p.asked, JSON.stringify(db.get('')) === was], [['Another officer already removed "Rush 1".', 'status-line error'], [], true]);
+  await p.click(row('chapter_1')); await p.click('btn-save-att'); eq('another event is opened: that one is saved', p.text('take-status'), 'Saved.');
+  phone = {}; p = await open2(who(), null, true); await p.click(row('rush_1')); await mark('AD', '1'); db.stalled = asks; await p.click('btn-save-att'); db.stalled = false; await removed('rush_1'); db.resume(); await settle();
+  eq('heard of only while it was saving, as on a phone that was asleep: the same', [p.text('take-status'), db.get('events/S27/rush_1'), db.get('attendance/S27/rush_1')], [GONE + ' The roll is still on this phone.', null, null]);
+  phone = {}; p = await open2(who(), null, true); await p.click(row('rush_1')); p.$('ed-title').value = 'Rush night'; db.stalled = asks; await p.click('btn-ed-save'); db.stalled = false; await removed('rush_1'); db.resume(); await settle();
+  eq('... and for Save changes', [p.text('ed-status'), db.get('events/S27/rush_1')], [GONE, null]);
+
+  // A mark says present or absent and nothing else, in both places; the change log says who saved it
+  phone = {}; w = who(); w.users.SC = { name: 'Sam Scribe', role: 'user', status: 'active', perms: { attendance: true } }; w.directory.SC = { name: 'Sam Scribe', status: 'active' }; w.attendance.S27.chapter_1.A = { present: false, markedBy: 'AD', markedAt: '2027-01-17T23:00:00Z' };
+  db = makeDb(w); all = Rules.guard(db, 'SC'); p = await open('attendance', db, 'SC'); await p.click(row('rush_1')); await mark('A', '1'); await p.click('btn-save-att');
+  eq('a mark holds nothing but present, the rules allow it, and the line in the change log names the officer', [p.text('take-status'), db.get('attendance/S27/rush_1/A'), db.get('attendance/S27/rush_1/AD'), db.get('myAttendance/S27/A/rush_1'), Object.values(db.get('changeLog/S27')).map(function (l) { return [l.where, l.byName || l.by]; }), all],
+    ['Saved.', { present: true }, { present: false }, { present: true }, [['rush_1', 'Sam Scribe']], []]);
+  eq('an older mark stays as it is', db.get('attendance/S27/chapter_1/A/markedBy'), 'AD');
 
   // A name is picked but not added, and the roll is shown again
   phone = {}; p = await open2(who(), null, true); await p.click(row('chapter_1')); p.$('add-uid').value = 'C'; p.$('ed-title').value = 'Chapter 1 (moved)'; await p.click('btn-ed-save');

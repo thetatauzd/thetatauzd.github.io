@@ -25,60 +25,9 @@
     return !!ROSTER_GATEWAY_URL;
   }
 
-  /**
-   * Apps Script does not answer CORS preflight, so this goes out as a plain-text
-   * body to stay a "simple" request. The gateway parses it as JSON.
-   */
-  function call(payload) {
-    var user = firebase.auth().currentUser;
-    if (!user) return Promise.reject(new Error('Sign in first.'));
-
-    return user.getIdToken().then(function (idToken) {
-      var body = JSON.stringify(Object.assign({ idToken: idToken, action: 'lookup' }, payload));
-      return fetch(ROSTER_GATEWAY_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: body
-      });
-    }).then(function (res) {
-      return res.json();
-    }).then(function (data) {
-      if (!data || data.ok === false) {
-        throw new Error((data && data.error) || 'Lookup failed.');
-      }
-      return data;
-    });
-  }
-
-  // The portal keeps its own roster (roster/{roll} and rosterByName/{key}),
-  // written whenever an admin saves a member. Look there first; the Apps
-  // Script gateway is only a fallback for names not saved there yet.
-  function rollKey(v) { var m = String(v == null ? '' : v).match(/\d+/); return m ? String(parseInt(m[0], 10)) : ''; }
-  function nameKey(v) { return String(v == null ? '' : v).toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); }
-
-  function fromDb(path) {
-    try {
-      return firebase.database().ref(path).once('value').then(function (s) { return s.val(); });
-    } catch (e) { return Promise.resolve(null); }
-  }
-
-  function byRollNumber(rollNumber) {
-    var rk = rollKey(rollNumber);
-    if (!rk) return Promise.resolve({ found: false });
-    return fromDb('roster/' + rk).then(function (v) {
-      if (v && v.name) return { ok: true, found: true, rollNumber: rk, rollAsListed: rk, name: v.name };
-      return isConfigured() ? call({ rollNumber: rollNumber }) : { found: false };
-    }).catch(function () { return isConfigured() ? call({ rollNumber: rollNumber }) : { found: false }; });
-  }
-
-  function byName(name) {
-    var nk = nameKey(name);
-    if (!nk) return Promise.resolve({ found: false });
-    return fromDb('rosterByName/' + nk).then(function (v) {
-      if (v && v.roll) return { ok: true, found: true, rollNumber: v.roll, rollAsListed: v.roll, name: v.name || name };
-      return isConfigured() ? call({ name: name }) : { found: false };
-    }).catch(function () { return isConfigured() ? call({ name: name }) : { found: false }; });
-  }
+  // The script looks it up in the Brother List. Every failure rejects; attachAutofill then says nothing and the form is typed by hand.
+  function byRollNumber(rollNumber) { return post({ action: 'lookup', rollNumber: rollNumber }, true); }
+  function byName(name) { return post({ action: 'lookup', name: name }, true); }
 
   /**
    * Wire two inputs together. Filling one looks up the other and fills it in,
@@ -172,8 +121,8 @@
   }
 
   /**
-   * One POST, the same plain-text JSON body as call() (Apps Script cannot answer a CORS preflight). The sign-in token
-   * goes in the body, never the URL, and only when withToken. Resolves with the reply when it says ok: true.
+   * One POST, sent as plain text because Apps Script cannot answer a CORS preflight; the script reads it as JSON. The
+   * sign-in token goes in the body, never the URL, and only when withToken. Resolves with the reply when it says ok: true.
    */
   function post(payload, withToken) {
     if (!isConfigured()) return Promise.reject(rosterError('The Brother List script is not set up.', 'not-deployed'));
