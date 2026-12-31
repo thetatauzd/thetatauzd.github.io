@@ -301,7 +301,8 @@ Every vote is a secret ballot, not only elections. The portal never shows or sav
   (`hasVoted`), never the whole poll: the ballots are in it.
 - When Standards ends the session, voting stops at once (`meta/status` = `ended`, `meta/endedAt`). Then one atomic
   write (`finishEnding` in `portal/js/standards.js`) saves the totals to history (`aggregation`, `ballots`) and
-  deletes every poll's `votes`, `hasVoted` and `progress`, so the record and the deletion never come apart. If the
+  deletes every poll's `votes`, `hasVoted` and `progress`, so the record and the deletion never come apart. The same
+  write deletes the slide deck (`roster`: photos, grades, test results), which only a running vote shows. If the
   session cannot be read, nothing is written. The access code is released after that write, and only while it
   still points at the session; until then pressing End session again, reloading Session control, or entering
   the code again finishes the job (a new session takes the code only once the old one is finished). A saved
@@ -336,7 +337,7 @@ Thresholds are **not adjustable during an active vote**. They are fixed at poll 
 3. Add polls to the queue (name + type). Hit **Enter** or the Add button.
 4. Click **Open poll** to start voting. Brothers see the poll live.
 5. Click **Close poll**, votes are locked, aggregation is saved and the results show, next poll auto-advances (an election poll stays on screen to show who has a majority and offer a runoff; press **Next poll** to move on).
-6. Click **End session**, all brothers are disconnected, the totals are saved to history and every ballot (and who voted) is deleted.
+6. Click **End session**, all brothers are disconnected, the totals are saved to history, and every ballot (and who voted) and the slide deck with its photos are deleted.
 
 If the page is accidentally refreshed, the session auto-reconnects using the same code.
 
@@ -374,6 +375,8 @@ sessions/
       accessCode, createdBy, createdAt, status ('active' | 'ended'), endedAt, sessionType
     currentPollIndex            # Index into pollOrder array
     pollOrder                   # Array of poll IDs in queue order
+    roster/                     # Only with a slide deck: { number, name, photo, gpa, ... } per candidate.
+                                # Deleted when the session ends.
     polls/
       {pollId}/
         name, type, status ('upcoming' | 'open' | 'closed')

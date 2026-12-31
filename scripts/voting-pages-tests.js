@@ -4,12 +4,13 @@
  * whoever closes the page during a vote gets a button back into the same vote in any tab of that computer, straight from
  * Home too (#vote=...), and none once it has ended, here or on another computer. Home itself: scripts/home-tests.js.
  * And Session history (portal/history.html): a yes or no vote on a person is green only when it passed; and Show chapter
- * (portal/chapter-results.html) lists a unanimous vote with the others.
+ * (portal/chapter-results.html) lists a unanimous vote with the others. And the photo deck of a vote goes when the vote ends:
+ * the history, its Excel file, Show chapter, the way back into a vote and a phone or Regent display still open do without it.
  * Never touches the live database. Every name is invented.
  * Usage: node scripts/voting-pages-tests.js
  */
 'use strict';
-var fs = require('fs'), path = require('path'), vm = require('vm'), OP = require('./lib/open-page.js'), makeDb = require('./lib/memory-db.js'), DOM = require('./lib/tiny-dom.js');
+var fs = require('fs'), path = require('path'), vm = require('vm'), OP = require('./lib/open-page.js'), makeDb = require('./lib/memory-db.js'), DOM = require('./lib/tiny-dom.js'), RULES = require('./lib/rules.js');
 function src(rel) { return fs.readFileSync(path.join(__dirname, '..', 'portal', rel), 'utf8'); }
 var pass = 0, fail = 0;
 function eq(name, got, want) { var a = JSON.stringify(got), b = JSON.stringify(want); if (a === b) pass++; else { fail++; console.log('FAIL: ' + name + '\n  got  ' + a + '\n  want ' + b); } }
@@ -138,6 +139,100 @@ var SETUP = { offered: false, setup: true, live: false, code: '' }, LIVE = { off
   p = await tab(db, shut);
   await start(p, 'sixth');
   eq('a browser that keeps nothing: a vote starts all the same', look(p).live, true);
+
+  // ── The deck with the photos goes when the vote ends, in the write that deletes the ballots ──
+  /** A vote on two people from a deck: a poll each, then a quiz about both. Everybody has voted, nothing is closed but the first. */
+  function deckVote() {
+    var d = world(), yes = { vote: 'Yes', votedAt: 1 }, no = { vote: 'No', votedAt: 1 };
+    d.put('users/BR', { name: 'Bo Brother', role: 'brother', status: 'active' });
+    d.put('sessionByCode/DECK', 'S');
+    d.put('sessions/S', { meta: { accessCode: 'DECK', createdBy: 'ADM', createdAt: 1, status: 'active', sessionType: 'regular', voteOptions: ['Yes', 'No'], sessionTitle: 'Bids' }, currentPollIndex: 2, pollOrder: ['p1', 'p2', 'q'],
+      roster: [{ number: 4, name: 'Casey Vale', photo: 'casey.jpg', gpa: '3.4' }, { number: 9, name: 'Drew Ford', photo: 'drew.jpg', stats: { testPct: 81 } }],
+      polls: { p1: { name: '#4 Casey Vale', type: 'regular', options: ['Yes', 'No'], useRoster: true, rosterIndex: 0, status: 'closed', votes: { ADM: yes, BR: yes }, hasVoted: { ADM: true, BR: true }, aggregation: { totalVoters: 2, optionCounts: { Yes: 2 } } },
+        p2: { name: '#9 Drew Ford', type: 'regular', options: ['Yes', 'No'], useRoster: true, rosterIndex: 1, status: 'open', votes: { ADM: yes, BR: no }, hasVoted: { ADM: true, BR: true } },
+        q: { name: 'Round 2', round: 2, type: 'regular', options: ['Yes', 'No'], useRoster: true, candidates: ['Casey Vale', 'Drew Ford'], status: 'open', votes: { BR: { vote: { 'Casey Vale': 'Yes', 'Drew Ford': 'No' }, votedAt: 1 } }, hasVoted: { BR: true }, progress: { ADM: { answered: 1, total: 2 } } } } });
+    return d;
+  }
+  /** What is left of it: is the deck there, how many ballots, is it in the history, does the code still lead to it. */
+  function left(d) {
+    var polls = d.get('sessions/S/polls');
+    return { deck: !!d.get('sessions/S/roster'), ballots: Object.keys(polls).filter(function (k) { return polls[k].votes || polls[k].hasVoted || polls[k].progress; }).length, history: !!d.get('sessionHistory/S'), code: d.get('sessionByCode/DECK') };
+  }
+  var BEFORE = { deck: true, ballots: 3, history: false, code: 'S' }, OVER = { deck: false, ballots: 0, history: true, code: null };
+  /** The database as the other voting pages use it: child, a callback on once, and a listener that can be turned off. */
+  function whole(d) {
+    function ref(p) {
+      var r = d.ref(p), ask = r.once, listen = r.on, on = [];
+      function full(s) { return { val: s.val, exists: function () { return s.val() !== null; } }; }
+      r.child = function (c) { return ref(p + '/' + c); };
+      r.once = function (t, f, no) { var got = ask(t); if (f) got.then(f, no); return got; };
+      r.on = function (t, f, no) { on.push(f); listen(t, function (s) { if (on.indexOf(f) !== -1) f(full(s)); }, no); return f; };
+      r.off = function (t, f) { on = f ? on.filter(function (x) { return x !== f; }) : []; };
+      r.onDisconnect = function () { function ok() { return Promise.resolve(); } return { update: ok, cancel: ok }; };
+      return r;
+    }
+    return Object.assign({}, d, { ref: ref });
+  }
+  /** A phone on Voting (computer: what it has saved), or the Regent display, on this vote. */
+  function join(name, d, computer) {
+    var me = name === 'regent' ? { uid: 'ADM', role: 'admin', name: 'Ada Admin' } : { uid: 'BR', role: 'brother', status: 'active', name: 'Bo Brother' };
+    return OP.open(name, whole(d), me.uid, { auth: { requireRegent: function () { return Promise.resolve(me); } }, globals: { localStorage: computer, setTimeout: function () { return 0; } },
+      before: function (box) { box.location.hash = name === 'regent' ? '#S' : ''; box.firebase.auth = function () { return { currentUser: { uid: me.uid } }; }; } });
+  }
+  /** Session history with its Excel file, and Show chapter: everything they show of the vote, and what they read. */
+  async function after(d) {
+    var sheets = [];
+    var tool = { utils: { book_new: function () { return sheets; }, aoa_to_sheet: function (rows) { return rows; }, book_append_sheet: function (wb, rows, name) { wb.push([name, rows]); } }, writeFile: function () {} };
+    var h = await OP.open('history', whole(d), 'ADM', { auth: { requireAdmin: function () { return Promise.resolve({ uid: 'ADM', role: 'admin', name: 'Ada Admin' }); }, loadTool: function () { return Promise.resolve(tool); } } });
+    h.all('.export-btn')[0].closest = function () { return this; };   // the card asks with a list the test DOM does not know
+    await h.click(h.all('.export-btn')[0]);
+    var c = await OP.open('chapter-results', d, 'ADM', { search: '?sid=S', globals: { URL: URL } });
+    return { history: h.$('history-list').innerHTML, sheets: sheets, chapter: c.all('.portal-container')[0].innerHTML, read: h.reads.concat(c.reads) };
+  }
+  var dv = deckVote(), mine = storage(), refused = RULES.guard(dv, 'ADM');
+  p = await tab(dv, pc, mine, '#vote=S');
+  var other2 = await tab(dv, pc, storage(), '#vote=S');
+  eq('a vote with a deck is running', [look(p).code, left(dv)], ['DECK', BEFORE]);
+  await p.click('btn-end-session');
+  eq('it ends: the history is saved, and the deck and every ballot are gone (the real rules allow the write)', [left(dv), refused.filter(function (r) { return !/ \.info\//.test(r); }), p.went], [OVER, [], ['history']]);
+  eq('...the session keeps what it was: its polls with their totals', [dv.get('sessions/S/meta/status'), dv.get('sessions/S/polls/p1/aggregation/optionCounts'), dv.get('sessions/S/polls/p2/aggregation/optionCounts')], ['ended', { Yes: 2 }, { Yes: 1, No: 1 }]);
+  var without = await after(dv);
+  dv.put('sessions/S/roster', deckVote().get('sessions/S/roster'));
+  var withDeck = await after(dv);
+  eq('Session history, the Excel file and Show chapter are the same with and without the deck', [without.history === withDeck.history, JSON.stringify(without.sheets) === JSON.stringify(withDeck.sheets), without.chapter === withDeck.chapter], [true, true, true]);
+  eq('...they show both people with their results, and read nothing of the session itself', [/Casey Vale/.test(without.history) && /Drew Ford/.test(without.history), without.sheets.map(function (s) { return s[0]; }), without.sheets[0][1].slice(4).map(function (r) { return r.join(', '); }),
+    /Casey Vale/.test(without.chapter) && /Drew Ford/.test(without.chapter), without.read.filter(function (r) { return /^sessions\//.test(r); })],
+    [true, ['Overview', 'Casey Vale', 'Drew Ford'], ['#4 Casey Vale, 1, #4 Casey Vale, Regular Vote, 100% yes · 2 ballots · went on to the next round, 2', '#4 Casey Vale, 2, Round 2, Regular Vote, 100% yes · 1 ballot · needed 75%, 1',
+      '#9 Drew Ford, 1, #9 Drew Ford, Regular Vote, 50% yes · 2 ballots · went on to the next round, 2', '#9 Drew Ford, 2, Round 2, Regular Vote, 0% yes · 1 ballot · needed 75%, 1'], true, []]);
+  var saved = JSON.stringify(dv.get('sessionHistory/S'));
+  await other2.click('btn-end-session');
+  eq('End session in another tab that still had it open: said to be over, the same history, and the deck put back above is gone again', [/already ended/.test(other2.alert), JSON.stringify(dv.get('sessionHistory/S')) === saved, left(dv)], [true, true, OVER]);
+  eq('no way back into it is offered', [look(await tab(dv, pc)), look(await tab(dv, pc, null, '#vote=S')), pc.all], [SETUP, SETUP, {}]);
+
+  // The end fails half way: nothing is gone, and the next visit of that tab finishes it.
+  dv = deckVote(); mine = storage(); p = await tab(dv, pc, mine, '#vote=S');
+  dv.fails = function (kind, at, v) { return kind === 'update' && !at && Object.keys(v || {}).some(function (k) { return /^sessionHistory/.test(k); }); };
+  await p.click('btn-end-session');
+  eq('the end is refused half way: the deck and the ballots are all still there', [/Reload this page to try again/.test(p.alert), left(dv)], [true, BEFORE]);
+  dv.fails = false;
+  await tab(dv, pc, mine);
+  eq('the next visit finishes it: both gone at once', left(dv), OVER);
+
+  // A phone and the Regent display that are open when it ends, with the photos on the screen or with the deck still on its way.
+  function step(x) { return ['step-enter-code', 'step-waiting', 'step-vote', 'step-kicked', 'step-ended'].filter(function (s) { return !x.hidden(s); }); }
+  async function open(late) {
+    var d = deckVote(), chair = await tab(d, pc, storage(), '#vote=S'), phone = storage();
+    d.live = true; d.put('.info/connected', true); d.put('sessions/S/currentPollIndex', 1); d.put('sessions/S/polls/p2/votes/BR', null); d.put('sessions/S/polls/p2/hasVoted/BR', null);
+    phone.setItem('voting_session', JSON.stringify({ sid: 'S' }));
+    if (late) d.stalled = function (kind, at) { return kind === 'once' && at === 'sessions/S/roster'; };
+    var v = await join('voting', d, phone), r = await join('regent', d, storage());
+    var was = [step(v), v.all('.candidate-photo').length, r.hidden('regent-board'), r.all('#regent-candidate img').length];
+    await chair.click('btn-end-session');
+    d.resume(); await OP.settle();
+    return [was, left(d), step(v), phone.all, r.hidden('regent-board'), r.hidden('regent-session-ended'), step(await join('voting', d, phone))];
+  }
+  eq('the vote ends with a phone and the Regent display open on it: both say it is over, and the phone is back at the code when it reloads', await open(), [[['step-vote'], 1, false, 1], OVER, ['step-ended'], {}, true, false, ['step-enter-code']]);
+  eq('...the same while they still wait for the deck: it is gone by the time they are answered', await open(true), [[['step-vote'], 0, false, 0], OVER, ['step-ended'], {}, true, false, ['step-enter-code']]);
 
   // ── Session history: what is green ──
   var html = src('history.html'), a = html.indexOf('    var esc = PortalDb.esc, typeLabel'), b = html.indexOf('    /** Rename a past session');

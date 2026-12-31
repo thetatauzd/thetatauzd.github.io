@@ -446,7 +446,8 @@
           'Press **Close poll** if one is still open.',
           'Press **End session** and confirm. [Session history](history) opens by itself, with this vote in it.'
         ], notes: [
-          'An ended session cannot be opened again. To vote once more, start a new one.'
+          'An ended session cannot be opened again. To vote once more, start a new one.',
+          'The slide deck and its photos are deleted too. To vote on it again, upload the file again.'
         ] },
       { title: 'See the result of a vote, or show it to the chapter', page: 'history', steps: [
           'Tap the vote to see every result.',

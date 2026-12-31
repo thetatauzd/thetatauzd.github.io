@@ -564,7 +564,8 @@ and the sections follow what your capability may read.
   the public page closes itself a month later). Its **Chapter numbers** card shows the member, service hour
   and GPA totals on the public pages; they recount once a day when exec opens the portal, or press **Update now**. The voting pages (**Session control**, **Regent
   display**, **Session history**) are admin only. Left Session control during a vote? **Go back to it** on Home or on Session control, on the
-  computer that started it. With a slide deck, Session history shows a yes or no vote in green from 75% yes; in a round before the last
+  computer that started it. **End session** keeps the names and results and deletes the slide deck with its photos, grades and test
+  results. With a slide deck, Session history shows a yes or no vote in green from 75% yes; in a round before the last
   one, green means the person went on. **Show chapter** lists who passed from 75% yes too, and shows a self-paced deck as a table.
 - **Family Tree, if it is ever emptied**: open Family Tree and press **Restore from a backup file** (admin, empty tree
   only), and pick the private backup from the officers-only Drive folder. Never put that file, or any file with

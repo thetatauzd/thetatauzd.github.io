@@ -3,7 +3,7 @@
  * Tests the secret ballot: every vote keeps totals only, never who voted what.
  * - portal/js/db.js helpers (savedTotals, ballotCount, optionShares, candidateTotals, the score spread)
  * - portal/history.html reads results from totals and never prints a voter's name
- * - portal/js/standards.js saves no per-voter records and deletes every ballot at the end
+ * - portal/js/standards.js saves no per-voter records and deletes every ballot at the end, and the photo deck with them
  * db.js and the history script run in a vm with no Firebase, so nothing touches the live database.
  * All names are invented.
  * Usage: node scripts/secret-ballot-tests.js
@@ -235,7 +235,8 @@ function runFinish(tree, failPath, code) {
 }
 function liveTree() {
   return {
-    sessions: { S1: { meta: { status: 'ended', createdAt: 1, endedAt: '2026-11-09T20:00:00.000Z', sessionType: 'regular' }, pollOrder: ['P1', 'P2'], polls: {
+    sessions: { S1: { meta: { status: 'ended', createdAt: 1, endedAt: '2026-11-09T20:00:00.000Z', sessionType: 'regular' }, pollOrder: ['P1', 'P2'],
+      roster: [{ number: 1, name: 'Casey Rowe', photo: 'data:image/jpeg;base64,AAAA', gpa: '3.4', major: 'Civil', heardVia: 'a friend' }], polls: {
       P1: { name: 'Bid: Casey Rowe', type: 'rush_bid', status: 'open', votes: { u1: { vote: 'yes' }, u2: { vote: 'no' }, u3: { vote: 'yes' } }, hasVoted: { u1: true, u2: true, u3: true }, progress: { u1: { answered: 1 } } },
       P2: { name: 'Motion', type: 'motion', status: 'closed', aggregation: { yes: 2, no: 1, abstain: 0, totalVoters: 3 }, votes: { u1: { vote: 'yes' }, u2: { vote: 'yes' }, u3: { vote: 'no' }, u4: { vote: 'yes' } }, hasVoted: { u4: true } },
       P3: { name: 'Off the queue', type: 'motion', status: 'open', votes: { u5: { vote: 'no' } }, hasVoted: { u5: true } },
@@ -258,6 +259,8 @@ var asyncTests = runFinish(liveTree()).then(function (r) {
     return u.hasOwnProperty(b + 'votes') && u[b + 'votes'] === null && u[b + 'hasVoted'] === null && u[b + 'progress'] === null && u[b + 'status'] === 'closed'; }),
     'the same write deletes every poll\'s ballots, who voted and progress, and closes the poll');
   eq(u['sessions/S1/polls/P1/aggregation'], h.polls.P1.aggregation, 'the poll keeps the same totals as history');
+  eq(u['sessions/S1/roster'], null, 'the same write deletes the deck with the photos, grades and test results');
+  ok(!/base64|3\.4|Civil|a friend/.test(JSON.stringify(h)), 'and nothing of it goes into the history');
   ok(!u.hasOwnProperty('sessionByCode/ABCD') && r.calls[1] && r.calls[1].tx === 'sessionByCode/ABCD' && r.calls[1].value === null, 'the code is released after the write');
   var t = liveTree(); t.sessionByCode.ABCD = 'S2';
   return runFinish(t);
@@ -270,7 +273,7 @@ var asyncTests = runFinish(liveTree()).then(function (r) {
   var u = r.calls[0] || {};
   ok(r.ok && !u.hasOwnProperty('sessionHistory/S1') && u.hasOwnProperty('sessionHistory/S1/polls/P2') && !u.hasOwnProperty('sessionHistory/S1/polls/P1'),
     'finishing again keeps the saved history (name, label) and adds only the polls it is missing');
-  ok(u['sessions/S1/polls/P1/votes'] === null && u['sessions/S1/polls/P2/votes'] === null, 'and still deletes every ballot left');
+  ok(u['sessions/S1/polls/P1/votes'] === null && u['sessions/S1/polls/P2/votes'] === null && u['sessions/S1/roster'] === null, 'and still deletes every ballot left, and the deck');
   return runFinish(liveTree(), 'S1/polls');
 }).then(function (r) {
   ok(!r.ok && r.calls.length === 0 && /the session could not be read, so nothing was saved or deleted/.test(r.err),

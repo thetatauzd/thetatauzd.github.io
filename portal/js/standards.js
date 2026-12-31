@@ -970,7 +970,8 @@
 
   // Secret ballot: finishes ending a session in ONE atomic write: its history (totals only) is
   // saved and every poll's ballots and who-voted list (hasVoted, progress) are deleted, so the
-  // record and the deletion can never come apart. Nothing is written if the session cannot be
+  // record and the deletion can never come apart. The slide deck (roster: photos, grades, test
+  // results) goes with them: only a running vote shows it. Nothing is written if the session cannot be
   // read. Safe to run again: a saved history is kept (with any rename or label) and only the polls
   // it is missing are added. The code is released after that, and only while it still points at
   // this session, so until then the job can be finished by pressing End session again, reloading
@@ -988,6 +989,7 @@
         var updates = {};
         var savedPolls = (saved && saved.polls) || {};
         if (!saved) updates['sessionHistory/' + sid] = snap;
+        updates['sessions/' + sid + '/roster'] = null;
         built.pollIds.forEach(function(pid) {
           var base = 'sessions/' + sid + '/polls/' + pid;
           updates[base + '/votes'] = null;
