@@ -828,7 +828,7 @@ the carry box is off (unticked, or no `finance`) and the preview found brothers 
 
 **The next term is not typed.** It is `OpsCore.nextTerm(currentTerm)`, shown as "Spring 2027 (S27)", and its label is
 `OpsCore.termName`. From its first day (`OpsCore.termDue(currentTerm, today)`: January 1 or August 1) until Start this page and portal
-Home (for `settings` holders and admins) say "Spring 2027 has not been started yet." Starts and Ends start on a suggestion
+Home (for admins, and for `settings` holders who also hold `members`, since Start needs both) say "Spring 2027 has not been started yet." Starts and Ends start on a suggestion
 (`OpsCore.termDateDefaults(id)`). Preview and Start refuse with the sentence of `OpsCore.termDatesProblem({ id, start, end })`,
 which names the day that is wrong: Starts in January to May or August to December of that term, Ends after it in the same half year. So the
 service date checks (`OpsCore.serviceDateProblem`) always have a lower bound in the new term. **Change the dates** saves `terms/{current}/startDate`

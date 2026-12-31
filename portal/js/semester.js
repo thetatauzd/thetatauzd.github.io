@@ -522,7 +522,7 @@
       var d = dir[c.uid] || {}, grad = C.alumniBeforeGrad(c, (profiles || {})[c.uid], id);
       return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + esc(d.name || 'Unknown account') + '</span>' +
         '<span class="stack-row-key"><span class="chip chip--' + (grad ? 'warn' : 'info') + '">' + esc(statusLabel(c.to)) + '</span></span></div>' +
-        '<div class="stack-row-meta"><span>Now ' + esc(statusLabel(c.from)) + '</span><span>' + esc(WHY[c.why] || c.why) + (c.since ? ' ' + esc(fmtDate(c.since)) : '') + '</span></div>' +
+        '<div class="stack-row-meta"><span>Now ' + esc(statusLabel(c.from)) + '</span><span>' + esc(WHY[c.why] || c.why) + (c.since ? ' ' + esc(fmtDate(new Date(c.since))) : '') + '</span></div>' +
         (grad ? '<p class="stack-row-note">Their profile says they graduate in ' + esc(C.termName(grad)) + '. Leaving before graduation is an Early Alumnus vote with its fee: check with them before Start.</p>' : '') + '</li>';
     }).join('') + '</ul>';
   }
@@ -873,7 +873,7 @@
           var who = C.nameKey((dir[uid] || {}).name || uid);
           Object.keys(pair[1][uid]).forEach(function (id) {
             var p = pair[1][uid][id]; if (!p || !p.data) return;
-            zip.file(pair[0] + '/' + who + '/' + (p.createdAt || '').slice(0, 10) + '_' + id + '.jpg', p.data.split(',')[1], { base64: true }); n++;
+            zip.file(pair[0] + '/' + who + '/' + (p.createdAt ? C.ymd(new Date(p.createdAt)) : '') + '_' + id + '.jpg', p.data.split(',')[1], { base64: true }); n++;
           });
         });
       });

@@ -266,7 +266,7 @@
     $('apply-list').innerHTML = changes.length ? changes.map(function (c) {
       // "Graduating" before the graduation term on his profile: leaving early is an Early Alumnus vote (as the Start preview shows it)
       var grad = C.alumniBeforeGrad(c, data.profiles[c.uid], T);
-      var meta = '<span>Now ' + esc(statusLabel(c.from)) + '</span><span>' + esc(C.cap(WHY[c.why] || c.why)) + (c.since ? ' ' + esc(C.shortDate(c.since)) : '') + '</span>';
+      var meta = '<span>Now ' + esc(statusLabel(c.from)) + '</span><span>' + esc(C.cap(WHY[c.why] || c.why)) + (c.since ? ' ' + esc(C.shortDate(new Date(c.since))) : '') + '</span>';
       var note = grad ? '<p class="stack-row-note">The profile says graduation is in ' + esc(C.termName(grad)) + '. Leaving before graduation is an Early Alumnus vote with its fee: check with the brother before ' + (phase === 'before' ? 'Start' : 'you apply it') + '.</p>' : '';
       var btn = phase === 'during' && isAdmin() ? '<div class="bu-actions"><button type="button" class="btn apply-btn" data-uid="' + esc(c.uid) + '">Apply</button></div>' : '';
       return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + who(c.uid) + '</span><span class="stack-row-key">' + pill(statusLabel(c.to), grad ? 'warn' : 'info') + '</span></div>' +
@@ -306,7 +306,7 @@
       var r = row.record, uid = row.uid, approved = r && r.decision === 'approved';
       var key = r ? pill(approved ? 'Approved' : 'Denied', approved ? 'good' : 'bad') : pill('To decide', 'warn');
       var meta = [];
-      if (row.requestedAt) meta.push('Asked ' + C.shortDate(row.requestedAt));
+      if (row.requestedAt) meta.push('Asked ' + C.shortDate(new Date(row.requestedAt)));
       meta.push('Now ' + statusLabel((dir[uid] || {}).status));
       if (r) meta.push('Meeting ' + C.fmtDate(r.meetingDate));
       if (r && r.decidedByName) meta.push('By ' + r.decidedByName);
@@ -338,7 +338,7 @@
   function sentText(uid) {
     var up = data.updates[uid];
     if (!hasUpdate(up)) return 'Not sent';
-    return (up.status ? statusLabel(up.status) : 'Sent') + (up.submittedAt ? ', ' + C.shortDate(up.submittedAt) : '') + (up.earlyAlum === true ? ' · Early Alumnus asked' : '');
+    return (up.status ? statusLabel(up.status) : 'Sent') + (up.submittedAt ? ', ' + C.shortDate(new Date(up.submittedAt)) : '') + (up.earlyAlum === true ? ' · Early Alumnus asked' : '');
   }
 
   /** The update form for somebody else, with what they sent in it. */
@@ -385,7 +385,7 @@
       .sort(function (a, b) { return at[b.uid] - at[a.uid] || a.i - b.i; }).map(function (x) { return x.uid; });
     $('sent-list').innerHTML = list.length ? list.map(function (uid) {
       var up = data.updates[uid], now = (dir[uid] || {}).status || 'active';
-      var meta = ['Sent ' + (at[uid] ? C.shortDate(up.submittedAt) : 'on a day not recorded')];
+      var meta = ['Sent ' + (at[uid] ? C.shortDate(new Date(up.submittedAt)) : 'on a day not recorded')];
       if (up.earlyAlum === true) meta.push('Asks for Early Alumnus');
       if (up.status && up.status !== now) meta.push('Now ' + statusLabel(now));
       if (enteredBy(uid)) meta.push('Entered by ' + enteredBy(uid));
@@ -713,7 +713,7 @@
     else if (it.result === 'changed since') key = pill('Another name on the row now: not written', 'bad');
     else if (!it.nameOk) key = pill('Another name on the list', 'warn');
     var meta = ['On the Brother List as ' + (it.listName.trim() || 'no name')];
-    if (it.mark) meta.push('Last sent ' + C.shortDate(it.mark.sentAt) + (it.mark.sentByName ? ' by ' + it.mark.sentByName : ''));
+    if (it.mark) meta.push('Last sent ' + C.shortDate(new Date(it.mark.sentAt)) + (it.mark.sentByName ? ' by ' + it.mark.sentByName : ''));
     return '<li class="stack-row bl-row" data-uid="' + esc(it.uid) + '"><div class="stack-row-head"><span class="stack-row-title">' + who(it.uid) + '</span>' +
       (key ? '<span class="stack-row-key">' + key + '</span>' : '') + '</div><div class="stack-row-meta">' + meta.map(function (m) { return '<span>' + esc(m) + '</span>'; }).join('') + '</div>' +
       (it.nameOk ? '' : '<p class="stack-row-note bl-warn">This Brother List row has another name. Its boxes start unticked: tick a box only if it is the right brother.</p>') +
@@ -740,7 +740,7 @@
         body += '<h3 class="bl-sub">Already sent</h3><ul class="stack-list bl-sent">' + bl.sent.map(function (x) {
           var fields = Object.keys(x.mark.fields || {}).filter(function (f) { return LIST_LABEL[f]; }).map(function (f) { return LIST_LABEL[f]; });
           return '<li class="stack-row"><div class="stack-row-head"><span class="stack-row-title">' + who(x.uid) + '</span><span class="stack-row-key">' + pill('Sent', 'good') + '</span></div>' +
-            '<div class="stack-row-meta"><span>' + esc('Last sent ' + C.shortDate(x.mark.sentAt) + (x.mark.sentByName ? ' by ' + x.mark.sentByName : '')) + '</span>' + (fields.length ? '<span>' + esc(fields.join(', ')) + '</span>' : '') + '</div></li>';
+            '<div class="stack-row-meta"><span>' + esc('Last sent ' + C.shortDate(new Date(x.mark.sentAt)) + (x.mark.sentByName ? ' by ' + x.mark.sentByName : '')) + '</span>' + (fields.length ? '<span>' + esc(fields.join(', ')) + '</span>' : '') + '</div></li>';
         }).join('') + '</ul>';
       }
     }
@@ -874,7 +874,7 @@
     everyoneUids().forEach(function (uid) {
       var d = dir[uid] || {}, up = hasUpdate(data.updates[uid]) ? data.updates[uid] : {}, away = up.away && typeof up.away === 'object' ? up.away : {};
       var ea = data.earlyAlum[uid] || {}, rec = data.records[uid] || {}, prof = data.profiles[uid] || {};
-      rows.push([name(uid), d.rollNumber || '', statusLabel(d.status), up.submittedAt ? C.ymd(up.submittedAt) : '', up.status ? statusLabel(up.status) : '',
+      rows.push([name(uid), d.rollNumber || '', statusLabel(d.status), up.submittedAt ? C.ymd(new Date(up.submittedAt)) : '', up.status ? statusLabel(up.status) : '',
         away.where, away.org, away.leaveDate, away.returnDate, away.distance, up.earlyAlum === true ? 'Yes' : '', ea.decision ? C.cap(ea.decision) : '', ea.meetingDate,
         C.cap(enteredBy(uid)), prof.major, prof.minor, C.gradText(prof.gradTerm), typeof rec.gpa === 'number' ? rec.gpa : '', rec.phone, rec.schoolEmail,
         rec.personalEmail, rec.birthday, prof.linkedin, prof.resumeUrl, prof.societies, prof.bio].map(C.sheetCell));

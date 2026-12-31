@@ -104,11 +104,12 @@
       var svc = C.serviceSummary(facts.service, S, { pnm: isPnm, term: ctx.term });
       tiles.push(['Service', !owes ? svc.approvedHours + ' h' : C.isClosedTerm(ctx.pnmRec) ? svc.approvedHours + ' of ' + svc.hoursRequired + ' h' : C.serviceProgress(svc, ' h')]);
       $('m-svc').textContent = owes ? svc.approvedHours + ' of ' + svc.hoursRequired + ' h' + (svc.kinds ? ' (' + C.serviceKindsText(svc) + ')' : '') + (svc.eventsRequired > 0 ? ' · ' + svc.distinctEvents + ' of ' + svc.eventsRequired + ' events' : '') : svc.approvedHours + ' h, none owed';
+      var seesPhotos = uid === me.uid || PortalOps.hasPerm(me, 'service') || PortalOps.hasPerm(me, 'pledges');   // as the rules have it
       var canEdit = PortalOps.hasPerm(me, 'service'), events = S.policy.service.eventsRequired > 0;   // only a semester that asks for a number of events shows them
       var es = svc.entries.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
       $('m-service').innerHTML = es.length ? es.map(function (e) {
         return '<div class="req-card"><div class="req-head"><strong>' + esc(e.eventName || '') + '</strong>' + pill(e.hours + ' h') + pill(e.status, statusCls(e.status)) + '</div><div class="pick-sub">' + esc(fmtDate(e.date)) + (C.serviceKind(e.kind) ? ' · ' + e.kind : '') + (e.vouchedBy ? ' · vouched by ' + esc(e.vouchedBy) : '') + (e.reviewedByName ? ' · ' + esc(e.reviewedByName) : '') + '</div>' +
-          (e.reviewNote ? '<div class="req-note">' + esc(e.reviewNote) + '</div>' : '') + PortalPhotos.buttonsHtml('service', term, uid, e.photoIds) +
+          (e.reviewNote ? '<div class="req-note">' + esc(e.reviewNote) + '</div>' : '') + (seesPhotos ? PortalPhotos.buttonsHtml('service', term, uid, e.photoIds) : '') +
           (canEdit && e.status === 'approved' ? '<div class="req-actions">' + (events ? '<label class="check-line" style="margin:0;"><input type="checkbox" class="sv-ev" data-id="' + esc(e.key) + '"' + (e.countsAsEvent ? ' checked' : '') + '> counts as a service event</label>' : '') + '<select class="field sv-k" data-id="' + esc(e.key) + '" aria-label="Internal or external?" style="max-width:150px;">' + [['', 'Not marked'], ['external', 'External'], ['internal', 'Internal']].map(function (o) { return '<option value="' + o[0] + '"' + (C.serviceKind(e.kind) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select><input class="field sv-h" data-id="' + esc(e.key) + '" type="number" step="0.25" min="0" value="' + esc(e.hours) + '" style="max-width:90px;"><button type="button" class="btn ghost btn-small sv-save" data-id="' + esc(e.key) + '">Save</button></div>' : (events && e.countsAsEvent ? pill('service event', 'good') : '')) + '</div>';
       }).join('') : '<p class="section-empty">Nothing logged this term.</p>';
       PortalPhotos.wire($('m-service'));
@@ -156,7 +157,7 @@
     $('m-pd-count').textContent = !pd.applies ? '' : owes ? pd.approvedHours + ' of ' + pd.hoursRequired + ' h' : pd.approvedHours + ' h, none owed';
     box.innerHTML = pd.entries.length ? pd.entries.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); }).map(function (e) {
       return '<div class="req-card"><div class="req-head"><strong>' + esc(e.title || e.kindLabel || '') + '</strong>' + pill(e.hours + ' h') + pill(e.status, statusCls(e.status)) + '</div><div class="pick-sub">' + esc([e.title ? e.kindLabel : '', fmtDate(e.date), e.vouchedBy ? 'vouched by ' + e.vouchedBy : '', e.reviewedByName].filter(Boolean).join(' · ')) + '</div>' +
-        (e.reviewNote ? '<div class="req-note">' + esc(e.reviewNote) + '</div>' : '') + PortalPhotos.buttonsHtml('pd', t, uid, e.photoIds) +
+        (e.reviewNote ? '<div class="req-note">' + esc(e.reviewNote) + '</div>' : '') + (canEdit || uid === me.uid ? PortalPhotos.buttonsHtml('pd', t, uid, e.photoIds) : '') +
         (canEdit && e.status === 'approved' ? '<div class="req-actions"><input class="field pd-h" aria-label="Hours" type="number" step="0.25" min="0" max="24" inputmode="decimal" value="' + esc(e.hours) + '" style="max-width:90px;"><button type="button" class="btn ghost btn-small pd-save" data-id="' + esc(e.key) + '">Save</button></div>' : '') + '</div>';
     }).join('') : '<p class="section-empty">Nothing logged this term.</p>';
     PortalPhotos.wire(box);

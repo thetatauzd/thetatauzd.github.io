@@ -56,7 +56,7 @@
     $('tr-term').textContent = labelOf(termRec, term);
     $('tr-dues-amount').textContent = money(d.amount);
     // The day brother dues were charged here: its ledger row shows only when the term record has it
-    $('tr-dues-charged').textContent = termRec.duesChargedAt ? day(termRec.duesChargedAt) : '';
+    $('tr-dues-charged').textContent = termRec.duesChargedAt ? day(new Date(termRec.duesChargedAt)) : '';
     $('tr-dues-charged-row').classList.toggle('hidden', !termRec.duesChargedAt);
     $('tr-pnm-amount').textContent = money(d.pnmAmount);
     $('tr-late-rule').textContent = (C.firstLateDay(S) === 1 ? 'Fees are late the day after the due date' : 'Fees are late ' + C.firstLateDay(S) + ' days after the due date') + '; $' + (d.lateLadder || []).join(', then $') + ' per week, then $' + d.lateAfterLadder + '/week';
