@@ -276,8 +276,11 @@
       ' If the event counts for ' + now + ': write down who was absent, reload this page, add the event and mark it again.' + (absent ? ' Absent: ' + absent + '.' : '') + (plus ? ' Added by hand: ' + plus + '.' : '');
   }
 
+  // The roll stays open here when another officer removes its event. Saved, it would bring the event back without a title or a type.
+  function removed(title) { return 'Another officer removed "' + title + '", so it cannot be saved here.'; }
   function saveAttendance() {
     if (!selected || $('btn-save-att').disabled) return;
+    if (!events[selected]) { noticeOf = selected; return setStatus('take-status', removed($('take-title').textContent), 'error'); }
     var left = $('add-uid').value;
     if (left) {   // picked, but never added: they would be missing from the roll without a word
       notSavedNow(); $('take-more').open = true;
@@ -300,7 +303,10 @@
     var btn = $('btn-save-att'); btn.disabled = true; noticeOf = id; setStatus('take-status', 'Saving…');
     var roll = sending = { id: id, marks: marks, added: added, mine: mine, asSaved: asSaved };
     renderList();   // without Remove: who is being saved is on the roll for good
-    PortalOps.requireSameTerm(term).then(function () { return PortalOps.saveAttendance(term, id, toSave, me); }).then(function () {
+    PortalOps.requireSameTerm(term).then(function () {
+      if (!events[id]) throw new Error(removed(title));   // heard of only now: a phone that was asleep
+      return PortalOps.saveAttendance(term, id, toSave);
+    }).then(function () {
       // Whoever was left unmarked is stored as absent: show them so, or it would look like somebody else's change (catchUp).
       Object.keys(toSave).forEach(function (u) { if (roll.marks[u] === as[u]) roll.marks[u] = toSave[u]; delete roll.added[u]; });
       if (selected === id) asSaved = Object.assign({}, toSave);
@@ -317,10 +323,14 @@
   function lockEdit(on) { $('btn-ed-save').disabled = $('btn-ed-delete').disabled = on; }
   function saveEventEdit() {
     if (!selected || $('btn-ed-save').disabled) return;
-    var id = selected, title = $('ed-title').value.trim(); if (!title) return setStatus('ed-status', 'Give it a title.', 'error');
+    if (!events[selected]) return setStatus('ed-status', removed($('take-title').textContent), 'error');
+    var id = selected, was = events[id].title, title = $('ed-title').value.trim(); if (!title) return setStatus('ed-status', 'Give it a title.', 'error');
     var patch = { title: title, date: $('ed-date').value || null, time: $('ed-time').value || null, type: $('ed-type').value, updatedBy: me.uid, updatedAt: new Date().toISOString() };
     lockEdit(true); setStatus('ed-status', 'Saving…');
-    PortalOps.requireSameTerm(term).then(function () { return PortalOps.db.ref('events/' + term + '/' + id).update(patch); }).then(function () {
+    PortalOps.requireSameTerm(term).then(function () {
+      if (!events[id]) throw new Error(removed(was));
+      return PortalOps.db.ref('events/' + term + '/' + id).update(patch);
+    }).then(function () {
       setStatus('ed-status', selected === id ? 'Saved.' : 'Saved "' + title + '".', 'success');
       PortalOps.logChange(term, 'event', id, 'Edited event "' + title + '" (' + patch.type + ', ' + (patch.date || 'no date') + ')', me);
       if (selected === id) select(id);
@@ -329,7 +339,8 @@
   }
   function deleteEvent() {
     if (!selected || $('btn-ed-delete').disabled) return;
-    var ev = events[selected] || {};
+    var ev = events[selected];
+    if (!ev) return setStatus('ed-status', 'Another officer already removed "' + $('take-title').textContent + '".', 'error');
     var msg = ev.recorded ? 'Remove "' + ev.title + '" AND the attendance taken for it? Demerits from it disappear.' : 'Remove "' + ev.title + '"?';
     var nFlags = Object.keys(flags[selected] || {}).length;
     if (nFlags > 0) msg += '\n\n' + nFlags + ' excuse request' + (nFlags === 1 ? ' is' : 's are') + ' filed for this event. They and their photos stay on file.';

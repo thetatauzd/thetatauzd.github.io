@@ -111,6 +111,7 @@ it to Lock In would credit it twice).
   exactly the people on that night's roll; brothers who became active later are not added as absent. Somebody who was there but is not on
   the list (approved too late, on co-op, just initiated): open **Somebody missing from this list?** under the names, pick them, press
   **Add to the roll**, then **Save attendance**. Before saving, **Remove** takes them off again; after saving they stay on the roll.
+- "Another officer removed ...": the event is gone, so its roll cannot be saved. If it was a mistake, add the event again and take the roll.
 - Removing an event also removes its attendance (demerits from it disappear). If excuses were filed for it, the
   confirm says so; the excuses and their photos stay on file.
 - Never take roll for the same event on two phones at once. When another officer corrects a roll you have open, your page
@@ -129,6 +130,7 @@ The page is called **Demerits** in the menu. ("Standards Board" still means the 
 3. Tick routine requests and press **Approve** (or **Deny**) in the bar at the bottom, or approve and deny one at a time. Add a note when you deny.
 4. Sickness: the "no doctor's note" pill means the bylaws want a note.
 5. "Unlisted event": pick the real event in **Link to an event…** before approving, or the approval can't count.
+6. "... was taken back or already decided": the page was old. That request was left as it is, and the list is up to date again.
 
 **Adjustments**: always give a reason. Credits are negative (sober monitoring), hearing demerits positive. Halves work (4.5), here and
 for the roll-over. Do not enter
@@ -548,11 +550,12 @@ and the sections follow what your capability may read.
   change it on the Family Tree. A brother whose roll number is missing or mistyped shows no class. You can search a class.
 - **Portal links**: change the links on Home that leave the portal (the Suggestion Box, the Standards forms, the bylaws, CMT).
   The portal's own pages are on Home by themselves and are not added here.
-- **Delete** (User Management) removes the account, his directory entry, his private member record (GPA, phone,
-  emails, birthday), his profile, his photo and the uploaded resume. If the resume file could not be removed, the page
+- **Delete** (User Management) refuses while a member owes money this semester and names the amount (a waiting sign-up can always be deleted): record or waive it on the
+  Treasurer page first, since a deleted account is no longer listed there. Then it removes the account, the directory entry, the
+  private member record (GPA, phone, emails, birthday), the profile, the photo and the uploaded resume. If the resume file could not be removed, the page
   says so: in the folder "Resume bank" in regent@'s Drive, stop sharing the file first, then delete it (a file in the trash still
   opens for whoever has its link). Everything else stays: his ledger, attendance, status history, semester updates,
-  officer marks (`updateMarks`), Early Alumnus decisions and sign-up autofill entries (`roster`, `rosterByName`). There is no undo.
+  officer marks (`updateMarks`) and Early Alumnus decisions. There is no undo.
 - After changing what a position can do on Chapter Settings, press **Recompute permissions from positions** on User
   Management (or re-save each holder). Until then they keep their old permissions.
 - **Newsletters**: publish an issue (Drive link), **Send me a test**, then **Email subscribers** (at most 90 emails
@@ -570,8 +573,8 @@ and the sections follow what your capability may read.
   the Standards Chair are admins through their positions (assign the position on User Management; removing it
   removes admin). The only other admin should be the Technology Chair, made admin by hand: User Management → Edit
   → **Make admin** (any admin can make or remove an admin there, but not remove their own).
-- If you change code or CSS, bump the `?v=` cache number on every portal page (CLAUDE.md → Every change), and ship it
-  through a GitHub pull request.
+- If you change code or CSS, run `node scripts/site-parts.js` (it raises the `?v=` cache number on every portal page, CLAUDE.md → Every
+  change), and ship it through a GitHub pull request.
 - Follow `semester-checklist.md` each semester, and its admin-succession section before you graduate.
 
 ---
@@ -585,7 +588,7 @@ and the sections follow what your capability may read.
 - **Weekly form** (pledges): tick the brothers you had a coffee chat with and the events you went to, one form for each week. You can send it again to change it.
 - **Chapter minutes** (brothers): what is coming up, the forms due soon, what happened at each chapter, and every form and link by week.
 - **Request an excuse** (brothers): tick every event it covers. For partial absences choose *Arriving late* or *Leaving early*
-  (you'll be marked present). Send it 24 h ahead. For sickness the bylaws ask for a doctor's note; a photo of it is optional. Take it back while it is pending. Only you,
+  (you'll be marked present). Send it 24 h ahead. For sickness the bylaws ask for a doctor's note; a photo of it is optional. Take it back while it is pending; its photos are deleted with it. Only you,
   the exec officers and admins can read your reason.
 - **Log service hours**: type the event name, hours (up to 24), internal or external, and date (not in the future, not before the term
   started), add a photo or who can vouch for you. Take it back while it is pending.

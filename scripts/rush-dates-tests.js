@@ -171,6 +171,27 @@ function saved(o) { return Object.assign({ isOpen: false, nextSemester: 'Spring 
   eq('Website: an open rush needs a title, with today\'s semester as the example', w.text('site-status'), 'Give the open rush a title (for example "Fall 2027 Rush").');
   eq('Website: the button for the Fall 2026 cards is gone', [w.$('btn-load-static'), /Fall 2026/.test(read('portal/site-admin.html') + read('portal/js/site-admin.js'))], [null, false]);
 
+  // Saved before the saved content is in: empty boxes would go over the whole rush page, with no way back.
+  async function late(how) {
+    var full = saved({ isOpen: true, interestFormUrl: 'https://forms.gle/example', heroAlt: '', events: [{ title: 'Info Night', detail: 'January 19', inviteOnly: false }] });
+    var db = makeDb({ users: { AD: { name: 'Ada Example', role: 'admin' } }, site: { rush: full, rushPictures: { hero: JPG, events: { 0: JPG } } } }), me = { uid: 'AD', name: 'Ada Example', role: 'admin' };
+    db[how] = function (kind, path) { return kind === 'once' && path === 'site/rushPictures'; };
+    return P.open('site-admin', db, 'AD', { now: '2027-01-20T15:00:00Z', auth: { requireAdmin: function () { return Promise.resolve(me); } } });
+  }
+  function off(p) { return ['btn-save', 'btn-clear', 'btn-add-event', 'f-title', 'f-hero'].map(function (id) { return p.$(id).disabled; }); }
+  var OFF = [true, true, true, true, true], ON = [false, false, false, false, false];
+  w = await late('stalled'); var site = w.db.get('site');
+  eq('Website: a slow connection: nothing can be typed, saved, cleared or added yet, and it says that it is loading', [off(w), w.text('site-status')], [OFF, 'Loading…']);
+  await w.click('btn-save');
+  eq('Website: ... a press on Save that gets through writes nothing', [w.db.get('site'), w.text('site-status')], [site, 'Still loading what is saved. Wait a moment.']);
+  w.db.resume(); await P.settle();
+  eq('Website: ... then the saved content is there, and everything works', [off(w), w.text('site-status'), boxes(w), w.all('.site-event').length], [ON, '', [true, 'Spring 2027 Rush', 'Spring 2027'], 1]);
+  await w.click('btn-save'); var kept = w.db.get('site'); delete site.rush.updatedAt; delete kept.rush.updatedAt;
+  eq('Website: ... and Save keeps it all, the pictures too', [kept, w.text('site-status').slice(0, 6)], [site, 'Saved.']);
+  w = await late('fails'); site = w.db.get('site');
+  eq('Website: what is saved cannot be read: everything stays off, no box shows a default as if it were saved, and it says what to do', [off(w), w.$('f-title').value, w.text('site-status')], [OFF, '', 'Could not load what is saved. Reload the page to try again.']);
+  await w.click('btn-save'); eq('Website: ... and nothing can be written', [w.db.get('site'), w.text('site-status')], [site, 'Could not load what is saved. Reload the page to try again.']);
+
   // ── Gray examples in the officer forms ──
   async function marshal(term) {
     var p = await P.open('marshal', makeDb({ users: { AD: { name: 'Ada Example', role: 'admin' } }, directory: { AD: { name: 'Ada Example', status: 'active' } }, settings: { currentTerm: term } }), 'AD');

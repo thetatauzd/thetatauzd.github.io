@@ -1,20 +1,20 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <!-- part:portal-head Session History | Brother Portal -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Session History | Brother Portal</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=109"></script>
+  <script src="js/wall.js?v=115"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=109">
-  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-  <meta http-equiv="Pragma" content="no-cache">
-  <meta http-equiv="Expires" content="0">
+  <link rel="stylesheet" href="css/portal.css?v=115">
   <style id="auth-wall">.auth-pending>header,.auth-pending>main,.auth-pending>.portal-container{display:none!important}.auth-spinner{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f5f5f5;z-index:9999}.auth-spinner .sp{width:40px;height:40px;border:4px solid #eee;border-top-color:#8B0000;border-radius:50%;animation:authspin .7s linear infinite}@keyframes authspin{to{transform:rotate(360deg)}}</style>
+  <!-- /part:portal-head -->
 </head>
 <body class="auth-pending page-history">
+  <!-- part:portal-header -->
   <div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div>
   <header class="portal-header">
     <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>ΘΤ ΖΔ Brother Portal</h1></div>
@@ -33,6 +33,7 @@
       </div>
     </div>
   </header>
+  <!-- /part:portal-header -->
 
   <main class="portal-container">
     <h1 class="page-title">Session history</h1>
@@ -42,35 +43,21 @@
     <div id="history-list"></div>
     <div id="loading" class="portal-card">Loading sessions...</div>
   </main>
+  <!-- part:portal-scripts db -->
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script async src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
-  <script src="js/firebase-config.js?v=109"></script>
-  <script src="js/auth.js?v=109"></script>
-  <script src="js/db.js?v=109"></script>
+  <script src="js/firebase-config.js?v=115"></script>
+  <script src="js/auth.js?v=115"></script>
+  <script src="js/db.js?v=115"></script>
+  <!-- /part:portal-scripts -->
   <script>
   (function() {
     'use strict';
 
     var db = firebase.database();
 
-    var TYPE_LABELS = {
-      rush_prelim:  'Rush Prelim',
-      rush_bid:     'Rush Bid',
-      motion:       'Motion',
-      pnm_vote:     'PNM Vote',
-      pnm_depledge: 'PNM De-pledge',
-      ranked:       'Ranked Scorecard',
-      regular:      'Regular Vote',
-      election:     'Election'
-    };
-    function typeLabel(t) { return TYPE_LABELS[t] || t || ''; }
-    function esc(s) {
-      return String(s == null ? '' : s).replace(/[&<>"]/g, function(c) {
-        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
-      });
-    }
+    var esc = PortalDb.esc, typeLabel = PortalDb.typeLabel;
     function lower(k) { return String(k).toLowerCase(); }
     function formatDate(d) {
       if (!d) return '—';
@@ -189,6 +176,8 @@
       if (r.kind === 'score') return signed(r.total);
       return r.stats.hasYN ? r.stats.pct + '%' : '—';
     }
+    /** A line made for the page (escaped by PortalDb.esc) as plain text again, for a title or an Excel file. */
+    function plainText(h) { return String(h).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'); }
     function roundSummaryText(r) {
       if (r.kind === 'score') {
         return signed(r.total) + ' total · avg ' + signed(Number(r.avg.toFixed(2))) + ' · ' + plural(r.count, 'ballot') +
@@ -255,7 +244,7 @@
     function renderCandidate(c) {
       var chips = c.rounds.map(function(r) {
         var outcome = roundOutcome(r);
-        return '<span class="chip rchip' + (outcome === 'pass' ? ' chip--good' : (outcome === 'fail' ? ' chip--bad' : '')) + '" title="Round ' + esc(r.round) + ': ' + esc(roundSummaryText(r)) + '">R' + esc(r.round) + ' ' + roundChipText(r) + '</span>';
+        return '<span class="chip rchip' + (outcome === 'pass' ? ' chip--good' : (outcome === 'fail' ? ' chip--bad' : '')) + '" title="Round ' + esc(r.round) + ': ' + esc(plainText(roundSummaryText(r))) + '">R' + esc(r.round) + ' ' + roundChipText(r) + '</span>';
       }).join('');
       return '<details class="cand" data-name="' + esc(c.name.toLowerCase()) + '"><summary>' +
         '<span class="cand-name">' + (c.number ? '#' + c.number + ' ' : '') + esc(c.name) + '</span>' +
@@ -404,7 +393,9 @@
       card.querySelector('.chapter-view-btn').addEventListener('click', function() {
         window.open('chapter-results?sid=' + encodeURIComponent(sid), '_blank');
       });
-      card.querySelector('.export-btn').addEventListener('click', function() { exportSessionExcel(s, sid); });
+      card.querySelector('.export-btn').addEventListener('click', function() {
+        PortalAuth.loadTool('xlsx', this).then(function(XLSX) { exportSessionExcel(XLSX, s, sid); }, function(e) { alert(e.message); });
+      });
       card.querySelector('.delete-btn').addEventListener('click', function() { deleteSession(sid, s.accessCode, card); });
       return card;
     }
@@ -443,8 +434,7 @@
 
     // ── Excel export: overview, one tab per candidate, one per other vote. Totals only. ──
 
-    function exportSessionExcel(s, sid) {
-      if (typeof XLSX === 'undefined') { alert('SheetJS not loaded.'); return; }
+    function exportSessionExcel(XLSX, s, sid) {
       var a = analyzeSession(s);
       var wb = XLSX.utils.book_new();
       var usedNames = {};
@@ -455,7 +445,6 @@
         usedNames[out] = true;
         return out;
       }
-      function plainText(h) { return String(h).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"'); }
       function ballotsOf(r) { return r.kind === 'score' ? r.count : r.stats.total; }
       // Same math as the page: with Yes/No, shares of Yes + No and other choices as not counted.
       function choiceRows(options, counts) {
@@ -559,7 +548,7 @@
         if (!profile) return;
         PortalAuth.initNav(profile);
 
-        db.ref('sessionHistory').orderByChild('endedAt').once('value', function(snap) {
+        db.ref('sessionHistory').once('value', function(snap) {
           document.getElementById('loading').classList.add('hidden');
           var data = snap.val();
           if (!data) { showEmpty(); return; }

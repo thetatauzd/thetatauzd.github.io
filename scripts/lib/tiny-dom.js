@@ -13,12 +13,15 @@ function El(doc, tag, attrs) {
   this.ownerDocument = doc; this.nodeType = 1; this.tagName = tag.toUpperCase(); this.attrs = attrs || {};
   this.childNodes = []; this.parentNode = null; this.listeners = {};
   this.value = this.attrs.value || ''; this.checked = 'checked' in this.attrs; this.disabled = 'disabled' in this.attrs;
-  this.validity = { badInput: false }; this.style = {};
+  this.validity = { badInput: false }; this.style = {}; this.scrolls = [];
 }
 El.prototype = {
   get id() { return this.attrs.id || ''; }, set id(v) { this.attrs.id = String(v); },
   get className() { return this.attrs['class'] || ''; }, set className(v) { this.attrs['class'] = String(v); },
-  get type() { return (this.attrs.type || '').toLowerCase(); },
+  get type() { return (this.attrs.type || '').toLowerCase(); }, set type(v) { this.attrs.type = String(v); },
+  get name() { return this.attrs.name || ''; },
+  get src() { return this.attrs.src || ''; }, set src(v) { this.attrs.src = String(v); },
+  get href() { return this.attrs.href || ''; }, set href(v) { this.attrs.href = String(v); },
   get textContent() { return this.childNodes.map(function (n) { return n.nodeType === 3 ? n.data : n.textContent; }).join(''); },
   set textContent(v) { this.childNodes = []; if (v !== '' && v != null) this.appendChild(new Text(String(v))); },
   get innerHTML() { return this.childNodes.map(serialize).join(''); },
@@ -37,6 +40,10 @@ El.prototype = {
   getAttribute: function (a) { return Object.prototype.hasOwnProperty.call(this.attrs, a) ? this.attrs[a] : null; },
   setAttribute: function (a, v) { this.attrs[a] = String(v); },
   removeAttribute: function (a) { delete this.attrs[a]; },
+  hasAttribute: function (a) { return Object.prototype.hasOwnProperty.call(this.attrs, a); },
+  get nextElementSibling() { var k = this.parentNode ? this.parentNode.children : []; return k[k.indexOf(this) + 1] || null; },
+  get previousElementSibling() { var k = this.parentNode ? this.parentNode.children : []; return k[k.indexOf(this) - 1] || null; },
+  click: function () { if (!this.disabled) this.fire('click'); },
   insertAdjacentHTML: function (where, html) { if (where !== 'beforeend') throw new Error('tiny-dom knows only beforeend'); parseInto(this.ownerDocument, this, String(html)); },
   appendChild: function (c) { c.parentNode = this; this.childNodes.push(c); return c; },
   removeChild: function (c) { this.childNodes.splice(this.childNodes.indexOf(c), 1); c.parentNode = null; return c; },
@@ -58,7 +65,7 @@ El.prototype = {
     for (var e = this; e; e = e.parentNode) (e.listeners[t] || []).slice().forEach(function (fn) { fn.call(e, ev); });
   },
   focus: function () { this.ownerDocument.activeElement = this; },
-  scrollIntoView: function () {}
+  scrollIntoView: function (o) { this.scrolls.push(o === undefined ? null : o); }
 };
 function serialize(n) {
   if (n.nodeType === 3) return encText(n.data);
@@ -114,4 +121,4 @@ function parseInto(doc, top0, html) {
   }
 }
 
-module.exports = { El: El, parseInto: parseInto, queryAll: queryAll };
+module.exports = { El: El, descendants: descendants, parseInto: parseInto, queryAll: queryAll };

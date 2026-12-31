@@ -62,7 +62,7 @@
       var tl = C.demeritTimeline(uid, facts, S, withAsOf(ctx, { pnm: isPnm, term: ctx.term }));
       $('m-timeline').innerHTML = tl.lines.length ? '<li class="tl-head"><span>Date</span><span>What happened</span><span class="tl-pts">Change</span><span class="tl-run">Total</span></li>' + tl.lines.map(function (l) {
         var cls = l.points > 0 ? 'plus' : (l.points < 0 ? 'minus' : 'zero');
-        return '<li><span class="tl-date">' + esc(l.date ? C.shortDate(l.date) : 'Start') + '</span><span class="tl-what">' + esc(l.label) + (l.detail ? '<span class="tl-detail">' + esc(l.detail) + '</span>' : '') + '</span><span class="tl-pts ' + cls + '">' + (l.points > 0 ? '+' : '') + l.points + '</span><span class="tl-run">' + l.running + '</span></li>';
+        return '<li><span class="tl-date">' + esc(l.date ? C.shortDate(l.date) : 'Start') + '</span><span class="tl-what">' + esc(l.label) + (l.detail ? '<span class="tl-detail">' + esc(l.detail) + '</span>' : '') + '</span><span class="tl-pts ' + cls + '">' + (l.points > 0 ? '+' : '') + esc(l.points) + '</span><span class="tl-run">' + esc(l.running) + '</span></li>';
       }).join('') : '<li class="section-empty">Nothing this term.</li>';
       var free = C.freeAbsences(dem, S);
       $('m-free').textContent = free.left + ' of ' + free.allowed + ' free chapter absences left';

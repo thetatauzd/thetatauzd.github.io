@@ -16,7 +16,12 @@
  *   - names go in as text: a candidate, option or poll named like <img src=x onerror=...> shows as typed on the card,
  *     the "Selected" and "Sending" notes and "Your vote is in", and adds no element or handler;
  *   - the term under the title is settings/currentTerm ('S27' -> 'Spring 2027') once signed in, and the date guess
- *     when it is missing or the read is refused.
+ *     when it is missing or the read is refused;
+ *   - the deck with the photos is asked for once, after the first poll's fields and status: the ballot is there without it, the
+ *     photos come in when it arrives and change nothing already done (voted, a quiz half way, a reload, another poll);
+ *   - a pledge gets one plain sentence and no code box, and nothing of a vote is read.
+ * And the Regent display (portal/regent.html + portal/js/regent.js) on the same database: it draws the poll that is up, its
+ * candidate and who has not voted, reads no ballot, and listens to one poll at a time.
  * Usage: node scripts/vote-screen-tests.js
  */
 'use strict';
@@ -26,7 +31,7 @@ var vm = require('vm');
 
 var root = path.join(__dirname, '..');
 function src(rel) { return fs.readFileSync(path.join(root, rel), 'utf8'); }
-var HTML = src('portal/voting.html'), DB_JS = src('portal/js/db.js'), VOTING_JS = src('portal/js/voting.js');
+var DB_JS = src('portal/js/db.js'), AUTH_JS = src('portal/js/auth.js');
 
 var pass = 0, fail = 0;
 function eq(name, got, want) {
@@ -36,93 +41,13 @@ function eq(name, got, want) {
 }
 process.on('unhandledRejection', function (e) { process.exitCode = 1; fail++; console.log('FAIL an unhandled rejection: ' + (e && e.stack || e)); });
 
-// ── A small tree DOM: elements and text, ids, classes, attributes, innerHTML, style, click listeners ──
-var VOID = { input: 1, img: 1, br: 1, meta: 1, link: 1, hr: 1, source: 1 };
-function decode(s) { return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'); }
-function Text(t) { this.nodeType = 3; this.data = t; this.parentNode = null; }
-function El(doc, tag, attrs) {
-  this.ownerDocument = doc; this.nodeType = 1; this.tagName = tag.toUpperCase(); this.attrs = attrs || {};
-  this.childNodes = []; this.parentNode = null; this.listeners = {}; this.style = {}; this.scrolledIntoView = 0;
-  this.value = this.attrs.value || ''; this.disabled = 'disabled' in this.attrs;
-}
-El.prototype = {
-  get id() { return this.attrs.id || ''; }, set id(v) { this.attrs.id = String(v); },
-  get type() { return (this.attrs.type || '').toLowerCase(); }, set type(v) { this.attrs.type = String(v); },
-  get className() { return this.attrs['class'] || ''; }, set className(v) { this.attrs['class'] = String(v); },
-  get textContent() { return this.childNodes.map(function (n) { return n.nodeType === 3 ? n.data : n.textContent; }).join(''); },
-  set textContent(v) { this.childNodes = []; if (v !== '' && v != null) this.appendChild(new Text(String(v))); },
-  set innerHTML(html) { this.childNodes = []; parseInto(this.ownerDocument, this, String(html)); },
-  get classList() {
-    var self = this;
-    function list() { return self.className.split(/\s+/).filter(Boolean); }
-    function set(a) { self.className = a.join(' '); }
-    return {
-      contains: function (c) { return list().indexOf(c) !== -1; },
-      add: function (c) { var a = list(); if (a.indexOf(c) === -1) a.push(c); set(a); },
-      remove: function (c) { set(list().filter(function (x) { return x !== c; })); },
-      toggle: function (c, on) { var has = list().indexOf(c) !== -1; if (on === undefined) on = !has; if (on) this.add(c); else this.remove(c); return on; }
-    };
-  },
-  getAttribute: function (a) { return Object.prototype.hasOwnProperty.call(this.attrs, a) ? this.attrs[a] : null; },
-  setAttribute: function (a, v) { this.attrs[a] = String(v); },
-  appendChild: function (c) { c.parentNode = this; this.childNodes.push(c); return c; },
-  removeChild: function (c) { this.childNodes = this.childNodes.filter(function (n) { return n !== c; }); c.parentNode = null; return c; },
-  querySelectorAll: function (sel) { return queryAll(this, sel); },
-  querySelector: function (sel) { return queryAll(this, sel)[0] || null; },
-  addEventListener: function (t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); },
-  fire: function (t, extra) {
-    var ev = { type: t, target: this, preventDefault: function () {} };
-    Object.keys(extra || {}).forEach(function (k) { ev[k] = extra[k]; });
-    var self = this;
-    (this.listeners[t] || []).slice().forEach(function (fn) { fn.call(self, ev); });
-  },
-  click: function () { if (!this.disabled) this.fire('click'); },
-  focus: function () {},
-  scrollIntoView: function () { this.scrolledIntoView++; }
-};
-function descendants(node, out) {
-  node.childNodes.forEach(function (c) { if (c.nodeType === 1) { out.push(c); descendants(c, out); } });
-  return out;
-}
-function matchSimple(el, sel) {
-  var m = /^([a-z0-9]*)((?:#[\w-]+|\.[\w-]+)*)$/i.exec(sel.trim());
-  if (!m) throw new Error('selector not supported by the test DOM: ' + sel);
-  if (m[1] && el.tagName !== m[1].toUpperCase()) return false;
-  return (m[2].match(/#[\w-]+|\.[\w-]+/g) || []).every(function (p) {
-    return p[0] === '#' ? el.id === p.slice(1) : el.classList.contains(p.slice(1));
-  });
-}
-function queryAll(scope, sel) {
-  var lists = sel.split(',').map(function (s) { return s.trim().split(/\s+/); });
-  return descendants(scope, []).filter(function (el) {
-    return lists.some(function (parts) {
-      if (!matchSimple(el, parts[parts.length - 1])) return false;
-      var i = parts.length - 2;
-      for (var a = el.parentNode; a && i >= 0 && a.nodeType === 1; a = a.parentNode) if (matchSimple(a, parts[i])) i--;
-      return i < 0;
-    });
-  });
-}
-function parseInto(doc, top0, html) {
-  html = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<script[\s\S]*?<\/script>/g, '');
-  var stack = [top0], re = /<(\/?)([a-zA-Z0-9]+)([^>]*)>|([^<]+)/g, m;
-  while ((m = re.exec(html))) {
-    var top = stack[stack.length - 1];
-    if (m[4] !== undefined) { if (m[4].trim()) top.appendChild(new Text(decode(m[4]))); continue; }
-    var tag = m[2].toLowerCase();
-    if (m[1]) { for (var i = stack.length - 1; i > 0; i--) if (stack[i].tagName === tag.toUpperCase()) { stack.length = i; break; } continue; }
-    var attrs = {}, a, are = /([\w:-]+)(?:="([^"]*)")?/g;
-    while ((a = are.exec(m[3]))) attrs[a[1]] = a[2] === undefined ? '' : decode(a[2]);
-    var el = new El(doc, tag, attrs);
-    top.appendChild(el);
-    if (!VOID[tag] && !/\/$/.test(m[3])) stack.push(el);
-  }
-}
+var DOM = require('./lib/tiny-dom.js'), El = DOM.El, queryAll = DOM.queryAll, parseInto = DOM.parseInto;
 
 // ── An in-memory firebase: once, on/off (listeners told of every change under or over their path), set, update,
 // remove, onDisconnect. world.writeMode: 'ok', 'hang' (the write never comes back, as offline), 'held' (the write lands,
 // its answer waits in world.heldWrites until the test releases it) or 'fail' (refused).
-// world.hold = { path: p, queue: [] } holds the next read of p (a slow network) until the test releases it. ──
+// world.hold = { path: p, queue: [] } holds the next read of p (a slow network) until the test releases it. world.asked is every
+// path read or listened to, in order; listening() is what is listened to now. ──
 function makeFirebase(data, world) {
   var listeners = [];
   function parts(p) { return String(p || '').split('/').filter(Boolean); }
@@ -152,17 +77,24 @@ function makeFirebase(data, world) {
   }
   function ref(p) {
     p = norm(p);
+    function read() {
+      if (world.denyRead && world.denyRead === p) return Promise.reject(new Error('PERMISSION_DENIED: test'));
+      if (world.hold && world.hold.path === p) {
+        var h = world.hold; world.hold = null;
+        return new Promise(function (res) { h.queue.push(function () { res(snap(p)); }); });
+      }
+      return new Promise(function (res) { setImmediate(function () { res(snap(p)); }); });
+    }
     return {
       child: function (c) { return ref(p + '/' + c); },
-      once: function () {
-        if (world.denyRead && world.denyRead === p) return Promise.reject(new Error('PERMISSION_DENIED: test'));
-        if (world.hold && world.hold.path === p) {
-          var h = world.hold; world.hold = null;
-          return new Promise(function (res) { h.queue.push(function () { res(snap(p)); }); });
-        }
-        return new Promise(function (res) { setImmediate(function () { res(snap(p)); }); });
+      once: function (ev, cb) {
+        world.asked.push(p);
+        var got = read();
+        if (cb) got.then(cb);
+        return got;
       },
       on: function (ev, cb) {
+        world.asked.push(p);
         var l = { path: p, cb: cb };
         listeners.push(l);
         setImmediate(function () { if (listeners.indexOf(l) !== -1) cb(snap(p)); });
@@ -183,6 +115,9 @@ function makeFirebase(data, world) {
   return {
     firebase: { database: database, auth: function () { return { currentUser: { uid: 'u-test' } }; } },
     set: function (p, v) { setRaw(p, v); notify(norm(p)); },
+    /** One write in several places, as Standards sends it: whoever listens sees all of it at once. */
+    update: function (u) { Object.keys(u).forEach(function (k) { setRaw(k, u[k]); }); Object.keys(u).forEach(function (k) { notify(norm(k)); }); },
+    listening: function () { return listeners.map(function (l) { return l.path; }); },
     get: function (p) { var v = get(p); return v == null ? null : JSON.parse(JSON.stringify(v)); }
   };
 }
@@ -200,7 +135,7 @@ function fixture() {
       meta: { status: 'active', sessionTitle: 'Spring rush', voteOptions: ['Yes', 'No', 'Abstain'] },
       currentPollIndex: 0,
       pollOrder: ['p1', 'p2', 'p3', 'p4'],
-      roster: [{ name: 'Casey Vale', number: 4 }, { name: 'Drew Ford', number: 9 }],
+      roster: [{ name: 'Casey Vale', number: 4, photo: 'casey.jpg' }, { name: 'Drew Ford', number: 9, photo: 'drew.jpg' }],
       connectedBrothers: {},
       polls: {
         p1: { name: 'Casey Vale', type: 'regular', options: ['Yes', 'No', 'Abstain'], rosterIndex: 0, status: 'upcoming' },
@@ -213,9 +148,12 @@ function fixture() {
 }
 
 /** Loads voting.html with the real db.js and voting.js (on `data`, the invented session by default; `denyRead` refuses
- *  one path's reads). Resolves once the page has started. */
-function page(data, denyRead) {
-  var world = { writeMode: 'ok', denyRead: denyRead || null };
+ *  one path's reads). o: { page: 'regent' for that page instead, me: who is signed in, mem: what this phone has saved (the
+ *  mem of an earlier page is a reload), hold: a read to hold from the start }. Resolves once the page has started. */
+function page(data, denyRead, o) {
+  o = o || {};
+  var name = o.page || 'voting', HTML = src('portal/' + name + '.html');
+  var world = { writeMode: 'ok', denyRead: denyRead || null, hold: o.hold || null, asked: [] };
   var fb = makeFirebase(data || fixture(), world);
   var doc = { readyState: 'complete', listeners: {} };
   var rootEl = new El(doc, 'html', {});
@@ -225,7 +163,7 @@ function page(data, denyRead) {
   doc.querySelectorAll = function (sel) { return queryAll(rootEl, sel); };
   doc.createElement = function (tag) { return new El(doc, tag, {}); };
   doc.addEventListener = function () {};
-  var mem = {};
+  var mem = o.mem || {};
   var ls = {
     getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
     setItem: function (k, v) { mem[k] = String(v); },
@@ -237,23 +175,28 @@ function page(data, denyRead) {
     console: { log: function () {}, error: function () {}, warn: function () {} },
     setTimeout: setTimeout, clearTimeout: clearTimeout, Promise: Promise, JSON: JSON, Object: Object, Array: Array,
     String: String, Number: Number, Math: Math, Date: Date, Error: Error, parseInt: parseInt,
-    document: doc, firebase: fb.firebase, localStorage: ls, addEventListener: function () {},
-    PortalAuth: {
-      requireAuth: function () { return Promise.resolve({ uid: 'u-test', role: 'brother', name: 'Test Brother' }); },
-      initNav: function () {}
-    }
+    document: doc, firebase: fb.firebase, localStorage: ls, addEventListener: function () {}, location: { hash: '' }
   };
+  function me() { return Promise.resolve(Object.assign({ uid: 'u-test', role: 'brother', name: 'Test Brother' }, o.me)); }
+  ctx.PortalAuth = { requireAuth: me, requireRegent: me, initNav: function () {} };
   ctx.window = ctx;
   vm.createContext(ctx);
+  vm.runInContext(/  function isPledge\([\s\S]*?\n  }\n/.exec(AUTH_JS)[0] + 'PortalAuth.isPledge = isPledge;', ctx);   // the real one
   vm.runInContext(DB_JS, ctx, { filename: 'portal/js/db.js' });
-  vm.runInContext(VOTING_JS, ctx, { filename: 'portal/js/voting.js' });
+  vm.runInContext(src('portal/js/' + name + '.js'), ctx, { filename: 'portal/js/' + name + '.js' });
   function $(id) { return doc.getElementById(id); }
   var pg = {
-    $: $, fb: fb, world: world,
+    $: $, fb: fb, world: world, mem: mem,
+    text: function (id) { return $(id).textContent; },
+    /** The photo on a card inside this element ('No photo', or null without a card). */
+    photo: function (id) {
+      var box = queryAll($(id), '.candidate-photo')[0];
+      return !box ? null : box.tagName === 'IMG' ? box.getAttribute('src') : box.textContent;
+    },
     hidden: function (id) { return $(id).classList.contains('hidden'); },
     q: function (sel) { return queryAll(rootEl, sel); },
     /** Every element on the page. */
-    all: function () { return descendants(rootEl, []); },
+    all: function () { return DOM.descendants(rootEl, []); },
     /** The choice buttons on the ballot, as "label" or "label*" when marked as the pick. */
     choices: function () { return queryAll($('vote-options'), '.vote-btn').map(function (b) { return b.textContent + (b.classList.contains('voted') ? '*' : ''); }); },
     tap: function (label) {
@@ -399,7 +342,7 @@ page().then(function (pg) {
     }).then(function () {
       eq('Submit with two missing: the error says so', [pg.$('vote-error').textContent, pg.hidden('vote-error')],
         ['You must answer for all 3 candidates. 2 remaining.', false]);
-      eq('...and it is brought into view (on a phone it is below the review list)', pg.$('vote-error').scrolledIntoView > 0, true);
+      eq('...and it is brought into view (on a phone it is below the review list)', pg.$('vote-error').scrolls.length > 0, true);
       eq('...nothing was sent', pg.fb.get('sessions/s1/polls/p4/votes'), null);
     });
   });
@@ -474,6 +417,191 @@ page().then(function (pg) {
   }).then(function (pg) {
     eq('a refused read: the date guess stays, and the page still works', [pg.$('vote-term').textContent, pg.hidden('step-enter-code')], [guess, false]);
   });
+}).then(async function () {
+  // ── The ballot first, the deck with the photos after it ──
+  var DECK = 'sessions/s1/roster', YNA = ['Yes', 'No', 'Abstain'];
+  function slow(p) { return { path: p, queue: [] }; }
+  function release(hold) { hold.queue.splice(0).forEach(function (go) { go(); }); return settle(); }
+  function deckReads(pg) { return pg.world.asked.filter(function (p) { return p === DECK; }).length; }
+  function vote(pg, pid) { return pg.fb.get('sessions/s1/polls/' + pid + '/votes/u-test/vote'); }
+  function status(data, pid, to) { data.sessions.s1.polls[pid].status = to; return data; }
+
+  var deck = slow(DECK), pg = await page(status(fixture(), 'p1', 'open'), null, { hold: deck });
+  await pg.join('TEST1');
+  eq('the deck is still on its way: the ballot is there, without a photo', [pg.hidden('step-vote'), pg.text('poll-title'), pg.choices(), pg.photo('vote-options')], [false, 'Casey Vale', YNA, null]);
+  await release(deck);
+  eq('it arrives: the photo is above the same choices', [pg.photo('vote-options'), pg.choices()], ['casey.jpg', YNA]);
+  await pg.tap('Yes');
+  eq('...and the vote goes in as always', [vote(pg, 'p1'), pg.text('vote-confirm')], ['Yes', 'Your vote is in: Yes. You can change it while the poll is open.']);
+  await pg.poll('p1', 'closed'); await pg.poll('p2', 'upcoming');
+  eq('the next candidate has the photo at once', pg.photo('waiting-candidate'), 'drew.jpg');
+  await pg.poll('p2', 'open'); await pg.poll('p3', 'open'); await pg.poll('p1', 'open');
+  eq('the deck was asked for once in all', deckReads(pg), 1);
+
+  // Voted before the deck is there: it brings no fresh choices back, not in the middle of Change vote either
+  deck = slow(DECK); pg = await page(status(fixture(), 'p1', 'open'), null, { hold: deck });
+  await pg.join('TEST1'); await pg.tap('No'); await release(deck);
+  eq('voted before the deck was there: still voted, nothing to choose', [vote(pg, 'p1'), pg.choices(), !!pg.button('Change vote'), pg.hidden('vote-confirm')], ['No', [], true, false]);
+  deck = slow(DECK); pg = await page(status(fixture(), 'p1', 'open'), null, { hold: deck });
+  await pg.join('TEST1'); await pg.tap('No'); pg.button('Change vote').click(); await settle(); await release(deck);
+  eq('Change vote was pressed: the choices stay as they are, the vote that is in marked', pg.choices(), ['Yes', 'No*', 'Abstain']);
+
+  // A reload in the middle of a vote
+  var data = status(fixture(), 'p1', 'open'), first = await page(data);
+  await first.join('TEST1');
+  deck = slow(DECK); pg = await page(data, null, { mem: first.mem, hold: deck });
+  eq('a reload before voting: back on the ballot, the deck not there yet', [pg.hidden('step-vote'), pg.choices(), pg.photo('vote-options')], [false, YNA, null]);
+  await release(deck);
+  eq('...then with the photo', [pg.choices(), pg.photo('vote-options')], [YNA, 'casey.jpg']);
+  await pg.tap('Abstain');
+  deck = slow(DECK); pg = await page(data, null, { mem: first.mem, hold: deck });
+  var said = 'Your vote is in: Abstain. You can change it while the poll is open.';
+  eq('a reload after voting: it says the vote is in', [pg.text('vote-confirm'), pg.choices()], [said, []]);
+  await release(deck);
+  eq('...and the deck changes nothing there', [pg.text('vote-confirm'), pg.choices(), vote(pg, 'p1')], [said, [], 'Abstain']);
+
+  // Up next: the card and the early pick come with the deck
+  deck = slow(DECK); pg = await page(null, null, { hold: deck });
+  await pg.join('TEST1');
+  eq('an upcoming candidate before the deck is there: named, no card', [pg.hidden('step-waiting'), pg.text('waiting-next'), pg.hidden('waiting-candidate')], [false, 'Up next: Casey Vale', true]);
+  await release(deck);
+  eq('...then the card, with the choices to pick early', [pg.photo('waiting-candidate'), pg.q('#waiting-candidate .vote-btn').length, pg.hidden('waiting-next')], ['casey.jpg', 3, true]);
+  pg.q('#waiting-candidate .vote-btn')[1].click(); await settle(); await pg.poll('p1', 'open');
+  eq('...and the early pick is sent when the poll opens', vote(pg, 'p1'), 'No');
+
+  // A self-paced quiz: the step that is up is drawn again in its place
+  data = fixture(); data.sessions.s1.currentPollIndex = 3; status(data, 'p4', 'open');
+  deck = slow(DECK); pg = await page(data, null, { hold: deck });
+  await pg.join('TEST1');
+  eq('a quiz without the deck yet: the first candidate can be rated', [pg.q('.candidate-name')[0].textContent, pg.photo('vote-options'), pg.choices().length], ['Casey Vale', 'No photo', 5]);
+  await pg.tap('+2'); await release(deck);
+  eq('the deck arrives at the second: still the second, now with number and photo', [pg.q('.candidate-name')[0].textContent, pg.photo('vote-options'), pg.q('.quiz-counter')[0].textContent],
+    ['#9  Drew Ford', 'drew.jpg', '2 of 3  ·  1 rated']);
+  await pg.tap('-1'); await pg.tap('0'); pg.$('btn-submit-scorecard').click(); await settle();
+  eq('...and every rating goes in, the one from before too', vote(pg, 'p4'), { 'Casey Vale': 2, 'Drew Ford': -1, 'Robin Hale': 0 });
+
+  // The deck arrives after the poll changed
+  deck = slow(DECK); pg = await page(status(fixture(), 'p1', 'open'), null, { hold: deck });
+  await pg.join('TEST1'); await pg.poll('p1', 'closed'); await pg.poll('p2', 'open'); await release(deck);
+  eq('the deck arrives one poll later: the photo of the one that is up', [pg.text('poll-title'), pg.photo('vote-options'), pg.choices()], ['Drew Ford', 'drew.jpg', YNA]);
+  deck = slow(DECK); pg = await page(status(fixture(), 'p1', 'open'), null, { hold: deck });
+  await pg.join('TEST1'); await pg.poll('p3', 'open'); await release(deck);
+  eq('...a motion is up by then: no card, the same choices', [pg.text('poll-title'), pg.photo('vote-options'), pg.choices()], ['Motion to approve the spring calendar', null, YNA]);
+  // ...and while the page is asking whether this phone has voted: nothing of the next poll may be drawn or sent before it opens
+  data = status(fixture(), 'p1', 'open'); deck = slow(DECK);
+  pg = await page(data, null, { hold: deck, mem: { pending_s1_p2: JSON.stringify({ choice: 'Yes' }) } });
+  await pg.join('TEST1');
+  var voted = pg.world.hold = slow('sessions/s1/polls/p1/hasVoted/u-test');
+  await release(deck); await pg.poll('p1', 'closed'); await pg.poll('p2', 'upcoming'); await release(voted);
+  eq('the next candidate is up by the answer: the early pick saved for that poll is not sent before it opens', vote(pg, 'p2'), null);
+  await pg.poll('p2', 'open');
+  eq('...it goes in when it opens, under the right title', [vote(pg, 'p2'), pg.text('poll-title')], ['Yes', 'Drew Ford']);
+
+  // No deck, a deck that does not load, a session without a poll yet, another session meanwhile
+  data = fixture(); delete data.sessions.s1.roster; pg = await page(data);
+  await pg.join('TEST1'); await pg.poll('p3', 'open'); await pg.tap('Yes');
+  eq('a session without a deck: a vote like any other, and the deck is not asked for again', [vote(pg, 'p3'), deckReads(pg)], ['yes', 1]);
+  pg = await page(status(fixture(), 'p1', 'open'), DECK);
+  await pg.join('TEST1');
+  eq('the deck does not load: the ballot is there without a photo', [pg.hidden('step-vote'), pg.choices(), pg.photo('vote-options')], [false, YNA, null]);
+  await pg.tap('Yes'); await pg.poll('p1', 'closed'); await pg.poll('p2', 'open'); await pg.tap('No');
+  eq('...and votes go in as always', [vote(pg, 'p1'), vote(pg, 'p2')], ['Yes', 'No']);
+  data = status(fixture(), 'p1', 'open'); data.sessionByCode.TEST2 = 's2';
+  data.sessions.s2 = { meta: { status: 'active' }, currentPollIndex: 0, pollOrder: ['q1'], roster: [{ name: 'Robin Hale', number: 1, photo: 'robin.jpg' }],
+    polls: { q1: { name: 'Robin Hale', type: 'regular', options: ['Yes', 'No'], rosterIndex: 0, status: 'open' } } };
+  deck = slow(DECK); pg = await page(data, null, { hold: deck });
+  await pg.join('TEST1'); pg.fb.set('sessions/s1/meta/status', 'ended'); await settle();
+  pg.$('btn-rejoin-ended').click(); await pg.join('TEST2'); await release(deck); await pg.poll('p1', 'closed');
+  pg.fb.set('sessions/s2/polls/q1/status', 'closed'); await settle();
+  eq('the deck of a session that is over arrives in the next one: its photos stay out', pg.photo('waiting-candidate'), 'robin.jpg');
+
+  // ── A pledge ──
+  async function pledge(me) {
+    var d = fixture(); d.sessions.s1.currentPollIndex = 0; status(d, 'p1', 'open');
+    var p = await page(d, null, { me: me, mem: { voting_session: JSON.stringify({ sid: 's1' }) } });
+    return [p.q('.portal-card').filter(function (c) { return !c.classList.contains('hidden'); }).map(function (c) { return c.textContent; }), !!p.$('access-code'), !!p.$('btn-join'),
+      p.world.asked.filter(function (x) { return /^session/.test(x); })];
+  }
+  var no = [['Voting is for brothers.'], false, false, []];
+  eq('a pledge who opens the page: one sentence, no code box, and nothing of a vote is read, also with a session saved on the phone', await pledge({ role: 'pnm', status: 'pnm' }), no);
+  eq('...the same with only the status, or only the old role', [await pledge({ role: 'brother', status: 'pnm' }), await pledge({ role: 'pnm' })], [no, no]);
+  eq('a brother and an admin go on as before', [(await pledge({ role: 'brother', status: 'active' })).slice(1, 3), (await pledge({ role: 'admin', status: 'pnm' })).slice(1, 3)], [[true, true], [true, true]]);
+}).then(async function () {
+  // ── The Regent display ──
+  function crowd() {
+    var d = fixture(), s = d.sessions.s1;
+    d.users = { a: { name: 'Alex Reed' }, b: { name: 'Jo Lane' } };
+    s.connectedBrothers = { a: { online: true }, b: { online: false } };
+    s.pollOrder = ['p1', 'p2', 'p3', 'e1', 'd1'];
+    s.polls.e1 = { name: 'Regent', type: 'regular', election: true, position: 'Regent', options: ['Robin Hale', 'Kit Moss', 'Abstain'], status: 'upcoming' };
+    s.polls.d1 = { name: 'De-pledge: Drew Ford', type: 'pnm_depledge', status: 'upcoming' };
+    return d;
+  }
+  async function board(d, hold) {
+    var pg = await page(d, null, { page: 'regent', me: { role: 'admin' }, hold: hold });
+    pg.$('regent-code').value = 'test 1'; pg.$('btn-regent-join').click(); await settle();
+    return pg;
+  }
+  /** What the board shows: heading, poll, the photo, then the waiting card or the tally. */
+  function shows(pg) {
+    var card = pg.q('#regent-candidate img')[0];
+    return [pg.text('regent-heading'), pg.text('regent-poll-name'), pg.hidden('regent-candidate') ? null : card.getAttribute('src'),
+      pg.hidden('regent-live-board') ? pg.text('regent-waiting-title') : [pg.text('regent-counter')].concat(pg.q('#regent-not-voted li').map(function (l) { return l.children.map(function (c) { return c.textContent; }).join(' '); }), pg.hidden('regent-banner-complete') ? [] : ['all'])];
+  }
+  /** The polls it listens to: everything under a poll but who has voted. */
+  function polls(pg) { return pg.fb.listening().filter(function (p) { return /\/polls\//.test(p) && !/\/hasVoted$/.test(p); }).map(function (p) { return p.replace('sessions/s1/polls/', ''); }); }
+  function has(pg, pid, uid) { pg.fb.update({ ['sessions/s1/polls/' + pid + '/votes/' + uid]: { vote: 'Yes' }, ['sessions/s1/polls/' + pid + '/hasVoted/' + uid]: true }); return settle(); }
+
+  var pg = await board(crowd());
+  eq('display: the first candidate before the poll opens', [shows(pg), pg.hidden('regent-join')], [['Next poll', 'Casey Vale', 'casey.jpg', "Poll hasn't opened yet"], true]);
+  await pg.poll('p1', 'open');
+  eq('open: who has not voted', [shows(pg), pg.text('regent-not-voted-heading')], [['Current poll', 'Casey Vale', 'casey.jpg', ['0 / 2', 'Alex Reed', 'Jo Lane offline']], 'Still need to vote (2)']);
+  await has(pg, 'p1', 'a');
+  eq('a vote comes in: the count and the names follow', shows(pg)[3], ['1 / 2', 'Jo Lane offline']);
+  await has(pg, 'p1', 'b');
+  eq('everybody has voted', shows(pg)[3], ['2 / 2', 'all']);
+  pg.fb.set('sessions/s1/connectedBrothers/c', { online: true }); pg.fb.set('users/c', { name: 'Sam Ortiz' }); await settle();
+  eq('somebody joins late: missing again', shows(pg)[3], ['2 / 3', 'Sam Ortiz']);
+  eq('one poll is listened to, and only whether it is open', polls(pg), ['p1/status']);
+  await pg.poll('p1', 'closed');
+  eq('closed: the same poll, and no result', shows(pg), ['Current poll', 'Casey Vale', 'casey.jpg', 'Voting is closed']);
+  await pg.poll('p1', 'open');
+  eq('opened again: the count again', shows(pg)[3], ['2 / 3', 'Sam Ortiz']);
+  pg.fb.update({ 'sessions/s1/polls/p1/status': 'closed', 'sessions/s1/currentPollIndex': 1 }); await settle();
+  eq('the next candidate, and still one poll is listened to', [shows(pg), polls(pg)], [['Next poll', 'Drew Ford', 'drew.jpg', "Poll hasn't opened yet"], ['p2/status']]);
+  await pg.poll('p2', 'open'); pg.fb.set('sessions/s1/pollOrder', ['p1', 'p2', 'p3', 'e1', 'd1', 'p4']); await settle();
+  eq('a poll added at the end changes nothing on the board', [shows(pg), polls(pg)], [['Current poll', 'Drew Ford', 'drew.jpg', ['0 / 3', 'Alex Reed', 'Jo Lane offline', 'Sam Ortiz']], ['p2/status']]);
+  await pg.poll('p3', 'open');
+  eq('a motion: no candidate', shows(pg).slice(0, 3), ['Current poll', 'Motion to approve the spring calendar', null]);
+  await pg.poll('e1', 'open'); await has(pg, 'e1', 'a');
+  eq('an election: the position and who is missing, no names of the ballot', [shows(pg), /Robin|Kit/.test(pg.text('regent-board'))], [['Current poll', 'Regent', null, ['1 / 3', 'Jo Lane offline', 'Sam Ortiz']], false]);
+  await pg.poll('e1', 'closed');
+  eq('...closed: it stays there for the runoff', shows(pg), ['Current poll', 'Regent', null, 'Voting is closed']);
+  await pg.poll('d1', 'open');
+  eq('de-pledging: no names', [pg.q('#regent-not-voted li').map(function (l) { return l.textContent; }), pg.text('regent-counter'), pg.fb.listening().filter(function (p) { return /hasVoted$/.test(p); })],
+    [['Closed vote, details hidden'], '', []]);
+  pg.fb.set('sessions/s1/currentPollIndex', 0); pg.fb.set('sessions/s1/currentPollIndex', 1); pg.fb.set('sessions/s1/currentPollIndex', 2); await settle();
+  eq('three jumps at once: the last one counts, one poll is listened to', [pg.text('regent-poll-name'), polls(pg)], ['Motion to approve the spring calendar', ['p3/status']]);
+  pg.fb.set('sessions/s1/currentPollIndex', 17); await settle();
+  eq('no poll: nothing is listened to', [pg.text('regent-poll-name'), pg.text('regent-counter'), polls(pg)], ['—', '', []]);
+  await pg.poll('p1', 'open');
+  pg.fb.update({ 'sessions/s1/meta/status': 'ended', 'sessions/s1/connectedBrothers': null }); await settle();
+  eq('the end: it says so, and nothing of a poll is listened to any more', [pg.hidden('regent-session-ended'), pg.hidden('regent-board'), pg.fb.listening().filter(function (p) { return /\/polls\/|currentPollIndex|pollOrder/.test(p); })], [false, true, []]);
+  eq('in all that time no ballot was read, nor a whole poll with the ballots in it', pg.world.asked.filter(function (p) { return /^sessions\/s1(\/polls(\/[^/]+(\/votes.*)?)?)?$/.test(p); }), []);
+
+  var deck = { path: 'sessions/s1/roster', queue: [] };
+  pg = await board(crowd(), deck);
+  await pg.poll('p1', 'open');
+  eq('the deck is late: the board without the photo', shows(pg), ['Current poll', 'Casey Vale', null, ['0 / 2', 'Alex Reed', 'Jo Lane offline']]);
+  deck.queue.forEach(function (go) { go(); }); await settle();
+  eq('it arrives: the photo of whoever is up', shows(pg), ['Current poll', 'Casey Vale', 'casey.jpg', ['0 / 2', 'Alex Reed', 'Jo Lane offline']]);
+  var late = pg.world.hold = { path: 'sessions/s1/polls/p2/name', queue: [] };
+  await pg.poll('p2', 'open'); await pg.poll('p3', 'open'); late.queue.forEach(function (go) { go(); }); await settle();
+  eq('a slow answer about a poll that is over: the board stays on the one that is up', [pg.text('regent-poll-name'), polls(pg)], ['Motion to approve the spring calendar', ['p3/status']]);
+  // Two ballots right after each other while a name is still loading: the older drawing must not end up over the newer one
+  var names = { path: 'users/a/name', queue: [] }, d = crowd(); d.sessions.s1.polls.p1.status = 'open'; pg = await board(d, names);
+  await has(pg, 'p1', 'a'); names.queue.forEach(function (go) { go(); }); await settle();
+  eq('a name that comes late does not bring an old count back', shows(pg)[3], ['1 / 2', 'Jo Lane offline']);
 }).then(function () {
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);

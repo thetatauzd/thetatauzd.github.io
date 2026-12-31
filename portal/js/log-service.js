@@ -39,13 +39,14 @@
         : 'Falling short adds demerits next term: ' + S.policy.service.perHourShort + ' per hour' + (svc.eventsRequired ? ' and ' + S.policy.service.perEventShort + ' per event' : '') + '.');
     $('sv-kinds').textContent = 'Approved so far: ' + (C.serviceKindsText(svc) || svc.internalHours + ' internal, ' + svc.externalHours + ' external') + '.' + (svc.kinds && svc.hoursShort ? ' You still need ' + C.serviceLeftText(svc) + '.' : '');
     $('sv-kinds').classList.toggle('hidden', !(svc.kinds || svc.internalHours || svc.externalHours));
+    var closed = C.hoursClosedText(facts.termRecord, term);   // finalized: a waiting one cannot be taken back any more either
     var mine = svc.entries.sort(function (a, b) { return (b.submittedAt || 0) - (a.submittedAt || 0); });
     $('sv-mine').innerHTML = mine.length ? mine.map(function (e) {
       return '<div class="req-card"><div class="req-head"><strong>' + esc(e.eventName || '') + '</strong> ' + pill(e.hours + ' h', '') + ' ' + pill(e.status, statusCls(e.status)) + (svc.eventsRequired && e.countsAsEvent && e.status === 'approved' ? ' ' + pill('service event', 'good') : '') + '</div>' +
         '<div class="pick-sub">' + esc(fmtDate(e.date)) + (C.serviceKind(e.kind) ? ' · ' + e.kind : '') + (e.vouchedBy ? ' · vouched by ' + esc(e.vouchedBy) : '') + (e.requestedHours && e.requestedHours !== e.hours ? ' · you asked for ' + esc(e.requestedHours) + ' h' : '') + '</div>' +
         (e.reviewNote ? '<div class="req-note">Service Chair: ' + esc(e.reviewNote) + '</div>' : '') +
         PortalPhotos.buttonsHtml('service', term, me.uid, e.photoIds) +
-        (e.status === 'pending' ? '<button type="button" class="btn-text sv-withdraw" data-id="' + esc(e.key) + '">Take this back</button>' : '') + '</div>';
+        (e.status === 'pending' && !closed ? '<button type="button" class="btn-text sv-withdraw" data-id="' + esc(e.key) + '">Take this back</button>' : '') + '</div>';
     }).join('') : '<p class="section-empty">Nothing logged yet this term.</p>';
     PortalPhotos.wire($('sv-mine'));
     $('sv-mine').querySelectorAll('.sv-withdraw').forEach(function (b) {
@@ -54,7 +55,9 @@
         var id = this.getAttribute('data-id'), entry = mine.filter(function (e) { return e.key === id; })[0] || {}, gone = {};
         gone['service/' + term + '/' + me.uid + '/' + id] = null;
         PortalPhotos.photoIdList(entry.photoIds).forEach(function (p) { gone['proof/service/' + term + '/' + me.uid + '/' + p] = null; });   // its photos go with it
-        PortalOps.db.ref().update(gone).then(reload).catch(function (err) { alert(err.message || 'Could not remove it.'); });
+        PortalOps.db.ref().update(gone).then(reload, function (err) {   // refused: decided or finalized since this page was opened
+          return reload().then(function () { throw new Error(C.hoursClosedText(facts.termRecord, term) || err.message); });
+        }).catch(function (err) { alert(err.message || 'Could not remove it.'); });
       });
     });
   }

@@ -71,8 +71,7 @@ function context(extra) {
 }
 
 // ── Session console (standards.js) ──
-var stdEsc = cut(STD, '  function esc(v) {', '  function renderElectionPreview', 'standards esc');
-var stdType = cut(STD, '  function typeLabel(t) {', '\n  }\n', 'standards typeLabel') + '\n  }\n';
+var stdHelpers = cut(STD, '  var esc = PortalDb.esc', '\n', 'standards esc and typeLabel') + '\n';
 
 (function queue() {
   var els = { 'poll-queue-list': el(), 'queue-count': el(), 'add-polls-details': el() };
@@ -82,7 +81,7 @@ var stdType = cut(STD, '  function typeLabel(t) {', '\n  }\n', 'standards typeLa
       p1: { name: IMG, type: 'motion', status: 'open' },
       p2: { name: QUOTED, type: '<b>odd type</b>', status: 'upcoming', round: '2<img src=x onerror=1>' },
       p3: { name: 'Bid: ' + BREAKOUT, type: 'rush_bid', status: 'upcoming"><img src=x onerror=1>' } } });
-  vm.runInContext(stdEsc + stdType + cut(STD, '  function renderQueue() {', '  // Jump the room to any poll', 'renderQueue') + '\nrenderQueue();', ctx);
+  vm.runInContext(stdHelpers + cut(STD, '  function renderQueue() {', '  // Jump the room to any poll', 'renderQueue') + '\nrenderQueue();', ctx);
   var html = els['poll-queue-list'].innerHTML;
   ok(html.indexOf('qi-name') !== -1, 'console queue: the queue was drawn');
   ok(noTags(html), 'console queue: a poll name like ' + IMG + ' adds no tag or handler (it used to run on the admin console)');
@@ -96,7 +95,7 @@ var stdType = cut(STD, '  function typeLabel(t) {', '\n  }\n', 'standards typeLa
 (function deckRounds() {
   var els = { 'slides-section-wrap': el(), 'slides-section': el() };
   var ctx = context({ $: function (id) { return els[id] || null; }, parsedRoster: [] });
-  vm.runInContext(stdEsc + cut(STD, '  var parsedDeck = [];', '  function initSlideUpload', 'applyDeckSection') +
+  vm.runInContext(stdHelpers + cut(STD, '  var parsedDeck = [];', '  function initSlideUpload', 'applyDeckSection') +
     '\nparsedDeck = [{ section: ' + JSON.stringify(IMG) + ', photo: "p" }, { section: ' + JSON.stringify(BREAKOUT) + ' }, { section: "Final round", photo: "p" }];' +
     '\nthis.kept = applyDeckSection(' + JSON.stringify(BREAKOUT) + ');', ctx);
   var html = els['slides-section'].innerHTML;
@@ -112,7 +111,7 @@ var stdType = cut(STD, '  function typeLabel(t) {', '\n  }\n', 'standards typeLa
   var ctx = context({ $: function (id) { return els[id] || null; }, sessionId: 's1', runoffFor: null,
     getCurrentPollId: function () { return 'p1'; },
     db: { ref: function () { return { once: function (ev, cb) { cb({ val: function () { return poll; } }); } }; } } });
-  vm.runInContext(stdEsc + cut(STD, '  function renderElectionResults', '  /** A new ballot for the current poll', 'renderElectionResults') +
+  vm.runInContext(stdHelpers + cut(STD, '  function renderElectionResults', '  /** A new ballot for the current poll', 'renderElectionResults') +
     cut(STD, '  function updateResults() {', '  // ── Export ──', 'updateResults'), ctx);
   var D = ctx.PortalDb;
   function scores(names) { var o = {}; names.forEach(function (n, i) { o[D.ballotKey(n)] = { name: n, total: 5 - i, count: 3 }; }); return o; }
@@ -149,7 +148,7 @@ var stdType = cut(STD, '  function typeLabel(t) {', '\n  }\n', 'standards typeLa
 
 // ── Session history (history.html) ──
 (function history() {
-  var script = cut(HIST, '    var TYPE_LABELS = {', '    /** Rename a past session', 'history render code');
+  var script = cut(HIST, '    var esc = PortalDb.esc, typeLabel', '    /** Rename a past session', 'history render code');
   function stub() {
     var e = el();
     e.addEventListener = function () {};
@@ -234,8 +233,8 @@ var stdType = cut(STD, '  function typeLabel(t) {', '\n  }\n', 'standards typeLa
   var ctx = context({ document: { getElementById: function (id) { return els[id] || null; } },
     loadUserNames: function (uids, cb) { cb(); }, showLiveBoard: function () {},
     userNames: { u1: IMG, u2: QUOTED, u3: BREAKOUT } });
-  vm.runInContext(cut(REGENT, '  function esc(s) {', '  function loadUserNames', 'regent esc') +
-    cut(REGENT, '  function renderBoard(', '  /**', 'renderBoard') + '\nthis.renderBoard = renderBoard;', ctx);
+  vm.runInContext(cut(REGENT, '  var esc = PortalDb.esc', '\n', 'regent esc') + '\n' +
+    cut(REGENT, '  var drawing = 0;', '  /**', 'renderBoard') + '\nthis.renderBoard = renderBoard;', ctx);
   ctx.renderBoard(['u1', 'u2', 'u3'], {}, { u2: { online: false } });
   var html = els['regent-not-voted'].innerHTML;
   ok(noTags(html), 'regent board: names add no tag or handler');

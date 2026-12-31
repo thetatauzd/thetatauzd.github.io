@@ -22,12 +22,8 @@
   --header-band: linear-gradient(135deg, var(--maroon) 0%, var(--maroon-700) 100%);
   --ease-menu: cubic-bezier(.22, 1, .36, 1);
   /* spacing / layout */
-  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-6: 24px; --space-8: 32px; --space-12: 48px;
+  --space-3: 12px; --space-4: 16px;
   --page-pad: 16px;  --card-pad: 20px;  --content-max: 1120px;  --reading-max: 760px;   /* 32px / 28px from 1024px up */
-  /* legacy aliases: keep exact old values; used by the voting blocks of this file and by
-     site-admin.html + newsletters-admin.html inline styles */
-  --color-maroon: var(--maroon);  --color-maroon-dark: var(--maroon-700);
-  --color-gold: var(--gold);      --color-gold-dark: #E6B800;
 }
 
 /**
@@ -320,8 +316,8 @@ button, input, select, textarea { font-family: inherit; }
 }
 
 .portal-header .btn-primary {
-  background: var(--color-gold);
-  color: var(--color-maroon);
+  background: var(--gold);
+  color: var(--maroon);
 }
 
 .portal-header .btn-ghost {
@@ -944,7 +940,7 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
 
 .pending-message h2 {
   margin-bottom: 1rem;
-  color: var(--color-maroon);
+  color: var(--maroon);
 }
 
 .pending-message p {
@@ -1172,7 +1168,7 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
 .timer-round-badge {
   display: inline-block;
   background: rgba(255,255,255,0.12);
-  color: var(--color-gold);
+  color: var(--gold);
   font-weight: 700;
   font-size: 1rem;
   padding: 0.25rem 1rem;
@@ -1190,7 +1186,7 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
 }
 
 .timer-phase-main .timer-countdown {
-  color: var(--color-gold);
+  color: var(--gold);
 }
 
 .timer-phase-switching .timer-countdown {
@@ -1209,7 +1205,7 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   margin-top: 0.5rem;
 }
 
-.timer-phase-main .timer-phase-label { color: var(--color-gold); }
+.timer-phase-main .timer-phase-label { color: var(--gold); }
 .timer-phase-switching .timer-phase-label { color: #ff4444; }
 
 .timer-paused .timer-countdown {
@@ -1225,7 +1221,7 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
 }
 
 .timer-controls-panel h3 {
-  color: var(--color-gold);
+  color: var(--gold);
   font-size: 1rem;
   margin: 0 0 1rem;
 }
@@ -1253,7 +1249,7 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
 
 .timer-controls-panel input:focus {
   outline: none;
-  border-color: var(--color-gold);
+  border-color: var(--gold);
 }
 
 .timer-input-row {
@@ -1278,7 +1274,7 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
 .timer-repeat-toggle input {
   width: 18px;
   height: 18px;
-  accent-color: var(--color-gold);
+  accent-color: var(--gold);
 }
 
 .timer-btn-row {
@@ -1306,7 +1302,7 @@ body > .portal-header > a:hover { background: rgba(255, 255, 255, 0.3); }
   cursor: default;
 }
 
-.timer-btn-start  { background: var(--color-gold); color: var(--color-maroon); }
+.timer-btn-start  { background: var(--gold); color: var(--maroon); }
 .timer-btn-pause  { background: #ff9800; color: #fff; }
 .timer-btn-resume { background: #4caf50; color: #fff; }
 .timer-btn-reset  { background: #666; color: #fff; }
@@ -1381,7 +1377,6 @@ main.ops-section.ft-page { max-width: 1500px; }
 .ops-section .brother-list { list-style: none; padding: 0; margin: 0.5rem 0 0; max-height: 560px; overflow-y: auto; }
 .ops-section .brother-list li { display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0; border-bottom: 1px solid var(--line); }
 .ops-section .brother-list li .bro-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--ink); }
-.ops-section .brother-list li.hidden { display: none; }
 .ops-section .cand { border: 1px solid var(--line); border-radius: var(--radius-card); margin-bottom: 0.4rem; background: var(--paper); }
 .ops-section .cand[open] { border-color: var(--maroon); }
 .ops-section .cand > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0.8rem; }
@@ -1389,7 +1384,6 @@ main.ops-section.ft-page { max-width: 1500px; }
 .ops-section .cand > summary::before { content: '▸'; color: var(--muted); font-size: 0.8rem; transition: transform 150ms; flex-shrink: 0; }
 .ops-section .cand[open] > summary::before { transform: rotate(90deg); }
 .ops-section .cand-name { font-weight: 600; color: var(--ink); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ops-section .cand.hidden { display: none; }
 .ops-section .rd { padding: 0.6rem 0.9rem 0.9rem 2rem; border-top: 1px solid var(--line); }
 .ops-section .vgroups { display: grid; gap: 0.3rem; font-size: 0.9375rem; }
 .ops-section .vgroup { display: flex; gap: 0.6rem; align-items: baseline; }
@@ -1523,7 +1517,6 @@ main.ops-section.ft-page { max-width: 1500px; }
 .banner a { color: var(--maroon); font-weight: 600; }
 /* A vote that was left while it runs: Home and Session control */
 .running-vote { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 1.5rem; }
-.running-vote.hidden { display: none; }
 .running-vote span { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
 .running-vote .btn { margin: 0; }
 
@@ -1547,20 +1540,6 @@ main.ops-section.ft-page { max-width: 1500px; }
 @media (min-width: 1024px) {
   .ops-section.tracker-page { max-width: calc(var(--content-max) + 4rem); padding-left: 2rem; padding-right: 2rem; }
 }
-/* Demerit history: two lines per change at every width (the draft): the date with the change and the running total
-   on the right, then what happened. The column header row stays for screen readers only. The Member record's
-   history (#m-timeline) uses the same layout. */
-#st-timeline li.tl-head, #m-timeline li.tl-head { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-#st-timeline li:not(.tl-head):not(.section-empty), #m-timeline li:not(.tl-head):not(.section-empty) { grid-template-columns: minmax(0, 1fr) auto minmax(1.5rem, auto); grid-template-areas: "date pts run" "what what what"; gap: 0.25rem 0.75rem; padding: 0.75rem 0; font-size: 1rem; }
-#st-timeline .tl-head + li, #m-timeline .tl-head + li { padding-top: 0; }
-#st-timeline li:last-child, #m-timeline li:last-child { padding-bottom: 0; border-bottom: 0; }
-#st-timeline li.section-empty, #m-timeline li.section-empty { display: block; padding: 0; border-bottom: 0; }
-#st-timeline .tl-date, #m-timeline .tl-date { grid-area: date; font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
-#st-timeline .tl-what, #m-timeline .tl-what { grid-area: what; min-width: 0; overflow-wrap: break-word; color: var(--text); }
-#st-timeline .tl-detail, #m-timeline .tl-detail { font-size: 0.9375rem; }
-#st-timeline .tl-pts, #m-timeline .tl-pts { grid-area: pts; font-weight: 700; }
-#st-timeline .tl-pts.zero, #m-timeline .tl-pts.zero { font-weight: 400; }
-#st-timeline .tl-run, #m-timeline .tl-run { grid-area: run; font-weight: 700; color: var(--ink); }
 /* Past terms rows: the term in serif maroon reads as the link */
 .ops-section a.past-row { color: inherit; text-decoration: none; }
 .ops-section .past-row .past-term { font-family: var(--font-serif); color: var(--maroon); }
@@ -1621,27 +1600,25 @@ main.ops-section.ft-page { max-width: 1500px; }
 .ops-section .seg button:hover { color: var(--ink); }
 .ops-section .seg button.selected { background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px rgba(42, 13, 13, 0.12); }
 .ops-section .row-muted td { color: var(--muted); }
+/* Demerit history (Stats and the Member record), two lines per change at every width: the date with the change and the running
+   total on the right, then what happened. The column header row is for screen readers only. */
 .ops-section .timeline { list-style: none; margin: 0; padding: 0; }
-.ops-section .timeline li { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr) 3rem 3rem; gap: 0.6rem; align-items: baseline; padding: 0.45rem 0; border-bottom: 1px solid var(--line); font-size: 0.9375rem; }
-.ops-section .timeline li.tl-head { font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); border-bottom: 1px solid var(--line); }
-.ops-section .timeline .tl-date { color: var(--muted); font-size: 0.875rem; }
-.ops-section .timeline .tl-detail { display: block; font-size: 0.8125rem; color: var(--muted); }
-.ops-section .timeline .tl-pts { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ops-section .timeline li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(1.5rem, auto); grid-template-areas: "date pts run" "what what what"; gap: 0.25rem 0.75rem; align-items: baseline; padding: 0.75rem 0; border-bottom: 1px solid var(--line); font-size: 1rem; }
+.ops-section .timeline li.tl-head { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.ops-section .timeline li:last-child { border-bottom: 0; }
+.ops-section .timeline li.section-empty { display: block; padding: 0; font-size: 0.9375rem; }
+.ops-section .timeline .tl-date { grid-area: date; color: var(--muted); font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
+.ops-section .timeline .tl-what { grid-area: what; min-width: 0; overflow-wrap: break-word; color: var(--text); }
+.ops-section .timeline .tl-detail { display: block; font-size: 0.9375rem; color: var(--muted); }
+.ops-section .timeline .tl-pts { grid-area: pts; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ops-section .timeline .tl-pts.plus { color: var(--bad); }
 .ops-section .timeline .tl-pts.minus { color: var(--good); }
 .ops-section .timeline .tl-pts.zero { color: var(--muted); font-weight: 400; }
-.ops-section .timeline .tl-run { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ops-section .timeline .tl-run { grid-area: run; text-align: right; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
 .ops-section .att-badge { display: inline-block; min-width: 1.5rem; text-align: center; border-radius: var(--radius-pill); font-size: 0.8125rem; font-weight: 700; padding: 0.05rem 0.45rem; margin-left: 0.35rem; }
 .ops-section .att-badge.e { background: var(--good-bg); color: var(--good); }
 .ops-section .att-badge.q { background: var(--warn-bg); color: var(--warn); }
 .ops-section .att-badge.l { background: var(--info-bg); color: var(--info); }
-@media (max-width: 600px) {
-  .ops-section .timeline li { grid-template-columns: 4.2rem minmax(0, 1fr) 3.4rem 3.4rem; gap: 0.4rem; }
-  .ops-section .timeline li.tl-head { letter-spacing: 0; }
-}
-@media (max-width: 360px) {
-  .ops-section .timeline li { grid-template-columns: 3.6rem minmax(0, 1fr) 3.2rem 2.8rem; gap: 0.3rem; }
-}
 
 /* Chapter Settings tables scroll inside their card: the label inputs keep a readable width */
 .ops-section .st-label, .ops-section .et-label { min-width: 9rem; }
@@ -2230,7 +2207,7 @@ body:has(> .load-line) { padding-bottom: 5.5rem; }   /* the end of the page stay
 }
 /* Fields: full width of their card, 13px caps muted labels (the design system's label) */
 .ops-section.treasurer-page .field { max-width: none; }
-.treasurer-page .field-label { margin: 1rem 0 0.375rem; font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+:is(.treasurer-page, .update-page) .field-label { margin: 1rem 0 0.375rem; font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 .treasurer-page .portal-card h2 + .field-label { margin-top: 0; }
 .field-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
 @media (max-width: 360px) {
@@ -2330,7 +2307,6 @@ body:has(> .load-line) { padding-bottom: 5.5rem; }   /* the end of the page stay
 .update-page .banner { margin: 0 0 1rem; }
 .update-page .card-note { margin-top: 0; }
 .ops-section.update-page .field { max-width: none; }
-.update-page .field-label { margin: 1rem 0 0.375rem; font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 .update-page .up-set { min-width: 0; margin: 0; padding: 0; border: 0; }
 .update-page .up-set legend { margin-top: 0; padding: 0; }
 .update-page .up-choices { max-height: none; overflow: visible; }
@@ -2750,7 +2726,6 @@ body:has(> .load-line) { padding-bottom: 5.5rem; }   /* the end of the page stay
 :where(body.page-history) .cand-name { flex: 1 1 auto; min-width: 0; max-width: calc(100% - 1.5rem); overflow-wrap: anywhere; font-weight: 600; color: var(--ink); }   /* never pushed off the triangle's line */
 :where(body.page-history) .cand-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.35rem; margin-left: auto; }
 :where(body.page-history) .rchip { font-weight: 700; }   /* a round result: the shared .chip, bold */
-:where(body.page-history) .cand.hidden { display: none; }
 :where(body.page-history) .other-poll .op-name { flex: 1; min-width: 0; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 :where(body.page-history) .other-poll .op-result { color: var(--text); font-size: 0.9375rem; text-align: right; overflow-wrap: anywhere; min-width: 0; }
 
@@ -2785,7 +2760,6 @@ body:has(> .load-line) { padding-bottom: 5.5rem; }   /* the end of the page stay
 
 /* Edit form: Name and Label side by side from 560px, Save and Cancel under them */
 :where(body.page-history) .session-edit { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: flex-end; margin-top: 0.75rem; padding: 0.75rem; background: var(--parchment); border: 1px solid var(--line); border-radius: var(--radius-card); }
-:where(body.page-history) .session-edit.hidden { display: none; }
 :where(body.page-history) .session-edit label { display: flex; flex-direction: column; gap: 0.2rem; flex: 1 1 12rem; min-width: 0; font-size: 0.875rem; font-weight: 600; color: var(--ink); }
 :where(body.page-history) .session-edit input { width: 100%; min-height: 44px; padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--ink); font: 400 1rem/1.3 var(--font-sans); }
 :where(body.page-history) .session-edit input:focus { border-color: var(--maroon); }
@@ -3424,7 +3398,6 @@ body.sb-big { overflow: hidden; }
 .pw-week { margin-bottom: 1.25rem; }
 .pw-page .pick-list { margin: 0.75rem 0 0; }
 .pw-page .pw-people { max-height: min(26rem, 60vh); }
-.pw-page .pick-list li.hidden { display: none; }
 .pw-page .pw-people + .field-label, .pw-page .pick-list + .field-label { margin-top: 1.25rem; }
 .pw-page textarea.field { resize: vertical; }
 

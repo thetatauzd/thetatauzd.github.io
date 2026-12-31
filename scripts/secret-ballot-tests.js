@@ -97,7 +97,7 @@ ok(script.length > 0, 'history.html has its page script');
 ok(!/=>|`|^\s*(let|const|class)\s/m.test(script), 'the history page script is plain ES5');
 var hctx = { console: console, PortalDb: D };
 vm.createContext(hctx);
-var from = script.indexOf('    var TYPE_LABELS'), to = script.indexOf('    var sessionDataCache');
+var from = script.indexOf('    var esc = PortalDb.esc, typeLabel'), to = script.indexOf('    var sessionDataCache');
 vm.runInContext(script.slice(from, to) + '\nthis.analyzeSession = analyzeSession; this.renderCandidate = renderCandidate; this.renderOtherPoll = renderOtherPoll;', hctx);
 
 var session = { polls: {
@@ -192,7 +192,7 @@ ok(sec.length > 0 && !/=>|`|^\s*(let|const|class)\s/m.test(sec), 'the db.js secr
 var rules = JSON.parse(fs.readFileSync(path.join(root, 'firebase-database.rules.json'), 'utf8')).rules;
 var pollRules = rules.sessions.$sessionId.polls.$pollId;
 var ENDED = "root.child('sessions').child($sessionId).child('meta').child('status').val() !== 'ended'";
-ok([pollRules.votes.$voteUid['.validate'], pollRules.hasVoted.$uid['.validate'], pollRules.progress.$uid['.validate']].every(function (r) { return r === ENDED; }),
+ok([pollRules.votes.$voteUid['.validate'], pollRules.hasVoted.$uid['.validate'], pollRules.progress.$uid['.validate']].every(function (r) { return r.slice(-ENDED.length) === ENDED && r.indexOf('||') === -1; }),
   'a .validate rule (which a higher .write grant cannot override, so admins too) refuses a ballot, hasVoted or progress in an ended session');
 
 // ── voting.js: picks kept on the phone go when the session ends ──

@@ -33,6 +33,7 @@ python3 dev-server.py 8080
 │   └── design.css           # The only public stylesheet: colors, type, header, footer, every section
 │
 ├── js/
+│   ├── hero-video.js        # The 5 second drone shot on the home page
 │   ├── nav.js               # Closes the phone menu on Escape or an outside tap (it opens without JavaScript)
 │   ├── rush-config.js       # Rush open/closed fallback, GroupMe and interest-form links
 │   ├── rush-strip.js        # "Next rush" line on the home page (same setting as the Rush page)
@@ -50,8 +51,8 @@ python3 dev-server.py 8080
 │   └── rush/                # Rush poster and event cards (fallback for the Website page)
 │
 ├── scripts/
-│   ├── site-parts/          # The shared head, header, footer and rush facts (who, cost, time) of the public pages
-│   ├── site-parts.js        # Copies those parts into every public page; --check says if a page is out of step
+│   ├── site-parts/          # What pages share: head, header, footer and rush facts of the public pages; head, header and cache number of the portal
+│   ├── site-parts.js        # Copies those parts into every page; --check says if a page is out of step
 │   ├── make-images.sh       # Photo -> responsive WebP/JPEG sets (macOS: sips + cwebp; run in a normal Terminal)
 │   ├── brand-tool.swift     # Lifts/trims logos for Images/brand
 │   ├── publish-rules.sh     # Safe Firebase rules publish (needs a Firebase project Owner)

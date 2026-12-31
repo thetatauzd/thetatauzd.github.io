@@ -882,12 +882,11 @@
     return rows;
   }
 
-  function exportXlsx() {
-    if (typeof global.XLSX === 'undefined') return setStatus('export-status', 'The Excel tool is not loaded yet. Try again in a few seconds, or reload the page.', 'error');
+  function exportXlsx(X) {
     if (['updates', 'marks', 'records', 'profiles', 'earlyAlum'].some(function (p) { return !canRead(p); })) {
       return setStatus('export-status', 'Part of the updates cannot be read, so the export would be missing data. Nothing was exported.', 'error');
     }
-    var X = global.XLSX, wb = X.utils.book_new();
+    var wb = X.utils.book_new();
     X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(exportRows()), 'Updates ' + T);
     X.writeFile(wb, 'brother-updates_' + T + '.xlsx');
     setStatus('export-status', '');
@@ -925,7 +924,7 @@
       if (b) decide(b.getAttribute('data-uid'), b.getAttribute('data-d'), b.getAttribute('data-i'));
     });
     $('everyone-search').addEventListener('input', filterEveryone);
-    $('btn-export').addEventListener('click', exportXlsx);
+    $('btn-export').addEventListener('click', function () { A.loadTool('xlsx', this).then(exportXlsx, function (e) { setStatus('export-status', e.message, 'error'); }); });
     $('list-body').addEventListener('change', onTick);
     $('btn-list-send').addEventListener('click', sendList);
     $('btn-refresh').addEventListener('click', function () { refresh('export-status'); });

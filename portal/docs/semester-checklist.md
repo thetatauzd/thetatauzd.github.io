@@ -115,6 +115,7 @@ semester. That sets what they carried to 0, and last semester then asks them for
 **none**: last semester no longer counts them as a pledge, but their roll-over stays 0. The question says what it was: Standards types it in again on Demerits.
 
 ## Officer change (elections)
+- Before the vote ask people to close other portal tabs: the free plan allows 100 open connections, and every open tab is one.
 - User Management → **Edit**: give the new officers their positions first, then take the old ones away. A change that would
   leave the portal without an admin is refused. Permissions update the next time each person loads a page.
 - Only an admin can give a position `settings`, `standards`, `tree` or `members` (Chapter Settings → Positions). If the chapter
@@ -130,21 +131,6 @@ semester. That sets what they carried to 0, and last semester then asks them for
   manages the chapter shared drive) and changes its password and recovery details to the new Regent's.
 - Chapter calendar: signed in as regent@, open the calendar's settings → Shared with, add the new exec with "Make changes and
   manage sharing" and remove the ones who left: that level can also delete the calendar.
-
-## Before Spring 2027 (steps for the owner)
-- Done: the rules (published 2026-12-16); **Member records** on the seven exec positions and **Recompute permissions
-  from positions** (2026-12-21); both Apps Script gateways moved to regent@thetatauzd.org (2026-12-21); the Fall 2026
-  import (2026-12-21: 67 brothers, 29 resume files shared); PD hours and chapter minutes, with the Spring 2027 chairs
-  entered on User Management (2026-12-22).
-- Still to do, in order: open the Spring 2027 window (Opens on today) and do the Brother List first-send check on your
-  own row (it starts with your own update sent with your phone written with `+1`, then you clear your own Phone cell in
-  the Brother List by hand, because a phone that differs only in format is never listed). The details are in
-  `exec-handover.md` → Owner-only steps. Then the parts above, in order.
-- Right after this version of the site is live: `ops-core.js` changed, so paste the script at regent@ again
-  (`node scripts/regent-script.js --weekly | pbcopy`, steps in `portal/apps-script/README.md`). Until then the script there works with its old copy.
-- Every brother initiated this fall has to show **Pledged in** Fall 2026 on User Management, also anyone approved after
-  initiation. The preview lists them under "Start at 0: pledged Fall 2026". Fall pledges whose initiation is in January stay
-  Pledge until then (Start of semester, step 6).
 
 ## Admin succession (do this BEFORE the Technology Chair graduates)
 1. The incoming Technology Chair signs in to the portal once (creates their account) and is approved.

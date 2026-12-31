@@ -2,25 +2,13 @@
  * MinutesQr: the QR codes on pictures of slides, read in this browser (nothing is sent anywhere).
  *   read(pictures, found)   pictures: [{ page, url }]; found(page, { data, x, y }) for each code, its middle from 0 to 1.
  *                           Resolves to { codes, unread }: how many were found, how many pictures could not be opened.
- * jsQR (Apache 2.0) comes from the CDN the first time it is needed, and only if it is the exact file named here.
+ * jsQR (Apache 2.0) comes from the CDN the first time it is needed (PortalAuth.loadTool).
  */
 (function (global) {
   'use strict';
-  var SRC = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js', HASH = 'sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx';
   var WAIT = 15000, ALL = 45000;   // for one picture, and for all of them: the page waits for this
   var MOST = 4;   // codes on one slide
-  var loading = null;
 
-  function library() {
-    if (global.jsQR) return Promise.resolve(global.jsQR);
-    if (!loading) loading = new Promise(function (ok, no) {
-      var s = document.createElement('script'); s.src = SRC; s.integrity = HASH; s.crossOrigin = 'anonymous';
-      s.onload = function () { if (global.jsQR) ok(global.jsQR); else no(new Error('jsQR')); };
-      s.onerror = function () { loading = null; no(new Error('jsQR')); };
-      document.head.appendChild(s);
-    });
-    return loading;
-  }
   function picture(url) {
     return new Promise(function (ok, no) {
       var img = new Image(), t = setTimeout(function () { no(new Error('slow')); }, WAIT);
@@ -46,7 +34,7 @@
   function read(pictures, found) {
     var sum = { codes: 0, unread: 0 }, end = new Date().getTime() + ALL;
     if (!pictures.length) return Promise.resolve(sum);
-    return library().then(function (jsQR) {
+    return global.PortalAuth.loadTool('jsqr').then(function (jsQR) {
       // One after another: a phone has little memory for big pictures.
       return pictures.reduce(function (before, p) {
         return before.then(function () { if (new Date().getTime() > end) throw new Error('slow'); return picture(p.url); }).then(function (img) { codes(jsQR, img).forEach(function (c) { sum.codes++; found(p.page, c); }); }).catch(function () { sum.unread++; });

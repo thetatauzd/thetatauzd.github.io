@@ -402,63 +402,6 @@
     return out;
   }
 
-  /**
-   * The sign-up autofill: roster/{roll} gives a name, rosterByName/{key} gives a roll. PortalOps.saveUser reads
-   * the entries rosterReads(cur, next) lists, then writes rosterUpdates(cur, next, found), found[path] being
-   * what is stored there now (null when empty).
-   *  - Only a member the admin has approved is added: a record that stays pending adds nothing.
-   *  - An entry is written when it is empty, already says the same thing, or is this member's own (it holds his
-   *    stored name and roll, and his record is not pending: a pending record's name and roll are whatever he
-   *    typed). A rename drops his old name entry only when it is his.
-   *  - So a sign-up that copies another brother's name or roll never replaces or removes that brother's entry.
-   *  - A name with no a-z or 0-9, or one too long for a database key, gets no name entry (rosterNameKey ''):
-   *    the path would be rosterByName itself, the whole index.
-   */
-  var ROSTER_KEY_MAX = 200;   // characters; a real name's key is far shorter, Firebase refuses a path over 768 bytes
-  function rosterNameKey(name) {
-    var k = nameKey(name);
-    return k.length <= ROSTER_KEY_MAX ? k : '';
-  }
-  function sameName(a, b) {
-    function norm(v) { return String(v == null ? '' : v).toLowerCase().replace(/\s+/g, ' ').trim(); }
-    var x = norm(a);
-    return !!x && x === norm(b);
-  }
-  function rosterPaths(cur, next) {
-    var c = cur || {}, n = next || {};
-    if ((n.status || 'pending') === 'pending') return { roll: '', name: '', oldName: '' };
-    var rk = rollKey(n.rollNumber), nk = rosterNameKey(n.name), ok = rosterNameKey(c.name);
-    return {
-      roll: rk && n.name ? 'roster/' + rk : '',
-      name: rk && nk ? 'rosterByName/' + nk : '',
-      oldName: ok && ok !== nk ? 'rosterByName/' + ok : ''
-    };
-  }
-  function rosterReads(cur, next) {
-    var p = rosterPaths(cur, next);
-    return [p.roll, p.name, p.oldName].filter(Boolean);
-  }
-  function rosterUpdates(cur, next, found) {
-    var c = cur || {}, n = next || {}, f = found || {}, out = {};
-    var p = rosterPaths(c, n);
-    var rk = rollKey(n.rollNumber), nk = rosterNameKey(n.name);
-    var member = c.role !== 'pending';
-    var ownRoll = member ? rollKey(c.rollNumber) : '', ownKey = member ? rosterNameKey(c.name) : '';
-    if (p.roll) {
-      var byRoll = f[p.roll];
-      if (!byRoll || sameName(byRoll.name, n.name) || (ownRoll === rk && sameName(byRoll.name, c.name))) out[p.roll] = { name: n.name };
-    }
-    if (p.name) {
-      var byName = f[p.name];
-      if (!byName || rollKey(byName.roll) === rk || (ownRoll && ownKey === nk && rollKey(byName.roll) === ownRoll)) out[p.name] = { roll: rk, name: n.name };
-    }
-    if (p.oldName) {
-      var old = f[p.oldName];
-      if (old && ownRoll && rollKey(old.roll) === ownRoll) out[p.oldName] = null;
-    }
-    return out;
-  }
-
   function isActiveStatus(status, settings) {
     var s = withDefaults(settings);
     var def = s.statuses[status || 'active'];
@@ -576,28 +519,6 @@
     var m = isObj(ro) && Number(ro.points) === 0 ? /^Set to 0: pledged in .* \(was (-?[\d.]+)\)$/.exec(String(ro.note || '')) : null;
     if (m) out.was = Number(m[1]);
     return out;
-  }
-
-  /**
-   * Upgrade a legacy users/{uid} record (role only) to status + positions + perms. A stored setAdmin is dropped:
-   * it is only ever an instruction in an admin's save (saveUser), and the database rules refuse it in any write,
-   * admins included, so writing it back would fail the whole Upgrade records update.
-   */
-  function upgradeUser(user, settings) {
-    var u = clone(user || {});
-    delete u.setAdmin;
-    var role = u.role || 'pending';
-    if (!u.status) u.status = role === 'pending' ? 'pending' : 'active';
-    if (!u.positions) {
-      u.positions = {};
-      if (role === 'standards') u.positions.standards_chair = true;
-      if (role === 'regent') u.positions.regent = true;
-      if (role === 'rush_chair') u.positions.recruitment_chair = true;
-    }
-    u.perms = permsFor(u.positions, settings);
-    if (role === 'admin') u.perms.admin = true;
-    u.role = role === 'admin' ? 'admin' : legacyRole(u);
-    return u;
   }
 
   // ── Demerits & standing ──
@@ -1531,11 +1452,6 @@
     var list = (summary && summary.charges) || [], key = 'dues_' + term;
     for (var i = 0; i < list.length; i++) if (list[i].key === key) return list[i];
     return null;
-  }
-
-  /** How many entries of service/{term} or pdHours/{term} nobody has decided yet. */
-  function pendingCount(node) {
-    return Object.keys(node || {}).reduce(function (n, uid) { return n + values(node[uid]).filter(function (e) { return e && e.status === 'pending'; }).length; }, 0);
   }
 
   /**
@@ -2544,14 +2460,10 @@
     adminByPosition: adminByPosition,
     roleFor: roleFor,
     pendingBase: pendingBase,
-    rosterNameKey: rosterNameKey,
-    rosterReads: rosterReads,
-    rosterUpdates: rosterUpdates,
     isActiveStatus: isActiveStatus,
     isChargedStatus: isChargedStatus,
     pledgeRules: pledgeRules,
     pledgedInAfter: pledgedInAfter, pledgedLastTerm: pledgedLastTerm, pledgedLastTermBack: pledgedLastTermBack,
-    upgradeUser: upgradeUser,
     computeDemerits: computeDemerits,
     demeritTimeline: demeritTimeline,
     freeAbsences: freeAbsences,

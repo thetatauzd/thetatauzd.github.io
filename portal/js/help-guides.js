@@ -281,7 +281,7 @@
           'The officers named on the public pages do not change by this. See [Technology Chair](#tech).'
         ] },
       { title: 'Take somebody out who resigned or was removed', page: 'admin', steps: [
-          'Settle their money on [Treasurer](treasurer) first. Somebody whose account is deleted is no longer listed there.',
+          'Settle their money on [Treasurer](treasurer) first. Somebody whose account is deleted is no longer listed there, so **Delete** refuses while they owe something this semester.',
           'Under **Positions**, press **Edit**, take off every tick and press **Save**. Open it once more: if **Remove admin** is there, press it.',
           'To let them keep a sign-in, set **Status** to **Alumni**. To end their access, press **Delete**, which cannot be undone.',
           'On the [Family tree](family-tree), tap them, press **Edit**, pick their **Standing (officers only)** and press **Save**.'
@@ -974,7 +974,7 @@
           'For code read [CLAUDE.md](https://github.com/thetatauzd/thetatauzd.github.io/blob/main/CLAUDE.md), above all "Every change", then [portal/README.md](https://github.com/thetatauzd/thetatauzd.github.io/blob/main/portal/README.md).',
           'Copy the repository to your computer, which needs Git, Node and Python, and make a branch. Never work on main: main is the live site.',
           'Make the change, open the site on your computer and run the tests, as "Every change" says.',
-          'Changed a script or a style of the portal: raise the ?v= number on every portal page, or phones keep the old file.',
+          'Changed a script or a style of the portal: run node scripts/site-parts.js. It raises the ?v= number on every portal page, or phones would keep the old file.',
           'Open a pull request on GitHub and merge it when the tests are ok.',
           'Wait a few minutes, then check the live page on a phone, also with an account that is not an admin.'
         ], notes: [

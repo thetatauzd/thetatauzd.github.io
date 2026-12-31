@@ -1,19 +1,18 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <!-- part:portal-head Brother Portal – User management -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brother Portal – User management</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=109"></script>
+  <script src="js/wall.js?v=115"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=109">
-  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-  <meta http-equiv="Pragma" content="no-cache">
-  <meta http-equiv="Expires" content="0">
+  <link rel="stylesheet" href="css/portal.css?v=115">
+  <style id="auth-wall">.auth-pending>header,.auth-pending>main,.auth-pending>.portal-container{display:none!important}.auth-spinner{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f5f5f5;z-index:9999}.auth-spinner .sp{width:40px;height:40px;border:4px solid #eee;border-top-color:#8B0000;border-radius:50%;animation:authspin .7s linear infinite}@keyframes authspin{to{transform:rotate(360deg)}}</style>
+  <!-- /part:portal-head -->
   <style>
-    .sec-count { font-size: 0.85rem; font-weight: 600; color: var(--muted); margin-left: 0.35rem; }
     .admin-table input.roll-input {
       width: 6.5rem; border: 1px solid transparent; border-radius: 5px;
       padding: 0.3rem 0.4rem; font: inherit; font-size: 1rem; background: transparent;
@@ -21,7 +20,6 @@
     .admin-table input.roll-input:hover { border-color: var(--line); }
     .admin-table input.roll-input:focus { border-color: var(--maroon); background: var(--paper); outline: 2px solid var(--maroon); outline-offset: 1px; }
     .roll-saved { color: var(--good); font-size: 0.78rem; margin-left: 0.35rem; }
-    .section-empty { color: var(--muted); padding: 0.75rem 0; }
     .admin-table select.status-select, .admin-table select.pledged-select, .admin-table select.approve-as { padding: 0.3rem 0.4rem; border: 1px solid var(--line); border-radius: var(--radius); font: inherit; font-size: 1rem; background: var(--paper); }
     .admin-table select.status-select { max-width: 12rem; }   /* a pledge's two long answers must not widen the column for everyone */
     .admin-table select.approve-as { max-width: 20rem; }
@@ -48,9 +46,9 @@
     .btn-delete-user:hover { background: var(--maroon-700); }
     @media (max-width: 768px) { .btn-delete-user, .pos-edit, .pos-panel .btn, .admin-table select.status-select, .admin-table select.pledged-select, .admin-table select.approve-as, .admin-table input.roll-input { min-height: 44px; } }
   </style>
-  <style id="auth-wall">.auth-pending>header,.auth-pending>main,.auth-pending>.portal-container{display:none!important}.auth-spinner{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f5f5f5;z-index:9999}.auth-spinner .sp{width:40px;height:40px;border:4px solid #eee;border-top-color:#8B0000;border-radius:50%;animation:authspin .7s linear infinite}@keyframes authspin{to{transform:rotate(360deg)}}</style>
 </head>
 <body class="auth-pending">
+  <!-- part:portal-header -->
   <div class="auth-spinner" id="auth-spinner"><div class="sp"></div></div>
   <header class="portal-header">
     <div class="header-brand"><a href="/portal" class="logo-link"><img src="../Images/ThetaTau.png" alt="ΘΤ"></a><h1>ΘΤ ΖΔ Brother Portal</h1></div>
@@ -69,19 +67,13 @@
       </div>
     </div>
   </header>
+  <!-- /part:portal-header -->
 
   <main class="portal-container standards-main ops-section">
     <div class="page-head">
       <h1 class="page-title">User management</h1>
       <span class="title-rule" aria-hidden="true"></span>
     </div>
-    <div class="portal-card" id="card-migrate" style="display:none; border:2px solid var(--maroon);">
-      <h2>Upgrade member records</h2>
-      <p class="step-hint">Some accounts still use the old single role. Upgrading gives everyone a status (active, co-op, abroad, alumni, pledge), a set of positions, and permissions derived from those positions. Nothing is lost; the old role is kept in sync automatically.</p>
-      <button type="button" class="btn btn-primary btn-small" id="btn-migrate">Upgrade <span id="migrate-count"></span> records</button>
-      <span id="migrate-status" class="step-hint"></span>
-    </div>
-
     <details class="portal-card panel-collapse" id="card-perms" style="margin-bottom:1.5rem;">
       <summary>Refresh everyone's permissions</summary>
       <p class="step-hint">Permissions are stored on each person when they are saved. After Chapter Settings changes what a position may do (for example giving exec the family tree), press this once instead of re-saving every officer by hand. Nothing else about anyone changes.</p>
@@ -121,15 +113,17 @@
     </div>
   </main>
 
+  <!-- part:portal-scripts ops-core family-tree-core ops-db regent-mail admin -->
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=109"></script>
-  <script src="js/auth.js?v=109"></script>
-  <script src="js/ops-core.js?v=109"></script>
-  <script src="js/family-tree-core.js?v=109"></script>
-  <script src="js/ops-db.js?v=109"></script>
-  <script src="js/regent-mail.js?v=109"></script>
-  <script src="js/admin.js?v=109"></script>
+  <script src="js/firebase-config.js?v=115"></script>
+  <script src="js/auth.js?v=115"></script>
+  <script src="js/ops-core.js?v=115"></script>
+  <script src="js/family-tree-core.js?v=115"></script>
+  <script src="js/ops-db.js?v=115"></script>
+  <script src="js/regent-mail.js?v=115"></script>
+  <script src="js/admin.js?v=115"></script>
+  <!-- /part:portal-scripts -->
 </body>
 </html>

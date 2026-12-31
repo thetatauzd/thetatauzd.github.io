@@ -62,19 +62,7 @@
     });
   }
 
-  function typeLabel(t) {
-    if (!t) return '';
-    return {
-      ranked: 'Ranked Scorecard',
-      regular: 'Regular Vote',
-      election: 'Election',
-      rush_prelim: 'Rush Prelim',
-      rush_bid: 'Rush Bid',
-      motion: 'Motion',
-      pnm_vote: 'PNM Vote',
-      pnm_depledge: 'PNM De-pledge'
-    }[t] || t;
-  }
+  var esc = PortalDb.esc, typeLabel = PortalDb.typeLabel;
 
   function showReconnect(show) {
     $('reconnect-banner').classList.toggle('hidden', !show);
@@ -163,12 +151,6 @@
   function electionReady() {
     var s = electionSlate();
     return s.positions.length > 0 && s.errors.length === 0;
-  }
-
-  function esc(v) {
-    return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
   }
 
   function renderElectionPreview() {
@@ -662,7 +644,7 @@
     if (selectedPreset === 'yes_no') return ['Yes', 'No'];
     if (selectedPreset === 'custom') {
       var raw = ($('custom-options-text').value || '').trim();
-      return raw.split('\n').map(function(s) { return s.trim(); }).filter(Boolean);
+      return raw.split('\n').map(function(s) { return s.replace(/\s+/g, ' ').trim(); }).filter(Boolean);   // a tab could not be stored with the results
     }
     return [];
   }
@@ -760,18 +742,27 @@
     if (!code) { alert('Enter an access code.'); return; }
     if (!selectedSessionType) { alert('Select a session type.'); return; }
 
+    var choices = [];
     if (selectedSessionType === 'regular') {
-      var opts = getVoteOptionsFromUI();
-      if (opts.length < 2) { alert('Regular vote needs at least 2 options.'); return; }
+      choices = getVoteOptionsFromUI();
+      if (choices.length < 2) { alert('Regular vote needs at least 2 options.'); return; }
     }
     if (selectedSessionType === 'election') {
       var slate = electionSlate();
       if (slate.errors.length) { alert(slate.errors.join('\n')); return; }
       if (!slate.positions.length) { alert('Add at least one position with its names.'); return; }
+      slate.positions.forEach(function(p) { choices = choices.concat(p.options); });
     } else {
       if (!ballotSource) { alert('Choose whether the ballot comes from slides or is added by hand.'); return; }
       if (ballotSource === 'slides' && !parsedRoster.length) { alert('Upload the slide deck first, or switch to adding polls by hand.'); return; }
     }
+    // A choice becomes a database key when the poll closes: a longer one could be voted for and never counted (the rules refuse it).
+    var long = choices.filter(function(c) { return c.length > 150; })[0];
+    if (long) { alert('Keep every choice to 150 characters. This one is longer: "' + long.slice(0, 60) + '..."'); return; }
+    // In a vote people go through by themselves the name is part of the key too: 220 for both.
+    var room = 220 - choices.reduce(function(n, c) { return Math.max(n, c.length); }, 0);
+    long = (ballotSource === 'slides' && selectedSessionType !== 'election' ? parsedRoster : []).filter(function(c) { return String(c.name || '').length > room; })[0];
+    if (long) { alert('One name from the slides is too long: "' + long.name.slice(0, 60) + '...". Shorten it in the list, then start again.'); return; }
 
     var uid = firebase.auth().currentUser && firebase.auth().currentUser.uid;
     if (!uid) return;
@@ -1890,11 +1881,12 @@
 
   // ── Export ──
 
-  function exportExcel() {
+  function exportExcel(XLSX) {
     if (!sessionId || pollOrder.length === 0) { alert('No polls to export.'); return; }
-    if (typeof XLSX === 'undefined') { alert('SheetJS not loaded.'); return; }
 
+    $('btn-export-excel').disabled = true;   // until the session has been read, or a second press would give a second file
     buildSessionSnapshot(sessionId, accessCode, function(snapshot) {
+      $('btn-export-excel').disabled = false;
       var wb = XLSX.utils.book_new();
       // Secret ballot: totals and percentages only, never who voted what.
       var overviewRows = [['Poll', 'Type', 'Result', 'Yes %', 'Ballots']];
@@ -2102,7 +2094,7 @@
       $('btn-next-poll').addEventListener('click', nextPoll);
       $('btn-prev-poll').addEventListener('click', prevPoll);
       $('btn-save-threshold').addEventListener('click', saveThreshold);
-      $('btn-export-excel').addEventListener('click', exportExcel);
+      $('btn-export-excel').addEventListener('click', function() { PortalAuth.loadTool('xlsx', this).then(exportExcel, function(e) { alert(e.message); }); });
 
       $('btn-running-vote').addEventListener('click', pressRunningVote);
       resume();

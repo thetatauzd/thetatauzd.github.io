@@ -153,7 +153,7 @@ function board(hash) {
   box.PortalAuth = { requirePerm: function () { return Promise.resolve({ uid: 'ME', name: 'Riley Sample' }); }, initNav: none, loadFailed: function (e) { fail++; console.log('FAIL: the Demerits page did not load: ' + (e && e.stack || e)); } };
   box.PortalPhotos = { wire: none, loadAll: none, buttonsHtml: function () { return ''; }, photoIdList: function () { return []; } };
   box.PortalOps = { db: { ref: function () { return { once: function () { return Promise.resolve({ val: function () { return null; } }); } }; } }, loadSettings: function () { return Promise.resolve(S); }, hasPerm: function () { return true; }, currentTerm: function () { return 'S27'; }, factsFor: function () { return {}; },
-    loadTermFacts: function () { return new Promise(function (ok) { setImmediate(function () { ok({ settings: S, termRecord: { label: 'Spring 2027' }, directory: { A: { name: 'Avery Example', status: 'active', rollNumber: '900' } }, events: {}, excuses: { A: { e1: { status: 'pending', kind: 'absent', eventText: 'Road clean up', reason: 'Invented' } } } }); }); }); } };
+    keepLive: none, loadTermFacts: function () { return new Promise(function (ok) { setImmediate(function () { ok({ settings: S, termRecord: { label: 'Spring 2027' }, directory: { A: { name: 'Avery Example', status: 'active', rollNumber: '900' } }, events: {}, excuses: { A: { e1: { status: 'pending', kind: 'absent', eventText: 'Road clean up', reason: 'Invented' } } } }); }); }); } };
   vm.runInContext(src('js/standards-board.js'), box, { filename: 'standards-board.js' });
   return settle().then(function () { return out; });
 }

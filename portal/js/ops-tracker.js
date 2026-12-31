@@ -14,7 +14,7 @@
   'use strict';
 
   var C = global.OpsCore;
-  var esc = C.esc, money = C.money, fmtDate = C.fmtDate;
+  var esc = C.esc, money = C.money;
   var TERM_ID = /^[FS]\d{2}$/;
   var me = null, term = null, current = null, facts = null, terms = {};
   var pastLoaded = false;
@@ -166,7 +166,7 @@
     $('st-timeline').innerHTML = tl.lines.length ? '<li class="tl-head"><span>Date</span><span>What happened</span><span class="tl-pts">Change</span><span class="tl-run">Total</span></li>' + tl.lines.map(function (l) {
       var cls = l.points > 0 ? 'plus' : (l.points < 0 ? 'minus' : 'zero');
       return '<li><span class="tl-date">' + esc(l.date ? day(l.date) : 'Start') + '</span><span class="tl-what">' + esc(l.label) + (l.detail ? '<span class="tl-detail">' + esc(l.detail) + '</span>' : '') + '</span>' +
-        '<span class="tl-pts ' + cls + '">' + (l.points > 0 ? '+' : '') + l.points + '</span><span class="tl-run">' + l.running + '</span></li>';
+        '<span class="tl-pts ' + cls + '">' + (l.points > 0 ? '+' : '') + esc(l.points) + '</span><span class="tl-run">' + esc(l.running) + '</span></li>';
     }).join('') : '<li class="section-empty">' + (past ? 'Nothing this term. You ended at 0.' : 'Nothing yet this term. You are at 0.') + '</li>';
 
     // Attendance

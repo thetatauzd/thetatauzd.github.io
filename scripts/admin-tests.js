@@ -92,6 +92,7 @@ function page(opts) {
         if (at === opts.noRead) return Promise.reject(new Error('PERMISSION_DENIED: Permission denied'));
         return Promise.resolve({ val: function () { return at === 'pledgeClasses' ? opts.classes || null : at === 'pledges/B2/classId' && opts.classId || null; } });
       } };
+      if (/^ledger\/F26\//.test(at)) return { once: function () { return Promise.resolve({ val: function () { return null; } }); } };
       return { on: function (ev, cb) { listener = cb; }, update: function (u) {
         log.order.push('delete');
         if (opts.deleteFails) return Promise.reject(new Error('PERMISSION_DENIED: Permission denied'));
@@ -106,8 +107,8 @@ function page(opts) {
   var settings = sandbox.OpsCore.withDefaults({});
   sandbox.PortalAuth = { requireAdmin: function () { return Promise.resolve({ uid: 'ADMIN', name: 'Test Admin', role: 'admin' }); }, initNav: function () {},
     ROW_MORE: '<button type="button" class="btn-text row-more" aria-expanded="false">Edit</button>', openRows: function (tbody, list) { return list || []; } };
-  sandbox.PortalOps = { loadSettings: function () { return Promise.resolve(settings); }, needsUpgrade: function (u) { return !(u && u.status); },
-    currentTerm: function () { return 'F26'; } };
+  sandbox.PortalOps = { loadSettings: function () { return Promise.resolve(settings); },
+    currentTerm: function () { return 'F26'; }, requireSameTerm: function () { return Promise.resolve(); }, termSettings: function (s) { return s; } };
   sandbox.RegentMail = { removeResume: function (uid) { log.order.push('script ' + uid); return opts.script ? opts.script() : Promise.resolve({ ok: true, removed: 1 }); } };
   vm.runInContext(read('portal/js/admin.js'), context, { filename: 'portal/js/admin.js' });
   return new Promise(function (r) { setTimeout(r, 20); }).then(function () {
@@ -309,6 +310,46 @@ async function lastAdmin() {
   eq('with a second admin all three work as before, and the resume file goes with the account', await run(true), [null, 'alumnus', 'alumnus', null, 1, false, 'REG', null, 'brother']);
 }
 
+/** Delete of somebody who owes money: only people with an account are on the Treasurer page, so it has to be settled before. */
+async function owesMoney() {
+  function charge(amount, more) { return Object.assign({ type: 'charge', item: 'Dues', amount: amount, date: '2027-01-10', dueDate: '2027-03-01', accruesLate: true }, more); }
+  async function press(ledger, prepare, uid, waiting) {
+    var w = switched(); w.ledger = { S27: { OLD: ledger } };
+    if (waiting) w.users.OLD = { name: 'Ollie Older', email: 'ollie@example.com', role: 'pending', requestedStatus: 'active' };
+    var db = makeDb(w), asks = [], pg = await openAdmin(db, null, null, asks); if (prepare) prepare(db, pg);
+    var btn = one(pg, 'btn-delete-user', uid || 'OLD'); await pg.click(btn);
+    return { said: pg.alert || null, asked: pg.asked.length, there: !!db.get('users/' + (uid || 'OLD')), resume: asks.join(), off: btn.disabled, db: db, pg: pg, btn: btn };
+  }
+  function got(r) { return [r.said, r.asked, r.there, r.resume, r.off]; }
+  function owes(m) { return ['"Ollie Older" still owes ' + m + ' this semester. Record the payment or waive it on the Treasurer page first, then delete the account.', 0, true, '', false]; }
+  var GONE = [null, 1, false, 'OLD', false], CHECK = ['It could not be checked whether "Ollie Older" still owes money, so nothing was deleted. Check your connection and try again.', 0, true, '', false];
+  eq('Delete of somebody who owes money: refused before the question, with the amount and where to settle it', got(await press({ dues_S27: charge(1250) })), owes('$1,250'));
+  eq('... with cents when there are some, and the late fee in it, as on the Treasurer page', [got(await press({ dues_S27: charge(80.5) })), got(await press({ dues_S27: charge(250, { dueDate: '2027-01-15' }) }))], [owes('$80.50'), owes('$255')]);
+  eq('... part paid: the rest', got(await press({ dues_S27: charge(250), p: { type: 'payment', chargeId: 'dues_S27', amount: 100, date: '2027-01-12' } })), owes('$150'));
+  eq('Delete of somebody who has paid, whose charge was waived, or who was never charged goes on as before', [got(await press({ dues_S27: charge(250), p: { type: 'payment', chargeId: 'dues_S27', amount: 250, date: '2027-01-12' } })), got(await press({ dues_S27: charge(250), w: { type: 'waiver', chargeId: 'dues_S27', amount: 0, date: '2027-01-12' } })), got(await press(null))], [GONE, GONE, GONE]);
+  // Turned away, signed up again: what the deleted account owed is no reason to keep a sign-up nobody approved, and the Treasurer page does not list it
+  eq('Delete of a waiting sign-up with an old balance goes on as before', got(await press({ dues_S27: charge(250) }, null, 'OLD', true)), [null, 1, false, '', false]);
+  function noLedger(db) { db.fails = function (kind, path) { return kind === 'once' && path.indexOf('ledger/') === 0; }; }
+  eq('the ledger cannot be read: said, and nothing is deleted', got(await press({ dues_S27: charge(250) }, noLedger)), CHECK);
+  eq('... the same when it could not be read for somebody who owes nothing', got(await press(null, noLedger)), CHECK);
+  eq('a page left open over a switch would look at the balance of the old semester: refused', got(await press(null, function (db) { db.put('settings/currentTerm', 'F27'); })), ['Fall 2027 has started. Reload this page, then send it again.', 0, true, '', false]);
+  var r = await press(null, function (db) { db.stalled = function (kind, path) { return kind === 'once' && path.indexOf('ledger/') === 0; }; });
+  eq('while it is checked the button is off, so there is one question', [r.off, r.asked, r.there], [true, 0, true]);
+  r.db.resume(); await OP.settle(); eq('... then it asks', [r.btn.disabled, r.pg.asked.length, !!r.db.get('users/OLD')], [false, 1, false]);
+}
+
+/** The first admin, made by hand in the console as portal/README.md says (a sign-up with role and status changed), and somebody who signed up just now. */
+async function firstAdmin() {
+  var db = makeDb({ settings: { currentTerm: 'S27' }, terms: { S27: { status: 'active' } }, users: {
+    ADM: { name: 'Ada Admin', email: 'ada@example.com', rollNumber: '1', createdAt: '2027-01-02T00:00:00.000Z', role: 'admin', status: 'active', requestedStatus: 'active' },
+    NEW: { name: 'Rowan Vale', email: 'rowan@example.com', rollNumber: '901', createdAt: '2027-01-18T00:00:00.000Z', role: 'pending', requestedStatus: 'active' } } });
+  var pg = await openAdmin(db);
+  eq('somebody who just signed up is there to approve, and no card about old member records shows up beside it', [pg.text('count-pending'), pg.hidden('card-pending'), pg.all('.portal-card h2').filter(function (h) { return /Upgrade/.test(h.textContent); }).length], ['1', false, 0]);
+  await pg.click('btn-perms');
+  eq('Recompute permissions from positions puts the first admin in the directory, and changes nothing about the sign-up', [db.get('directory/ADM/name'), db.get('users/ADM/role'), db.get('users/ADM/status'), db.get('users/ADM/perms'), db.get('directory/NEW'), db.get('users/NEW/role')],
+    ['Ada Admin', 'admin', 'active', { admin: true }, null, 'pending']);
+}
+
 function users(pendingName) {
   return {
     ADMIN: { name: 'Test Admin', role: 'admin', status: 'active', perms: { admin: true } },
@@ -391,7 +432,7 @@ page().then(function (render) {
   return page({ confirm: false }).then(function (render) {
     render(users('Rowan Vale'));
     render.deleteButton('P1').call({ getAttribute: function (a) { return a === 'data-uid' ? 'P1' : 'Cal Lowe'; } });
-    eq('Delete: a cancelled confirm writes nothing', [render.log.confirms.length, render.log.updates, render.log.order], [1, [], []]);
+    return new Promise(function (r) { setTimeout(r, 5); }).then(function () { eq('Delete: a cancelled confirm writes nothing', [render.log.confirms.length, render.log.updates, render.log.order], [1, [], []]); });
   });
 }).then(function () {
   // The pledge class comes from the Family Tree, matched by roll number with the card's rule (the names must agree).
@@ -423,7 +464,7 @@ page().then(function (render) {
         [render(users('Rowan Vale')), render.rows('member-class').length, render.log.alerts], [WANT, 0, []]);
     });
   });
-}).then(whoPledgedWhen).then(lastAdmin).then(function () {
+}).then(whoPledgedWhen).then(lastAdmin).then(owesMoney).then(firstAdmin).then(function () {
   console.log('');
   console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');
   process.exit(fail ? 1 : 0);

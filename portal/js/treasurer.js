@@ -491,12 +491,13 @@
           try { PortalOps.requireReadable(all); } catch (e) { return alert(e.message); }
           var amount = parseFloat(this.getAttribute('data-amount')), total = C.round2(parseFloat(this.getAttribute('data-total')));   // 14.5 is 14.5: a buy-out leaves nothing
           if (!confirm('Record a ' + money(amount) + ' buy-out from ' + name(uid) + '? This charges and pays the fine and resets their ' + total + ' demerits to 0.')) return;
-          var k = 'buyout_' + Date.now().toString(36);
-          var updates = {};
-          updates['ledger/' + term + '/' + uid + '/' + k] = Object.assign({ type: 'charge', item: 'Buy-out', amount: amount, dueDate: today(), date: today(), accruesLate: false, demeritsIfLate: 0 }, PortalOps.audit(me));
-          updates['ledger/' + term + '/' + uid + '/' + k + '_pay'] = Object.assign({ type: 'payment', chargeId: k, amount: amount, date: today(), method: 'buyout' }, PortalOps.audit(me));
-          updates['adjustments/' + term + '/' + uid + '/' + k] = Object.assign({ points: -total, reason: 'Buy-out paid (' + money(amount) + ') — demerits reset', date: today(), enteredBy: me.name || '' }, PortalOps.audit(me));
-          return save(uid, k, 'Buy-out of ' + money(amount) + ' saved.', function () { return PortalOps.db.ref().update(updates); }, function () { PortalOps.logChange(term, 'buyout', uid, name(uid) + ' paid buy-out ' + money(amount) + ', ' + total + ' demerits reset', me); });
+          // Counted (buyout_1, buyout_2, ...): from a second page that still shows the demerits it is the same key, and the rules refuse it.
+          var k = 'buyout_' + (Object.keys(all.ledger[uid] || {}).filter(function (x) { return /^buyout_/.test(x) && !/_pay$/.test(x); }).length + 1);
+          var updates = {}, stamp = PortalOps.audit(me);
+          updates['ledger/' + term + '/' + uid + '/' + k] = Object.assign({ type: 'charge', item: 'Buy-out', amount: amount, dueDate: today(), date: today(), accruesLate: false, demeritsIfLate: 0 }, stamp);
+          updates['ledger/' + term + '/' + uid + '/' + k + '_pay'] = Object.assign({ type: 'payment', chargeId: k, amount: amount, date: today(), method: 'buyout' }, stamp);
+          updates['adjustments/' + term + '/' + uid + '/' + k] = Object.assign({ points: -total, reason: 'Buy-out paid (' + money(amount) + ') — demerits reset', date: today(), enteredBy: me.name || '' }, stamp);
+          return save(uid, k, 'Buy-out of ' + money(amount) + ' saved.', function () { return PortalOps.db.ref().update(updates); }, function () { PortalOps.logChange(term, 'buyout', uid, name(uid) + ' paid buy-out ' + money(amount) + ', ' + total + ' demerits reset', me); }, '', stamp);
         }
       });
     });
@@ -528,8 +529,9 @@
    * When the balances cannot be read the page says so and that row stays locked, or it is entered twice.
    * promptText: what was typed into a prompt. It is gone from the screen, so it is shown once more when nothing was written. The
    * forms do not need it: what is typed in them stays.
+   * stamp: who and when (PortalOps.audit) of a buy-out: an entry there with another one is somebody else's, so this one was not saved.
    */
-  function save(uid, key, doneText, send, log, promptText) {
+  function save(uid, key, doneText, send, log, promptText, stamp) {
     var asked = false, refused = null;
     dropLines(); lockBalances(true); say(uid, 'Saving…');
     function saved() { say(uid, doneText, 'success'); openRows = {}; openRows[uid] = true; log(); }
@@ -542,7 +544,8 @@
     }).then(read).then(function (ok) {
       if (!ok) return locked(refused ? 'It is not clear whether this was saved. Reload the page and look at this person before you enter it again.' : 'This is saved. The balances could not be loaded again, so reload the page to see it. Do not enter it a second time.');
       if (!refused) return;
-      if (!(all.ledger[uid] || {})[key]) { say(uid, ''); return alert(refused.message || 'Failed.'); }
+      var there = (all.ledger[uid] || {})[key], other = there && stamp && (there.createdBy !== stamp.createdBy || there.createdAt !== stamp.createdAt);
+      if (!there || other) { say(uid, ''); return alert(other ? 'A buy-out was recorded for ' + name(uid) + ' since this page was loaded, so this one was not saved. The balances are up to date now.' : refused.message || 'Failed.'); }
       saved(); renderBalances();
     }).catch(function (err) { if (!asked) say(uid, ''); alert((err.message || 'Failed.') + (!asked && promptText ? '\n\nYou typed: ' + promptText : '')); })
       .then(function () { lockBalances(false); });
@@ -560,8 +563,7 @@
 
   // ── Export ──
 
-  function exportXlsx() {
-    if (typeof XLSX === 'undefined') return alert('The Excel tool is not loaded yet. Try again in a few seconds, or reload the page.');
+  function exportXlsx(XLSX) {
     var rows = summaries().filter(function (r) { return r.led.charges.length; });
     var wb = XLSX.utils.book_new();
     var overview = [['Charged - Paid - Waived - Carried + Late fees + Overpaid = Balance. This holds unless a waiver or carry is larger than what its charge needed.'], ['Brother', 'Roll', 'Status', 'Charged', 'Paid', 'Waived', 'Carried', 'Overpaid', 'Late fees', 'Balance', 'Standing']];
@@ -593,7 +595,8 @@
       $('bal-filter').addEventListener('change', function () { dropLines(); renderBalances(); });
       document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && drawn && drawn !== today()) renderBalances(); });   // back on a page left open overnight
       ['input', 'change'].forEach(function (t) { $('bal-list').addEventListener(t, keepTyped); });
-      $('btn-export-xlsx').addEventListener('click', exportXlsx);
+      $('btn-export-xlsx').addEventListener('click', function () { PortalAuth.loadTool('xlsx', this).then(exportXlsx, function (e) { alert(e.message); }); });
+      PortalOps.keepLive(['attendance/' + term, 'service/' + term, 'events/' + term, 'directory']);
       return reload().then(function () { pickFeeKind(); $('fee-kind').addEventListener('change', pickFeeKind); });
     }).catch(PortalAuth.loadFailed);
   }

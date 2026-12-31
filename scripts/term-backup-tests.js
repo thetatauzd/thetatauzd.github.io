@@ -96,6 +96,12 @@ async function backup(uid, broken, w) {
   w = world(); w.terms.F26 = { status: 'active' }; b = await backup('ST', null, w);
   eq('no such button while that semester is not closed', b.page.hidden('btn-export-last'), true);
 
+  // A page that slept hears late what changed meanwhile (keepLive): nothing is read before the settings have been answered
+  b = await backup('AD'); var order = [], ref = b.db.ref; b.db.ref = function (at) { var r = ref(at), once = r.once; r.once = function () { order.push(String(at)); return once.apply(r, arguments); }; return r; };
+  b.db.stalled = function (kind, at) { return kind === 'once' && /^settings/.test(at); }; await b.press();
+  eq('the settings are asked for before the rest', [order.length > 0, order.filter(function (at) { return !/^settings/.test(at); })], [true, []]); b.db.resume(); await Page.settle();
+  eq('... then the rest, and the file is whole', [order.length > NODES.length, b.files.length, 'notRead' in b.files[0][1]], [true, 1, false]);
+
   // Without a connection a read waits for good: the button says so, a second press starts nothing, and the file still comes.
   function button(b) { return [b.page.text('btn-export-json'), !!b.page.$('btn-export-json').disabled]; }
   b = await backup('AD'); eq('done: the button is as before', button(b), ['Download term backup (JSON)', false]);
@@ -105,6 +111,19 @@ async function backup(uid, broken, w) {
   eq('still none after 12 seconds: it says what to check', [button(b), b.files.length, b.said], [['No answer yet. Check your connection.', true], 0, null]);
   b.db.resume(); await Page.settle();
   eq('the connection is back: one file, one line in the log, and the button is as before', [b.files.length, logged(b.db), button(b)], [1, ['S27', 'S27'], ['Download term backup (JSON)', false]]);
+
+  // ── The photos of a semester (Semester Setup): the zip tool comes when Download zip is pressed ──
+  w = world(); w.proof = { service: { S27: { C: { s1: { data: 'data:image/jpeg;base64,AAAA', createdAt: 1800000000000 } } } } };
+  var zips = [], asked = [], here = false, saved = [];
+  function Zip() { var files = []; zips.push(files); this.file = function (name, data) { files.push([name, data]); }; this.generateAsync = function () { return Promise.resolve('zip'); }; }
+  b = await Page.open('semester', makeDb(w), 'AD', { auth: { loadTool: function (key) { asked.push(key); return here ? Promise.resolve(Zip) : Promise.reject(new Error('The zip tool could not be loaded.')); } }, before: function (box) {
+    var make = box.document.createElement; box.URL = { createObjectURL: function (x) { return x; } };
+    box.document.createElement = function (t) { var el = make(t); if (t === 'a') el.click = function () { saved.push([el.download, el.href]); }; return el; };
+  } });
+  var zip = function () { return b.all('#ph-list .ph-zip').filter(function (x) { return x.getAttribute('data-t') === 'S27'; })[0]; };
+  eq('Semester Setup opens without the zip tool', [asked, !!zip()], [[], true]);
+  await b.click(zip()); eq('Download zip asks for it; it does not come: said, no file, and the button can be pressed again', [asked, b.text('ph-status'), saved, zip().disabled], [['jszip'], 'The zip tool could not be loaded.', [], false]);
+  here = true; await b.click(zip()); eq('the next press: the zip with the photo under the name of who sent it', [zips.length, zips[0].map(function (f) { return [f[0].split('/').slice(0, 2).join('/'), f[1]]; }), saved], [1, [['service/cole_example', 'AAAA']], [['theta-tau-photos-S27.zip', 'zip']]]);
 
   console.log(fail ? fail + ' FAILED, ' + pass + ' passed.' : 'All ' + pass + ' checks passed.');
   process.exit(fail ? 1 : 0);

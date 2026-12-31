@@ -7,7 +7,7 @@
 
   var C = global.OpsCore;
   var esc = C.esc, money = C.money;
-  var me = null, S = null, term = null, all = null, rowsCache = [];
+  var me = null, S = null, term = null, all = null;
   var canEdit = false;   // only Standards (and admins) change demerits; settings holders get a read-only board
   var openRows = {};     // uid -> true while that brother's row is open, so a re-render (search, a write) keeps it open
 
@@ -53,7 +53,6 @@
   function renderDashboard() {
     var f = $('db-filter').value, q = ($('db-search').value || '').trim().replace(/^#/, '').toLowerCase();   // '#204' finds roll 204
     var rows = computeRows(f === 'all');
-    rowsCache = rows;
     var active = rows.filter(function (r) { return C.isActiveStatus(r.status, S); });
     $('db-active').textContent = active.length;
     $('db-warn').textContent = active.filter(function (r) { return r.standing === 'warning'; }).length;
@@ -160,16 +159,16 @@
       (all.directory[x.uid] || {}).status === 'pnm' ? tag('PNM') : ''
     ].join('');
     var stakes = '<span>' + (ev.unlisted ? 'Event not linked yet' : esc(demerits(def.unexcused) + ' unexcused, ' + def.excused + ' excused')) + '</span>' +
-      (ev.type === 'chapter' ? '<span>' + free.left + ' of ' + free.allowed + ' free absences left</span>' : '') +
+      (ev.type === 'chapter' ? '<span>' + esc(free.left) + ' of ' + esc(free.allowed) + ' free absences left</span>' : '') +
       pill('Now at ' + demerits(dem.total), dem.standing === 'bad' ? 'bad' : (dem.standing === 'warning' ? 'warn' : ''));
     var kindChip = pill(KIND[kind] + (x.time ? ' ~' + x.time : ''), kind === 'absent' ? 'bad' : 'warn');
     var statusChip = pill(x.status === 'pending' ? (canEdit ? 'To decide' : 'Waiting') : cap(x.status), x.status === 'approved' ? 'good' : (x.status === 'denied' ? 'bad' : 'warn'));
     var linkSel = ev.unlisted ? '<select class="field exc-link" data-k="' + esc(k) + '" aria-label="Link to an event"><option value="">Link to an event…</option>' +
       C.values(all.events).sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); }).map(function (e) { return '<option value="' + esc(e.key) + '">' + esc(e.title) + (e.date ? ' · ' + day(e.date) : '') + '</option>'; }).join('') + '</select>' : '';
-    var decided = x.status !== 'pending', pick = !decided && canEdit;
+    var decided = x.status !== 'pending', pick = !decided && canEdit, off = deciding[k] ? ' disabled' : '';
     if (!canEdit) linkSel = '';
     return '<div class="req-card" data-k="' + esc(k) + '">' +
-      (pick ? '<label class="tap-check"><input type="checkbox" class="exc-cb" data-k="' + esc(k) + '"' + (excSel[k] ? ' checked' : '') + '><span class="visually-hidden">Select ' + esc(name(x.uid) + ', ' + ev.title) + '</span></label>' : '') +
+      (pick ? '<label class="tap-check"><input type="checkbox" class="exc-cb" data-k="' + esc(k) + '"' + (excSel[k] ? ' checked' : '') + off + '><span class="visually-hidden">Select ' + esc(name(x.uid) + ', ' + ev.title) + '</span></label>' : '') +
       '<div class="req-main">' +
       '<div class="req-title-line"><strong class="req-name">' + esc(name(x.uid)) + '</strong><span class="req-chips">' + kindChip + statusChip + '</span></div>' +
       '<div class="req-event">' + ['<span>' + esc(ev.title) + '</span>', ev.date ? '<span>' + esc(day(ev.date)) + '</span>' : '', ev.unlisted ? '' : '<span>' + esc(def.label) + '</span>'].filter(Boolean).join(' ') + '</div>' +
@@ -181,8 +180,8 @@
       (!canEdit ? '</div></div>' :
       '<div class="req-actions">' + linkSel +
       '<input class="field exc-note" data-k="' + esc(k) + '" placeholder="Note back to them (optional)" aria-label="Note back to ' + esc(name(x.uid)) + ' (optional)" value="' + (decided ? esc(x.reviewNote || '') : '') + '">' +
-      (x.status !== 'approved' ? '<button type="button" class="btn exc-act" data-k="' + esc(k) + '" data-v="approved">' + (decided ? 'Change to approved' : 'Approve') + '</button>' : '') +
-      (x.status !== 'denied' ? '<button type="button" class="btn danger exc-act" data-k="' + esc(k) + '" data-v="denied">' + (decided ? 'Change to denied' : 'Deny') + '</button>' : '') +
+      (x.status !== 'approved' ? '<button type="button" class="btn exc-act" data-k="' + esc(k) + '" data-v="approved"' + off + '>' + (decided ? 'Change to approved' : 'Approve') + '</button>' : '') +
+      (x.status !== 'denied' ? '<button type="button" class="btn danger exc-act" data-k="' + esc(k) + '" data-v="denied"' + off + '>' + (decided ? 'Change to denied' : 'Deny') + '</button>' : '') +
       '</div></div></div>');
   }
 
@@ -207,7 +206,7 @@
       if (q && (name(x.uid) + ' ' + excEvent(x).title + ' ' + (x.reason || '')).toLowerCase().indexOf(q) === -1) return false;
       return true;
     });
-    var groups = {}, order = [];
+    var groups = Object.create(null), order = [];   // no key of its own: an event id somebody made up can be any word
     shown.forEach(function (x) {
       var ev = excEvent(x);
       var key = excGroup === 'event' ? (x.eventId || 'unlisted:' + ev.title) : x.uid;
@@ -239,25 +238,58 @@
     $('exc-sel-count').textContent = n + ' selected';
   }
 
-  /** A request goes by its own semester: on a page left open over Start it can still be decided, and only there. */
+  var deciding = {};   // by key: a decision that is being saved. Its card is switched off until the page has been read again.
+  function field(cls, k) { return document.querySelector('.' + cls + '[data-k="' + k + '"]'); }
+  function lockCards() {
+    $('exc-list').querySelectorAll('.exc-act, .exc-cb').forEach(function (el) { el.disabled = !!deciding[el.getAttribute('data-k')]; });
+  }
+  /**
+   * A request goes by its own semester: on a page left open over Start it can still be decided, and only there. Each one is saved
+   * by itself: one that was taken back or decided meanwhile is left as it is and named, and one that fails stays ticked.
+   */
   function decide(keys, decision) {
-    if (!canEdit) return;
+    keys = keys.filter(function (k) { return !deciding[k]; });
+    if (!canEdit || !keys.length) return;
     var byKey = {};
     allExcuses().forEach(function (x) { byKey[x.uid + '|' + x.id] = x; });
     var jobs = keys.map(function (k) {
       var x = byKey[k]; if (!x) return null;
-      var noteEl = document.querySelector('.exc-note[data-k="' + k + '"]'), linkEl = document.querySelector('.exc-link[data-k="' + k + '"]');
+      var noteEl = field('exc-note', k), linkEl = field('exc-link', k);
       var patch = linkEl && linkEl.value ? { eventId: linkEl.value } : null;
       if (!x.eventId && !patch && decision === 'approved' && (x.kind || 'absent') === 'absent') return { error: name(x.uid) + ': link this request to an event first so the approval can count.' };
-      return { x: x, note: noteEl ? noteEl.value.trim() : '', patch: patch };
+      return { k: k, x: x, note: noteEl ? noteEl.value.trim() : '', patch: patch };
     }).filter(Boolean);
     var bad = jobs.filter(function (j) { return j.error; });
     if (bad.length) return alert(bad[0].error);
-    Promise.all(jobs.map(function (j) { return PortalOps.decideExcuse(term, j.x, decision, j.note, me, j.patch); })).then(function () {
-      jobs.forEach(function (j) { PortalOps.logChange(term, 'excuse', j.x.uid, decision + ' excuse for ' + name(j.x.uid) + ' (' + excEvent(Object.assign({}, j.x, j.patch || {})).title + ')' + (j.x.status !== 'pending' ? ', was ' + j.x.status : ''), me); });
-      excSel = {};
-      return reload();
-    }).catch(function (err) { alert(err.message || 'Failed.'); });
+    var trouble = [], left = {}, failed = {}, old = jobs.length < keys.length;   // what to say; what stays ticked; whether the page shows something that is not so any more
+    jobs.forEach(function (j) { deciding[j.k] = true; });
+    lockCards();
+    Promise.all(jobs.map(function (j) {
+      return PortalOps.decideExcuse(term, j.x, decision, j.note, me, j.patch).then(function (saved) {
+        old = true;
+        if (!saved) trouble.push(name(j.x.uid) + '\'s request was taken back or already decided, so nothing was changed.');
+        else PortalOps.logChange(term, 'excuse', j.x.uid, decision + ' excuse for ' + name(j.x.uid) + ' (' + excEvent(Object.assign({}, j.x, j.patch || {})).title + ')' + (j.x.status !== 'pending' ? ', was ' + j.x.status : ''), me);
+      }, function (err) {
+        left[j.k] = excSel[j.k]; failed[j.k] = true;
+        trouble.push((jobs.length > 1 ? name(j.x.uid) + ': ' : '') + (err.message || 'Failed.'));
+      });
+    })).then(function () {
+      if (!old) return;   // nothing was saved: the page stays as it is, with the notes that were typed
+      excSel = left;
+      return reload().then(function () {   // what was typed for one that failed is still there to send again
+        jobs.forEach(function (j) {
+          var noteEl = field('exc-note', j.k), linkEl = field('exc-link', j.k);
+          if (!failed[j.k]) return;
+          if (noteEl) noteEl.value = j.note;
+          if (linkEl && j.patch) linkEl.value = j.patch.eventId;
+        });
+      });
+    }).catch(function (err) { trouble.push(err.message || 'Failed.'); })
+      .then(function () {
+        jobs.forEach(function (j) { delete deciding[j.k]; });
+        lockCards();
+        if (trouble.length) alert(trouble.join('\n'));
+      });
   }
 
   // ── Adjustments ──
@@ -384,6 +416,7 @@
         $('btn-export-last').classList.remove('hidden');
         $('btn-export-last').addEventListener('click', function () { exportJson(last, this); });
       }).catch(function () {});
+      PortalOps.keepLive(['attendance/' + term, 'service/' + term, 'events/' + term, 'directory']);
       return reload().then(function () {
         if (global.location.hash !== '#excuses') return;
         $('excuses').scrollIntoView();   // the button on Home; the browser's own jump ran before the roster above it was there

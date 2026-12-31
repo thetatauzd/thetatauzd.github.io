@@ -5,24 +5,23 @@
 (function (global) {
   'use strict';
 
-  var L = global.PortalLinks;
-  var me = null, model = [];      // [{ key, title, links: [{ key, label, url, icon, audience, hidden }] }]
+  var L = global.PortalLinks, esc = global.OpsCore.esc;
+  var me = null, model = [];      // [{ key, title, links: [{ key, label, url, audience, hidden }] }]
 
   function $(id) { return document.getElementById(id); }
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function setStatus(msg, kind) { var el = $('pl-status'); el.textContent = msg || ''; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
   function newKey(prefix) { return prefix + '_' + Math.random().toString(36).slice(2, 8); }
 
   function toModel(sections) {
     return L.sorted(sections).map(function (sec) {
-      return { key: sec.key, title: sec.title || '', links: L.sorted(sec.links).map(function (l) { return { key: l.key, label: l.label || '', url: l.url || '', icon: l.icon || 'link', audience: l.audience || 'all', hidden: !!l.hidden }; }) };
+      return { key: sec.key, title: sec.title || '', links: L.sorted(sec.links).map(function (l) { return { key: l.key, label: l.label || '', url: l.url || '', audience: l.audience || 'all', hidden: !!l.hidden }; }) };
     });
   }
   function toSections() {
     var out = {};
     model.forEach(function (sec, i) {
       var links = {};
-      sec.links.forEach(function (l, j) { links[l.key] = { label: l.label.trim(), url: l.url.trim(), icon: l.icon, audience: l.audience, hidden: !!l.hidden, order: j + 1 }; });
+      sec.links.forEach(function (l, j) { links[l.key] = { label: l.label.trim(), url: l.url.trim(), audience: l.audience, hidden: !!l.hidden, order: j + 1 }; });
       out[sec.key] = { title: sec.title.trim(), order: i + 1, links: links };
     });
     return out;
@@ -30,7 +29,6 @@
 
   function move(arr, i, d) { var j = i + d; if (j < 0 || j >= arr.length) return; var t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
 
-  // Home no longer draws icons, so there is no Icon column; a link keeps whatever icon it already has (toSections).
   function render() {
     var open = PortalAuth.openRows($('pl-sections'));
     $('pl-sections').innerHTML = model.map(function (sec, si) {
@@ -58,7 +56,7 @@
       card.querySelector('.s-up').addEventListener('click', function () { move(model, si, -1); render(); });
       card.querySelector('.s-down').addEventListener('click', function () { move(model, si, 1); render(); });
       card.querySelector('.s-del').addEventListener('click', function () { if (confirm('Remove the "' + sec.title + '" section and its links?')) { model.splice(si, 1); render(); } });
-      card.querySelector('.l-add').addEventListener('click', function () { var k = newKey('l'); sec.links.push({ key: k, label: '', url: '', icon: 'link', audience: 'all', hidden: false }); render(); PortalAuth.openRows($('pl-sections'), [sec.key + '/' + k]); });
+      card.querySelector('.l-add').addEventListener('click', function () { var k = newKey('l'); sec.links.push({ key: k, label: '', url: '', audience: 'all', hidden: false }); render(); PortalAuth.openRows($('pl-sections'), [sec.key + '/' + k]); });
       card.querySelectorAll('tr[data-li]').forEach(function (tr) {
         var li = +tr.getAttribute('data-li'), l = sec.links[li];
         tr.querySelector('.l-label').addEventListener('input', function () { l.label = this.value; preview(); });

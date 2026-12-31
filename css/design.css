@@ -111,7 +111,6 @@ h1 + .lead { margin-top: 24px; }
 .figures--three { grid-template-columns: repeat(3, 1fr); }
 .figures div { padding: 0 14px 0 24px; border-left: var(--rule); }
 .figures b { display: block; font: 400 46px/1.1 var(--serif); color: var(--maroon); }
-.names { font: 400 21px/1.75 var(--serif); color: var(--maroon); }
 .rows { border-bottom: 1px solid var(--line); }
 .rows > li { padding: 14px 0; border-top: 1px solid var(--line); }
 .rows h3 { margin-bottom: 2px; }

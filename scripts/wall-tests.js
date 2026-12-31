@@ -7,7 +7,8 @@
  *   - a silent connection is opened again once, never after the page is shown;
  *   - a profile that cannot be read is not a pending sign-up;
  *   - Back to a page the browser kept opens it only for the person it was shown to, while he is still signed in;
- *   - the page's own slow reads: the thin bar, the line with Reload, and once() put back when they are in.
+ *   - the page's own slow reads: the thin bar, the line with Reload, and once() put back when they are in;
+ *   - the Excel, zip and QR code tools (PortalAuth.loadTool): one file each, only the exact one, tried again after a failure.
  * Invented names. Never touches the live database.
  * Usage: node scripts/wall-tests.js
  */
@@ -275,6 +276,30 @@ var DATA = 'Still loading. Your connection may be slow. You can wait or reload.'
   eq('wall.js is the first script of every walled page, above its stylesheets', walled.filter(function (f) { var t = src(f), w = t.search(/<script src="js\/wall\.js\?v=\d+"><\/script>/); return w === -1 || w !== t.indexOf('<script') || w > t.indexOf('rel="stylesheet"'); }), []);
   eq('and every page with the wall\'s style has the wall', pages.filter(function (f) { return src(f).indexOf('id="auth-wall"') !== -1 && walled.indexOf(f) === -1; }), []);
   eq('no page waits for Google\'s fonts', pages.filter(function (f) { return /<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^>]*">/.test(src(f)) && !/fonts\.googleapis\.com[^>]*media="print" onload="this\.media='all'">/.test(src(f)); }), []);
+  // ── Tools from other sites, loaded when a button needs them (PortalAuth.loadTool) ──
+  pg = page({ signin: 100 }).start(); await pg.pass(3000);
+  var added = [], said = [], btn = pg.doc.createElement('button'), A = pg.box.PortalAuth;
+  pg.doc.head = { appendChild: function (s) { added.push(s); } }; btn.textContent = 'Export to Excel';
+  function state() { return [btn.disabled, btn.textContent]; }
+  function ask(key, b) { A.loadTool(key, b).then(function (t) { said.push(t.is); }, function (e) { said.push(e.message); }); }
+  eq('nothing is loaded before it is asked for', [added.length, typeof pg.box.XLSX], [0, 'undefined']);
+  ask('xlsx', btn); ask('xlsx');
+  eq('asked twice: one file, which the browser runs only when it is exactly this one', added.map(function (s) { return [s.src, s.integrity, s.crossOrigin]; }),
+    [['https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js', 'sha384-7hwyYzxURfZMLwHgvEKrYEmM5tX+1DVWK5iDR4R69bOQeY90Q8B8n9Cobuyqybhw', 'anonymous']]);
+  eq('the button is off and says so until it is there', state(), [true, 'Loading…']);
+  await pg.file('error', 'SCRIPT', added[0].src, true); added[0].onerror(); await settle();
+  eq('it does not come: a sentence that says what to do, the button is back, and the wall says nothing', [said, state(), pg.look()[1], pg.top()],
+    [['The Excel tool could not be loaded. Check your connection and try again.', 'The Excel tool could not be loaded. Check your connection and try again.'], [false, 'Export to Excel'], '', [0, '']]);
+  said = []; ask('xlsx', btn); pg.box.XLSX = { is: 'excel' }; added[1].onload(); await settle();
+  eq('the next press tries again, and gets it', [added.length, said, state()], [2, ['excel'], [false, 'Export to Excel']]);
+  ask('xlsx', btn); eq('from then on nothing is loaded and the button stays on', [added.length, state()], [2, [false, 'Export to Excel']]);
+  ask('jszip'); added[2].onload(); await settle(); eq('a file that came without its tool counts as not loaded', said.pop(), 'The zip tool could not be loaded. Check your connection and try again.');
+  eq('the three tools', [added[2].src, /TOOLS = \{\s*xlsx: [^\n]*'sha384-[\w+/]{64}' \},\s*jszip: [^\n]*'sha384-[\w+/]{64}' \},\s*jsqr: [^\n]*'sha384-[\w+/]{64}' \}\s*\};/.test(AUTH)], ['https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js', true]);
+  // What the pages ask scripts/site-parts.js for: the Excel tool on none of them, the zip tool on Standards, the same file and hash as above.
+  var parts = fs.readFileSync(path.join(portal, '..', 'scripts', 'site-parts.js'), 'utf8');
+  eq('no page asks for the Excel tool, and Standards alone for the zip tool', [pages.filter(function (f) { return /part:portal-scripts[^>]* xlsx/.test(src(f)); }), pages.filter(function (f) { return /part:portal-scripts[^>]* jszip/.test(src(f)); })], [[], ['standards.html']]);
+  eq('the tag of the zip tool has the same file and hash', parts.indexOf('src="' + added[2].src + '" integrity="' + added[2].integrity + '" crossorigin="anonymous"') !== -1, true);
+
   eq('no page waits for the Excel tool; Standards still waits for the zip tool, which reads the slide deck', [pages.filter(function (f) { return /<script src="https:\/\/cdn\.sheetjs/.test(src(f)); }), pages.filter(function (f) { return /<script async[^>]*jszip/.test(src(f)); })], [[], []]);
 
   console.log(fail ? fail + ' FAILED, ' + pass + ' passed.' : 'All ' + pass + ' checks passed.');

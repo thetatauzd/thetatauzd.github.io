@@ -159,25 +159,6 @@
   }
 
   /**
-   * Redirect based on role: pending -> pending.html, admin -> admin.html, regent/standards -> can go to regent/standards, brother -> portal index.
-   */
-  function redirectByRole(role, opts) {
-    opts = opts || {};
-    const allowQuery = opts.allowQuery || false;
-    const page = opts.page || '';
-    if (role === 'pending') {
-      if (page !== 'pending' && page !== 'login') {
-        window.location.href = 'pending';
-      }
-      return;
-    }
-    // For non-pending roles, we only redirect explicitly on pages that require
-    // a role (admin/regent/standards) via requireAdmin/requireRegent/requireStandards.
-    // Admins are allowed to view portal home and other views without being forced
-    // back to the admin panel here.
-  }
-
-  /**
    * Require auth and non-pending. Resolve with profile or redirect to login/pending.
    * Then the semester update takeover (updateTakeover, below): a brother who must send this semester's update is
    * sent to the update page first, and the promise stays unresolved while the browser leaves.
@@ -209,12 +190,7 @@
             resolve(null);
             return;
           }
-          const page = opts.page || '';
-          redirectByRole(profile.role, {
-            page: page,
-            allowQuery: true,
-            forcePortalHome: opts.forcePortalHome === true
-          });
+          if (profile.role === 'pending' && opts.page !== 'pending') window.location.href = 'pending';
           updateTakeover(profile).then(function (term) {
             if (!term) { resolve(profile); return; }
             var l = global.location;
@@ -228,32 +204,11 @@
   }
 
   /**
-   * Require admin role. Redirect to portal home if not admin.
+   * Require admin role. Redirect to portal home if not admin. requireRegent and requireStandards (the Regent display and
+   * Session control) are this same gate: those pages stay admin-only. Do not widen them without the owner.
    */
   function requireAdmin() {
     return requireAuth({ page: 'admin' }).then(function(profile) {
-      if (profile && profile.role !== 'admin') {
-        window.location.href = '/portal';
-        return null;
-      }
-      return profile;
-    });
-  }
-
-  // The voting pages (Regent display, Session control) stay admin-only, exactly as on the
-  // live site before Chapter Ops. Do not widen these without the owner.
-  function requireRegent() {
-    return requireAuth({ page: 'regent' }).then(function(profile) {
-      if (profile && profile.role !== 'admin') {
-        window.location.href = '/portal';
-        return null;
-      }
-      return profile;
-    });
-  }
-
-  function requireStandards() {
-    return requireAuth({ page: 'standards' }).then(function(profile) {
       if (profile && profile.role !== 'admin') {
         window.location.href = '/portal';
         return null;
@@ -927,6 +882,40 @@
     return opsCoreLoading;
   }
 
+  /**
+   * Tools from other sites that few visits need, so a page loads one only when it is used. hash: the browser runs the file
+   * only when it is exactly this one (openssl dgst -sha384 -binary FILE | openssl base64 -A). standards.html has the zip
+   * tool in the page (scripts/site-parts.js): keep the two in step.
+   */
+  var TOOLS = {
+    xlsx: { name: 'Excel', puts: 'XLSX', src: 'https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js', hash: 'sha384-7hwyYzxURfZMLwHgvEKrYEmM5tX+1DVWK5iDR4R69bOQeY90Q8B8n9Cobuyqybhw' },
+    jszip: { name: 'zip', puts: 'JSZip', src: 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js', hash: 'sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG' },
+    jsqr: { name: 'QR code', puts: 'jsQR', src: 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js', hash: 'sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx' }
+  };
+
+  /**
+   * A tool, loaded the first time it is asked for: resolves with what the file puts on the page (XLSX, JSZip, jsQR). Rejects
+   * with a sentence for the page, and can then be asked again. btn: the button that needs it, off and saying so until then.
+   */
+  function loadTool(key, btn) {
+    var tool = TOOLS[key], label;
+    function ready() { btn.disabled = false; btn.textContent = label; }
+    if (global[tool.puts]) return Promise.resolve(global[tool.puts]);
+    if (!tool.loading) tool.loading = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      function failed() { tool.loading = null; reject(new Error('The ' + tool.name + ' tool could not be loaded. Check your connection and try again.')); }
+      s.src = tool.src; s.integrity = tool.hash; s.crossOrigin = 'anonymous';
+      s.onload = function () { if (global[tool.puts]) resolve(global[tool.puts]); else failed(); };
+      s.onerror = failed;
+      document.head.appendChild(s);
+    });
+    if (btn) {
+      label = btn.textContent; btn.disabled = true; btn.textContent = 'Loading…';
+      tool.loading.then(ready, ready);
+    }
+    return tool.loading;
+  }
+
   /** Now in ms by the database server's clock (the rules' now): this device's clock plus .info/serverTimeOffset. */
   function serverNow() {
     return db.ref('.info/serverTimeOffset').once('value').then(function (s) {
@@ -1005,8 +994,8 @@
     getCurrentUserProfile: getCurrentUserProfile,
     requireAuth: requireAuth,
     requireAdmin: requireAdmin,
-    requireRegent: requireRegent,
-    requireStandards: requireStandards,
+    requireRegent: requireAdmin,
+    requireStandards: requireAdmin,
     requirePerm: requirePerm,
     hasPerm: hasPerm,
     isOfficer: isOfficer,
@@ -1029,6 +1018,7 @@
     initNav: initNav,
     revealPage: revealPage,
     loadFailed: loadFailed,
+    loadTool: loadTool,
     serverNow: serverNow,
     openUpdate: openUpdate,
     letThroughUpdate: letThroughUpdate

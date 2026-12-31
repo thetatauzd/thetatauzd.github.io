@@ -466,12 +466,11 @@ ok('the new menu code is plain ES5', added.length > 0 && !/=>|`|^\s*(let|const|c
 
 ok('the laptop menus and the sheet take their ids from different menus', /navItemsHtml\(visibleNav\(m\[0\], profile\), 'dd-' \+ m\[0\]\)/.test(build) && /navItemsHtml\(ops, 'sheet-ops'\)/.test(src));
 
-// Timeline header (Stats, member page): 13px label, wraps at spaces only, narrower number columns under 360px.
+// Demerit history (Stats, member page): two lines per change at every width, its header row for screen readers only.
 var css = require('fs').readFileSync(require('path').join(__dirname, '..', 'portal', 'css', 'portal.css'), 'utf8');
-var tlPhone = css.slice(css.indexOf('@media (max-width: 600px) {\n  .ops-section .timeline li'), css.indexOf('/* Roll call'));
-ok('timeline header keeps the 13px label size on phones', !/tl-head[^}]*font-size/.test(tlPhone));
-ok('timeline header never breaks inside a word', !/overflow-wrap:\s*anywhere/.test(tlPhone));
-ok('timeline columns are narrowed at 360px and under', /@media \(max-width: 360px\) \{\s*\.ops-section \.timeline li \{ grid-template-columns: 3\.6rem minmax\(0, 1fr\) 3\.2rem 2\.8rem/.test(tlPhone));
+ok('demerit history: the date, the change and the total on one line, then what happened', /\.ops-section \.timeline li \{[^}]*grid-template-areas: "date pts run" "what what what"/.test(css));
+ok('demerit history: the header row is not drawn but still read aloud', /\.ops-section \.timeline li\.tl-head \{[^}]*clip: rect\(0 0 0 0\)/.test(css));
+ok('demerit history: styled once, by class', css.indexOf('#st-timeline') === -1 && css.indexOf('#m-timeline') === -1 && css.match(/\.timeline li \{/g).length === 1);
 
 // Menu rows: 44px on laptops and iPads, 48px in the phone sheet; a tall menu scrolls on a short screen; the current page is
 // marked by a bar and weight, not color alone; a closed group stays hidden (no display on its panel).

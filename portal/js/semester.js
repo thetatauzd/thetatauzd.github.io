@@ -565,6 +565,8 @@
       // Held: the statuses cannot be read (everyone), or they change and only an admin may write users (heldText).
       var heldWhy = !x.statuses ? blindText(id) : (!isAdmin() && x.statuses.length > 0 ? heldText(id) : null);
       var open = C.openItems({ ledger: all.ledger, excuseFlags: all.excuseFlags, service: all.service, pdHours: all.pdHours, events: all.events }, all.settings, { asOf: C.ymd(new Date()) });
+      // A request for an event that is not listed has no flag (submitExcuses): whoever may read the requests counts those themselves.
+      if (all.denied.indexOf('excuses') === -1) open.pendingExcuses = Math.max(open.pendingExcuses, C.pendingCount(all.excuses));
       open.minutesDrafts = got[2];
       open.notFinal = !all.termRecord.finalizedAt;
       open.window = facts ? windowOpenItem(windows, id, C.updateCounts(dir, facts.updates).sent) : '';
@@ -920,22 +922,14 @@
     }).catch(function () { $('ph-list').innerHTML = '<p class="section-empty">Could not check stored photos.</p>'; });
   }
 
-  function loadScript(src) {
-    return new Promise(function (resolve, reject) {
-      if (global.JSZip) return resolve();
-      var s = document.createElement('script'); s.src = src; s.onload = resolve; s.onerror = function () { reject(new Error('Could not load the zip library.')); };
-      document.head.appendChild(s);
-    });
-  }
-
   function zipTerm(t, btn) {
     btn.disabled = true; setStatus('ph-status', 'Collecting photos for ' + C.termName(t) + '… this can take a minute.');
     Promise.all([
-      loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'),
+      PortalAuth.loadTool('jszip'),
       PortalOps.loadDirectory(),
       PortalOps.db.ref('proof/excuse/' + t).once('value'), PortalOps.db.ref('proof/service/' + t).once('value'), PortalOps.db.ref('proof/pd/' + t).once('value').catch(function () { return null; })   // refused while the rules for PD photos are not published: the other two still download
     ]).then(function (r) {
-      var dir = r[1], zip = new global.JSZip(), n = 0, noPd = !r[4] ? ' PD photos are not in it: the database rules for them are not published yet (scripts/publish-rules.sh).' : '';
+      var dir = r[1], zip = new r[0](), n = 0, noPd = !r[4] ? ' PD photos are not in it: the database rules for them are not published yet (scripts/publish-rules.sh).' : '';
       [['excuses', r[2].val()], ['service', r[3].val()], ['pd', r[4] && r[4].val()]].forEach(function (pair) {
         Object.keys(pair[1] || {}).forEach(function (uid) {
           var who = C.nameKey((dir[uid] || {}).name || uid);

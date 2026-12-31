@@ -79,9 +79,9 @@ function settle() { return tick().then(tick).then(tick).then(tick); }
 
 function sampleIssues() {
   return {
-    '-a': { title: 'Fall 2026 Newsletter', date: '2026-10', description: '', fileURL: 'https://drive.google.com/file/d/AAA/view', uploadedBy: 'admin@example.com', uploadedAt: '2026-10-20T12:00:00.000Z' },
-    '-b': { title: 'Spring 2026 Newsletter', date: '2026-04', description: '', fileURL: 'https://drive.google.com/file/d/BBB/view', uploadedBy: 'admin@example.com', uploadedAt: '2026-04-20T12:00:00.000Z' },
-    '-c': { title: 'Old Issue', date: '2025-04', description: '', fileURL: 'https://example.com/issue.pdf', uploadedBy: 'admin@example.com', uploadedAt: '2025-04-20T12:00:00.000Z' }
+    '-a': { title: 'Fall 2026 Newsletter', date: '2026-10', description: '', fileURL: 'https://drive.google.com/file/d/AAA/view', uploadedAt: '2026-10-20T12:00:00.000Z' },
+    '-b': { title: 'Spring 2026 Newsletter', date: '2026-04', description: '', fileURL: 'https://drive.google.com/file/d/BBB/view', uploadedAt: '2026-04-20T12:00:00.000Z' },
+    '-c': { title: 'Old Issue', date: '2025-04', description: '', fileURL: 'https://example.com/issue.pdf', uploadedAt: '2025-04-20T12:00:00.000Z' }
   };
 }
 
@@ -756,9 +756,8 @@ test('publish works as before, then offers Email subscribers for the new issue',
       eq(p.rec.date, '2026-12', 'date');
       eq(p.rec.description, 'What we did this fall.', 'description trimmed');
       eq(p.rec.fileURL, 'https://drive.google.com/file/d/NEW/view', 'fileURL');
-      eq(p.rec.uploadedBy, 'admin@example.com', 'uploadedBy');
       ok(/^\d{4}-\d\d-\d\dT/.test(p.rec.uploadedAt), 'uploadedAt');
-      eq(Object.keys(p.rec).sort().join(','), 'date,description,fileURL,photo,title,uploadedAt,uploadedBy', 'the fields, plus the email photo');
+      eq(Object.keys(p.rec).sort().join(','), 'date,description,fileURL,photo,title,uploadedAt', 'the fields, plus the email photo: never who published it, since anyone can read this');
       eq(p.rec.photo, 'soda-city', 'the photo picked in the form');
       eq(env.byId['nl-status'].textContent, 'Newsletter published.', 'status');
       eq(env.byId['nl-status'].className, 'newsletter-form-status success', 'status class');

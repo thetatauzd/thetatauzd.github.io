@@ -152,13 +152,10 @@
     var uids = Object.keys(users).sort(function(a, b) {
       return String(users[a].name || '').toLowerCase().localeCompare(String(users[b].name || '').toLowerCase());
     });
-    var pending = 0, members = 0, needsUpgrade = 0;
+    var pending = 0, members = 0;
     classOf = pledgeClasses();
-    // Same test as PortalOps.migrateUsers: a record with a status is upgraded, with or without positions.
-    var legacy = PortalOps.needsUpgrade || function(u) { return !u.status; };
     uids.forEach(function(uid) {
       var u = users[uid] || {};
-      if (legacy(u)) needsUpgrade++;
       var st = u.status || (u.role === 'pending' ? 'pending' : 'active');
       if (st === 'pending') { pending++; pendingBody.appendChild(pendingRow(uid, u)); }
     });
@@ -180,8 +177,6 @@
     $('card-pending').classList.toggle('hidden', pending === 0);
     PortalAuth.openRows(memBody, open);
     if (members === 0) memBody.innerHTML = '<tr><td colspan="6" class="section-empty">No one matches.</td></tr>';
-    $('card-migrate').style.display = needsUpgrade ? '' : 'none';
-    $('migrate-count').textContent = needsUpgrade;
     wire();
   }
 
@@ -337,19 +332,34 @@
         gone[uid] = null;
         var refused = (users[uid] || {}).role === 'admin' ? C.lastAdminRefusal(users, gone) : null;   // saveUser checks every other save
         if (refused) return alert(refused);
-        if (!confirm('Delete "' + name + '"? Their account, private member record (GPA, phone, emails, birthday), profile, photo, uploaded resume and weekly forms as a pledge are removed. Ledger, attendance, status history and semester updates stay. This cannot be undone.')) return;
-        var pending = (users[uid] || {}).role === 'pending';   // a sign-up that waits for approval cannot have a resume
-        // One update (OpsCore.accountDeleteWrites): the account with the member record, profile and photo, so none is
-        // left readable by members after the person is gone. The weekly forms are kept under the pledge class, and somebody can have been in two.
-        Promise.all([db.ref('pledges/' + uid + '/classId').once('value'), db.ref('pledgeClasses').once('value')]).then(function(r) {
-          return db.ref().update(C.accountDeleteWrites(uid, Object.keys(r[1].val() || {}).concat(r[0].val() || [])));
-        }).then(function() {
-          // The file itself is in the chapter Drive, and only the regent@ script can take it away. It is asked for every member:
-          // a file can be there without a link in the profile (js/resume-card.js).
-          if (!pending) RegentMail.removeResume(uid).catch(function() { alert('The account of "' + name + '" is deleted. If there was an uploaded resume, the file may still be in the folder "Resume bank" in the Drive of regent@thetatauzd.org. Stop sharing it there first, then delete it: a file in the trash still opens for whoever has its link.'); });
-        }).catch(function(err) { alert(err.message || 'Failed to delete user.'); });
+        if ((users[uid] || {}).role === 'pending') return deleteAccount(uid, name);   // a sign-up nobody approved: not on the Treasurer page either
+        // Only people with an account are on the Treasurer page: what a deleted one owes could not be settled any more, and every Start would carry it on.
+        var term = PortalOps.currentTerm();
+        btn.disabled = true;
+        PortalOps.requireSameTerm(term).then(function() { return valueOf('ledger/' + term + '/' + uid); }).then(function(ledger) {
+          var owes = C.ledgerSummary(ledger, PortalOps.termSettings(settings, term)).balance;
+          if (owes > 0) alert('"' + name + '" still owes ' + C.money(owes) + ' this semester. Record the payment or waive it on the Treasurer page first, then delete the account.');
+          else deleteAccount(uid, name);
+        }, function(err) {
+          alert(err.started ? err.message : 'It could not be checked whether "' + name + '" still owes money, so nothing was deleted. Check your connection and try again.');
+        }).then(function() { btn.disabled = false; });
       });
     });
+  }
+
+  /** After the question: the account and what is only theirs goes, in one update, then the resume file. */
+  function deleteAccount(uid, name) {
+    if (!confirm('Delete "' + name + '"? Their account, private member record (GPA, phone, emails, birthday), profile, photo, uploaded resume and weekly forms as a pledge are removed. Ledger, attendance, status history and semester updates stay. This cannot be undone.')) return;
+    var pending = (users[uid] || {}).role === 'pending';   // a sign-up that waits for approval cannot have a resume
+    // One update (OpsCore.accountDeleteWrites): the account with the member record, profile and photo, so none is
+    // left readable by members after the person is gone. The weekly forms are kept under the pledge class, and somebody can have been in two.
+    Promise.all([db.ref('pledges/' + uid + '/classId').once('value'), db.ref('pledgeClasses').once('value')]).then(function(r) {
+      return db.ref().update(C.accountDeleteWrites(uid, Object.keys(r[1].val() || {}).concat(r[0].val() || [])));
+    }).then(function() {
+      // The file itself is in the chapter Drive, and only the regent@ script can take it away. It is asked for every member:
+      // a file can be there without a link in the profile (js/resume-card.js).
+      if (!pending) RegentMail.removeResume(uid).catch(function() { alert('The account of "' + name + '" is deleted. If there was an uploaded resume, the file may still be in the folder "Resume bank" in the Drive of regent@thetatauzd.org. Stop sharing it there first, then delete it: a file in the trash still opens for whoever has its link.'); });
+    }).catch(function(err) { alert(err.message || 'Failed to delete user.'); });
   }
 
   // ── Positions popover ──
@@ -437,11 +447,6 @@
       settings = s;
       $('member-search').addEventListener('input', render);
       $('member-filter').addEventListener('change', render);
-      $('btn-migrate').addEventListener('click', function() {
-        var b = this; b.disabled = true; $('migrate-status').textContent = 'Upgrading…';
-        PortalOps.migrateUsers(me).then(function(n) { $('migrate-status').textContent = 'Upgraded ' + n + ' records.'; })
-          .catch(function(err) { b.disabled = false; $('migrate-status').textContent = 'Failed: ' + err.message; });
-      });
       $('btn-perms').addEventListener('click', function() {
         var b = this, st = $('perms-status');
         b.disabled = true; st.textContent = 'Recomputing…';

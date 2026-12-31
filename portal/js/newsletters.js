@@ -595,14 +595,13 @@
     setStatus('Publishing…');
     hideOffer();
 
-    var profile = global.PortalAuth && global.PortalAuth.getAuth().currentUser;
+    // No name or email of whoever publishes: anyone on the internet can read newsletters/.
     var record = {
       title: title,
       date: date,
       description: description,
       fileURL: fileURL,
       photo: photo,
-      uploadedBy: (profile && profile.email) || '',
       uploadedAt: new Date().toISOString()
     };
     var newRef = db.ref('newsletters').push(record);

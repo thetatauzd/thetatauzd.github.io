@@ -153,6 +153,10 @@ function steps() {
         start: '', apply: '', events: '', dues: '', pledges: '', backup: '', photos: '' });
       eq('it only reads', pg.db.get(''), world(busy).get(''));
     }),
+    // the second one is for an event that is not listed, so it has no flag
+    Promise.all([undefined, ['excuses']].map(function (refuse) { return real('boss', Object.assign({}, busy, { excuses: { F26: { plain: { x: { eventId: 'a', status: 'pending' }, y: { eventText: 'Retreat', status: 'pending' } } } } }), '2026-12-27T15:00:00Z', refuse); })).then(function (pgs) {
+      eq('excuses: one for an event that is not listed counts too, and without the requests the flags do', pgs.map(function (pg) { return marks(pg).excuses; }), ['2 excuses waiting', '1 excuse waiting']);
+    }),
     real('boss', Object.assign({}, busy, { users: Object.assign({}, world().get('users'), { fresh: { name: 'New Example', role: 'pending', status: 'pending' } }) }), '2026-12-27T15:00:00Z').then(function (pg) { eq('a sign-up waits', marks(pg).accounts, '1 sign-up waiting'); }),
     real('boss', Object.assign({}, busy, { directory: PLEDGES, minutesDrafts: null }), '2026-12-27T15:00:00Z').then(function (pg) {
       eq('pledges nobody has made Active yet; an event that is still to come is not a missing roll', [marks(pg).accounts, marks(pg).rolls], ['2 still pledges', '1 event still to come']);

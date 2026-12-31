@@ -77,6 +77,11 @@ function list(p) { return p.$('fz-list').innerHTML.replace(/<\/li><li>/g, ' | ')
     ['log-pd', 'pd', { 'pd-kind': 'workshop', 'pd-title': 'Acme talk', 'pd-vouch': 'Ada Admin', 'pd-date': '2027-05-07' }, 'pdHours/S27/A']]) {
     s = await open(f[0], 'A', w);
     eq(f[0] + ', finalized: the sentence in place of the form, what was sent stays', [s.p.text(f[1] + '-closed'), hidden(s.p, f[1] + '-closed'), hidden(s.p, f[1] + '-form'), hidden(s.p, 'page-body')], [text, false, true, false]);
+    var waits = JSON.parse(JSON.stringify(w)), node = f[3].split('/')[0]; waits[node] = { S27: { A: { e1: { eventName: 'Food bank', title: 'Acme talk', kind: 'external', hours: 1, date: '2027-05-07', status: 'pending', submittedAt: 1 } } } };
+    s = await open(f[0], 'A', waits); var shut = s.p.all('.' + f[1] + '-withdraw').length; delete waits.terms.S27.finalizedAt; s = await open(f[0], 'A', waits);
+    eq(f[0] + ', finalized: an entry opened again for review cannot be taken back, so there is no button for it', [shut, s.p.all('.' + f[1] + '-withdraw').length], [0, 1]);
+    s.db.put('terms/S27/finalizedAt', LATE); s.db.fails = function (kind) { return kind === 'update'; }; await s.p.click(s.p.all('.' + f[1] + '-withdraw')[0]);
+    eq(f[0] + ', open since before it was finalized: Take this back says why not, and the button goes', [s.p.alert, s.p.all('.' + f[1] + '-withdraw').length, !!s.db.get(f[3] + '/e1')], [text, 0, true]);
     s = await open(f[0], 'A', world());
     eq(f[0] + ', running: the form', [hidden(s.p, f[1] + '-closed'), hidden(s.p, f[1] + '-form')], [true, false]);
     var before = Object.keys(s.db.get(f[3]) || {}).length;

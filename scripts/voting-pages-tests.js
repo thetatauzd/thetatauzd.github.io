@@ -140,7 +140,7 @@ var SETUP = { offered: false, setup: true, live: false, code: '' }, LIVE = { off
   eq('a browser that keeps nothing: a vote starts all the same', look(p).live, true);
 
   // ── Session history: what is green ──
-  var html = src('history.html'), a = html.indexOf('    var TYPE_LABELS = {'), b = html.indexOf('    /** Rename a past session');
+  var html = src('history.html'), a = html.indexOf('    var esc = PortalDb.esc, typeLabel'), b = html.indexOf('    /** Rename a past session');
   eq('the code of Session history was found', a > 0 && b > a, true);
   var ctx = { console: console, document: {} }; ctx.window = ctx; vm.createContext(ctx);
   vm.runInContext(src('js/db.js'), ctx);
@@ -221,6 +221,37 @@ var SETUP = { offered: false, setup: true, live: false, code: '' }, LIVE = { off
   eq('choices with a period or a slash read as they were typed, and one nobody picked is there too', await chapter(['Raleigh, N.C.', 'Both / either', 'Neither'], [['Where do we go', { 'Raleigh, N.C.': 12, 'Both / either': 5 }]]),
     [[], [], { 'Where do we go': 'Raleigh, N.C. 12, Both / either 5, Neither 0' }]);
   eq('an election with Yes and No on the page: its own card', await chapter(null, [['Regent (Robin Hale)', { Yes: 9, Abstain: 11 }, { election: true, options: ['Yes', 'No', 'Abstain'] }]]), [[], [], { 'Regent (Robin Hale)': 'Yes 9, No 0, Abstain 11' }]);
+
+  // ── The Excel files: the tool comes when Export is pressed (PortalAuth.loadTool, scripts/wall-tests.js) ──
+  /** A pretended loader and tool: asked ([tool, words on the button]), come(i) and gone(i) answer it, books ({ file: sheet names }). */
+  function excel() {
+    var x = { asked: [], waits: [], books: {} };
+    var tool = { utils: { book_new: function () { return []; }, aoa_to_sheet: function (a) { return a; }, book_append_sheet: function (b, s, n) { b.push(n); } }, writeFile: function (b, f) { x.books[f] = b; } };
+    x.auth = { loadTool: function (key, btn) { x.asked.push([key, btn && btn.textContent]); return new Promise(function (ok, no) { x.waits.push([ok, no]); }); } };
+    x.come = function (i) { x.waits[i][0](tool); return OP.settle(); }; x.gone = function (i) { x.waits[i][1](new Error('The Excel tool could not be loaded.')); return OP.settle(); };
+    return x;
+  }
+  db = world(); var ex = excel(), me = { uid: 'ADM', role: 'admin', name: 'Ada Admin' };
+  ex.auth.requireStandards = ex.auth.requireAdmin = function () { return Promise.resolve(me); };
+  p = await OP.open('standards', db, 'ADM', { auth: ex.auth, globals: { localStorage: storage(), sessionStorage: storage() }, before: function (box) { box.firebase.auth = function () { return { currentUser: { uid: 'ADM' } }; }; } });
+  await start(p, 'export'); eq('Session control opens without the Excel tool', ex.asked, []);
+  await p.click('btn-export-excel'); eq('Export asks for it, with the button that waits', ex.asked, [['xlsx', 'Export session to Excel']]);
+  await ex.gone(0); eq('it does not come: said, and no file', [p.alert, ex.books], ['The Excel tool could not be loaded.', {}]);
+  await p.click('btn-export-excel'); await ex.come(1); eq('the next press: the file', Object.keys(ex.books).map(function (f) { return ex.books[f][0]; }), ['Overview']);
+  db = world(); db.put('sessionHistory/H', { endedAt: '2026-12-01T01:00:00Z', sessionTitle: 'Bids', polls: { a: { name: '#7 Robin Hale', type: 'regular', options: ['Yes', 'No'], aggregation: { optionCounts: { Yes: 8, No: 2 } } } } });
+  ex = excel(); ex.auth.requireAdmin = function () { return Promise.resolve(me); };
+  var plain = db.ref; db.ref = function (at) { var r = plain(at), once = r.once; r.once = function (t, f, no) { var a = once.call(r, t); if (f) a.then(f, no); return a; }; return r; };   // this page reads with a callback
+  p = await OP.open('history', db, 'ADM', { auth: ex.auth }); eq('Session history opens without it too', [p.all('.export-btn').length, ex.asked], [1, []]);
+  p.all('.export-btn')[0].closest = function () { return this; };   // the card asks what was pressed with a list the test DOM does not know
+  await p.click(p.all('.export-btn')[0]); await ex.gone(0); eq('Export asks for it; it does not come: said, and no file', [ex.asked, p.alert, ex.books], [[['xlsx', 'Export Excel']], 'The Excel tool could not be loaded.', {}]);
+  await p.click(p.all('.export-btn')[0]); await ex.come(1); eq('the next press: the file of that vote', Object.keys(ex.books).map(function (f) { return ex.books[f][0]; }), ['Overview']);
+  // A name with an apostrophe and signs that HTML writes in another way: on the page escaped, in the file as it was typed
+  db = world(); db.put('sessionHistory/H', { endedAt: '2026-12-01T01:00:00Z', sessionTitle: 'Elections', polls: { a: { name: 'Scribe', type: 'regular', election: true, position: 'Scribe', options: ['Sean O\'Brien', 'Kit <"M&M"> Moss'], aggregation: { optionCounts: { 'Sean O\'Brien': 8, 'Kit <"M&M"> Moss': 2 } } } } });
+  var rows = []; ex = { XLSX: { utils: { book_new: function () { return []; }, aoa_to_sheet: function (a) { rows = rows.concat(a); return a; }, book_append_sheet: function () {} }, writeFile: function () {} } };
+  plain = db.ref; db.ref = function (at) { var r = plain(at), once = r.once; r.once = function (t, f, no) { var a = once.call(r, t); if (f) a.then(f, no); return a; }; return r; };
+  p = await OP.open('history', db, 'ADM', { auth: { requireAdmin: function () { return Promise.resolve(me); }, loadTool: function () { return Promise.resolve(ex.XLSX); } } });
+  p.all('.export-btn')[0].closest = function () { return this; }; await p.click(p.all('.export-btn')[0]);
+  eq('an apostrophe in a name: the Excel file has it as typed', [/Sean O'Brien/.test(JSON.stringify(rows)), /&#39;|&amp;|&lt;|&quot;/.test(JSON.stringify(rows))], [true, false]);
 
   // The three places that say whether a yes or no vote passed use the same mark when a vote has none of its own.
   eq('Session control, Chapter results and Session history: 75% each', [/p\.threshold != null \? p\.threshold : 75/.test(src('js/standards.js')), /isNaN\(threshold\)\) threshold = 75/.test(cr), /p\.threshold != null \? p\.threshold : 75/.test(html)], [true, true, true]);

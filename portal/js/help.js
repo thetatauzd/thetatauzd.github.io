@@ -48,7 +48,8 @@
         var none = list(f.events).filter(function (e) { return e && !e.recorded; }).length;
         before('rolls', n(run.started ? none : open.noRoll.length, 'roll missing', 'rolls missing') || n(list(got.drafts).length, 'draft of minutes', 'drafts of minutes') || n(none, 'event still to come', 'events still to come'));
       }
-      if (can(['excuseFlags'])) before('excuses', n(open.pendingExcuses, 'excuse waiting', 'excuses waiting'));
+      // One for an event that is not listed has no flag, so the requests count too, for whoever may read them.
+      if (can(['excuseFlags'])) before('excuses', n(Math.max(open.pendingExcuses, C.pendingCount(f.excuses)), 'excuse waiting', 'excuses waiting'));
       if (can(['ledger'])) before('money', n(open.unpaidPeople, 'person owes money', 'people owe money') || n(open.creditPeople, 'credit to sort out', 'credits to sort out'));
     }
     if (got.dir && (run.started ? got.facts : got.users)) {   // after Start a sign-up is somebody of the new class; the old pledges are those the closed term has on its list
@@ -80,7 +81,7 @@
     if (me.role === 'admin' || GUIDES.some(function (g) { return g.id === 'semester' && g.who.some(function (p) { return (me.positions || {})[p]; }); })) {
       got.all = true;
       jobs = jobs.concat([
-        PortalOps.loadTermFacts(run.last, ['events', 'excuseFlags', 'service', 'pdHours', 'ledger']).then(function (f) { got.facts = f; }, function () {}),
+        PortalOps.loadTermFacts(run.last, ['events', 'excuses', 'excuseFlags', 'service', 'pdHours', 'ledger']).then(function (f) { got.facts = f; }, function () {}),
         PortalOps.loadDirectory().then(function (d) { got.dir = d; }),
         get('drafts', 'minutesDrafts/' + run.last), get('updates', 'updates/' + run.next), get('earlyAlum', 'earlyAlum/' + run.next), get('marks', 'updateMarks/' + run.next),
         get('profiles', 'memberProfiles'), get('history', 'statusHistory'), get('classes', 'pledgeClasses'), get('log', 'changeLog/' + now), run.started ? null : get('users', 'users')
