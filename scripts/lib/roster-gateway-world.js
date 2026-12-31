@@ -197,7 +197,11 @@ function makeWorld(opts) {
   var cacheStore = {};
   var cache = {
     get: function (k) { return Object.prototype.hasOwnProperty.call(cacheStore, k) ? cacheStore[k] : null; },
-    put: function (k, v) { if (typeof v !== 'string') throw new Error('Cache values must be strings'); cacheStore[k] = v; },
+    put: function (k, v, seconds) {
+      if (typeof v !== 'string') throw new Error('Cache values must be strings');
+      if (!(seconds >= 1 && seconds <= 21600)) throw new Error('A cache keeps a value for 1 to 21600 seconds');
+      cacheStore[k] = v;
+    },
     remove: function (k) { delete cacheStore[k]; }
   };
   w.cacheStore = cacheStore;

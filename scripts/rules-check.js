@@ -3,8 +3,8 @@
  * Checks firebase-database.rules.json for the Phase 7 hardening before it is published, without the Firebase
  * emulator (it needs Java) and without touching the live database:
  *  - the file parses and every rule expression is valid expression syntax;
- *  - no top-level node of main's rules file is dropped, and the users/$uid guard text scripts/publish-rules.sh
- *    requires is still there;
+ *  - no top-level node of main's rules file is dropped, but for the retired ones scripts/publish-rules.sh names, and the
+ *    users/$uid guard text it requires is still there;
  *  - each Phase 7 change is present (structure and key expressions), and the new expressions give the expected
  *    answer for the writes the pages make (evaluated here with a small stand-in for root, data and newData);
  *  - the seven Brother updates nodes (memberRecords, memberProfiles, memberPhotos, updates, updateMarks,
@@ -113,9 +113,10 @@ ok('every rule expression parses (' + exprs.length + ' expressions)', bad.length
 
 // ── 2. Nothing dropped; the publish script's users guard is still there ──
 ok('main\'s rules file is readable from git', !!M, 'git show main:' + FILE + ' and origin/main both failed');
+var RETIRED = (/^RETIRED="([^"]*)"/m.exec(fs.readFileSync(path.join(repo, 'scripts', 'publish-rules.sh'), 'utf8')) || ['', ''])[1].split(' ').filter(Boolean);
 if (M) {
-  var dropped = Object.keys(M.rules).filter(function (k) { return k.charAt(0) !== '.' && !(k in R); });
-  ok('every top-level node of ' + M.ref + ' still exists', dropped.length === 0, 'dropped: ' + dropped.join(', '));
+  var dropped = Object.keys(M.rules).filter(function (k) { return k.charAt(0) !== '.' && !(k in R) && RETIRED.indexOf(k) === -1; });
+  ok('every top-level node of ' + M.ref + ' still exists (but for ' + (RETIRED.join(', ') || 'none') + ')', dropped.length === 0, 'dropped: ' + dropped.join(', '));
   var changed = Object.keys(R).filter(function (k) { return JSON.stringify(R[k]) !== JSON.stringify(M.rules[k]); });
   console.log('      top-level nodes that differ from ' + M.ref + ': ' + (changed.join(',') || 'none'));
 }
@@ -205,10 +206,7 @@ ok('Other position fields stay with settings holders (no guard on label, group, 
 // ── 5. Locked nodes ──
 ['mode', 'sheetAliases', 'sheetPolicy'].forEach(function (k) { ok('settings/' + k + ' is .write false', at(S, [k, '.write']) === false); });
 ok('settings/mode/source keeps its .validate', typeof at(S, ['mode', 'source', '.validate']) === 'string');
-ok('imports is .write false', at(R, ['imports', '.write']) === false);
 if (M) {
-  ok('imports keeps its .read and .indexOn', at(R, ['imports', '.read']) === at(M.rules, ['imports', '.read']) &&
-    JSON.stringify(at(R, ['imports', '.indexOn'])) === JSON.stringify(at(M.rules, ['imports', '.indexOn'])));
   ok('settings/history and settings/$group are unchanged', JSON.stringify(S.history) === JSON.stringify(M.rules.settings.history) &&
     JSON.stringify(S.$group) === JSON.stringify(M.rules.settings.$group));
 }
@@ -910,6 +908,7 @@ refuses('Early Alumnus: a key that is not a term code is refused, admins include
   refuses('Stats: without the active members they are refused', BW, 'AD1', stats({ activeMembers: null }), '/site/stats .validate');
 })();
 
+var NOT_FINAL = " && !root.child('terms').child($termId).child('finalizedAt').exists()";   // section 18
 // ── 12. PD hours: the pd holder decides, an Active brother sends his own while it is pending (pledges owe none), and only pd holders,
 // admins and he himself see the proof. ──
 (function () {
@@ -955,14 +954,14 @@ refuses('Early Alumnus: a key that is not a term code is refused, admins include
   allows('PD: the chair puts one kind in place of another', w, 'PC1', { 'pdHours/S27/BR1/bulk_workshop_talk_20270201': entry({ status: 'approved' }), 'pdHours/S27/BR1/done': null });
   w.changeLog = { S27: { k0: { what: 'someone else\'s demerits' } } };
   [['PC1', 'the PD chair'], ['SV1', 'the service chair']].forEach(function (c) {
-    allows('Change log: ' + c[1] + ' logs a change', w, c[0], one('changeLog/S27/k1', { what: 'x' }));
+    allows('Change log: ' + c[1] + ' logs a change', w, c[0], one('changeLog/S27/k1', { what: 'x', by: c[0] }));
     ok('Change log: ' + c[1] + ' cannot read it (it names demerits, buy-outs and excuses)', !canRead(w, c[0], 'changeLog/S27') && !canRead(w, c[0], 'changeLog/S27/k0'));
     refuses('Change log: ' + c[1] + ' cannot change a line of it', w, c[0], one('changeLog/S27/k0', { what: 'y' }), 'no .write grants /changeLog/S27/k0');
     refuses('Change log: ' + c[1] + ' cannot delete a line of it', w, c[0], one('changeLog/S27/k0', null), 'no .write grants /changeLog/S27/k0');
     refuses('Change log: ' + c[1] + ' cannot clear it', w, c[0], one('changeLog/S27', null), 'no .write grants /changeLog/S27');
   });
   ['AD1', 'ST1', 'TR1'].forEach(function (who) { ok('Change log: ' + who + ' still reads it', canRead(w, who, 'changeLog/S27')); });
-  refuses('Change log: a brother cannot add to it', w, 'BR1', one('changeLog/S27/k1', { what: 'x' }), 'no .write grants /changeLog/S27/k1');
+  refuses('Change log: a brother cannot add to it', w, 'BR1', one('changeLog/S27/k1', { what: 'x', by: 'BR1' }), 'no .write grants /changeLog/S27/k1');
   // Shape
   [['more than 24 hours', { hours: 25 }], ['hours below 0', { hours: -1 }], ['hours as text', { hours: '3' }], ['an unknown status', { status: 'ok' }], ['no title', { title: null }], ['a title over 200 characters', { title: new Array(202).join('x') }], ['no kind', { kind: null }]].forEach(function (c) {
     refuses('PD: ' + c[0] + ' is refused, admins included', w, 'AD1', one('pdHours/S27/BR1/new', entry(c[1])), '/pdHours/S27/BR1/new .validate');
@@ -973,7 +972,7 @@ refuses('Early Alumnus: a key that is not a term code is refused, admins include
   refuses('PD proof: nobody swaps a photo already sent', w, 'BR1', one('proof/pd/S27/BR1/p1', { data: JPEG + 'AA', createdAt: STAMP }), 'no .write grants /proof/pd/S27/BR1/p1');
   allows('PD proof: an admin clears a term with the other two kinds', w, 'AD1', { 'proof/excuse/S27': null, 'proof/service/S27': null, 'proof/pd/S27': null });
   refuses('PD proof: the PD chair cannot clear a term', w, 'PC1', one('proof/pd/S27', null), 'no .write grants /proof/pd/S27');
-  ok('service: who may send is the same rule as an excuse', at(R, ['service', '$termId', '$uid', '$id', '.write']) === at(R, ['excuses', '$termId', '$uid', '$id', '.write']), 'the .write differs');
+  ok('service: who may send is the same rule as an excuse, until the semester is finalized', at(R, ['service', '$termId', '$uid', '$id', '.write']) === at(R, ['excuses', '$termId', '$uid', '$id', '.write']) + NOT_FINAL, 'the .write differs');
 })();
 
 // ── 13. Chapter minutes: brothers read what is published, never a draft and never a pledge; attendance holders write. ──
@@ -1138,6 +1137,175 @@ refuses('Early Alumnus: a key that is not a term code is refused, admins include
   refuses('Pledge class: a link that runs something', w, 'AUNT', one('pledgeClasses/s27/links/a', { label: 'x', url: 'javascript:alert(1)' }), '/pledgeClasses/s27/links/a/url .validate');
   refuses('Pledge class: a pledge changes nothing in it', w, 'P1', one('pledgeClasses/s27/place', 'x'), 'no .write grants /pledgeClasses/s27/place');
 })();
+
+// ── 16. A vote. Who finds and reads a session, who votes in it, and what a ballot may hold. The pages themselves, with every
+// ballot they send, are run against the same rules by scripts/vote-rules-tests.js. ──
+(function () {
+  var w = clone(BW);
+  w.users.RC1 = { role: 'rush_chair', status: 'active' };
+  w.users.CO1 = { role: 'brother', status: 'coop' };
+  w.users.AB1 = { role: 'brother', status: 'abroad' };
+  w.users.AL1 = { role: 'brother', status: 'alumnus' };
+  w.users.NS1 = { role: 'brother' };
+  w.users.PO1 = { role: 'pnm' };
+  w.users.PT1 = { role: 'brother', status: 'pnm' };   // only the status says pledge
+  w.users.PS1 = { role: 'brother', status: 'pending' };
+  w.users.OS1 = { role: 'standards', status: 'alumnus' };   // the two roles nobody has any more
+  w.users.OR1 = { role: 'regent', status: 'alumnus' };
+  function poll(o) { return Object.assign({ name: 'Robin Hale', type: 'regular', status: 'open', options: ['Yes', 'No', 'Abstain'] }, o); }
+  w.sessionByCode = { TEST1: 's1' };
+  w.sessions = { s1: { meta: { accessCode: 'TEST1', status: 'active', sessionTitle: 'Spring rush' }, currentPollIndex: 0, pollOrder: ['p1', 'p2', 'p3'], roster: { 0: { name: 'Robin Hale', gpa: '3.4' } },
+    connectedBrothers: { BR2: { joinedAt: 1, online: true } },
+    polls: { p1: poll({ rosterIndex: 0, useRoster: true, votes: { BR2: { vote: 'Yes', votedAt: 1 } }, hasVoted: { BR2: true }, progress: { BR2: { answered: 1, total: 2, at: 1 } }, aggregation: { yes: 1 } }),
+      p2: poll({ type: 'ranked', candidates: ['Robin Hale', 'Kit Moss'] }), p3: poll({ type: 'rush_prelim', candidates: ['Robin Hale'] }), p4: { status: 'open', candidates: ['A'] }, p5: poll({ candidates: ['Robin Hale', 'Kit Moss Jr.'] }) } },
+    over: { meta: { status: 'ended' }, polls: { p1: poll() } } };
+  w.sessionHistory = { s0: { sessionTitle: 'Fall bids' } };
+  w.timers = { active: { status: 'running', duration: 120 } };
+  var S1 = 'sessions/s1/', P1 = S1 + 'polls/p1/';
+  var OPEN = ['sessionByCode/TEST1', S1 + 'meta', S1 + 'meta/status', S1 + 'currentPollIndex', S1 + 'pollOrder', S1 + 'roster'].concat(['name', 'type', 'candidates', 'options', 'rosterIndex', 'useRoster', 'threshold', 'minimumScore', 'status', 'hasVoted'].map(function (f) { return P1 + f; }));
+  var SECRET = ['sessionByCode', 'sessions', S1.slice(0, -1), S1 + 'polls', P1 + 'votes', P1 + 'votes/BR2', P1 + 'progress', P1 + 'aggregation', S1 + 'connectedBrothers', 'sessionHistory', 'sessionHistory/s0'];
+  ['AD1', 'BR1', 'RC1', 'TR1', 'CO1', 'AB1', 'AL1', 'NS1'].forEach(function (who) {
+    ok('Vote: ' + who + ' finds the session and reads what the voting page shows', OPEN.every(function (p) { return canRead(w, who, p); }), OPEN.filter(function (p) { return !canRead(w, who, p); }).join(', '));
+    ok('Vote: ' + who + ' reads the own ballot and the own place in the room', canRead(w, who, P1 + 'votes/' + who) && canRead(w, who, S1 + 'connectedBrothers/' + who));
+  });
+  [['PN1', 'a pledge'], ['PO1', 'a pledge without a status'], ['PT1', 'a pledge by status only'], ['PD1', 'a sign-up that waits'], ['PS1', 'an account set back to pending'], ['NOBODY', 'an account without a record'], [null, 'nobody signed in']].forEach(function (c) {
+    ok('Vote: ' + c[1] + ' cannot find a session by its code, nor read anything in it', !OPEN.concat(SECRET).some(function (p) { return canRead(w, c[0], p); }), OPEN.concat(SECRET).filter(function (p) { return canRead(w, c[0], p); }).join(', '));
+    if (c[0]) refuses('Vote: ' + c[1] + ' cannot join it', w, c[0], one(S1 + 'connectedBrothers/' + c[0], { joinedAt: 1, online: true, lastSeen: 1 }), 'no .write grants /' + S1 + 'connectedBrothers/' + c[0]);
+  });
+  ['BR1', 'RC1', 'TR1', 'SB1', 'AL1', 'OS1', 'OR1'].forEach(function (who) { ok('Vote: ' + who + ' cannot list codes or sessions, nor read ballots, counts, the room or past votes', !SECRET.some(function (p) { return canRead(w, who, p); }), SECRET.filter(function (p) { return canRead(w, who, p); }).join(', ')); });
+  ok('Vote: an admin reads all of it', [S1 + 'polls', 'sessionHistory', P1 + 'votes', P1 + 'progress', P1 + 'aggregation', S1 + 'connectedBrothers'].every(function (p) { return canRead(w, 'AD1', p); }));
+  ['BR1', 'RC1', 'PN1', 'PD1'].forEach(function (who) { ok('The timer: ' + who + ' still reads it', canRead(w, who, 'timers/active')); });
+  ['AD1', 'RC1'].forEach(function (who) { allows('The timer: ' + who + ' runs it', w, who, one('timers/active/status', 'paused')); });
+  ok('The roles standards and regent are nowhere in the rules', !/'(standards|regent)'\)?\s*(\|\||&&|\)|$)/.test(exprs.map(function (e) { return e.rule.replace(/child\('(standards|regent)'\)/g, ''); }).join('\n')));
+  ['OS1', 'OR1'].forEach(function (who) {
+    ok('The role ' + w.users[who].role + ' reads no accounts', !canRead(w, who, 'users') && !canRead(w, who, 'users/BR1'));
+    refuses('The role ' + w.users[who].role + ' runs no vote', w, who, one('sessions/new', { meta: { status: 'active' } }), 'no .write grants /sessions/new');
+  });
+
+  // Who votes: the update of submitVote (voting.js), its progress note and the place in the room.
+  function ballot(who, vote, poll, sid) { var at = 'sessions/' + (sid || 's1') + '/polls/' + (poll || 'p1') + '/', u = {}; u[at + 'votes/' + who] = { vote: vote, votedAt: 1 }; u[at + 'hasVoted/' + who] = true; return u; }
+  function noted(who, sid) { return one('sessions/' + (sid || 's1') + '/polls/p1/progress/' + who, { answered: 1, total: 2, at: 1 }); }
+  function here(who, sid) { return one('sessions/' + (sid || 's1') + '/connectedBrothers/' + who, { joinedAt: 1, online: true, lastSeen: 1 }); }
+  ['AD1', 'BR1', 'RC1', 'NS1'].forEach(function (who) {
+    allows('Vote: ' + who + ' votes', w, who, ballot(who, 'Yes'));
+    allows('Vote: ' + who + ' sends how far along', w, who, noted(who));
+    allows('Vote: ' + who + ' joins', w, who, here(who));
+    allows('Vote: ' + who + ' leaves', w, who, one(S1 + 'connectedBrothers/' + who, null));
+  });
+  allows('Vote: a brother changes the vote', w, 'BR2', ballot('BR2', 'No'));
+  ['CO1', 'AB1', 'AL1'].forEach(function (who) { allows('Vote: ' + who + ' still joins and watches', w, who, here(who)); });
+  ['CO1', 'AB1', 'AL1', 'PN1', 'PO1', 'PT1', 'PD1', 'PS1', 'NOBODY'].forEach(function (who) {
+    refuses('Vote: ' + who + ' cannot vote', w, who, ballot(who, 'Yes'), 'no .write grants /' + P1 + 'votes/' + who);
+    refuses('Vote: ' + who + ' cannot be counted as having voted', w, who, one(P1 + 'hasVoted/' + who, true), 'no .write grants /' + P1 + 'hasVoted/' + who);
+    refuses('Vote: ' + who + ' sends no progress', w, who, noted(who), 'no .write grants /' + P1 + 'progress/' + who);
+  });
+  refuses('Vote: nobody votes for somebody else', w, 'BR1', ballot('BR2', 'No'), 'no .write grants /' + P1 + 'votes/BR2');
+  refuses('Vote: not once it has ended', w, 'BR1', ballot('BR1', 'Yes', 'p1', 'over'), 'no .write grants /sessions/over/polls/p1/votes/BR1');
+  // A session that does not exist (deleted from Session history, or never there) is not brought back by a page that is still open.
+  refuses('Vote: not in a session that does not exist', w, 'BR1', ballot('BR1', 'Yes', 'p1', 'gone'), 'no .write grants /sessions/gone/polls/p1/votes/BR1');
+  refuses('... nor its hasVoted', w, 'BR1', one('sessions/gone/polls/p1/hasVoted/BR1', true), 'no .write grants /sessions/gone/polls/p1/hasVoted/BR1');
+  refuses('... nor its progress', w, 'BR1', noted('BR1', 'gone'), 'no .write grants /sessions/gone/polls/p1/progress/BR1');
+  refuses('... nor a place in its room', w, 'BR1', here('BR1', 'gone'), 'no .write grants /sessions/gone/connectedBrothers/BR1');
+
+  // What a ballot holds. A choice becomes a database key when the poll closes, and a path with its keys is at most 768 bytes: 220
+  // characters, of 3 bytes each at most, always fit (standards.js lets an officer type 150). No control character.
+  var V = '/' + P1 + 'votes/BR1/vote', long = new Array(221).join('\u590f');
+  ['yes', 'no', 'abstain', 'Yes', 'No', 'Abstain', "I Don't Know", 'Renée O\'Neil-Núñez Jr.', '"Plan B" / [50% off] #2 $5.00', 'Fall 2027 \ud83c\udf89', '\u590f', 'n', 'r', 't', 'u001f', '\\n', '-', long].forEach(function (v) { allows('Ballot: ' + (v.length > 60 ? v.length + ' characters' : JSON.stringify(v)), w, 'BR1', ballot('BR1', v)); });
+  allows('Ballot: several people in one, by name', w, 'BR1', ballot('BR1', { 'Robin Hale': 'Yes', 'Kit Moss Jr_': 'Abstain' }, 'p5'));
+  refuses('Ballot: by name in a vote without people is refused (it would hide the real counts on the result page)', w, 'BR1', ballot('BR1', { 'New bylaw passes': 'Yes' }), V + ' .validate');
+  ['p2', 'p3'].forEach(function (p) { allows('Ballot: scores from -2 to 2 (' + p + ')', w, 'BR1', ballot('BR1', { A: -2, B: -1, C: 0, D: 1, E: 2 }, p)); });
+  allows('Ballot: a poll without a type', w, 'BR1', ballot('BR1', { A: 'Yes' }, 'p4'));
+  [['a line break', '\n'], ['a line break in it', 'Yes\nNo'], ['a tab', 'a\tb'], ['nothing', ''], ['221 characters', long + 'x'], ['a million', 1e6], ['true', true]].forEach(function (c) { refuses('Ballot: ' + c[0] + ' is refused', w, 'BR1', ballot('BR1', c[1]), V + ' .validate'); });
+  [['a million points', -1e6], ['3 points', 3], ['true', true], ['more below it', { x: 1 }], ['nothing', ''], ['a line break in it', 'Yes\nNo'], ['221 characters with the name', new Array(212).join('x')]].forEach(function (c) { refuses('Ballot: ' + c[0] + ' for one name is refused', w, 'BR1', ballot('BR1', { 'Robin Hale': c[1], 'Kit Moss': 1 }, 'p5'), V.replace('p1', 'p5') + '/Robin Hale .validate'); });
+  allows('Ballot: 220 characters with the name', w, 'BR1', ballot('BR1', { 'Robin Hale': new Array(211).join('x') }, 'p5'));
+  refuses('Ballot: a score under a name of 221 characters is refused', w, 'BR1', ballot('BR1', one(long + 'x', 1), 'p2'), '/' + S1 + 'polls/p2/votes/BR1/vote/' + long + 'x .validate');
+  [['only text', 'Yes'], ['nothing chosen', { votedAt: 1 }], ['no time', { vote: 'Yes' }], ['a time that is none', { vote: 'Yes', votedAt: 'now' }], ['more than a ballot', { vote: 'Yes', votedAt: 1, junk: long }]].forEach(function (c) {
+    ok('Ballot: ' + c[0] + ' is refused', !judge(w, 'BR1', one(P1 + 'votes/BR1', c[1])).ok);
+  });
+  ok('Vote: having voted is only yes', !judge(w, 'BR1', one(P1 + 'hasVoted/BR1', long)).ok);
+  ['p2', 'p3'].forEach(function (p) { refuses('Ballot: a score as text is refused in a scored poll (' + p + ')', w, 'BR1', ballot('BR1', { 'Robin Hale': '1e6' }, p), '/' + S1 + 'polls/' + p + '/votes/BR1/vote/Robin Hale .validate'); });
+})();
+
+// ── 17. Terms are written one at a time, and a closed one only by an admin (its numbers decide what everybody had then). ──
+(function () {
+  var w = clone(closedF26());
+  w.terms.S27 = { label: 'Spring 2027', status: 'active', startDate: '2027-01-12' };
+  w.users.FI1 = { role: 'brother', status: 'active', perms: { finance: true } };
+  w.users.SE1 = { role: 'brother', status: 'active', perms: { settings: true } };
+  var AT = 'terms/S27/', gone = { 'terms/S27/finalizedAt': null, 'terms/S27/finalizedBy': null, 'terms/S27/finalizedByName': null };
+  // What semester.js finalize sends, with the real PortalMembers.openWindow (members-db.js) for the next update window.
+  function finalize(who) { var u = { 'updateWindows/F27': { opensAt: '2026-12-15', opensAtMs: Date.UTC(2026, 11, 15, 5), createdBy: who, createdByName: 'x', createdAt: STAMP } }; u[AT + 'finalizedAt'] = STAMP; u[AT + 'finalizedBy'] = who; u[AT + 'finalizedByName'] = 'x'; return u; }
+  ['AD1', 'SE1', 'TR1'].forEach(function (who) {
+    allows('Terms: ' + who + ' finalizes the semester and opens the next window in one write', w, who, finalize(who));
+    var done = clone(w); Object.assign(done.terms.S27, { finalizedAt: STAMP, finalizedBy: 'AD1', finalizedByName: 'x' });
+    allows('Terms: ' + who + ' takes that back', done, who, gone);
+    allows('Terms: ' + who + ' changes the dates, finalized or not', done, who, { 'terms/S27/startDate': '2027-01-11', 'terms/S27/endDate': '2027-05-01' });
+    allows('Terms: ' + who + ' starts the next semester after that', (function () { var o = clone(W0); Object.assign(o.terms.F26, { finalizedAt: STAMP, finalizedBy: 'AD1', finalizedByName: 'x' }); o.users.SE1 = { role: 'brother', status: 'active', perms: { settings: true, finance: true } }; return o; })(), who, semesterStart(who));
+  });
+  ['AD1', 'FI1', 'TR1'].forEach(function (who) { allows('Terms: ' + who + ' stores when dues are due', w, who, { 'terms/S27/duesDueDate': '2027-02-01', 'terms/S27/duesChargedAt': STAMP }); });
+  ['BR1', 'SB1', 'PN1', 'PD1'].forEach(function (who) { if (w.users[who]) refuses('Terms: ' + who + ' finalizes nothing', w, who, one(AT + 'finalizedAt', STAMP), 'no .write grants /terms/S27/finalizedAt'); });
+  ['FI1', 'SE1', 'AD1'].forEach(function (who) { refuses('Terms: ' + who + ' cannot remove every semester at once', w, who, one('terms', null), 'no .write grants /terms'); });
+  ['FI1', 'SE1'].forEach(function (who) {
+    refuses('Terms: ' + who + ' cannot delete the running one', w, who, one('terms/S27', null), 'no .write grants /terms/S27');
+    refuses('Terms: ' + who + ' cannot delete a closed one', w, who, one('terms/F26', null), 'no .write grants /terms/F26');
+    refuses('Terms: ' + who + ' cannot delete the numbers of a closed one', w, who, one('terms/F26/policy', null), 'no .write grants /terms/F26/policy');
+    refuses('Terms: ' + who + ' cannot open a closed one again', w, who, one('terms/F26/status', 'active'), 'no .write grants /terms/F26/status');
+    refuses('Terms: ' + who + ' cannot change who was a pledge in a closed one', w, who, one('terms/F26/pnm/BR1', true), 'no .write grants /terms/F26/pnm/BR1');
+    refuses('Terms: ' + who + ' cannot write a closed one whole', w, who, one('terms/F26', { status: 'closed', policy: { savedAt: STAMP } }), 'no .write grants /terms/F26');
+  });
+  allows('Terms: an admin still corrects a closed one (pledged in the last semester, on User Management)', w, 'AD1', { 'terms/F26/pnm/BR1': true, 'terms/F26/policy/policy/badStandingThreshold': 13 });
+})();
+
+// ── 18. A finalized semester takes no more hours from the people themselves: what counts stays as it was decided. ──
+(function () {
+  var w = clone(BW), kinds = ['service', 'pdHours'], photo = { service: 'proof/service/', pdHours: 'proof/pd/' }, JPEG = { data: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==', w: 9, h: 9, bytes: 9, createdAt: STAMP };
+  w.users.SV1 = { role: 'brother', status: 'active', perms: { service: true, pd: true } };
+  w.terms.S27 = { status: 'active' };
+  function entry(n, o) { return Object.assign({ eventName: 'Food bank', kind: n === 'service' ? 'internal' : 'interview', title: 'Example Works', hours: 1, requestedHours: 1, date: '2026-12-01', status: 'pending', submittedAt: 1 }, o); }
+  kinds.forEach(function (n) { w[n] = { F26: { BR1: { mine: entry(n, { photoIds: ['p1'] }), done: entry(n, { status: 'approved' }) }, PN1: { mine: entry(n) } } }; });
+  w.proof = { service: { F26: { BR1: { p1: JPEG } } }, pd: { F26: { BR1: { p1: JPEG } } } };
+  var shut = clone(w); shut.terms.F26.finalizedAt = STAMP;
+  kinds.forEach(function (n) {
+    var mine = n + '/F26/BR1/', back = {}; back[mine + 'mine'] = null; back[photo[n] + 'F26/BR1/p1'] = null;
+    allows(n + ': a brother sends hours before the semester is finalized', w, 'BR1', one(mine + 'new', entry(n)));
+    allows(n + ': ... and takes an entry back with its photo', w, 'BR1', back);
+    refuses(n + ': none once it is finalized', shut, 'BR1', one(mine + 'new', entry(n)), 'no .write grants /' + mine + 'new');
+    refuses(n + ': ... nor a change to one that waited', shut, 'BR1', one(mine + 'mine/hours', 9), 'no .write grants /' + mine + 'mine/hours');
+    refuses(n + ': ... nor one taken back, and its photo stays with it', shut, 'BR1', back, 'no .write grants /' + mine + 'mine');
+    allows(n + ': another semester is not touched by it', shut, 'BR1', one(n + '/S27/BR1/new', entry(n)));
+    ['SV1', 'AD1'].forEach(function (who) {
+      allows(n + ': ' + who + ' still decides after it', shut, who, one(mine + 'mine/status', 'approved'));
+      allows(n + ': ' + who + ' still adds hours after it', shut, who, one(mine + 'bulk_talk_20261201', entry(n, { status: 'approved' })));
+      allows(n + ': ' + who + ' still removes one after it', shut, who, one(mine + 'done', null));
+    });
+  });
+  allows('service: a pledge sends hours before the semester is finalized', w, 'PN1', one('service/F26/PN1/new', entry('service')));
+  refuses('service: a pledge neither once it is finalized', shut, 'PN1', one('service/F26/PN1/new', entry('service')), 'no .write grants /service/F26/PN1/new');
+  allows('Finalized: an excuse can still be sent', shut, 'BR1', one('excuses/F26/BR1/new', { event: 'Chapter 9', reason: 'x', status: 'pending', submittedAt: 1 }));
+})();
+
+// ── 19. The change log only grows, and every line is signed by who wrote it (PortalOps.logChange, ops-db.js). ──
+(function () {
+  var w = clone(BW), line = function (by, o) { return Object.assign({ type: 'demerits', where: 'x', detail: 'x', by: by, byName: 'x', at: STAMP }, o); };
+  w.changeLog = { F26: { c1: line('AD1') } };
+  ['finance', 'attendance', 'standards', 'service', 'pd', 'pledges', 'settings', 'members'].forEach(function (p) { var o = {}; o[p] = true; w.users['H_' + p] = { role: 'brother', status: 'active', perms: o }; });
+  w.users.H_tree = { role: 'brother', status: 'active', perms: { tree: true } };
+  ['AD1', 'H_finance', 'H_attendance', 'H_standards', 'H_service', 'H_pd', 'H_pledges', 'H_settings', 'H_members'].forEach(function (who) {
+    allows('Change log: ' + who + ' adds a line', w, who, one('changeLog/F26/new', line(who)));
+    refuses('Change log: ' + who + ' cannot sign it as somebody else', w, who, one('changeLog/F26/new', line('BR2')), '/changeLog/F26/new .validate');
+    refuses('Change log: ' + who + ' cannot leave out who it was', w, who, one('changeLog/F26/new', line(null)), '/changeLog/F26/new .validate');
+    refuses('Change log: ' + who + ' cannot write over a line', w, who, one('changeLog/F26/c1', line(who)), 'no .write grants /changeLog/F26/c1');
+    refuses('Change log: ' + who + ' cannot change one word of it', w, who, one('changeLog/F26/c1/detail', 'y'), 'no .write grants /changeLog/F26/c1/detail');
+    refuses('Change log: ' + who + ' cannot delete a line', w, who, one('changeLog/F26/c1', null), 'no .write grants /changeLog/F26/c1');
+    refuses('Change log: ' + who + ' cannot clear a semester', w, who, one('changeLog/F26', null), 'no .write grants /changeLog/F26');
+  });
+  ['BR1', 'PN1', 'PD1', 'H_tree', null].forEach(function (who) { refuses('Change log: ' + (who || 'nobody signed in') + ' adds none', w, who, one('changeLog/F26/new', line(who)), 'no .write grants /changeLog/F26/new'); });
+})();
+
+// ── 20. The sign-up list and the reports of the retired sheet: no rule, so nobody reads or writes them, admins included. ──
+['roster', 'rosterByName', 'imports'].forEach(function (n) {
+  ok(n + ' has no rule: nobody reads it or writes it', !(n in R) && !canRead(BW, 'AD1', n) && !canRead(BW, 'AD1', n + '/x') && !judge(BW, 'AD1', one(n + '/x', { name: 'x' })).ok);
+});
 
 console.log('');
 console.log(fail ? fail + ' of ' + (pass + fail) + ' checks FAILED.' : 'All ' + pass + ' checks passed.');

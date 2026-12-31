@@ -17,8 +17,9 @@ They verify callers differently, and the reason matters:
   someone signing up has no portal account yet, which is the entire point of it. So
   it verifies the Firebase token directly with Google instead. A valid Google sign-in
   is required; a portal account is not. `lookup` never returns Phone or Email, and
-  there is no "list everyone" action: every lookup is one exact match, so it can't be
-  used to pull the roll down in bulk. Its Brother List sync (`rowsFor`, `updateRows`)
+  there is no "list everyone" action: every lookup is one exact match, and each Google
+  account may ask only so often (see [What it returns](#what-it-returns)), so asking for
+  one number after another does not pull the roll down. Its Brother List sync (`rowsFor`, `updateRows`)
   also checks the caller's portal account in the Realtime Database: admins and
   officers with Member records (exec) only. See
   [Brother List sync](#brother-list-sync-rowsfor-and-updaterows) below.
@@ -45,7 +46,7 @@ wrong account.
    with the columns under [Expected columns](#expected-columns). **Extensions → Apps Script**, select everything in
    `Code.gs`, paste in [`RosterGateway.gs`](RosterGateway.gs) and press **Save**. Then **Deploy → New deployment →**
    gear → **Web app**, Execute as **Me**, Who has access **Anyone**, **Deploy**, and allow the permissions it asks
-   for. Open the `/exec` URL with `?action=ping`: it must show `"version":2` and `"missing":[]`.
+   for. Open the `/exec` URL with `?action=ping`: it must show `"version":3` and `"missing":[]`.
 2. **Newsletter.** Share the old Newsletter Subscribers sheet with regent@thetatauzd.org, then, as regent@, open it
    and **File → Make a copy** into the Workspace Drive. The copy keeps every subscriber, their unsubscribe codes and
    the Sends tab, so links in emails already sent keep working and nobody gets an issue twice. In the copy:
@@ -106,9 +107,9 @@ the Sheet had not changed. So the page reads the rows again after each send and 
 3. Deploy → Manage deployments → pencil (**Edit**) → Version: **New version** → **Deploy**. That keeps the `/exec`
    URL. Never press "New deployment": it makes a new URL the site does not know, sign-up autofill stops until
    `roster.js` is changed, and the old version keeps serving.
-4. If Google asks for permission again, allow it. Version 2 needs no new permission: it already reads the
+4. If Google asks for permission again, allow it. Version 3 needs no new permission: it already reads the
    spreadsheet and connects to Google and Firebase.
-5. Open the `/exec` URL with `?action=ping` on the end. It must show `"version":2` and `"missing":[]` under
+5. Open the `/exec` URL with `?action=ping` on the end. It must show `"version":3` and `"missing":[]` under
    `brotherList`.
 6. **First-send check** (once, after the version 2 redeploy, as soon as an update window is open: the Brother List
    tab lists only brothers who sent an update for it; harmless values only, never a link to another site). Use your
@@ -126,14 +127,15 @@ the Sheet had not changed. So the page reads the rows again after each send and 
    6. To have the old format back, type it into your Phone cell by hand in the Brother List. Changing your update
       back would list nothing: the portal never sends a phone that differs only in format.
 
-The ping shows the version (`ROSTER_GATEWAY_VERSION` at the top of the script, now `{"ok":true,"version":2,...}`),
+The ping shows the version (`ROSTER_GATEWAY_VERSION` at the top of the script, now `{"ok":true,"version":3,...}`),
 so if it shows no version or an older number, the live copy is not the one in this repository yet. Raise that number
-with every change. Version 2 (2026-12) added `rowsFor` and `updateRows`; `lookup` and `ping` are unchanged apart
-from the version and the `brotherList` report in the ping.
+with every change. Version 2 (2026-12) added `rowsFor` and `updateRows`: with an older one live, the Brother List tab
+on Brother updates says "The Brother List script needs the new version (owner step)." and writes nothing. Version 3
+(2026-12) limits `lookup` and refuses it by GET, and `lookup` and `ping` no longer return what no page used (the roll
+as the sheet writes it, the names of the tabs).
 
-**Order for version 2:** either order works. `lookup` does not change, so sign-up keeps working. Until the redeploy,
-the Brother List tab on Brother updates says "The Brother List script needs the new version (owner step)." and
-writes nothing.
+**Order for version 3:** either order works: the site asks the same and works with version 2 and version 3. Until the
+redeploy `lookup` has no limit.
 
 ## Expected columns
 
@@ -161,13 +163,21 @@ rest of the portal does (`OpsCore.rollKey`): the text `396.0` is 396 and a porta
 
 ## What it returns
 
-**`lookup`** (any Google sign-in): one exact match at a time, either direction.
+**`lookup`** (any Google sign-in, POST only): one exact match at a time, either direction.
 
 - Given a roll number → that brother's name
 - Given a name → that brother's roll number
 
 If two brothers share a name it reports `ambiguous` rather than guessing, so
 nobody ends up with the wrong roll number stamped on their portal account. It never returns contact details.
+
+It answers 10 times for one Google account and 400 times for everybody together in 6 hours (`LOOKUPS_PER_ACCOUNT` and
+`LOOKUPS_IN_ALL` at the top of the script; the count starts again at fixed times, every 6 hours). The sign-up page asks
+once each time somebody leaves the name or the roll number box, one to four times in all, so a room of 40 new people
+uses up to 160, and would not go over 400 if each of them used all 10. Somebody walking through the roll gets 10
+numbers. Over the limit the autofill stays silent and the two boxes are filled in by hand: nobody is kept from
+signing up. A lookup also stays without an answer when the script is busy for more than 10 seconds writing to the
+Brother List.
 
 ## Brother List sync (rowsFor and updateRows)
 
@@ -204,7 +214,7 @@ script reads that record from the Realtime Database with the caller's own token.
 
 ## Checking it works
 
-Add `?action=ping` to the `/exec` URL. You should get back `"version":2`, the row count of the roll and
+Add `?action=ping` to the `/exec` URL. You should get back `"version":3`, the row count of the roll and
 `"brotherList":{"tab":"BrotherList","headerRow":...,"missing":[]}`, with no names and no contact details. `ping` is
 the only action that does not require a sign-in token.
 
