@@ -165,7 +165,7 @@ portal/
 ├── resume-bank.html      # A member's own resume (upload, replace, remove) and the ones members share (every approved member)
 ├── portal-links.html, site-admin.html   # Admin: home page links, public rush page
 ├── ops-tests.html       # Test page (pure code, invented names)
-├── docs/                 # exec-handover.md, officer-guide.md, semester-checklist.md, ops-schema.md, specs/, plans/ (not served)
+├── docs/                 # exec-handover.md, officer-guide.md, semester-checklist.md, ops-schema.md, specs/ (not served)
 ├── apps-script/          # RosterGateway.gs (sign-up autofill, Brother List sync), NewsletterGateway.gs, RegentGateway.gs (slides in, minutes and exec's emails out), RegentResumes.gs (the resumes in regent@'s Drive), RegentWeekly.gs (weekly emails: built, not live), setup README
 │
 ├── css/

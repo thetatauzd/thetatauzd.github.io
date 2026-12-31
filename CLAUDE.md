@@ -141,7 +141,7 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
 - `portal/docs/officer-guide.md`: the long version, with the reasons and the odd cases.
 - `portal/docs/semester-checklist.md`: start and end of semester, elections, admin succession.
 - `portal/docs/exec-handover.md`: every page by role, the yearly calendar, owner-only steps, known gaps. Start here.
-- `portal/docs/specs/` and `portal/docs/plans/`: design specs and build plans.
+- `portal/docs/specs/`: design specs with the reasons (what is built; not work orders).
 
 ## Page parts
 What pages share is kept once in `scripts/site-parts/` and copied into every page by `node scripts/site-parts.js`. A portal page names its own
