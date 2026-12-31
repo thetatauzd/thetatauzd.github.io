@@ -1317,7 +1317,7 @@ var ASKED_NOBODY = 'The Spring 2027 update window was never opened, so nobody wa
 // ── 14. The semester is the next one, never typed; the days start as a suggestion and wrong ones are refused by name ──
 t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
   eq('next semester: its name and code are shown, and there is no box for either', [p.text('nt-next'), p.$('nt-id'), p.$('nt-label')], ['Spring 2027 (S27)', null, null]);
-  eq('next semester: suggested days', [p.$('nt-start').value, p.$('nt-end').value], ['2027-01-11', '2027-05-07']);
+  eq('next semester: suggested days', [p.$('nt-start').value, p.$('nt-end').value], ['2027-01-01', '2027-05-07']);
 }); });
 t(function () { return page({ me: ADMIN, world: world() }).then(function (p) {
   eq('before January 1: no reminder on the page', p.hidden('sm-due'), true);
@@ -1466,7 +1466,7 @@ t(function () {
 // closing semester starts the next one at 0, however few hours they have ──
 t(function () {
   var w = world(), chainNames = [['S27', 'Spring 2027', '2026-12-28'], ['F27', 'Fall 2027', '2027-08-05'], ['S28', 'Spring 2028', '2028-01-04'], ['F28', 'Fall 2028', '2028-08-02']];
-  var days = { S27: ['2027-01-11', '2027-05-07'], F27: ['2027-08-16', '2027-12-10'], S28: ['2028-01-10', '2028-05-05'], F28: ['2028-08-21', '2028-12-08'] };
+  var days = { S27: ['2027-01-01', '2027-05-07'], F27: ['2027-08-01', '2027-12-10'], S28: ['2028-01-01', '2028-05-05'], F28: ['2028-08-01', '2028-12-08'] };
   w.memberProfiles = {}; w.earlyAlum = {}; w.updateWindows = {}; w.updates = {};
   return chainNames.reduce(function (c, s, i) {
     return c.then(function () {

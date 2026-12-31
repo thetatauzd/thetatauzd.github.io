@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brother Portal – Semester setup</title>
   <link rel="icon" type="image/x-icon" href="../Images/ThetaTau.png"/>
-  <script src="js/wall.js?v=108"></script>
+  <script src="js/wall.js?v=109"></script>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin="anonymous">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/portal.css?v=108">
+  <link rel="stylesheet" href="css/portal.css?v=109">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -63,9 +63,20 @@
         <p class="status-line" id="sd-status" role="status"></p>
       </div>
 
+      <div class="portal-card hidden" id="card-finalize">
+        <h2>Finalize <span id="fz-term"></span></h2>
+        <p class="step-hint">For when every service and PD hour is decided. It stops new hours and asks brothers for their <span id="fz-next"></span> update. It does not start the new semester: that is step 1 below.</p>
+        <ul class="cal-notes" id="fz-list"><li>Checking…</li></ul>
+        <div class="req-actions">
+          <button type="button" class="btn btn-primary btn-small tap" id="btn-finalize" disabled>Finalize the semester</button>
+          <button type="button" class="btn ghost btn-small hidden" id="btn-unfinalize">Let brothers send hours again</button>
+        </div>
+        <p class="status-line" id="fz-status" role="status"></p>
+      </div>
+
       <div class="portal-card hidden" id="card-updates">
         <h2>Brother updates <span class="count-pill" id="bu-term"></span></h2>
-        <p class="step-hint">While the window is open, every active, co-op, abroad and pledge brother is asked for a short update the next time they sign in. It is always for the semester after <span id="bu-cur"></span>: open it before that semester is started, afterwards it is too late. Opens on is the first day they are asked. You can change that day later; moving an open window to a later day stops it until then. Opening a window closes the one before it.</p>
+        <p class="step-hint">While the window is open, brothers and pledges are asked for a short update the next time they sign in. Finalizing <span id="bu-cur"></span> opens it by itself. To open it on another day, pick the day here, before the new semester is started: afterwards it is too late.</p>
         <p class="step-hint" id="bu-current" aria-live="polite">Checking…</p>
         <div class="add-row">
           <div style="flex:0 0 170px;"><label class="field-label" for="bu-opens">Opens on</label><input id="bu-opens" class="field" type="date"></div>
@@ -87,7 +98,7 @@
             <div style="flex:0 0 170px;"><label class="field-label" for="nt-start">Starts</label><input id="nt-start" class="field" type="date"></div>
             <div style="flex:0 0 170px;"><label class="field-label" for="nt-end">Ends</label><input id="nt-end" class="field" type="date"></div>
           </div>
-          <p class="step-hint">Starts and Ends are only a suggestion: check both, and the year, against the university calendar.</p>
+          <p class="step-hint">A semester starts on January 1 or August 1, so that hours from the break count. Check the last day against the university calendar.</p>
           <label class="check-line"><input type="checkbox" id="nt-rollover" checked> Carry service and PD shortfalls in as roll-over demerits</label>
           <label class="check-line"><input type="checkbox" id="nt-carry" checked> Carry unpaid balances into the new semester</label>
           <p class="step-hint hidden" id="nt-finance-hint">Unpaid balances stay in <span id="nt-old-term"></span> and are not carried. If anyone owes, ask an admin to start the semester.</p>
@@ -163,14 +174,14 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=108"></script>
-  <script src="js/auth.js?v=108"></script>
-  <script src="js/ops-core.js?v=108"></script>
-  <script src="js/ops-db.js?v=108"></script>
-  <script src="js/members-db.js?v=108"></script>
-  <script src="js/portal-links-core.js?v=108"></script>
-  <script src="js/regent-mail.js?v=108"></script>
-  <script src="js/calendar-core.js?v=108"></script>
-  <script src="js/semester.js?v=108"></script>
+  <script src="js/firebase-config.js?v=109"></script>
+  <script src="js/auth.js?v=109"></script>
+  <script src="js/ops-core.js?v=109"></script>
+  <script src="js/ops-db.js?v=109"></script>
+  <script src="js/members-db.js?v=109"></script>
+  <script src="js/portal-links-core.js?v=109"></script>
+  <script src="js/regent-mail.js?v=109"></script>
+  <script src="js/calendar-core.js?v=109"></script>
+  <script src="js/semester.js?v=109"></script>
 </body>
 </html>

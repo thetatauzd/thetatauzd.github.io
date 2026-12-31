@@ -25,6 +25,7 @@
     var isPnm = C.pledgeRules(me, term);   // a pledge, or a new brother in the term he pledged, owes the pledge hours
     var svc = C.serviceSummary(facts.service, S, { pnm: isPnm, term: term });
     $('sv-term').textContent = C.termName(term);   // 'Fall 2026', under the page title
+    PortalOps.showHoursClosed(facts.termRecord, term, $('sv-closed'), $('sv-form'));
     $('sv-rule').textContent = 'This term: ' + svc.hoursRequired + ' hours' + (C.serviceKindsAsked(svc) ? ' (' + C.serviceKindsAsked(svc) + ')' : '') + (svc.eventsRequired ? ' and ' + svc.eventsRequired + (isPnm ? ' different' : '') + ' service events' : '') + '. The Community Service Chair approves each entry, so add a photo or name someone who can vouch.';
     $('sv-approved').textContent = svc.approvedHours + (svc.pendingHours ? ' (+' + svc.pendingHours + ')' : '');
     $('sv-left').textContent = svc.hoursShort;
@@ -73,7 +74,7 @@
     if (!photos.length && !vouch) return setStatus('Add a photo, or name who can vouch for you.', 'error');
     var btn = $('btn-send'), notes = $('sv-notes').value.trim(); if (btn.disabled) return;
     btn.disabled = true; setStatus('Submitting…');
-    PortalOps.requireSameTerm(term).then(function () { return PortalPhotos.save('service', term, me.uid, photos); }).then(function (ids) {
+    PortalOps.requireHoursOpen(term).then(function () { return PortalPhotos.save('service', term, me.uid, photos); }).then(function (ids) {
       return PortalOps.db.ref('service/' + term + '/' + me.uid).push({
         eventName: name, kind: kind, hours: hours, requestedHours: hours, date: date, week: C.weekOf(date), photoIds: ids.length ? ids : null,
         vouchedBy: vouch, description: notes, name: me.name || '',

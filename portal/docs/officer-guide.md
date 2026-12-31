@@ -426,7 +426,9 @@ page loaded. Reload the page."), nothing is saved: reload and look again.
 
 Open it with the settings capability (step 1) or the attendance capability (step 2). The full steps, in order, are in
 `semester-checklist.md`: follow them, also when you have done it before.
-- **Brother updates** card (settings): press **Open the window** for the next semester (it is worked out, so there is
+- **Finalize** card (settings): from two weeks before the last day on, once every service and PD hour is decided, press **Finalize the semester**. Brothers can then
+  send no more hours for it, and the update window of the next semester opens. It starts nothing. **Let brothers send hours again** takes it back; the updates stay open.
+- **Brother updates** card (settings): finalizing opens the window by itself. To open it on another day, press **Open the window** for the next semester (it is worked out, so there is
   nothing to type). **Opens on** starts on today in the month before the semester (December for spring, July for
   fall), else on the semester's first day: earlier than that month a press only schedules it, and from the first day
   until Start it opens at once. An early open that would close a window brothers are still answering asks first. Once the semester has a window
@@ -435,7 +437,7 @@ Open it with the settings capability (step 1) or the attendance capability (step
   it BEFORE Start: the card offers only the semester after the current one,
   so once a semester has started its window can no longer be opened. A new window closes the earlier one. The card
   shows how many have sent; without Member records access it says the number cannot be read.
-- **Start a new semester**: the page knows which one is next and fills in a first and a last day. Check **Starts** and **Ends** against the
+- **Start a new semester**: the page knows which one is next and fills in a first and a last day. **Starts** is January 1 or August 1, so that hours from the break count: leave it. Check **Ends** against the
   university calendar. Start charges no dues: the Treasurer does, on the Treasurer page, once the national invoice is there.
 - **Preview** changes nothing. It lists what is still open in the closing semester, each linked to its page, then by name who starts at 0 (they
   pledged in it), who is still a pledge, who carries demerits in and why, whose status changes, who is still Co-op or Abroad and sent no

@@ -103,7 +103,7 @@ settings/sheetAliases/{nameKey} { name, uid } | { name, ignore: true }   -- reti
 settings/weeklyEmails           { mode: 'off' | 'test' | 'on', kinds?: { changes, dues, update, waiting: false switches one off } }
                                                                -- the weekly emails of regent@: a test since 2026-12-25. Nothing in the portal writes it.
                                                                -- Missing or anything else is off. Set by hand in the Firebase console.
-terms/{termId}                  { label ('Spring 2027', always OpsCore.termName; F26's is its code), startDate, endDate, duesDueDate, duesChargedAt, status: active|closed, closedAt (ISO, written at close), source?: 'sheet' (F26 only), ...audit }
+terms/{termId}                  { label ('Spring 2027', always OpsCore.termName; F26's is its code), startDate, endDate, duesDueDate, duesChargedAt, status: active|closed, closedAt (ISO, written at close), finalizedAt?, finalizedBy?, finalizedByName? (Finalize, below), source?: 'sheet' (F26 only), ...audit }
                                                                -- OpsCore.isClosedTerm needs status 'closed' and a parseable closedAt;
                                                                -- OpsCore.closeDay gives the local close day for past views.
                                                                -- Pages show OpsCore.termLabel(rec, id), a name, never a code.
@@ -826,10 +826,18 @@ without it that box is unticked and disabled, because one refused path fails the
 balance left behind stays owed in the closed term (the brother still sees it under Past terms on Stats). When
 the carry box is off (unticked, or no `finance`) and the preview found brothers who owe, Start's confirm says that they are not carried.
 
+**Finalize** (owner's decision, December 2026) comes before Start and does not start anything: a semester ends when its hours are decided, the next one
+starts with the new year or on August 1. The card on this page (admins and `settings` holders) works by `OpsCore.finalizeState(termRecord, service, pdHours, today)`:
+from two weeks before the last day on, and only while no service or PD entry waits. One update (`PortalMembers.openWindow` with `more`) writes `finalizedAt`,
+`finalizedBy` and `finalizedByName` on the term and opens the next term's update window today, unless it is open already. From then on a brother cannot send hours for the
+term: Log service hours and Log PD hours show `OpsCore.hoursClosedText` in place of the form, and `PortalOps.requireHoursOpen` asks again right before a save. Officers can still
+add and correct hours. **Let brothers send hours again** takes the three marks off; the window stays open. Portal Home reminds the exec from the day after the last day
+(`OpsCore.finalizeDue`), and Preview says so when the term is not finalized; Start does not need it.
+
 **The next term is not typed.** It is `OpsCore.nextTerm(currentTerm)`, shown as "Spring 2027 (S27)", and its label is
 `OpsCore.termName`. From its first day (`OpsCore.termDue(currentTerm, today)`: January 1 or August 1) until Start this page and portal
-Home (for admins, and for `settings` holders who also hold `members`, since Start needs both) say "Spring 2027 has not been started yet." Starts and Ends start on a suggestion
-(`OpsCore.termDateDefaults(id)`). Preview and Start refuse with the sentence of `OpsCore.termDatesProblem({ id, start, end })`,
+Home (for admins, and for `settings` holders who also hold `members`, since Start needs both) say "Spring 2027 has not been started yet." Starts is filled in with that first day, so that hours from the
+break count, and Ends with a suggestion (`OpsCore.termDateDefaults(id)`). Preview and Start refuse with the sentence of `OpsCore.termDatesProblem({ id, start, end })`,
 which names the day that is wrong: Starts in January to May or August to December of that term, Ends after it in the same half year. So the
 service date checks (`OpsCore.serviceDateProblem`) always have a lower bound in the new term. **Change the dates** saves `terms/{current}/startDate`
 and `endDate` with the same checks (admin, `settings` or `finance`) and a `term` line in the change log.

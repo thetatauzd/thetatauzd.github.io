@@ -6,7 +6,7 @@
 (function (global) {
   'use strict';
   var C = global.OpsCore, esc = C.esc, GUIDES = global.HelpGuides, me = null, only = '', filtered = false;
-  var RUN_DAYS = 75;   // how long after its first day a semester still counts as the one being started: past the national invoice (March 1, October 15)
+  var RUN_DAYS = 90;   // how long after its first day a semester still counts as the one being started: past the national invoice (March 1, October 15)
   function $(id) { return document.getElementById(id); }
   function show(el, on) { el.classList.toggle('hidden', !on); }
   function each(sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); }
@@ -33,12 +33,13 @@
    * come, is left out and shows nothing. got: what load read, undefined for what was refused.
    */
   function progress(run, got) {
-    var out = { window: !!(got.window && got.window.opensAtMs <= Date.now()), start: run.started, events: run.started && scheduled(got.events), dues: run.started && !!run.rec.duesChargedAt };
+    var opened = !!(got.window && got.window.opensAtMs <= Date.now()), from = C.finalizeState(run.rec, null, null, new Date()).from;
+    var out = { window: opened && (run.started || !!(run.rec || {}).finalizedAt || 'not finalized yet'), start: run.started, events: run.started && scheduled(got.events), dues: run.started && !!run.rec.duesChargedAt };
     function set(step, left) { out[step] = left || true; }
     function n(count, one, more) { return count ? count + ' ' + (count === 1 ? one : more) : ''; }
     function list(node) { return Object.keys(node || {}).map(function (k) { return node[k]; }); }
     function before(step, left) { out[step] = left ? (run.started ? { late: left } : left) : true; }   // only possible before Start
-    if (!out.window && !run.started) return out;   // nobody has begun: the old semester is still in full swing
+    if (!opened && !run.started && !(from && C.ymd(new Date()) >= from)) return out;   // nobody has begun: the old semester is still in full swing
     if (got.facts) {
       var f = got.facts, open = C.openItems(f, f.settings, { asOf: C.ymd(new Date()) });
       var can = function (nodes) { return nodes.every(function (x) { return f.denied.indexOf(x) === -1; }); };

@@ -660,7 +660,7 @@
     eq('termDue: a whole term late still names the next one, since no term can be skipped', C.termDue('F26', '2027-09-01'), 'S27');
     eq('termDue: a Date works too, and junk is nothing', [C.termDue('F26', new Date(2027, 0, 1)), C.termDue('junk', '2027-01-01'), C.termDue(null, '2027-01-01'), C.termDue('F26', ''), C.termDue('F26', 'soon')], ['S27', '', '', '', '']);
     eq('termDateDefaults: the first and last day for spring and fall', [C.termDateDefaults('S27'), C.termDateDefaults('F27'), C.termDateDefaults('junk')],
-      [{ start: '2027-01-11', end: '2027-05-07' }, { start: '2027-08-16', end: '2027-12-10' }, { start: '', end: '' }]);
+      [{ start: '2027-01-01', end: '2027-05-07' }, { start: '2027-08-01', end: '2027-12-10' }, { start: '', end: '' }]);
     eq('termDateDefaults: every suggestion passes the checks, for forty semesters', (function () {
       var id = 'F26', bad = [];
       for (var n = 0; n < 40; n++) { id = C.nextTerm(id); var d = C.termDateDefaults(id), why = C.termDatesProblem({ id: id, start: d.start, end: d.end }); if (why) bad.push(id + ' ' + why); }

@@ -103,6 +103,8 @@ branch deploys, the domain is in `CNAME`. The private **Brother Portal** lives i
   sign-out) still names the same person. `getUserProfile` rejects when the record cannot be read; null means there is none.
 - A save meant for the current term calls `PortalOps.requireSameTerm(term)` right before the write (a page can stay open over a Start), and
   locks its button until that has settled. A save for a record's own term does not.
+- A semester starts on January 1 or August 1 (`OpsCore.termDateDefaults`). **Finalize** on Semester Setup ends the old one first: no more hours from brothers and
+  the update window for the next one opens, in one write; it starts nothing (owner's decisions, December 2026).
 - Semester Setup: Start charges no dues, the Treasurer does (owner's decision, December 2026). Preview and Start read with `readAll` and work out with `figures` (`semester.js`), nothing else, so Start never writes what
   the officer was not shown. Nobody types a term: `OpsCore.nextTerm`, `termName`, `termLabel`; people read names (Fall 2026), never codes.
 - A page that saves from what it read (a roll, a list of new events) must not let anyone save before that data is in: an empty

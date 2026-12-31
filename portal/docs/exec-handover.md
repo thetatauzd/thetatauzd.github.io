@@ -144,8 +144,8 @@ or record cannot be read, or his send is refused, the page lets him go on. The e
 - **Elections**: once a year in late November. An election session (Session control), then new positions on User
   Management. The new exec takes over in December. Admin moves with the Regent, Vice-Regent and Standards Chair
   positions (give the new ones first, then take the old ones away); swap the Firebase Owner seat for the Standards Chair the same week.
-- **Before each semester** (December for spring, July for fall): open the next semester's update window on Semester
-  Setup, BEFORE Start: a semester started without its window never gets one. Brothers are asked when they open the portal. Exec follows up on Not sent yet, decides Early
+- **End of each semester**: once every service and PD hour is decided, finalize it on Semester Setup. That stops new hours and opens the next semester's
+  update window, which has to be open BEFORE Start: a semester started without its window never gets one. Brothers are asked when they open the portal. Exec follows up on Not sent yet, decides Early
   Alumnus requests after the chapter vote, and sends the changes to the Brother List.
 - **Week before the first chapter of each semester**: follow `semester-checklist.md` step by step: settle the old semester, backups, User
   Management, Semester Setup Preview then Start (an admin; no undo; it charges no dues), events, photos, Chapter Settings only if the bylaws changed. From January 1 and

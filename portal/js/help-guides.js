@@ -17,13 +17,21 @@
   'use strict';
   global.HelpGuides = [
     { id: 'semester', title: 'Start a new semester', who: ['regent', 'vice_regent', 'standards_chair', 'treasurer', 'scribe', 'marshal', 'corresponding_secretary'], tasks: [
-      { title: 'Open the update window for {next}', page: 'semester', by: 'Regent', done: 'window', steps: [
-          'In December (for a spring semester) or July (for a fall semester), go to the card **Brother updates**.',
-          'Under **Opens on** pick the day it should open, press **Open the window** and confirm.',
-          'Tell the chapter: from that day the portal asks everybody for their update first, officers too.'
+      { title: 'Decide all service and PD hours', page: 'service', by: 'Service and PD chairs', done: 'hours', steps: [
+          'Tell the chapter in good time which day is the last one to send hours for the old semester.',
+          'Approve or deny every entry under **To review**.',
+          'Do the same on [Review PD hours](pd-hours).'
         ], notes: [
-          'This only works before {next} is started. Afterwards it is too late.',
-          'Opening it early closes the window of the old semester for good. Once it is open, never move it to a later day: nobody can send until then.'
+          'Hours that still wait at the start count as missing: the brother carries demerits into {next}.'
+        ] },
+      { title: 'Finalize the old semester', page: 'semester', by: 'Regent', done: 'window', steps: [
+          'Once every service and PD hour is decided, go to the card **Finalize {last}**. It can be done from two weeks before the last day on.',
+          'Press **Finalize the semester** and confirm. Nobody can send hours for the old semester any more, and the update window for {next} opens.',
+          'Tell the chapter: the portal now asks everybody for their update first, officers too.'
+        ], notes: [
+          'It does not start {next}. That is a later step.',
+          'An hour was forgotten? Press **Let brothers send hours again**, or add it yourself under **Credit hours in bulk** on [Review service hours](service).',
+          'Nothing opened the window and {next} is about to start? Open it by hand under **Brother updates**. After the start it is too late.'
         ] },
       { title: 'Get an update from everybody', page: 'brother-updates', by: 'Corresponding Secretary', done: 'updates', steps: [
           'Remind everybody under **Not sent yet** each week. For somebody who cannot do it, press **Fill in for them**.',
@@ -31,13 +39,6 @@
           'Under **Brother List**, check the changes and press **Update Brother List (...)**.'
         ], notes: [
           'Most important: everybody who is on Co-op or Abroad. The start only brings back people whose update says so.'
-        ] },
-      { title: 'Decide all service and PD hours', page: 'service', by: 'Service and PD chairs', done: 'hours', steps: [
-          'Tell the chapter in good time which day is the last one to send hours for the old semester.',
-          'Approve or deny every entry under **To review**.',
-          'Do the same on [Review PD hours](pd-hours).'
-        ], notes: [
-          'Hours that still wait at the start count as missing: the brother carries demerits into {next}.'
         ] },
       { title: 'Save the last rolls and publish the minutes', page: 'attendance', by: 'Scribe', done: 'rolls', steps: [
           'Open every event that says **not taken**, mark it and press **Save attendance**.',
@@ -71,8 +72,8 @@
           'Each step in detail: [People joining, leaving and changing](#people).'
         ] },
       { title: 'Check the dates and press Preview', page: 'semester', by: 'An admin', done: 'start', steps: [
-          'In the week before the first chapter, go to **Start a new semester**.',
-          'Check **Starts** and **Ends**, and the year of each, against the university calendar.',
+          'From January 1 or August 1 on, go to **Start a new semester**.',
+          'Leave **Starts** as it is: hours from the break then count. Check **Ends** against the university calendar.',
           'Leave both boxes ticked and press **Preview**. It changes nothing.',
           'Settle what it lists under **Still open in {last}**. Each line links to its page. Then press **Preview** again.'
         ], notes: [

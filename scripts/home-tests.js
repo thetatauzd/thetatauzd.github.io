@@ -31,7 +31,7 @@ function home(o) {
   (o.off || []).forEach(function (k) { positions[k] = false; });
   box.PortalOps = {
     loadSettings: function () { return o.settingsFail ? Promise.reject(new Error('offline')) : Promise.resolve(settings); }, currentTerm: function () { return o.term || 'S27'; },
-    db: { ref: function (p) { return { once: function () { reads.push(p); return (o.refuse || []).indexOf(p) !== -1 ? Promise.reject(new Error('PERMISSION_DENIED')) : Promise.resolve({ val: function () { return (o.data || {})[p] || null; } }); } }; } }
+    db: { ref: function (p) { return { once: function () { if (!/^terms\//.test(p)) reads.push(p); return (o.refuse || []).indexOf(p) !== -1 ? Promise.reject(new Error('PERMISSION_DENIED')) : Promise.resolve({ val: function () { return (o.data || {})[p] || null; } }); } }; } }
   };
   if (o.vote) box.localStorage = { getItem: function () { return JSON.stringify([o.vote]); }, setItem: function () {}, removeItem: function () {} };
   ['home-lists', 'running-vote', 'home-officer'].forEach(function (f) { vm.runInContext(src('js/' + f + '.js'), box, { filename: f + '.js' }); });
@@ -255,6 +255,10 @@ var W = { status: 'pending' }, OK = { status: 'approved' }, NO = { status: 'deni
   eq('the reminder: for those who may start a semester: an admin, exec, a position with settings and member records', [await due({ role: 'admin', term: 'F26', day: '2027-01-05' }), await due({ positions: ['treasurer'], term: 'F26', day: '2027-01-05' }), await due(Object.assign(only('dei_chair', ['settings', 'members']), { term: 'F26', day: '2027-01-05' }))], [DUE, DUE, DUE]);
   eq('the reminder: for nobody else: settings alone (Start needs member records too), a chair, someone who only takes attendance, a brother, a pledge', [await due({ positions: ['technology_chair'], term: 'F26', day: '2027-01-05' }), await due({ positions: ['community_service_chair'], term: 'F26', day: '2027-01-05' }), await due(Object.assign(only('dei_chair', ['attendance']), { term: 'F26', day: '2027-01-05' })), await due({ term: 'F26', day: '2027-01-05' }), await due({ status: 'pnm', term: 'F26', day: '2027-01-05' })], ['', '', '', '', '']);
   eq('the reminder: nothing on a guess when the settings cannot be read', await due({ positions: ['regent'], term: 'F26', day: '2027-01-05', settingsFail: true }), '');
+  var ENDED = { 'terms/S27': { endDate: '2027-05-08' } }, FINAL = 'Spring 2027 ended on May 8, 2027. Finalize it once all service and PD hours are decided.';
+  eq('the reminder: from the day after the last day until it is finalized', [await due({ positions: ['regent'], term: 'S27', day: '2027-05-08', data: ENDED }), await due({ positions: ['regent'], term: 'S27', day: '2027-05-09', data: ENDED }), await due({ positions: ['regent'], term: 'S27', day: '2027-05-09', data: { 'terms/S27': { endDate: '2027-05-08', finalizedAt: '2027-05-08T20:00:00Z' } } })], ['', FINAL, '']);
+  eq('the reminder: once the next semester is due, that is what it says', await due({ positions: ['regent'], term: 'S27', day: '2027-08-01', data: ENDED }), 'Fall 2027 has not been started yet.');
+  eq('the reminder to finalize: not for a brother or a chair', [await due({ term: 'S27', day: '2027-05-09', data: ENDED }), await due({ positions: ['community_service_chair'], term: 'S27', day: '2027-05-09', data: ENDED })], ['', '']);
   eq('the reminder leads to Semester setup', /id="term-due"[^>]*>.*<a href="semester">Open Semester setup<\/a><\/p>/.test(src('index.html')), true);
 
   // A vote started on this computer and not ended (js/running-vote.js): only admins can open Session control.

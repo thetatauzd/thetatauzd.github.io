@@ -30,6 +30,7 @@
     var owes = C.owesPd(me, term, S);   // an admin can be here while on Co-op, Abroad or Alumni
     var pd = C.pdSummary(facts.pdHours, S, { term: term }), short = Number(S.policy.pd.perHourShort) || 0;
     $('pd-term').textContent = C.termName(term);
+    PortalOps.showHoursClosed(facts.termRecord, term, $('pd-closed'), $('pd-form'));
     $('pd-rule').textContent = !owes ? C.statusLabel(me.status, S) + ' members owe no PD hours.' : 'This term: ' + hoursWord(pd.hoursRequired) + '. The PD chair approves each entry, so add a photo or name someone who can vouch.';
     $('pd-approved').textContent = pd.approvedHours + (pd.pendingHours ? ' (+' + pd.pendingHours + ')' : '');
     $('pd-left').textContent = owes ? pd.hoursShort : 0;
@@ -84,7 +85,7 @@
     if (!photos.length && !vouch) return setStatus('Add a photo, or name who can vouch for you.', 'error');
     var hours = parseFloat(raw), notes = $('pd-notes').value.trim(), btn = $('btn-send'); if (btn.disabled) return;
     btn.disabled = true; setStatus('Submitting…');
-    PortalOps.requireSameTerm(term).then(function () { return PortalPhotos.save('pd', term, me.uid, photos); }).then(function (ids) {
+    PortalOps.requireHoursOpen(term).then(function () { return PortalPhotos.save('pd', term, me.uid, photos); }).then(function (ids) {
       return PortalOps.db.ref('pdHours/' + term + '/' + me.uid).push({
         kind: k.key, kindLabel: k.label || k.key, title: title, hours: hours, requestedHours: hours, date: date, photoIds: ids.length ? ids : null,
         vouchedBy: vouch, description: notes, name: me.name || '',

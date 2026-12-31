@@ -82,6 +82,21 @@
     });
   }
 
+  /** requireSameTerm for hours a brother sends: it also rejects when the semester has been finalized since the page was opened. */
+  function requireHoursOpen(term) {
+    return requireSameTerm(term).then(function () { return db.ref('terms/' + term).once('value'); }).then(function (s) {
+      var closed = C.hoursClosedText(s.val(), term);
+      if (closed) throw new Error(closed);
+    });
+  }
+
+  /** The two pages where a brother sends hours: once the semester is finalized a sentence takes the place of the form. */
+  function showHoursClosed(rec, term, note, form) {
+    note.textContent = C.hoursClosedText(rec, term);
+    note.classList.toggle('hidden', !note.textContent);
+    form.classList.toggle('hidden', !!note.textContent);
+  }
+
   /**
    * Hours sent from a page left open while the semester `started` began (requireSameTerm: err.started): true when they are
    * dated before its first day, so that a reloaded page refuses them too (OpsCore.serviceDateProblem). Never rejects: when the
@@ -505,7 +520,7 @@
 
   global.PortalOps = {
     db: db,
-    loadSettings: loadSettings, saveSettings: saveSettings, currentTerm: currentTerm, requireSameTerm: requireSameTerm, datedBefore: datedBefore, termSettings: termSettings,
+    loadSettings: loadSettings, saveSettings: saveSettings, currentTerm: currentTerm, requireSameTerm: requireSameTerm, requireHoursOpen: requireHoursOpen, showHoursClosed: showHoursClosed, datedBefore: datedBefore, termSettings: termSettings,
     audit: audit, logChange: logChange,
     loadUsers: loadUsers, loadDirectory: loadDirectory, userWrites: userWrites, saveUser: saveUser, migrateUsers: migrateUsers, needsUpgrade: needsUpgrade, hasPerm: hasPerm,
     loadMyFacts: loadMyFacts, loadTermFacts: loadTermFacts, DEMERIT_NODES: DEMERIT_NODES, requireReadable: requireReadable, factsFor: factsFor,

@@ -1329,15 +1329,41 @@
   }
 
   /**
-   * The first and last day Semester Setup fills in for a term, a suggestion to check: { start, end }. Spring: the second
-   * Monday of January to the first Friday of May. Fall: the third Monday of August to the second Friday of December.
+   * The first and last day Semester Setup fills in for a term: { start, end }. It starts with the new year or on August 1
+   * (termStartDay; owner's decision, December 2026), so that hours done over the break count. The last day is a suggestion to
+   * check: the first Friday of May, the second Friday of December.
    */
   function termDateDefaults(id) {
     var m = TERM_RE.exec(String(id));
     if (!m) return { start: '', end: '' };
     var y = '20' + m[2], spring = m[1] === 'S';
     function nth(month, weekday, n) { return ymd(new Date(+y, month, 1 + (weekday - new Date(+y, month, 1).getDay() + 7) % 7 + (n - 1) * 7)); }
-    return { start: spring ? nth(0, 1, 2) : nth(7, 1, 3), end: spring ? nth(4, 5, 1) : nth(11, 5, 2) };
+    return { start: termStartDay(id), end: spring ? nth(4, 5, 1) : nth(11, 5, 2) };
+  }
+
+  var FINALIZE_DAYS = 14;   // how long before its last day a semester can be finalized
+
+  /**
+   * Finalizing a semester (Semester Setup): nobody can send hours for it any more, and the next semester's update window
+   * opens. rec: terms/{term}; service, pdHours: those nodes of the term. { state, from, service, pd }: from is the first day it
+   * can be done ('' without a last day), service and pd how many entries still wait. state: 'done', 'early' (before from),
+   * 'waiting' (entries to decide) or 'ready'.
+   */
+  function finalizeState(rec, service, pdHours, today) {
+    rec = rec || {};
+    var out = { from: isDay(rec.endDate) ? addDays(rec.endDate, -FINALIZE_DAYS) : '', service: pendingCount(service), pd: pendingCount(pdHours) };
+    out.state = rec.finalizedAt ? 'done' : ymd(today) < out.from ? 'early' : out.service + out.pd ? 'waiting' : 'ready';
+    return out;
+  }
+
+  /** True after a term's last day while nobody has finalized it: Home then reminds exec. */
+  function finalizeDue(rec, today) { return !!rec && !rec.finalizedAt && isDay(rec.endDate) && ymd(today) > rec.endDate; }
+
+  /** Why a brother cannot send hours for the term any more, or ''. */
+  function hoursClosedText(rec, term) {
+    if (!rec || !rec.finalizedAt) return '';
+    var next = nextTerm(term);
+    return termName(term) + ' is finalized, so no more hours can be sent for it.' + (next ? ' You can send hours for ' + termName(next) + ' once it has started.' : '');
   }
 
   /**
@@ -1507,6 +1533,11 @@
     return null;
   }
 
+  /** How many entries of service/{term} or pdHours/{term} nobody has decided yet. */
+  function pendingCount(node) {
+    return Object.keys(node || {}).reduce(function (n, uid) { return n + values(node[uid]).filter(function (e) { return e && e.status === 'pending'; }).length; }, 0);
+  }
+
   /**
    * What is still open in a term: who owes money, who holds a credit (paid more than owed; never carried), excuses, service
    * entries and PD entries waiting for a decision, and noRoll: the events up to and on the day opts.asOf with no saved roll, by date.
@@ -1523,13 +1554,10 @@
       var byUid = all.excuseFlags[eid] || {};
       Object.keys(byUid).forEach(function (uid) { if (/pending$/.test(String(byUid[uid]))) pendingExcuses++; });
     });
-    function waiting(node) {
-      return Object.keys(node || {}).reduce(function (n, uid) { return n + values(node[uid]).filter(function (e) { return e && e.status === 'pending'; }).length; }, 0);
-    }
     var today = ymd((opts || {}).asOf || new Date());
     var noRoll = values(all.events).filter(function (e) { return isObj(e) && !e.recorded && isDay(e.date) && e.date <= today; })
       .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).map(function (e) { return { title: e.title || '', date: e.date }; });
-    return { unpaidPeople: unpaidPeople, unpaidAmount: Math.round(unpaidAmount * 100) / 100, creditPeople: creditPeople, creditAmount: Math.round(creditAmount * 100) / 100, pendingExcuses: pendingExcuses, pendingService: waiting(all.service), pendingPd: waiting(all.pdHours), noRoll: noRoll };
+    return { unpaidPeople: unpaidPeople, unpaidAmount: Math.round(unpaidAmount * 100) / 100, creditPeople: creditPeople, creditAmount: Math.round(creditAmount * 100) / 100, pendingExcuses: pendingExcuses, pendingService: pendingCount(all.service), pendingPd: pendingCount(all.pdHours), noRoll: noRoll };
   }
 
   /**
@@ -2549,6 +2577,7 @@
     prevTerm: prevTerm, pledgeEntries: pledgeEntries,
     nextTerm: nextTerm,
     termStartDay: termStartDay, termDateDefaults: termDateDefaults, termDatesProblem: termDatesProblem,
+    finalizeState: finalizeState, finalizeDue: finalizeDue, hoursClosedText: hoursClosedText,
     termDue: termDue,
     updateCounts: updateCounts,
     termSettings: termSettings,
